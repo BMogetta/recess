@@ -26,10 +26,6 @@
   box-shadow: 0 0 6px var(--color-interactive);
 }
 
-.read .body,
-.read .type {
-  color: var(--color-text-secondary);
-}
 
 .header {
   display: flex;
@@ -71,4 +67,10 @@
 .expired {
   font-size: var(--text-xs);
   color: var(--color-danger);
+}
+
+/* Read items: quieter text, after the base rules it overrides. */
+.read .body,
+.read .type {
+  color: var(--color-text-secondary);
 }
