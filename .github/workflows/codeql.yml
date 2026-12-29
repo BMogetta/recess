@@ -1,7 +1,7 @@
 name: CodeQL
 
-# No schedule trigger here on purpose. GitHub auto-disables any workflow
-# with a schedule after 60 days without repo activity, and a disabled
+# No schedule trigger here on purpose. In a public repo GitHub auto-disables
+# any workflow with a schedule after 60 days without activity, and a disabled
 # workflow never reports the "CodeQL: *" checks that the main ruleset
 # requires, which blocks every PR. The weekly scan lives in
 # codeql-scheduled.yml so only that file can go dormant.
