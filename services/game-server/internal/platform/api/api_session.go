@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
@@ -346,7 +348,12 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 }
 
 // GET /api/v1/sessions/{sessionID}/history
-func handleGetSessionHistory(st store.Store) http.HandlerFunc {
+//
+// While the session is active, each move's state_after goes through the
+// game's StateFilter for the caller, the same view GET /sessions/{id} gives.
+// Without it, hidden information (other players' hands) leaks mid-game.
+// Finished sessions return the full state so replays can show everything.
+func handleGetSessionHistory(st store.Store, rt *runtime.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -365,17 +372,44 @@ func handleGetSessionHistory(st store.Store) http.HandlerFunc {
 				offset = n
 			}
 		}
+		session, err := st.GetGameSession(r.Context(), sessionID)
+		if err != nil {
+			writeError(w, http.StatusNotFound, "session not found")
+			return
+		}
 		moves, err := st.ListSessionMoves(r.Context(), sessionID, limit, offset)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get history")
 			return
 		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		dtos := make([]MoveDTO, len(moves))
 		for i, m := range moves {
 			dtos[i] = moveToDTO(m)
+			if session.FinishedAt == nil {
+				dtos[i].StateAfter = filteredStateAfter(rt, session.GameID, m.StateAfter, callerID)
+			}
 		}
 		writeJSON(w, http.StatusOK, dtos)
 	}
+}
+
+// filteredStateAfter returns the base64 state_after as the caller may see it.
+// It fails closed: a state that cannot be decoded or re-encoded is dropped
+// rather than returned unfiltered.
+func filteredStateAfter(rt *runtime.Service, gameID string, raw []byte, callerID uuid.UUID) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var state engine.GameState
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return ""
+	}
+	out, err := json.Marshal(rt.FilterState(gameID, state, callerID))
+	if err != nil {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(out)
 }
 
 // --- Pause / Resume ----------------------------------------------------------
