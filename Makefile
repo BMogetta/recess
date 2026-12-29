@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-routing smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-go test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -90,10 +90,24 @@ seed-test:
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
 
+# Run Go tests in every go.work module. The repo root is not a module, so a
+# bare `go test ./...` there fails; expand each module path instead.
+# Extra flags: make test-go GOTEST_FLAGS="-race -count=1"
+# Testcontainers-based tests need Docker running.
+GOTEST_FLAGS ?=
+test-go:
+	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
+
 # Run all Go + Vitest tests, collect coverage, and update README.md.
 # Does NOT require Docker — only runs unit/integration tests.
 coverage:
 	@bash scripts/update-coverage.sh
+
+# Apply the full shared/db migration chain on fresh Postgres via the production
+# migrator image and the docker-compose initdb path, then diff the schemas.
+# Requires only Docker. Same check as the "DB migration chain" CI job.
+check-migrations:
+	@bash scripts/check-migrations.sh
 
 # Verify Traefik routes reach the correct services.
 # Requires: make up-app first.
@@ -207,6 +221,7 @@ setup:
 	check docker --version; \
 	check docker compose version 2>/dev/null || check docker-compose --version; \
 	check jq --version; \
+	check golangci-lint --version; \
 	echo ""; \
 	echo "Code generation (required for make gen-types / gen-proto):"; \
 	check protoc --version; \
@@ -214,7 +229,6 @@ setup:
 	check protoc-gen-go-grpc --version; \
 	echo ""; \
 	echo "Optional:"; \
-	check golangci-lint --version; \
 	check npx --version; \
 	echo ""; \
 	if [ "$$fail" = "1" ]; then \
@@ -232,20 +246,31 @@ setup:
 
 # ── Lint ──────────────────────────────────────────────────────────────────────
 
-# Run linters across the entire monorepo.
-# Go: uses go vet (always matches Go version). Run golangci-lint separately if installed.
+# Run the same linters as CI and fail on any error: golangci-lint in every
+# go.work module, then Biome check on the frontend.
+# Modules in LINT_NEW_ONLY still carry pre-existing findings, so (like CI's
+# only-new-issues) they only fail on issues introduced since the merge base
+# with LINT_BASE.
+GOLANGCI_LINT_VERSION := 2.11.4
+LINT_NEW_ONLY := shared
+LINT_BASE ?= origin/main
+
 lint:
-	@echo "=== Go (go vet) ==="
+	@command -v golangci-lint >/dev/null 2>&1 || { \
+		echo "golangci-lint not found: install v$(GOLANGCI_LINT_VERSION) (same as CI)"; exit 1; }
+	@golangci-lint --version | grep -q " $(GOLANGCI_LINT_VERSION) " || \
+		echo "warning: CI uses golangci-lint v$(GOLANGCI_LINT_VERSION), found: $$(golangci-lint --version | head -1)"
 	@fail=0; \
-	for svc in services/*/; do \
-		[ -f "$$svc/go.mod" ] || continue; \
-		echo "  $$svc"; \
-		cd $(CURDIR)/$$svc && go vet ./... 2>&1 | sed 's/^/    /' || fail=1; \
+	for dir in $$(go list -m -f '{{.Dir}}'); do \
+		mod=$$(basename "$$dir"); \
+		extra=""; \
+		case " $(LINT_NEW_ONLY) " in *" $$mod "*) extra="--new-from-merge-base=$(LINT_BASE)" ;; esac; \
+		echo "=== golangci-lint: $$mod $$extra"; \
+		(cd "$$dir" && golangci-lint run $$extra ./...) || fail=1; \
 	done; \
-	if [ "$$fail" = "1" ]; then exit 1; fi
-	@echo ""
-	@echo "=== Frontend (Biome) ==="
-	cd frontend && npx @biomejs/biome lint ./src || true
+	echo "=== Biome check: frontend"; \
+	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \
+	exit $$fail
 # ── Claude Code launchers ─────────────────────────────────────────────────────
 #
 # Source the appropriate env file into the subshell, then exec claude. The MCP

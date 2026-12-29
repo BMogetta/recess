@@ -27,9 +27,10 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      go-services: ${{ steps.go-services.outputs.matrix }}
+      go-modules: ${{ steps.go-modules.outputs.matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
       compose: ${{ steps.filter.outputs.compose }}
+      db-migrations: ${{ steps.filter.outputs.db-migrations }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -38,22 +39,45 @@ jobs:
         with:
           filters: .github/paths-filters.yml
 
-      - name: Build Go service matrix
-        id: go-services
+      # One matrix entry per go.work module whose filter group matched:
+      # services/<name> -> group <name>, shared -> group shared. A change to a
+      # workspace-wide input (group go-workspace) selects every module.
+      - name: Build Go module matrix
+        id: go-modules
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          raw='${{ steps.filter.outputs.changes }}'
-          matrix=$(echo "$raw" | jq -c '[.[] | select(. != "frontend" and . != "compose")]')
+          set -euo pipefail
+          modules=$(awk '$1 ~ /^\.\// { sub(/^\.\//, "", $1); print $1 }' go.work \
+            | jq -Rsc 'split("\n") | map(select(. != "")) | map({name: (split("/") | last), dir: .})')
+          matrix=$(jq -c --argjson changes "$CHANGES" \
+            'if ($changes | any(.[]; . == "go-workspace")) then .
+             else [.[] | select(.name as $n | $changes | any(.[]; . == $n))] end' <<<"$modules")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+  paths-filters:
+    name: Paths filter coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: true
+      # Runs on every PR: a go.mod change can add a shared import without
+      # touching any file the filters watch.
+      - name: Check every shared import is covered by its service filter
+        run: python3 scripts/check-paths-filters.py
+
   go-lint:
-    name: "Lint: ${{ matrix.service }}"
+    name: "Lint: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.changes.outputs.go-services) }}
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -64,17 +88,21 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.11.4
-          working-directory: services/${{ matrix.service }}
+          working-directory: ${{ matrix.module.dir }}
+          # shared/ entered CI with 21 pre-existing findings (mostly errcheck
+          # in tests). Gate only new ones there until they are fixed; the
+          # services are clean and stay fully gated.
+          only-new-issues: ${{ matrix.module.name == 'shared' }}
 
   go-test:
-    name: "Test: ${{ matrix.service }}"
+    name: "Test: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.changes.outputs.go-services) }}
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -82,12 +110,12 @@ jobs:
           go-version-file: go.work
           cache: true
       - name: Run tests
-        run: go test -race -count=1 -coverprofile=coverage.out ./services/${{ matrix.service }}/...
+        run: go test -race -count=1 -coverprofile=coverage.out ./${{ matrix.module.dir }}/...
       - name: Upload coverage (artifact)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: coverage-${{ matrix.service }}
+          name: coverage-${{ matrix.module.name }}
           path: coverage.out
           retention-days: 7
       - name: Upload coverage to Codecov
@@ -95,7 +123,7 @@ jobs:
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           files: coverage.out
-          flags: ${{ matrix.service }}
+          flags: ${{ matrix.module.name }}
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
@@ -136,35 +164,54 @@ jobs:
           path: frontend/dist
           retention-days: 3
 
+  # Blocks only on vulnerabilities the PR makes newly reachable in the Go
+  # modules it touches (HEAD vs base, same toolchain and vuln DB). Advisories
+  # that already affect main are reported here but gated by the scheduled
+  # full scan in govulncheck.yml, so they cannot block unrelated PRs or the
+  # dependency bumps that fix them.
   go-vuln:
-    name: "Go: govulncheck"
+    name: "Vuln: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Same toolchain choice as govulncheck.yml: the latest patch of
+      # go.work's minor, which is what the floating Docker builder ships.
+      - name: Resolve Go version
+        id: go
+        run: echo "version=$(awk '/^go /{split($2,v,"."); print v[1]"."v[2]".x"}' go.work)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.work
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
           cache: true
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.2.0
-      - name: Run govulncheck across service modules
+      - name: govulncheck (new findings only)
         env:
-          # govulncheck v1.2 chokes on go.work when run per-module —
-          # force module mode so each module is resolved independently.
-          GOWORK: "off"
-        run: |
-          set -e
-          # `shared/` is skipped: testcontainers-go pulls old docker/containerd
-          # transitives that govulncheck flags, but those paths are only
-          # reachable from integration tests, not from service runtime.
-          # TODO(p3): bundle testcontainers upgrade with genproto/grpc
-          # bump so shared/ clears the scan.
-          for mod in $(find ./services ./tools -name go.mod -exec dirname {} \;); do
-            echo "=== $mod ==="
-            (cd "$mod" && govulncheck ./...)
-          done
+          MODULE_DIR: ${{ matrix.module.dir }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/govulncheck-new.sh "$MODULE_DIR" "$BASE_SHA"
+
+  # Applies every shared/db migration on fresh Postgres through the production
+  # migrator image (as a non-superuser owner, twice, with the prod seed) and
+  # through the docker-compose initdb scripts, then diffs the two schemas.
+  db-migrations:
+    name: DB migration chain
+    needs: changes
+    if: ${{ needs.changes.outputs.db-migrations == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Apply migration chain
+        run: bash scripts/check-migrations.sh
 
   schema-drift:
     name: Schema Drift
@@ -251,7 +298,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, go-lint, go-test, go-vuln, frontend-ci, schema-drift, gitleaks, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, gitleaks, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

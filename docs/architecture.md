@@ -112,7 +112,7 @@ The `shared/` directory contains code used by multiple services:
 | `shared/db/migrations/` | SQL migrations |
 | `shared/errors/` | Shared API error types |
 
-The monorepo uses a Go workspace (`go.work`), so `go test ./...` works from the repo root.
+The monorepo uses a Go workspace (`go.work`). The repo root is not a module, so run all Go tests with `make test-go`; package paths such as `go test ./shared/...` work from the root.
 
 ## Turn Timers & Match Expiry
 

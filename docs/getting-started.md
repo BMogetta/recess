@@ -68,7 +68,7 @@ make down        # stop all services
 make reset       # hard reset (wipes volumes, images, networks)
 make ps          # show running containers
 make logs        # tail logs for all services
-make lint        # run Go vet + Biome across the monorepo
+make lint        # golangci-lint (every Go module) + Biome check, same as CI
 ```
 
 ## Running Tests
@@ -76,8 +76,8 @@ make lint        # run Go vet + Biome across the monorepo
 ### Unit Tests
 
 ```bash
-# All Go tests
-go test ./...
+# All Go tests (every go.work module; the repo root is not a module)
+make test-go
 
 # Specific package
 go test ./services/game-server/internal/domain/runtime/...
