@@ -1,20 +1,41 @@
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
-  transition: border-color var(--transition);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition:
+    border-color var(--transition),
+    box-shadow 200ms ease;
 }
 
 .unlocked {
-  border-color: color-mix(in srgb, var(--color-interactive) 40%, transparent);
+  border-color: color-mix(in srgb, var(--color-interactive) 45%, transparent);
+  background:
+    radial-gradient(ellipse at 100% 0%, var(--color-interactive-glow) 0%, transparent 55%),
+    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
 }
 
+.unlocked:hover {
+  box-shadow:
+    var(--shadow-card-raised),
+    0 0 0 1px color-mix(in srgb, var(--color-interactive) 30%, transparent);
+}
+
+/* Locked: a dimmed, dashed placeholder rather than a faded card. */
 .locked {
-  opacity: 0.5;
+  background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.locked > * {
+  opacity: 0.55;
 }
 
 /* --- Icon ----------------------------------------------------------------- */
