@@ -14,6 +14,7 @@ import {
   Track,
 } from '@/ui/sheet'
 import { testId } from '@/utils/testId'
+import { FreeformPreview } from './FreeformPreview'
 import { Segmented } from './GamesPreview'
 import styles from './SheetPreview.module.css'
 import {
@@ -34,11 +35,13 @@ import {
   regionComplete,
 } from './sheetSamples'
 
-const SAMPLES = ['garden', 'cave'] as const
+const SAMPLES = ['garden', 'cave', 'flowers', 'rings'] as const
 type Sample = (typeof SAMPLES)[number]
 const SAMPLE_LABELS: Record<Sample, string> = {
   garden: 'Allotment (grid)',
   cave: 'Lantern cave (map)',
+  flowers: 'Flower board (hex)',
+  rings: 'Rings (freeform)',
 }
 const LATENCIES = ['0', '500', '1500'] as const
 
@@ -104,10 +107,10 @@ export function SheetPreview() {
           idPrefix='sheet-latency'
         />
       </div>
-      {sample === 'garden' ? (
-        <GardenSample latency={Number(latency)} />
-      ) : (
-        <CaveSample latency={Number(latency)} />
+      {sample === 'garden' && <GardenSample latency={Number(latency)} />}
+      {sample === 'cave' && <CaveSample latency={Number(latency)} />}
+      {(sample === 'flowers' || sample === 'rings') && (
+        <FreeformPreview key={sample} board={sample} latency={Number(latency)} />
       )}
     </div>
   )
