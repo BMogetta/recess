@@ -118,13 +118,7 @@ func firstActivatedBotViaRDB(t *testing.T, rdb *redis.Client) string {
 	})
 	defer func() { _ = insp.Close() }()
 
-	tasks, err := insp.ListPendingTasks(QueueBotActivate)
-	if err != nil {
-		if errors.Is(err, asynq.ErrQueueNotFound) {
-			return ""
-		}
-		t.Fatalf("inspector list pending: %v", err)
-	}
+	tasks := pendingActivations(t, insp)
 	if len(tasks) == 0 {
 		return ""
 	}
@@ -132,10 +126,35 @@ func firstActivatedBotViaRDB(t *testing.T, rdb *redis.Client) string {
 	if err := json.Unmarshal(tasks[0].Payload, &p); err != nil {
 		t.Fatalf("unmarshal pending payload: %v", err)
 	}
-	if err := insp.DeleteTask(QueueBotActivate, tasks[0].ID); err != nil {
+	if err := insp.DeleteTask(tasks[0].Queue, tasks[0].ID); err != nil {
 		t.Fatalf("delete pending task: %v", err)
 	}
 	return p.PlayerID
+}
+
+// pendingActivations lists pending tasks across every per-bot activation
+// queue. Asynq creates queues lazily, so no queue means no task.
+func pendingActivations(t *testing.T, insp *asynq.Inspector) []*asynq.TaskInfo {
+	t.Helper()
+	queues, err := insp.Queues()
+	if err != nil {
+		t.Fatalf("inspector queues: %v", err)
+	}
+	var out []*asynq.TaskInfo
+	for _, q := range queues {
+		if !strings.HasPrefix(q, QueueBotActivatePrefix) {
+			continue
+		}
+		tasks, err := insp.ListPendingTasks(q)
+		if err != nil {
+			if errors.Is(err, asynq.ErrQueueNotFound) {
+				continue
+			}
+			t.Fatalf("inspector list pending %s: %v", q, err)
+		}
+		out = append(out, tasks...)
+	}
+	return out
 }
 
 func testBackfillCfg(threshold time.Duration, maxActive int) BackfillConfig {
@@ -450,10 +469,7 @@ func TestBackfillScan_ActivationPayloadShape(t *testing.T) {
 	})
 	defer func() { _ = insp.Close() }()
 
-	tasks, err := insp.ListPendingTasks(QueueBotActivate)
-	if err != nil {
-		t.Fatalf("list pending: %v", err)
-	}
+	tasks := pendingActivations(t, insp)
 	if len(tasks) != 1 {
 		t.Fatalf("expected exactly 1 pending task, got %d", len(tasks))
 	}
@@ -463,8 +479,10 @@ func TestBackfillScan_ActivationPayloadShape(t *testing.T) {
 	if got.Type != wantType {
 		t.Errorf("task type = %q, want %q", got.Type, wantType)
 	}
-	if got.Queue != QueueBotActivate {
-		t.Errorf("queue = %q, want %q", got.Queue, QueueBotActivate)
+	// Each bot's server serves only its own queue; a shared queue lets one
+	// bot dequeue and archive another bot's activation.
+	if want := BotActivateQueue(bot); got.Queue != want {
+		t.Errorf("queue = %q, want %q", got.Queue, want)
 	}
 
 	raw := string(got.Payload)
@@ -560,10 +578,7 @@ func TestBackfillScan_TwoScansInRow_OnlyOneActivation(t *testing.T) {
 	})
 	defer func() { _ = insp.Close() }()
 
-	tasks, err := insp.ListPendingTasks(QueueBotActivate)
-	if err != nil {
-		t.Fatalf("list pending: %v", err)
-	}
+	tasks := pendingActivations(t, insp)
 	if len(tasks) != 1 {
 		t.Errorf("expected 1 activation across two scans, got %d", len(tasks))
 	}
@@ -672,7 +687,7 @@ func TestBackfillScan_RedisNamesAreStable(t *testing.T) {
 	}{
 		{"keyBotKnown", "bot:known", keyBotKnown},
 		{"keyBotAvailable", "bot:available", keyBotAvailable},
-		{"QueueBotActivate", "bot-activate", QueueBotActivate},
+		{"QueueBotActivatePrefix", "bot-activate:", QueueBotActivatePrefix},
 		{"taskTypeBotActivatePrefix", "bot:activate:", taskTypeBotActivatePrefix},
 	}
 	for _, c := range cases {

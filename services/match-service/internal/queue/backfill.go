@@ -38,9 +38,13 @@
 // it is playing and re-adds on completion.
 //
 // Activation is published as an Asynq task targeted at one specific bot
-// (task type "bot:activate:<botID>", queue "bot-activate"). bot-runner
-// registers a handler per local bot, so the task only fires when the bot
-// is actually present. Migrated from Pub/Sub in P3.6 Phase 3a.
+// (task type "bot:activate:<botID>", queue "bot-activate:<botID>"). Each bot
+// in bot-runner runs an Asynq server that listens only on its own queue.
+// Routing by queue matters: an Asynq server dequeues every task in the
+// queues it serves whatever the type, so a shared queue let one bot pick up
+// another bot's task, fail with "handler not found" and archive it (MaxRetry
+// is 0), leaving the target bot out of bot:available for good.
+// Migrated from Pub/Sub in P3.6 Phase 3a.
 //
 // # Race model
 //
@@ -77,10 +81,9 @@ const (
 	// eligible to be injected into the queue.
 	keyBotAvailable = "bot:available"
 
-	// QueueBotActivate is the Asynq queue carrying bot activation tasks.
-	// Each task's type is BotActivateTaskType(botID) so the per-bot handler
-	// in bot-runner only fires for that specific bot.
-	QueueBotActivate = "bot-activate"
+	// QueueBotActivatePrefix prefixes the per-bot Asynq queue carrying that
+	// bot's activation tasks. The full name is BotActivateQueue(botID).
+	QueueBotActivatePrefix = "bot-activate:"
 
 	// taskTypeBotActivatePrefix is the literal prefix all bot-activate task
 	// types share. The full type is taskTypeBotActivatePrefix + botID.
@@ -91,6 +94,12 @@ const (
 // specific bot. bot-runner registers a handler under this exact string.
 func BotActivateTaskType(botID uuid.UUID) string {
 	return taskTypeBotActivatePrefix + botID.String()
+}
+
+// BotActivateQueue returns the Asynq queue that only botID's server serves.
+// bot-runner listens on this exact string.
+func BotActivateQueue(botID uuid.UUID) string {
+	return QueueBotActivatePrefix + botID.String()
 }
 
 // ---------------------------------------------------------------------------
@@ -233,7 +242,7 @@ func (s *Service) BackfillScan(ctx context.Context) {
 	payload, _ := json.Marshal(activatePayload{PlayerID: botID.String()})
 	task := asynq.NewTask(BotActivateTaskType(botID), payload)
 	if _, err := s.asynqClient.Enqueue(task,
-		asynq.Queue(QueueBotActivate),
+		asynq.Queue(BotActivateQueue(botID)),
 		asynq.MaxRetry(0),
 		asynq.Retention(2*time.Minute),
 	); err != nil {

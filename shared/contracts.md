@@ -198,9 +198,12 @@ exposes operational visibility.
 #### `bot:activate:<botID>`
 **Publisher:** match-service (backfill detector, when a lone human has
 waited past `BACKFILL_THRESHOLD_SECS`).
-**Queue:** `bot-activate`. **Task type:** `bot:activate:<bot-uuid>` (per-bot).
-**Consumer:** bot-runner in `--mode=backfill` — each bot's runner registers
-a handler under its own task type, so only the selected bot fires.
+**Queue:** `bot-activate:<bot-uuid>` (per-bot). **Task type:**
+`bot:activate:<bot-uuid>`.
+**Consumer:** bot-runner in `--mode=backfill`. Each bot runs an Asynq server
+that serves only its own queue. Routing must be by queue: a server dequeues
+every task in its queues whatever the type, so a shared queue let one bot
+take another bot's task and archive it as "handler not found".
 **Retention:** 2 minutes. **Retry:** 0 (one-shot).
 **Payload:** `{"player_id": "<bot-uuid>"}`
 
