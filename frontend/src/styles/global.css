@@ -86,6 +86,18 @@
   --primitive-charcoal-400: #888888;
 
   /* Semantic fixed colors */
+  /* Dice and coin skins (ui/dice kit) */
+  --primitive-bone-100: #efe4c8;
+  --primitive-bone-300: #cdbb92;
+  --primitive-umber-900: #2b1b0c;
+  --primitive-steel-100: #dde2f2;
+  --primitive-steel-300: #aeb6d4;
+  --primitive-moss-800: #2b4326;
+  --primitive-moss-900: #1d2f1a;
+  --primitive-brass-600: #8c6d24;
+  --primitive-bronze-600: #8a5a2b;
+  --primitive-silver-300: #c3c9de;
+
   --primitive-danger: #c0392b;
   --primitive-success: #2d6a4f;
   --primitive-warning: #d4a853;
@@ -132,6 +144,17 @@
   --color-card-face: var(--primitive-obsidian-700);
   --color-card-face-edge: var(--primitive-obsidian-800);
   --color-card-back: var(--primitive-amber-900);
+  /* Dice and coin (ui/dice kit). Body must stand out from the table and
+     the ink from the body; a test checks the contrast ratios. */
+  --color-dice-body: var(--primitive-bone-100);
+  --color-dice-body-shade: var(--primitive-bone-300);
+  --color-dice-ink: var(--primitive-umber-900);
+  --color-dice-rim: var(--primitive-amber-500);
+  --color-dice-shadow: rgba(0, 0, 0, 0.7);
+  --color-coin-face: var(--primitive-amber-500);
+  --color-coin-edge: var(--primitive-amber-700);
+  --color-coin-ink: var(--primitive-umber-900);
+
   --color-card-border: rgba(212, 168, 83, 0.22);
   --color-table: rgba(212, 168, 83, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
@@ -196,6 +219,16 @@
   --color-card-face: var(--primitive-parchment-25);
   --color-card-face-edge: var(--primitive-parchment-100);
   --color-card-back: var(--primitive-ink-700);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-ink-700);
+  --color-dice-body-shade: var(--primitive-ink-900);
+  --color-dice-ink: var(--primitive-parchment-25);
+  --color-dice-rim: var(--primitive-ink-500);
+  --color-dice-shadow: rgba(44, 24, 16, 0.35);
+  --color-coin-face: var(--primitive-bronze-600);
+  --color-coin-edge: var(--primitive-ink-800);
+  --color-coin-ink: var(--primitive-parchment-25);
+
   --color-card-border: rgba(123, 79, 46, 0.28);
   --color-table: rgba(123, 79, 46, 0.06);
   --color-shadow: rgba(44, 24, 16, 0.24);
@@ -260,6 +293,16 @@
   --color-card-face: var(--primitive-slate-700);
   --color-card-face-edge: var(--primitive-slate-800);
   --color-card-back: var(--primitive-indigo-900);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-steel-100);
+  --color-dice-body-shade: var(--primitive-steel-300);
+  --color-dice-ink: var(--primitive-indigo-900);
+  --color-dice-rim: var(--primitive-indigo-500);
+  --color-dice-shadow: rgba(0, 0, 0, 0.7);
+  --color-coin-face: var(--primitive-silver-300);
+  --color-coin-edge: var(--primitive-indigo-700);
+  --color-coin-ink: var(--primitive-indigo-900);
+
   --color-card-border: rgba(123, 140, 222, 0.24);
   --color-table: rgba(123, 140, 222, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
@@ -324,6 +367,16 @@
   --color-card-face: var(--primitive-ivory-0);
   --color-card-face-edge: var(--primitive-ivory-100);
   --color-card-back: var(--primitive-moss-700);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-moss-800);
+  --color-dice-body-shade: var(--primitive-moss-900);
+  --color-dice-ink: var(--primitive-ivory-50);
+  --color-dice-rim: var(--primitive-moss-500);
+  --color-dice-shadow: rgba(30, 30, 30, 0.3);
+  --color-coin-face: var(--primitive-brass-600);
+  --color-coin-edge: var(--primitive-moss-900);
+  --color-coin-ink: var(--primitive-ivory-50);
+
   --color-card-border: rgba(74, 103, 65, 0.22);
   --color-table: rgba(74, 103, 65, 0.05);
   --color-shadow: rgba(30, 30, 30, 0.18);
