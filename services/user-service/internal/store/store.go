@@ -96,6 +96,13 @@ type PlayerAchievement struct {
 	UnlockedAt     time.Time `json:"unlocked_at"`
 }
 
+// AchievementUpdate is the new tier and progress computed for one achievement.
+type AchievementUpdate struct {
+	Key      string
+	Tier     int
+	Progress int
+}
+
 // --- Params ------------------------------------------------------------------
 
 type IssueBanParams struct {
@@ -162,8 +169,15 @@ type Store interface {
 	UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error)
 
 	// Achievements
+	// UpsertAchievement writes one row directly. Session-driven progress must
+	// go through ApplySessionAchievements, which dedupes and serializes it.
 	UpsertAchievement(ctx context.Context, playerID uuid.UUID, key string, tier, progress int) (PlayerAchievement, error)
 	ListAchievements(ctx context.Context, playerID uuid.UUID) ([]PlayerAchievement, error)
+	// ApplySessionAchievements applies one finished session to a player's
+	// achievements exactly once. compute receives the player's current rows
+	// and returns the writes to make. Returns applied=false, without calling
+	// compute, when the (sessionID, playerID) pair was already applied.
+	ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) []AchievementUpdate) (applied bool, err error)
 
 	// Search
 	FindPlayerByUsername(ctx context.Context, username string) (Player, error)

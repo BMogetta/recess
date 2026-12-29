@@ -19,7 +19,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -434,6 +434,54 @@ func TestAchievements(t *testing.T) {
 	}
 	if len(achievements) != 1 {
 		t.Errorf("expected 1 achievement, got %d", len(achievements))
+	}
+}
+
+func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	player := env.seedPlayer(t, "alice")
+	session := uuid.New()
+
+	increment := func(current []store.PlayerAchievement) []store.AchievementUpdate {
+		progress := 0
+		for _, a := range current {
+			if a.AchievementKey == "games_played" {
+				progress = a.Progress
+			}
+		}
+		return []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}}
+	}
+
+	applied, err := env.store.ApplySessionAchievements(ctx, session, player, increment)
+	if err != nil || !applied {
+		t.Fatalf("first apply: applied=%v err=%v", applied, err)
+	}
+
+	called := false
+	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) []store.AchievementUpdate {
+		called = true
+		return increment(c)
+	})
+	if err != nil {
+		t.Fatalf("second apply: %v", err)
+	}
+	if applied || called {
+		t.Errorf("same session applied twice: applied=%v compute called=%v", applied, called)
+	}
+
+	// A different session for the same player still counts.
+	if applied, err := env.store.ApplySessionAchievements(ctx, uuid.New(), player, increment); err != nil || !applied {
+		t.Fatalf("other session: applied=%v err=%v", applied, err)
+	}
+
+	rows, err := env.store.ListAchievements(ctx, player)
+	if err != nil {
+		t.Fatalf("ListAchievements: %v", err)
+	}
+	if len(rows) != 1 || rows[0].Progress != 2 {
+		t.Errorf("expected one games_played row with progress 2, got %+v", rows)
 	}
 }
 
