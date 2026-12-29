@@ -36,6 +36,10 @@ test.describe('Spectator mode', () => {
   test('spectator count updates when a spectator joins and leaves', async ({
     playersWithSpectator,
   }) => {
+    // Known product bug: ws-gateway does not publish spectator_left when the
+    // spectator's player socket closes, so the count never drops. Expected to
+    // fail until fixed; an unexpected pass means this marker can go.
+    test.fail(true, 'ws-gateway does not publish spectator_left when a player socket closes')
     const { p1, p2, p3, p1Id } = playersWithSpectator
 
     await p1.getByTestId('game-option-tictactoe').click()

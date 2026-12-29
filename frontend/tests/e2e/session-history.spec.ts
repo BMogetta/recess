@@ -151,6 +151,8 @@ test.describe('Session history page', () => {
 
     await page.getByTestId('tab-replay').click()
 
+    // Step 0 is a text placeholder; the board renders from move 1 on.
+    await page.getByTestId('replay-next-btn').click()
     await expect(page.locator('[data-cell="0"]')).toBeVisible({ timeout: 10_000 })
 
     for (let i = 0; i < 9; i++) {
@@ -160,7 +162,7 @@ test.describe('Session history page', () => {
     await ctx.close()
   })
 
-  test('replay slider at step 0 shows empty board', async ({ browser }) => {
+  test('replay slider at step 0 shows the initial-state placeholder', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: p1StatePath })
     const page = await ctx.newPage()
     await page.goto(historyUrl)
@@ -170,10 +172,8 @@ test.describe('Session history page', () => {
     await expect(page.getByTestId('replay-step-label')).toContainText('Initial state', {
       timeout: 10_000,
     })
-
-    for (let i = 0; i < 9; i++) {
-      await expect(page.locator(`[data-cell="${i}"]`)).toHaveText('', { timeout: 5000 })
-    }
+    await expect(page.getByTestId('replay-initial-placeholder')).toBeVisible()
+    await expect(page.locator('[data-cell]')).toHaveCount(0)
 
     await ctx.close()
   })

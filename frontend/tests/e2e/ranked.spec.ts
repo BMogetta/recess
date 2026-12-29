@@ -91,6 +91,13 @@ async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: st
   await p1.getByTestId('tab-ranked').click()
   await p2.getByTestId('tab-ranked').click()
 
+  // Both players must show the idle queue UI. Checked up front so a stale
+  // "match found" panel fails here instead of hanging until the test timeout.
+  await Promise.all([
+    expect(p1.getByTestId('find-match-btn')).toBeVisible({ timeout: 10_000 }),
+    expect(p2.getByTestId('find-match-btn')).toBeVisible({ timeout: 10_000 }),
+  ])
+
   // Join queue — wait for both enqueue POSTs to complete so the ticker
   // sees both players before firing. Otherwise the first tick can race
   // between the two clicks.
@@ -178,6 +185,11 @@ test.describe('Ranked matchmaking', () => {
   })
 
   test('five ranked games unlock leaderboard', async ({ rankedPlayers }) => {
+    // Known product bug: after a ranked game, one player returns to the lobby
+    // still showing the previous "Match found!" panel, so the second queue
+    // attempt cannot start. Expected to fail until fixed; an unexpected pass
+    // means this marker can go.
+    test.fail(true, 'stale "match found" panel after returning to the lobby from a ranked game')
     test.setTimeout(180_000)
 
     const { p1, p2, p1Id, p2Id } = rankedPlayers

@@ -95,9 +95,15 @@ test.describe('Room chat', () => {
 
     await openChat(p1)
 
+    // The precondition is that the message is stored; wait for the POST rather
+    // than for the sender's WS echo, which this test does not cover (the
+    // first test in this file does).
+    const sent = p1.waitForResponse(
+      r => r.request().method() === 'POST' && /\/api\/v1\/rooms\/[^/]+\/messages$/.test(r.url()),
+    )
     await p1.locator(chatInput).fill('persistent-msg')
     await p1.locator(chatInput).press('Enter')
-    await expect(chatMessage(p1, 'persistent-msg')).toBeVisible({ timeout: 5000 })
+    expect((await sent).status()).toBe(201)
 
     // P2 leaves the room properly before navigating away.
     const roomId = p2.url().split('/rooms/')[1]
