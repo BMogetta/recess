@@ -95,6 +95,14 @@ type StateFilter interface {
 	FilterState(state GameState, playerID PlayerID) GameState
 }
 
+// MovePayloadFilter is an optional interface for games whose move payloads
+// carry hidden information (for example the cards a player keeps or returns
+// to the deck). FilterMovePayload returns the payload as viewer may see it
+// while the session is still active. It must not mutate payload.
+type MovePayloadFilter interface {
+	FilterMovePayload(payload map[string]any, mover, viewer PlayerID) map[string]any
+}
+
 // TurnTimeoutHandler is an optional interface a Game can implement to provide
 // a custom move payload when a player's turn times out.
 // The timer calls ApplyMove with the returned payload instead of applying

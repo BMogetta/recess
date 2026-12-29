@@ -694,6 +694,24 @@ func (g *RootAccess) FilterState(state engine.GameState, playerID engine.PlayerI
 	}
 	filtered.Data["hands"] = handsToAny(filteredHands)
 
+	// Hand sizes are public at a real table, so every viewer gets them; only
+	// the cards themselves stay hidden.
+	handCounts := make(map[string]any, len(hands))
+	for id, hand := range hands {
+		handCounts[id] = len(hand)
+	}
+	filtered.Data["hand_counts"] = handCounts
+
+	// The draw order, the face-down set-aside card and the shuffle seed let a
+	// client reconstruct every hand by elimination, so no viewer gets them.
+	// deck keeps its length with blank entries because clients size the draw
+	// pile from it; deck_count carries the same number explicitly.
+	deck := getStringSlice(state.Data, "deck")
+	filtered.Data["deck"] = make([]string, len(deck))
+	filtered.Data["deck_count"] = len(deck)
+	delete(filtered.Data, "set_aside_face_down")
+	delete(filtered.Data, "game_seed")
+
 	// debugger_choices only visible to the active player.
 	if playerID == "" || playerID != state.CurrentPlayerID {
 		delete(filtered.Data, "debugger_choices")
@@ -717,6 +735,22 @@ func (g *RootAccess) FilterState(state engine.GameState, playerID engine.PlayerI
 	}
 
 	return filtered
+}
+
+// FilterMovePayload hides which card a debugger_resolve kept and which two it
+// sent to the bottom of the deck from everyone but the player who chose them.
+func (g *RootAccess) FilterMovePayload(payload map[string]any, mover, viewer engine.PlayerID) map[string]any {
+	if viewer == mover || payload["card"] != "debugger_resolve" {
+		return payload
+	}
+	out := make(map[string]any, len(payload))
+	for k, v := range payload {
+		if k == "keep" || k == "return" {
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // ---------------------------------------------------------------------------

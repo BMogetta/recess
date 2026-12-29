@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
@@ -179,7 +181,10 @@ func handleGetSession(rt *runtime.Service) http.HandlerFunc {
 }
 
 // GET /api/v1/sessions/{sessionID}/events
-func handleGetSessionEvents(ev *events.Store) http.HandlerFunc {
+//
+// Public like /history; move payloads of an active session are filtered per
+// caller with the same rule.
+func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -191,9 +196,18 @@ func handleGetSessionEvents(ev *events.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to get events")
 			return
 		}
+		session, err := st.GetGameSession(r.Context(), sessionID)
+		if err != nil {
+			writeError(w, http.StatusNotFound, "session not found")
+			return
+		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		dtos := make([]SessionEventDTO, len(evts))
 		for i, e := range evts {
 			dtos[i] = sessionEventToDTO(e)
+			if session.FinishedAt == nil && e.PlayerID != nil {
+				dtos[i].Payload = filterEventMovePayload(rt, session.GameID, dtos[i].Payload, *e.PlayerID, callerID)
+			}
 		}
 		writeJSON(w, http.StatusOK, dtos)
 	}
@@ -346,7 +360,14 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 }
 
 // GET /api/v1/sessions/{sessionID}/history
-func handleGetSessionHistory(st store.Store) http.HandlerFunc {
+//
+// Intentionally readable by any authenticated user, like GET /sessions/{id}:
+// replays are public. While the session is active, each move's state_after
+// goes through the game's StateFilter and each payload through its
+// MovePayloadFilter for the caller, so hidden information (other players'
+// hands, cards kept or returned) does not leak mid-game. Finished sessions
+// return everything so replays can show it.
+func handleGetSessionHistory(st store.Store, rt *runtime.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -365,17 +386,66 @@ func handleGetSessionHistory(st store.Store) http.HandlerFunc {
 				offset = n
 			}
 		}
+		session, err := st.GetGameSession(r.Context(), sessionID)
+		if err != nil {
+			writeError(w, http.StatusNotFound, "session not found")
+			return
+		}
 		moves, err := st.ListSessionMoves(r.Context(), sessionID, limit, offset)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get history")
 			return
 		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		dtos := make([]MoveDTO, len(moves))
 		for i, m := range moves {
 			dtos[i] = moveToDTO(m)
+			if session.FinishedAt == nil {
+				dtos[i].StateAfter = filteredStateAfter(rt, session.GameID, m.StateAfter, callerID)
+				if p, ok := dtos[i].Payload.(map[string]any); ok {
+					dtos[i].Payload = rt.FilterMovePayload(session.GameID, p, m.PlayerID, callerID)
+				}
+			}
 		}
 		writeJSON(w, http.StatusOK, dtos)
 	}
+}
+
+// filterEventMovePayload filters the nested move payload of a move event.
+// Events without one pass through unchanged.
+func filterEventMovePayload(rt *runtime.Service, gameID string, payload any, mover, viewer uuid.UUID) any {
+	outer, ok := payload.(map[string]any)
+	if !ok {
+		return payload
+	}
+	move, ok := outer["payload"].(map[string]any)
+	if !ok {
+		return payload
+	}
+	out := make(map[string]any, len(outer))
+	for k, v := range outer {
+		out[k] = v
+	}
+	out["payload"] = rt.FilterMovePayload(gameID, move, mover, viewer)
+	return out
+}
+
+// filteredStateAfter returns the base64 state_after as the caller may see it.
+// It fails closed: a state that cannot be decoded or re-encoded is dropped
+// rather than returned unfiltered.
+func filteredStateAfter(rt *runtime.Service, gameID string, raw []byte, callerID uuid.UUID) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var state engine.GameState
+	if err := json.Unmarshal(raw, &state); err != nil {
+		return ""
+	}
+	out, err := json.Marshal(rt.FilterState(gameID, state, callerID))
+	if err != nil {
+		return ""
+	}
+	return base64.StdEncoding.EncodeToString(out)
 }
 
 // --- Pause / Resume ----------------------------------------------------------
