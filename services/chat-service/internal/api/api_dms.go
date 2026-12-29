@@ -53,27 +53,32 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 			writeError(w, http.StatusInternalServerError, "failed to check recipient settings")
 			return
 		}
-		switch allowDMs {
-		case "nobody":
+		if allowDMs == "nobody" {
 			writeError(w, http.StatusForbidden, "player does not accept direct messages")
 			return
-		case "friends_only":
-			if uc == nil {
-				// No user-service client — fail closed.
-				slog.Warn("friends_only DM gate: user checker unavailable, rejecting")
-				writeError(w, http.StatusForbidden, "player only accepts DMs from friends")
-				return
-			}
-			friends, err := uc.AreFriends(r.Context(), senderID.String(), receiverID.String())
-			if err != nil {
-				slog.Error("failed to check friendship", "sender", senderID, "receiver", receiverID, "error", err)
-				writeError(w, http.StatusInternalServerError, "failed to verify friendship")
-				return
-			}
-			if !friends {
-				writeError(w, http.StatusForbidden, "player only accepts DMs from friends")
-				return
-			}
+		}
+
+		// --- Relationship gate: blocks (either direction) and friends_only ------
+		// Fails closed: without a user-service answer the DM is rejected, the
+		// same way the friends_only gate has always behaved.
+		if uc == nil {
+			slog.Warn("DM relationship gate: user checker unavailable, rejecting")
+			writeError(w, http.StatusForbidden, "cannot send a direct message to this player")
+			return
+		}
+		relationship, err := uc.FriendshipStatus(r.Context(), senderID.String(), receiverID.String())
+		if err != nil {
+			slog.Error("failed to check relationship", "sender", senderID, "receiver", receiverID, "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to verify relationship")
+			return
+		}
+		if relationship == "blocked" {
+			writeError(w, http.StatusForbidden, "cannot send a direct message to this player")
+			return
+		}
+		if allowDMs == "friends_only" && relationship != "accepted" {
+			writeError(w, http.StatusForbidden, "player only accepts DMs from friends")
+			return
 		}
 		// "anyone" (default) — proceed normally.
 

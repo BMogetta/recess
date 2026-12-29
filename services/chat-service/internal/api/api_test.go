@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -157,26 +158,35 @@ func (m *mockStore) GetAllowDMs(_ context.Context, playerID uuid.UUID) (string, 
 // --- mock user checker -------------------------------------------------------
 
 type mockUserChecker struct {
-	friends map[string]bool // key: "playerA:playerB"
+	status map[string]string // key: "playerA:playerB", symmetric
+	err    error
 }
 
 func newMockUserChecker() *mockUserChecker {
-	return &mockUserChecker{friends: make(map[string]bool)}
+	return &mockUserChecker{status: make(map[string]string)}
 }
 
-func (m *mockUserChecker) addFriendship(a, b uuid.UUID) {
-	m.friends[a.String()+":"+b.String()] = true
-	m.friends[b.String()+":"+a.String()] = true
+func (m *mockUserChecker) set(a, b uuid.UUID, status string) {
+	m.status[a.String()+":"+b.String()] = status
+	m.status[b.String()+":"+a.String()] = status
 }
 
-func (m *mockUserChecker) AreFriends(_ context.Context, playerAID, playerBID string) (bool, error) {
-	return m.friends[playerAID+":"+playerBID], nil
+func (m *mockUserChecker) addFriendship(a, b uuid.UUID) { m.set(a, b, "accepted") }
+
+func (m *mockUserChecker) FriendshipStatus(_ context.Context, playerAID, playerBID string) (string, error) {
+	if m.err != nil {
+		return "", m.err
+	}
+	if s, ok := m.status[playerAID+":"+playerBID]; ok {
+		return s, nil
+	}
+	return "none", nil
 }
 
 // --- helpers -----------------------------------------------------------------
 
 func newTestRouter(st store.Store) http.Handler {
-	return newTestRouterWithUC(st, nil)
+	return newTestRouterWithUC(st, newMockUserChecker())
 }
 
 func newTestRouterWithUC(st store.Store, uc UserChecker) http.Handler {
@@ -766,5 +776,65 @@ func TestSendDM_FriendsOnly_IsFriend(t *testing.T) {
 	}
 	if len(st.directMsgs) != 1 {
 		t.Errorf("expected 1 DM stored, got %d", len(st.directMsgs))
+	}
+}
+
+// --- block gate --------------------------------------------------------------
+
+// A block in either direction stops DMs, even when the receiver accepts DMs
+// from anyone.
+func TestSendDM_Blocked_EitherDirection(t *testing.T) {
+	for _, allow := range []string{"anyone", "friends_only"} {
+		t.Run(allow, func(t *testing.T) {
+			st := newMockStore()
+			sender := uuid.New()
+			receiver := uuid.New()
+			st.allowDMs[receiver] = allow
+
+			uc := newMockUserChecker()
+			uc.set(sender, receiver, "blocked")
+
+			router := newTestRouterWithUC(st, uc)
+			rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
+				"content": "hello",
+			})
+
+			if rec.Code != http.StatusForbidden {
+				t.Errorf("expected 403 for blocked pair, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if len(st.directMsgs) != 0 {
+				t.Errorf("expected no DM stored, got %d", len(st.directMsgs))
+			}
+		})
+	}
+}
+
+func TestSendDM_RelationshipLookupFails_Rejects(t *testing.T) {
+	st := newMockStore()
+	uc := newMockUserChecker()
+	uc.err = errors.New("user-service down")
+
+	router := newTestRouterWithUC(st, uc)
+	rec := postJSONAs(t, router, "/api/v1/players/"+uuid.NewString()+"/dm", uuid.New(), sharedmw.RolePlayer, map[string]string{
+		"content": "hello",
+	})
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("expected 500 when user-service fails, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.directMsgs) != 0 {
+		t.Errorf("expected no DM stored, got %d", len(st.directMsgs))
+	}
+}
+
+func TestSendDM_NoUserChecker_Rejects(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouterWithUC(st, nil)
+	rec := postJSONAs(t, router, "/api/v1/players/"+uuid.NewString()+"/dm", uuid.New(), sharedmw.RolePlayer, map[string]string{
+		"content": "hello",
+	})
+
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("expected 403 without a user checker, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
