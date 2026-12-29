@@ -292,6 +292,8 @@
     "round": "Ronda {{n}}",
     "setAside": "Apartada: {{card}}",
     "setAsideLabel": "Apartadas",
+    "deck": "Mazo",
+    "deckLabel": "Mazo, quedan {{count}} cartas",
     "yourHand": "Tu mano",
     "play": "Jugar {{card}}",
     "noCards": "Sin cartas en mano",

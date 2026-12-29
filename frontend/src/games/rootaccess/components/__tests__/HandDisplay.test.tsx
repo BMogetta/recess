@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { CardName } from '../CardDisplay'
@@ -36,7 +36,7 @@ describe('HandDisplay', () => {
     )
     const cards = screen.getAllByTestId('card')
     await user.click(cards[0])
-    expect(onSelect).toHaveBeenCalledWith('ping')
+    expect(onSelect).toHaveBeenCalledWith('ping', 'ping-0')
   })
 
   it('does not call onSelect when disabled', async () => {
@@ -89,101 +89,40 @@ describe('HandDisplay', () => {
 
     // Click countess — should fire
     await user.click(cards[1])
-    expect(onSelect).toHaveBeenCalledWith('encrypted_key')
+    expect(onSelect).toHaveBeenCalledWith('encrypted_key', 'encrypted_key-1')
   })
 
-  describe('fly-out playingCard recovery', () => {
-    it('fires onPlayComplete even if motion.animate rejects', async () => {
-      vi.doMock('motion', () => ({
-        animate: vi.fn().mockRejectedValue(new Error('boom')),
-      }))
-      const onPlayComplete = vi.fn()
-      render(
-        <HandDisplay
-          cards={['buffer_overflow'] as CardName[]}
-          selectedCard={null}
-          disabled={false}
-          onSelect={vi.fn()}
-          playingCard={'buffer_overflow' as CardName}
-          onPlayComplete={onPlayComplete}
-        />,
-      )
-      // Allow the microtask queue to drain so the try/finally runs.
-      await vi.waitFor(() => expect(onPlayComplete).toHaveBeenCalledTimes(1))
-      vi.doUnmock('motion')
-    })
-
-    it('safety timeout unblocks the parent if motion.animate never resolves', async () => {
-      vi.useFakeTimers()
-      vi.doMock('motion', () => ({
-        animate: vi.fn().mockReturnValue(new Promise(() => {})),
-      }))
-      const onPlayComplete = vi.fn()
-      render(
-        <HandDisplay
-          cards={['buffer_overflow'] as CardName[]}
-          selectedCard={null}
-          disabled={false}
-          onSelect={vi.fn()}
-          playingCard={'buffer_overflow' as CardName}
-          onPlayComplete={onPlayComplete}
-        />,
-      )
-      // Give the dynamic import a chance to resolve before advancing timers.
-      await act(async () => {
-        await Promise.resolve()
-        await Promise.resolve()
-      })
-      await act(async () => {
-        vi.advanceTimersByTime(1600)
-      })
-      expect(onPlayComplete).toHaveBeenCalledTimes(1)
-      vi.useRealTimers()
-      vi.doUnmock('motion')
-    })
-
-    it('clears inline transform/opacity when playingCard effect is cancelled', async () => {
-      let resolveAnimate: (() => void) | null = null
-      vi.doMock('motion', () => ({
-        animate: vi.fn((el: HTMLElement) => {
-          el.style.transform = 'translate(100px, 100px)'
-          el.style.opacity = '0'
-          return new Promise<void>(resolve => {
-            resolveAnimate = resolve
-          })
-        }),
-      }))
-      const { rerender } = render(
-        <HandDisplay
-          cards={['buffer_overflow'] as CardName[]}
-          selectedCard={null}
-          disabled={false}
-          onSelect={vi.fn()}
-          playingCard={'buffer_overflow' as CardName}
-          onPlayComplete={vi.fn()}
-        />,
-      )
-      // Let the effect's async body run and apply the inline styles.
-      await act(async () => {
-        await Promise.resolve()
-        await Promise.resolve()
-      })
-      // Cancel mid-flight by clearing playingCard — cleanup runs.
-      rerender(
-        <HandDisplay
-          cards={['buffer_overflow'] as CardName[]}
-          selectedCard={null}
-          disabled={false}
-          onSelect={vi.fn()}
-          playingCard={null}
-          onPlayComplete={vi.fn()}
-        />,
-      )
-      const el = screen.getByTestId('card') as HTMLElement
-      expect(el.style.transform).toBe('')
-      expect(el.style.opacity).toBe('')
-      resolveAnimate?.()
-      vi.doUnmock('motion')
-    })
+  it('selects by id so duplicates are told apart, and plays on a second activation', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const onPlay = vi.fn()
+    const { rerender } = render(
+      <HandDisplay
+        cards={['ping', 'ping'] as CardName[]}
+        ids={['a', 'b']}
+        selectedCard={null}
+        disabled={false}
+        onSelect={onSelect}
+        onPlay={onPlay}
+      />,
+    )
+    await user.click(screen.getAllByTestId('card')[1])
+    expect(onSelect).toHaveBeenCalledWith('ping', 'b')
+    rerender(
+      <HandDisplay
+        cards={['ping', 'ping'] as CardName[]}
+        ids={['a', 'b']}
+        selectedCard='ping'
+        selectedId='b'
+        disabled={false}
+        onSelect={onSelect}
+        onPlay={onPlay}
+      />,
+    )
+    const cards = screen.getAllByTestId('card')
+    expect(cards[0]).not.toHaveAttribute('aria-pressed')
+    expect(cards[1]).toHaveAttribute('aria-pressed', 'true')
+    await user.click(cards[1])
+    expect(onPlay).toHaveBeenCalledWith('ping', 'b')
   })
 })

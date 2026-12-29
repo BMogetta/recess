@@ -87,6 +87,11 @@ const FULL_DECK = [
   'root',
 ]
 
+/** Deck as the server sends it during play: blank entries plus a count. */
+function hiddenDeck(n: number): Pick<RootAccessState, 'deck' | 'deck_count'> {
+  return { deck: Array.from({ length: n }, () => ''), deck_count: n }
+}
+
 function emptyPiles(ids: string[]): Record<string, string[]> {
   return Object.fromEntries(ids.map(id => [id, []]))
 }
@@ -104,7 +109,7 @@ function rootAccessBase(players: PreviewPlayer[]): RootAccessState {
     discard_piles: emptyPiles(ids),
     discard_order: [],
     set_aside_visible: [],
-    deck: FULL_DECK.slice(0, 12),
+    ...hiddenDeck(12),
     hands: Object.fromEntries(ids.map(id => [id, []])),
     round_winner_id: null,
     game_winner_id: null,
@@ -146,7 +151,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
         tokens: { [LOCAL_ID]: 2, [ADA]: 3, [LIN]: 1 },
         protected: [ADA],
         backdoor_played_by: [LIN],
-        deck: FULL_DECK.slice(0, 6),
+        ...hiddenDeck(6),
         hands: { [LOCAL_ID]: ['encrypted_key', 'swap'], [ADA]: [], [LIN]: [] },
       }
       const state = withDiscards(base, [
@@ -173,7 +178,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
         round: 2,
         tokens: { [LOCAL_ID]: 1, [BOT]: 2 },
         set_aside_visible: ['debugger', 'ping', 'backdoor'],
-        deck: FULL_DECK.slice(0, 8),
+        ...hiddenDeck(8),
         hands: { [LOCAL_ID]: ['buffer_overflow', 'ping'], [BOT]: [] },
       }
       const state = withDiscards(base, [
@@ -199,7 +204,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
         tokens: { [LOCAL_ID]: 1, [BOT]: 2 },
         protected: [LOCAL_ID],
         set_aside_visible: ['debugger', 'ping', 'backdoor'],
-        deck: FULL_DECK.slice(0, 7),
+        ...hiddenDeck(7),
         hands: { [LOCAL_ID]: ['reboot'], [BOT]: [] },
       }
       const state = withDiscards(base, [
@@ -224,7 +229,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
         phase: 'game_over',
         tokens: { [LOCAL_ID]: 7, [BOT]: 5 },
         eliminated: [BOT],
-        deck: FULL_DECK.slice(0, 3),
+        ...hiddenDeck(3),
         hands: { [LOCAL_ID]: ['root'], [BOT]: [] },
         round_winner_id: LOCAL_ID,
         game_winner_id: LOCAL_ID,
@@ -360,13 +365,14 @@ export function applyRootAccessPlay(
 }
 
 export function applyRootAccessDraw(state: RootAccessState, playerId: string): RootAccessState {
-  if (state.deck.length === 0) return state
-  const deck = state.deck.slice(0, -1)
-  const drawn = state.deck[state.deck.length - 1]
+  const left = state.deck_count ?? state.deck.length
+  if (left === 0) return state
+  // Deck contents are hidden, so the preview picks the drawn card itself.
+  const drawn = FULL_DECK[(left * 7) % FULL_DECK.length]
   const hand = [...(state.hands[playerId] ?? [])]
   // Opponent hands are filtered to [] by the server; keep that shape.
   if (playerId === LOCAL_ID) hand.push(drawn)
-  return { ...state, deck, hands: { ...state.hands, [playerId]: hand } }
+  return { ...state, ...hiddenDeck(left - 1), hands: { ...state.hands, [playerId]: hand } }
 }
 
 export function applyTicTacToeMove(

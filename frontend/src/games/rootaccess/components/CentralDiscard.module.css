@@ -7,83 +7,28 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  perspective: 800px;
 }
 
 .pile {
   position: relative;
-  /* Seal layer z-indices in a local stacking context (same pattern as CardPile). */
-  z-index: 0;
-  width: 120px;
-  height: 168px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   /* Button reset */
   appearance: none;
   border: none;
   background: transparent;
   padding: 0;
+  color: inherit;
   cursor: pointer;
-  transform: rotateX(30deg);
-  transform-origin: center top;
+  border-radius: calc(var(--radius-lg) + 4px);
 }
 
-.pile[aria-disabled="true"] {
+.pile:disabled {
   cursor: default;
 }
 
 .pile:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
-  border-radius: var(--radius-lg);
-}
-
-.layer {
-  position: absolute;
-  inset: 0;
-}
-
-.placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-bg-surface) 60%, transparent);
-}
-
-.placeholderLabel {
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.count {
-  position: absolute;
-  bottom: -22px;
-  right: -4px;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: 1px 6px;
-  z-index: 10;
-  pointer-events: none;
-}
-
-.face {
-  width: 100%;
-  height: 100%;
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  user-select: none;
 }
 
 /* --- History modal --------------------------------------------------------- */
@@ -164,25 +109,17 @@
 .historyCard {
   width: 72px;
   height: 100px;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg-base);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-size: var(--text-xs);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-md);
+  background: var(--color-card-face);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
   user-select: none;
 }
 
 /* --- Responsive ------------------------------------------------------------ */
 
 @media (max-width: 640px) {
-  .pile {
-    width: 96px;
-    height: 134px;
-  }
-
   .historyModal {
     max-height: calc(100vh - 2 * var(--space-4));
   }
@@ -198,6 +135,5 @@
   .historyCard {
     width: 56px;
     height: 78px;
-    padding: var(--space-1);
   }
 }

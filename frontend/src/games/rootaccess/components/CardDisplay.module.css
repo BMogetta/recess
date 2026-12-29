@@ -1,6 +1,6 @@
 /* =============================================================================
-   CardDisplay.module.css — Root Access card face content styles.
-   The card shell (flip, hover lift, sizing) is handled by the ui/cards kit.
+   CardDisplay.module.css: Root Access card face content.
+   The card shell (flip, lift, size, surface) comes from the ui/cards kit.
    ============================================================================= */
 
 .wrapper {
@@ -12,59 +12,145 @@
   filter: drop-shadow(0 0 12px var(--color-interactive-glow));
 }
 
-/* Inner face content — fills the Card kit's front slot */
+/* Inner face content: fills the kit's front slot */
 .face {
   width: 100%;
   height: 100%;
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   user-select: none;
 }
 
-/* Face-up layout */
+/* Face layout. A size container so the same face reads well on a full
+   hand card and on a thumbnail in the history modal. */
+.cardFace {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Terminal-style scanline wash, tinted with the theme accent. */
+.cardFace::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--color-interactive) 4%, transparent) 3px 4px
+  );
+  pointer-events: none;
+}
 
 .header {
+  position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
 .value {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  color: var(--color-interactive);
   line-height: 1;
+  color: var(--color-interactive);
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 45%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-interactive) 8%, transparent);
 }
 
 .name {
+  min-width: 0;
+  padding-top: 3px;
   font-size: 10px;
-  letter-spacing: 0.08em;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  line-height: 1.25;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.rule {
+  position: relative;
+  display: block;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-interactive) 50%, transparent),
+    transparent
+  );
 }
 
 .effect {
-  font-size: 9px;
-  color: var(--color-text-secondary);
-  line-height: var(--line-height-tight);
+  position: relative;
   flex: 1;
-  padding: var(--space-1) 0;
+  font-size: 9px;
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
 }
 
 .footer {
+  position: relative;
   display: flex;
   justify-content: flex-end;
 }
 
-/* Large rotated value — bottom-right corner of card */
+/* Large rotated value: bottom-right corner, like a printed card index. */
 .valueLarge {
-  font-family: var(--font-display);
-  font-size: 20px;
-  color: var(--color-interactive-dim);
-  line-height: 1;
-  transform: rotate(180deg);
   display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--color-interactive) 55%, transparent);
+  transform: rotate(180deg);
+}
+
+/* Thumbnails: keep value and name, drop the rules text. Container sizes
+   are content-box, so a 112px card measures 96px here. */
+@container (max-width: 78px) {
+  .cardFace {
+    padding: var(--space-1);
+  }
+
+  .value {
+    width: 18px;
+    height: 18px;
+    font-size: var(--text-xs);
+  }
+
+  .name {
+    font-size: 8px;
+    padding-top: 2px;
+  }
+
+  .effect {
+    display: none;
+  }
+
+  .valueLarge {
+    font-size: 18px;
+    margin-top: auto;
+  }
+
+  .footer {
+    margin-top: auto;
+  }
+}
+
+@container (max-width: 52px) {
+  .name {
+    display: none;
+  }
 }
