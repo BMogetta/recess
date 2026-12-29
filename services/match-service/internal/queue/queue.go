@@ -354,7 +354,11 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 	}
 	s.cancelExpiry(matchID)
 
-	if err := s.startMatch(ctx, playerA, playerB, mmrA, mmrB); err != nil {
+	// The pending record is already gone, so a client disconnect must not
+	// abort the start halfway; bound it with its own timeout instead.
+	startCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), matchStartTimeout)
+	defer cancel()
+	if err := s.startMatch(startCtx, playerA, playerB, mmrA, mmrB); err != nil {
 		// The pending record and expiry task are gone, so nothing else will
 		// resolve this match. Put both players back where they were.
 		s.recoverFailedMatch(context.WithoutCancel(ctx), matchID, []requeueEntry{
@@ -366,6 +370,9 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
 	return nil
 }
+
+// matchStartTimeout bounds CreateRankedRoom plus StartSession.
+const matchStartTimeout = 10 * time.Second
 
 // requeueEntry is a player to put back in the queue with their original
 // MMR and join time, so a failed match start does not cost them priority.
@@ -383,6 +390,21 @@ func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, pla
 
 	for _, p := range players {
 		s.clearPlayerMatch(ctx, matchID, p.playerID)
+
+		// A backfill bot is driven by bot-runner, which only queues on an
+		// activation. Re-queueing it here would leave a bot in the queue that
+		// nobody answers for; cancel instead and let bot-runner recycle it.
+		isBot, err := s.rdb.SIsMember(ctx, keyBotKnown, p.playerID.String()).Result()
+		if err != nil {
+			slog.Error("queue: bot lookup after failed match start", "player_id", p.playerID, "error", err)
+		}
+		if isBot {
+			s.publishToPlayer(ctx, p.playerID, sharedws.Event{
+				Type:    sharedws.EventMatchCancelled,
+				Payload: map[string]any{"match_id": matchID, "reason": "server_error"},
+			})
+			continue
+		}
 
 		joinedAt := p.joinedAt
 		if _, err := time.Parse(time.RFC3339, joinedAt); err != nil {

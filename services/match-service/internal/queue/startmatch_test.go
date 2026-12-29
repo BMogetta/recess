@@ -195,3 +195,35 @@ func hasEvent(events []sharedws.Event, typ sharedws.EventType, reason string) bo
 	}
 	return false
 }
+
+// A backfill bot must not be re-queued: bot-runner only queues it on an
+// activation, so nothing would answer its next match_found.
+func TestAccept_StartFailure_DoesNotRequeueBot(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	svc.lobbyClient = &fakeLobbyClient{err: errors.New("unavailable")}
+	svc.gameClient = &fakeGameClient{}
+	ctx := context.Background()
+
+	human, bot := uuid.New(), uuid.New()
+	if err := svc.rdb.SAdd(ctx, keyBotKnown, bot.String()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	matchID := proposePair(t, svc, human, bot)
+	drain := collectEvents(t, svc, human, bot)
+
+	_ = svc.Accept(ctx, human, matchID)
+	if err := svc.Accept(ctx, bot, matchID); !errors.Is(err, ErrMatchStartFailed) {
+		t.Fatalf("want ErrMatchStartFailed, got %v", err)
+	}
+	events := drain()
+
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, human.String()).Result(); err != nil {
+		t.Errorf("human not re-queued: %v", err)
+	}
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, bot.String()).Result(); err == nil {
+		t.Error("bot was re-queued")
+	}
+	if !hasEvent(events[bot], sharedws.EventMatchCancelled, "server_error") {
+		t.Errorf("bot not told the match was cancelled: %+v", events[bot])
+	}
+}
