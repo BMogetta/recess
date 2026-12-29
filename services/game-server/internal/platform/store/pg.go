@@ -916,9 +916,17 @@ func (s *PGStore) CountSessionsToday(ctx context.Context) (int, error) {
 
 // --- Cleanup -----------------------------------------------------------------
 
+// RankedRoomStartGrace is how long a ranked room may stay in waiting state
+// without a session before the reaper treats it as orphaned. match-service
+// creates the room and starts its session back to back, so a ranked room
+// that never got a session means StartSession failed. Its players are
+// already back in the queue, and the room would otherwise keep them "busy".
+const RankedRoomStartGrace = 2 * time.Minute
+
 // CleanupOrphanRooms hard-deletes waiting rooms with 0 players that haven't
-// been updated in waitingMaxAge, and soft-deletes finished rooms older than
-// finishedMaxAge. Returns total rows affected.
+// been updated in waitingMaxAge, hard-deletes ranked waiting rooms whose
+// session never started within RankedRoomStartGrace, and soft-deletes
+// finished rooms older than finishedMaxAge. Returns total rows affected.
 func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error) {
 	// 1. Hard-delete empty waiting rooms older than threshold.
 	res1, err := s.pool.Exec(ctx,
@@ -933,7 +941,24 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 		return 0, fmt.Errorf("CleanupOrphanRooms (waiting): %w", err)
 	}
 
-	// 2. Soft-delete finished rooms older than threshold.
+	// 2. Hard-delete ranked rooms whose session never started.
+	resRanked, err := s.pool.Exec(ctx,
+		`DELETE FROM rooms r
+		 WHERE r.status = 'waiting'
+		   AND r.deleted_at IS NULL
+		   AND r.created_at < NOW() - $1::interval
+		   AND EXISTS (
+		       SELECT 1 FROM room_settings rs
+		       WHERE rs.room_id = r.id AND rs.key = 'session_mode' AND rs.value = $2)
+		   AND NOT EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.room_id = r.id)`,
+		RankedRoomStartGrace, string(SessionModeRanked),
+	)
+	if err != nil {
+		return int(res1.RowsAffected()), fmt.Errorf("CleanupOrphanRooms (ranked): %w", err)
+	}
+	cleaned := res1.RowsAffected() + resRanked.RowsAffected()
+
+	// 3. Soft-delete finished rooms older than threshold.
 	res2, err := s.pool.Exec(ctx,
 		`UPDATE rooms SET deleted_at = NOW()
 		 WHERE status = 'finished'
@@ -942,10 +967,10 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 		finishedMaxAge,
 	)
 	if err != nil {
-		return int(res1.RowsAffected()), fmt.Errorf("CleanupOrphanRooms (finished): %w", err)
+		return int(cleaned), fmt.Errorf("CleanupOrphanRooms (finished): %w", err)
 	}
 
-	return int(res1.RowsAffected() + res2.RowsAffected()), nil
+	return int(cleaned + res2.RowsAffected()), nil
 }
 
 // --- Helpers -----------------------------------------------------------------
