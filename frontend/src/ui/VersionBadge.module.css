@@ -32,3 +32,15 @@
   color: var(--color-interactive);
   border-color: color-mix(in srgb, var(--color-interactive) 40%, transparent);
 }
+
+/* On phones the badge would sit on top of page content and fixed bars; keep
+   it as a small, quiet tag in the corner. */
+@media (max-width: 640px) {
+  .badge {
+    bottom: var(--space-1);
+    right: var(--space-1);
+    padding: 0 var(--space-1);
+    font-size: var(--text-3xs);
+    opacity: 0.7;
+  }
+}
