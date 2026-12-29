@@ -34,10 +34,12 @@ make test                        # full suite before merge
 
 ### Go (backend)
 
-Standard `testing` package. Run from repo root (Go workspace):
+Standard `testing` package. Run from repo root (Go workspace). The root is
+not a module itself, so `go test ./...` there fails; use the make target:
 
 ```bash
-go test ./...                                          # all modules
+make test-go                                           # all modules
+go test ./shared/...                                   # one module
 go test ./services/game-server/internal/domain/runtime/... # specific package
 go test -run TestName ./path/to/package/...            # single test
 ```

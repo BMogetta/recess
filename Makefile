@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-go test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -89,6 +89,14 @@ seed-test:
 	@cat frontend/tests/e2e/.players.json
 
 # ── Tests ─────────────────────────────────────────────────────────────────────
+
+# Run Go tests in every go.work module. The repo root is not a module, so a
+# bare `go test ./...` there fails; expand each module path instead.
+# Extra flags: make test-go GOTEST_FLAGS="-race -count=1"
+# Testcontainers-based tests need Docker running.
+GOTEST_FLAGS ?=
+test-go:
+	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
 
 # Run all Go + Vitest tests, collect coverage, and update README.md.
 # Does NOT require Docker — only runs unit/integration tests.

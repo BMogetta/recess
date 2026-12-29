@@ -76,8 +76,8 @@ make lint        # golangci-lint (every Go module) + Biome check, same as CI
 ### Unit Tests
 
 ```bash
-# All Go tests
-go test ./...
+# All Go tests (every go.work module; the repo root is not a module)
+make test-go
 
 # Specific package
 go test ./services/game-server/internal/domain/runtime/...

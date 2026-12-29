@@ -18,11 +18,17 @@ make reset       # Hard reset — wipes volumes, images, and networks
 
 ### Backend (Go)
 
-The monorepo uses a Go workspace (`go.work`), so most `go` commands work from the repo root.
+The monorepo uses a Go workspace (`go.work`) with 9 modules (8 services +
+`shared`). Package paths under a module work from the repo root, but the root
+itself is not a module, so `go test ./...` there fails.
 
 ```bash
-# Run all Go tests across all modules
-go test ./...
+# Run all Go tests across all modules (needs Docker for testcontainers tests)
+make test-go
+make test-go GOTEST_FLAGS="-race -count=1"   # as CI runs them
+
+# Run tests for one module
+go test ./shared/...
 
 # Run tests for a specific package
 go test ./services/game-server/internal/domain/runtime/...
@@ -32,6 +38,13 @@ go test -run TestName ./path/to/package/...
 
 # Run the game server locally (outside Docker)
 cd services/game-server && go run ./cmd/server
+
+# Lint like CI: golangci-lint (pinned version) in every module + Biome check.
+# Exits non-zero on any finding.
+make lint
+
+# Apply the full DB migration chain on fresh Postgres (needs Docker)
+make check-migrations
 ```
 
 ### Frontend
