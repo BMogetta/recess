@@ -178,6 +178,21 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 - Selectors are normalized (CSS-module hashes, `:nth-child()` indexes, ids
   and numbers in attribute values), so one entry covers every row of a list.
 
+### CI
+
+`.github/workflows/e2e.yml` boots the stack the same way (`make up-test`,
+`make seed-test`, `make smoke-test`) and runs Playwright. It runs
+on pull requests that touch `services/`, `shared/`, `frontend/`, compose
+files, `infra/`, the seed tool, the smoke test or the Makefile, and on pushes
+to `main`. Add the `run-e2e` label to force a run on any pull request, or
+start it by hand with workflow dispatch. On failure it uploads the HTML
+report and the traces (`playwright-report`, `playwright-test-results`).
+It is not part of the required `CI Success` check yet.
+
+Specs that fail because of a known product bug are marked with
+`test.fail(true, '<reason>')`. They still run; when the bug is fixed
+Playwright reports an unexpected pass, which is the cue to remove the marker.
+
 ### Test IDs
 
 All interactive elements use `data-testid` via the `testId()` helper:
