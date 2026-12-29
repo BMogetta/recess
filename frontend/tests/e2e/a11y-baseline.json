@@ -1,0 +1,728 @@
+{
+  "admin-bans": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".btn-danger"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-audit\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-broadcast\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-emails\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-moderation\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-players\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-rooms\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-stats\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "p"
+    }
+  ],
+  "admin-broadcast": [
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-audit\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-bans\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-emails\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-moderation\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-players\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-rooms\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-stats\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "label"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "p"
+    }
+  ],
+  "admin-players": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-audit\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-bans\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-broadcast\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-emails\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-moderation\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-rooms\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-stats\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "th:nth-child(n)"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "tr:nth-child(n) > td:nth-child(n) > .roleBadge[data-role=\"player\"]"
+    }
+  ],
+  "admin-stats": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-audit\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-bans\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-broadcast\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-emails\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-moderation\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-players\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-rooms\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"stat-active-rooms\"] > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"stat-active-sessions\"] > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"stat-online-players\"] > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"stat-sessions-today\"] > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"stat-total-players\"] > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "p"
+    }
+  ],
+  "dm-conversation": [
+    {
+      "rule": "color-contrast",
+      "target": ".blockBtn"
+    }
+  ],
+  "dm-inbox": [
+    {
+      "rule": "color-contrast",
+      "target": "#dm-inbox-title"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".convPreview"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".convRow:nth-child(n) > .convInfo > .convPreview"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".convRow:nth-child(n) > .convMeta > time"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "time"
+    }
+  ],
+  "friends-panel": [
+    {
+      "rule": "color-contrast",
+      "target": "#friends-title"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".actionBtnDanger"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".empty"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"pending-tab\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[title=\"Send DM\"]"
+    }
+  ],
+  "game-rootaccess": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".cardSlot:nth-child(n) > div > .tooltipWrapper > .perspective > .card[aria-label=\"Face-up card\"][data-disabled=\"false\"] > .front.face > .face > .effect"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".face > .effect"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".face > .header > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".lobbyBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".moveCount"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".setAsideFace > .effect"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".setAsideFace > .header > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".setAsideLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".tooltipContent"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".turnTimer"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"pause-btn\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "span[title=\"# cards remaining\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".cardSlot:nth-child(n) > div > .tooltipWrapper > .perspective > .card[aria-label=\"Face-up card\"][data-disabled=\"false\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".pile"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".setAsideLayer:nth-child(n) > .perspective > .card[aria-label=\"Face-up card\"][data-disabled=\"true\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".setAsideStack"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": ".tooltipWrapper > .perspective > .card[aria-label=\"Face-up card\"][data-disabled=\"true\"]"
+    },
+    {
+      "rule": "nested-interactive",
+      "target": ".setAsideStack"
+    }
+  ],
+  "game-tictactoe": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".lobbyBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".moveCount"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".opponentName"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".turnTimer"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"pause-btn\"]"
+    }
+  ],
+  "lobby": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".btn-ghost"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".btn-sm"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".empty"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".game"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".gameOptionActive > .playerCount"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".players"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".title"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"game-option-rootaccess\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"game-option-rootaccess\"] > .playerCount"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"game-option-tictactoe\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"game-option-tictactoe\"] > .playerCount"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"join-btn\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[data-testid=\"tab-ranked\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "label > span"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "p"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "th:nth-child(n)"
+    }
+  ],
+  "login": [
+    {
+      "rule": "color-contrast",
+      "target": ".hint"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".subtitle"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "span:nth-child(n)"
+    }
+  ],
+  "notifications-panel": [
+    {
+      "rule": "color-contrast",
+      "target": "#notifications-title"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".item.unread:nth-child(n) > .actions > .btn-ghost.btn-sm[data-testid=\"decline-btn\"]"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "time[datetime=\"#-#-#T#:#:#.#Z\"]"
+    }
+  ],
+  "profile-other": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".btn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".empty"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".sectionTitle:nth-child(n)"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".stat:nth-child(n) > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-first_draw\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-first_draw\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .gameTag"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .gameTag"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .progressArea > .progressLabel"
+    }
+  ],
+  "profile-own": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".empty"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".sectionTitle:nth-child(n)"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".stat:nth-child(n) > .statLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-first_draw\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-first_draw\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_played\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-games_won\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .gameTag"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_games_played\"] > .progressArea > .progressLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .gameTag"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-ttt_perfect_game\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .info > .description"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .info > .name"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "div[data-testid=\"achievement-win_streak\"] > .progressArea > .progressLabel"
+    }
+  ],
+  "room": [
+    {
+      "rule": "color-contrast",
+      "target": ".badge-muted"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".btn-danger"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".gameLabel"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".label"
+    }
+  ],
+  "room-chat": [
+    {
+      "rule": "color-contrast",
+      "target": ".chatTitle"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".floatingBtn"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".gameLabel"
+    }
+  ],
+  "settings-dialog": [
+    {
+      "rule": "color-contrast",
+      "target": ".row:nth-child(n) > .rowLabel > .rowDesc"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".section:nth-child(n) > .label.sectionTitle"
+    },
+    {
+      "rule": "color-contrast",
+      "target": ".section:nth-child(n) > .rows > .row:nth-child(n) > .rowLabel > .rowDesc"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[aria-label=\"Parchment\"] > .skinName"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[title=\"Ivory — Academy hall\"] > .skinName"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[title=\"Obsidian — Midnight tavern\"] > .skinName"
+    },
+    {
+      "rule": "color-contrast",
+      "target": "button[title=\"Slate — Strategy room\"] > .skinName"
+    },
+    {
+      "rule": "select-name",
+      "target": ".row:nth-child(n) > select"
+    },
+    {
+      "rule": "select-name",
+      "target": ".section:nth-child(n) > .rows > .row:nth-child(n) > select"
+    }
+  ]
+}

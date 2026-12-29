@@ -154,6 +154,30 @@ The pool lives in `frontend/tests/e2e/player-pool.ts`. Lock files are in
 | Bot | `bot.spec.ts` | — | Playing against bot opponents |
 | Lobby | `lobby.spec.ts` | — | Room list, game selection, join by code |
 
+### Accessibility checks
+
+`a11y.spec.ts` runs [axe-core](https://github.com/dequelabs/axe-core) on the
+main pages and panels (login, lobby, friends, DMs, notifications, settings,
+profile, room, room chat, each game view, admin tabs). It fails on
+**serious** or **critical** WCAG 2.1 A/AA violations.
+
+Violations that existed when the check was introduced live in
+`frontend/tests/e2e/a11y-baseline.json` (page, rule id, normalized selector),
+so the spec fails only on new ones. Treat the baseline as a to-do list:
+
+- Fix a baselined violation, then delete its entry in the same change.
+  Entries no longer seen are reported as `a11y-baseline-not-seen` test
+  annotations in the HTML report.
+- Never add an entry to make a new violation pass. Fix the markup or styles.
+- Some pages depend on what other tests left behind (open rooms in the lobby,
+  DM conversations, the dealt Root Access hand), so the baseline is the union
+  of several runs. To rebuild it after a batch of fixes, run the whole suite
+  once with `A11Y_UPDATE_BASELINE=replace` on a freshly seeded stack, then a
+  few more times with `A11Y_UPDATE_BASELINE=merge` (fresh and reused stack),
+  and review the diff.
+- Selectors are normalized (CSS-module hashes, `:nth-child()` indexes, ids
+  and numbers in attribute values), so one entry covers every row of a list.
+
 ### Test IDs
 
 All interactive elements use `data-testid` via the `testId()` helper:
