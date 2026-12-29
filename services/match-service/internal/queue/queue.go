@@ -105,6 +105,14 @@ const (
 	shadowTTL = 60 * time.Second
 )
 
+// keyPlayerMatch maps a player to the match they are confirming. It is set
+// atomically with the proposal and blocks Enqueue until the match resolves,
+// so a player cannot be matched twice. It expires with the shadow key as a
+// safety net if the resolution path never runs.
+const keyPlayerMatch = "queue:player_match:"
+
+func playerMatchKey(playerID uuid.UUID) string { return keyPlayerMatch + playerID.String() }
+
 func metaKey(playerID uuid.UUID) string      { return keyQueueMeta + playerID.String() }
 func pendingKey(matchID uuid.UUID) string    { return keyPending + matchID.String() }
 func shadowKey(matchID uuid.UUID) string     { return keyShadow + matchID.String() }
@@ -128,6 +136,10 @@ type Service struct {
 	asynqClient    *asynq.Client
 	asynqInspector *asynq.Inspector
 	backfillCfg    BackfillConfig
+
+	// afterSnapshot runs between the queue snapshot and the proposals in
+	// FindAndPropose. Tests use it to interleave concurrent queue changes.
+	afterSnapshot func()
 }
 
 // New creates a new queue Service. gameID is the game used for ranked
@@ -182,9 +194,26 @@ type QueuePosition struct {
 	EstimatedWaitSec int `json:"estimated_wait_secs"`
 }
 
+// enqueueScript adds a player to the queue only if they are neither queued
+// nor confirming a match. Doing the check and the ZADD in one script closes
+// the window where a proposal could land between them.
+//
+// KEYS: 1 queue sorted set, 2 player meta hash, 3 player match key.
+// ARGV: 1 player ID, 2 MMR, 3 joined_at, 4 meta TTL seconds.
+// Returns 1 on success, 0 if already queued, -1 if a match is pending.
+var enqueueScript = redis.NewScript(`
+if redis.call('ZSCORE', KEYS[1], ARGV[1]) then return 0 end
+if redis.call('EXISTS', KEYS[3]) == 1 then return -1 end
+redis.call('HSET', KEYS[2], 'joined_at', ARGV[3], 'mmr', ARGV[2])
+redis.call('EXPIRE', KEYS[2], ARGV[4])
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+return 1
+`)
+
 // Enqueue adds a player to the ranked queue.
 // Returns ErrBanned if the player is currently serving a penalty ban.
 // Returns ErrAlreadyQueued if the player is already in the queue.
+// Returns ErrMatchPending if the player is confirming a proposed match.
 func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePosition, error) {
 	// Check for active ban.
 	ban, err := s.BanStatus(ctx, playerID)
@@ -203,6 +232,13 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 	if err != redis.Nil {
 		return QueuePosition{}, fmt.Errorf("Enqueue: zscore: %w", err)
 	}
+	pending, err := s.rdb.Exists(ctx, playerMatchKey(playerID)).Result()
+	if err != nil {
+		return QueuePosition{}, fmt.Errorf("Enqueue: player match: %w", err)
+	}
+	if pending > 0 {
+		return QueuePosition{}, ErrMatchPending
+	}
 
 	// Fetch current rating for MMR score via rating-service gRPC.
 	mmr := rating.DefaultMMR
@@ -214,18 +250,21 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 		mmr = resp.Mmr
 	}
 
-	now := time.Now()
-
-	meta := map[string]any{
-		"joined_at": now.UTC().Format(time.RFC3339),
-		"mmr":       mmr,
+	res, err := enqueueScript.Run(ctx, s.rdb,
+		[]string{keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID)},
+		playerID.String(),
+		strconv.FormatFloat(mmr, 'f', -1, 64),
+		time.Now().UTC().Format(time.RFC3339),
+		int(QueueMetaTTL.Seconds()),
+	).Int()
+	if err != nil {
+		return QueuePosition{}, fmt.Errorf("Enqueue: script: %w", err)
 	}
-	pipe := s.rdb.Pipeline()
-	pipe.HSet(ctx, metaKey(playerID), meta)
-	pipe.Expire(ctx, metaKey(playerID), QueueMetaTTL)
-	pipe.ZAdd(ctx, keyQueueSortedSet, redis.Z{Score: mmr, Member: playerID.String()})
-	if _, err := pipe.Exec(ctx); err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: pipeline: %w", err)
+	switch res {
+	case 0:
+		return QueuePosition{}, ErrAlreadyQueued
+	case -1:
+		return QueuePosition{}, ErrMatchPending
 	}
 
 	pos, err := s.queuePosition(ctx, playerID)
@@ -312,7 +351,9 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 	}
 	s.cancelExpiry(matchID)
 
-	return s.startMatch(ctx, playerA, playerB, mmrA, mmrB)
+	err = s.startMatch(ctx, playerA, playerB, mmrA, mmrB)
+	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
+	return err
 }
 
 // Decline records that playerID has declined the proposed match.
@@ -342,6 +383,7 @@ func (s *Service) Decline(ctx context.Context, playerID uuid.UUID, matchID uuid.
 		return nil // already resolved
 	}
 	s.cancelExpiry(matchID)
+	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
 
 	// Re-queue the other player if they had already accepted.
 	other := playerB
@@ -384,12 +426,19 @@ func (s *Service) Decline(ctx context.Context, playerID uuid.UUID, matchID uuid.
 // It is safe to call concurrently from multiple instances — only the
 // instance that acquires the lock does work.
 func (s *Service) FindAndPropose(ctx context.Context) {
-	// Acquire distributed lock.
-	ok, err := s.rdb.SetNX(ctx, keyMatchmakeLock, "1", lockTTL).Result() //nolint:staticcheck // SetNX is the idiomatic atomic lock primitive; SET ... NX would add noise without functional benefit
+	// Acquire distributed lock. The token lets us release only our own lock:
+	// a tick that outlives lockTTL must not delete the lock another instance
+	// acquired after ours expired.
+	token := uuid.NewString()
+	ok, err := s.rdb.SetNX(ctx, keyMatchmakeLock, token, lockTTL).Result() //nolint:staticcheck // SetNX is the idiomatic atomic lock primitive; SET ... NX would add noise without functional benefit
 	if err != nil || !ok {
 		return // another instance is processing
 	}
-	defer s.rdb.Del(ctx, keyMatchmakeLock)
+	defer func() {
+		if err := delIfEqualsScript.Run(ctx, s.rdb, []string{keyMatchmakeLock}, token).Err(); err != nil {
+			slog.Error("queue: release matchmaking lock", "error", err)
+		}
+	}()
 
 	// Snapshot the queue.
 	members, err := s.rdb.ZRangeWithScores(ctx, keyQueueSortedSet, 0, -1).Result()
@@ -422,6 +471,10 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 		mm.EnqueueAt(p, joinedAt)
 	}
 
+	if s.afterSnapshot != nil {
+		s.afterSnapshot()
+	}
+
 	matches := mm.FindMatches(time.Now())
 	for _, match := range matches {
 		if len(match.Teams) != 2 || len(match.Teams[0]) != 1 || len(match.Teams[1]) != 1 {
@@ -444,33 +497,26 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 		}
 
 		matchID := uuid.New()
-		key := pendingKey(matchID)
-
-		sKey := shadowKey(matchID)
-		pipe := s.rdb.Pipeline()
-		pipe.HSet(ctx, key, map[string]any{
-			"player_a":   pAStr,
-			"player_b":   pBStr,
-			"accepted_a": "0",
-			"accepted_b": "0",
-			"mmr_a":      strconv.FormatFloat(mmrA, 'f', -1, 64),
-			"mmr_b":      strconv.FormatFloat(mmrB, 'f', -1, 64),
-		})
-		pipe.Expire(ctx, key, ConfirmationWindowSecs*time.Second)
-		// Shadow key outlives pending — used by ListenExpiry to identify
-		// who accepted vs who timed out.
-		pipe.HSet(ctx, sKey, map[string]any{
-			"player_a":   pAStr,
-			"player_b":   pBStr,
-			"accepted_a": "0",
-			"accepted_b": "0",
-		})
-		pipe.Expire(ctx, sKey, shadowTTL)
-		// Remove both players from the sorted set while confirmation is pending.
-		pipe.ZRem(ctx, keyQueueSortedSet, pAStr, pBStr)
-		pipe.Del(ctx, metaKey(pA), metaKey(pB))
-		if _, err := pipe.Exec(ctx); err != nil {
+		claimed, err := proposeScript.Run(ctx, s.rdb,
+			[]string{
+				keyQueueSortedSet, metaKey(pA), metaKey(pB),
+				pendingKey(matchID), shadowKey(matchID),
+				playerMatchKey(pA), playerMatchKey(pB),
+			},
+			pAStr, pBStr, matchID.String(),
+			strconv.FormatFloat(mmrA, 'f', -1, 64),
+			strconv.FormatFloat(mmrB, 'f', -1, 64),
+			ConfirmationWindowSecs, int(shadowTTL.Seconds()),
+		).Int()
+		if err != nil {
 			slog.Error("queue: propose match", "match_id", matchID, "error", err)
+			continue
+		}
+		if claimed == 0 {
+			// One of the players left the queue (or was claimed elsewhere)
+			// after the snapshot. The other stays queued for the next tick.
+			slog.Info("queue: proposal skipped, player no longer queued",
+				"player_a", pAStr, "player_b", pBStr)
 			continue
 		}
 
@@ -490,6 +536,54 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 			"player_b", pBStr,
 			"quality", match.Quality,
 		)
+	}
+}
+
+// proposeScript claims both players for a match in one atomic step: it
+// re-validates that both are still queued and not confirming another match,
+// removes them from the queue, and writes the pending, shadow and per-player
+// match keys. Returns 1 if the match was created, 0 if either player was gone.
+//
+// KEYS: 1 queue, 2 meta A, 3 meta B, 4 pending, 5 shadow, 6 player match A,
+// 7 player match B.
+// ARGV: 1 player A, 2 player B, 3 match ID, 4 MMR A, 5 MMR B,
+// 6 confirmation TTL seconds, 7 shadow TTL seconds.
+var proposeScript = redis.NewScript(`
+if not redis.call('ZSCORE', KEYS[1], ARGV[1]) or not redis.call('ZSCORE', KEYS[1], ARGV[2]) then
+  return 0
+end
+if redis.call('EXISTS', KEYS[6]) == 1 or redis.call('EXISTS', KEYS[7]) == 1 then
+  return 0
+end
+redis.call('ZREM', KEYS[1], ARGV[1], ARGV[2])
+redis.call('DEL', KEYS[2], KEYS[3])
+redis.call('HSET', KEYS[4], 'player_a', ARGV[1], 'player_b', ARGV[2],
+  'accepted_a', '0', 'accepted_b', '0', 'mmr_a', ARGV[4], 'mmr_b', ARGV[5])
+redis.call('EXPIRE', KEYS[4], ARGV[6])
+redis.call('HSET', KEYS[5], 'player_a', ARGV[1], 'player_b', ARGV[2],
+  'accepted_a', '0', 'accepted_b', '0')
+redis.call('EXPIRE', KEYS[5], ARGV[7])
+redis.call('SET', KEYS[6], ARGV[3], 'EX', ARGV[7])
+redis.call('SET', KEYS[7], ARGV[3], 'EX', ARGV[7])
+return 1
+`)
+
+// delIfEqualsScript deletes KEYS[1] only if its value is ARGV[1].
+var delIfEqualsScript = redis.NewScript(`
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`)
+
+// clearPlayerMatch releases the per-player match keys once matchID is
+// resolved, so both players can queue again. A key that already points at a
+// newer match is left alone.
+func (s *Service) clearPlayerMatch(ctx context.Context, matchID uuid.UUID, players ...uuid.UUID) {
+	for _, p := range players {
+		if err := delIfEqualsScript.Run(ctx, s.rdb, []string{playerMatchKey(p)}, matchID.String()).Err(); err != nil {
+			slog.Error("queue: clear player match", "match_id", matchID, "player_id", p, "error", err)
+		}
 	}
 }
 
@@ -565,6 +659,7 @@ func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) {
 
 	playerA, _ := uuid.Parse(fields["player_a"])
 	playerB, _ := uuid.Parse(fields["player_b"])
+	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
 	acceptedA := fields["accepted_a"] == "1"
 	acceptedB := fields["accepted_b"] == "1"
 
@@ -800,6 +895,7 @@ func (e *ErrBanned) Error() string {
 
 var (
 	ErrAlreadyQueued       = fmt.Errorf("player is already in the queue")
+	ErrMatchPending        = fmt.Errorf("player is confirming a proposed match")
 	ErrMatchNotFound       = fmt.Errorf("match not found or already expired")
 	ErrNotMatchParticipant = fmt.Errorf("player is not a participant in this match")
 )
@@ -810,6 +906,7 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe := s.rdb.Pipeline()
 	pipe.ZRem(ctx, keyQueueSortedSet, playerID.String())
 	pipe.Del(ctx, metaKey(playerID))
+	pipe.Del(ctx, playerMatchKey(playerID))
 	pipe.Del(ctx, declinesKey(playerID))
 	pipe.Del(ctx, banKey(playerID))
 	_, err := pipe.Exec(ctx)
