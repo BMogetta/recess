@@ -1,13 +1,16 @@
 name: CodeQL
 
+# No schedule trigger here on purpose. In a public repo GitHub auto-disables
+# any workflow with a schedule after 60 days without activity, and a disabled
+# workflow never reports the "CodeQL: *" checks that the main ruleset
+# requires, which blocks every PR. The weekly scan lives in
+# codeql-scheduled.yml so only that file can go dormant.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-  schedule:
-    # Weekly, Monday 05:17 UTC — off-peak to avoid runner contention.
-    - cron: '17 5 * * 1'
+  workflow_call:
 
 permissions:
   contents: read
