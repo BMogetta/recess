@@ -389,3 +389,19 @@ func TestLeaderboardPagination(t *testing.T) {
 		t.Error("page 2 should have bob")
 	}
 }
+
+// A database failure must surface as an error, not as a brand-new player's
+// default rating: callers (matchmaking, the public rating endpoint) would
+// otherwise treat an outage as everyone being at 1500.
+func TestGetRating_DBErrorIsNotMaskedAsDefault(t *testing.T) {
+	env := newTestEnv(t)
+	playerID := env.seedPlayer(t, "alice")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	r, err := env.store.GetRating(ctx, playerID, "tictactoe")
+	if err == nil {
+		t.Fatalf("expected an error from a failed query, got rating %+v", r)
+	}
+}

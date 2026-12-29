@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/shared/domain/rating"
@@ -57,6 +58,7 @@ type HistoryEntry struct {
 type Store interface {
 	// GetRating returns the current rating for (playerID, gameID).
 	// If no row exists, returns a default-initialised PlayerRating (MMR=1500).
+	// Any other database error is returned, never masked as the default.
 	GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error)
 
 	// GetRatings returns ratings for a batch of playerIDs under the same game.
@@ -110,14 +112,17 @@ func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID stri
 		&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
 		&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
 	)
-	if err != nil {
-		// pgx returns pgx.ErrNoRows — return defaults, not an error.
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A player with no rated games yet starts at the default rating.
 		return &PlayerRating{
 			PlayerID:      playerID,
 			GameID:        gameID,
 			MMR:           rating.DefaultMMR,
 			DisplayRating: rating.DefaultMMR,
 		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get rating: %w", err)
 	}
 	return pr, nil
 }
