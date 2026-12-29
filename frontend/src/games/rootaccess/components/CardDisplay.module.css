@@ -74,7 +74,7 @@
   min-width: 0;
   padding-top: 4px;
   /* Sized so the longest segment ("ENCRYPTED_") fits beside the value. */
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.03em;
   line-height: 1.25;
@@ -99,7 +99,7 @@
 .effect {
   position: relative;
   flex: 1;
-  font-size: 9px;
+  font-size: var(--text-2xs);
   line-height: var(--line-height-tight);
   color: var(--color-text-secondary);
 }
@@ -114,7 +114,7 @@
 .valueLarge {
   display: block;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: var(--text-xl);
   line-height: 1;
   color: color-mix(in srgb, var(--color-interactive) 55%, transparent);
   transform: rotate(180deg);
@@ -140,7 +140,7 @@
   }
 
   .name {
-    font-size: 8px;
+    font-size: var(--text-3xs);
     letter-spacing: 0.04em;
     padding-top: 0;
   }
@@ -150,7 +150,7 @@
   }
 
   .valueLarge {
-    font-size: 18px;
+    font-size: var(--text-lg);
     margin-top: auto;
   }
 

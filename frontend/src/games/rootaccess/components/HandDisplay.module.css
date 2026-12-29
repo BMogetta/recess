@@ -6,7 +6,7 @@
 }
 
 .blockedLabel {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-danger);

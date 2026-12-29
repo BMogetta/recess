@@ -375,6 +375,9 @@
 
   --font-scale: 1;
 
+  /* Card faces and table captions: dense text on 60-132px cards */
+  --text-3xs: calc(0.5rem * var(--font-scale));
+  --text-2xs: calc(0.5625rem * var(--font-scale));
   --text-xs: calc(0.6875rem * var(--font-scale));
   --text-sm: calc(0.75rem * var(--font-scale));
   --text-base: calc(0.875rem * var(--font-scale));

@@ -70,7 +70,7 @@
 
 .slotLabel,
 .setAsideLabel {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--color-text-muted);
