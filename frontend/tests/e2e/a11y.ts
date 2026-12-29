@@ -10,7 +10,7 @@
  *
  * Selectors are normalized so the baseline survives data and style changes:
  * UUIDs, CSS-module hashes, `:nth-child()` indexes and digits inside attribute
- * values are collapsed, and attribute selectors are sorted. The cost is that a new violation on a sibling of a
+ * values or ids are collapsed, and attribute selectors are sorted. The cost is that a new violation on a sibling of a
  * baselined element (another row of the same list) is not reported.
  *
  * Regenerate the baseline only after fixing violations, never to hide new
@@ -46,6 +46,8 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
 const CSS_MODULE_RE = /\._([A-Za-z][\w-]*?)_[a-z0-9]{5}_\d+/g
 const NTH_CHILD_RE = /:nth-child\(\d+\)/g
 const ATTR_VALUE_RE = /="([^"]*)"/g
+// Generated ids (React useId and similar) change with render order.
+const ID_RE = /#([^\s>.:[#]+)/g
 // axe lists attribute selectors in no fixed order (`[a][b]` vs `[b][a]`).
 const ATTR_RUN_RE = /(?:\[[^\]]+\])+/g
 
@@ -56,6 +58,7 @@ export function normalizeTarget(target: string): string {
     .replace(CSS_MODULE_RE, '.$1')
     .replace(NTH_CHILD_RE, ':nth-child(n)')
     .replace(ATTR_VALUE_RE, (_, value: string) => `="${value.replace(/\d+/g, '#')}"`)
+    .replace(ID_RE, (_, id: string) => `#${id.replace(/\d+/g, 'N')}`)
     .replace(ATTR_RUN_RE, run => (run.match(/\[[^\]]+\]/g) ?? []).sort().join(''))
 }
 
@@ -85,6 +88,12 @@ function withLock(fn: () => void): void {
       fs.writeFileSync(lock, String(process.pid), { flag: 'wx' })
       break
     } catch {
+      // A lock left by a crashed worker is stale after a few seconds.
+      try {
+        if (Date.now() - fs.statSync(lock).mtimeMs > 30_000) fs.unlinkSync(lock)
+      } catch {
+        // Released in the meantime.
+      }
       if (Date.now() > deadline) throw new Error(`could not lock ${lock}`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
     }

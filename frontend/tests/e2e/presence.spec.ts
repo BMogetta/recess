@@ -25,7 +25,7 @@ test.describe('Player presence', () => {
   test('presence dot goes offline when player leaves room', async ({ players }) => {
     test.fail(true, SOCKET_CLOSE_BUG)
     // Let the 30s assertion fail on its own: a test timeout is not an expected failure.
-    test.setTimeout(45_000)
+    test.setTimeout(60_000)
     const { p1, p2, p2Id } = players
 
     await setupRoom(p1, p2)
@@ -65,7 +65,7 @@ test.describe('Player presence', () => {
     const { p1, p2, p1Id, p2Ctx } = players
     test.fail(true, SOCKET_CLOSE_BUG)
     // Let the 30s assertion fail on its own: a test timeout is not an expected failure.
-    test.setTimeout(45_000)
+    test.setTimeout(60_000)
 
     await setupAndStartGame(p1, p2, p1Id)
 
@@ -84,7 +84,7 @@ test.describe('Player presence', () => {
   test('opponent presence dot flips online/offline during disconnect', async ({ players }) => {
     test.fail(true, SOCKET_CLOSE_BUG)
     // Let the 30s assertion fail on its own: a test timeout is not an expected failure.
-    test.setTimeout(45_000)
+    test.setTimeout(60_000)
     const { p1, p2, p1Id, p2Ctx } = players
 
     await setupAndStartGame(p1, p2, p1Id)
