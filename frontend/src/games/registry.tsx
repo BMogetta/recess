@@ -27,6 +27,9 @@ interface RendererProps {
 
 type RendererComponent = React.FC<RendererProps>
 
+/** Game state shapes, re-exported for tooling outside src/games (dev preview fixtures). */
+export type { RootAccessState, TicTacToeState }
+
 const TicTacToeRenderer: RendererComponent = ({
   gameData,
   localPlayerId,
