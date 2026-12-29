@@ -44,6 +44,7 @@ WORKSPACE_INPUTS = [
     ".github/workflows/ci.yml",
     ".github/paths-filters.yml",
     "scripts/check-paths-filters.py",
+    "scripts/govulncheck-new.sh",
 ]
 
 GROUP_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s*$")

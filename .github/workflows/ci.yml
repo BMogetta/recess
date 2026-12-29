@@ -164,35 +164,41 @@ jobs:
           path: frontend/dist
           retention-days: 3
 
+  # Blocks only on vulnerabilities the PR makes newly reachable in the Go
+  # modules it touches (HEAD vs base, same toolchain and vuln DB). Advisories
+  # that already affect main are reported here but gated by the scheduled
+  # full scan in govulncheck.yml, so they cannot block unrelated PRs or the
+  # dependency bumps that fix them.
   go-vuln:
-    name: "Go: govulncheck"
+    name: "Vuln: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-modules != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Same toolchain choice as govulncheck.yml: the latest patch of
+      # go.work's minor, which is what the floating Docker builder ships.
+      - name: Resolve Go version
+        id: go
+        run: echo "version=$(awk '/^go /{split($2,v,"."); print v[1]"."v[2]".x"}' go.work)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: go.work
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
           cache: true
       - name: Install govulncheck
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.2.0
-      - name: Run govulncheck across service modules
+      - name: govulncheck (new findings only)
         env:
-          # govulncheck v1.2 chokes on go.work when run per-module —
-          # force module mode so each module is resolved independently.
-          GOWORK: "off"
-        run: |
-          set -e
-          # `shared/` is skipped: testcontainers-go pulls old docker/containerd
-          # transitives that govulncheck flags, but those paths are only
-          # reachable from integration tests, not from service runtime.
-          # TODO(p3): bundle testcontainers upgrade with genproto/grpc
-          # bump so shared/ clears the scan.
-          for mod in $(find ./services ./tools -name go.mod -exec dirname {} \;); do
-            echo "=== $mod ==="
-            (cd "$mod" && govulncheck ./...)
-          done
+          MODULE_DIR: ${{ matrix.module.dir }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/govulncheck-new.sh "$MODULE_DIR" "$BASE_SHA"
 
   # Applies every shared/db migration on fresh Postgres through the production
   # migrator image (as a non-superuser owner, twice, with the prod seed) and

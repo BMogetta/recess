@@ -1,0 +1,89 @@
+name: govulncheck
+
+# Full govulncheck scan of every Go module on main, daily and on Go changes.
+# This is the gate for newly published advisories: a failing run notifies the
+# repo owner and the findings land in code scanning. PRs only block on
+# vulnerabilities they introduce (see go-vuln in ci.yml).
+#
+# Kept out of ci.yml on purpose: GitHub disables scheduled workflows after 60
+# days without repository activity, and that must never take the required
+# "CI Success" check down with it.
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '**/*.go'
+      - '**/go.mod'
+      - '**/go.sum'
+      - 'go.work'
+      - '.github/workflows/govulncheck.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: govulncheck-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  modules:
+    name: List Go modules
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every module, including ones outside go.work (tools/seed-test).
+      - name: Find go.mod files
+        id: list
+        run: |
+          set -euo pipefail
+          matrix=$(find . -path ./frontend -prune -o -name go.mod -print \
+            | sed 's|^\./||; s|/go.mod$||' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: "govulncheck: ${{ matrix.module }}"
+    needs: modules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.modules.outputs.matrix) }}
+    env:
+      # govulncheck v1.2 fails on go.work when run per module, so resolve each
+      # module on its own, the same way the Docker builds do.
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Images are built with the floating golang:<minor>-alpine tag, so they
+      # ship the latest patch release. Scan with that, not go.work's pinned
+      # patch, so stdlib findings reflect what runs in production.
+      - name: Resolve Go version
+        id: go
+        run: echo "version=$(awk '/^go /{split($2,v,"."); print v[1]"."v[2]".x"}' go.work)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          check-latest: true
+          cache: true
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.2.0
+      - name: govulncheck (SARIF)
+        working-directory: ${{ matrix.module }}
+        run: govulncheck -format sarif ./... > "$RUNNER_TEMP/govulncheck.sarif"
+      - name: Upload to code scanning
+        uses: github/codeql-action/upload-sarif@e4fba868fa4b1b91e1fdab776edc8cfbe6e9fb81 # v4.37.3
+        with:
+          sarif_file: ${{ runner.temp }}/govulncheck.sarif
+          category: govulncheck-${{ matrix.module }}
+      - name: govulncheck (fail on reachable vulnerabilities)
+        working-directory: ${{ matrix.module }}
+        run: govulncheck ./...

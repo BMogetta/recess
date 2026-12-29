@@ -172,6 +172,7 @@ go-workspace:
   - '.github/workflows/ci.yml'
   - '.github/paths-filters.yml'
   - 'scripts/check-paths-filters.py'
+  - 'scripts/govulncheck-new.sh'
 
 # CI-only: the migration chain check (scripts/check-migrations.sh). CD ignores it;
 # db-migrate-image.yml builds the migrator image on its own trigger.
