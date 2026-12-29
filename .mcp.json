@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "grafana": {
-      "command": "/home/bruno/.local/bin/uvx",
+      "command": "uvx",
       "args": ["mcp-grafana"],
       "env": {
         "GRAFANA_URL": "http://localhost:53000",
@@ -13,7 +13,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-postgres",
-        "postgresql://claude_ro:${CLAUDE_MCP_RO_PASSWORD}@localhost:55432/recess"
+        "postgresql://claude_mcp_ro:${CLAUDE_MCP_RO_PASSWORD}@localhost:55432/recess"
       ]
     },
     "redis": {
