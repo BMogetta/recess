@@ -1,0 +1,12 @@
+# The Dockerfile runs `npm ci` and then `COPY . .`; a host node_modules would
+# overwrite the clean install with whatever versions happen to be local.
+node_modules
+dist
+coverage
+test-results
+playwright-report
+blob-report
+tests/e2e/.auth
+tests/e2e/.players.json
+.env
+.env.*
