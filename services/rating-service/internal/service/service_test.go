@@ -88,6 +88,15 @@ func (m *mockStore) UpsertRatings(_ context.Context, updates []*store.PlayerRati
 	return nil
 }
 
+func (m *mockStore) ApplyRatings(ctx context.Context, gameID string, playerIDs []uuid.UUID, compute store.RatingUpdateFunc) error {
+	current, _ := m.GetRatings(ctx, playerIDs, gameID)
+	updates, history, err := compute(current)
+	if err != nil {
+		return err
+	}
+	return m.UpsertRatings(ctx, updates, history)
+}
+
 // --- tests -------------------------------------------------------------------
 
 func TestProcessGameFinished_Ranked1v1(t *testing.T) {

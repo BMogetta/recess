@@ -405,3 +405,65 @@ func TestGetRating_DBErrorIsNotMaskedAsDefault(t *testing.T) {
 		t.Fatalf("expected an error from a failed query, got rating %+v", r)
 	}
 }
+
+func TestApplyRatings_LocksDefaultsAndRejectsDuplicateSession(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	p1 := env.seedPlayer(t, "alice")
+	sessionID, resultID := env.seedGameResult(t, p1, "tictactoe")
+
+	compute := func(current map[uuid.UUID]*store.PlayerRating) ([]*store.PlayerRating, []store.HistoryEntry, error) {
+		cur := current[p1]
+		if cur == nil {
+			t.Fatal("compute called without the requested player")
+		}
+		next := *cur
+		next.MMR += 20
+		next.GamesPlayed++
+		return []*store.PlayerRating{&next}, []store.HistoryEntry{{
+			PlayerID: p1, GameID: "tictactoe", SessionID: sessionID, ResultID: resultID,
+			MMRBefore: cur.MMR, MMRAfter: next.MMR, Delta: 20,
+		}}, nil
+	}
+
+	if err := env.store.ApplyRatings(ctx, "tictactoe", []uuid.UUID{p1}, compute); err != nil {
+		t.Fatalf("ApplyRatings: %v", err)
+	}
+	r, _ := env.store.GetRating(ctx, p1, "tictactoe")
+	if r.MMR != 1520 || r.GamesPlayed != 1 {
+		t.Fatalf("after first apply: mmr=%v games=%d, want 1520/1", r.MMR, r.GamesPlayed)
+	}
+
+	err := env.store.ApplyRatings(ctx, "tictactoe", []uuid.UUID{p1}, compute)
+	if !errors.Is(err, store.ErrSessionAlreadyProcessed) {
+		t.Fatalf("second apply: want ErrSessionAlreadyProcessed, got %v", err)
+	}
+	r, _ = env.store.GetRating(ctx, p1, "tictactoe")
+	if r.MMR != 1520 || r.GamesPlayed != 1 {
+		t.Errorf("duplicate applied: mmr=%v games=%d", r.MMR, r.GamesPlayed)
+	}
+}
+
+func TestApplyRatings_ComputeErrorLeavesNoDefaultRow(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	p1 := env.seedPlayer(t, "alice")
+
+	boom := errors.New("boom")
+	err := env.store.ApplyRatings(ctx, "tictactoe", []uuid.UUID{p1},
+		func(map[uuid.UUID]*store.PlayerRating) ([]*store.PlayerRating, []store.HistoryEntry, error) {
+			return nil, nil, boom
+		})
+	if !errors.Is(err, boom) {
+		t.Fatalf("want compute error, got %v", err)
+	}
+	var n int
+	if err := env.pool.QueryRow(ctx,
+		`SELECT COUNT(*) FROM ratings.ratings WHERE player_id = $1`, p1).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Errorf("default rating row survived a rolled-back apply: %d rows", n)
+	}
+}
