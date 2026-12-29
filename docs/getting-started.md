@@ -68,7 +68,7 @@ make down        # stop all services
 make reset       # hard reset (wipes volumes, images, networks)
 make ps          # show running containers
 make logs        # tail logs for all services
-make lint        # run Go vet + Biome across the monorepo
+make lint        # golangci-lint (every Go module) + Biome check, same as CI
 ```
 
 ## Running Tests

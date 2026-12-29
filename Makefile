@@ -213,6 +213,7 @@ setup:
 	check docker --version; \
 	check docker compose version 2>/dev/null || check docker-compose --version; \
 	check jq --version; \
+	check golangci-lint --version; \
 	echo ""; \
 	echo "Code generation (required for make gen-types / gen-proto):"; \
 	check protoc --version; \
@@ -220,7 +221,6 @@ setup:
 	check protoc-gen-go-grpc --version; \
 	echo ""; \
 	echo "Optional:"; \
-	check golangci-lint --version; \
 	check npx --version; \
 	echo ""; \
 	if [ "$$fail" = "1" ]; then \
@@ -238,20 +238,31 @@ setup:
 
 # ── Lint ──────────────────────────────────────────────────────────────────────
 
-# Run linters across the entire monorepo.
-# Go: uses go vet (always matches Go version). Run golangci-lint separately if installed.
+# Run the same linters as CI and fail on any error: golangci-lint in every
+# go.work module, then Biome check on the frontend.
+# Modules in LINT_NEW_ONLY still carry pre-existing findings, so (like CI's
+# only-new-issues) they only fail on issues introduced since the merge base
+# with LINT_BASE.
+GOLANGCI_LINT_VERSION := 2.11.4
+LINT_NEW_ONLY := shared
+LINT_BASE ?= origin/main
+
 lint:
-	@echo "=== Go (go vet) ==="
+	@command -v golangci-lint >/dev/null 2>&1 || { \
+		echo "golangci-lint not found: install v$(GOLANGCI_LINT_VERSION) (same as CI)"; exit 1; }
+	@golangci-lint --version | grep -q " $(GOLANGCI_LINT_VERSION) " || \
+		echo "warning: CI uses golangci-lint v$(GOLANGCI_LINT_VERSION), found: $$(golangci-lint --version | head -1)"
 	@fail=0; \
-	for svc in services/*/; do \
-		[ -f "$$svc/go.mod" ] || continue; \
-		echo "  $$svc"; \
-		cd $(CURDIR)/$$svc && go vet ./... 2>&1 | sed 's/^/    /' || fail=1; \
+	for dir in $$(go list -m -f '{{.Dir}}'); do \
+		mod=$$(basename "$$dir"); \
+		extra=""; \
+		case " $(LINT_NEW_ONLY) " in *" $$mod "*) extra="--new-from-merge-base=$(LINT_BASE)" ;; esac; \
+		echo "=== golangci-lint: $$mod $$extra"; \
+		(cd "$$dir" && golangci-lint run $$extra ./...) || fail=1; \
 	done; \
-	if [ "$$fail" = "1" ]; then exit 1; fi
-	@echo ""
-	@echo "=== Frontend (Biome) ==="
-	cd frontend && npx @biomejs/biome lint ./src || true
+	echo "=== Biome check: frontend"; \
+	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \
+	exit $$fail
 # ── Claude Code launchers ─────────────────────────────────────────────────────
 #
 # Source the appropriate env file into the subshell, then exec claude. The MCP
