@@ -106,7 +106,7 @@ func NewRouter(
 
 		r.Get("/sessions/{sessionID}", handleGetSession(rt))
 		r.Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
-		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore))
+		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore, st, rt))
 		r.With(validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
 		r.With(validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
 		r.With(validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))

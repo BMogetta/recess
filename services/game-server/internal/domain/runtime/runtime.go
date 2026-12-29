@@ -396,6 +396,20 @@ func (svc *Service) FilterState(gameID string, state engine.GameState, playerID 
 	return sf.FilterState(state, engine.PlayerID(playerID.String()))
 }
 
+// FilterMovePayload applies the game's MovePayloadFilter (if any) to a move
+// payload for the given viewer. Games without one return the payload unchanged.
+func (svc *Service) FilterMovePayload(gameID string, payload map[string]any, mover, viewer uuid.UUID) map[string]any {
+	game, err := svc.registry.Get(gameID)
+	if err != nil {
+		return payload
+	}
+	pf, ok := game.(engine.MovePayloadFilter)
+	if !ok {
+		return payload
+	}
+	return pf.FilterMovePayload(payload, engine.PlayerID(mover.String()), engine.PlayerID(viewer.String()))
+}
+
 // GetSessionAndState returns the session, its deserialized state, and optionally
 // the game result if the session is finished.
 func (svc *Service) GetSessionAndState(ctx context.Context, sessionID uuid.UUID) (store.GameSession, engine.GameState, *store.GameResult, error) {

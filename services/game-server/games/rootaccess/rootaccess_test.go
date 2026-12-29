@@ -970,3 +970,66 @@ func TestApplyMove_DoesNotMutateInputState(t *testing.T) {
 		t.Error("ApplyMove mutated the input state.Data — deep copy is missing or broken")
 	}
 }
+
+// Regression: the deck order, the face-down set-aside card and the shuffle
+// seed let any viewer rebuild the other hands by elimination.
+func TestFilterState_HidesDeckOrderSetAsideAndSeed(t *testing.T) {
+	state := mustInit(t, "p1", "p2")
+	deckLen := len(getStringSlice(t, roundtrip(t, state), "deck"))
+	if deckLen == 0 {
+		t.Fatal("fixture: expected a non-empty deck after Init")
+	}
+
+	for _, viewer := range []engine.PlayerID{"p1", ""} {
+		filtered := roundtrip(t, game.FilterState(state, viewer))
+		for _, key := range []string{"game_seed", "set_aside_face_down"} {
+			if _, ok := filtered.Data[key]; ok {
+				t.Errorf("viewer %q: %s must not be visible", viewer, key)
+			}
+		}
+		deck, _ := filtered.Data["deck"].([]any)
+		if len(deck) != deckLen {
+			t.Errorf("viewer %q: deck length = %d, want %d", viewer, len(deck), deckLen)
+		}
+		for i, c := range deck {
+			if c != "" {
+				t.Errorf("viewer %q: deck[%d] = %v, want blank", viewer, i, c)
+			}
+		}
+		if got, _ := filtered.Data["deck_count"].(float64); int(got) != deckLen {
+			t.Errorf("viewer %q: deck_count = %v, want %d", viewer, filtered.Data["deck_count"], deckLen)
+		}
+	}
+	if _, ok := state.Data["game_seed"]; !ok {
+		t.Error("FilterState must not mutate the source state")
+	}
+}
+
+func TestFilterMovePayload_HidesDebuggerResolveFromOthers(t *testing.T) {
+	payload := map[string]any{"card": "debugger_resolve", "keep": "ping", "return": []any{"swap", "backdoor"}}
+
+	own := game.FilterMovePayload(payload, "p1", "p1")
+	if own["keep"] != "ping" || own["return"] == nil {
+		t.Errorf("mover should see their own choice, got %v", own)
+	}
+	for _, viewer := range []engine.PlayerID{"p2", ""} {
+		other := game.FilterMovePayload(payload, "p1", viewer)
+		if _, ok := other["keep"]; ok {
+			t.Errorf("viewer %q sees keep: %v", viewer, other)
+		}
+		if _, ok := other["return"]; ok {
+			t.Errorf("viewer %q sees return: %v", viewer, other)
+		}
+		if other["card"] != "debugger_resolve" {
+			t.Errorf("viewer %q should still see the move type, got %v", viewer, other)
+		}
+	}
+	if payload["keep"] != "ping" {
+		t.Error("FilterMovePayload must not mutate its input")
+	}
+
+	ping := map[string]any{"card": "ping", "target": "p2"}
+	if got := game.FilterMovePayload(ping, "p1", "p2"); got["target"] != "p2" {
+		t.Errorf("public moves must pass through, got %v", got)
+	}
+}
