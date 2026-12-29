@@ -694,6 +694,14 @@ func (g *RootAccess) FilterState(state engine.GameState, playerID engine.PlayerI
 	}
 	filtered.Data["hands"] = handsToAny(filteredHands)
 
+	// Hand sizes are public at a real table, so every viewer gets them; only
+	// the cards themselves stay hidden.
+	handCounts := make(map[string]any, len(hands))
+	for id, hand := range hands {
+		handCounts[id] = len(hand)
+	}
+	filtered.Data["hand_counts"] = handCounts
+
 	// The draw order, the face-down set-aside card and the shuffle seed let a
 	// client reconstruct every hand by elimination, so no viewer gets them.
 	// deck keeps its length with blank entries because clients size the draw

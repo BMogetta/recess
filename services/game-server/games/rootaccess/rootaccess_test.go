@@ -1033,3 +1033,20 @@ func TestFilterMovePayload_HidesDebuggerResolveFromOthers(t *testing.T) {
 		t.Errorf("public moves must pass through, got %v", got)
 	}
 }
+
+func TestFilterState_ExposesHandCountsToEveryViewer(t *testing.T) {
+	state := mustInit(t, "p1", "p2")
+	state = setHand(state, "p1", "swap", "backdoor")
+	state = setHand(state, "p2", "ping")
+
+	for _, viewer := range []engine.PlayerID{"p1", "p2", ""} {
+		filtered := roundtrip(t, game.FilterState(state, viewer))
+		counts, _ := filtered.Data["hand_counts"].(map[string]any)
+		if got, _ := counts["p1"].(float64); got != 2 {
+			t.Errorf("viewer %q: hand_counts[p1] = %v, want 2", viewer, counts["p1"])
+		}
+		if got, _ := counts["p2"].(float64); got != 1 {
+			t.Errorf("viewer %q: hand_counts[p2] = %v, want 1", viewer, counts["p2"])
+		}
+	}
+}
