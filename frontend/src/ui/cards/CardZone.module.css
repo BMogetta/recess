@@ -61,7 +61,13 @@
   pointer-events: none;
 }
 
-/* pile: cards rest on top of each other */
+/* pile: cards rest on top of each other, the zone is exactly one card */
+.zone[data-layout="pile"] {
+  min-width: var(--zone-card-w);
+  min-height: var(--zone-card-h);
+  padding: 0;
+}
+
 .zone[data-layout="pile"] .entry {
   position: absolute;
   top: 50%;
