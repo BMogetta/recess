@@ -100,7 +100,9 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
       if (event.type === 'queue_joined') {
         const payload = event.payload
-        if (payload.reason === 'opponent_declined') {
+        // The server re-queued us after a proposal fell through: close the
+        // match modal and show the queue again.
+        if (payload.reason === 'opponent_declined' || payload.reason === 'match_start_failed') {
           setQueued(Date.now())
         }
       }
