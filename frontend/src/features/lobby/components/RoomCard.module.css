@@ -1,19 +1,54 @@
 .card {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  background: var(--color-bg-surface);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
   transition:
     border-color var(--transition),
-    background var(--transition);
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+/* Accent edge that slides in on hover. */
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--color-interactive);
+  transform: scaleY(0);
+  transition: transform 200ms ease;
 }
 
 .card:hover {
   border-color: var(--color-border-bright);
-  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card-raised);
+  transform: translateY(-1px);
+}
+
+.card:hover::before,
+.card:focus-within::before {
+  transform: scaleY(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card::before {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
 }
 
 .info {
@@ -23,7 +58,8 @@
 }
 
 .code {
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.15em;
   color: var(--color-interactive);
@@ -31,7 +67,7 @@
 
 /* Private room — shows lock icon instead of join code */
 .codePrivate {
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 
 .game {
@@ -48,6 +84,35 @@
 }
 
 .players {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One pip per seat; filled seats glow. */
+.seats {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.seat {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border-bright);
+}
+
+.seatTaken {
+  background: var(--color-interactive);
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 4px var(--color-interactive-glow);
+}
+
+@media (max-width: 640px) {
+  .seats {
+    display: none;
+  }
 }

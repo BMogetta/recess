@@ -20,6 +20,8 @@ export function RoomCard({ view, onJoin, disabled }: Props) {
             {...testId('room-card-private-icon')}
             className={styles.codePrivate}
             title='Private room'
+            role='img'
+            aria-label='Private room'
           >
             🔒
           </span>
@@ -32,6 +34,15 @@ export function RoomCard({ view, onJoin, disabled }: Props) {
       </div>
       <div className={styles.meta}>
         <span className={styles.players}>
+          <span className={styles.seats} aria-hidden='true'>
+            {Array.from({ length: room.max_players }, (_, i) => (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: seats are positional
+                key={i}
+                className={`${styles.seat} ${i < players.length ? styles.seatTaken : ''}`}
+              />
+            ))}
+          </span>
           {players.length}/{room.max_players} players
         </span>
         {!isPrivate && (

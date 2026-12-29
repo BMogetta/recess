@@ -1,11 +1,18 @@
 .banner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-6);
-  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-bg-surface));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
-  border-radius: var(--radius-md);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--color-warning) 16%, var(--color-bg-surface)) 0%,
+    var(--color-bg-surface) 70%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-warning) 30%, transparent);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   margin: var(--space-4) var(--space-8) 0;
   animation: slideIn 0.2s ease;
 }
@@ -32,8 +39,16 @@
   height: 8px;
   border-radius: 50%;
   background: var(--color-warning);
+  box-shadow: 0 0 8px var(--color-warning);
   animation: pulse 1.5s ease infinite;
   flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner,
+  .dot {
+    animation: none;
+  }
 }
 
 @keyframes pulse {
