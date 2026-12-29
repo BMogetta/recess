@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/recess/services/user-service/internal/store"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -14,8 +15,8 @@ func TestIssueBan(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
-	target := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
 	reason := "cheating"
 
 	path := fmt.Sprintf("/api/v1/admin/players/%s/ban", target)
@@ -57,8 +58,8 @@ func TestLiftBan(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
-	target := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
 
 	// Issue a ban first.
 	issuePath := fmt.Sprintf("/api/v1/admin/players/%s/ban", target)
@@ -100,5 +101,81 @@ func TestLiftBan_NotFound(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A caller may only ban players whose role is strictly lower than their own.
+// Owners can never be banned and nobody can ban themselves.
+func TestIssueBan_RoleHierarchy(t *testing.T) {
+	cases := []struct {
+		name       string
+		callerRole store.PlayerRole
+		targetRole store.PlayerRole
+		self       bool
+		want       int
+	}{
+		{"manager bans player", store.RoleManager, store.RolePlayer, false, http.StatusCreated},
+		{"manager bans manager", store.RoleManager, store.RoleManager, false, http.StatusForbidden},
+		{"manager bans owner", store.RoleManager, store.RoleOwner, false, http.StatusForbidden},
+		{"owner bans manager", store.RoleOwner, store.RoleManager, false, http.StatusCreated},
+		{"owner bans owner", store.RoleOwner, store.RoleOwner, false, http.StatusForbidden},
+		{"manager bans self", store.RoleManager, store.RoleManager, true, http.StatusForbidden},
+		{"owner bans self", store.RoleOwner, store.RoleOwner, true, http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := newMockStore()
+			router := newTestRouter(st)
+			caller := st.addPlayer(tc.callerRole)
+			target := caller
+			if !tc.self {
+				target = st.addPlayer(tc.targetRole)
+			}
+
+			path := fmt.Sprintf("/api/v1/admin/players/%s/ban", target)
+			rec := postJSONAs(t, router, path, caller, string(tc.callerRole), map[string]any{"reason": "x"})
+
+			if rec.Code != tc.want {
+				t.Fatalf("expected %d, got %d: %s", tc.want, rec.Code, rec.Body.String())
+			}
+			bans, _ := st.ListBans(context.Background(), target)
+			if tc.want != http.StatusCreated && len(bans) != 0 {
+				t.Fatalf("ban was stored despite %d", rec.Code)
+			}
+		})
+	}
+}
+
+func TestIssueBan_UnknownTarget(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	path := fmt.Sprintf("/api/v1/admin/players/%s/ban", uuid.New())
+	rec := postJSONAs(t, router, path, manager, sharedmw.RoleManager, map[string]any{"reason": "x"})
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A manager must not lift a ban on a peer or an owner (for example one an
+// owner issued against a manager).
+func TestLiftBan_RoleHierarchy(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	owner := st.addPlayer(store.RoleOwner)
+	manager := st.addPlayer(store.RoleManager)
+	otherManager := st.addPlayer(store.RoleManager)
+
+	ban, _ := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: otherManager, BannedBy: owner})
+
+	rec := deleteJSONAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = deleteJSONAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), owner, sharedmw.RoleOwner)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("owner lift: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

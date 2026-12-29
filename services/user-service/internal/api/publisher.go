@@ -101,11 +101,12 @@ func (p *Publisher) PublishFriendshipRequested(ctx context.Context, requesterID,
 	p.enqueue(ctx, TaskFriendshipRequested, evt)
 }
 
-func (p *Publisher) PublishFriendshipAccepted(ctx context.Context, f store.Friendship) {
+func (p *Publisher) PublishFriendshipAccepted(ctx context.Context, f store.Friendship, addresseeUsername string) {
 	evt := events.FriendshipAccepted{
-		Meta:        newMeta(),
-		RequesterID: f.RequesterID.String(),
-		AddresseeID: f.AddresseeID.String(),
+		Meta:              newMeta(),
+		RequesterID:       f.RequesterID.String(),
+		AddresseeID:       f.AddresseeID.String(),
+		AddresseeUsername: addresseeUsername,
 	}
 	p.enqueue(ctx, TaskFriendshipAccepted, evt)
 }

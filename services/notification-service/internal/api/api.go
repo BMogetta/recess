@@ -37,7 +37,6 @@ type Publisher interface {
 
 // NotificationStore abstracts the store operations needed by the API handler.
 type NotificationStore interface {
-	Create(ctx context.Context, p store.CreateParams) (store.Notification, error)
 	Get(ctx context.Context, id uuid.UUID) (store.Notification, error)
 	List(ctx context.Context, playerID uuid.UUID, includeRead bool, readCutoff time.Time, limit, offset int) ([]store.Notification, error)
 	CountNotifications(ctx context.Context, playerID uuid.UUID, includeRead bool, readCutoff time.Time) (int, error)
@@ -69,10 +68,6 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/api/v1/notifications/{notificationID}/read", h.markRead)
 	r.Post("/api/v1/notifications/{notificationID}/accept", h.accept)
 	r.Post("/api/v1/notifications/{notificationID}/decline", h.decline)
-
-	// Internal endpoint — called by other services to create notifications.
-	// Must only be reachable on the internal network, not exposed via Traefik.
-	r.Post("/internal/notifications", h.create)
 }
 
 // GET /players/{playerID}/notifications?include_read=false
@@ -224,27 +219,6 @@ func (h *Handler) executeAcceptSideEffect(ctx context.Context, n store.Notificat
 	default:
 		return nil
 	}
-}
-
-// POST /internal/notifications
-// Body: store.CreateParams JSON. No auth — internal network only.
-func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	var p store.CreateParams
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
-		writeError(w, http.StatusBadRequest, apierrors.InvalidInput)
-		return
-	}
-	n, err := h.store.Create(r.Context(), p)
-	if err != nil {
-		h.log.Error("create notification", "player_id", p.PlayerID, "type", p.Type, "error", err)
-		writeError(w, http.StatusInternalServerError, apierrors.InternalError)
-		return
-	}
-	h.pub.PublishToPlayer(r.Context(), n.PlayerID, sharedws.Event{
-		Type:    sharedws.EventNotificationReceived,
-		Payload: n,
-	})
-	writeJSON(w, http.StatusCreated, n)
 }
 
 func (h *Handler) parseNotificationRequest(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {

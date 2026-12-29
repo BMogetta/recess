@@ -54,7 +54,8 @@ func (m *mockStore) GetFriendship(_ context.Context, playerA, playerB uuid.UUID)
 	if f, ok := m.friendships[friendKey(playerB, playerA)]; ok {
 		return f, nil
 	}
-	return store.Friendship{}, store.ErrNotFound
+	// Matches the Postgres store: no relationship is a zero value, not an error.
+	return store.Friendship{}, nil
 }
 
 func (m *mockStore) ListFriends(_ context.Context, playerID uuid.UUID) ([]store.FriendshipView, error) {
@@ -425,12 +426,42 @@ func (m *mockStore) ListAchievements(_ context.Context, playerID uuid.UUID) ([]s
 	return out, nil
 }
 
+func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) []store.AchievementUpdate) (bool, error) {
+	current, _ := m.ListAchievements(ctx, playerID)
+	for _, u := range compute(current) {
+		if _, err := m.UpsertAchievement(ctx, playerID, u.Key, u.Tier, u.Progress); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 // --- Admin: players ----------------------------------------------------------
 
 func (m *mockStore) ListPlayers(_ context.Context, limit, offset int) ([]store.Player, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.players, nil
+}
+
+func (m *mockStore) GetPlayerRole(_ context.Context, playerID uuid.UUID) (store.PlayerRole, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, p := range m.players {
+		if p.ID == playerID {
+			return p.Role, nil
+		}
+	}
+	return "", store.ErrNotFound
+}
+
+// addPlayer seeds a player with the given role and returns its ID.
+func (m *mockStore) addPlayer(role store.PlayerRole) uuid.UUID {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id := uuid.New()
+	m.players = append(m.players, store.Player{ID: id, Username: "p-" + id.String()[:8], Role: role})
+	return id
 }
 
 func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) error {

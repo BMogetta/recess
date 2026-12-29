@@ -40,9 +40,6 @@ const (
 	taskFriendshipRequested = "notification:friendship-requested"
 	taskFriendshipAccepted  = "notification:friendship-accepted"
 	taskAchievementUnlocked = "notification:achievement-unlocked"
-
-	dedupeKeyPrefix = "dedup:notification-service:"
-	dedupeTTL       = 24 * time.Hour
 )
 
 // NotificationCreator persists notifications. Implemented by *store.Store.
@@ -155,13 +152,6 @@ func (c *Consumer) handleFriendshipRequested(ctx context.Context, task *asynq.Ta
 		return fmt.Errorf("invalid addressee_id: %w", err)
 	}
 
-	if seen, err := c.seenEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
-	} else if seen {
-		c.log.Info("skipping duplicate friendship.requested", "event_id", evt.EventID)
-		return nil
-	}
-
 	p := store.PayloadFriendRequest{
 		FromPlayerID: evt.RequesterID,
 		FromUsername: evt.RequesterUsername,
@@ -215,13 +205,6 @@ func (c *Consumer) handleFriendshipAccepted(ctx context.Context, task *asynq.Tas
 		return fmt.Errorf("invalid addressee_id: %w", err)
 	}
 
-	if seen, err := c.seenEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
-	} else if seen {
-		c.log.Info("skipping duplicate friendship.accepted", "event_id", evt.EventID)
-		return nil
-	}
-
 	p := store.PayloadFriendRequestAccepted{
 		FromPlayerID: addresseeID.String(),
 		FromUsername: evt.AddresseeUsername,
@@ -267,13 +250,6 @@ func (c *Consumer) handlePlayerBanned(ctx context.Context, payload []byte) error
 	playerID, err := uuid.Parse(evt.PlayerID)
 	if err != nil {
 		return fmt.Errorf("invalid player_id: %w", err)
-	}
-
-	if seen, err := c.seenEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
-	} else if seen {
-		c.log.Info("skipping duplicate player.banned", "event_id", evt.EventID)
-		return nil
 	}
 
 	var expiresAt time.Time
@@ -334,13 +310,6 @@ func (c *Consumer) handleAchievementUnlocked(ctx context.Context, task *asynq.Ta
 		return fmt.Errorf("invalid player_id: %w", err)
 	}
 
-	if seen, err := c.seenEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
-	} else if seen {
-		c.log.Info("skipping duplicate achievement.unlocked", "event_id", evt.EventID)
-		return nil
-	}
-
 	p := store.PayloadAchievementUnlocked{
 		AchievementKey: evt.AchievementKey,
 		Tier:           evt.Tier,
@@ -377,30 +346,6 @@ func (c *Consumer) handleAchievementUnlocked(ctx context.Context, task *asynq.Ta
 		"tier", evt.Tier,
 	)
 	return nil
-}
-
-// seenEvent returns true if the event was already processed within the 24h
-// dedupe window; otherwise records it. Redis errors fail open so a flaky
-// Redis never swallows events — duplicates are still prevented by the
-// (player_id, source_event_id) unique index in the notifications table.
-func (c *Consumer) seenEvent(ctx context.Context, eventID string) (bool, error) {
-	if eventID == "" || c.rdb == nil {
-		return false, nil
-	}
-	res, err := c.rdb.SetArgs(ctx, dedupeKeyPrefix+eventID, "1", redis.SetArgs{
-		Mode: "NX",
-		TTL:  dedupeTTL,
-	}).Result()
-	if err != nil {
-		// Redis returns Nil when the key already exists (NX failed).
-		if errors.Is(err, redis.Nil) {
-			return true, nil
-		}
-		return false, err
-	}
-	// Set returned OK — the key was freshly inserted.
-	_ = res
-	return false, nil
 }
 
 // parseSourceEventID turns a string event_id into a pointer for CreateParams.

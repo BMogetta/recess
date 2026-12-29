@@ -8,6 +8,7 @@ package consumer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -87,71 +88,80 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return nil
 	}
 
+	sessionID, err := uuid.Parse(evt.SessionID)
+	if err != nil {
+		// Permanent: retrying cannot fix it, so drop instead of filling the DLQ.
+		c.log.Error("invalid session_id, skipping event", "session_id", evt.SessionID, "error", err)
+		return nil
+	}
+
+	// Errors are returned so the Streams worker retries or dead-letters the
+	// event. Players already applied on a previous attempt are skipped by the
+	// store, so a retry only redoes the ones that failed.
+	var errs []error
 	for _, sp := range evt.Players {
-		if err := c.evaluatePlayer(ctx, evt, sp); err != nil {
-			c.log.Error("achievement evaluation failed",
-				"player_id", sp.PlayerID,
-				"session_id", evt.SessionID,
-				"error", err,
-			)
+		if err := c.evaluatePlayer(ctx, evt, sessionID, sp); err != nil {
+			errs = append(errs, fmt.Errorf("player %s: %w", sp.PlayerID, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
-func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFinished, sp events.SessionPlayer) error {
+func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFinished, sessionID uuid.UUID, sp events.SessionPlayer) error {
 	playerID, err := uuid.Parse(sp.PlayerID)
 	if err != nil {
-		return fmt.Errorf("invalid player_id: %w", err)
+		// Permanent: skip this player without holding back the others.
+		c.log.Error("invalid player_id, skipping player", "player_id", sp.PlayerID, "session_id", evt.SessionID, "error", err)
+		return nil
 	}
 
-	// Load current achievement state from DB.
-	existing, err := c.store.ListAchievements(ctx, playerID)
-	if err != nil {
-		return fmt.Errorf("list achievements: %w", err)
-	}
-
-	currentState := make(map[string]achievements.Progress, len(existing))
-	for _, a := range existing {
-		currentState[a.AchievementKey] = achievements.Progress{
-			Tier:     a.Tier,
-			Progress: a.Progress,
-		}
-	}
-
-	// Evaluate for unlocks. Each Definition.ComputeProgress closure derives
-	// its own new-progress value from the event + outcome + cur, so no
-	// per-achievement parameters need to leak into this orchestration.
-	unlocks := achievements.Evaluate(evt, sp.Outcome, currentState)
-
-	// Also update progress for all applicable definitions (even without tier-up).
-	defs := achievements.ForGame(evt.GameID)
-	for _, def := range defs {
-		cur := currentState[def.Key]
-		newProgress, changed := achievements.ComputeNewProgress(def, cur, evt, sp.Outcome)
-		if !changed {
-			continue
-		}
-
-		// Check if this def had an unlock.
-		newTier := cur.Tier
-		for _, u := range unlocks {
-			if u.Key == def.Key {
-				newTier = u.NewTier
-				break
+	var unlocks []achievements.Unlock
+	applied, err := c.store.ApplySessionAchievements(ctx, sessionID, playerID, func(existing []store.PlayerAchievement) []store.AchievementUpdate {
+		currentState := make(map[string]achievements.Progress, len(existing))
+		for _, a := range existing {
+			currentState[a.AchievementKey] = achievements.Progress{
+				Tier:     a.Tier,
+				Progress: a.Progress,
 			}
 		}
 
-		if _, err := c.store.UpsertAchievement(ctx, playerID, def.Key, newTier, newProgress); err != nil {
-			c.log.Error("upsert achievement failed",
-				"player_id", sp.PlayerID,
-				"key", def.Key,
-				"error", err,
-			)
+		// Each Definition.ComputeProgress closure derives its own new-progress
+		// value from the event + outcome + cur, so no per-achievement
+		// parameters need to leak into this orchestration.
+		unlocks = achievements.Evaluate(evt, sp.Outcome, currentState)
+
+		// Update progress for all applicable definitions (even without tier-up).
+		var updates []store.AchievementUpdate
+		for _, def := range achievements.ForGame(evt.GameID) {
+			cur := currentState[def.Key]
+			newProgress, changed := achievements.ComputeNewProgress(def, cur, evt, sp.Outcome)
+			if !changed {
+				continue
+			}
+			newTier := cur.Tier
+			for _, u := range unlocks {
+				if u.Key == def.Key {
+					newTier = u.NewTier
+					break
+				}
+			}
+			updates = append(updates, store.AchievementUpdate{Key: def.Key, Tier: newTier, Progress: newProgress})
 		}
+		return updates
+	})
+	if err != nil {
+		return fmt.Errorf("apply session achievements: %w", err)
+	}
+	if !applied {
+		c.log.Info("session already applied to achievements, skipping",
+			"player_id", sp.PlayerID,
+			"session_id", evt.SessionID,
+		)
+		return nil
 	}
 
-	// Publish unlock events.
+	// Publish only after the progress is committed, and only on the attempt
+	// that committed it, so a redelivery cannot announce the same unlock twice.
 	for _, u := range unlocks {
 		c.pub.PublishAchievementUnlocked(ctx, sp.PlayerID, u.Key, u.NewTier, u.TierName)
 		c.log.Info("achievement unlocked",

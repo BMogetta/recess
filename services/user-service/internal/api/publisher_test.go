@@ -191,7 +191,7 @@ func TestPublishFriendshipAccepted(t *testing.T) {
 		AddresseeID: uuid.New(),
 	}
 
-	pub.PublishFriendshipAccepted(context.Background(), f)
+	pub.PublishFriendshipAccepted(context.Background(), f, "bob")
 
 	payload := firstEnqueuedTask(t, mr, QueueNotification, TaskFriendshipAccepted)
 	var evt events.FriendshipAccepted
@@ -200,6 +200,12 @@ func TestPublishFriendshipAccepted(t *testing.T) {
 	}
 	if evt.RequesterID != f.RequesterID.String() {
 		t.Errorf("requester_id mismatch")
+	}
+	if evt.AddresseeID != f.AddresseeID.String() {
+		t.Errorf("addressee_id mismatch")
+	}
+	if evt.AddresseeUsername != "bob" {
+		t.Errorf("addressee_username: got %q, want bob", evt.AddresseeUsername)
 	}
 }
 

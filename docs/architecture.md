@@ -80,7 +80,7 @@ PostgreSQL with schema separation. All schemas live in the same `recess` databas
 | Schema | Owner Service | Tables |
 |--------|---------------|--------|
 | `public` | game-server | players, rooms, game_sessions, game_results, game_configs, notifications, rooms_messages |
-| `users` | user-service | player_profiles, friendships, player_mutes, bans, player_reports, player_achievements |
+| `users` | user-service | player_profiles, friendships, player_mutes, bans, player_reports, player_achievements, achievement_events |
 | `ratings` | rating-service | ratings, rating_history |
 | `admin` | user-service | audit_logs |
 

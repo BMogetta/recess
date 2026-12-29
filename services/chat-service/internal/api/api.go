@@ -14,11 +14,13 @@ import (
 	sharedmw "github.com/recess/shared/middleware"
 )
 
-// UserChecker abstracts the gRPC call to user-service for friendship checks.
-// Nil is accepted — the DM handler skips the friends_only gate when nil (tests).
+// UserChecker abstracts the gRPC call to user-service for relationship checks.
+// When nil, the DM handler fails closed and rejects every DM.
 type UserChecker interface {
-	// AreFriends returns true if the two players have an accepted friendship.
-	AreFriends(ctx context.Context, playerAID, playerBID string) (bool, error)
+	// FriendshipStatus returns the relationship between two players as
+	// user-service reports it: "none", "pending", "accepted" or "blocked"
+	// (a block in either direction).
+	FriendshipStatus(ctx context.Context, playerAID, playerBID string) (string, error)
 }
 
 // FlagChatEnabled is the Unleash flag that gates message sends (room + DM).

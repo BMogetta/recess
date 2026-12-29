@@ -3,12 +3,15 @@ package api
 import (
 	"context"
 	"fmt"
+	"time"
 
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )
+
+const relationshipLookupTimeout = 2 * time.Second
 
 // GRPCUserChecker implements UserChecker via gRPC calls to user-service.
 type GRPCUserChecker struct {
@@ -37,14 +40,18 @@ func (c *GRPCUserChecker) Close() error {
 	return c.conn.Close()
 }
 
-// AreFriends returns true when the friendship status is "accepted".
-func (c *GRPCUserChecker) AreFriends(ctx context.Context, playerAID, playerBID string) (bool, error) {
+// FriendshipStatus returns the relationship status reported by user-service.
+func (c *GRPCUserChecker) FriendshipStatus(ctx context.Context, playerAID, playerBID string) (string, error) {
+	// Every DM waits on this call, so bound it instead of hanging on a stuck
+	// user-service.
+	ctx, cancel := context.WithTimeout(ctx, relationshipLookupTimeout)
+	defer cancel()
 	resp, err := c.client.GetFriendship(ctx, &userv1.GetFriendshipRequest{
 		PlayerAId: playerAID,
 		PlayerBId: playerBID,
 	})
 	if err != nil {
-		return false, fmt.Errorf("user checker: GetFriendship: %w", err)
+		return "", fmt.Errorf("user checker: GetFriendship: %w", err)
 	}
-	return resp.Status == "accepted", nil
+	return resp.Status, nil
 }

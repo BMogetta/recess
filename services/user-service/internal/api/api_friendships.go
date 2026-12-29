@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/recess/services/user-service/internal/social"
 	"github.com/recess/services/user-service/internal/store"
 	sharedmw "github.com/recess/shared/middleware"
 )
@@ -96,6 +97,17 @@ func handleSendFriendRequest(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "cannot send friend request to yourself")
 			return
 		}
+		// A block in either direction also stops friend requests, so a blocked
+		// player cannot keep reaching the blocker through notifications.
+		existing, err := st.GetFriendship(r.Context(), requesterID, targetID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to send friend request")
+			return
+		}
+		if existing.Status == store.FriendshipStatusBlocked {
+			writeError(w, http.StatusForbidden, "cannot send a friend request to this player")
+			return
+		}
 		friendship, err := st.SendFriendRequest(r.Context(), requesterID, targetID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to send friend request")
@@ -124,7 +136,8 @@ func handleAcceptFriendRequest(st store.Store, pub *Publisher) http.HandlerFunc 
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
-		friendship, err := st.AcceptFriendRequest(r.Context(), requesterID, addresseeID)
+		username, _ := sharedmw.UsernameFromContext(r.Context())
+		friendship, err := social.AcceptFriendRequest(r.Context(), st, pub, requesterID, addresseeID, username)
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "friend request not found")
 			return
@@ -133,7 +146,6 @@ func handleAcceptFriendRequest(st store.Store, pub *Publisher) http.HandlerFunc 
 			writeError(w, http.StatusInternalServerError, "failed to accept friend request")
 			return
 		}
-		pub.PublishFriendshipAccepted(r.Context(), friendship)
 		writeJSON(w, http.StatusOK, friendship)
 	}
 }

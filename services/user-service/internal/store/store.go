@@ -96,6 +96,13 @@ type PlayerAchievement struct {
 	UnlockedAt     time.Time `json:"unlocked_at"`
 }
 
+// AchievementUpdate is the new tier and progress computed for one achievement.
+type AchievementUpdate struct {
+	Key      string
+	Tier     int
+	Progress int
+}
+
 // --- Params ------------------------------------------------------------------
 
 type IssueBanParams struct {
@@ -144,7 +151,9 @@ type Store interface {
 	UnmutePlayer(ctx context.Context, muterID, mutedID uuid.UUID) error
 	GetMutedPlayers(ctx context.Context, playerID uuid.UUID) ([]PlayerMute, error)
 
-	// Bans
+	// Bans. IssueBan and LiftBan return ErrForbidden unless the actor's
+	// current role is strictly higher than the target's; owners can never be
+	// banned and nobody can ban or unban themselves.
 	IssueBan(ctx context.Context, params IssueBanParams) (Ban, error)
 	GetBan(ctx context.Context, banID uuid.UUID) (Ban, error)
 	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error
@@ -162,8 +171,15 @@ type Store interface {
 	UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error)
 
 	// Achievements
+	// UpsertAchievement writes one row directly. Session-driven progress must
+	// go through ApplySessionAchievements, which dedupes and serializes it.
 	UpsertAchievement(ctx context.Context, playerID uuid.UUID, key string, tier, progress int) (PlayerAchievement, error)
 	ListAchievements(ctx context.Context, playerID uuid.UUID) ([]PlayerAchievement, error)
+	// ApplySessionAchievements applies one finished session to a player's
+	// achievements exactly once. compute receives the player's current rows
+	// and returns the writes to make. Returns applied=false, without calling
+	// compute, when the (sessionID, playerID) pair was already applied.
+	ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) []AchievementUpdate) (applied bool, err error)
 
 	// Search
 	FindPlayerByUsername(ctx context.Context, username string) (Player, error)
@@ -171,6 +187,7 @@ type Store interface {
 	// Admin — players
 	ListPlayers(ctx context.Context, limit, offset int) ([]Player, error)
 	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) error
+	GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) // ErrNotFound if missing
 
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)

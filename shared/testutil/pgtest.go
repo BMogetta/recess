@@ -29,14 +29,15 @@ func migrationsDir() string {
 type Migration string
 
 const (
-	MigrationInitial      Migration = "001_initial.up.sql"
-	MigrationUserService  Migration = "002_user_service.up.sql"
-	MigrationRating       Migration = "003_rating_service.up.sql"
-	MigrationAdmin        Migration = "004_admin.up.sql"
-	MigrationRebrand      Migration = "005_rebrand_rootaccess.up.sql"
-	MigrationAchievements Migration = "006_achievements_update.up.sql"
-	MigrationBotProfile   Migration = "007_bot_profile.up.sql"
-	MigrationEventOutbox  Migration = "010_event_outbox.up.sql"
+	MigrationInitial           Migration = "001_initial.up.sql"
+	MigrationUserService       Migration = "002_user_service.up.sql"
+	MigrationRating            Migration = "003_rating_service.up.sql"
+	MigrationAdmin             Migration = "004_admin.up.sql"
+	MigrationRebrand           Migration = "005_rebrand_rootaccess.up.sql"
+	MigrationAchievements      Migration = "006_achievements_update.up.sql"
+	MigrationBotProfile        Migration = "007_bot_profile.up.sql"
+	MigrationEventOutbox       Migration = "010_event_outbox.up.sql"
+	MigrationAchievementEvents Migration = "011_achievement_events.up.sql"
 )
 
 // NewTestDB spins up a Postgres container, runs the requested migrations,

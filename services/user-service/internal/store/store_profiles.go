@@ -100,3 +100,63 @@ func (s *pgStore) ListAchievements(ctx context.Context, playerID uuid.UUID) ([]P
 	}
 	return out, rows.Err()
 }
+
+func (s *pgStore) ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) []AchievementUpdate) (bool, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
+		INSERT INTO users.achievement_events (session_id, player_id)
+		VALUES ($1, $2)
+		ON CONFLICT (session_id, player_id) DO NOTHING
+	`, sessionID, playerID)
+	if err != nil {
+		return false, fmt.Errorf("record achievement event: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return false, nil
+	}
+
+	// Progress is read-modify-write. Serialize concurrent sessions of the same
+	// player (different replicas) so neither overwrites the other's increment.
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, playerID); err != nil {
+		return false, fmt.Errorf("lock player achievements: %w", err)
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT id, player_id, achievement_key, tier, progress, unlocked_at
+		FROM users.player_achievements
+		WHERE player_id = $1
+	`, playerID)
+	if err != nil {
+		return false, fmt.Errorf("load achievements: %w", err)
+	}
+	current, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (PlayerAchievement, error) {
+		var a PlayerAchievement
+		err := row.Scan(&a.ID, &a.PlayerID, &a.AchievementKey, &a.Tier, &a.Progress, &a.UnlockedAt)
+		return a, err
+	})
+	if err != nil {
+		return false, fmt.Errorf("scan achievements: %w", err)
+	}
+
+	for _, u := range compute(current) {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO users.player_achievements (player_id, achievement_key, tier, progress)
+			VALUES ($1, $2, $3, $4)
+			ON CONFLICT (player_id, achievement_key) DO UPDATE
+			SET tier     = GREATEST(users.player_achievements.tier, EXCLUDED.tier),
+			    progress = EXCLUDED.progress
+		`, playerID, u.Key, u.Tier, u.Progress); err != nil {
+			return false, fmt.Errorf("upsert achievement %s: %w", u.Key, err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("commit: %w", err)
+	}
+	return true, nil
+}

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -203,13 +204,127 @@ func TestMuteAndUnmute(t *testing.T) {
 	}
 }
 
+func (e testEnv) seedPlayerWithRole(t *testing.T, username string, role store.PlayerRole) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := e.pool.Exec(context.Background(),
+		`INSERT INTO players (id, username, role) VALUES ($1, $2, $3)`, id, username, role)
+	if err != nil {
+		t.Fatalf("seedPlayerWithRole: %v", err)
+	}
+	return id
+}
+
+// The store enforces the ban hierarchy on its own, using the actor's current
+// DB role, so a stale JWT or a handler bug cannot ban a peer or an owner.
+func TestIssueBan_RoleHierarchy(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	owner := env.seedPlayerWithRole(t, "owner", store.RoleOwner)
+	manager := env.seedPlayerWithRole(t, "manager", store.RoleManager)
+	manager2 := env.seedPlayerWithRole(t, "manager2", store.RoleManager)
+	player := env.seedPlayerWithRole(t, "player", store.RolePlayer)
+
+	denied := []struct {
+		name          string
+		actor, target uuid.UUID
+	}{
+		{"manager bans owner", manager, owner},
+		{"manager bans manager", manager, manager2},
+		{"owner bans self", owner, owner},
+		{"player bans player", player, manager},
+	}
+	for _, tc := range denied {
+		if _, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: tc.target, BannedBy: tc.actor}); !errors.Is(err, store.ErrForbidden) {
+			t.Errorf("%s: expected ErrForbidden, got %v", tc.name, err)
+		}
+	}
+	for _, id := range []uuid.UUID{owner, manager, manager2} {
+		if active, _ := env.store.CheckActiveBan(ctx, id); active != nil {
+			t.Errorf("player %s was banned by a denied call", id)
+		}
+	}
+
+	ban, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: manager2, BannedBy: owner})
+	if err != nil {
+		t.Fatalf("owner bans manager: %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, manager); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("manager lifts manager ban: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, owner); err != nil {
+		t.Errorf("owner lifts manager ban: %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, owner); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("lifting twice: expected ErrNotFound, got %v", err)
+	}
+}
+
+// When rows exist in both directions (B blocks A after A's request to B was
+// accepted), GetFriendship must report the block so DM and join gates see it.
+func TestGetFriendship_BlockWinsOverReverseRow(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+	if _, err := env.store.AcceptFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if _, err := env.store.BlockPlayer(ctx, bob, alice); err != nil {
+		t.Fatalf("BlockPlayer: %v", err)
+	}
+
+	for _, pair := range [][2]uuid.UUID{{alice, bob}, {bob, alice}} {
+		f, err := env.store.GetFriendship(ctx, pair[0], pair[1])
+		if err != nil {
+			t.Fatalf("GetFriendship: %v", err)
+		}
+		if f.Status != store.FriendshipStatusBlocked || f.RequesterID != bob {
+			t.Errorf("GetFriendship(%s, %s) = %s by %s, want blocked by bob", pair[0], pair[1], f.Status, f.RequesterID)
+		}
+	}
+}
+
+// A reverse pending request must not hide an accepted friendship.
+func TestGetFriendship_AcceptedWinsOverReversePending(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+	if _, err := env.store.AcceptFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, bob, alice); err != nil {
+		t.Fatalf("reverse SendFriendRequest: %v", err)
+	}
+
+	f, err := env.store.GetFriendship(ctx, alice, bob)
+	if err != nil {
+		t.Fatalf("GetFriendship: %v", err)
+	}
+	if f.Status != store.FriendshipStatusAccepted {
+		t.Errorf("GetFriendship = %s, want accepted", f.Status)
+	}
+}
+
 // --- Bans --------------------------------------------------------------------
 
 func TestBanFlow(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 
-	admin := env.seedPlayer(t, "admin")
+	admin := env.seedPlayerWithRole(t, "admin", store.RoleManager)
 	player := env.seedPlayer(t, "player")
 
 	reason := "cheating"
@@ -434,6 +549,54 @@ func TestAchievements(t *testing.T) {
 	}
 	if len(achievements) != 1 {
 		t.Errorf("expected 1 achievement, got %d", len(achievements))
+	}
+}
+
+func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	player := env.seedPlayer(t, "alice")
+	session := uuid.New()
+
+	increment := func(current []store.PlayerAchievement) []store.AchievementUpdate {
+		progress := 0
+		for _, a := range current {
+			if a.AchievementKey == "games_played" {
+				progress = a.Progress
+			}
+		}
+		return []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}}
+	}
+
+	applied, err := env.store.ApplySessionAchievements(ctx, session, player, increment)
+	if err != nil || !applied {
+		t.Fatalf("first apply: applied=%v err=%v", applied, err)
+	}
+
+	called := false
+	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) []store.AchievementUpdate {
+		called = true
+		return increment(c)
+	})
+	if err != nil {
+		t.Fatalf("second apply: %v", err)
+	}
+	if applied || called {
+		t.Errorf("same session applied twice: applied=%v compute called=%v", applied, called)
+	}
+
+	// A different session for the same player still counts.
+	if applied, err := env.store.ApplySessionAchievements(ctx, uuid.New(), player, increment); err != nil || !applied {
+		t.Fatalf("other session: applied=%v err=%v", applied, err)
+	}
+
+	rows, err := env.store.ListAchievements(ctx, player)
+	if err != nil {
+		t.Fatalf("ListAchievements: %v", err)
+	}
+	if len(rows) != 1 || rows[0].Progress != 2 {
+		t.Errorf("expected one games_played row with progress 2, got %+v", rows)
 	}
 }
 
