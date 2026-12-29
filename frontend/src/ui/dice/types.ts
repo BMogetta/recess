@@ -14,6 +14,8 @@ export interface DieProps {
   announce?: boolean
   /** Extra delay before the toss, used by the tray to stagger dice. */
   delayMs?: number
+  /** Scales how far the die is thrown from; compact trays use a short toss. */
+  tossScale?: number
 }
 
 export interface CoinProps {
@@ -23,6 +25,7 @@ export interface CoinProps {
   size?: DiceSize
   announce?: boolean
   delayMs?: number
+  tossScale?: number
 }
 
 export type TrayItem =

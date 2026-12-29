@@ -147,6 +147,7 @@ export function Die({
   size = 'md',
   announce = true,
   delayMs = 0,
+  tossScale = 1,
 }: DieProps) {
   const reduced = useReducedMotion() ?? false
   const { phase, settledValue, rollId } = useRoll({ value, rollKey, reduced, delayMs, onSettled })
@@ -183,8 +184,8 @@ export function Die({
     }
   } else if (phase === 'landing') {
     body = {
-      x: [70 * path.side, 18 * path.side, -4 * path.side, 0],
-      y: [-120, 0, -28, 0, -7, 0],
+      x: [70 * path.side * tossScale, 18 * path.side * tossScale, -4 * path.side, 0],
+      y: [-120 * tossScale, 0, -28 * tossScale, 0, -7 * tossScale, 0],
       rotate: [path.side * 360 * path.spin, path.side * 90, path.side * -8, 0],
       transition: { ...toss, delay, y: { ...toss, delay, times: [0, 0.35, 0.55, 0.72, 0.86, 1] } },
     }

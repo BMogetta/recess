@@ -25,6 +25,8 @@ export function DiceTray({
   onSettled,
   label = 'Dice tray',
 }: DiceTrayProps) {
+  // Small trays sit in tight bars: a short toss keeps dice inside them.
+  const tossScale = size === 'sm' ? 0.3 : 1
   const [settled, setSettled] = useState<Set<string>>(new Set())
   const [announcement, setAnnouncement] = useState('')
   const firstKey = useRef(rollKey)
@@ -64,6 +66,7 @@ export function DiceTray({
             size={size}
             announce={false}
             delayMs={i * staggerMs}
+            tossScale={tossScale}
             onSettled={() => markSettled(item.id)}
           />
         ) : (
@@ -75,6 +78,7 @@ export function DiceTray({
             size={size}
             announce={false}
             delayMs={i * staggerMs}
+            tossScale={tossScale}
             onSettled={() => markSettled(item.id)}
           />
         ),

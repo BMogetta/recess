@@ -33,6 +33,7 @@ export function Coin({
   size = 'md',
   announce = true,
   delayMs = 0,
+  tossScale = 1,
 }: CoinProps) {
   const reduced = useReducedMotion() ?? false
   const { phase, settledValue, rollId } = useRoll({
@@ -60,7 +61,7 @@ export function Coin({
   } else if (phase === 'landing') {
     flip = {
       rotateY: [0, turns * 360 + restY],
-      y: [0, -130, 0, -14, 0],
+      y: [0, -130 * tossScale, 0, -14 * tossScale, 0],
       transition: {
         duration: LAND_MS / 1000,
         delay,
