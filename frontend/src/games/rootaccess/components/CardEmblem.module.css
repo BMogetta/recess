@@ -1,0 +1,24 @@
+/* Card emblems: one stroke style, coloured by the theme accent. */
+
+.emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-interactive);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px var(--color-interactive-glow));
+}
+
+.fill {
+  fill: color-mix(in srgb, var(--color-interactive) 16%, transparent);
+  stroke: none;
+}
+
+.dot {
+  fill: var(--color-interactive);
+  stroke: none;
+}

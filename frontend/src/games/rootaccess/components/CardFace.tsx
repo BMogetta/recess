@@ -2,9 +2,35 @@ import { Fragment } from 'react'
 import type { CardName } from './CardDisplay'
 import { CARD_META } from './CardDisplay'
 import styles from './CardDisplay.module.css'
+import { CardEmblem } from './CardEmblem'
 
 interface Props {
   card: CardName
+  /** Thumbnail variant: no rules text. Narrow cards also drop it on their own. */
+  compact?: boolean
+}
+
+type Tier = 'low' | 'mid' | 'high' | 'apex'
+
+/** Restrained rank tiers: 0-2, 3-5, 6-8, and the top card. */
+function tierOf(value: number): Tier {
+  if (value >= 9) return 'apex'
+  if (value >= 6) return 'high'
+  if (value >= 3) return 'mid'
+  return 'low'
+}
+
+const PATTERN: Record<CardName, 'circuit' | 'hex' | 'scan' | 'rings' | 'grid'> = {
+  backdoor: 'grid',
+  ping: 'rings',
+  sniffer: 'scan',
+  buffer_overflow: 'scan',
+  firewall: 'hex',
+  reboot: 'rings',
+  debugger: 'circuit',
+  swap: 'circuit',
+  encrypted_key: 'hex',
+  root: 'circuit',
 }
 
 /**
@@ -28,17 +54,27 @@ function breakable(label: string) {
 }
 
 /** @package */
-export function CardFace({ card }: Props) {
+export function CardFace({ card, compact = false }: Props) {
   const meta = CARD_META[card]
 
   return (
-    <div className={styles.cardFace} data-card={card}>
+    <div
+      className={styles.cardFace}
+      data-card={card}
+      data-tier={tierOf(meta.value)}
+      data-compact={compact || undefined}
+    >
       <div className={styles.header}>
         <span className={styles.value}>{meta.value}</span>
         <span className={styles.name}>{breakable(meta.label)}</span>
       </div>
-      <span className={styles.rule} aria-hidden='true' />
-      <div className={styles.effect}>{meta.effect}</div>
+      <div className={styles.art} data-pattern={PATTERN[card]}>
+        <span className={styles.sheen} aria-hidden='true' />
+        <div className={styles.emblemBox}>
+          <CardEmblem card={card} />
+        </div>
+      </div>
+      {!compact && <div className={styles.effect}>{meta.effect}</div>}
       <div className={styles.footer}>
         <span className={styles.valueLarge}>{meta.value}</span>
       </div>

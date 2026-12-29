@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { CARD_META, type CardName } from '../CardDisplay'
+import { emblemTitle } from '../CardEmblem'
 import { CardFace } from '../CardFace'
 
 const ALL_CARDS: CardName[] = [
@@ -51,5 +52,31 @@ describe('CardFace', () => {
       }
       unmount()
     }
+  })
+
+  it.each(ALL_CARDS)('%s has its own emblem with an accessible name', card => {
+    render(<CardFace card={card} />)
+    const emblem = screen.getByRole('img', { name: emblemTitle(card) })
+    expect(emblem.tagName.toLowerCase()).toBe('svg')
+  })
+
+  it('gives every card a distinct emblem', () => {
+    expect(new Set(ALL_CARDS.map(emblemTitle)).size).toBe(ALL_CARDS.length)
+  })
+
+  it('drops the rules text in the compact variant but keeps name, value and emblem', () => {
+    const { container } = render(<CardFace card='debugger' compact={true} />)
+    expect(screen.queryByText(CARD_META.debugger.effect)).not.toBeInTheDocument()
+    expect(container.textContent).toContain('DEBUGGER')
+    expect(screen.getByRole('img', { name: emblemTitle('debugger') })).toBeInTheDocument()
+  })
+
+  it('marks rank tiers, with the top card on its own tier', () => {
+    const tier = (card: CardName) =>
+      (render(<CardFace card={card} />).container.firstElementChild as HTMLElement).dataset.tier
+    expect(tier('ping')).toBe('low')
+    expect(tier('firewall')).toBe('mid')
+    expect(tier('swap')).toBe('high')
+    expect(tier('root')).toBe('apex')
   })
 })
