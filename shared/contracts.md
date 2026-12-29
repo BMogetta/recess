@@ -161,6 +161,13 @@ Producer + Worker helpers live in `shared/streams/`.
 **Payload:** session_id, room_id, game_id, mode, ended_by, winner_id,
 is_draw, duration_secs, move_count, players[]
 
+Published exactly once for every session that ends with a `game_results`
+row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
+(`timeout`) and ready-handshake timeout (`ready_timeout`), in every mode.
+A ranked ready timeout is rated by outcome like any other match (the
+no-show takes a loss). An admin force-close records no result and
+publishes nothing.
+
 #### `player.banned`
 **Publisher:** user-service
 **Stream:** `player.banned`

@@ -40,6 +40,13 @@ type applyOpts struct {
 	// fromTurnTimer marks a move applied by the turn timer's own handler. The
 	// expiring timer task is still active in asynq and cannot be cancelled.
 	fromTurnTimer bool
+	// endedBy overrides the engine-derived ended_by when the move ends the
+	// game, so the stored result and the published event agree.
+	endedBy store.EndedBy
+	// timedOutPlayer, when set, records a turn_timeout session event ahead of
+	// the move. It must be appended before a game-over Persist flushes the
+	// stream, or it would recreate the stream after the session ended.
+	timedOutPlayer *uuid.UUID
 }
 
 // MoveResult is returned after a move is successfully applied.
@@ -304,6 +311,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		if result.Status == engine.ResultDraw {
 			result.EndedBy = string(store.EndedByDraw)
 		}
+		if opts.endedBy != "" {
+			result.EndedBy = string(opts.endedBy)
+		}
 	}
 
 	// Persist all DB writes atomically: move recording, state update,
@@ -341,6 +351,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 				return fmt.Errorf("list room players: %w", err)
 			}
 			resultParams := buildGameResultParams(session, result, players)
+			resultParams.EndedBy = store.EndedBy(result.EndedBy)
 			gameResult, err = tx.CreateGameResult(ctx, resultParams)
 			if err != nil {
 				return fmt.Errorf("create game result: %w", err)
@@ -364,6 +375,13 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		svc.timer.Cancel(endedTurn)
 	}
 
+	if svc.events != nil && opts.timedOutPlayer != nil {
+		svc.events.Append(ctx, sessionID, events.TypeTurnTimeout, opts.timedOutPlayer, map[string]any{
+			"timed_out_player": opts.timedOutPlayer.String(),
+			"penalty":          "engine_timeout",
+		})
+	}
+
 	if over {
 
 		players, _ := svc.store.ListRoomPlayers(ctx, session.RoomID)
@@ -379,7 +397,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
 				"winner_id": result.WinnerID,
 				"status":    result.Status,
-				"ended_by":  store.EndedByNormal,
+				"ended_by":  result.EndedBy,
 			})
 			svc.events.Persist(ctx, sessionID)
 		}
@@ -634,6 +652,28 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 			EndedBy:  string(store.EndedByForfeit),
 		},
 	}, nil
+}
+
+// ForceClose ends a session immediately without a result. Manager-only;
+// callers gate access. No game.session.finished is published: there is no
+// game_results row for consumers to reference, and the match counts for
+// nobody. The session event stream is still flushed to Postgres.
+func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID) (store.GameSession, error) {
+	session, err := svc.store.GetGameSession(ctx, sessionID)
+	if err != nil {
+		return store.GameSession{}, ErrSessionNotFound
+	}
+	if err := svc.store.ForceCloseSession(ctx, sessionID); err != nil {
+		return store.GameSession{}, fmt.Errorf("ForceClose: %w", err)
+	}
+	if svc.timer != nil {
+		svc.timer.Cancel(session)
+		svc.timer.CancelReady(sessionID)
+	}
+	if svc.events != nil {
+		svc.events.Persist(ctx, sessionID)
+	}
+	return session, nil
 }
 
 // LoadState replaces the persisted GameState of an active session with the

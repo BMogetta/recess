@@ -133,6 +133,8 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	result, err := h.svc.applyMove(ctx, session.ID, playerUUID, payload, applyOpts{
 		expectedMoveCount: &expected,
 		fromTurnTimer:     true,
+		endedBy:           store.EndedByTimeout,
+		timedOutPlayer:    &playerUUID,
 	})
 	if errors.Is(err, errStaleTurn) {
 		slog.Debug("turn timer: turn ended before timeout applied", "session_id", session.ID)
@@ -146,29 +148,10 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	eventType := ws.EventMoveApplied
 	if result.IsOver {
 		eventType = ws.EventGameOver
-		// Override ended_by for the WS broadcast so clients see "timeout".
-		if result.Result != nil {
-			result.Result.EndedBy = string(store.EndedByTimeout)
-		}
 	}
 
 	players, _ := h.st.ListRoomPlayers(ctx, session.RoomID)
 	h.svc.BroadcastMove(ctx, h.hub, result, eventType, players)
-
-	// ApplyMove records ended_by as "win"/"draw"; correct to "timeout".
-	if result.IsOver {
-		if err := h.st.UpdateGameResultEndedBy(ctx, session.ID, store.EndedByTimeout); err != nil {
-			slog.Error("turn timer: update ended_by failed", "session_id", session.ID, "error", err)
-		}
-	}
-
-	if h.events != nil {
-		timedOutUUID, _ := uuid.Parse(string(timedOutPlayer))
-		h.events.Append(ctx, session.ID, events.TypeTurnTimeout, &timedOutUUID, map[string]any{
-			"timed_out_player": string(timedOutPlayer),
-			"penalty":          "engine_timeout",
-		})
-	}
 
 	// applyMove already armed the timer for the next turn.
 	if !result.IsOver {
@@ -240,6 +223,7 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 	}
 
+	var gameResult store.GameResult
 	if err := h.st.WithTx(ctx, func(tx store.Store) error {
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
@@ -247,7 +231,8 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
 			slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
 		}
-		if _, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+		var err error
+		if gameResult, err = tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: sessionID,
 			GameID:    session.GameID,
 			WinnerID:  winnerID,
@@ -265,6 +250,20 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 		slog.Error("turn timer: ready timeout end session failed", "session_id", sessionID, "error", err)
 		return
+	}
+
+	// Published in every mode, like the other finish paths. In ranked, the
+	// no-show's "loss" outcome is rated like any other loss.
+	if h.svc != nil {
+		h.svc.publishGameFinished(ctx, session, players, gameResult)
+	}
+	if h.events != nil {
+		h.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
+			"winner_id": winnerID,
+			"is_draw":   isDraw,
+			"ended_by":  store.EndedByReadyTimeout,
+		})
+		h.events.Persist(ctx, sessionID)
 	}
 
 	h.hub.Broadcast(session.RoomID, ws.Event{

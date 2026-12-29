@@ -10,8 +10,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/lobby"
+	"github.com/recess/game-server/internal/domain/runtime"
+	"github.com/recess/game-server/internal/platform/api"
+	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
 	sharedmw "github.com/recess/shared/middleware"
+	sharedtestutil "github.com/recess/shared/testutil"
 )
 
 // putJSONAs sends a PUT request with a JSON body and injected auth context.
@@ -754,5 +758,28 @@ func TestHealthz(t *testing.T) {
 	_ = json.NewDecoder(w.Body).Decode(&resp)
 	if resp["status"] != "ok" {
 		t.Errorf("expected status ok, got %s", resp["status"])
+	}
+}
+
+// Force-closing a session ends it for good, so its live event stream must be
+// flushed to Postgres and removed from Redis like any other finish path.
+func TestForceCloseSession_PersistsEventStream(t *testing.T) {
+	s := newFakeStore()
+	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
+	rdb, _ := sharedtestutil.NewTestRedis(t)
+	ev := events.New(rdb, s)
+	rt := runtime.New(s, reg, ev, rdb, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil, nil)
+
+	_, _, sessionID := setupSuspendedSession(t, router, s)
+	id := uuid.MustParse(sessionID)
+	ev.Append(context.Background(), id, events.TypeGameStarted, nil, map[string]any{})
+
+	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	if n, _ := rdb.Exists(context.Background(), "events:session:"+sessionID).Result(); n != 0 {
+		t.Fatal("expected the session event stream to be persisted and deleted")
 	}
 }

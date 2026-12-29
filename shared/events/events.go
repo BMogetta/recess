@@ -46,7 +46,7 @@ type GameSessionFinished struct {
 	RoomID       string         `json:"room_id"`
 	GameID       string         `json:"game_id"`
 	Mode         string         `json:"mode"`          // "casual" | "ranked"
-	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "suspended"
+	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout"
 	WinnerID     string         `json:"winner_id"`     // empty string if draw or suspended
 	IsDraw       bool           `json:"is_draw"`
 	DurationSecs int            `json:"duration_secs"`

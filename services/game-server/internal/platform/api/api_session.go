@@ -574,7 +574,7 @@ func handleVoteResume(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 // DELETE /api/v1/sessions/{sessionID}
 // Force-closes a suspended session. Manager-only.
 // Broadcasts room_closed so all clients can navigate away.
-func handleForceCloseSession(st store.Store, hub *ws.Hub) http.HandlerFunc {
+func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -582,13 +582,12 @@ func handleForceCloseSession(st store.Store, hub *ws.Hub) http.HandlerFunc {
 			return
 		}
 
-		session, err := st.GetGameSession(r.Context(), sessionID)
-		if err != nil {
+		session, err := rt.ForceClose(r.Context(), sessionID)
+		if errors.Is(err, runtime.ErrSessionNotFound) {
 			writeError(w, http.StatusNotFound, "session not found")
 			return
 		}
-
-		if err := st.ForceCloseSession(r.Context(), sessionID); err != nil {
+		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}

@@ -565,17 +565,6 @@ func (f *FakeStore) WithTx(_ context.Context, fn func(store.Store) error) error 
 	return fn(f)
 }
 
-func (f *FakeStore) UpdateGameResultEndedBy(_ context.Context, sessionID uuid.UUID, endedBy store.EndedBy) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r, ok := f.GameResults[sessionID]
-	if !ok {
-		return ErrNotFound
-	}
-	r.EndedBy = endedBy
-	f.GameResults[sessionID] = r
-	return nil
-}
 
 func (f *FakeStore) GetGameResult(_ context.Context, sessionID uuid.UUID) (store.GameResult, error) {
 	f.mu.Lock()
