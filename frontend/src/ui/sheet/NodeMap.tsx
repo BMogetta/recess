@@ -139,6 +139,7 @@ export function NodeMap({
             }}
             className={styles.node}
             data-state={node.state}
+            data-label={node.labelPosition ?? 'below'}
             style={{ left: `${node.x}%`, top: `${(node.y / height) * 100}%` }}
             aria-label={`${node.label}, ${NODE_TEXT[node.state]}`}
             aria-disabled={!canAct || undefined}

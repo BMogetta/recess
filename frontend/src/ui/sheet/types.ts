@@ -78,6 +78,8 @@ export interface MapNode {
   label: string
   state: NodeState
   icon?: ReactNode
+  /** Where the label sits; move it on crowded maps. */
+  labelPosition?: 'below' | 'above' | 'left' | 'right'
 }
 
 export interface MapPath {

@@ -375,14 +375,56 @@
 
 .nodeLabel {
   position: absolute;
-  top: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
   white-space: nowrap;
+  padding: 1px var(--space-1);
   font-size: var(--text-3xs);
   letter-spacing: 0.04em;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
+  /* Paper halo so paths never run through the text. */
+  background: color-mix(in srgb, var(--color-sheet-paper) 88%, transparent);
+  border-radius: var(--radius);
+  text-shadow:
+    0 0 2px var(--color-sheet-paper),
+    0 0 4px var(--color-sheet-paper);
   pointer-events: none;
+  z-index: var(--z-raised);
+}
+
+/* Gap past the node's outermost ring, which grows for some states. */
+.node {
+  --label-gap: 6px;
+}
+
+.node[data-state="available"] {
+  --label-gap: 10px;
+}
+
+.node[data-state="current"] {
+  --label-gap: 12px;
+}
+
+.node[data-label="below"] .nodeLabel {
+  top: calc(100% + var(--label-gap));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.node[data-label="above"] .nodeLabel {
+  bottom: calc(100% + var(--label-gap));
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.node[data-label="left"] .nodeLabel {
+  right: calc(100% + var(--label-gap));
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.node[data-label="right"] .nodeLabel {
+  left: calc(100% + var(--label-gap));
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .node[data-state="locked"] {

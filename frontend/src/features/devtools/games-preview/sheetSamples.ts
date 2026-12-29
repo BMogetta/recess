@@ -138,14 +138,14 @@ export const GARDEN_COLS = PLOT[0].length
 // --- Lantern cave: a small crawl map ------------------------------------------
 
 const CAVE_NODES: Omit<MapNode, 'state'>[] = [
-  { id: 'mouth', x: 8, y: 34, label: 'Cave mouth', icon: '⌂' },
-  { id: 'drip', x: 26, y: 14, label: 'Drip hall', icon: '∴' },
+  { id: 'mouth', x: 8, y: 34, label: 'Cave mouth', icon: '⌂', labelPosition: 'above' },
+  { id: 'drip', x: 26, y: 14, label: 'Drip hall', icon: '∴', labelPosition: 'left' },
   { id: 'moss', x: 28, y: 52, label: 'Moss steps', icon: '≋' },
   { id: 'echo', x: 48, y: 30, label: 'Echo room', icon: '◎' },
   { id: 'roots', x: 46, y: 60, label: 'Root tunnel', icon: '⌇' },
-  { id: 'crystal', x: 66, y: 12, label: 'Crystal nook', icon: '◆' },
+  { id: 'crystal', x: 66, y: 12, label: 'Crystal nook', icon: '◆', labelPosition: 'right' },
   { id: 'pool', x: 68, y: 46, label: 'Still pool', icon: '◡' },
-  { id: 'bones', x: 84, y: 28, label: 'Old camp', icon: '✕' },
+  { id: 'bones', x: 84, y: 28, label: 'Old camp', icon: '✕', labelPosition: 'above' },
   { id: 'vault', x: 90, y: 58, label: 'Sealed vault', icon: '⚿' },
 ]
 
