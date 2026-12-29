@@ -1,6 +1,6 @@
 # Builder runs on the native build host (amd64 in CI); output is static
 # assets, arch-independent, so no cross-compile flags needed beyond pinning.
-FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:e88a35be04478413b7c71c455cd9865de9b9360e1f43456be5951032d7ac1a66 AS builder
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -16,8 +16,10 @@ ARG VITE_APP_VERSION=unknown
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npm run build
 
-FROM nginx:alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
-RUN mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp \
+FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+# The base digest lags Alpine security fixes; upgrade so Trivy sees patched packages.
+RUN apk --no-cache upgrade && \
+    mkdir -p /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp \
              /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp \
              /var/cache/nginx/scgi_temp && \
     chown -R nginx:nginx /var/cache/nginx /run /var/run
