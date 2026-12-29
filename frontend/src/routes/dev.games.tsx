@@ -1,15 +1,12 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import {
-  PREVIEW_GAMES,
-  PREVIEW_SCENARIOS,
-  type PreviewGame,
-  type PreviewScenario,
-} from '@/features/devtools/games-preview/fixtures'
+import { PREVIEW_SCENARIOS, type PreviewScenario } from '@/features/devtools/games-preview/fixtures'
 import {
   GamesPreview,
   type GamesPreviewSelection,
   PREVIEW_THEMES,
+  PREVIEW_VIEWS,
   type PreviewTheme,
+  type PreviewView,
 } from '@/features/devtools/games-preview/GamesPreview'
 
 function pick<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
@@ -23,7 +20,7 @@ export const Route = createFileRoute('/dev/games')({
     }
   },
   validateSearch: (search: Record<string, unknown>): GamesPreviewSelection => ({
-    game: pick<PreviewGame>(PREVIEW_GAMES, search.game, 'rootaccess'),
+    game: pick<PreviewView>(PREVIEW_VIEWS, search.game, 'rootaccess'),
     scenario: pick<PreviewScenario>(PREVIEW_SCENARIOS, search.scenario, 'myTurn'),
     theme: pick<PreviewTheme>(PREVIEW_THEMES, search.theme, 'dark'),
   }),

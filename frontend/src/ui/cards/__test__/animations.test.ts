@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getFlyOutTarget, slideInVariants } from '../animations'
+import { fanPose, fanStep, getFlyOutTarget, seededTilt, slideInVariants } from '../animations'
 
 function mockRect(left: number, top: number, width: number, height: number): DOMRect {
   return {
@@ -46,5 +46,29 @@ describe('slideInVariants', () => {
   it('starts with opacity 0 and ends with opacity 1', () => {
     expect((slideInVariants.initial as Record<string, number>).opacity).toBe(0)
     expect((slideInVariants.animate as Record<string, number>).opacity).toBe(1)
+  })
+})
+
+describe('fan geometry', () => {
+  it('is symmetric and flat for a single card', () => {
+    expect(fanPose(0, 1)).toEqual({ rotate: 0, y: 0 })
+    const left = fanPose(0, 5)
+    const right = fanPose(4, 5)
+    expect(left.rotate).toBe(-right.rotate)
+    expect(left.y).toBe(right.y)
+    expect(fanPose(2, 5)).toEqual({ rotate: 0, y: 0 })
+  })
+
+  it('fits the hand in the available width without exceeding card spacing', () => {
+    expect(fanStep(5, 2000, 100)).toBe(108)
+    expect(fanStep(5, 500, 100)).toBe(100)
+    expect(fanStep(20, 300, 100)).toBe(28)
+  })
+
+  it('gives each id a stable tilt within range', () => {
+    expect(seededTilt('card-1')).toBe(seededTilt('card-1'))
+    for (const id of ['a', 'b', 'c', 'discard-17']) {
+      expect(Math.abs(seededTilt(id, 7))).toBeLessThanOrEqual(7)
+    }
   })
 })

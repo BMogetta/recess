@@ -39,6 +39,7 @@
   --primitive-parchment-200: #e0d4c0;
   --primitive-parchment-100: #ede5d6;
   --primitive-parchment-50: #f5f0e8;
+  --primitive-parchment-25: #fbf8f2;
 
   /* Obsidian ramp (dark theme surfaces) */
   --primitive-obsidian-900: #0a0a0b;
@@ -63,9 +64,11 @@
   --primitive-indigo-500: #7b8cde;
   --primitive-indigo-400: #9aaae8;
   --primitive-indigo-700: #3d4a8a;
+  --primitive-indigo-900: #1f2650;
   --primitive-indigo-glow: rgba(123, 140, 222, 0.15);
 
   /* Ivory ramp (warm white surfaces) */
+  --primitive-ivory-0: #ffffff;
   --primitive-ivory-50: #fafaf7;
   --primitive-ivory-100: #f2f2ec;
   --primitive-ivory-200: #e8e8de;
@@ -125,6 +128,14 @@
   /* Focus ring */
   --color-focus-ring: rgba(212, 168, 83, 0.4);
 
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-obsidian-700);
+  --color-card-face-edge: var(--primitive-obsidian-800);
+  --color-card-back: var(--primitive-amber-900);
+  --color-card-border: rgba(212, 168, 83, 0.22);
+  --color-table: rgba(212, 168, 83, 0.05);
+  --color-shadow: rgba(0, 0, 0, 0.6);
+
   /* Noise overlay */
   --noise-opacity: 0.4;
 
@@ -180,6 +191,14 @@
 
   /* Focus ring */
   --color-focus-ring: rgba(123, 79, 46, 0.4);
+
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-parchment-25);
+  --color-card-face-edge: var(--primitive-parchment-100);
+  --color-card-back: var(--primitive-ink-700);
+  --color-card-border: rgba(123, 79, 46, 0.28);
+  --color-table: rgba(123, 79, 46, 0.06);
+  --color-shadow: rgba(44, 24, 16, 0.24);
 
   /* Noise overlay — subtle on light */
   --noise-opacity: 0.15;
@@ -237,6 +256,14 @@
   /* Focus ring */
   --color-focus-ring: rgba(123, 140, 222, 0.35);
 
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-slate-700);
+  --color-card-face-edge: var(--primitive-slate-800);
+  --color-card-back: var(--primitive-indigo-900);
+  --color-card-border: rgba(123, 140, 222, 0.24);
+  --color-table: rgba(123, 140, 222, 0.05);
+  --color-shadow: rgba(0, 0, 0, 0.6);
+
   /* Noise overlay */
   --noise-opacity: 0.3;
 
@@ -292,6 +319,14 @@
 
   /* Focus ring */
   --color-focus-ring: rgba(74, 103, 65, 0.35);
+
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-ivory-0);
+  --color-card-face-edge: var(--primitive-ivory-100);
+  --color-card-back: var(--primitive-moss-700);
+  --color-card-border: rgba(74, 103, 65, 0.22);
+  --color-table: rgba(74, 103, 65, 0.05);
+  --color-shadow: rgba(30, 30, 30, 0.18);
 
   /* Noise overlay — barely visible on near-white */
   --noise-opacity: 0.08;
@@ -368,6 +403,14 @@
   /* Elevation shadows (light theme only — dark uses borders) */
   --shadow-sm: 0 1px 3px rgba(44, 24, 16, 0.08);
   --shadow-md: 0 4px 12px rgba(44, 24, 16, 0.12);
+
+  /* Card elevation (theme-aware through --color-shadow) */
+  --shadow-card:
+    0 1px 1px color-mix(in srgb, var(--color-shadow) 50%, transparent),
+    0 4px 10px -4px var(--color-shadow);
+  --shadow-card-raised:
+    0 2px 4px color-mix(in srgb, var(--color-shadow) 50%, transparent),
+    0 18px 32px -12px var(--color-shadow);
 
   /* Z-index scale */
   --z-base: 0;

@@ -1,15 +1,15 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { CardZone } from '../CardZone'
-import type { CardZoneEntry } from '../types'
+import type { CardEntry } from '../types'
 
 interface TestCard {
   name: string
 }
 
-const entries: CardZoneEntry<TestCard>[] = [
-  { key: 'a', data: { name: 'Guard' } },
-  { key: 'b', data: { name: 'Priest' }, faceDown: true },
+const entries: CardEntry<TestCard>[] = [
+  { id: 'a', data: { name: 'Guard' } },
+  { id: 'b', data: { name: 'Priest' }, faceDown: true },
 ]
 
 function renderTestZone(overrides = {}) {
@@ -28,13 +28,13 @@ describe('CardZone', () => {
   })
 
   it('renders with pile layout by default', () => {
-    const { container } = renderTestZone()
-    expect(container.querySelector('[class*="pile"]')).toBeInTheDocument()
+    renderTestZone()
+    expect(screen.getByTestId('card-zone')).toHaveAttribute('data-layout', 'pile')
   })
 
   it('renders with spread layout', () => {
-    const { container } = renderTestZone({ layout: 'spread' })
-    expect(container.querySelector('[class*="spread"]')).toBeInTheDocument()
+    renderTestZone({ layout: 'spread' })
+    expect(screen.getByTestId('card-zone')).toHaveAttribute('data-layout', 'spread')
   })
 
   it('renders empty zone without errors', () => {
@@ -43,8 +43,24 @@ describe('CardZone', () => {
   })
 
   it('renders with stack layout', () => {
-    const { container } = renderTestZone({ layout: 'stack' })
-    expect(container.querySelector('[class*="stack"]')).toBeInTheDocument()
+    renderTestZone({ layout: 'stack' })
+    expect(screen.getByTestId('card-zone')).toHaveAttribute('data-layout', 'stack')
+  })
+
+  it('only renders the newest cards of a pile but counts all of them', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `c${i}`, data: { name: `Card ${i}` } }))
+    renderTestZone({ cards: many, maxVisible: 3, showCount: true })
+    expect(screen.getAllByTestId('card')).toHaveLength(3)
+    expect(screen.getByText('Card 8')).toBeInTheDocument()
+    expect(screen.queryByText('Card 0')).not.toBeInTheDocument()
+    expect(screen.getByText('9')).toBeInTheDocument()
+  })
+
+  it('makes cards clickable with onCardClick', () => {
+    const onCardClick = vi.fn()
+    renderTestZone({ onCardClick })
+    fireEvent.click(screen.getAllByRole('button')[0])
+    expect(onCardClick).toHaveBeenCalledWith(entries[0])
   })
 
   it('respects per-card faceDown state', () => {

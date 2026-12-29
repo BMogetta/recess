@@ -1,62 +1,178 @@
-/* Card — 3D flip container */
+/* Card: two-sided 3D card. Size comes from --card-w / --card-h, which every
+   kit container (hand, zone, pile) sets through data-size. */
 
 .perspective {
-  perspective: 800px;
+  --card-w: 112px;
+  --card-h: 156px;
+  --card-radius: var(--radius-lg);
+  perspective: 900px;
   display: inline-block;
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+.perspective[data-size="sm"] {
+  --card-w: 60px;
+  --card-h: 84px;
+  --card-radius: var(--radius-md);
+}
+
+.perspective[data-size="lg"] {
+  --card-w: 132px;
+  --card-h: 184px;
 }
 
 .card {
   position: relative;
-  width: 120px;
-  height: 168px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   transform-style: preserve-3d;
-  cursor: pointer;
-  border-radius: var(--radius-lg);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 220ms ease;
 }
 
-.card[data-disabled="true"] {
-  cursor: default;
-  opacity: 0.5;
+button.card {
+  cursor: pointer;
+}
+
+button.card:hover:not([data-disabled="true"]),
+.card[data-selected="true"] {
+  box-shadow: var(--shadow-card-raised);
+}
+
+button.card[data-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.card[data-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: calc(var(--card-radius) + 3px);
+  border: 2px solid var(--color-interactive);
+  box-shadow: 0 0 18px 2px var(--color-interactive-glow);
   pointer-events: none;
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--color-focus-ring),
+    var(--shadow-card-raised);
 }
 
 .face {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: var(--radius-lg);
+  -webkit-backface-visibility: hidden;
+  border-radius: var(--card-radius);
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-surface);
+  border: 1px solid var(--color-card-border);
 }
 
 .front {
   composes: face;
   z-index: 1;
+  background: linear-gradient(
+    168deg,
+    var(--color-card-face) 0%,
+    var(--color-card-face) 55%,
+    var(--color-card-face-edge) 100%
+  );
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+
+/* Rule-blocked cards stay readable but clearly unavailable. */
+.card[data-disabled="true"] .front {
+  opacity: 0.55;
+  filter: saturate(0.6);
 }
 
 .back {
   composes: face;
   transform: rotateY(180deg);
   z-index: 0;
+  background: var(--color-card-back);
 }
 
+/* Default back: fine cross-hatch, an inset frame and a centre lozenge, all
+   in the theme accent so every skin gets its own deck. */
 .defaultBack {
-  width: 100%;
-  height: 100%;
-  background: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 6px,
-    var(--color-interactive-glow) 6px,
-    var(--color-interactive-glow) 7px
-  );
-  border: var(--space-2) solid var(--color-interactive-dim);
-  border-radius: var(--radius-lg);
-  box-sizing: border-box;
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--color-interactive) 22%, transparent) 0%,
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--color-interactive) 16%, transparent) 5px 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 5px,
+      color-mix(in srgb, var(--color-interactive) 10%, transparent) 5px 6px
+    ),
+    var(--color-card-back);
 }
 
-.card:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
+.defaultBack::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 55%, transparent);
+  border-radius: calc(var(--card-radius) - 3px);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-card-back) 70%, transparent);
+}
+
+.defaultBack::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 30%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid var(--color-interactive);
+  background: color-mix(in srgb, var(--color-card-back) 80%, var(--color-interactive));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-interactive) 14%, transparent);
+}
+
+.perspective[data-size="sm"] .defaultBack::before {
+  inset: 4px;
+}
+
+@media (max-width: 640px) {
+  .perspective {
+    --card-w: 88px;
+    --card-h: 123px;
+  }
+
+  .perspective[data-size="sm"] {
+    --card-w: 48px;
+    --card-h: 67px;
+  }
+
+  .perspective[data-size="lg"] {
+    --card-w: 104px;
+    --card-h: 146px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }

@@ -1,75 +1,78 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useImperativeHandle, useRef } from 'react'
+import { motion } from 'motion/react'
+import type { CSSProperties } from 'react'
 import { testId } from '@/utils/testId'
-import { dealVariants, springTransition } from './animations'
+import { poseSpring } from './animations'
 import { Card } from './Card'
 import styles from './CardPile.module.css'
+import { useAnchor } from './table'
 import type { CardPileProps } from './types'
 
-const STACK_OFFSETS = [
-  { x: 0, y: 0 },
-  { x: 2, y: -2 },
-  { x: 4, y: -4 },
-]
+const MAX_LAYERS = 3
 
+/**
+ * A draw pile. Its thickness follows the card count, and it registers as an
+ * anchor so drawn cards visibly leave it (pass the same name as the hand's
+ * `enterFrom`).
+ */
 export function CardPile<T>({
   count,
   faceDown = true,
   topCard,
   renderCard,
+  renderBack,
   onDraw,
-  pileRef,
+  anchorName,
+  label,
+  size = 'md',
 }: CardPileProps<T>) {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  // Expose the container element via pileRef so other components can target it
-  useImperativeHandle(pileRef, () => containerRef.current!, [])
-
+  const anchorRef = useAnchor(anchorName, faceDown)
   const isEmpty = count === 0
-  const visibleLayers = Math.min(count, STACK_OFFSETS.length)
-
-  const handleClick = useCallback(() => {
-    if (isEmpty) return
-    onDraw?.()
-  }, [isEmpty, onDraw])
+  const layers = Math.min(count, MAX_LAYERS)
+  // Edge thickness under the top card, 1px per ~3 cards, capped.
+  const thickness = Math.min(8, Math.ceil(count / 3))
+  const pileLabel = label ?? `${count} cards remaining`
 
   return (
-    <div ref={containerRef} className={styles.pile} data-empty={isEmpty} {...testId('card-pile')}>
-      <AnimatePresence mode='popLayout'>
-        {Array.from({ length: visibleLayers }, (_, i) => {
-          const isTop = i === visibleLayers - 1
-          const offset = STACK_OFFSETS[i]
-
-          return (
-            <motion.div
-              key={`layer-${i}`}
-              className={styles.layer}
-              style={{
-                transform: `translate(${offset.x}px, ${offset.y}px)`,
-                zIndex: i,
-              }}
-              variants={dealVariants}
-              initial='initial'
-              animate='animate'
-              exit='exit'
-              transition={springTransition}
-            >
-              {isTop && topCard && renderCard ? (
-                <Card front={renderCard(topCard)} faceDown={faceDown} onClick={handleClick} />
-              ) : (
-                <Card
-                  front={<div />}
-                  faceDown={true}
-                  onClick={isTop ? handleClick : undefined}
-                  disabled={!isTop}
-                />
-              )}
-            </motion.div>
-          )
-        })}
-      </AnimatePresence>
+    <div
+      ref={anchorRef}
+      className={styles.pile}
+      data-empty={isEmpty}
+      data-size={size}
+      data-drawable={Boolean(onDraw) && !isEmpty}
+      style={{ '--pile-thickness': `${thickness}px` } as CSSProperties}
+      title={pileLabel}
+      {...testId('card-pile')}
+    >
+      {isEmpty && <div className={styles.emptyWell} aria-hidden='true' />}
+      {Array.from({ length: layers }, (_, i) => {
+        const isTop = i === layers - 1
+        const depth = layers - 1 - i
+        const face = isTop && topCard && renderCard ? renderCard(topCard) : <div />
+        return (
+          <motion.div
+            // biome-ignore lint/suspicious/noArrayIndexKey: pile layers are positional
+            key={`layer-${i}`}
+            className={styles.layer}
+            initial={false}
+            animate={{ x: -depth * 2, y: depth * 2 }}
+            transition={poseSpring}
+            style={{ zIndex: i }}
+          >
+            <Card
+              size={size}
+              front={face}
+              back={renderBack?.()}
+              faceDown={isTop ? faceDown : true}
+              label={isTop ? pileLabel : undefined}
+              onClick={isTop && onDraw ? onDraw : undefined}
+              disabled={!isTop}
+              hoverLift={isTop && Boolean(onDraw)}
+            />
+          </motion.div>
+        )
+      })}
       {count > 0 && (
-        <span className={styles.count} title={`${count} cards remaining`}>
+        <span className={styles.count} aria-hidden='true'>
           {count}
         </span>
       )}

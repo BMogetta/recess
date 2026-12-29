@@ -1,48 +1,111 @@
-import { AnimatePresence, motion } from 'motion/react'
-import { useImperativeHandle, useRef } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { testId } from '@/utils/testId'
-import { flyInVariants, slideInVariants, springTransition } from './animations'
-import { Card } from './Card'
+import { seededTilt } from './animations'
 import styles from './CardZone.module.css'
+import { TableCard } from './TableCard'
+import { useAnchor, useCardRegistry } from './table'
 import type { CardZoneProps } from './types'
 
+const STACK_STEP = 26
+
+/**
+ * A place on the table that holds cards: a discard heap ('pile'), a board
+ * row ('row' / 'spread') or an overlapping column ('stack'). Cards entering
+ * with an id seen elsewhere fly in from there; clicking a card (when
+ * `onCardClick` is set) lets a game take it back off the board.
+ */
 export function CardZone<T>({
   cards,
   renderCard,
-  layout: layoutMode = 'pile',
-  zoneRef,
-  motionProps,
+  renderBack,
+  layout = 'pile',
+  label = 'Card zone',
+  size = 'md',
+  anchorName,
+  enterFrom,
+  exitTo,
+  maxVisible = 5,
+  acceptDrop = false,
+  onCardClick,
+  emptyLabel,
+  showCount = false,
+  className,
 }: CardZoneProps<T>) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const registry = useCardRegistry()
+  const anchorRef = useAnchor(anchorName)
+  const elRef = useRef<HTMLDivElement | null>(null)
+  const [dropActive, setDropActive] = useState(false)
 
-  useImperativeHandle(zoneRef, () => containerRef.current!, [])
+  const setRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      elRef.current = el
+      anchorRef(el)
+    },
+    [anchorRef],
+  )
+
+  useEffect(() => {
+    const el = elRef.current
+    if (!acceptDrop || !anchorName || !el) return
+    registry.drops.set(anchorName, { el, setActive: setDropActive })
+    return () => {
+      registry.drops.delete(anchorName)
+    }
+  }, [acceptDrop, anchorName, registry])
+
+  const visible = layout === 'pile' ? cards.slice(-maxVisible) : cards
+  const isEmpty = cards.length === 0
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: fieldset would break layout styling
+    // biome-ignore lint/a11y/useSemanticElements: fieldset would break zone layout
     <div
-      ref={containerRef}
-      className={styles[layoutMode]}
+      ref={setRef}
+      className={[styles.zone, className].filter(Boolean).join(' ')}
+      data-layout={layout}
+      data-size={size}
+      data-empty={isEmpty}
+      data-drop-active={dropActive || undefined}
       role='group'
-      aria-label='Card zone'
+      aria-label={label}
       {...testId('card-zone')}
     >
-      <AnimatePresence>
-        {cards.map((entry, index) => (
-          <motion.div
-            key={entry.key}
-            className={styles.entry}
-            variants={layoutMode === 'stack' ? slideInVariants : flyInVariants}
-            initial='initial'
-            animate='animate'
-            exit='exit'
-            transition={springTransition}
-            style={layoutMode === 'pile' ? { zIndex: index } : undefined}
-            {...motionProps}
-          >
-            <Card front={renderCard(entry.data, index)} faceDown={entry.faceDown} disabled={true} />
-          </motion.div>
-        ))}
+      {isEmpty && emptyLabel ? <span className={styles.emptyLabel}>{emptyLabel}</span> : null}
+      <AnimatePresence initial={false} mode={layout === 'pile' ? 'sync' : 'popLayout'}>
+        {visible.map((entry, index) => {
+          const depth = visible.length - 1 - index
+          let pose = {}
+          if (layout === 'pile') {
+            pose = { rotate: seededTilt(entry.id), x: -depth * 1.5, y: -depth * 1.5 }
+          }
+          return (
+            <TableCard
+              key={entry.id}
+              id={entry.id}
+              size={size}
+              className={styles.entry}
+              front={renderCard(entry.data, entry)}
+              back={renderBack?.(entry)}
+              faceDown={entry.faceDown}
+              disabled={entry.disabled}
+              label={entry.label}
+              pose={pose}
+              zIndex={index + 1}
+              slotStyle={
+                layout === 'stack' && index > 0 ? { marginTop: -STACK_STEP * 4 } : undefined
+              }
+              enterFrom={entry.enterFrom ?? enterFrom}
+              exitTo={entry.exitTo ?? exitTo}
+              onActivate={onCardClick ? () => onCardClick(entry) : undefined}
+            />
+          )
+        })}
       </AnimatePresence>
+      {showCount && cards.length > 0 && (
+        <span className={styles.count} aria-hidden='true'>
+          {cards.length}
+        </span>
+      )}
     </div>
   )
 }

@@ -20,6 +20,7 @@ import {
   SCENARIO_LABELS,
 } from './fixtures'
 import styles from './GamesPreview.module.css'
+import { KitPlayground } from './KitPlayground'
 
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
@@ -31,13 +32,17 @@ const THEME_LABELS: Record<PreviewTheme, string> = {
   ivory: 'Ivory',
 }
 
-const GAME_LABELS: Record<PreviewGame, string> = {
+export const PREVIEW_VIEWS = ['kit', ...PREVIEW_GAMES] as const
+export type PreviewView = (typeof PREVIEW_VIEWS)[number]
+
+const VIEW_LABELS: Record<PreviewView, string> = {
+  kit: 'Card kit',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
 }
 
 export interface GamesPreviewSelection {
-  game: PreviewGame
+  game: PreviewView
   scenario: PreviewScenario
   theme: PreviewTheme
 }
@@ -89,20 +94,22 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
       <div className={styles.toolbar}>
         <Segmented
           label='Game'
-          options={PREVIEW_GAMES}
+          options={PREVIEW_VIEWS}
           value={game}
-          getLabel={g => GAME_LABELS[g]}
+          getLabel={g => VIEW_LABELS[g]}
           onSelect={g => onChange({ game: g })}
           idPrefix='preview-game'
         />
-        <Segmented
-          label='Scenario'
-          options={PREVIEW_SCENARIOS}
-          value={scenario}
-          getLabel={s => SCENARIO_LABELS[s]}
-          onSelect={s => onChange({ scenario: s })}
-          idPrefix='preview-scenario'
-        />
+        {game !== 'kit' && (
+          <Segmented
+            label='Scenario'
+            options={PREVIEW_SCENARIOS}
+            value={scenario}
+            getLabel={s => SCENARIO_LABELS[s]}
+            onSelect={s => onChange({ scenario: s })}
+            idPrefix='preview-scenario'
+          />
+        )}
         <button
           type='button'
           className='btn btn-ghost btn-sm'
@@ -113,7 +120,11 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
         </button>
       </div>
 
-      <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
+      {game === 'kit' ? (
+        <KitPlayground key={resetKey} />
+      ) : (
+        <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
+      )}
     </div>
   )
 }

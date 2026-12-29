@@ -1,15 +1,53 @@
-/* CardHand — fan layout */
+/* CardHand: fanned hand. Slots overlap through negative margins computed
+   from the available width, so reflow is a plain layout change that the
+   kit animates. */
 
 .hand {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  position: relative;
-  min-height: 200px;
-  padding: var(--space-4);
+  width: 100%;
+  min-height: calc(var(--hand-card-h) + var(--space-10));
+  padding: var(--space-8) var(--space-4) var(--space-3);
+  --hand-card-h: 156px;
 }
 
-.slot {
+.hand[data-size="sm"] {
+  --hand-card-h: 84px;
+}
+
+.hand[data-size="lg"] {
+  --hand-card-h: 184px;
+}
+
+.caption {
   position: absolute;
-  transform-origin: bottom center;
+  top: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.empty {
+  align-self: center;
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .hand {
+    --hand-card-h: 123px;
+    padding: var(--space-6) var(--space-2) var(--space-2);
+  }
+
+  .hand[data-size="sm"] {
+    --hand-card-h: 67px;
+  }
+
+  .hand[data-size="lg"] {
+    --hand-card-h: 146px;
+  }
 }
