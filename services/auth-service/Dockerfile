@@ -1,5 +1,5 @@
 # Build stage (pinned to the build host's native arch; cross-compile via GOARCH).
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:80fbb8f9b2fa541a7d34378f1ad10f4f1c433817c4ed39ddb3e2f3ec3e961271 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS builder
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /app
@@ -24,8 +24,9 @@ WORKDIR /app/services/auth-service
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOWORK=off go build -o /bin/auth-service ./cmd/server
 
 # --- Run stage ---
-FROM alpine:3.24@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
-RUN apk --no-cache add ca-certificates tzdata wget
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# The base digest lags Alpine security fixes; upgrade so Trivy sees patched packages.
+RUN apk --no-cache upgrade && apk --no-cache add ca-certificates tzdata wget
 
 COPY --from=builder /bin/auth-service /bin/auth-service
 
