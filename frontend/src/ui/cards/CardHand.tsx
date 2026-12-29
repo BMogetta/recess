@@ -8,7 +8,9 @@ import { useAnchor } from './table'
 import type { CardEntry, CardHandProps, CardSize } from './types'
 
 function cssEscape(value: string): string {
-  return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/"/g, '\\"')
+  // Escape backslashes as well as quotes, or a trailing backslash in an id
+  // would break out of the attribute selector.
+  return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&')
 }
 
 const FALLBACK_WIDTH: Record<CardSize, number> = { sm: 60, md: 112, lg: 132 }
