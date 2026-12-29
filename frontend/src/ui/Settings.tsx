@@ -117,6 +117,7 @@ export function Settings({ onClose }: Props) {
                   onClick={() => change('theme', skin.id)}
                   title={`${skin.name} — ${skin.description}`}
                   aria-label={skin.name}
+                  aria-pressed={settings.theme === skin.id}
                 >
                   <span
                     className={styles.skinSwatch}
@@ -372,6 +373,7 @@ function SelectRow({
       </div>
       <select
         className={styles.select}
+        aria-label={label}
         value={value ?? ''}
         onChange={e => onChange(e.target.value)}
       >
