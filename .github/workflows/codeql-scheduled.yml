@@ -1,0 +1,18 @@
+name: CodeQL (weekly)
+
+# Weekly scan of main so new queries and advisories surface without a push.
+# Kept apart from codeql.yml: if GitHub disables this workflow for
+# inactivity, the required PR checks keep running.
+on:
+  schedule:
+    # Monday 05:17 UTC, off-peak to avoid runner contention.
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  codeql:
+    uses: ./.github/workflows/codeql.yml
