@@ -60,15 +60,61 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
+  padding: var(--space-2);
+  box-sizing: content-box;
+  border-radius: calc(var(--radius-lg) * 2);
+  background:
+    radial-gradient(ellipse at 50% 40%, var(--color-table) 0%, transparent 75%),
+    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    var(--shadow-card-raised),
+    inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+  transition:
+    border-color 240ms ease,
+    box-shadow 240ms ease;
+}
+
+.board[data-my-turn] {
+  border-color: color-mix(in srgb, var(--color-interactive) 45%, transparent);
+  box-shadow:
+    var(--shadow-card-raised),
+    0 0 28px var(--color-interactive-glow),
+    inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+}
+
+.grid,
+.strike {
+  position: absolute;
+  inset: var(--space-2);
+  width: calc(100% - 2 * var(--space-2));
+  height: calc(100% - 2 * var(--space-2));
+  pointer-events: none;
+}
+
+.grid line {
+  stroke: var(--color-border-bright);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.strike line {
+  stroke: var(--color-interactive);
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px var(--color-interactive-glow));
 }
 
 .cell {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
+  margin: var(--space-1);
   background: transparent;
   border: none;
+  border-radius: var(--radius-lg);
   cursor: default;
   transition: background var(--transition);
 }
@@ -81,67 +127,52 @@
   background: var(--color-interactive-glow);
 }
 
-.symbol {
-  font-family: var(--font-display);
-  font-size: 52px;
-  line-height: 1;
-  animation: symbolIn 200ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+.cell:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
-@keyframes symbolIn {
-  from {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
+.cell[data-win] {
+  background: color-mix(in srgb, var(--color-interactive) 10%, transparent);
 }
 
-.symbolX {
-  color: var(--color-interactive);
+.mark {
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
 }
 
-.symbolO {
-  color: var(--color-text-secondary);
+.markX {
+  stroke: var(--color-interactive);
+  filter: drop-shadow(0 0 6px var(--color-interactive-glow));
 }
 
-/* Hover ghost symbol — shown at reduced opacity before placing */
+.markO {
+  stroke: var(--color-text-secondary);
+}
+
+.markGhost {
+  opacity: 0.28;
+  filter: none;
+}
+
+/* Hover ghost mark, shown before placing */
 .hoverSymbol {
-  font-family: var(--font-display);
-  font-size: 52px;
-  line-height: 1;
-  color: var(--color-text-muted);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
   transition: opacity var(--transition);
 }
 
-.cellHoverable:hover .hoverSymbol {
-  opacity: 0.4;
-}
-
-/* Grid lines — decorative separators between the 9 cells */
-.gridLines {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.vLine {
-  position: absolute;
-  top: 8%;
-  bottom: 8%;
-  width: 1px;
-  background: var(--color-border-bright);
-}
-
-.hLine {
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  height: 1px;
-  background: var(--color-border-bright);
+.cellHoverable:hover .hoverSymbol,
+.cellHoverable:focus-visible .hoverSymbol {
+  opacity: 1;
 }
 
 /* --- Responsive ------------------------------------------------------------ */
@@ -151,27 +182,11 @@
     width: 260px;
     height: 260px;
   }
-
-  .symbol {
-    font-size: 44px;
-  }
-
-  .hoverSymbol {
-    font-size: 44px;
-  }
 }
 
 @media (max-width: 640px) {
   .board {
     width: min(280px, calc(100vw - var(--space-8) * 2));
     height: min(280px, calc(100vw - var(--space-8) * 2));
-  }
-
-  .symbol {
-    font-size: 40px;
-  }
-
-  .hoverSymbol {
-    font-size: 40px;
   }
 }

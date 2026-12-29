@@ -1,3 +1,4 @@
+import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '@/stores/roomStore'
 import { testId } from '@/utils/testId'
@@ -8,6 +9,67 @@ export interface TicTacToeState {
   board: string[] // 9 cells, "" = empty, "X" or "O"
   marks: Record<string, string> // playerID → "X" | "O"
   players: string[] // [player0ID, player1ID]
+}
+
+const LINES = [
+  [0, 1, 2],
+  [3, 4, 5],
+  [6, 7, 8],
+  [0, 3, 6],
+  [1, 4, 7],
+  [2, 5, 8],
+  [0, 4, 8],
+  [2, 4, 6],
+] as const
+
+/** Display-only: the completed line, if any, to draw a strike through it. */
+function winningLine(board: string[]): readonly [number, number, number] | null {
+  for (const line of LINES) {
+    const [a, b, c] = line
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return line
+  }
+  return null
+}
+
+/** Center of a cell in the board's 0..300 SVG space. */
+function cellCenter(i: number): { x: number; y: number } {
+  return { x: (i % 3) * 100 + 50, y: Math.floor(i / 3) * 100 + 50 }
+}
+
+const DRAW = { type: 'spring', stiffness: 160, damping: 22 } as const
+
+function Mark({ mark, ghost = false }: { mark: string; ghost?: boolean }) {
+  const initial = ghost ? false : { pathLength: 0, opacity: 0 }
+  const animate = { pathLength: 1, opacity: 1 }
+  return (
+    <svg
+      className={`${styles.mark} ${mark === 'X' ? styles.markX : styles.markO} ${ghost ? styles.markGhost : ''}`}
+      viewBox='0 0 100 100'
+      aria-hidden='true'
+    >
+      {mark === 'X' ? (
+        <>
+          <motion.path d='M28 28 L72 72' initial={initial} animate={animate} transition={DRAW} />
+          <motion.path
+            d='M72 28 L28 72'
+            initial={initial}
+            animate={animate}
+            transition={{ ...DRAW, delay: ghost ? 0 : 0.12 }}
+          />
+        </>
+      ) : (
+        <motion.circle
+          cx='50'
+          cy='50'
+          r='23'
+          initial={initial}
+          animate={animate}
+          transition={DRAW}
+          style={{ rotate: -90 }}
+        />
+      )}
+    </svg>
+  )
 }
 
 interface Props {
@@ -35,6 +97,7 @@ export function TicTacToeBoard({
   players = [],
 }: Props) {
   const { board, marks } = state
+  const win = winningLine(board)
   const localMark = marks[localPlayerId]
   const isMyTurn = currentPlayerId === localPlayerId && !disabled
   const presenceMap = useRoomStore(s => s.presenceMap)
@@ -73,41 +136,76 @@ export function TicTacToeBoard({
           )}
         </div>
       )}
-      <div className={styles.board}>
-        {board.map((cell, i) => {
-          const isEmpty = cell === ''
-          const isClickable = isEmpty && isMyTurn
+      <MotionConfig reducedMotion='user'>
+        <div className={styles.board} data-my-turn={isMyTurn || undefined}>
+          {/* Grid lines drawn in as the board appears */}
+          <svg className={styles.grid} viewBox='0 0 300 300' aria-hidden='true'>
+            {[100, 200].map((p, k) => (
+              <g key={p}>
+                <motion.line
+                  x1={p}
+                  y1='14'
+                  x2={p}
+                  y2='286'
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.5, delay: k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                />
+                <motion.line
+                  x1='14'
+                  y1={p}
+                  x2='286'
+                  y2={p}
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.5, delay: 0.16 + k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                />
+              </g>
+            ))}
+          </svg>
 
-          return (
-            <button
-              type='button'
-              key={i}
-              data-cell={i}
-              className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
-              onClick={() => isClickable && onMove(i)}
-              disabled={!isClickable}
-              aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
-            >
-              {cell !== '' && (
-                <span
-                  className={`${styles.symbol} ${cell === 'X' ? styles.symbolX : styles.symbolO}`}
-                >
-                  {cell}
-                </span>
-              )}
-              {isEmpty && isMyTurn && <span className={styles.hoverSymbol}>{localMark}</span>}
-            </button>
-          )
-        })}
+          {board.map((cell, i) => {
+            const isEmpty = cell === ''
+            const isClickable = isEmpty && isMyTurn
+            const inWin = win?.includes(i) ?? false
 
-        {/* Grid lines rendered as absolute elements for clean visuals */}
-        <div className={styles.gridLines}>
-          <div className={styles.vLine} style={{ left: '33.33%' }} />
-          <div className={styles.vLine} style={{ left: '66.66%' }} />
-          <div className={styles.hLine} style={{ top: '33.33%' }} />
-          <div className={styles.hLine} style={{ top: '66.66%' }} />
+            return (
+              <button
+                type='button'
+                // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
+                key={i}
+                data-cell={i}
+                data-win={inWin || undefined}
+                className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
+                onClick={() => isClickable && onMove(i)}
+                disabled={!isClickable}
+                aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
+              >
+                {cell !== '' && <Mark mark={cell} />}
+                {isEmpty && isMyTurn && localMark && (
+                  <span className={styles.hoverSymbol}>
+                    <Mark mark={localMark} ghost={true} />
+                  </span>
+                )}
+              </button>
+            )
+          })}
+
+          {win && (
+            <svg className={styles.strike} viewBox='0 0 300 300' aria-hidden='true'>
+              <motion.line
+                x1={cellCenter(win[0]).x}
+                y1={cellCenter(win[0]).y}
+                x2={cellCenter(win[2]).x}
+                y2={cellCenter(win[2]).y}
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.45, delay: 0.25, ease: [0.3, 0.7, 0.2, 1] }}
+              />
+            </svg>
+          )}
         </div>
-      </div>
+      </MotionConfig>
     </div>
   )
 }
