@@ -39,7 +39,8 @@ jobs:
           filters: .github/paths-filters.yml
 
       # One matrix entry per go.work module whose filter group matched:
-      # services/<name> -> group <name>, shared -> group shared.
+      # services/<name> -> group <name>, shared -> group shared. A change to a
+      # workspace-wide input (group go-workspace) selects every module.
       - name: Build Go module matrix
         id: go-modules
         env:
@@ -49,8 +50,23 @@ jobs:
           modules=$(awk '$1 ~ /^\.\// { sub(/^\.\//, "", $1); print $1 }' go.work \
             | jq -Rsc 'split("\n") | map(select(. != "")) | map({name: (split("/") | last), dir: .})')
           matrix=$(jq -c --argjson changes "$CHANGES" \
-            '[.[] | select(.name as $n | $changes | any(.[]; . == $n))]' <<<"$modules")
+            'if ($changes | any(.[]; . == "go-workspace")) then .
+             else [.[] | select(.name as $n | $changes | any(.[]; . == $n))] end' <<<"$modules")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  paths-filters:
+    name: Paths filter coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.work
+          cache: true
+      # Runs on every PR: a go.mod change can add a shared import without
+      # touching any file the filters watch.
+      - name: Check every shared import is covered by its service filter
+        run: python3 scripts/check-paths-filters.py
 
   go-lint:
     name: "Lint: ${{ matrix.module.name }}"
@@ -262,7 +278,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, go-lint, go-test, go-vuln, frontend-ci, schema-drift, gitleaks, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-test, go-vuln, frontend-ci, schema-drift, gitleaks, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:
