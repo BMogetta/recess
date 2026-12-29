@@ -219,6 +219,10 @@ func main() {
 	}
 	go lobby.StartReaper(ctx, st, reaperInterval)
 
+	// --- Event outbox relay ----------------------------------------------------
+	// Retries game.session.finished events the post-commit publish missed.
+	go runtimeService.RunOutboxRelay(ctx, 5*time.Second, 24*time.Hour)
+
 	<-ctx.Done()
 	slog.Info("shutting down...")
 

@@ -168,6 +168,12 @@ A ranked ready timeout is rated by outcome like any other match (the
 no-show takes a loss). An admin force-close records no result and
 publishes nothing.
 
+Delivery goes through a transactional outbox (`event_outbox` table, owned
+by game-server): the event row commits with the session finish, is
+XADDed right after commit, and a relay loop retries anything left
+pending. Delivery is at least once with a stable `event_id`, so consumers
+must stay idempotent.
+
 #### `player.banned`
 **Publisher:** user-service
 **Stream:** `player.banned`

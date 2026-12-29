@@ -1102,3 +1102,60 @@ func TestCreateRankedSession(t *testing.T) {
 		t.Errorf("expected mode ranked, got %s", session.Mode)
 	}
 }
+
+// --- Event outbox ------------------------------------------------------------
+
+func TestRelayOutbox(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	ok, failing := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{ok, failing} {
+		if err := s.InsertOutboxEvent(ctx, store.OutboxEvent{
+			EventID: id, Stream: "test.stream", Payload: []byte(`{"event_id":"` + id.String() + `"}`),
+		}); err != nil {
+			t.Fatalf("InsertOutboxEvent: %v", err)
+		}
+	}
+
+	// One publish fails: it stays pending, the other is marked published.
+	var seen []uuid.UUID
+	n, err := s.RelayOutbox(ctx, store.OutboxFilter{}, func(e store.OutboxEvent) error {
+		seen = append(seen, e.EventID)
+		if e.EventID == failing {
+			return errors.New("redis down")
+		}
+		var p map[string]string
+		if err := json.Unmarshal(e.Payload, &p); err != nil || p["event_id"] != e.EventID.String() {
+			t.Errorf("payload round trip: %s (%v)", e.Payload, err)
+		}
+		return nil
+	})
+	if err != nil || n != 1 || len(seen) != 2 {
+		t.Fatalf("first relay: n=%d seen=%d err=%v", n, len(seen), err)
+	}
+
+	// Retry delivers only the pending event.
+	seen = nil
+	n, err = s.RelayOutbox(ctx, store.OutboxFilter{}, func(e store.OutboxEvent) error {
+		seen = append(seen, e.EventID)
+		return nil
+	})
+	if err != nil || n != 1 || len(seen) != 1 || seen[0] != failing {
+		t.Fatalf("retry relay: n=%d seen=%v err=%v", n, seen, err)
+	}
+
+	// Nothing left; a targeted relay of a published event is a no-op.
+	n, _ = s.RelayOutbox(ctx, store.OutboxFilter{EventID: &ok}, func(store.OutboxEvent) error {
+		t.Error("published event relayed again")
+		return nil
+	})
+	if n != 0 {
+		t.Fatalf("expected nothing pending, published %d", n)
+	}
+
+	pruned, err := s.PruneOutbox(ctx, 0)
+	if err != nil || pruned != 2 {
+		t.Fatalf("PruneOutbox: pruned=%d err=%v", pruned, err)
+	}
+}

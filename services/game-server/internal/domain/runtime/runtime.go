@@ -70,7 +70,7 @@ type Service struct {
 
 // New creates a new runtime Service. rdb is optional — pass nil in tests
 // that don't exercise event publishing. When non-nil, a Streams Producer
-// is wired so publishGameFinished can XADD game.session.finished.
+// is wired so the outbox relay can XADD game.session.finished.
 func New(st store.Store, registry engine.Registry, ev *events.Store, rdb *redis.Client, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -318,7 +318,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 
 	// Persist all DB writes atomically: move recording, state update,
 	// and (if game over) session finish + room status + game result.
-	var gameResult store.GameResult
+	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
 		if _, err := tx.RecordMove(ctx, store.RecordMoveParams{
 			SessionID:  sessionID,
@@ -352,9 +352,16 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			}
 			resultParams := buildGameResultParams(session, result, players)
 			resultParams.EndedBy = store.EndedBy(result.EndedBy)
-			gameResult, err = tx.CreateGameResult(ctx, resultParams)
+			gameResult, err := tx.CreateGameResult(ctx, resultParams)
 			if err != nil {
 				return fmt.Errorf("create game result: %w", err)
+			}
+			// Publish for every mode. Subscribers filter on their own
+			// concerns: rating-service skips non-ranked, achievements count all.
+			finished := session
+			finished.MoveCount = moveNumber
+			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -383,11 +390,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	if over {
-
-		players, _ := svc.store.ListRoomPlayers(ctx, session.RoomID)
-		// Publish for every mode. Subscribers filter on their own concerns:
-		// rating-service skips non-ranked, achievements consumer counts all.
-		svc.publishGameFinished(ctx, session, players, gameResult)
+		svc.relayOutboxEvent(ctx, outboxID)
 
 		if svc.events != nil {
 			svc.events.Append(ctx, sessionID, events.TypeMoveApplied, &playerID, map[string]any{
@@ -582,7 +585,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 
 	// Finish and result commit together, so the session is never finished
 	// without a result and a concurrent finish path cannot add a second one.
-	var gameResult store.GameResult
+	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
@@ -590,8 +593,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
 			svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
 		}
-		var err error
-		gameResult, err = tx.CreateGameResult(ctx, store.CreateGameResultParams{
+		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: session.ID,
 			GameID:    session.GameID,
 			WinnerID:  opponentID,
@@ -602,7 +604,9 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
-		return nil
+		// See ApplyMove: publish for every mode and let consumers filter.
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
 			return MoveResult{}, ErrGameOver
@@ -615,8 +619,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		svc.timer.Cancel(session)
 	}
 
-	// See ApplyMove: publish for every mode and let consumers filter.
-	svc.publishGameFinished(ctx, session, players, gameResult)
+	svc.relayOutboxEvent(ctx, outboxID)
 
 	if svc.events != nil {
 		svc.events.Append(ctx, sessionID, events.TypePlayerSurrendered, &playerID, map[string]any{
@@ -837,16 +840,9 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 
 const streamGameSessionFinished = "game.session.finished"
 
-// publishGameFinished XADDs a game.session.finished event to the Streams
-// stream. rating-service and user-service consumer groups consume this.
-// Errors are logged, never returned — a publish failure must not roll
-// back a completed match.
-func (svc *Service) publishGameFinished(
-	ctx context.Context,
-	session store.GameSession,
-	players []store.RoomPlayer,
-	result store.GameResult,
-) {
+// gameFinishedEvent builds the game.session.finished payload consumed by the
+// rating-service and user-service consumer groups.
+func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult) sharedEvents.GameSessionFinished {
 	sessionPlayers := make([]sharedEvents.SessionPlayer, len(players))
 	for i, rp := range players {
 		sessionPlayers[i] = sharedEvents.SessionPlayer{
@@ -855,8 +851,7 @@ func (svc *Service) publishGameFinished(
 			Outcome:  outcomeFor(rp.PlayerID, result),
 		}
 	}
-
-	evt := sharedEvents.GameSessionFinished{
+	return sharedEvents.GameSessionFinished{
 		Meta: sharedEvents.Meta{
 			EventID:    uuid.NewString(),
 			OccurredAt: time.Now().UTC(),
@@ -874,25 +869,95 @@ func (svc *Service) publishGameFinished(
 		MoveCount:    session.MoveCount,
 		Players:      sessionPlayers,
 	}
+}
 
-	// Tests construct Service without a Redis client (producer == nil) —
-	// nothing to publish in that case.
+// enqueueGameFinished writes game.session.finished to the transactional
+// outbox. tx must be the transaction that finishes the session, so the event
+// exists if and only if the finish commits.
+func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult) (uuid.UUID, error) {
+	evt := gameFinishedEvent(session, players, result)
+	payload, err := json.Marshal(evt)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("marshal game.session.finished: %w", err)
+	}
+	id := uuid.MustParse(evt.EventID)
+	if err := tx.InsertOutboxEvent(ctx, store.OutboxEvent{
+		EventID: id,
+		Stream:  streamGameSessionFinished,
+		Payload: payload,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("enqueue game.session.finished: %w", err)
+	}
+	return id, nil
+}
+
+// relayOutboxEvent publishes one committed outbox event right away so the
+// common case has no relay latency. On failure the event stays pending and
+// RunOutboxRelay retries it; errors are logged, never returned, because the
+// match itself is already committed.
+func (svc *Service) relayOutboxEvent(ctx context.Context, id uuid.UUID) {
+	// Tests construct Service without a Redis client: nothing to publish.
 	if svc.producer == nil {
 		return
 	}
+	// The caller's request may be cancelled already; the publish still runs.
+	ctx = context.WithoutCancel(ctx)
+	if _, err := svc.store.RelayOutbox(ctx, store.OutboxFilter{EventID: &id}, svc.outboxPublisher(ctx)); err != nil {
+		svc.log.Error("outbox: relay event", "event_id", id, "error", err)
+	}
+}
 
-	id, err := svc.producer.Publish(ctx, streamGameSessionFinished, evt)
-	if err != nil {
-		svc.log.Error("publishGameFinished: streams xadd", "session_id", session.ID, "error", err)
+// RunOutboxRelay republishes outbox events that the post-commit fast path
+// could not deliver (Redis outage, crash between commit and XADD) and prunes
+// old published rows. It blocks until ctx is cancelled. Safe to run on every
+// replica: rows are claimed with SKIP LOCKED.
+func (svc *Service) RunOutboxRelay(ctx context.Context, interval, retention time.Duration) {
+	if svc.producer == nil {
 		return
 	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	lastPrune := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		n, err := svc.RelayPendingOutbox(ctx)
+		if err != nil {
+			svc.log.Error("outbox: relay pending", "error", err)
+		} else if n > 0 {
+			svc.log.Warn("outbox: relayed events missed by the fast path", "count", n)
+		}
+		if time.Since(lastPrune) >= time.Hour {
+			lastPrune = time.Now()
+			if _, err := svc.store.PruneOutbox(ctx, retention); err != nil {
+				svc.log.Error("outbox: prune", "error", err)
+			}
+		}
+	}
+}
 
-	svc.log.Info("publishGameFinished: published",
-		"session_id", session.ID,
-		"mode", session.Mode,
-		"players", len(players),
-		"stream_id", id,
-	)
+// RelayPendingOutbox publishes one batch of pending outbox events and returns
+// how many were published.
+func (svc *Service) RelayPendingOutbox(ctx context.Context) (int, error) {
+	if svc.producer == nil {
+		return 0, nil
+	}
+	return svc.store.RelayOutbox(ctx, store.OutboxFilter{Limit: 100}, svc.outboxPublisher(ctx))
+}
+
+func (svc *Service) outboxPublisher(ctx context.Context) func(store.OutboxEvent) error {
+	return func(e store.OutboxEvent) error {
+		id, err := svc.producer.Publish(ctx, e.Stream, json.RawMessage(e.Payload))
+		if err != nil {
+			svc.log.Error("outbox: streams xadd", "event_id", e.EventID, "stream", e.Stream, "error", err)
+			return err
+		}
+		svc.log.Info("outbox: published", "event_id", e.EventID, "stream", e.Stream, "stream_id", id)
+		return nil
+	}
 }
 
 func outcomeFor(playerID uuid.UUID, result store.GameResult) string {

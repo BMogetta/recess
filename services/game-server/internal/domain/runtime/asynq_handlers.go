@@ -223,7 +223,7 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 	}
 
-	var gameResult store.GameResult
+	var outboxID uuid.UUID
 	if err := h.st.WithTx(ctx, func(tx store.Store) error {
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
@@ -231,18 +231,21 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
 			slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
 		}
-		var err error
-		if gameResult, err = tx.CreateGameResult(ctx, store.CreateGameResultParams{
+		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: sessionID,
 			GameID:    session.GameID,
 			WinnerID:  winnerID,
 			IsDraw:    isDraw,
 			EndedBy:   store.EndedByReadyTimeout,
 			Players:   resultPlayers,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
-		return nil
+		// Published in every mode, like the other finish paths. In ranked,
+		// the no-show's "loss" outcome is rated like any other loss.
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
 			// Another finish path (surrender, admin close) won the race.
@@ -252,10 +255,8 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		return
 	}
 
-	// Published in every mode, like the other finish paths. In ranked, the
-	// no-show's "loss" outcome is rated like any other loss.
 	if h.svc != nil {
-		h.svc.publishGameFinished(ctx, session, players, gameResult)
+		h.svc.relayOutboxEvent(ctx, outboxID)
 	}
 	if h.events != nil {
 		h.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{

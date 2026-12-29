@@ -32,6 +32,8 @@ type FakeStore struct {
 	ResumeVoteMap map[uuid.UUID][]uuid.UUID
 	GameResults   map[uuid.UUID]store.GameResult
 	RematchVotes  map[uuid.UUID][]store.RematchVote
+	// Outbox holds outbox events in insertion order.
+	Outbox []FakeOutboxEvent
 
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
@@ -877,3 +879,69 @@ func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishe
 // --- Exec (used by test migrations) ------------------------------------------
 
 func (f *FakeStore) Exec(_ context.Context, _ string) error { return nil }
+
+// --- Event outbox ------------------------------------------------------------
+
+// FakeOutboxEvent is an outbox row in the FakeStore.
+type FakeOutboxEvent struct {
+	store.OutboxEvent
+	Published bool
+	Attempts  int
+}
+
+func (f *FakeStore) InsertOutboxEvent(_ context.Context, e store.OutboxEvent) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, o := range f.Outbox {
+		if o.EventID == e.EventID {
+			return errors.New("duplicate outbox event_id")
+		}
+	}
+	f.Outbox = append(f.Outbox, FakeOutboxEvent{OutboxEvent: e})
+	return nil
+}
+
+// RelayOutbox holds the store lock while publishing, which serializes relays
+// the way row locks do in Postgres.
+func (f *FakeStore) RelayOutbox(_ context.Context, filter store.OutboxFilter, publish func(store.OutboxEvent) error) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	published, claimed := 0, 0
+	for i := range f.Outbox {
+		o := &f.Outbox[i]
+		if o.Published || (filter.EventID != nil && o.EventID != *filter.EventID) {
+			continue
+		}
+		if claimed == limit {
+			break
+		}
+		claimed++
+		o.Attempts++
+		if err := publish(o.OutboxEvent); err != nil {
+			continue
+		}
+		o.Published = true
+		published++
+	}
+	return published, nil
+}
+
+func (f *FakeStore) PruneOutbox(_ context.Context, _ time.Duration) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	kept := f.Outbox[:0]
+	pruned := 0
+	for _, o := range f.Outbox {
+		if o.Published {
+			pruned++
+			continue
+		}
+		kept = append(kept, o)
+	}
+	f.Outbox = kept
+	return pruned, nil
+}

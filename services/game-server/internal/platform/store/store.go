@@ -302,6 +302,18 @@ type Store interface {
 	// Returns the number of rooms cleaned up.
 	CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error)
 
+	// Event outbox
+	// InsertOutboxEvent records an event in the transactional outbox. Call it
+	// inside WithTx so the event commits with the change it describes.
+	InsertOutboxEvent(ctx context.Context, e OutboxEvent) error
+	// RelayOutbox claims pending outbox events (one by EventID, or the oldest
+	// Limit), calls publish for each and marks successes as published.
+	// Rows claimed by a concurrent relay are skipped. Returns the number
+	// published. Must not be called inside WithTx.
+	RelayOutbox(ctx context.Context, f OutboxFilter, publish func(OutboxEvent) error) (int, error)
+	// PruneOutbox deletes events published more than olderThan ago.
+	PruneOutbox(ctx context.Context, olderThan time.Duration) (int, error)
+
 	// Transactions
 	// WithTx executes fn inside a database transaction. The Store passed to fn
 	// routes all queries through the transaction. If fn returns an error or
@@ -329,6 +341,22 @@ type RecordMoveParams struct {
 	Payload    []byte
 	StateAfter []byte
 	MoveNumber int
+}
+
+// OutboxEvent is a pending async event in the transactional outbox.
+type OutboxEvent struct {
+	EventID uuid.UUID
+	Stream  string
+	// Payload is the JSON document XADDed as the stream entry's payload field.
+	Payload []byte
+}
+
+// OutboxFilter selects which pending outbox events RelayOutbox claims.
+type OutboxFilter struct {
+	// EventID restricts the relay to one event (the post-commit fast path).
+	EventID *uuid.UUID
+	// Limit caps the batch size when EventID is nil. Defaults to 100.
+	Limit int
 }
 
 type CreateGameResultParams struct {
