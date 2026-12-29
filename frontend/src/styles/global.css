@@ -155,6 +155,16 @@
   --color-coin-edge: var(--primitive-amber-700);
   --color-coin-ink: var(--primitive-umber-900);
 
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-obsidian-700);
+  --color-sheet-line: rgba(212, 168, 83, 0.24);
+  --color-pen: var(--primitive-amber-400);
+  --color-pen-pending: var(--primitive-amber-300);
+  --color-sheet-region-a: rgba(212, 168, 83, 0.1);
+  --color-sheet-region-b: rgba(76, 175, 130, 0.1);
+  --color-sheet-region-c: rgba(123, 140, 222, 0.12);
+  --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+
   --color-card-border: rgba(212, 168, 83, 0.22);
   --color-table: rgba(212, 168, 83, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
@@ -228,6 +238,16 @@
   --color-coin-face: var(--primitive-bronze-600);
   --color-coin-edge: var(--primitive-ink-800);
   --color-coin-ink: var(--primitive-parchment-25);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-parchment-25);
+  --color-sheet-line: rgba(123, 79, 46, 0.3);
+  --color-pen: var(--primitive-ink-800);
+  --color-pen-pending: var(--primitive-ink-500);
+  --color-sheet-region-a: rgba(123, 79, 46, 0.08);
+  --color-sheet-region-b: rgba(30, 77, 53, 0.08);
+  --color-sheet-region-c: rgba(61, 74, 138, 0.08);
+  --color-sheet-region-d: rgba(155, 34, 21, 0.07);
 
   --color-card-border: rgba(123, 79, 46, 0.28);
   --color-table: rgba(123, 79, 46, 0.06);
@@ -303,6 +323,16 @@
   --color-coin-edge: var(--primitive-indigo-700);
   --color-coin-ink: var(--primitive-indigo-900);
 
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-slate-700);
+  --color-sheet-line: rgba(123, 140, 222, 0.26);
+  --color-pen: var(--primitive-indigo-400);
+  --color-pen-pending: var(--primitive-steel-300);
+  --color-sheet-region-a: rgba(123, 140, 222, 0.12);
+  --color-sheet-region-b: rgba(76, 175, 130, 0.1);
+  --color-sheet-region-c: rgba(212, 168, 83, 0.1);
+  --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+
   --color-card-border: rgba(123, 140, 222, 0.24);
   --color-table: rgba(123, 140, 222, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
@@ -376,6 +406,16 @@
   --color-coin-face: var(--primitive-brass-600);
   --color-coin-edge: var(--primitive-moss-900);
   --color-coin-ink: var(--primitive-ivory-50);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-ivory-0);
+  --color-sheet-line: rgba(74, 103, 65, 0.3);
+  --color-pen: var(--primitive-moss-800);
+  --color-pen-pending: var(--primitive-moss-500);
+  --color-sheet-region-a: rgba(74, 103, 65, 0.08);
+  --color-sheet-region-b: rgba(138, 106, 46, 0.08);
+  --color-sheet-region-c: rgba(61, 74, 138, 0.07);
+  --color-sheet-region-d: rgba(176, 48, 32, 0.07);
 
   --color-card-border: rgba(74, 103, 65, 0.22);
   --color-table: rgba(74, 103, 65, 0.05);

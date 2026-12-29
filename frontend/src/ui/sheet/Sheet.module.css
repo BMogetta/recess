@@ -1,0 +1,776 @@
+/* Roll & write sheet kit. Paper, ruling and pen ink come from the
+   --color-sheet-* and --color-pen tokens of each theme. */
+
+/* --- Pen marks ------------------------------------------------------------ */
+
+.mark {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.markStroke {
+  fill: none;
+  stroke: var(--color-pen);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.markStar {
+  fill: color-mix(in srgb, var(--color-pen) 30%, transparent);
+  stroke: var(--color-pen);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.markDigit {
+  fill: var(--color-pen);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Pending marks: lighter ink. The cell's dashed frame and label also say so. */
+.mark[data-pending] .markStroke,
+.mark[data-pending] .markStar {
+  stroke: var(--color-pen-pending);
+}
+
+.mark[data-pending] .markDigit {
+  fill: var(--color-pen-pending);
+}
+
+/* --- Grid ----------------------------------------------------------------- */
+
+.grid {
+  --sheet-cell: 52px;
+  display: grid;
+  gap: 0;
+  width: max-content;
+  padding: var(--space-2);
+  background: var(--color-sheet-paper);
+  border: 1px solid var(--color-sheet-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.grid[data-size="sm"] {
+  --sheet-cell: 22px;
+  padding: var(--space-1);
+}
+
+.gridRow {
+  display: contents;
+}
+
+.cellWrap {
+  position: relative;
+  width: var(--sheet-cell);
+  height: var(--sheet-cell);
+  border: 1px solid var(--color-sheet-line);
+  margin: -0.5px;
+}
+
+/* Region tint plus a hatch at a different angle per region, so regions are
+   told apart without relying on colour. */
+.cellWrap[data-tone="a"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-sheet-region-a) 0 3px,
+    transparent 3px 9px
+  );
+}
+.cellWrap[data-tone="b"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-sheet-region-b) 0 3px,
+    transparent 3px 9px
+  );
+}
+.cellWrap[data-tone="c"] {
+  background:
+    radial-gradient(circle, var(--color-sheet-region-c) 1.5px, transparent 2px) 0 0 / 8px 8px;
+}
+.cellWrap[data-tone="d"] {
+  background: repeating-linear-gradient(
+    0deg,
+    var(--color-sheet-region-d) 0 2px,
+    transparent 2px 7px
+  );
+}
+
+/* Region borders: heavier rule where the neighbour belongs to another region. */
+.cellWrap[data-edge-top] {
+  border-top: 2px solid var(--color-pen);
+}
+.cellWrap[data-edge-right] {
+  border-right: 2px solid var(--color-pen);
+}
+.cellWrap[data-edge-bottom] {
+  border-bottom: 2px solid var(--color-pen);
+}
+.cellWrap[data-edge-left] {
+  border-left: 2px solid var(--color-pen);
+}
+
+.grid[data-size="sm"] .cellWrap[data-edge-top],
+.grid[data-size="sm"] .cellWrap[data-edge-right],
+.grid[data-size="sm"] .cellWrap[data-edge-bottom],
+.grid[data-size="sm"] .cellWrap[data-edge-left] {
+  border-width: 1px;
+}
+
+.cellWrap[data-region-complete] {
+  box-shadow: inset 0 0 0 2px var(--color-interactive-glow);
+  animation: regionGlow 1.6s ease-out 1;
+}
+
+@keyframes regionGlow {
+  0% {
+    box-shadow: inset 0 0 0 40px var(--color-interactive-glow);
+  }
+}
+
+.cell {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: default;
+}
+
+.cell[data-state="available"],
+.cell[data-state="pending"] {
+  cursor: pointer;
+}
+
+/* Available: dashed accent frame and a small dot. */
+.cell[data-state="available"]::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1.5px dashed var(--color-interactive);
+  border-radius: var(--radius-md);
+  background: radial-gradient(circle, var(--color-interactive) 0 2px, transparent 2.5px);
+  opacity: 0.85;
+}
+
+.cell[data-state="available"]:hover::before {
+  background-color: var(--color-interactive-glow);
+}
+
+/* Pending: a dashed pen frame around the fresh mark. */
+.cell[data-state="pending"]::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1.5px dashed var(--color-pen-pending);
+  border-radius: var(--radius-md);
+}
+
+.cell[data-state="locked"] {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-text-muted) 18%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.cell[data-state="bonus"] {
+  background: radial-gradient(circle, var(--color-interactive-glow) 0%, transparent 70%);
+}
+
+.cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
+  z-index: var(--z-raised);
+}
+
+.print {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-lg);
+  opacity: 0.55;
+}
+
+.grid[data-size="sm"] .print {
+  font-size: var(--text-3xs);
+}
+
+.lockGlyph {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 12px;
+  height: 12px;
+}
+
+.lockGlyph svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.6;
+}
+
+/* --- Track ---------------------------------------------------------------- */
+
+.track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.trackLabel {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.trackBoxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: var(--space-5);
+}
+
+.trackSlot {
+  position: relative;
+}
+
+.trackBox {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: var(--color-sheet-paper);
+  border: 1.5px solid var(--color-sheet-line);
+  border-radius: 50%;
+  cursor: default;
+}
+
+.trackBox[data-milestone] {
+  border-color: var(--color-pen);
+  border-width: 2px;
+}
+
+.trackBox[data-state="available"] {
+  border: 1.5px dashed var(--color-interactive);
+  box-shadow: 0 0 0 3px var(--color-interactive-glow);
+  cursor: pointer;
+}
+
+.trackBox[data-state="pending"] {
+  border-style: dashed;
+  border-color: var(--color-pen-pending);
+  cursor: pointer;
+}
+
+.trackBox:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.milestone {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  font-size: var(--text-3xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.milestone[data-lit] {
+  color: var(--color-interactive);
+  text-shadow: 0 0 8px var(--color-interactive-glow);
+}
+
+/* --- Node map ------------------------------------------------------------- */
+
+.map {
+  position: relative;
+  width: 100%;
+  max-width: 640px;
+  background:
+    radial-gradient(ellipse at 50% 50%, var(--color-sheet-region-a) 0%, transparent 70%),
+    var(--color-sheet-paper);
+  border: 1px solid var(--color-sheet-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.mapPaths {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pathBase {
+  stroke: var(--color-sheet-line);
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.pathBase[data-state="locked"] {
+  stroke-dasharray: 1 4;
+  opacity: 0.6;
+}
+
+.pathBase[data-state="available"] {
+  stroke: var(--color-interactive);
+  stroke-dasharray: 6 4;
+}
+
+.pathInk {
+  stroke: var(--color-pen);
+  stroke-width: 4;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pathInk[data-pending] {
+  stroke: var(--color-pen-pending);
+}
+
+.node {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-sheet-paper);
+  border: 2px solid var(--color-sheet-line);
+  border-radius: 50%;
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.nodeIcon {
+  font-size: var(--text-base);
+  opacity: 0.8;
+}
+
+.nodeLabel {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: var(--text-3xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.node[data-state="locked"] {
+  border-style: dotted;
+  opacity: 0.55;
+}
+
+.node[data-state="available"] {
+  border: 2px dashed var(--color-interactive);
+  box-shadow: 0 0 0 4px var(--color-interactive-glow);
+  cursor: pointer;
+}
+
+.node[data-state="pending"] {
+  border: 2px dashed var(--color-pen-pending);
+  cursor: pointer;
+}
+
+.node[data-state="visited"] {
+  border-color: var(--color-pen);
+}
+
+.node[data-state="current"] {
+  border: 3px solid var(--color-pen);
+  box-shadow:
+    0 0 0 4px var(--color-sheet-paper),
+    0 0 0 6px var(--color-pen);
+}
+
+.node:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--color-focus-ring);
+}
+
+/* --- Round bar ------------------------------------------------------------ */
+
+.roundBar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+}
+
+.roundRoll > * {
+  padding: var(--space-1) var(--space-2);
+}
+
+.roundMeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.roundStatus {
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.waiting {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.readyChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+.readyChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border-bright);
+  border-radius: 999px;
+}
+
+.readyChip[data-ready] {
+  color: var(--color-text-primary);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--color-success) 60%, transparent);
+}
+
+.readyDot {
+  font-size: var(--text-2xs);
+}
+
+.readyChip[data-ready] .readyDot {
+  color: var(--color-success);
+}
+
+.roundActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* --- Bonus ---------------------------------------------------------------- */
+
+.bonusHost {
+  position: relative;
+  min-height: 0;
+}
+
+.bonus {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: linear-gradient(
+    100deg,
+    var(--color-interactive-glow) 0%,
+    var(--color-bg-surface) 80%
+  );
+  border: 1px solid var(--color-interactive);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--shadow-card-raised),
+    0 0 24px var(--color-interactive-glow);
+  overflow: hidden;
+}
+
+.bonusBurst {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 10%,
+    var(--color-interactive-glow) 10% 14%,
+    transparent 14% 35%,
+    var(--color-interactive-glow) 35% 39%,
+    transparent 39% 60%,
+    var(--color-interactive-glow) 60% 64%,
+    transparent 64% 85%,
+    var(--color-interactive-glow) 85% 89%,
+    transparent 89%
+  );
+  animation: burst 2.4s linear infinite;
+}
+
+@keyframes burst {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.bonusStar {
+  position: relative;
+  font-size: var(--text-xl);
+  color: var(--color-interactive);
+}
+
+.bonusText {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.bonusText strong {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  color: var(--color-text-primary);
+}
+
+/* --- Opponents ------------------------------------------------------------ */
+
+.opponents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 140px;
+  padding: var(--space-2);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition);
+}
+
+button.thumb:hover {
+  border-color: var(--color-border-bright);
+  box-shadow: var(--shadow-card-raised);
+}
+
+.thumb[data-hidden] {
+  cursor: default;
+  border-style: dashed;
+}
+
+.thumbPreview {
+  position: relative;
+  display: block;
+  width: 120px;
+  height: 90px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.thumbScale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: scale(0.42);
+  transform-origin: top left;
+}
+
+.thumbSecret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 90px;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  color: var(--color-text-muted);
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-text-muted) 10%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+  border-radius: var(--radius-md);
+}
+
+.thumbName {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.opponentDialog {
+  position: relative;
+  z-index: var(--z-raised);
+  max-width: min(720px, calc(100vw - var(--space-6)));
+  max-height: calc(100vh - var(--space-10));
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+}
+
+.opponentHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.opponentHeader h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  letter-spacing: 0.1em;
+  color: var(--color-interactive);
+}
+
+.opponentBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* --- Score table ---------------------------------------------------------- */
+
+.scoreTable {
+  width: 100%;
+  max-width: 560px;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.scoreTable caption {
+  padding: var(--space-2) 0;
+  text-align: left;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  caption-side: top;
+}
+
+.scoreTable th,
+.scoreTable td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreTable th[scope="row"] {
+  text-align: left;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+}
+
+.scoreTable thead th {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.scoreTable tfoot td,
+.scoreTable tfoot th {
+  border-bottom: none;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+}
+
+.scoreTable [data-winner] {
+  color: var(--color-interactive);
+}
+
+.winnerTag {
+  color: var(--color-interactive);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .grid {
+    --sheet-cell: 40px;
+  }
+
+  .roundBar {
+    grid-template-columns: 1fr auto;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .roundRoll {
+    grid-column: 1 / -1;
+  }
+
+  .readyChips {
+    display: none;
+  }
+
+  .trackBox {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cellWrap[data-region-complete],
+  .bonusBurst {
+    animation: none;
+  }
+}
