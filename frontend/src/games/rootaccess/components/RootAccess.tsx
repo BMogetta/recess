@@ -108,8 +108,7 @@ interface PlayerInfo {
 const DISCARD_ANCHOR = 'ra:discard'
 
 /** How long an optimistic play waits for the server before flying back. */
-const PENDING_REVERT_MS = 1500
-const PENDING_MAX_MS = 6000
+const PENDING_TIMEOUT_MS = 5000
 
 interface PendingPlay {
   id: string
@@ -189,16 +188,15 @@ export function RootAccess({
     setPending(null)
   }, [serverKey])
 
-  // A rejected move re-enables input without changing state: fly the card back.
-  const prevDisabled = useRef(disabled)
+  // The renderer cannot tell a rejected move from a slow confirmation (the
+  // HTTP response and the WS state update arrive separately), so the card
+  // stays on the pile, and the hand stays locked, until the state changes
+  // or this timeout gives up and flies it back.
   useEffect(() => {
-    const wasDisabled = prevDisabled.current
-    prevDisabled.current = disabled
     if (!pending) return
-    const delay = wasDisabled && !disabled ? PENDING_REVERT_MS : PENDING_MAX_MS
-    const timer = window.setTimeout(() => setPending(null), delay)
+    const timer = window.setTimeout(() => setPending(null), PENDING_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
-  }, [disabled, pending])
+  }, [pending])
 
   const isMyTurn = currentPlayerId === localPlayerId && !disabled && !isOver
   const blockedCards = getBlockedCards(localHand)
@@ -322,17 +320,31 @@ export function RootAccess({
   }
 
   /** Second activation of the selected card, or a drop on the pile. */
-  function handleQuickPlay(card: CardName, id: string) {
-    if (card === selectedCard && id === selectedId && isReadyToSubmit()) {
-      handleSubmit()
-      return
+  /** Whether the picker must be used before this card can be played. */
+  function pickerRequired(card: CardName): boolean {
+    return (requiresTarget(card) || canTargetSelf(card)) && hasValidTargets
+  }
+
+  /**
+   * Returns true when the card was played. Cards that take a target (Reboot
+   * included, which would otherwise default to yourself) are only selected,
+   * so the picker opens and nothing is sent by accident.
+   */
+  function handleQuickPlay(card: CardName, id: string): boolean {
+    const isSelected = card === selectedCard && id === selectedId
+    if (pickerRequired(card)) {
+      if (isSelected && selectedTarget && isReadyToSubmit()) {
+        handleSubmit()
+        return true
+      }
+      if (!isSelected) handleSelect(card, id)
+      return false
     }
     if (isReadyFor(card, null, null)) {
       submit(card, id, null, null)
-      return
+      return true
     }
-    // Needs a target first: select it so the picker opens.
-    handleSelect(card, id)
+    return false
   }
 
   function handleDebuggerConfirm(keep: CardName, returnCards: [CardName, CardName]) {

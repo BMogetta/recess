@@ -16,7 +16,7 @@ interface Props {
   disabled: boolean
   onSelect: (card: CardName, id: string) => void
   /** Activating the selected card again, or dropping it on the discard pile. */
-  onPlay?: (card: CardName, id: string) => void
+  onPlay?: (card: CardName, id: string) => unknown
   onDeselect?: () => void
   blockedCards?: CardName[]
   /** Anchor name of the zone cards can be dragged onto. */

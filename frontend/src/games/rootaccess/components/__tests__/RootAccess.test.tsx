@@ -128,17 +128,32 @@ describe('RootAccess optimistic play', () => {
     await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
 
-    // Request in flight, then rejected: input re-enabled, state unchanged.
+    // Request in flight, then rejected: state never changes.
     rerenderWith(state, true)
     rerenderWith(state, false)
+    // Still waiting: a slow confirmation must not bounce the card back.
     await act(async () => {
       vi.advanceTimersByTime(2000)
+    })
+    expect(within(discard()).getByText('BUFFER_OVERFLOW')).toBeInTheDocument()
+    await act(async () => {
+      vi.advanceTimersByTime(3500)
     })
     await vi.waitFor(() =>
       expect(within(discard()).queryByText('BUFFER_OVERFLOW')).not.toBeInTheDocument(),
     )
     expect(handCard('BUFFER_OVERFLOW')).toBeInTheDocument()
     vi.useRealTimers()
+  })
+
+  it('never self-targets Reboot from a quick play; it opens the picker instead', async () => {
+    const user = userEvent.setup()
+    const state = { ...baseState(LOCAL, OPP), hands: { [LOCAL]: ['reboot', 'ping'], [OPP]: [] } }
+    const { onMove } = renderGame(state)
+    await user.click(handCard('REBOOT'))
+    await user.click(handCard('REBOOT'))
+    expect(onMove).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('plays a no-target card straight from a second activation', async () => {
