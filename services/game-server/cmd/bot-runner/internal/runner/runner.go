@@ -83,6 +83,7 @@ type activateMessage struct {
 const (
 	evtMatchFound  = "match_found"
 	evtMatchReady  = "match_ready"
+	evtMatchCancel = "match_cancelled"
 	evtGameReady   = "game_ready"
 	evtMoveApplied = "move_applied"
 	evtGameOver    = "game_over"
@@ -352,8 +353,10 @@ func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slo
 	}
 
 	// Wait for the room to be started (opponent accepted too).
+	// match_cancelled means the match could not be started; match-service
+	// does not re-queue bots, so give up and let the caller recycle us.
 	var mr matchReadyPayload
-	if err := readEventPayload(playerWS, evtMatchReady, &mr); err != nil {
+	if err := readEventPayloadUnless(playerWS, evtMatchReady, evtMatchCancel, &mr); err != nil {
 		return fmt.Errorf("match_ready: %w", err)
 	}
 	log.Info("match ready", "room_id", mr.RoomID, "session_id", mr.SessionID)
@@ -559,6 +562,26 @@ func readEventPayload(conn *websocket.Conn, wantType string, out any) error {
 			continue
 		}
 		return json.Unmarshal(evt.Payload, out)
+	}
+}
+
+// errEventAborted is returned when the abort event arrives first.
+var errEventAborted = errors.New("aborted by server event")
+
+// readEventPayloadUnless is readEventPayload that stops with errEventAborted
+// if abortType arrives before wantType.
+func readEventPayloadUnless(conn *websocket.Conn, wantType, abortType string, out any) error {
+	for {
+		var evt wsEvent
+		if err := conn.ReadJSON(&evt); err != nil {
+			return err
+		}
+		switch evt.Type {
+		case wantType:
+			return json.Unmarshal(evt.Payload, out)
+		case abortType:
+			return fmt.Errorf("%w: %s", errEventAborted, abortType)
+		}
 	}
 }
 

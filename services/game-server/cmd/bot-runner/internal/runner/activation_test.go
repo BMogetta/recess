@@ -4,12 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 	"github.com/hibiken/asynq"
 	"github.com/recess/shared/testutil"
 )
@@ -131,5 +134,33 @@ func TestActivateQueue_MatchesMatchServiceName(t *testing.T) {
 	}
 	if got, want := botActivateTaskType(id), "bot:activate:"+id; got != want {
 		t.Errorf("botActivateTaskType = %q, want %q", got, want)
+	}
+}
+
+// While waiting for match_ready, match_cancelled must end the wait instead
+// of blocking forever (match-service does not re-queue bots).
+func TestReadEventPayloadUnless_AbortsOnCancel(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer func() { _ = c.Close() }()
+		_ = c.WriteJSON(map[string]any{"type": "queue_joined", "payload": map[string]any{}})
+		_ = c.WriteJSON(map[string]any{"type": evtMatchCancel, "payload": map[string]any{"reason": "server_error"}})
+		time.Sleep(time.Second)
+	}))
+	defer srv.Close()
+
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+
+	var mr matchReadyPayload
+	err = readEventPayloadUnless(conn, evtMatchReady, evtMatchCancel, &mr)
+	if !errors.Is(err, errEventAborted) {
+		t.Fatalf("want errEventAborted, got %v", err)
 	}
 }
