@@ -85,6 +85,20 @@ function otherLiveElement(registry: CardRegistry, id: string, self: string): HTM
   return null
 }
 
+/** Drops per-card memory for cards that left the table long enough ago. */
+function pruneExpired(registry: CardRegistry) {
+  const cutoff = now() - RELOCATION_WINDOW_MS
+  const claimMap = claimsFor(registry)
+  for (const [id, seen] of registry.lastSeen) {
+    if (seen.at < cutoff && !registry.live.has(id)) {
+      registry.lastSeen.delete(id)
+      registry.faces.delete(id)
+      registry.rotations.delete(id)
+      claimMap.delete(id)
+    }
+  }
+}
+
 function recentlySeen(registry: CardRegistry, id: string): LastSeen | null {
   const seen = registry.lastSeen.get(id)
   if (!seen || now() - seen.at > RELOCATION_WINDOW_MS) return null
@@ -215,6 +229,7 @@ export function TableCard({
       }
     }
 
+    pruneExpired(registry)
     let instances = registry.live.get(id)
     if (!instances) {
       instances = new Map()
@@ -249,8 +264,13 @@ export function TableCard({
       cancelAnimationFrame(raf)
       // Within the mount frame nothing has painted yet, so the card is still
       // visually at its source (this happens on StrictMode's re-mount).
-      const seen = firstFrame && source ? source : snapshot(poseEl)
-      registry.lastSeen.set(id, { ...seen, at: now() })
+      // A card that never travelled and unmounts within its first frame
+      // (StrictMode's re-mount) leaves no trace, so the re-mount still
+      // enters from its anchor.
+      if (source || !firstFrame) {
+        const seen = firstFrame && source ? source : snapshot(poseEl)
+        registry.lastSeen.set(id, { ...seen, at: now() })
+      }
       const live = registry.live.get(id)
       live?.delete(instanceKey)
       if (live && live.size === 0) registry.live.delete(id)
@@ -258,31 +278,37 @@ export function TableCard({
     }
   }, [])
 
-  const resolveExit = useCallback(() => {
-    const claim = claimsFor(registry).get(id)
-    const movedElsewhere =
-      (claim && claim.key !== instanceKey && now() - claim.at < RELOCATION_WINDOW_MS) ||
-      otherLiveElement(registry, id, instanceKey) !== null
-    if (movedElsewhere) {
-      return { opacity: 0, transition: { duration: 0 } }
-    }
-    const anchorName = exitToRef.current
-    const anchor = anchorName ? registry.anchors.get(anchorName) : undefined
-    const el = slotRef.current
-    if (!reduced && anchor?.el.isConnected && el) {
-      const d = centerDelta(el.getBoundingClientRect(), anchor.el.getBoundingClientRect())
-      const w = anchorCardWidth(anchor.el)
-      const s = el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / el.offsetWidth)) : 1
-      return {
-        x: d.x,
-        y: d.y,
-        scale: s,
-        opacity: [1, 1, 0],
-        transition: { ...flightSpring, opacity: { duration: 0.5, times: [0, 0.75, 1] } },
+  // `custom` comes from the parent AnimatePresence at exit time; `plain`
+  // asks for a quiet fade (for example a card scrolling out of a pile's
+  // visible window rather than leaving the table).
+  const resolveExit = useCallback(
+    (custom?: { plain?: boolean }) => {
+      const claim = claimsFor(registry).get(id)
+      const movedElsewhere =
+        (claim && claim.key !== instanceKey && now() - claim.at < RELOCATION_WINDOW_MS) ||
+        otherLiveElement(registry, id, instanceKey) !== null
+      if (movedElsewhere) {
+        return { opacity: 0, transition: { duration: 0 } }
       }
-    }
-    return { opacity: 0, scale: 0.86, y: 14, transition: { duration: reduced ? 0 : 0.22 } }
-  }, [registry, id, instanceKey, reduced])
+      const anchorName = custom?.plain ? undefined : exitToRef.current
+      const anchor = anchorName ? registry.anchors.get(anchorName) : undefined
+      const el = slotRef.current
+      if (!reduced && anchor?.el.isConnected && el) {
+        const d = centerDelta(el.getBoundingClientRect(), anchor.el.getBoundingClientRect())
+        const w = anchorCardWidth(anchor.el)
+        const s = el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / el.offsetWidth)) : 1
+        return {
+          x: d.x,
+          y: d.y,
+          scale: s,
+          opacity: [1, 1, 0],
+          transition: { ...flightSpring, opacity: { duration: 0.5, times: [0, 0.75, 1] } },
+        }
+      }
+      return { opacity: 0, scale: 0.86, y: 14, transition: { duration: reduced ? 0 : 0.22 } }
+    },
+    [registry, id, instanceKey, reduced],
+  )
 
   const setSlotRef = useCallback(
     (el: HTMLDivElement | null) => {

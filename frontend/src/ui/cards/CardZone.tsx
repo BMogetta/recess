@@ -55,6 +55,17 @@ export function CardZone<T>({
   }, [acceptDrop, anchorName, registry])
 
   const visible = layout === 'pile' ? cards.slice(-maxVisible) : cards
+
+  // Entries that only scroll in or out of the visible window are not real
+  // arrivals or departures: no anchor flights for them.
+  const prevIds = useRef<Set<string>>(new Set(cards.map(c => c.id)))
+  const prevCount = useRef(cards.length)
+  const growing = cards.length >= prevCount.current
+  const seenBefore = prevIds.current
+  useEffect(() => {
+    prevIds.current = new Set(cards.map(c => c.id))
+    prevCount.current = cards.length
+  })
   const isEmpty = cards.length === 0
 
   return (
@@ -71,7 +82,11 @@ export function CardZone<T>({
       {...testId('card-zone')}
     >
       {isEmpty && emptyLabel ? <span className={styles.emptyLabel}>{emptyLabel}</span> : null}
-      <AnimatePresence initial={false} mode={layout === 'pile' ? 'sync' : 'popLayout'}>
+      <AnimatePresence
+        initial={false}
+        mode={layout === 'pile' ? 'sync' : 'popLayout'}
+        custom={{ plain: growing }}
+      >
         {visible.map((entry, index) => {
           const depth = visible.length - 1 - index
           let pose = {}
@@ -94,7 +109,7 @@ export function CardZone<T>({
               slotStyle={
                 layout === 'stack' && index > 0 ? { marginTop: -STACK_STEP * 4 } : undefined
               }
-              enterFrom={entry.enterFrom ?? enterFrom}
+              enterFrom={seenBefore.has(entry.id) ? undefined : (entry.enterFrom ?? enterFrom)}
               exitTo={entry.exitTo ?? exitTo}
               onActivate={onCardClick ? () => onCardClick(entry) : undefined}
             />

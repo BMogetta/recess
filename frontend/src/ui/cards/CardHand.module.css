@@ -26,7 +26,7 @@
 .caption {
   position: absolute;
   bottom: var(--space-6);
-  z-index: 2;
+  z-index: var(--z-raised);
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;

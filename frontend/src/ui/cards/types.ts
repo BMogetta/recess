@@ -73,7 +73,8 @@ export interface CardHandProps<T> {
    * Without `onSelect`, activation plays directly.
    */
   onSelect?: (entry: CardEntry<T> | null) => void
-  onPlay?: (entry: CardEntry<T>, target?: string) => void
+  /** Return false to decline a dropped card (it springs back to the hand). */
+  onPlay?: (entry: CardEntry<T>, target?: string) => unknown
   /** Allow dragging cards onto a drop zone (a CardZone with `acceptDrop`). */
   dragToPlay?: boolean
   /** Hand does not respond to input (for example, not your turn). */

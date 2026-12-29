@@ -7,6 +7,10 @@ import { TableCard } from './TableCard'
 import { useAnchor } from './table'
 import type { CardEntry, CardHandProps, CardSize } from './types'
 
+function cssEscape(value: string): string {
+  return typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(value) : value.replace(/"/g, '\\"')
+}
+
 const FALLBACK_WIDTH: Record<CardSize, number> = { sm: 60, md: 112, lg: 132 }
 
 /** Measures the hand's inner width and the rendered card width. */
@@ -102,8 +106,12 @@ export function CardHand<T>({
   function focusCard(index: number) {
     const clamped = Math.max(0, Math.min(count - 1, index))
     setFocusIndex(clamped)
-    const buttons = measureRef.current?.querySelectorAll<HTMLElement>('[data-card-pose] button')
-    buttons?.[clamped]?.focus()
+    const id = cards[clamped]?.id
+    if (!id) return
+    // By id, not position: exiting cards can still be in the DOM.
+    measureRef.current
+      ?.querySelector<HTMLElement>(`[data-card-id="${cssEscape(id)}"] button`)
+      ?.focus()
   }
 
   function handleKeyDown(e: KeyboardEvent, index: number) {
@@ -196,6 +204,7 @@ export function CardHand<T>({
                 onBlur: () => setHovered(h => (h === index ? null : h)),
               }}
               slotProps={{
+                ...({ 'data-card-id': entry.id } as Record<string, string>),
                 onPointerEnter: () => setHovered(index),
                 onPointerLeave: () => setHovered(h => (h === index ? null : h)),
                 ...testId(`card-hand-slot-${index}`),
@@ -205,8 +214,9 @@ export function CardHand<T>({
                   ? {
                       onDrop: target => {
                         if (!target) return false
-                        onPlay(entry, target)
-                        return true
+                        // The game may decline (for example, a target is
+                        // needed first); the card then springs back.
+                        return onPlay(entry, target) !== false
                       },
                     }
                   : undefined
