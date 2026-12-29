@@ -3,6 +3,7 @@ package consumer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -23,12 +24,22 @@ type mockStore struct {
 	result store.Notification
 	err    error
 	calls  int
-	seen   map[string]bool // key "playerID:sourceEventID"
+	// failFirst makes the first N calls return errFail without persisting,
+	// to simulate a transient DB failure.
+	failFirst int
+	errFail   error
+	seen      map[string]bool // key "playerID:sourceEventID"
 }
 
 func (m *mockStore) Create(_ context.Context, p store.CreateParams) (store.Notification, error) {
 	m.calls++
 	m.params = p
+	if m.calls <= m.failFirst {
+		return store.Notification{}, m.errFail
+	}
+	if m.err != nil {
+		return store.Notification{}, m.err
+	}
 	if m.seen == nil {
 		m.seen = make(map[string]bool)
 	}
@@ -39,17 +50,19 @@ func (m *mockStore) Create(_ context.Context, p store.CreateParams) (store.Notif
 		}
 		m.seen[key] = true
 	}
-	return m.result, m.err
+	return m.result, nil
 }
 
 type mockPublisher struct {
 	playerID uuid.UUID
 	event    sharedws.Event
 	called   bool
+	calls    int
 }
 
 func (m *mockPublisher) PublishToPlayer(_ context.Context, playerID uuid.UUID, event sharedws.Event) {
 	m.called = true
+	m.calls++
 	m.playerID = playerID
 	m.event = event
 }
@@ -253,7 +266,48 @@ func TestHandle_DedupesByEventID(t *testing.T) {
 		t.Fatalf("second handle: %v", err)
 	}
 
-	if st.calls != 1 {
-		t.Errorf("expected Create to run once, got %d calls", st.calls)
+	// The second delivery reaches the store, is rejected by the unique index,
+	// and must be acked without a second WS push.
+	if st.calls != 2 {
+		t.Errorf("expected both deliveries to reach the store, got %d calls", st.calls)
+	}
+	if pub.calls != 1 {
+		t.Errorf("expected exactly one WS publish, got %d", pub.calls)
+	}
+}
+
+// A failed attempt must not be recorded as processed: the retry has to run
+// the side effect again.
+func TestHandle_RetryAfterStoreFailureCreatesNotification(t *testing.T) {
+	st := &mockStore{
+		result:    store.Notification{ID: uuid.New()},
+		failFirst: 1,
+		errFail:   errors.New("db down"),
+	}
+	pub := &mockPublisher{}
+	c := newTestConsumerWithRedis(t, st, pub)
+
+	evt := events.AchievementUnlocked{
+		Meta:           events.Meta{EventID: uuid.NewString()},
+		PlayerID:       uuid.NewString(),
+		AchievementKey: "games_played",
+		Tier:           1,
+	}
+	task := newTask(taskAchievementUnlocked, evt)
+
+	if err := c.handleAchievementUnlocked(context.Background(), task); err == nil {
+		t.Fatal("first attempt: expected error from failing store")
+	}
+	if pub.called {
+		t.Fatal("first attempt: publisher must not fire when the store fails")
+	}
+	if err := c.handleAchievementUnlocked(context.Background(), task); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if st.calls != 2 {
+		t.Errorf("expected the retry to reach the store, got %d calls", st.calls)
+	}
+	if !pub.called {
+		t.Error("retry: expected notification to be published")
 	}
 }
