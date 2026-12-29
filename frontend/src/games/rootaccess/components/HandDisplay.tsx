@@ -4,7 +4,7 @@ import { HintText, TooltipWrapper, useHintsEnabled } from '@/ui/hints'
 import { CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import styles from './HandDisplay.module.css'
-import { DECK_ANCHOR } from './useCardIds'
+import { DECK_ANCHOR, LOCAL_HAND_ANCHOR } from './useCardIds'
 
 interface Props {
   cards: CardName[]
@@ -77,7 +77,7 @@ export function HandDisplay({
       }}
       onPlay={onPlay ? entry => onPlay(entry.data, entry.id) : undefined}
       dragToPlay={Boolean(onPlay && dropTarget)}
-      anchorName='ra:hand:local'
+      anchorName={LOCAL_HAND_ANCHOR}
       enterFrom={DECK_ANCHOR}
       decorate={
         hintsEnabled

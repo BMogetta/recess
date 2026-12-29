@@ -524,7 +524,7 @@ export function RootAccess({
             />
           )}
 
-          <div className={isOver ? styles.localStripInFlow : styles.localStripFixed}>
+          <div className={isOver || isSpectator ? styles.localStripInFlow : styles.localStripFixed}>
             {isSpectator ? (
               <div className={styles.spectatorStrip} {...testId('spectator-strip')}>
                 <span className={styles.spectatorDot} aria-hidden='true' />

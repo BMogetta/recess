@@ -280,9 +280,10 @@ export function TableCard({
 
   // `custom` comes from the parent AnimatePresence at exit time; `plain`
   // asks for a quiet fade (for example a card scrolling out of a pile's
-  // visible window rather than leaving the table).
+  // visible window rather than leaving the table); `exitTo` overrides the
+  // card's own exit anchor (for example a pile cleared back into the deck).
   const resolveExit = useCallback(
-    (custom?: { plain?: boolean }) => {
+    (custom?: { plain?: boolean; exitTo?: string }) => {
       const claim = claimsFor(registry).get(id)
       const movedElsewhere =
         (claim && claim.key !== instanceKey && now() - claim.at < RELOCATION_WINDOW_MS) ||
@@ -290,7 +291,7 @@ export function TableCard({
       if (movedElsewhere) {
         return { opacity: 0, transition: { duration: 0 } }
       }
-      const anchorName = custom?.plain ? undefined : exitToRef.current
+      const anchorName = custom?.plain ? undefined : (custom?.exitTo ?? exitToRef.current)
       const anchor = anchorName ? registry.anchors.get(anchorName) : undefined
       const el = slotRef.current
       if (!reduced && anchor?.el.isConnected && el) {

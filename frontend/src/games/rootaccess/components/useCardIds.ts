@@ -18,6 +18,9 @@ interface Tracked {
 export const DECK_ANCHOR = 'ra:deck'
 
 /** @package */
+export const LOCAL_HAND_ANCHOR = 'ra:hand:local'
+
+/** @package */
 export function handAnchor(playerId: string): string {
   return `ra:hand:${playerId}`
 }
@@ -85,6 +88,10 @@ export function useRootAccessCardIds(
         id: d.id,
         data: d.value.card,
         enterFrom: d.value.player_id === localPlayerId ? undefined : handAnchor(d.value.player_id),
+        // Taken back off the pile (a replay stepping backwards): return to
+        // the hand it came from.
+        exitTo:
+          d.value.player_id === localPlayerId ? LOCAL_HAND_ANCHOR : handAnchor(d.value.player_id),
       })),
     }
   }, [handKey, discardKey, localPlayerId, pendingId])

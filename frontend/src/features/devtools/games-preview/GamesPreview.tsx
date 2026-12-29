@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GameOverActions } from '@/features/game/components/GameOverActions'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
 import gameStyles from '@/features/game/Game.module.css'
+import { ReplayView } from '@/features/game/Replay'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
@@ -21,6 +22,7 @@ import {
 } from './fixtures'
 import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
+import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
 
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
@@ -32,12 +34,13 @@ const THEME_LABELS: Record<PreviewTheme, string> = {
   ivory: 'Ivory',
 }
 
-export const PREVIEW_VIEWS = ['kit', 'gallery', ...PREVIEW_GAMES] as const
+export const PREVIEW_VIEWS = ['kit', 'gallery', 'replay', ...PREVIEW_GAMES] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
 const VIEW_LABELS: Record<PreviewView, string> = {
   kit: 'Card kit',
   gallery: 'Card gallery',
+  replay: 'Replay',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
 }
@@ -101,7 +104,7 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
           onSelect={g => onChange({ game: g })}
           idPrefix='preview-game'
         />
-        {game !== 'kit' && game !== 'gallery' && (
+        {isGameView(game) && (
           <Segmented
             label='Scenario'
             options={PREVIEW_SCENARIOS}
@@ -123,9 +126,37 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
 
       {game === 'kit' && <KitPlayground key={resetKey} />}
       {game === 'gallery' && <CardGalleries />}
-      {game !== 'kit' && game !== 'gallery' && (
+      {game === 'replay' && <ReplayPreview key={resetKey} />}
+      {isGameView(game) && (
         <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
       )}
+    </div>
+  )
+}
+
+/** Game renderer views, which have scenarios (as opposed to kit, gallery, replay). */
+function isGameView(view: PreviewView): view is PreviewGame {
+  return (PREVIEW_GAMES as readonly string[]).includes(view)
+}
+
+/** The real replay view, fed with fixture move histories. */
+function ReplayPreview() {
+  const [game, setGame] = useState<PreviewGame>('rootaccess')
+  const moves = useMemo(
+    () => (game === 'rootaccess' ? rootAccessReplayMoves() : ticTacToeReplayMoves()),
+    [game],
+  )
+  return (
+    <div className={styles.replayStage} {...testId('preview-replay')}>
+      <Segmented
+        label='Replay game'
+        options={PREVIEW_GAMES}
+        value={game}
+        getLabel={g => VIEW_LABELS[g]}
+        onSelect={setGame}
+        idPrefix='preview-replay-game'
+      />
+      <ReplayView key={game} moves={moves} gameId={game} players={REPLAY_PLAYERS} />
     </div>
   )
 }

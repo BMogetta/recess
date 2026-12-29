@@ -273,6 +273,8 @@
   flex-direction: column;
   gap: var(--space-5);
   align-items: center;
+  /* Full width so table-style renderers lay out like in a live game. */
+  width: 100%;
 }
 
 .replayHeader {

@@ -61,6 +61,9 @@ export function CardZone<T>({
   const prevIds = useRef<Set<string>>(new Set(cards.map(c => c.id)))
   const prevCount = useRef(cards.length)
   const growing = cards.length >= prevCount.current
+  // Emptied all at once (a new round): everything goes to the zone's exit
+  // anchor, whatever each card's own exit says.
+  const cleared = cards.length === 0 && prevCount.current > 1
   const seenBefore = prevIds.current
   useEffect(() => {
     prevIds.current = new Set(cards.map(c => c.id))
@@ -85,7 +88,7 @@ export function CardZone<T>({
       <AnimatePresence
         initial={false}
         mode={layout === 'pile' ? 'sync' : 'popLayout'}
-        custom={{ plain: growing }}
+        custom={cleared ? { exitTo } : { plain: growing }}
       >
         {visible.map((entry, index) => {
           const depth = visible.length - 1 - index
