@@ -72,10 +72,15 @@ export function PagePreview({ page, theme, onChange }: Props) {
     const previousPlayer = useAppStore.getState().player
     queryClient.clear()
     // The player gateway carries room events; with the mock socket it opens
-    // and stays quiet, so pages read as connected.
-    useSocketStore.getState().connectGateway(wsPlayerUrl(ME.id))
-    setReady(true)
+    // and stays quiet, so pages read as connected. Connect on the next tick:
+    // the root route's own effect, which runs after this one in the same
+    // commit, disconnects the gateway while it still sees no player.
+    const timer = window.setTimeout(() => {
+      useSocketStore.getState().connectGateway(wsPlayerUrl(ME.id))
+      setReady(true)
+    }, 0)
     return () => {
+      window.clearTimeout(timer)
       useSocketStore.getState().disconnectGateway()
       restore()
       queryClient.clear()
