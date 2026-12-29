@@ -1,12 +1,15 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/shared/domain/rating"
@@ -57,6 +60,7 @@ type HistoryEntry struct {
 type Store interface {
 	// GetRating returns the current rating for (playerID, gameID).
 	// If no row exists, returns a default-initialised PlayerRating (MMR=1500).
+	// Any other database error is returned, never masked as the default.
 	GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error)
 
 	// GetRatings returns ratings for a batch of playerIDs under the same game.
@@ -73,9 +77,23 @@ type Store interface {
 	// leaderboard. Mirrors GetLeaderboard's includeBots semantics.
 	CountLeaderboard(ctx context.Context, gameID string, minGames int, includeBots bool) (int, error)
 
-	// UpsertRatings writes updated ratings and inserts history rows in one transaction.
+	// UpsertRatings writes updated ratings and inserts history rows in one
+	// transaction. It overwrites whatever is stored, so it must not be used
+	// for read-modify-write updates; use ApplyRatings for those.
 	UpsertRatings(ctx context.Context, updates []*PlayerRating, history []HistoryEntry) error
+
+	// ApplyRatings locks the rating rows of playerIDs under gameID (creating
+	// default rows for players without one), passes the locked values to
+	// compute, and writes its result in the same transaction. Concurrent
+	// updates for the same player are serialized, so none is lost.
+	// Returns ErrSessionAlreadyProcessed if a history row already exists.
+	ApplyRatings(ctx context.Context, gameID string, playerIDs []uuid.UUID, compute RatingUpdateFunc) error
 }
+
+// RatingUpdateFunc computes new ratings and history rows from the current
+// ratings, which ApplyRatings holds locked while it runs. Every requested
+// player is present in current.
+type RatingUpdateFunc func(current map[uuid.UUID]*PlayerRating) ([]*PlayerRating, []HistoryEntry, error)
 
 // --- Postgres implementation -------------------------------------------------
 
@@ -110,14 +128,17 @@ func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID stri
 		&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
 		&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
 	)
-	if err != nil {
-		// pgx returns pgx.ErrNoRows — return defaults, not an error.
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A player with no rated games yet starts at the default rating.
 		return &PlayerRating{
 			PlayerID:      playerID,
 			GameID:        gameID,
 			MMR:           rating.DefaultMMR,
 			DisplayRating: rating.DefaultMMR,
 		}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get rating: %w", err)
 	}
 	return pr, nil
 }
@@ -228,6 +249,79 @@ func (s *pgStore) UpsertRatings(ctx context.Context, updates []*PlayerRating, hi
 	}
 	defer tx.Rollback(ctx)
 
+	if err := writeRatings(ctx, tx, updates, history); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func (s *pgStore) ApplyRatings(ctx context.Context, gameID string, playerIDs []uuid.UUID, compute RatingUpdateFunc) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Lock in a fixed order so two transactions touching the same players
+	// cannot deadlock.
+	ids := slices.Clone(playerIDs)
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+
+	// FOR UPDATE cannot lock a row that does not exist yet, so create the
+	// default rows first. A rolled-back transaction removes them again.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO ratings.ratings (player_id, game_id)
+		SELECT id, $2 FROM unnest($1::uuid[]) WITH ORDINALITY AS t(id, ord)
+		ORDER BY ord
+		ON CONFLICT (player_id, game_id) DO NOTHING`, ids, gameID); err != nil {
+		return fmt.Errorf("ensure rating rows: %w", err)
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT player_id, game_id, mmr, display_rating, games_played,
+		       win_streak, loss_streak, updated_at
+		FROM ratings.ratings
+		WHERE player_id = ANY($1) AND game_id = $2
+		ORDER BY player_id
+		FOR UPDATE`, ids, gameID)
+	if err != nil {
+		return fmt.Errorf("lock ratings: %w", err)
+	}
+	current := make(map[uuid.UUID]*PlayerRating, len(ids))
+	for rows.Next() {
+		pr := &PlayerRating{}
+		if err := rows.Scan(
+			&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
+			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
+		); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan locked rating: %w", err)
+		}
+		current[pr.PlayerID] = pr
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("lock ratings: %w", err)
+	}
+	for _, id := range ids {
+		if _, ok := current[id]; !ok {
+			return fmt.Errorf("lock ratings: no row for player %s", id)
+		}
+	}
+
+	updates, history, err := compute(current)
+	if err != nil {
+		return err
+	}
+	if err := writeRatings(ctx, tx, updates, history); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// writeRatings inserts history rows, then upserts ratings, inside tx.
+func writeRatings(ctx context.Context, tx pgx.Tx, updates []*PlayerRating, history []HistoryEntry) error {
+
 	// History inserts run first so the UNIQUE(session_id, player_id) constraint
 	// is the authoritative idempotency guard — a re-delivered event aborts here
 	// before any rating delta is applied.
@@ -267,6 +361,5 @@ func (s *pgStore) UpsertRatings(ctx context.Context, updates []*PlayerRating, hi
 			return fmt.Errorf("upsert rating %s: %w", u.PlayerID, err)
 		}
 	}
-
-	return tx.Commit(ctx)
+	return nil
 }

@@ -1,0 +1,229 @@
+package queue
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	gamev1 "github.com/recess/shared/proto/game/v1"
+	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
+	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc"
+)
+
+type fakeLobbyClient struct {
+	lobbyv1.LobbyServiceClient
+	err error
+}
+
+func (f *fakeLobbyClient) CreateRankedRoom(_ context.Context, _ *lobbyv1.CreateRankedRoomRequest, _ ...grpc.CallOption) (*lobbyv1.CreateRankedRoomResponse, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &lobbyv1.CreateRankedRoomResponse{RoomId: uuid.NewString(), RoomCode: "ABCD"}, nil
+}
+
+type fakeGameClient struct {
+	gamev1.GameServiceClient
+	err error
+}
+
+func (f *fakeGameClient) StartSession(_ context.Context, _ *gamev1.StartSessionRequest, _ ...grpc.CallOption) (*gamev1.StartSessionResponse, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &gamev1.StartSessionResponse{SessionId: uuid.NewString()}, nil
+}
+
+// backdateJoin rewrites a queued player's joined_at so tests can check the
+// original wait time survives a failed match start.
+func backdateJoin(t *testing.T, svc *Service, p uuid.UUID, at time.Time) string {
+	t.Helper()
+	ts := at.UTC().Format(time.RFC3339)
+	if err := svc.rdb.HSet(context.Background(), metaKey(p), "joined_at", ts).Err(); err != nil {
+		t.Fatalf("backdate: %v", err)
+	}
+	return ts
+}
+
+// collectEvents subscribes to both players' channels and returns a function
+// that drains whatever arrived, keyed by player.
+func collectEvents(t *testing.T, svc *Service, players ...uuid.UUID) func() map[uuid.UUID][]sharedws.Event {
+	t.Helper()
+	ctx := context.Background()
+	channels := make([]string, len(players))
+	byChannel := map[string]uuid.UUID{}
+	for i, p := range players {
+		channels[i] = sharedws.PlayerChannelKey(p)
+		byChannel[channels[i]] = p
+	}
+	sub := svc.rdb.Subscribe(ctx, channels...)
+	if _, err := sub.Receive(ctx); err != nil {
+		t.Fatalf("subscribe: %v", err)
+	}
+	t.Cleanup(func() { _ = sub.Close() })
+
+	return func() map[uuid.UUID][]sharedws.Event {
+		out := map[uuid.UUID][]sharedws.Event{}
+		for {
+			msg, err := sub.ReceiveTimeout(ctx, 200*time.Millisecond)
+			if err != nil {
+				return out
+			}
+			pm, ok := msg.(*redis.Message)
+			if !ok {
+				continue
+			}
+			var evt sharedws.Event
+			if err := json.Unmarshal([]byte(pm.Payload), &evt); err == nil {
+				out[byChannel[pm.Channel]] = append(out[byChannel[pm.Channel]], evt)
+			}
+		}
+	}
+}
+
+func TestAccept_StartFailure_RequeuesBothWithOriginalWait(t *testing.T) {
+	cases := []struct {
+		name  string
+		lobby *fakeLobbyClient
+		game  *fakeGameClient
+	}{
+		{"create room fails", &fakeLobbyClient{err: errors.New("unavailable")}, &fakeGameClient{}},
+		{"start session fails", &fakeLobbyClient{}, &fakeGameClient{err: errors.New("unavailable")}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, _ := newQueueTestService(t, &stubRatingClient{})
+			svc.lobbyClient = tc.lobby
+			svc.gameClient = tc.game
+			ctx := context.Background()
+
+			p1, p2 := uuid.New(), uuid.New()
+			if _, err := svc.Enqueue(ctx, p1); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.Enqueue(ctx, p2); err != nil {
+				t.Fatal(err)
+			}
+			joined := map[uuid.UUID]string{
+				p1: backdateJoin(t, svc, p1, time.Now().Add(-3*time.Minute)),
+				p2: backdateJoin(t, svc, p2, time.Now().Add(-2*time.Minute)),
+			}
+			svc.FindAndPropose(ctx)
+			matchID := pendingMatchID(t, svc)
+
+			drain := collectEvents(t, svc, p1, p2)
+
+			if err := svc.Accept(ctx, p1, matchID); err != nil {
+				t.Fatalf("first Accept: %v", err)
+			}
+			err := svc.Accept(ctx, p2, matchID)
+			if !errors.Is(err, ErrMatchStartFailed) {
+				t.Errorf("second Accept: want ErrMatchStartFailed, got %v", err)
+			}
+
+			events := drain()
+			for _, p := range []uuid.UUID{p1, p2} {
+				if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, p.String()).Result(); err != nil {
+					t.Errorf("player %s not back in queue: %v", p, err)
+				}
+				got, _ := svc.rdb.HGet(ctx, metaKey(p), "joined_at").Result()
+				if got != joined[p] {
+					t.Errorf("player %s joined_at = %q, want original %q", p, got, joined[p])
+				}
+				if n, _ := svc.rdb.Exists(ctx, playerMatchKey(p)).Result(); n != 0 {
+					t.Errorf("player %s still marked as confirming a match", p)
+				}
+				if !hasEvent(events[p], sharedws.EventQueueJoined, "match_start_failed") {
+					t.Errorf("player %s not notified of the re-queue; got %+v", p, events[p])
+				}
+			}
+		})
+	}
+}
+
+func TestAccept_Success_ReleasesPlayers(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	svc.lobbyClient = &fakeLobbyClient{}
+	svc.gameClient = &fakeGameClient{}
+	ctx := context.Background()
+
+	p1, p2 := uuid.New(), uuid.New()
+	matchID := proposePair(t, svc, p1, p2)
+	if err := svc.Accept(ctx, p1, matchID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Accept(ctx, p2, matchID); err != nil {
+		t.Fatalf("second Accept: %v", err)
+	}
+	for _, p := range []uuid.UUID{p1, p2} {
+		if n, _ := svc.rdb.Exists(ctx, playerMatchKey(p)).Result(); n != 0 {
+			t.Errorf("player %s still marked as confirming after the match started", p)
+		}
+		if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, p.String()).Result(); err == nil {
+			t.Errorf("player %s re-queued after a successful start", p)
+		}
+	}
+}
+
+func pendingMatchID(t *testing.T, svc *Service) uuid.UUID {
+	t.Helper()
+	keys, err := svc.rdb.Keys(context.Background(), keyPending+"*").Result()
+	if err != nil || len(keys) != 1 {
+		t.Fatalf("expected 1 pending match, got %v (err %v)", keys, err)
+	}
+	id, err := uuid.Parse(keys[0][len(keyPending):])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func hasEvent(events []sharedws.Event, typ sharedws.EventType, reason string) bool {
+	for _, e := range events {
+		if e.Type != typ {
+			continue
+		}
+		payload, _ := e.Payload.(map[string]any)
+		if payload["reason"] == reason {
+			return true
+		}
+	}
+	return false
+}
+
+// A backfill bot must not be re-queued: bot-runner only queues it on an
+// activation, so nothing would answer its next match_found.
+func TestAccept_StartFailure_DoesNotRequeueBot(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	svc.lobbyClient = &fakeLobbyClient{err: errors.New("unavailable")}
+	svc.gameClient = &fakeGameClient{}
+	ctx := context.Background()
+
+	human, bot := uuid.New(), uuid.New()
+	if err := svc.rdb.SAdd(ctx, keyBotKnown, bot.String()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	matchID := proposePair(t, svc, human, bot)
+	drain := collectEvents(t, svc, human, bot)
+
+	_ = svc.Accept(ctx, human, matchID)
+	if err := svc.Accept(ctx, bot, matchID); !errors.Is(err, ErrMatchStartFailed) {
+		t.Fatalf("want ErrMatchStartFailed, got %v", err)
+	}
+	events := drain()
+
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, human.String()).Result(); err != nil {
+		t.Errorf("human not re-queued: %v", err)
+	}
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, bot.String()).Result(); err == nil {
+		t.Error("bot was re-queued")
+	}
+	if !hasEvent(events[bot], sharedws.EventMatchCancelled, "server_error") {
+		t.Errorf("bot not told the match was cancelled: %+v", events[bot])
+	}
+}

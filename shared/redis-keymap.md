@@ -17,6 +17,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `queue:ranked`    | ZSET          | none         | queue            |
 | `queue:meta:`     | HASH          | none         | queue            |
 | `queue:pending:`  | HASH          | ~30s         | queue            |
+| `queue:player_match:` | STRING    | ~60s         | queue            |
 | `queue:declines:` | HASH          | ~30s         | queue            |
 | `queue:ban:`      | STRING        | ban duration | queue            |
 | `queue:lock`      | STRING        | short (~5s)  | queue            |
@@ -140,11 +141,26 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
   mmr_a       string    float
   mmr_b       string    float
   ```
-- **Set by:** `FindMatches()` after pairing two players
+- **Set by:** `FindAndPropose()` after pairing two players, in the same Lua
+  script that removes both from `queue:ranked` (only if both are still queued)
 - **Read by:** `AcceptMatch()` to check both players have accepted
 - **Deleted by:** TTL expiry (decline path) or after room creation (accept path)
 - **Purpose:** Match confirmation handshake. Both players must accept within
   the TTL window or the match is voided and both re-enter the queue.
+
+---
+
+### `queue:player_match:{player_id}`
+- **Type:** STRING
+- **Value:** match ID (UUID) the player is confirming
+- **TTL:** ~60s (same as the shadow key; safety net only)
+- **Set by:** `FindAndPropose()`, atomically with the pending record
+- **Read by:** `Enqueue()`: a player with this key gets 409 instead of being
+  queued a second time
+- **Deleted by:** accept (after the match starts or fails), decline, or the
+  expiry task. Deleted only if it still holds the resolved match ID.
+- **Purpose:** Prevents a player from being queued, and so matched, twice
+  while a proposal is pending.
 
 ---
 
@@ -169,10 +185,12 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ### `queue:lock`
 - **Type:** STRING
-- **Value:** `"1"`
-- **TTL:** ~5s (short — just enough to protect FindMatches execution)
-- **Set by:** `FindMatches()` → `SET NX EX queue:lock 1 5`
-- **Deleted by:** `defer rdb.Del(ctx, keyMatchmakeLock)` after FindMatches
+- **Value:** random token (UUID) of the holding instance
+- **TTL:** 4s (short, just enough to protect FindMatches execution)
+- **Set by:** `FindAndPropose()` → `SET NX EX queue:lock {token} 4`
+- **Deleted by:** compare-and-delete Lua script after the tick, only if the
+  value is still this instance's token (a tick that outlives the TTL must not
+  delete another instance's lock)
 - **Purpose:** Distributed lock preventing concurrent matchmaking runs.
   Ensures only one instance of `FindMatches` runs at a time across
   multiple server instances.

@@ -292,7 +292,7 @@ func TestRemoveBot_Success(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusNoContent {
@@ -320,7 +320,7 @@ func TestRemoveBot_NonOwnerForbidden(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		guest.ID, "player", nil,
+		guest.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusForbidden {
@@ -347,7 +347,7 @@ func TestRemoveBot_NotABot(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), human.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+human.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusBadRequest {
@@ -374,7 +374,7 @@ func TestRemoveBot_NotInRoom(t *testing.T) {
 	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:notinroom")
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusNotFound {
@@ -398,7 +398,7 @@ func TestRemoveBot_InvalidBotID(t *testing.T) {
 	_ = json.NewDecoder(createResp.Body).Decode(&view)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/not-a-uuid",
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusBadRequest {
@@ -415,4 +415,37 @@ func mustParseUUID(t *testing.T, s string) uuid.UUID {
 		t.Fatalf("mustParseUUID: %v", err)
 	}
 	return parsed
+}
+
+// tictactoe seats two: owner plus one bot. A second bot must be refused
+// instead of overfilling the room.
+func TestAddBot_FullRoomRejected(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, _ := s.CreatePlayer(ctx, "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{
+		"game_id": "tictactoe",
+	})
+	var view struct {
+		Room struct {
+			ID string `json:"id"`
+		} `json:"room"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+
+	path := "/api/v1/rooms/" + view.Room.ID + "/bots"
+	if w := postJSONAs(t, router, path, owner.ID, "player", map[string]string{"profile": "easy"}); w.Code != http.StatusCreated {
+		t.Fatalf("first bot: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	w := postJSONAs(t, router, path, owner.ID, "player", map[string]string{"profile": "easy"})
+	if w.Code != http.StatusConflict {
+		t.Fatalf("second bot: expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+
+	roomID, _ := uuid.Parse(view.Room.ID)
+	players, _ := s.ListRoomPlayers(ctx, roomID)
+	if len(players) != 2 {
+		t.Errorf("room holds %d players, want 2", len(players))
+	}
 }

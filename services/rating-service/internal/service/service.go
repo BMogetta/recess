@@ -54,12 +54,50 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 		playerIDs[i] = id
 	}
 
-	// Load current ratings — returns a map with defaults for missing rows.
-	ratingsByID, err := s.store.GetRatings(ctx, playerIDs, evt.GameID)
+	resultID, err := uuid.Parse(evt.ResultID)
 	if err != nil {
-		return fmt.Errorf("load ratings: %w", err)
+		return fmt.Errorf("invalid result_id %q: %w", evt.ResultID, err)
+	}
+	sessionID, err := uuid.Parse(evt.SessionID)
+	if err != nil {
+		return fmt.Errorf("invalid session_id %q: %w", evt.SessionID, err)
 	}
 
+	// The computation runs inside the store transaction on row-locked
+	// ratings, so concurrent events for the same player (two replicas, or a
+	// redelivery overlapping the next match) apply one after the other
+	// instead of overwriting each other.
+	compute := func(ratingsByID map[uuid.UUID]*store.PlayerRating) ([]*store.PlayerRating, []store.HistoryEntry, error) {
+		return s.computeUpdates(evt, playerIDs, sessionID, resultID, ratingsByID)
+	}
+
+	if err := s.store.ApplyRatings(ctx, evt.GameID, playerIDs, compute); err != nil {
+		if errors.Is(err, store.ErrSessionAlreadyProcessed) {
+			s.log.Info("skipping already-processed session",
+				"session_id", evt.SessionID,
+				"event_id", evt.EventID,
+			)
+			return nil
+		}
+		return fmt.Errorf("persist ratings: %w", err)
+	}
+
+	s.log.Info("ratings updated",
+		"session_id", evt.SessionID,
+		"game_id", evt.GameID,
+		"players", len(evt.Players),
+	)
+	return nil
+}
+
+// computeUpdates runs the rating engine on the current ratings and returns
+// the rows to write.
+func (s *Service) computeUpdates(
+	evt events.GameSessionFinished,
+	playerIDs []uuid.UUID,
+	sessionID, resultID uuid.UUID,
+	ratingsByID map[uuid.UUID]*store.PlayerRating,
+) ([]*store.PlayerRating, []store.HistoryEntry, error) {
 	// Build rating.Player values from store rows.
 	// Keep mmrBefore snapshot before ProcessMatch mutates the structs.
 	mmrBefore := make(map[uuid.UUID]float64, len(playerIDs))
@@ -89,28 +127,17 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 
 	result := &rating.MatchResult{Placements: placements}
 	if err := result.Validate(); err != nil {
-		return fmt.Errorf("invalid match result: %w", err)
+		return nil, nil, fmt.Errorf("invalid match result: %w", err)
 	}
 
 	// ProcessMatch mutates ratingPlayers values in-place.
 	deltas, err := s.engine.ProcessMatch(result)
 	if err != nil {
-		return fmt.Errorf("process match: %w", err)
+		return nil, nil, fmt.Errorf("process match: %w", err)
 	}
 
-	// Collect upsert + history rows.
 	updates := make([]*store.PlayerRating, 0, len(playerIDs))
 	history := make([]store.HistoryEntry, 0, len(playerIDs))
-
-	resultID, err := uuid.Parse(evt.ResultID)
-	if err != nil {
-		return fmt.Errorf("invalid result_id %q: %w", evt.ResultID, err)
-	}
-	sessionID, err := uuid.Parse(evt.SessionID)
-	if err != nil {
-		return fmt.Errorf("invalid session_id %q: %w", evt.SessionID, err)
-	}
-
 	for _, id := range playerIDs {
 		rp := ratingPlayers[id]
 		updates = append(updates, &store.PlayerRating{
@@ -132,24 +159,7 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 			Delta:     deltas[rp.ID],
 		})
 	}
-
-	if err := s.store.UpsertRatings(ctx, updates, history); err != nil {
-		if errors.Is(err, store.ErrSessionAlreadyProcessed) {
-			s.log.Info("skipping already-processed session",
-				"session_id", evt.SessionID,
-				"event_id", evt.EventID,
-			)
-			return nil
-		}
-		return fmt.Errorf("persist ratings: %w", err)
-	}
-
-	s.log.Info("ratings updated",
-		"session_id", evt.SessionID,
-		"game_id", evt.GameID,
-		"players", len(evt.Players),
-	)
-	return nil
+	return updates, history, nil
 }
 
 func outcomeToRank(outcome string) int {

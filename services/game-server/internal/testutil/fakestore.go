@@ -248,6 +248,36 @@ func (f *FakeStore) AddPlayerToRoom(_ context.Context, roomID, playerID uuid.UUI
 	return nil
 }
 
+func (f *FakeStore) AddPlayerToRoomNextSeat(_ context.Context, roomID, playerID uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	room, ok := f.Rooms[roomID]
+	if !ok {
+		return 0, store.ErrSeatRoomNotFound
+	}
+	if room.Status != store.RoomStatusWaiting {
+		return 0, store.ErrSeatRoomNotWaiting
+	}
+	taken := map[int]bool{}
+	for _, p := range f.RoomPlayers[roomID] {
+		if p.PlayerID == playerID {
+			return 0, store.ErrSeatAlreadyInRoom
+		}
+		taken[p.Seat] = true
+	}
+	if len(f.RoomPlayers[roomID]) >= room.MaxPlayers {
+		return 0, store.ErrSeatRoomFull
+	}
+	seat := 0
+	for taken[seat] {
+		seat++
+	}
+	f.RoomPlayers[roomID] = append(f.RoomPlayers[roomID], store.RoomPlayer{
+		RoomID: roomID, PlayerID: playerID, Seat: seat, JoinedAt: time.Now(),
+	})
+	return seat, nil
+}
+
 func (f *FakeStore) RemovePlayerFromRoom(_ context.Context, roomID, playerID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -850,6 +880,10 @@ func (f *FakeStore) CountSessionsToday(_ context.Context) (int, error) {
 }
 
 // --- Cleanup -----------------------------------------------------------------
+
+func (f *FakeStore) DeleteUnstartedRankedRooms(_ context.Context, _ []uuid.UUID, _ time.Duration) (int, error) {
+	return 0, nil
+}
 
 func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error) {
 	f.mu.Lock()

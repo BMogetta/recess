@@ -27,7 +27,8 @@ import (
 // NewRouter builds and returns the main HTTP router.
 // jwtSecret may be nil — auth middleware is skipped (tests only).
 // limiter may be nil — rate limiting is skipped (tests only).
-// schemas may be nil — request validation is skipped (tests only).
+// schemas may be nil: the embedded schemas are compiled here. Request
+// validation is never skipped, so TEST_MODE and tests exercise it too.
 func NewRouter(
 	lobbyService *lobby.Service,
 	rt *runtime.Service,
@@ -76,13 +77,15 @@ func NewRouter(
 		authMW = func(next http.Handler) http.Handler { return next }
 	}
 
-	// validate wraps schema validation; no-op when schemas is nil (tests).
-	validate := func(name string) func(http.Handler) http.Handler {
-		if schemas == nil {
-			return func(next http.Handler) http.Handler { return next }
+	if schemas == nil {
+		var err error
+		schemas, err = sharedmw.NewSchemaRegistry()
+		if err != nil {
+			// The schemas are embedded at build time, so this is a build defect.
+			panic("api: compile embedded JSON schemas: " + err.Error())
 		}
-		return schemas.ValidateBody(name)
 	}
+	validate := schemas.ValidateBody
 
 	// API routes — protected in production, open when jwtSecret is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {

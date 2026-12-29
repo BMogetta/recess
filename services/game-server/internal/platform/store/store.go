@@ -14,6 +14,14 @@ import (
 // FinishSession call succeeds.
 var ErrSessionFinished = errors.New("session already finished")
 
+// Errors returned by AddPlayerToRoomNextSeat.
+var (
+	ErrSeatRoomNotFound   = errors.New("room not found")
+	ErrSeatRoomNotWaiting = errors.New("room is not in waiting state")
+	ErrSeatAlreadyInRoom  = errors.New("player is already in the room")
+	ErrSeatRoomFull       = errors.New("room is full")
+)
+
 // --- Models ------------------------------------------------------------------
 
 type Player struct {
@@ -221,7 +229,17 @@ type Store interface {
 	SetRoomSetting(ctx context.Context, roomID uuid.UUID, key, value string) error
 
 	// Room players
+	// AddPlayerToRoom inserts a player at a caller-chosen seat. Use it only
+	// for rooms nobody else can join yet (just created); otherwise use
+	// AddPlayerToRoomNextSeat.
 	AddPlayerToRoom(ctx context.Context, roomID, playerID uuid.UUID, seat int) error
+	// AddPlayerToRoomNextSeat seats a player at the lowest free seat of a
+	// waiting room. It locks the room row, re-checks status, membership and
+	// capacity, and inserts in one transaction, so concurrent joins cannot
+	// exceed max_players or share a seat. Returns the seat, or
+	// ErrSeatRoomNotFound, ErrSeatRoomNotWaiting, ErrSeatAlreadyInRoom or
+	// ErrSeatRoomFull.
+	AddPlayerToRoomNextSeat(ctx context.Context, roomID, playerID uuid.UUID) (int, error)
 	RemovePlayerFromRoom(ctx context.Context, roomID, playerID uuid.UUID) error
 	ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]RoomPlayer, error)
 	// IsPlayerInActiveRoom returns true if the player is in any room with
@@ -278,7 +296,6 @@ type Store interface {
 	ListRematchVotes(ctx context.Context, sessionID uuid.UUID) ([]RematchVote, error)
 	DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) error
 
-
 	// Pause / resume votes
 	VotePause(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (allVoted bool, err error)
 	ClearPauseVotes(ctx context.Context, sessionID uuid.UUID) error
@@ -301,6 +318,10 @@ type Store interface {
 	// waitingMaxAge and finished rooms older than finishedMaxAge.
 	// Returns the number of rooms cleaned up.
 	CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error)
+	// DeleteUnstartedRankedRooms deletes ranked rooms that any of playerIDs
+	// sits in, still waiting with no session after olderThan. Such a room is
+	// left behind when StartSession failed; it keeps its players busy.
+	DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error)
 
 	// Event outbox
 	// InsertOutboxEvent records an event in the transactional outbox. Call it

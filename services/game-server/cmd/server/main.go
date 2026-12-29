@@ -156,14 +156,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	var schemaReg *sharedmw.SchemaRegistry
-	if !testMode {
-		var err error
-		schemaReg, err = sharedmw.NewSchemaRegistry()
-		if err != nil {
-			slog.Error("failed to compile JSON schemas", "error", err)
-			os.Exit(1)
-		}
+	// Request validation stays on in TEST_MODE so e2e runs exercise it.
+	schemaReg, err := sharedmw.NewSchemaRegistry()
+	if err != nil {
+		slog.Error("failed to compile JSON schemas", "error", err)
+		os.Exit(1)
 	}
 
 	flags, err := featureflags.Init(config.LoadUnleash(serviceName))

@@ -100,7 +100,13 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
       if (event.type === 'queue_joined') {
         const payload = event.payload
-        if (payload.reason === 'opponent_declined') {
+        // The server re-queued us after a proposal fell through: close the
+        // match modal and show the queue again.
+        if (
+          payload.reason === 'opponent_declined' ||
+          payload.reason === 'opponent_timeout' ||
+          payload.reason === 'match_start_failed'
+        ) {
           setQueued(Date.now())
         }
       }
@@ -144,6 +150,13 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
   const acceptMatch = useMutation({
     mutationFn: () => queue.accept(player.id, matchId!),
   })
+
+  // A failed accept (e.g. the match could not be started) is resolved by
+  // the server re-queueing us; drop its error once we are back in the queue.
+  const resetAccept = acceptMatch.reset
+  useEffect(() => {
+    if (queueStatus === 'queued') resetAccept()
+  }, [queueStatus, resetAccept])
 
   const declineMatch = useMutation({
     mutationFn: () => queue.decline(player.id, matchId!),

@@ -33,10 +33,11 @@ const (
 	keyBotKnown     = "bot:known"
 	keyBotAvailable = "bot:available"
 
-	// queueBotActivate is the Asynq queue carrying activation tasks. A
-	// task's type is botActivateTaskType(botID), so each bot only consumes
-	// the activations targeted at it.
-	queueBotActivate          = "bot-activate"
+	// queueBotActivatePrefix prefixes each bot's own activation queue. An
+	// Asynq server dequeues every task in the queues it serves, whatever the
+	// type, so each bot must serve a queue nobody else serves; a shared queue
+	// let one bot pick up and archive another bot's activation.
+	queueBotActivatePrefix    = "bot-activate:"
 	taskTypeBotActivatePrefix = "bot:activate:"
 
 	// backfillJoinTimeout bounds how long a backfill bot stays in the queue
@@ -48,6 +49,26 @@ const (
 
 func botActivateTaskType(botID string) string {
 	return taskTypeBotActivatePrefix + botID
+}
+
+// activateQueue is the Asynq queue match-service enqueues botID's
+// activations on. Mirrors queue.BotActivateQueue.
+func activateQueue(botID string) string {
+	return queueBotActivatePrefix + botID
+}
+
+// newActivationServer builds the Asynq server and mux for one bot. The server
+// serves only that bot's queue, so it never dequeues another bot's task.
+func newActivationServer(opts asynq.RedisClientOpt, botID string, logger asynq.Logger, handle asynq.HandlerFunc) (*asynq.Server, *asynq.ServeMux) {
+	mux := asynq.NewServeMux()
+	mux.Handle(botActivateTaskType(botID), handle)
+
+	srv := asynq.NewServer(opts, asynq.Config{
+		Queues:      map[string]int{activateQueue(botID): 1},
+		Concurrency: 1, // one match at a time per bot
+		Logger:      logger,
+	})
+	return srv, mux
 }
 
 // activateMessage is the payload the match-service publishes on
@@ -62,6 +83,7 @@ type activateMessage struct {
 const (
 	evtMatchFound  = "match_found"
 	evtMatchReady  = "match_ready"
+	evtMatchCancel = "match_cancelled"
 	evtGameReady   = "game_ready"
 	evtMoveApplied = "move_applied"
 	evtGameOver    = "game_over"
@@ -216,18 +238,12 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 		}
 	}()
 
-	mux := asynq.NewServeMux()
-	mux.HandleFunc(botActivateTaskType(botID), func(taskCtx context.Context, task *asynq.Task) error {
-		return r.handleActivate(taskCtx, rdb, task)
-	})
+	srv, mux := newActivationServer(asynqOpts, botID, asynqSlogAdapter{log: r.log},
+		func(taskCtx context.Context, task *asynq.Task) error {
+			return r.handleActivate(taskCtx, rdb, task)
+		})
 
-	srv := asynq.NewServer(asynqOpts, asynq.Config{
-		Queues:      map[string]int{queueBotActivate: 1},
-		Concurrency: 1, // one match at a time per bot
-		Logger:      asynqSlogAdapter{log: r.log},
-	})
-
-	r.log.Info("awaiting activation", "queue", queueBotActivate, "task_type", botActivateTaskType(botID))
+	r.log.Info("awaiting activation", "queue", activateQueue(botID), "task_type", botActivateTaskType(botID))
 
 	srvErr := make(chan error, 1)
 	go func() { srvErr <- srv.Run(mux) }()
@@ -242,8 +258,8 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	}
 }
 
-// handleActivate is the per-bot Asynq handler. The task type is unique to
-// this bot, so receiving the task is itself the signal — we still verify
+// handleActivate is the per-bot Asynq handler. The queue is unique to this
+// bot, so receiving the task is itself the signal; we still verify
 // the payload's player_id as defense in depth in case routing ever drifts.
 func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *asynq.Task) error {
 	botID := r.bot.ID.String()
@@ -337,8 +353,10 @@ func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slo
 	}
 
 	// Wait for the room to be started (opponent accepted too).
+	// match_cancelled means the match could not be started; match-service
+	// does not re-queue bots, so give up and let the caller recycle us.
 	var mr matchReadyPayload
-	if err := readEventPayload(playerWS, evtMatchReady, &mr); err != nil {
+	if err := readEventPayloadUnless(playerWS, evtMatchReady, evtMatchCancel, &mr); err != nil {
 		return fmt.Errorf("match_ready: %w", err)
 	}
 	log.Info("match ready", "room_id", mr.RoomID, "session_id", mr.SessionID)
@@ -544,6 +562,26 @@ func readEventPayload(conn *websocket.Conn, wantType string, out any) error {
 			continue
 		}
 		return json.Unmarshal(evt.Payload, out)
+	}
+}
+
+// errEventAborted is returned when the abort event arrives first.
+var errEventAborted = errors.New("aborted by server event")
+
+// readEventPayloadUnless is readEventPayload that stops with errEventAborted
+// if abortType arrives before wantType.
+func readEventPayloadUnless(conn *websocket.Conn, wantType, abortType string, out any) error {
+	for {
+		var evt wsEvent
+		if err := conn.ReadJSON(&evt); err != nil {
+			return err
+		}
+		switch evt.Type {
+		case wantType:
+			return json.Unmarshal(evt.Payload, out)
+		case abortType:
+			return fmt.Errorf("%w: %s", errEventAborted, abortType)
+		}
 	}
 }
 

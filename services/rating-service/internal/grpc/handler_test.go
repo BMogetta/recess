@@ -61,6 +61,10 @@ func (m *mockStore) UpsertRatings(_ context.Context, _ []*store.PlayerRating, _ 
 	return nil
 }
 
+func (m *mockStore) ApplyRatings(_ context.Context, _ string, _ []uuid.UUID, _ store.RatingUpdateFunc) error {
+	return nil
+}
+
 // --- GetRating ---------------------------------------------------------------
 
 func TestGetRating_Default(t *testing.T) {

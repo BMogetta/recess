@@ -135,7 +135,10 @@ export interface WsPayloadChatMessageHidden {
 export interface WsPayloadQueueJoined {
   position: number
   estimated_wait_secs: number
-  /** Present when the server re-queued the player after an opponent decline. */
+  /**
+   * Present when the server re-queued the player: 'opponent_declined',
+   * 'opponent_timeout' or 'match_start_failed'.
+   */
   reason?: string
 }
 
