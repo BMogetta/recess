@@ -164,6 +164,9 @@
   --color-sheet-region-b: rgba(76, 175, 130, 0.1);
   --color-sheet-region-c: rgba(123, 140, 222, 0.12);
   --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+  /* Preprinted cell swatches; always paired with a ring style and glyph. */
+  --color-sheet-tint-blue: #4f86d9;
+  --color-sheet-tint-green: #4caf82;
 
   --color-card-border: rgba(212, 168, 83, 0.22);
   --color-table: rgba(212, 168, 83, 0.05);
@@ -248,6 +251,9 @@
   --color-sheet-region-b: rgba(30, 77, 53, 0.08);
   --color-sheet-region-c: rgba(61, 74, 138, 0.08);
   --color-sheet-region-d: rgba(155, 34, 21, 0.07);
+  /* Preprinted cell swatches; always paired with a ring style and glyph. */
+  --color-sheet-tint-blue: #2f5ea8;
+  --color-sheet-tint-green: #2f7a4f;
 
   --color-card-border: rgba(123, 79, 46, 0.28);
   --color-table: rgba(123, 79, 46, 0.06);
@@ -332,6 +338,9 @@
   --color-sheet-region-b: rgba(76, 175, 130, 0.1);
   --color-sheet-region-c: rgba(212, 168, 83, 0.1);
   --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+  /* Preprinted cell swatches; always paired with a ring style and glyph. */
+  --color-sheet-tint-blue: #7b9cf0;
+  --color-sheet-tint-green: #4caf82;
 
   --color-card-border: rgba(123, 140, 222, 0.24);
   --color-table: rgba(123, 140, 222, 0.05);
@@ -416,6 +425,9 @@
   --color-sheet-region-b: rgba(138, 106, 46, 0.08);
   --color-sheet-region-c: rgba(61, 74, 138, 0.07);
   --color-sheet-region-d: rgba(176, 48, 32, 0.07);
+  /* Preprinted cell swatches; always paired with a ring style and glyph. */
+  --color-sheet-tint-blue: #2f5ea8;
+  --color-sheet-tint-green: #3d7a46;
 
   --color-card-border: rgba(74, 103, 65, 0.22);
   --color-table: rgba(74, 103, 65, 0.05);

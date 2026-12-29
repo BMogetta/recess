@@ -112,3 +112,57 @@ export interface ScoreRow {
   /** Points per player id. */
   points: Record<string, number>
 }
+
+// ---------------------------------------------------------------------------
+// Freeform sheets: cells at explicit positions, overlapping groups.
+// ---------------------------------------------------------------------------
+
+/** Preprinted swatches. Each pairs its colour with a ring style and glyph. */
+export type CellTint = 'blue' | 'green'
+
+export interface FreeformCell extends Omit<SheetCell, 'row' | 'col' | 'region'> {
+  /** Centre position in the sheet's coordinate space. */
+  x: number
+  y: number
+  /** Accessible position, for example "Row 3, cell 2". */
+  position: string
+  /** Groups the cell belongs to; a cell may sit in several. */
+  groups?: string[]
+  tint?: CellTint
+  /** Axial coordinates on hex boards, enabling the six hex directions. */
+  hex?: { q: number; r: number }
+}
+
+export type GroupOutline =
+  { type: 'circle'; cx?: number; cy?: number; r?: number } | { type: 'hull' } | { type: 'none' }
+
+export interface FreeformGroup {
+  id: string
+  /** Short name used in accessible names, for example "A". */
+  name: string
+  outline?: GroupOutline
+  /**
+   * Where the group's name sits on its outline. 'outward' (default) places
+   * it on the side facing away from the middle of the sheet.
+   */
+  labelPosition?: 'outward' | 'above' | 'below' | 'none'
+  complete?: boolean
+}
+
+export interface FreeformSheetProps {
+  label: string
+  cells: FreeformCell[]
+  groups?: FreeformGroup[]
+  /** Size of the coordinate space the cell positions use. */
+  width: number
+  height: number
+  /** Cell diameter in coordinate units. */
+  cellSize: number
+  /** Singular and plural nouns for groups in accessible names. */
+  groupNoun?: [string, string]
+  /** Decorative SVG drawn under the cells, in the same coordinate space. */
+  background?: ReactNode
+  readOnly?: boolean
+  onActivate?: (cell: FreeformCell) => void
+  onErase?: (cell: FreeformCell) => void
+}
