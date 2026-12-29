@@ -4,7 +4,7 @@ import { GameTopBar } from '@/features/game/components/GameTopBar'
 import gameStyles from '@/features/game/Game.module.css'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
-import { GAME_RENDERERS } from '@/games/registry'
+import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import { testId } from '@/utils/testId'
 import {
   applyRootAccessDraw,
@@ -32,11 +32,12 @@ const THEME_LABELS: Record<PreviewTheme, string> = {
   ivory: 'Ivory',
 }
 
-export const PREVIEW_VIEWS = ['kit', ...PREVIEW_GAMES] as const
+export const PREVIEW_VIEWS = ['kit', 'gallery', ...PREVIEW_GAMES] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
 const VIEW_LABELS: Record<PreviewView, string> = {
   kit: 'Card kit',
+  gallery: 'Card gallery',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
 }
@@ -100,7 +101,7 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
           onSelect={g => onChange({ game: g })}
           idPrefix='preview-game'
         />
-        {game !== 'kit' && (
+        {game !== 'kit' && game !== 'gallery' && (
           <Segmented
             label='Scenario'
             options={PREVIEW_SCENARIOS}
@@ -120,12 +121,22 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
         </button>
       </div>
 
-      {game === 'kit' ? (
-        <KitPlayground key={resetKey} />
-      ) : (
+      {game === 'kit' && <KitPlayground key={resetKey} />}
+      {game === 'gallery' && <CardGalleries />}
+      {game !== 'kit' && game !== 'gallery' && (
         <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
       )}
     </div>
+  )
+}
+
+function CardGalleries() {
+  return (
+    <>
+      {Object.entries(GAME_CARD_GALLERIES).map(([id, Gallery]) =>
+        Gallery ? <Gallery key={id} /> : null,
+      )}
+    </>
   )
 }
 

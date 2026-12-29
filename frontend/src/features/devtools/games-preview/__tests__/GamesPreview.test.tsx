@@ -56,3 +56,12 @@ describe('GamesPreview', () => {
     expect(screen.getByRole('button', { name: 'Cell 4: X' })).toBeInTheDocument()
   })
 })
+
+describe('GamesPreview card gallery', () => {
+  it('shows every Root Access card at each size', () => {
+    render(<GamesPreview game='gallery' scenario='start' theme='dark' onChange={vi.fn()} />)
+    const gallery = screen.getByTestId('card-gallery')
+    // 10 cards x 3 sizes
+    expect(gallery.querySelectorAll('figure')).toHaveLength(30)
+  })
+})

@@ -1,4 +1,9 @@
-import { RootAccess, RootAccessRules, type RootAccessState } from './rootaccess'
+import {
+  RootAccess,
+  RootAccessCardGallery,
+  RootAccessRules,
+  type RootAccessState,
+} from './rootaccess'
 import { TicTacToeBoard, TicTacToeRules, type TicTacToeState } from './tictactoe'
 
 // ---------------------------------------------------------------------------
@@ -74,6 +79,14 @@ const RootAccessRenderer: RendererComponent = ({
 export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   tictactoe: TicTacToeRenderer,
   rootaccess: RootAccessRenderer,
+}
+
+// ---------------------------------------------------------------------------
+// Card galleries: every card face of a card game, for the dev preview.
+// ---------------------------------------------------------------------------
+
+export const GAME_CARD_GALLERIES: Partial<Record<string, React.FC>> = {
+  rootaccess: RootAccessCardGallery,
 }
 
 // ---------------------------------------------------------------------------
