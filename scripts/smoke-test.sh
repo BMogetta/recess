@@ -137,9 +137,11 @@ ROOM_ID=$(echo "$HTTP_BODY" | jq -r '.room.id // .id')
 ROOM_CODE=$(echo "$HTTP_BODY" | jq -r '.room.code // .code')
 [[ -z "$ROOM_ID" || "$ROOM_ID" == "null" ]] && die "Room creation failed: $HTTP_BODY"
 
-# Set first_mover_policy to fixed for deterministic play
-parse_response "$(api "$T1" PUT "/api/v1/rooms/$ROOM_ID/settings/first_mover_policy" \
-  "{\"player_id\":\"$P1_ID\",\"value\":\"fixed\"}")"
+# Set first_mover_policy to fixed for deterministic play. The body is built
+# outside the command substitution: bash 3.2 (macOS /bin/bash) brace-expands
+# a comma-separated JSON literal there and splits it into two requests.
+SETTING_BODY='{"value":"fixed"}'
+parse_response "$(api "$T1" PUT "/api/v1/rooms/$ROOM_ID/settings/first_mover_policy" "$SETTING_BODY")"
 assert_status "PUT settings/first_mover_policy" 204 "$HTTP_CODE"
 
 # Join room (route is /rooms/join, not /rooms/:id/join)
