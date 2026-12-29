@@ -1,0 +1,130 @@
+/* Dice kit playground (dev preview) */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.group legend {
+  padding: 0 var(--space-1);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.forced {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.force {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 110px;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Same tokens and treatment as the Root Access table felt. */
+.surface {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-height: 200px;
+  padding: var(--space-8) var(--space-4) var(--space-4);
+  background:
+    radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 72%),
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--color-interactive) 6%, transparent) 0%,
+      transparent 60%
+    );
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: calc(var(--radius-lg) * 3);
+  box-shadow: inset 0 1px 24px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+}
+
+.onTable {
+  position: relative;
+  padding-top: var(--space-8);
+  overflow: hidden;
+}
+
+.onTableGame {
+  pointer-events: none;
+}
+
+/* Rests the tray on the table felt, in front of the deck. */
+.onTableDice {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-raised);
+}
+
+.onTableDice > * {
+  background: none;
+}
+
+.plain {
+  position: relative;
+  padding: var(--space-8) 0 var(--space-4);
+}
+
+.surfaceLabel {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-4);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.plain .surfaceLabel {
+  left: 0;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.status {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+}
+
+@media (max-width: 640px) {
+  .row {
+    gap: var(--space-3);
+  }
+}

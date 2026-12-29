@@ -7,6 +7,7 @@ import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import { testId } from '@/utils/testId'
+import { DicePreview } from './DicePreview'
 import {
   applyRootAccessDraw,
   applyRootAccessPlay,
@@ -34,11 +35,12 @@ export const THEME_LABELS: Record<PreviewTheme, string> = {
   ivory: 'Ivory',
 }
 
-export const PREVIEW_VIEWS = ['kit', 'gallery', 'replay', ...PREVIEW_GAMES] as const
+export const PREVIEW_VIEWS = ['kit', 'dice', 'gallery', 'replay', ...PREVIEW_GAMES] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
 const VIEW_LABELS: Record<PreviewView, string> = {
   kit: 'Card kit',
+  dice: 'Dice',
   gallery: 'Card gallery',
   replay: 'Replay',
   rootaccess: 'Root Access',
@@ -125,6 +127,7 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
       </div>
 
       {game === 'kit' && <KitPlayground key={resetKey} />}
+      {game === 'dice' && <DicePreview key={resetKey} />}
       {game === 'gallery' && <CardGalleries />}
       {game === 'replay' && <ReplayPreview key={resetKey} />}
       {isGameView(game) && (
