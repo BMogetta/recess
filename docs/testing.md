@@ -172,7 +172,8 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 - Some pages depend on what other tests left behind (open rooms in the lobby,
   DM conversations, the dealt Root Access hand), so the baseline is the union
   of several runs. To rebuild it after a batch of fixes, run the whole suite
-  once with `A11Y_UPDATE_BASELINE=replace` on a freshly seeded stack, then a
+  once with `A11Y_UPDATE_BASELINE=replace` on a stack prepared like CI
+  (`make up-test`, `make seed-test`, `make smoke-test`), then a
   few more times with `A11Y_UPDATE_BASELINE=merge` (fresh and reused stack),
   and review the diff.
 - Selectors are normalized (CSS-module hashes, `:nth-child()` indexes, ids
@@ -183,8 +184,9 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 `.github/workflows/e2e.yml` boots the stack the same way (`make up-test`,
 `make seed-test`, `make smoke-test`) and runs Playwright. It runs
 on pull requests that touch `services/`, `shared/`, `frontend/`, compose
-files, `infra/`, the seed tool, the smoke test or the Makefile, and on pushes
-to `main`. Add the `run-e2e` label to force a run on any pull request, or
+files, `.env.example`, `infra/`, the seed tool, the smoke test, the
+readiness script or the Makefile, and on pushes to `main` (draft PRs only
+with the label). Add the `run-e2e` label to force a run on any pull request, or
 start it by hand with workflow dispatch. On failure it uploads the HTML
 report and the traces (`playwright-report`, `playwright-test-results`).
 It is not part of the required `CI Success` check yet.

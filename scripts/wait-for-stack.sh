@@ -21,8 +21,8 @@ not_ready() {
 while :; do
   pending="$(not_ready)"
   if [[ -z "$pending" ]] &&
-    curl -fs -o /dev/null "$BASE/" &&
-    [[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/auth/test-login")" == "400" ]]; then
+    curl -fs --max-time 5 -o /dev/null "$BASE/" &&
+    [[ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$BASE/auth/test-login")" == "400" ]]; then
     echo "Stack is ready."
     exit 0
   fi
