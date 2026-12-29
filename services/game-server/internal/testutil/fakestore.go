@@ -249,6 +249,8 @@ func (f *FakeStore) AddPlayerToRoom(_ context.Context, roomID, playerID uuid.UUI
 }
 
 func (f *FakeStore) AddPlayerToRoomNextSeat(_ context.Context, roomID, playerID uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	room, ok := f.Rooms[roomID]
 	if !ok {
 		return 0, store.ErrSeatRoomNotFound

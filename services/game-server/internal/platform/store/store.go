@@ -296,7 +296,6 @@ type Store interface {
 	ListRematchVotes(ctx context.Context, sessionID uuid.UUID) ([]RematchVote, error)
 	DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) error
 
-
 	// Pause / resume votes
 	VotePause(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (allVoted bool, err error)
 	ClearPauseVotes(ctx context.Context, sessionID uuid.UUID) error
