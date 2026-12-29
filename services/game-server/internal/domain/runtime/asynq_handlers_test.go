@@ -12,9 +12,13 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/runtime"
+	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/game-server/internal/testutil"
+	sharedevents "github.com/recess/shared/events"
+	sharedtestutil "github.com/recess/shared/testutil"
+	"github.com/redis/go-redis/v9"
 )
 
 // --- Helpers -----------------------------------------------------------------
@@ -55,11 +59,11 @@ type noopTimer struct {
 func (t *noopTimer) Schedule(session store.GameSession) {
 	t.scheduled = append(t.scheduled, session.ID)
 }
-func (t *noopTimer) ScheduleIn(sessionID uuid.UUID, _ time.Duration) {
-	t.scheduled = append(t.scheduled, sessionID)
+func (t *noopTimer) ScheduleIn(session store.GameSession, _ time.Duration) {
+	t.scheduled = append(t.scheduled, session.ID)
 }
-func (t *noopTimer) Cancel(sessionID uuid.UUID) {
-	t.cancelled = append(t.cancelled, sessionID)
+func (t *noopTimer) Cancel(session store.GameSession) {
+	t.cancelled = append(t.cancelled, session.ID)
 }
 func (t *noopTimer) ScheduleReady(sessionID uuid.UUID, _ time.Duration) {
 	t.scheduled = append(t.scheduled, sessionID)
@@ -102,6 +106,7 @@ func newTimerHandlers(st store.Store, _ store.TimeoutPenalty) (*runtime.TimerHan
 	reg := &fakeRegistry{&stubGame{}}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := runtime.New(st, reg, nil, nil, log)
+	svc.SetTimer(timer)
 	h := runtime.NewTimerHandlers(svc, hub, st, nil, timer, reg)
 	return h, timer
 }
@@ -282,5 +287,130 @@ func TestHandleReadyTimeout_NoneReady_Draw(t *testing.T) {
 	result := fs.GameResults[gs.ID]
 	if !result.IsDraw {
 		t.Error("expected draw when no players were ready")
+	}
+}
+
+func makeTurnTask(sessionID uuid.UUID, moveCount int) *asynq.Task {
+	payload, _ := json.Marshal(map[string]any{"session_id": sessionID.String(), "move_count": moveCount})
+	return asynq.NewTask(runtime.TypeTurnTimeout, payload)
+}
+
+// A turn timer that fires after its turn already ended (the player moved,
+// but the old task could not be removed in time) must not penalise the
+// player who is now on the clock.
+func TestHandleTurnTimeout_IgnoresStaleTurn(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	st := &timerFakeStore{FakeStore: fs, penalty: store.PenaltyLoseGame}
+	h, _ := newTimerHandlers(st, store.PenaltyLoseGame)
+
+	gs, _ := seedTimerSession(t, fs, "stub", 2)
+	s := fs.Sessions[gs.ID]
+	s.MoveCount = 3
+	fs.Sessions[gs.ID] = s
+
+	if err := h.HandleTurnTimeout(context.Background(), makeTurnTask(gs.ID, 2)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := fs.Sessions[gs.ID]
+	if got.FinishedAt != nil || got.MoveCount != 3 {
+		t.Fatalf("stale timeout was applied: finished=%v move_count=%d", got.FinishedAt != nil, got.MoveCount)
+	}
+
+	// The timer for the current turn still applies.
+	if err := h.HandleTurnTimeout(context.Background(), makeTurnTask(gs.ID, 3)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if fs.Sessions[gs.ID].FinishedAt == nil {
+		t.Fatal("expected the current-turn timeout to finish the session")
+	}
+}
+
+// finishedEvents returns the game.session.finished payloads published so far.
+func finishedEvents(t *testing.T, rdb *redis.Client) []sharedevents.GameSessionFinished {
+	t.Helper()
+	msgs, err := rdb.XRange(context.Background(), "game.session.finished", "-", "+").Result()
+	if err != nil {
+		t.Fatalf("xrange: %v", err)
+	}
+	out := make([]sharedevents.GameSessionFinished, 0, len(msgs))
+	for _, m := range msgs {
+		var evt sharedevents.GameSessionFinished
+		if err := json.Unmarshal([]byte(m.Values["payload"].(string)), &evt); err != nil {
+			t.Fatalf("unmarshal event: %v", err)
+		}
+		out = append(out, evt)
+	}
+	return out
+}
+
+func newPublishingTimerHandlers(t *testing.T, st store.Store, ev func(*redis.Client) *events.Store) (*runtime.TimerHandlers, *redis.Client) {
+	t.Helper()
+	rdb, _ := sharedtestutil.NewTestRedis(t)
+	reg := &fakeRegistry{&stubGame{}}
+	var evStore *events.Store
+	if ev != nil {
+		evStore = ev(rdb)
+	}
+	svc := runtime.New(st, reg, evStore, rdb, nil)
+	timer := &noopTimer{}
+	svc.SetTimer(timer)
+	return runtime.NewTimerHandlers(svc, ws.NewHub(), st, evStore, timer, reg), rdb
+}
+
+// The event published for an engine timeout must agree with the stored
+// result: ended_by=timeout, not the engine's "win".
+func TestHandleTurnTimeout_LoseGamePublishesTimeout(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	st := &timerFakeStore{FakeStore: fs, penalty: store.PenaltyLoseGame}
+	h, rdb := newPublishingTimerHandlers(t, st, nil)
+	gs, _ := seedTimerSession(t, fs, "stub", 2)
+
+	if err := h.HandleTurnTimeout(context.Background(), makeTurnTask(gs.ID, 0)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	evts := finishedEvents(t, rdb)
+	if len(evts) != 1 {
+		t.Fatalf("expected 1 game.session.finished event, got %d", len(evts))
+	}
+	if evts[0].EndedBy != string(store.EndedByTimeout) {
+		t.Errorf("event ended_by = %q, want %q", evts[0].EndedBy, store.EndedByTimeout)
+	}
+	if got := fs.GameResults[gs.ID].EndedBy; got != store.EndedByTimeout {
+		t.Errorf("stored ended_by = %q, want %q", got, store.EndedByTimeout)
+	}
+}
+
+// Ending a session on ready timeout is a terminal path like any other: it
+// publishes game.session.finished and flushes the session event stream.
+func TestHandleReadyTimeout_PublishesAndPersists(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	h, rdb := newPublishingTimerHandlers(t, fs, func(rdb *redis.Client) *events.Store { return events.New(rdb, fs) })
+	gs, pids := seedTimerSession(t, fs, "stub", 2)
+	s := fs.Sessions[gs.ID]
+	s.ReadyPlayers = []string{string(pids[0])}
+	fs.Sessions[gs.ID] = s
+	if err := rdb.XAdd(context.Background(), &redis.XAddArgs{
+		Stream: "events:session:" + gs.ID.String(),
+		Values: map[string]any{"type": "game_started", "payload": "{}"},
+	}).Err(); err != nil {
+		t.Fatalf("seed stream: %v", err)
+	}
+
+	if err := h.HandleReadyTimeout(context.Background(), makeTask("timer:ready", gs.ID)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	evts := finishedEvents(t, rdb)
+	if len(evts) != 1 {
+		t.Fatalf("expected 1 game.session.finished event, got %d", len(evts))
+	}
+	evt := evts[0]
+	if evt.EndedBy != string(store.EndedByReadyTimeout) || evt.WinnerID != string(pids[0]) || evt.ResultID == uuid.Nil.String() {
+		t.Errorf("unexpected event: ended_by=%q winner=%q result_id=%q", evt.EndedBy, evt.WinnerID, evt.ResultID)
+	}
+	if n, _ := rdb.Exists(context.Background(), "events:session:"+gs.ID.String()).Result(); n != 0 {
+		t.Error("expected the session event stream to be persisted and deleted")
 	}
 }

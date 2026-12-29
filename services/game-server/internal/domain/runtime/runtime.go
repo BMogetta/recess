@@ -26,7 +26,28 @@ var (
 	ErrGameOver        = errors.New("game is already over")
 	ErrInvalidMove     = errors.New("invalid move")
 	ErrSuspended       = errors.New("game is suspended")
+
+	// errStaleTurn is returned when a turn-timer move targets a turn that
+	// already ended.
+	errStaleTurn = errors.New("turn already ended")
 )
+
+// applyOpts carries internal-only knobs for applyMove.
+type applyOpts struct {
+	// expectedMoveCount, when set, rejects the move with errStaleTurn unless
+	// the session is still on that turn.
+	expectedMoveCount *int
+	// fromTurnTimer marks a move applied by the turn timer's own handler. The
+	// expiring timer task is still active in asynq and cannot be cancelled.
+	fromTurnTimer bool
+	// endedBy overrides the engine-derived ended_by when the move ends the
+	// game, so the stored result and the published event agree.
+	endedBy store.EndedBy
+	// timedOutPlayer, when set, records a turn_timeout session event ahead of
+	// the move. It must be appended before a game-over Persist flushes the
+	// stream, or it would recreate the stream after the session ended.
+	timedOutPlayer *uuid.UUID
+}
 
 // MoveResult is returned after a move is successfully applied.
 type MoveResult struct {
@@ -49,7 +70,7 @@ type Service struct {
 
 // New creates a new runtime Service. rdb is optional — pass nil in tests
 // that don't exercise event publishing. When non-nil, a Streams Producer
-// is wired so publishGameFinished can XADD game.session.finished.
+// is wired so the outbox relay can XADD game.session.finished.
 func New(st store.Store, registry engine.Registry, ev *events.Store, rdb *redis.Client, log *slog.Logger) *Service {
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -223,6 +244,10 @@ func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, se
 
 // ApplyMove validates and applies a player move to the given session.
 func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any) (MoveResult, error) {
+	return svc.applyMove(ctx, sessionID, playerID, payload, applyOpts{})
+}
+
+func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any, opts applyOpts) (MoveResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
 		return MoveResult{}, ErrSessionNotFound
@@ -233,6 +258,11 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	if session.SuspendedAt != nil {
 		return MoveResult{}, ErrSuspended
 	}
+	if opts.expectedMoveCount != nil && session.MoveCount != *opts.expectedMoveCount {
+		return MoveResult{}, errStaleTurn
+	}
+	// The turn that this move ends; its timer is disarmed after commit.
+	endedTurn := session
 
 	game, err := svc.registry.Get(session.GameID)
 	if err != nil {
@@ -281,11 +311,14 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		if result.Status == engine.ResultDraw {
 			result.EndedBy = string(store.EndedByDraw)
 		}
+		if opts.endedBy != "" {
+			result.EndedBy = string(opts.endedBy)
+		}
 	}
 
 	// Persist all DB writes atomically: move recording, state update,
 	// and (if game over) session finish + room status + game result.
-	var gameResult store.GameResult
+	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
 		if _, err := tx.RecordMove(ctx, store.RecordMoveParams{
 			SessionID:  sessionID,
@@ -296,6 +329,8 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}); err != nil {
 			return fmt.Errorf("record move: %w", err)
 		}
+		// Conditional on finished_at IS NULL: a move racing a surrender or
+		// timeout that already finished the session rolls back here.
 		if err := tx.UpdateSessionState(ctx, sessionID, stateJSON); err != nil {
 			return fmt.Errorf("update state: %w", err)
 		}
@@ -316,13 +351,24 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 				return fmt.Errorf("list room players: %w", err)
 			}
 			resultParams := buildGameResultParams(session, result, players)
-			gameResult, err = tx.CreateGameResult(ctx, resultParams)
+			resultParams.EndedBy = store.EndedBy(result.EndedBy)
+			gameResult, err := tx.CreateGameResult(ctx, resultParams)
 			if err != nil {
 				return fmt.Errorf("create game result: %w", err)
+			}
+			// Publish for every mode. Subscribers filter on their own
+			// concerns: rating-service skips non-ranked, achievements count all.
+			finished := session
+			finished.MoveCount = moveNumber
+			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult); err != nil {
+				return err
 			}
 		}
 		return nil
 	}); err != nil {
+		if errors.Is(err, store.ErrSessionFinished) {
+			return MoveResult{}, ErrGameOver
+		}
 		return MoveResult{}, fmt.Errorf("ApplyMove: %w", err)
 	}
 
@@ -332,15 +378,19 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, fmt.Errorf("ApplyMove: reload session: %w", err)
 	}
 
-	if over {
-		if svc.timer != nil {
-			svc.timer.Cancel(sessionID)
-		}
+	if svc.timer != nil && !opts.fromTurnTimer {
+		svc.timer.Cancel(endedTurn)
+	}
 
-		players, _ := svc.store.ListRoomPlayers(ctx, session.RoomID)
-		// Publish for every mode. Subscribers filter on their own concerns:
-		// rating-service skips non-ranked, achievements consumer counts all.
-		svc.publishGameFinished(ctx, session, players, gameResult)
+	if svc.events != nil && opts.timedOutPlayer != nil {
+		svc.events.Append(ctx, sessionID, events.TypeTurnTimeout, opts.timedOutPlayer, map[string]any{
+			"timed_out_player": opts.timedOutPlayer.String(),
+			"penalty":          "engine_timeout",
+		})
+	}
+
+	if over {
+		svc.relayOutboxEvent(ctx, outboxID)
 
 		if svc.events != nil {
 			svc.events.Append(ctx, sessionID, events.TypeMoveApplied, &playerID, map[string]any{
@@ -350,7 +400,7 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
 				"winner_id": result.WinnerID,
 				"status":    result.Status,
-				"ended_by":  store.EndedByNormal,
+				"ended_by":  result.EndedBy,
 			})
 			svc.events.Persist(ctx, sessionID)
 		}
@@ -520,19 +570,6 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, ErrNotParticipant
 	}
 
-	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
-	}
-
-	if err := svc.store.FinishSession(ctx, sessionID); err != nil {
-		return MoveResult{}, fmt.Errorf("Surrender: finish session: %w", err)
-	}
-	session.FinishedAt = timePtr(time.Now())
-
-	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
-	}
-
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
 		outcome := store.OutcomeLoss
@@ -546,20 +583,46 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		}
 	}
 
-	gameResult, err := svc.store.CreateGameResult(ctx, store.CreateGameResultParams{
-		SessionID: session.ID,
-		GameID:    session.GameID,
-		WinnerID:  opponentID,
-		IsDraw:    false,
-		EndedBy:   store.EndedByForfeit,
-		Players:   resultPlayers,
-	})
-	if err != nil {
-		svc.log.Error("Surrender: record game result", "session_id", sessionID, "error", err)
+	// Finish and result commit together, so the session is never finished
+	// without a result and a concurrent finish path cannot add a second one.
+	var outboxID uuid.UUID
+	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.FinishSession(ctx, sessionID); err != nil {
+			return fmt.Errorf("finish session: %w", err)
+		}
+		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: session.ID,
+			GameID:    session.GameID,
+			WinnerID:  opponentID,
+			IsDraw:    false,
+			EndedBy:   store.EndedByForfeit,
+			Players:   resultPlayers,
+		})
+		if err != nil {
+			return fmt.Errorf("create game result: %w", err)
+		}
+		// See ApplyMove: publish for every mode and let consumers filter.
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		return err
+	}); err != nil {
+		if errors.Is(err, store.ErrSessionFinished) {
+			return MoveResult{}, ErrGameOver
+		}
+		return MoveResult{}, fmt.Errorf("Surrender: %w", err)
+	}
+	session.FinishedAt = timePtr(time.Now())
+
+	// Outside the transaction: a failed statement aborts a Postgres
+	// transaction, and a stale room status must not undo the finish.
+	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
 	}
 
-	// See ApplyMove: publish for every mode and let consumers filter.
-	svc.publishGameFinished(ctx, session, players, gameResult)
+	if svc.timer != nil {
+		svc.timer.Cancel(session)
+	}
+
+	svc.relayOutboxEvent(ctx, outboxID)
 
 	if svc.events != nil {
 		svc.events.Append(ctx, sessionID, events.TypePlayerSurrendered, &playerID, map[string]any{
@@ -597,6 +660,28 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	}, nil
 }
 
+// ForceClose ends a session immediately without a result. Manager-only;
+// callers gate access. No game.session.finished is published: there is no
+// game_results row for consumers to reference, and the match counts for
+// nobody. The session event stream is still flushed to Postgres.
+func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID) (store.GameSession, error) {
+	session, err := svc.store.GetGameSession(ctx, sessionID)
+	if err != nil {
+		return store.GameSession{}, ErrSessionNotFound
+	}
+	if err := svc.store.ForceCloseSession(ctx, sessionID); err != nil {
+		return store.GameSession{}, fmt.Errorf("ForceClose: %w", err)
+	}
+	if svc.timer != nil {
+		svc.timer.Cancel(session)
+		svc.timer.CancelReady(sessionID)
+	}
+	if svc.events != nil {
+		svc.events.Persist(ctx, sessionID)
+	}
+	return session, nil
+}
+
 // LoadState replaces the persisted GameState of an active session with the
 // provided raw bytes. Dev-only — callers gate access (e.g. behind
 // ALLOW_DEBUG_SCENARIOS). The state is parsed once to validate it is
@@ -618,13 +703,18 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 	}
 
 	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
+		svc.timer.Cancel(session)
 	}
 
 	if err := svc.store.UpdateSessionState(ctx, sessionID, rawState); err != nil {
 		return MoveResult{}, fmt.Errorf("LoadState: persist state: %w", err)
 	}
-	session.State = rawState
+	// UpdateSessionState bumps move_count; reload so the new timer is armed
+	// for the turn the session is actually on.
+	session, err = svc.store.GetGameSession(ctx, sessionID)
+	if err != nil {
+		return MoveResult{}, fmt.Errorf("LoadState: reload session: %w", err)
+	}
 
 	if svc.timer != nil {
 		svc.timer.Schedule(session)
@@ -739,7 +829,7 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	}
 
 	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
+		svc.timer.Cancel(session)
 	}
 
 	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusWaiting); err != nil {
@@ -753,16 +843,12 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 
 const streamGameSessionFinished = "game.session.finished"
 
-// publishGameFinished XADDs a game.session.finished event to the Streams
-// stream. rating-service and user-service consumer groups consume this.
-// Errors are logged, never returned — a publish failure must not roll
-// back a completed match.
-func (svc *Service) publishGameFinished(
-	ctx context.Context,
-	session store.GameSession,
-	players []store.RoomPlayer,
-	result store.GameResult,
-) {
+// outboxPublishTimeout bounds the post-commit publish of one outbox event.
+const outboxPublishTimeout = 5 * time.Second
+
+// gameFinishedEvent builds the game.session.finished payload consumed by the
+// rating-service and user-service consumer groups.
+func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult) sharedEvents.GameSessionFinished {
 	sessionPlayers := make([]sharedEvents.SessionPlayer, len(players))
 	for i, rp := range players {
 		sessionPlayers[i] = sharedEvents.SessionPlayer{
@@ -771,8 +857,7 @@ func (svc *Service) publishGameFinished(
 			Outcome:  outcomeFor(rp.PlayerID, result),
 		}
 	}
-
-	evt := sharedEvents.GameSessionFinished{
+	return sharedEvents.GameSessionFinished{
 		Meta: sharedEvents.Meta{
 			EventID:    uuid.NewString(),
 			OccurredAt: time.Now().UTC(),
@@ -790,25 +875,99 @@ func (svc *Service) publishGameFinished(
 		MoveCount:    session.MoveCount,
 		Players:      sessionPlayers,
 	}
+}
 
-	// Tests construct Service without a Redis client (producer == nil) —
-	// nothing to publish in that case.
+// enqueueGameFinished writes game.session.finished to the transactional
+// outbox. tx must be the transaction that finishes the session, so the event
+// exists if and only if the finish commits.
+func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult) (uuid.UUID, error) {
+	evt := gameFinishedEvent(session, players, result)
+	payload, err := json.Marshal(evt)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("marshal game.session.finished: %w", err)
+	}
+	id := uuid.MustParse(evt.EventID)
+	if err := tx.InsertOutboxEvent(ctx, store.OutboxEvent{
+		EventID: id,
+		Stream:  streamGameSessionFinished,
+		Payload: payload,
+	}); err != nil {
+		return uuid.Nil, fmt.Errorf("enqueue game.session.finished: %w", err)
+	}
+	return id, nil
+}
+
+// relayOutboxEvent publishes one committed outbox event right away so the
+// common case has no relay latency. On failure the event stays pending and
+// RunOutboxRelay retries it; errors are logged, never returned, because the
+// match itself is already committed.
+func (svc *Service) relayOutboxEvent(ctx context.Context, id uuid.UUID) {
+	// Tests construct Service without a Redis client: nothing to publish.
 	if svc.producer == nil {
 		return
 	}
+	// The caller's request may be cancelled already; the publish still runs,
+	// bounded so a hung broker cannot stall the caller.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outboxPublishTimeout)
+	defer cancel()
+	if _, err := svc.store.RelayOutbox(ctx, store.OutboxFilter{EventID: &id}, svc.outboxPublisher(ctx)); err != nil {
+		svc.log.Error("outbox: relay event", "event_id", id, "error", err)
+	}
+}
 
-	id, err := svc.producer.Publish(ctx, streamGameSessionFinished, evt)
-	if err != nil {
-		svc.log.Error("publishGameFinished: streams xadd", "session_id", session.ID, "error", err)
+// RunOutboxRelay republishes outbox events that the post-commit fast path
+// could not deliver (Redis outage, crash between commit and XADD) and prunes
+// old published rows. It blocks until ctx is cancelled. Safe to run on every
+// replica: rows are claimed with SKIP LOCKED.
+func (svc *Service) RunOutboxRelay(ctx context.Context, interval, retention time.Duration) {
+	if svc.producer == nil {
 		return
 	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	lastPrune := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		tickCtx, cancel := context.WithTimeout(ctx, interval)
+		n, err := svc.RelayPendingOutbox(tickCtx)
+		cancel()
+		if err != nil {
+			svc.log.Error("outbox: relay pending", "error", err)
+		} else if n > 0 {
+			svc.log.Warn("outbox: relayed events missed by the fast path", "count", n)
+		}
+		if time.Since(lastPrune) >= time.Hour {
+			lastPrune = time.Now()
+			if _, err := svc.store.PruneOutbox(ctx, retention); err != nil {
+				svc.log.Error("outbox: prune", "error", err)
+			}
+		}
+	}
+}
 
-	svc.log.Info("publishGameFinished: published",
-		"session_id", session.ID,
-		"mode", session.Mode,
-		"players", len(players),
-		"stream_id", id,
-	)
+// RelayPendingOutbox publishes one batch of pending outbox events and returns
+// how many were published.
+func (svc *Service) RelayPendingOutbox(ctx context.Context) (int, error) {
+	if svc.producer == nil {
+		return 0, nil
+	}
+	return svc.store.RelayOutbox(ctx, store.OutboxFilter{Limit: 100}, svc.outboxPublisher(ctx))
+}
+
+func (svc *Service) outboxPublisher(ctx context.Context) func(store.OutboxEvent) error {
+	return func(e store.OutboxEvent) error {
+		id, err := svc.producer.Publish(ctx, e.Stream, json.RawMessage(e.Payload))
+		if err != nil {
+			svc.log.Error("outbox: streams xadd", "event_id", e.EventID, "stream", e.Stream, "error", err)
+			return err
+		}
+		svc.log.Info("outbox: published", "event_id", e.EventID, "stream", e.Stream, "stream_id", id)
+		return nil
+	}
 }
 
 func outcomeFor(playerID uuid.UUID, result store.GameResult) string {

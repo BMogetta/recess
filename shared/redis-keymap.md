@@ -47,20 +47,22 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ---
 
-### `timer:session:{session_id}`
-- **Type:** STRING
-- **Value:** `"{session_id}"` (the session UUID as string)
-- **TTL:** Remaining turn time in seconds (set per turn, reset on each move)
-- **Set by:** `TurnTimer.Schedule()` on each new turn start
-- **Deleted by:** `TurnTimer.Cancel()` when a move is received before timeout
-- **Read by:** `TurnTimer.ReschedulePending()` on server restart (recovery)
-- **Purpose:** Turn timeout trigger via Redis keyspace notifications
-  (`__keyevent@0__:expired`). When the key expires, the subscriber fires
-  the timeout penalty for the current player.
-- **Stateless caveat:** The goroutine that acts on expiry lives in-process.
-  Safe for single instance. Multi-instance requires a distributed scheduler
-  (e.g. Asynq, or a single timer-worker service).
-- **Example:** `timer:session:60bbdc66-f4df-4555-8712-8717ec81a5f8` → `"60bbdc66-..."`
+### `timer:session:{session_id}:{move_count}`
+- **Type:** Asynq task ID (stored by Asynq under `asynq:{game}:t:<task_id>`)
+- **Payload:** `{"session_id": "...", "move_count": N}`
+- **Delay:** Turn timeout (or the resume penalty after a pause)
+- **Set by:** `AsynqTimer.Schedule()` / `ScheduleIn()` when a turn starts
+- **Deleted by:** `AsynqTimer.Cancel()` when the turn ends by a move, pause,
+  surrender or game over
+- **Read by:** `TimerHandlers.HandleTurnTimeout()` when the task fires
+- **Purpose:** One task per turn. `move_count` identifies the turn; a task
+  whose `move_count` no longer matches the session is stale and ignored. The
+  per-turn ID lets the timeout handler arm the next turn while its own task
+  is still active (Asynq refuses to delete or reuse an active task ID).
+- **Legacy:** tasks enqueued as `timer:session:{session_id}` without
+  `move_count` are still honoured, but only once the turn deadline
+  (`last_move_at + turn_timeout_secs`) has passed.
+- **Example:** `timer:session:60bbdc66-f4df-4555-8712-8717ec81a5f8:12`
 
 ---
 

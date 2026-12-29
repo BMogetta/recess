@@ -39,3 +39,14 @@ func TestHandle_MalformedPayload_FlagOff_StillErrors(t *testing.T) {
 		t.Fatal("expected parse error for malformed payload even with flag OFF")
 	}
 }
+
+// Aborted sessions earn no achievements. With the flag ON and a nil store,
+// reaching evaluation would panic, so a clean return proves the skip.
+func TestHandle_ReadyTimeoutSkipsAchievements(t *testing.T) {
+	c := New(nil, nil, nil, slog.Default(), stubFlags{enabled: true}, "test")
+	payload := []byte(`{"session_id":"00000000-0000-0000-0000-000000000001","ended_by":"ready_timeout","players":[{"player_id":"00000000-0000-0000-0000-000000000002","outcome":"win"}]}`)
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+}

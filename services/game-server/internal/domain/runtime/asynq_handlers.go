@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -31,17 +32,17 @@ func NewTimerHandlers(svc *Service, hub *ws.Hub, st store.Store, ev *events.Stor
 
 // HandleTurnTimeout processes a turn timeout task fired by Asynq.
 func (h *TimerHandlers) HandleTurnTimeout(ctx context.Context, task *asynq.Task) error {
-	sessionID, err := parseSessionID(task)
+	p, sessionID, err := parseTimerPayload(task)
 	if err != nil {
 		return fmt.Errorf("turn timeout: %w", err)
 	}
-	h.onTimeout(sessionID)
+	h.onTimeout(sessionID, p.MoveCount)
 	return nil
 }
 
 // HandleReadyTimeout processes a ready timeout task fired by Asynq.
 func (h *TimerHandlers) HandleReadyTimeout(ctx context.Context, task *asynq.Task) error {
-	sessionID, err := parseSessionID(task)
+	_, sessionID, err := parseTimerPayload(task)
 	if err != nil {
 		return fmt.Errorf("ready timeout: %w", err)
 	}
@@ -49,22 +50,28 @@ func (h *TimerHandlers) HandleReadyTimeout(ctx context.Context, task *asynq.Task
 	return nil
 }
 
-func parseSessionID(task *asynq.Task) (uuid.UUID, error) {
+func parseTimerPayload(task *asynq.Task) (timerPayload, uuid.UUID, error) {
 	var p timerPayload
 	if err := json.Unmarshal(task.Payload(), &p); err != nil {
-		return uuid.Nil, fmt.Errorf("unmarshal payload: %w", err)
+		return timerPayload{}, uuid.Nil, fmt.Errorf("unmarshal payload: %w", err)
 	}
 	id, err := uuid.Parse(p.SessionID)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("parse session id: %w", err)
+		return timerPayload{}, uuid.Nil, fmt.Errorf("parse session id: %w", err)
 	}
-	return id, nil
+	return p, id, nil
 }
 
-func (h *TimerHandlers) onTimeout(sessionID uuid.UUID) {
+// onTimeout applies the timeout penalty for the turn identified by moveCount.
+// moveCount is nil only for tasks enqueued before turn timers carried it.
+func (h *TimerHandlers) onTimeout(sessionID uuid.UUID, moveCount *int) {
 	ctx := context.Background()
 	session, err := h.st.GetGameSession(ctx, sessionID)
 	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
+		return
+	}
+	if isStaleTurnTimeout(session, moveCount, time.Now()) {
+		slog.Debug("turn timer: ignoring stale timeout", "session_id", sessionID, "move_count", session.MoveCount)
 		return
 	}
 	cfg, err := h.st.GetGameConfig(ctx, session.GameID)
@@ -99,6 +106,20 @@ func (h *TimerHandlers) onTimeout(sessionID uuid.UUID) {
 	h.applyEngineTimeout(ctx, session, timedOutPlayerID, th.TimeoutMove(penalty))
 }
 
+// isStaleTurnTimeout reports whether a turn timer fired for a turn that has
+// already ended. Tasks without a move count predate per-turn timers; for those
+// the only signal left is whether the current turn has actually run out.
+func isStaleTurnTimeout(session store.GameSession, moveCount *int, now time.Time) bool {
+	if moveCount != nil {
+		return *moveCount != session.MoveCount
+	}
+	if session.TurnTimeoutSecs == nil || *session.TurnTimeoutSecs <= 0 {
+		return false
+	}
+	deadline := session.LastMoveAt.Add(time.Duration(*session.TurnTimeoutSecs) * time.Second)
+	return now.Before(deadline)
+}
+
 // applyEngineTimeout delegates a timeout to the engine by calling ApplyMove
 // with the game-provided timeout payload.
 func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.GameSession, timedOutPlayer engine.PlayerID, payload map[string]any) {
@@ -108,7 +129,17 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 		return
 	}
 
-	result, err := h.svc.ApplyMove(ctx, session.ID, playerUUID, payload)
+	expected := session.MoveCount
+	result, err := h.svc.applyMove(ctx, session.ID, playerUUID, payload, applyOpts{
+		expectedMoveCount: &expected,
+		fromTurnTimer:     true,
+		endedBy:           store.EndedByTimeout,
+		timedOutPlayer:    &playerUUID,
+	})
+	if errors.Is(err, errStaleTurn) {
+		slog.Debug("turn timer: turn ended before timeout applied", "session_id", session.ID)
+		return
+	}
 	if err != nil {
 		slog.Error("turn timer: engine timeout apply move failed", "session_id", session.ID, "error", err)
 		return
@@ -117,35 +148,13 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	eventType := ws.EventMoveApplied
 	if result.IsOver {
 		eventType = ws.EventGameOver
-		// Override ended_by for the WS broadcast so clients see "timeout".
-		if result.Result != nil {
-			result.Result.EndedBy = string(store.EndedByTimeout)
-		}
 	}
 
 	players, _ := h.st.ListRoomPlayers(ctx, session.RoomID)
 	h.svc.BroadcastMove(ctx, h.hub, result, eventType, players)
 
-	// ApplyMove records ended_by as "win"/"draw"; correct to "timeout".
-	if result.IsOver {
-		if err := h.st.UpdateGameResultEndedBy(ctx, session.ID, store.EndedByTimeout); err != nil {
-			slog.Error("turn timer: update ended_by failed", "session_id", session.ID, "error", err)
-		}
-	}
-
-	if h.events != nil {
-		timedOutUUID, _ := uuid.Parse(string(timedOutPlayer))
-		h.events.Append(ctx, session.ID, events.TypeTurnTimeout, &timedOutUUID, map[string]any{
-			"timed_out_player": string(timedOutPlayer),
-			"penalty":          "engine_timeout",
-		})
-	}
-
+	// applyMove already armed the timer for the next turn.
 	if !result.IsOver {
-		// Reschedule the turn timer for the next player.
-		if updated, err := h.st.GetGameSession(ctx, session.ID); err == nil {
-			h.timer.Schedule(updated)
-		}
 		// If the post-timeout state hands the turn to a bot, wake it.
 		if nextUUID, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil {
 			h.svc.MaybeFireBot(ctx, h.hub, session.ID, nextUUID)
@@ -186,14 +195,6 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 
 	isDraw := len(notReady) == len(players)
 
-	if err := h.st.FinishSession(ctx, sessionID); err != nil {
-		slog.Error("turn timer: ready timeout finish session failed", "session_id", sessionID, "error", err)
-		return
-	}
-	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-		slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
-	}
-
 	var winnerID *uuid.UUID
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
@@ -222,15 +223,49 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 	}
 
-	if _, err := h.st.CreateGameResult(ctx, store.CreateGameResultParams{
-		SessionID: sessionID,
-		GameID:    session.GameID,
-		WinnerID:  winnerID,
-		IsDraw:    isDraw,
-		EndedBy:   store.EndedByReadyTimeout,
-		Players:   resultPlayers,
+	var outboxID uuid.UUID
+	if err := h.st.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.FinishSession(ctx, sessionID); err != nil {
+			return fmt.Errorf("finish session: %w", err)
+		}
+		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: sessionID,
+			GameID:    session.GameID,
+			WinnerID:  winnerID,
+			IsDraw:    isDraw,
+			EndedBy:   store.EndedByReadyTimeout,
+			Players:   resultPlayers,
+		})
+		if err != nil {
+			return fmt.Errorf("create game result: %w", err)
+		}
+		// Published in every mode, like the other finish paths. In ranked,
+		// the no-show's "loss" outcome is rated like any other loss.
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		return err
 	}); err != nil {
-		slog.Error("turn timer: ready timeout create result failed", "session_id", sessionID, "error", err)
+		if errors.Is(err, store.ErrSessionFinished) {
+			// Another finish path (surrender, admin close) won the race.
+			return
+		}
+		slog.Error("turn timer: ready timeout end session failed", "session_id", sessionID, "error", err)
+		return
+	}
+
+	// Outside the transaction: a failed statement would abort it.
+	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+		slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
+	}
+	if h.svc != nil {
+		h.svc.relayOutboxEvent(ctx, outboxID)
+	}
+	if h.events != nil {
+		h.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
+			"winner_id": winnerID,
+			"is_draw":   isDraw,
+			"ended_by":  store.EndedByReadyTimeout,
+		})
+		h.events.Persist(ctx, sessionID)
 	}
 
 	h.hub.Broadcast(session.RoomID, ws.Event{
@@ -266,7 +301,8 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 		remaining := time.Until(s.LastMoveAt.Add(time.Duration(*s.TurnTimeoutSecs) * time.Second))
 		if remaining <= 0 {
 			immediate++
-			go h.onTimeout(s.ID)
+			moveCount := s.MoveCount
+			go h.onTimeout(s.ID, &moveCount)
 			continue
 		}
 		h.timer.Schedule(s)

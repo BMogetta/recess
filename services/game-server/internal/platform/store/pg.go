@@ -440,23 +440,33 @@ func (s *PGStore) GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) 
 }
 
 func (s *PGStore) UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte) error {
-	_, err := s.db().Exec(ctx,
-		`UPDATE game_sessions SET state = $1, move_count = move_count + 1 WHERE id = $2`,
+	tag, err := s.db().Exec(ctx,
+		`UPDATE game_sessions SET state = $1, move_count = move_count + 1
+		 WHERE id = $2 AND finished_at IS NULL`,
 		state, id,
 	)
 	if err != nil {
 		return fmt.Errorf("UpdateSessionState: %w", err)
 	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("UpdateSessionState: %w", ErrSessionFinished)
+	}
 	return nil
 }
 
+// FinishSession is a compare-and-set on finished_at. Under READ COMMITTED a
+// concurrent finisher blocks on the row lock and then re-evaluates the
+// predicate, so only the first transaction to commit affects a row.
 func (s *PGStore) FinishSession(ctx context.Context, id uuid.UUID) error {
-	_, err := s.db().Exec(ctx,
-		`UPDATE game_sessions SET finished_at = NOW() WHERE id = $1`,
+	tag, err := s.db().Exec(ctx,
+		`UPDATE game_sessions SET finished_at = NOW() WHERE id = $1 AND finished_at IS NULL`,
 		id,
 	)
 	if err != nil {
 		return fmt.Errorf("FinishSession: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("FinishSession: %w", ErrSessionFinished)
 	}
 	return nil
 }
@@ -709,13 +719,6 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	return gr, nil
 }
 
-func (s *PGStore) UpdateGameResultEndedBy(ctx context.Context, sessionID uuid.UUID, endedBy EndedBy) error {
-	_, err := s.db().Exec(ctx,
-		`UPDATE game_results SET ended_by = $1 WHERE session_id = $2`,
-		endedBy, sessionID,
-	)
-	return err
-}
 
 func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error) {
 	row := s.pool.QueryRow(ctx,

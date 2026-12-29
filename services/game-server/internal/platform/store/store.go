@@ -2,10 +2,17 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// ErrSessionFinished is returned by session writes that require an active
+// session when the session is already finished (or does not exist). It is
+// the finish-once guard: of several concurrent finish paths, exactly one
+// FinishSession call succeeds.
+var ErrSessionFinished = errors.New("session already finished")
 
 // --- Models ------------------------------------------------------------------
 
@@ -228,7 +235,11 @@ type Store interface {
 	CountPauseVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	CountResumeVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) (GameSession, error)
+	// UpdateSessionState writes state and bumps move_count. Returns
+	// ErrSessionFinished if the session is no longer active.
 	UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte) error
+	// FinishSession marks the session finished. Returns ErrSessionFinished if
+	// it was already finished, so only one finish path can win.
 	FinishSession(ctx context.Context, id uuid.UUID) error
 	SuspendSession(ctx context.Context, id uuid.UUID, reason string) error
 	ResumeSession(ctx context.Context, id uuid.UUID) error
@@ -257,9 +268,6 @@ type Store interface {
 
 	// Results
 	CreateGameResult(ctx context.Context, params CreateGameResultParams) (GameResult, error)
-	// UpdateGameResultEndedBy corrects the ended_by field on an existing game
-	// result. Used by the timeout handler to mark engine-routed timeouts.
-	UpdateGameResultEndedBy(ctx context.Context, sessionID uuid.UUID, endedBy EndedBy) error
 	GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error)
 	ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error)
 	ListPlayerMatches(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]MatchHistoryEntry, error)
@@ -294,6 +302,18 @@ type Store interface {
 	// Returns the number of rooms cleaned up.
 	CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error)
 
+	// Event outbox
+	// InsertOutboxEvent records an event in the transactional outbox. Call it
+	// inside WithTx so the event commits with the change it describes.
+	InsertOutboxEvent(ctx context.Context, e OutboxEvent) error
+	// RelayOutbox claims pending outbox events (one by EventID, or the oldest
+	// Limit), calls publish for each and marks successes as published.
+	// Rows claimed by a concurrent relay are skipped. Returns the number
+	// published. Must not be called inside WithTx.
+	RelayOutbox(ctx context.Context, f OutboxFilter, publish func(OutboxEvent) error) (int, error)
+	// PruneOutbox deletes events published more than olderThan ago.
+	PruneOutbox(ctx context.Context, olderThan time.Duration) (int, error)
+
 	// Transactions
 	// WithTx executes fn inside a database transaction. The Store passed to fn
 	// routes all queries through the transaction. If fn returns an error or
@@ -321,6 +341,22 @@ type RecordMoveParams struct {
 	Payload    []byte
 	StateAfter []byte
 	MoveNumber int
+}
+
+// OutboxEvent is a pending async event in the transactional outbox.
+type OutboxEvent struct {
+	EventID uuid.UUID
+	Stream  string
+	// Payload is the JSON document XADDed as the stream entry's payload field.
+	Payload []byte
+}
+
+// OutboxFilter selects which pending outbox events RelayOutbox claims.
+type OutboxFilter struct {
+	// EventID restricts the relay to one event (the post-commit fast path).
+	EventID *uuid.UUID
+	// Limit caps the batch size when EventID is nil. Defaults to 100.
+	Limit int
 }
 
 type CreateGameResultParams struct {

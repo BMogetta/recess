@@ -36,6 +36,7 @@ const (
 	MigrationRebrand      Migration = "005_rebrand_rootaccess.up.sql"
 	MigrationAchievements Migration = "006_achievements_update.up.sql"
 	MigrationBotProfile   Migration = "007_bot_profile.up.sql"
+	MigrationEventOutbox  Migration = "010_event_outbox.up.sql"
 )
 
 // NewTestDB spins up a Postgres container, runs the requested migrations,

@@ -74,6 +74,11 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return fmt.Errorf("unmarshal GameSessionFinished: %w", err)
 	}
 
+	if evt.Aborted() {
+		c.log.Debug("aborted session; no achievements", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
+		return nil
+	}
+
 	// Flag OFF → drop the event on the floor (already decoded, so parse
 	// errors still surface). Players will not get credit for this session;
 	// previously recorded achievements stay intact.

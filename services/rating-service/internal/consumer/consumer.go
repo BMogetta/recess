@@ -69,5 +69,10 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		"mode", evt.Mode,
 	)
 
+	if evt.Aborted() {
+		c.log.Debug("aborted session; not rated", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
+		return nil
+	}
+
 	return c.svc.ProcessGameFinished(ctx, evt)
 }
