@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -337,6 +338,88 @@ func (s *PGStore) AddPlayerToRoom(ctx context.Context, roomID, playerID uuid.UUI
 		return fmt.Errorf("AddPlayerToRoom: %w", err)
 	}
 	return nil
+}
+
+func (s *PGStore) AddPlayerToRoomNextSeat(ctx context.Context, roomID, playerID uuid.UUID) (int, error) {
+	if s.tx != nil {
+		return addPlayerToRoomNextSeat(ctx, s.tx, roomID, playerID)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	seat, err := addPlayerToRoomNextSeat(ctx, tx, roomID, playerID)
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat commit: %w", err)
+	}
+	return seat, nil
+}
+
+// addPlayerToRoomNextSeat must run inside a transaction: the room row lock
+// serializes concurrent joins (and StartGame's status update) on one room.
+func addPlayerToRoomNextSeat(ctx context.Context, tx pgx.Tx, roomID, playerID uuid.UUID) (int, error) {
+	var status string
+	var maxPlayers int
+	err := tx.QueryRow(ctx,
+		`SELECT status, max_players FROM rooms
+		 WHERE id = $1 AND deleted_at IS NULL
+		 FOR UPDATE`,
+		roomID,
+	).Scan(&status, &maxPlayers)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrSeatRoomNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat lock room: %w", err)
+	}
+	if status != string(RoomStatusWaiting) {
+		return 0, ErrSeatRoomNotWaiting
+	}
+
+	rows, err := tx.Query(ctx,
+		`SELECT player_id, seat FROM room_players WHERE room_id = $1`, roomID)
+	if err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat list seats: %w", err)
+	}
+	taken := map[int]bool{}
+	count := 0
+	for rows.Next() {
+		var pid uuid.UUID
+		var seat int
+		if err := rows.Scan(&pid, &seat); err != nil {
+			rows.Close()
+			return 0, fmt.Errorf("AddPlayerToRoomNextSeat scan: %w", err)
+		}
+		if pid == playerID {
+			rows.Close()
+			return 0, ErrSeatAlreadyInRoom
+		}
+		taken[seat] = true
+		count++
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat list seats: %w", err)
+	}
+	if count >= maxPlayers {
+		return 0, ErrSeatRoomFull
+	}
+
+	seat := 0
+	for taken[seat] {
+		seat++
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO room_players (room_id, player_id, seat) VALUES ($1, $2, $3)`,
+		roomID, playerID, seat,
+	); err != nil {
+		return 0, fmt.Errorf("AddPlayerToRoomNextSeat insert: %w", err)
+	}
+	return seat, nil
 }
 
 func (s *PGStore) RemovePlayerFromRoom(ctx context.Context, roomID, playerID uuid.UUID) error {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -119,6 +120,13 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 			return
 		}
 
+		// Cheap early reject so a full room does not leave a bot player row
+		// behind. The authoritative capacity check is the seat insert below.
+		if roomPlayers, err := st.ListRoomPlayers(r.Context(), roomID); err == nil && len(roomPlayers) >= room.MaxPlayers {
+			writeError(w, http.StatusConflict, "room is full")
+			return
+		}
+
 		// Generate a unique bot username: "bot:<profile>:<8-char uuid prefix>"
 		username := fmt.Sprintf("bot:%s:%s", req.Profile, uuid.New().String()[:8])
 
@@ -129,15 +137,19 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 			return
 		}
 
-		// Determine the next available seat.
-		roomPlayers, err := st.ListRoomPlayers(r.Context(), roomID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to list room players")
-			return
-		}
-
-		if err := st.AddPlayerToRoom(r.Context(), roomID, botPlayer.ID, len(roomPlayers)); err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to add bot to room")
+		// Seat the bot at the lowest free seat, checking capacity under a lock
+		// on the room so concurrent adds and joins cannot overfill it.
+		if _, err := st.AddPlayerToRoomNextSeat(r.Context(), roomID, botPlayer.ID); err != nil {
+			switch {
+			case errors.Is(err, store.ErrSeatRoomFull):
+				writeError(w, http.StatusConflict, "room is full")
+			case errors.Is(err, store.ErrSeatRoomNotWaiting):
+				writeError(w, http.StatusConflict, "room is not in waiting state")
+			case errors.Is(err, store.ErrSeatRoomNotFound):
+				writeError(w, http.StatusNotFound, "room not found")
+			default:
+				writeError(w, http.StatusInternalServerError, "failed to add bot to room")
+			}
 			return
 		}
 

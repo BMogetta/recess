@@ -416,3 +416,36 @@ func mustParseUUID(t *testing.T, s string) uuid.UUID {
 	}
 	return parsed
 }
+
+// tictactoe seats two: owner plus one bot. A second bot must be refused
+// instead of overfilling the room.
+func TestAddBot_FullRoomRejected(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, _ := s.CreatePlayer(ctx, "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{
+		"game_id": "tictactoe",
+	})
+	var view struct {
+		Room struct {
+			ID string `json:"id"`
+		} `json:"room"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+
+	path := "/api/v1/rooms/" + view.Room.ID + "/bots"
+	if w := postJSONAs(t, router, path, owner.ID, "player", map[string]string{"profile": "easy"}); w.Code != http.StatusCreated {
+		t.Fatalf("first bot: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	w := postJSONAs(t, router, path, owner.ID, "player", map[string]string{"profile": "easy"})
+	if w.Code != http.StatusConflict {
+		t.Fatalf("second bot: expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+
+	roomID, _ := uuid.Parse(view.Room.ID)
+	players, _ := s.ListRoomPlayers(ctx, roomID)
+	if len(players) != 2 {
+		t.Errorf("room holds %d players, want 2", len(players))
+	}
+}

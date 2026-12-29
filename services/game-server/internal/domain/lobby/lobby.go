@@ -118,27 +118,29 @@ func (svc *Service) JoinRoom(ctx context.Context, code string, playerID uuid.UUI
 		return RoomView{}, ErrPlayerBusy
 	}
 
-	players, err := svc.store.ListRoomPlayers(ctx, room.ID)
-	if err != nil {
-		return RoomView{}, fmt.Errorf("JoinRoom: list players: %w", err)
-	}
-
-	if len(players) >= room.MaxPlayers {
-		return RoomView{}, ErrRoomFull
-	}
-
-	for _, p := range players {
-		if p.PlayerID == playerID {
-			return RoomView{}, ErrAlreadyInRoom
-		}
-	}
-
-	seat := len(players)
-	if err := svc.store.AddPlayerToRoom(ctx, room.ID, playerID, seat); err != nil {
-		return RoomView{}, fmt.Errorf("JoinRoom: add player: %w", err)
+	// Status, capacity and the seat are decided under a lock on the room, so
+	// concurrent joins cannot overfill it or share a seat.
+	if _, err := svc.store.AddPlayerToRoomNextSeat(ctx, room.ID, playerID); err != nil {
+		return RoomView{}, mapSeatError("JoinRoom", err)
 	}
 
 	return svc.getRoomView(ctx, room)
+}
+
+// mapSeatError translates AddPlayerToRoomNextSeat errors to lobby errors.
+func mapSeatError(op string, err error) error {
+	switch {
+	case errors.Is(err, store.ErrSeatRoomNotFound):
+		return ErrRoomNotFound
+	case errors.Is(err, store.ErrSeatRoomNotWaiting):
+		return ErrRoomNotWaiting
+	case errors.Is(err, store.ErrSeatAlreadyInRoom):
+		return ErrAlreadyInRoom
+	case errors.Is(err, store.ErrSeatRoomFull):
+		return ErrRoomFull
+	default:
+		return fmt.Errorf("%s: add player: %w", op, err)
+	}
 }
 
 // LeaveResult is returned by LeaveRoom.
