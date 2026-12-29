@@ -1,4 +1,9 @@
 .section {
+  padding: var(--space-4);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 60%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .header {
@@ -10,12 +15,24 @@
 }
 
 .title {
+  display: flex;
+  align-items: center;
+  flex: 1;
   font-family: var(--font-display);
   font-size: var(--text-sm);
   letter-spacing: 0.15em;
   color: var(--color-text-secondary);
   text-transform: uppercase;
   margin: 0;
+}
+
+/* Hairline that trails every section title, fading into the page. */
+.title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: var(--space-2);
+  background: linear-gradient(90deg, var(--color-border-bright), transparent);
 }
 
 .toggle {
@@ -47,7 +64,7 @@
 
 .table th {
   text-align: left;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -75,16 +92,28 @@
 .table .rank {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
-  width: 24px;
+  font-variant-numeric: tabular-nums;
+  width: 28px;
+}
+
+/* Podium: the top three ranks sit in small rings, gold to bronze. */
+.table tr:nth-child(-n + 3) .rank {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-medium);
+  text-align: center;
+  background: radial-gradient(circle at 50% 50%, var(--podium) 0 10px, transparent 10.5px);
 }
 
 .table tr:nth-child(1) .rank {
+  --podium: color-mix(in srgb, var(--color-interactive) 22%, transparent);
   color: var(--color-interactive);
 }
 .table tr:nth-child(2) .rank {
-  color: var(--color-text-secondary);
+  --podium: color-mix(in srgb, var(--color-text-secondary) 18%, transparent);
+  color: var(--color-text-primary);
 }
 .table tr:nth-child(3) .rank {
+  --podium: color-mix(in srgb, var(--color-interactive-dim) 20%, transparent);
   color: var(--color-interactive-dim);
 }
 
@@ -106,7 +135,7 @@
   align-items: center;
   gap: 3px;
   flex-shrink: 0;
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);

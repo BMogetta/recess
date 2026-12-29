@@ -1,0 +1,87 @@
+/* Sheet kit playground (dev preview) */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.controls,
+.flowButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* The sheet scrolls inside its own area on small screens; the round bar stays put. */
+.sheetArea {
+  overflow: auto;
+  max-width: 100%;
+  padding-bottom: var(--space-2);
+}
+
+.sheet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.sheetSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sideLabel {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.stickyBar {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: var(--z-sticky);
+}
+
+@media (max-width: 640px) {
+  .root {
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .sheet {
+    flex-wrap: nowrap;
+    flex-direction: column;
+  }
+
+  .stickyBar {
+    bottom: var(--space-1);
+  }
+}

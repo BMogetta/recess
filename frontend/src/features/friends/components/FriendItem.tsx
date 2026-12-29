@@ -26,7 +26,12 @@ export function FriendItem({
 }: FriendItemProps) {
   return (
     <div className={styles.friendRow} {...testId(`friend-${friendId}`)}>
-      <span className={styles.presenceDot} data-online={String(online)} />
+      <span
+        className={styles.presenceDot}
+        data-online={String(online)}
+        role='img'
+        aria-label={online ? 'Online' : 'Offline'}
+      />
       {avatarUrl && <img src={avatarUrl} alt='' className={styles.avatar} />}
       <span className={styles.friendName}>{username}</span>
       <div className={styles.friendActions}>
@@ -45,6 +50,7 @@ export function FriendItem({
           onClick={() => onRemove(friendId)}
           disabled={removePending}
           title='Remove friend'
+          aria-label='Remove friend'
           {...testId('remove-btn')}
         >
           {removePending ? '...' : 'x'}

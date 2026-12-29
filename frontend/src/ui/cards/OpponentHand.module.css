@@ -1,0 +1,23 @@
+/* OpponentHand: compact face-down fan */
+
+.hand {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 86px;
+  padding: var(--space-1) var(--space-2) 0;
+}
+
+.slot + .slot {
+  margin-left: -38px;
+}
+
+@media (max-width: 640px) {
+  .hand {
+    min-height: 72px;
+  }
+
+  .slot + .slot {
+    margin-left: -30px;
+  }
+}

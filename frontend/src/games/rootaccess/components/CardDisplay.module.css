@@ -1,6 +1,6 @@
 /* =============================================================================
-   CardDisplay.module.css — Root Access card face content styles.
-   The card shell (flip, hover lift, sizing) is handled by the ui/cards kit.
+   CardDisplay.module.css: Root Access card face content.
+   The card shell (flip, lift, size, surface) comes from the ui/cards kit.
    ============================================================================= */
 
 .wrapper {
@@ -12,59 +12,299 @@
   filter: drop-shadow(0 0 12px var(--color-interactive-glow));
 }
 
-/* Inner face content — fills the Card kit's front slot */
+/* Inner face content: fills the kit's front slot */
 .face {
   width: 100%;
   height: 100%;
-  padding: var(--space-2);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
   user-select: none;
 }
 
-/* Face-up layout */
+/* Face layout. A size container so the same face reads well on a full
+   hand card and on a thumbnail in the history modal. */
+.cardFace {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  overflow: hidden;
+  user-select: none;
+}
 
 .header {
+  position: relative;
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
 .value {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   font-family: var(--font-display);
   font-size: var(--text-sm);
-  color: var(--color-interactive);
   line-height: 1;
+  color: var(--color-interactive);
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 45%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-interactive) 8%, transparent);
 }
 
 .name {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  min-width: 0;
+  padding-top: 4px;
+  /* Sized so the longest segment ("ENCRYPTED_") fits beside the value. */
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.03em;
+  line-height: 1.25;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  line-height: 1;
+  /* Never split inside a word; wraps happen only at the <wbr> after "_". */
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+/* Art window: the card's emblem over a faint per-card pattern. */
+.art {
+  --pat: color-mix(in srgb, var(--color-interactive) 11%, transparent);
+  position: relative;
+  flex: 0 0 32cqh;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 24%, transparent);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--color-bg-base) 30%, transparent);
+}
+
+.art[data-pattern="circuit"] {
+  background-image:
+    radial-gradient(circle, var(--pat) 1.2px, transparent 1.6px),
+    linear-gradient(90deg, transparent 47%, var(--pat) 47% 53%, transparent 53%),
+    linear-gradient(0deg, transparent 47%, var(--pat) 47% 53%, transparent 53%);
+  background-size:
+    12px 12px,
+    24px 12px,
+    12px 24px;
+}
+
+.art[data-pattern="hex"] {
+  background-image:
+    repeating-linear-gradient(60deg, transparent 0 7px, var(--pat) 7px 8px),
+    repeating-linear-gradient(-60deg, transparent 0 7px, var(--pat) 7px 8px),
+    repeating-linear-gradient(0deg, transparent 0 7px, var(--pat) 7px 8px);
+}
+
+.art[data-pattern="scan"] {
+  background-image: repeating-linear-gradient(0deg, transparent 0 3px, var(--pat) 3px 4px);
+}
+
+.art[data-pattern="rings"] {
+  background-image: repeating-radial-gradient(
+    circle at 50% 50%,
+    transparent 0 6px,
+    var(--pat) 6px 7px
+  );
+}
+
+.art[data-pattern="grid"] {
+  background-image: radial-gradient(circle, var(--pat) 1px, transparent 1.4px);
+  background-size: 8px 8px;
+}
+
+.emblemBox {
+  position: relative;
+  height: 76%;
+  aspect-ratio: 1;
+}
+
+/* Tier frames. Mid and up get corner brackets on the art window. */
+.cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::before,
+.cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-color: color-mix(in srgb, var(--color-interactive) 70%, transparent);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::before {
+  top: 2px;
+  left: 2px;
+  border-width: 1.5px 0 0 1.5px;
+}
+
+.cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::after {
+  right: 2px;
+  bottom: 2px;
+  border-width: 0 1.5px 1.5px 0;
+}
+
+/* High tier: a second inset rule around the window and a ringed value. */
+.cardFace:is([data-tier="high"], [data-tier="apex"]) .art {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--color-bg-base) 40%, transparent),
+    inset 0 0 0 3px color-mix(in srgb, var(--color-interactive) 22%, transparent);
+}
+
+.cardFace:is([data-tier="high"], [data-tier="apex"]) .value {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive) 18%, transparent);
+}
+
+/* Top card: a slow light sheen across the art window. */
+.sheen {
+  display: none;
+}
+
+.cardFace[data-tier="apex"] .sheen {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    color-mix(in srgb, var(--color-text-primary) 16%, transparent) 50%,
+    transparent 65%
+  );
+  background-size: 260% 100%;
+  animation: sheen 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes sheen {
+  0%,
+  35% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cardFace[data-tier="apex"] .sheen {
+    animation: none;
+    background-position: 50% 0;
+    opacity: 0.5;
+  }
 }
 
 .effect {
-  font-size: 9px;
-  color: var(--color-text-secondary);
-  line-height: var(--line-height-tight);
+  position: relative;
   flex: 1;
-  padding: var(--space-1) 0;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: var(--space-3);
+  /* Hand-size cards show four lines; the full text is in the tooltip and
+     on larger cards. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  font-size: var(--text-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
 }
 
 .footer {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-1);
   display: flex;
   justify-content: flex-end;
 }
 
-/* Large rotated value — bottom-right corner of card */
+/* Thumbnail variant: no rules text, the emblem takes the space. */
+.cardFace[data-compact] .art {
+  flex: 1 1 auto;
+  margin-bottom: var(--space-4);
+}
+
+/* Large value in the bottom-right corner, like a printed card index.
+   Kept upright: a rotated 6 and 9 read as each other. */
 .valueLarge {
-  font-family: var(--font-display);
-  font-size: 20px;
-  color: var(--color-interactive-dim);
-  line-height: 1;
-  transform: rotate(180deg);
   display: block;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1;
+  color: color-mix(in srgb, var(--color-interactive) 55%, transparent);
+}
+
+/* Large cards have room for the whole rules text. */
+@container (min-width: 110px) {
+  .effect {
+    -webkit-line-clamp: 7;
+    line-clamp: 7;
+  }
+
+  .art {
+    flex-basis: 36cqh;
+  }
+}
+
+/* Thumbnails: keep value and name, drop the rules text. Container sizes
+   are content-box, so a 112px card measures 96px here. */
+@container (max-width: 78px) {
+  .cardFace {
+    padding: var(--space-1);
+  }
+
+  .value {
+    width: 18px;
+    height: 18px;
+    font-size: var(--text-xs);
+  }
+
+  /* Narrow cards: name goes under the value so it gets the full width. */
+  .header {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .name {
+    font-size: var(--text-3xs);
+    letter-spacing: 0.04em;
+    padding-top: 0;
+  }
+
+  .effect {
+    display: none;
+  }
+
+  /* Without rules text the emblem carries the card. */
+  .art {
+    flex: 1 1 auto;
+    margin-bottom: var(--space-4);
+  }
+
+  .emblemBox {
+    height: 88%;
+  }
+
+  .valueLarge {
+    font-size: var(--text-lg);
+  }
+
+  .footer {
+    right: var(--space-1);
+    bottom: 2px;
+  }
+}
+
+@container (max-width: 52px) {
+  .name {
+    display: none;
+  }
 }

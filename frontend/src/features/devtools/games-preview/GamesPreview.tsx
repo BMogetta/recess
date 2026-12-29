@@ -1,0 +1,379 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { GameOverActions } from '@/features/game/components/GameOverActions'
+import { GameTopBar } from '@/features/game/components/GameTopBar'
+import gameStyles from '@/features/game/Game.module.css'
+import { ReplayView } from '@/features/game/Replay'
+import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
+import type { RootAccessState, TicTacToeState } from '@/games/registry'
+import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
+import { testId } from '@/utils/testId'
+import { DicePreview } from './DicePreview'
+import {
+  applyRootAccessDraw,
+  applyRootAccessPlay,
+  applyTicTacToeMove,
+  getFixture,
+  LOCAL_ID,
+  PREVIEW_GAMES,
+  PREVIEW_SCENARIOS,
+  type PreviewFixture,
+  type PreviewGame,
+  type PreviewScenario,
+  SCENARIO_LABELS,
+} from './fixtures'
+import styles from './GamesPreview.module.css'
+import { KitPlayground } from './KitPlayground'
+import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
+import { SheetPreview } from './SheetPreview'
+
+export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
+export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
+
+export const THEME_LABELS: Record<PreviewTheme, string> = {
+  dark: 'Obsidian',
+  light: 'Parchment',
+  slate: 'Slate',
+  ivory: 'Ivory',
+}
+
+export const PREVIEW_VIEWS = [
+  'kit',
+  'dice',
+  'sheet',
+  'gallery',
+  'replay',
+  ...PREVIEW_GAMES,
+] as const
+export type PreviewView = (typeof PREVIEW_VIEWS)[number]
+
+const VIEW_LABELS: Record<PreviewView, string> = {
+  kit: 'Card kit',
+  dice: 'Dice',
+  sheet: 'Sheet kit',
+  gallery: 'Card gallery',
+  replay: 'Replay',
+  rootaccess: 'Root Access',
+  tictactoe: 'TicTacToe',
+}
+
+export interface GamesPreviewSelection {
+  game: PreviewView
+  scenario: PreviewScenario
+  theme: PreviewTheme
+}
+
+interface Props extends GamesPreviewSelection {
+  onChange: (next: Partial<GamesPreviewSelection>) => void
+}
+
+/** Applies a data-theme for the preview and restores the previous one on unmount. */
+export function usePreviewTheme(theme: PreviewTheme) {
+  const previous = useRef<string | null>(null)
+  useEffect(() => {
+    previous.current = document.documentElement.getAttribute('data-theme')
+    return () => {
+      if (previous.current) document.documentElement.setAttribute('data-theme', previous.current)
+      else document.documentElement.removeAttribute('data-theme')
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
+}
+
+/**
+ * Dev-only preview of every game renderer with static fixture states and a
+ * tiny local reducer, so card motion and layout can be checked in every theme
+ * without a backend.
+ */
+export function GamesPreview({ game, scenario, theme, onChange }: Props) {
+  usePreviewTheme(theme)
+  const [resetKey, setResetKey] = useState(0)
+
+  return (
+    <div className={styles.root} {...testId('games-preview')}>
+      <header className={styles.header}>
+        <span className={styles.headerLabel}>Recess</span>
+        <h1 className={styles.headerTitle}>Games preview</h1>
+        <span className={styles.headerNote}>dev only</span>
+        <Segmented
+          label='Theme'
+          options={PREVIEW_THEMES}
+          value={theme}
+          getLabel={t => THEME_LABELS[t]}
+          onSelect={t => onChange({ theme: t })}
+          idPrefix='preview-theme'
+        />
+      </header>
+
+      <div className={styles.toolbar}>
+        <Segmented
+          label='Game'
+          options={PREVIEW_VIEWS}
+          value={game}
+          getLabel={g => VIEW_LABELS[g]}
+          onSelect={g => onChange({ game: g })}
+          idPrefix='preview-game'
+        />
+        {isGameView(game) && (
+          <Segmented
+            label='Scenario'
+            options={PREVIEW_SCENARIOS}
+            value={scenario}
+            getLabel={s => SCENARIO_LABELS[s]}
+            onSelect={s => onChange({ scenario: s })}
+            idPrefix='preview-scenario'
+          />
+        )}
+        <button
+          type='button'
+          className='btn btn-ghost btn-sm'
+          onClick={() => setResetKey(k => k + 1)}
+          {...testId('preview-reset')}
+        >
+          Reset
+        </button>
+      </div>
+
+      {game === 'kit' && <KitPlayground key={resetKey} />}
+      {game === 'dice' && <DicePreview key={resetKey} />}
+      {game === 'sheet' && <SheetPreview key={resetKey} />}
+      {game === 'gallery' && <CardGalleries />}
+      {game === 'replay' && <ReplayPreview key={resetKey} />}
+      {isGameView(game) && (
+        <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
+      )}
+    </div>
+  )
+}
+
+/** Game renderer views, which have scenarios (as opposed to kit, gallery, replay). */
+function isGameView(view: PreviewView): view is PreviewGame {
+  return (PREVIEW_GAMES as readonly string[]).includes(view)
+}
+
+/** The real replay view, fed with fixture move histories. */
+function ReplayPreview() {
+  const [game, setGame] = useState<PreviewGame>('rootaccess')
+  const moves = useMemo(
+    () => (game === 'rootaccess' ? rootAccessReplayMoves() : ticTacToeReplayMoves()),
+    [game],
+  )
+  return (
+    <div className={styles.replayStage} {...testId('preview-replay')}>
+      <Segmented
+        label='Replay game'
+        options={PREVIEW_GAMES}
+        value={game}
+        getLabel={g => VIEW_LABELS[g]}
+        onSelect={setGame}
+        idPrefix='preview-replay-game'
+      />
+      <ReplayView key={game} moves={moves} gameId={game} players={REPLAY_PLAYERS} />
+    </div>
+  )
+}
+
+function CardGalleries() {
+  return (
+    <>
+      {Object.entries(GAME_CARD_GALLERIES).map(([id, Gallery]) =>
+        Gallery ? <Gallery key={id} /> : null,
+      )}
+    </>
+  )
+}
+
+interface SegmentedProps<T extends string> {
+  label: string
+  options: readonly T[]
+  value: T
+  getLabel: (v: T) => string
+  onSelect: (v: T) => void
+  idPrefix: string
+}
+
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  getLabel,
+  onSelect,
+  idPrefix,
+}: SegmentedProps<T>) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: fieldset adds unwanted chrome to a segmented control
+    <div className={styles.segmented} role='group' aria-label={label}>
+      {options.map(opt => (
+        <button
+          type='button'
+          key={opt}
+          className={styles.segment}
+          aria-pressed={opt === value}
+          onClick={() => onSelect(opt)}
+          {...testId(`${idPrefix}-${opt}`)}
+        >
+          {getLabel(opt)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Stage: renders one renderer inside the real in-game chrome.
+// ---------------------------------------------------------------------------
+
+const OPPONENT_THINK_MS = 900
+const OPPONENT_POOL = ['ping', 'sniffer', 'firewall', 'backdoor', 'buffer_overflow']
+
+function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewScenario }) {
+  const [fixture, setFixture] = useState<PreviewFixture<unknown>>(() => getFixture(game, scenario))
+  const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null)
+  const [moveCount, setMoveCount] = useState(7)
+  const [lastMoveAt] = useState(() => new Date().toISOString())
+  // Static until the first local move, so screenshots of a fixture are stable.
+  const [live, setLive] = useState(false)
+  const [rejectNext, setRejectNext] = useState(false)
+  const timers = useRef<number[]>([])
+
+  useEffect(() => {
+    const pending = timers.current
+    return () => {
+      for (const t of pending) window.clearTimeout(t)
+    }
+  }, [])
+
+  // Bot opponents in the preview: whenever it is not the local player's
+  // turn in a live Root Access game, play one card after a short pause.
+  useEffect(() => {
+    if (!live || game !== 'rootaccess' || fixture.isOver || fixture.isSpectator) return
+    if (fixture.currentPlayerId === fixture.localPlayerId || !fixture.disabled) return
+    const t = window.setTimeout(() => {
+      setFixture(f => {
+        const s = f.state as RootAccessState
+        const card = OPPONENT_POOL[(s.discard_order?.length ?? 0) % OPPONENT_POOL.length]
+        const played = applyRootAccessPlay(s, f.currentPlayerId, card)
+        const idx = played.players.indexOf(f.currentPlayerId)
+        const next = played.players[(idx + 1) % played.players.length]
+        return {
+          ...f,
+          state: applyRootAccessDraw(played, next),
+          currentPlayerId: next,
+          disabled: next !== f.localPlayerId,
+        }
+      })
+    }, OPPONENT_THINK_MS * 1.4)
+    return () => window.clearTimeout(t)
+  }, [live, game, fixture])
+
+  function handleMove(payload: Record<string, unknown>): Promise<boolean> {
+    if (rejectNext) {
+      // Simulates the server refusing the move: nothing changes.
+      setRejectNext(false)
+      return Promise.resolve(false)
+    }
+    applyMove(payload)
+    return Promise.resolve(true)
+  }
+
+  function applyMove(payload: Record<string, unknown>) {
+    setMoveCount(n => n + 1)
+    setLive(true)
+    if (game === 'tictactoe') {
+      const cell = Number(payload.cell)
+      setFixture(f => {
+        const s = applyTicTacToeMove(f.state as TicTacToeState, f.localPlayerId, cell)
+        const opp = f.players.find(p => p.id !== f.localPlayerId)?.id ?? f.currentPlayerId
+        return { ...f, state: s, currentPlayerId: opp, disabled: true }
+      })
+      timers.current.push(
+        window.setTimeout(() => {
+          setFixture(f => {
+            const s = f.state as TicTacToeState
+            const free = s.board.indexOf('')
+            const next = free >= 0 ? applyTicTacToeMove(s, f.currentPlayerId, free) : s
+            return { ...f, state: next, currentPlayerId: f.localPlayerId, disabled: false }
+          })
+        }, OPPONENT_THINK_MS),
+      )
+      return
+    }
+
+    const card = String(payload.card ?? '')
+    if (!card || card === 'debugger_resolve') return
+    setFixture(f => {
+      const s = applyRootAccessPlay(f.state as RootAccessState, f.localPlayerId, card)
+      const idx = s.players.indexOf(f.localPlayerId)
+      const next = s.players[(idx + 1) % s.players.length]
+      return { ...f, state: applyRootAccessDraw(s, next), currentPlayerId: next, disabled: true }
+    })
+  }
+
+  const Renderer = GAME_RENDERERS[game]
+  const isLocalTurn = fixture.currentPlayerId === LOCAL_ID && !fixture.isOver
+
+  let statusText = isLocalTurn ? 'Your turn' : "Opponent's turn"
+  if (fixture.isSpectator) statusText = 'Watching...'
+  if (fixture.isOver) statusText = fixture.winnerId === LOCAL_ID ? 'You won!' : 'You lost.'
+
+  return (
+    <div className={`${gameStyles.root} ${styles.stage}`} {...testId('preview-stage')}>
+      <div className={gameStyles.panel}>
+        <div className={styles.stageTools}>
+          <button
+            type='button'
+            className='btn btn-ghost btn-sm'
+            aria-pressed={rejectNext}
+            onClick={() => setRejectNext(r => !r)}
+            {...testId('preview-reject-next')}
+          >
+            {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
+          </button>
+        </div>
+        <GameTopBar
+          gameId={game}
+          moveCount={moveCount}
+          turnTimeoutSecs={fixture.isOver ? 0 : 60}
+          lastMoveAt={lastMoveAt}
+          statusText={statusText}
+          isOver={fixture.isOver}
+          isSuspended={false}
+          canPause={!fixture.isOver && !fixture.isSpectator}
+          isPausePending={false}
+          slotRef={setTopBarSlot}
+          onLobby={() => {}}
+          onPause={() => {}}
+        />
+        <div className={gameStyles.boardWrapper}>
+          {Renderer && (
+            <GameTopBarSlotContext.Provider value={topBarSlot}>
+              <Renderer
+                gameId={game}
+                gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
+                localPlayerId={fixture.localPlayerId}
+                onMove={handleMove}
+                disabled={fixture.disabled}
+                isOver={fixture.isOver}
+                players={fixture.players}
+              />
+            </GameTopBarSlotContext.Provider>
+          )}
+        </div>
+        {fixture.isOver && (
+          <GameOverActions
+            isSpectator={fixture.isSpectator}
+            isRanked={false}
+            votedRematch={false}
+            rematchVotes={0}
+            totalPlayers={fixture.players.length}
+            isRematchPending={false}
+            onBackToLobby={() => {}}
+            onViewReplay={() => {}}
+            onRematch={() => {}}
+          />
+        )}
+      </div>
+    </div>
+  )
+}

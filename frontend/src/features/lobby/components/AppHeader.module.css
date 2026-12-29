@@ -218,70 +218,11 @@
   background: color-mix(in srgb, var(--color-danger) 12%, transparent);
 }
 
-/* ---------------------------------------------------------------------------
-   Settings modal — slides down from top-right on icon button click
-   --------------------------------------------------------------------------- */
-
-.modalOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 60px var(--space-4) var(--space-4);
-  animation: fadeIn 150ms ease forwards;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.modalPanel {
-  width: 100%;
-  max-width: 480px;
-  height: calc(100vh - 80px);
-  max-height: calc(100vh - 80px);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  animation: slideIn 150ms ease forwards;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* --- Responsive ------------------------------------------------------------ */
 
 @media (max-width: 768px) {
   .header {
     padding: var(--space-3) var(--space-4);
-  }
-
-  .modalOverlay {
-    padding: 52px var(--space-3) var(--space-3);
-  }
-
-  .modalPanel {
-    max-width: 100%;
   }
 }
 

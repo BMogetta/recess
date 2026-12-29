@@ -60,8 +60,13 @@ export function DMInboxPanel({ onClose, initialTarget }: DMInboxPanelProps) {
           <h2 className={styles.title} id='dm-inbox-title'>
             Messages
           </h2>
-          <button type='button' className={styles.closeBtn} onClick={onClose}>
-            x
+          <button
+            type='button'
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label='Close messages'
+          >
+            ×
           </button>
         </div>
 

@@ -1,5 +1,7 @@
-import type { MotionProps } from 'motion/react'
-import type { ReactNode, RefObject } from 'react'
+import type { HTMLMotionProps, MotionProps } from 'motion/react'
+import type { ReactNode } from 'react'
+
+export type CardSize = 'sm' | 'md' | 'lg'
 
 // ---------------------------------------------------------------------------
 // Card
@@ -9,24 +11,100 @@ export interface CardProps {
   front: ReactNode
   back?: ReactNode
   faceDown?: boolean
+  /** Face to start from on mount; the card flips to `faceDown` from there. */
+  initialFaceDown?: boolean
+  /** Rule-blocked: visible but not playable. */
   disabled?: boolean
+  selected?: boolean
+  size?: CardSize
+  /** Accessible name when face-up. Face-down cards are always "Face-down card". */
+  label?: string
+  /** Built-in hover lift. Containers that animate their own pose turn it off. */
+  hoverLift?: boolean
   onFlip?: (faceDown: boolean) => void
   onClick?: () => void
   motionProps?: MotionProps
+  /** Extra props for the interactive <button> (keyboard handlers, tabIndex, ...). */
+  buttonProps?: Omit<HTMLMotionProps<'button'>, 'onClick' | 'type'>
 }
+
+// ---------------------------------------------------------------------------
+// Entries shared by every zone
+// ---------------------------------------------------------------------------
+
+/**
+ * One card in a hand or zone. `id` is the card's identity across zones: the
+ * same id in a different zone on the next render makes the card fly there.
+ */
+export interface CardEntry<T> {
+  id: string
+  data: T
+  faceDown?: boolean
+  /** Rule-blocked (dimmed, not playable). */
+  disabled?: boolean
+  /** Accessible name when face-up. */
+  label?: string
+  /** Anchor to fly in from when this card has no previous position. */
+  enterFrom?: string
+  /** Anchor to fly toward when this card leaves and does not reappear. */
+  exitTo?: string
+}
+
+/** @deprecated use CardEntry; kept as an alias for older imports. */
+export type CardZoneEntry<T> = CardEntry<T>
 
 // ---------------------------------------------------------------------------
 // CardHand
 // ---------------------------------------------------------------------------
 
 export interface CardHandProps<T> {
-  cards: T[]
-  renderCard: (card: T) => ReactNode
-  faceDown?: boolean
+  cards: CardEntry<T>[]
+  renderCard: (data: T, entry: CardEntry<T>) => ReactNode
+  renderBack?: (entry: CardEntry<T>) => ReactNode
+  /** Accessible name of the hand. */
+  label?: string
+  size?: CardSize
+  /** Maximum total fan rotation in degrees. */
   spreadAngle?: number
-  onPlay?: (card: T, index: number) => void
-  onReveal?: (card: T, index: number) => void
-  targetRef?: RefObject<HTMLElement | null>
+  selectedId?: string | null
+  /**
+   * Called when a card is activated (click, Enter, Space). With `onSelect`
+   * the first activation selects and activating the selected card plays it.
+   * Without `onSelect`, activation plays directly.
+   */
+  onSelect?: (entry: CardEntry<T> | null) => void
+  /** Return false to decline a dropped card (it springs back to the hand). */
+  onPlay?: (entry: CardEntry<T>, target?: string) => unknown
+  /** Allow dragging cards onto a drop zone (a CardZone with `acceptDrop`). */
+  dragToPlay?: boolean
+  /** Hand does not respond to input (for example, not your turn). */
+  inactive?: boolean
+  /** Registers the hand as an anchor (for example "hand:me"). */
+  anchorName?: string
+  /** Default anchor for new cards (for example "deck"). */
+  enterFrom?: string
+  /** Default anchor for cards that leave and do not reappear. */
+  exitTo?: string
+  /** Wraps each card, for tooltips or game-specific chrome. */
+  decorate?: (entry: CardEntry<T>, card: ReactNode) => ReactNode
+  /** Small caption under a card (for example "must play"). */
+  renderCaption?: (entry: CardEntry<T>) => ReactNode
+  emptyLabel?: ReactNode
+}
+
+// ---------------------------------------------------------------------------
+// OpponentHand
+// ---------------------------------------------------------------------------
+
+export interface OpponentHandProps {
+  count: number
+  /** Anchor name; also the id prefix of the hidden cards. */
+  anchorName: string
+  label?: string
+  size?: CardSize
+  enterFrom?: string
+  exitTo?: string
+  renderBack?: () => ReactNode
 }
 
 // ---------------------------------------------------------------------------
@@ -38,24 +116,40 @@ export interface CardPileProps<T> {
   faceDown?: boolean
   topCard?: T
   renderCard?: (card: T) => ReactNode
+  renderBack?: () => ReactNode
   onDraw?: () => void
-  pileRef?: RefObject<HTMLElement | null>
+  /** Registers the pile as an anchor (for example "deck"). */
+  anchorName?: string
+  label?: string
+  size?: CardSize
 }
 
 // ---------------------------------------------------------------------------
 // CardZone
 // ---------------------------------------------------------------------------
 
-export interface CardZoneEntry<T> {
-  key: string
-  data: T
-  faceDown?: boolean
-}
+export type CardZoneLayout = 'pile' | 'spread' | 'stack' | 'row'
 
 export interface CardZoneProps<T> {
-  cards: CardZoneEntry<T>[]
-  renderCard: (card: T, index: number) => ReactNode
-  layout?: 'pile' | 'spread' | 'stack'
-  zoneRef?: RefObject<HTMLElement | null>
-  motionProps?: MotionProps
+  cards: CardEntry<T>[]
+  renderCard: (data: T, entry: CardEntry<T>) => ReactNode
+  renderBack?: (entry: CardEntry<T>) => ReactNode
+  layout?: CardZoneLayout
+  label?: string
+  size?: CardSize
+  /** Registers the zone as an anchor and drop target name. */
+  anchorName?: string
+  enterFrom?: string
+  exitTo?: string
+  /** Cards rendered for the pile layout; older cards are summarised by the count. */
+  maxVisible?: number
+  /** Accept cards dragged from a hand with `dragToPlay`. */
+  acceptDrop?: boolean
+  /** Makes cards clickable, for example to take a card back off the board. */
+  onCardClick?: (entry: CardEntry<T>) => void
+  /** Shown when the zone is empty. */
+  emptyLabel?: ReactNode
+  /** Show a count badge (pile layout). */
+  showCount?: boolean
+  className?: string
 }

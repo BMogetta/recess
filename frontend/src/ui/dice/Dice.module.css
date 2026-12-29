@@ -1,0 +1,224 @@
+/* Dice kit: dice and coins skinned per theme through --color-dice-* and
+   --color-coin-* tokens. A rim and a cast shadow keep them readable on any
+   table surface. */
+
+.die,
+.coin {
+  --dice-size: 64px;
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: var(--dice-size);
+  height: calc(var(--dice-size) * 1.25);
+  perspective: 600px;
+  vertical-align: bottom;
+}
+
+.die[data-size="sm"],
+.coin[data-size="sm"] {
+  --dice-size: 44px;
+}
+
+.die[data-size="lg"],
+.coin[data-size="lg"] {
+  --dice-size: 88px;
+}
+
+/* Contact shadow on the table; scales with the die's height during a toss. */
+.shadow {
+  position: absolute;
+  bottom: 0;
+  left: 12%;
+  right: 12%;
+  height: 14%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, var(--color-dice-shadow) 0%, transparent 70%);
+}
+
+.body {
+  position: relative;
+  display: block;
+  width: var(--dice-size);
+  height: var(--dice-size);
+  margin-bottom: 6%;
+  transform-style: preserve-3d;
+}
+
+/* --- Polyhedra (SVG) ------------------------------------------------------ */
+
+.poly {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 2px var(--color-dice-shadow));
+}
+
+.polySilhouette {
+  fill: var(--color-dice-body-shade);
+  stroke: var(--color-dice-rim);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.polyEdges {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-dice-rim) 70%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.polyFace {
+  fill: var(--color-dice-body);
+  stroke: var(--color-dice-rim);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.numeral {
+  fill: var(--color-dice-ink);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0;
+}
+
+/* --- d6 cube (CSS 3D) ----------------------------------------------------- */
+
+.cubeStage {
+  position: absolute;
+  inset: 0;
+  perspective: 500px;
+}
+
+.cube {
+  --half: calc(var(--dice-size) * 0.42);
+  position: absolute;
+  inset: 8%;
+  transform-style: preserve-3d;
+}
+
+.cubeFace {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(150deg, var(--color-dice-body) 0%, var(--color-dice-body-shade) 100%);
+  border: 2px solid var(--color-dice-rim);
+  border-radius: 18%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-dice-body) 60%, transparent);
+  backface-visibility: hidden;
+}
+
+.cubeFace[data-cube-face="1"] {
+  transform: translateZ(var(--half));
+}
+.cubeFace[data-cube-face="6"] {
+  transform: rotateY(180deg) translateZ(var(--half));
+}
+.cubeFace[data-cube-face="2"] {
+  transform: rotateY(90deg) translateZ(var(--half));
+}
+.cubeFace[data-cube-face="5"] {
+  transform: rotateY(-90deg) translateZ(var(--half));
+}
+.cubeFace[data-cube-face="3"] {
+  transform: rotateX(90deg) translateZ(var(--half));
+}
+.cubeFace[data-cube-face="4"] {
+  transform: rotateX(-90deg) translateZ(var(--half));
+}
+
+.pips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 70%;
+  height: 70%;
+  place-items: center;
+}
+
+.pip,
+.pipEmpty {
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.pip {
+  background: var(--color-dice-ink);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--color-dice-shadow) 80%, transparent);
+}
+
+/* --- Coin ----------------------------------------------------------------- */
+
+.coinBody {
+  position: relative;
+  display: block;
+  width: var(--dice-size);
+  height: var(--dice-size);
+  margin-bottom: 6%;
+  transform-style: preserve-3d;
+}
+
+.coinFace {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--color-coin-ink);
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--color-coin-face) 70%, var(--color-coin-ink)) 0%,
+    var(--color-coin-face) 45%,
+    color-mix(in srgb, var(--color-coin-face) 80%, var(--color-coin-edge)) 100%
+  );
+  border: 3px solid var(--color-coin-edge);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--color-coin-face) 60%, transparent),
+    0 2px 4px var(--color-dice-shadow);
+  backface-visibility: hidden;
+}
+
+.coinBack {
+  transform: rotateY(180deg);
+}
+
+.coinMark {
+  width: 70%;
+  height: 70%;
+  fill: currentColor;
+}
+
+.coinRing {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2.5;
+}
+
+/* --- Tray ----------------------------------------------------------------- */
+
+.tray {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: calc(var(--radius-lg) * 2);
+  background: radial-gradient(ellipse at 50% 60%, var(--color-table) 0%, transparent 75%);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

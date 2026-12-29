@@ -18,35 +18,41 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: var(--space-5);
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  background:
+    radial-gradient(ellipse at 0% 0%, var(--color-table) 0%, transparent 60%),
+    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: var(--shadow-card);
 }
 
 .backBtn {
   flex-shrink: 0;
 }
 
-.avatar {
-  width: 56px;
-  height: 56px;
+.avatar,
+.avatarPlaceholder {
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  border: 2px solid var(--color-border);
   flex-shrink: 0;
+  /* Accent ring with a gap, like a seal. */
+  border: 2px solid var(--color-bg-surface);
+  box-shadow:
+    0 0 0 2px var(--color-interactive),
+    0 0 18px var(--color-interactive-glow);
 }
 
 .avatarPlaceholder {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-bg-surface);
-  border: 2px solid var(--color-border);
+  background: linear-gradient(160deg, var(--color-bg-elevated), var(--color-bg-base));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-lg);
-  color: var(--color-text-muted);
-  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--color-interactive);
 }
 
 .headerInfo {
@@ -73,7 +79,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -125,9 +131,10 @@
   display: flex;
   align-items: center;
   gap: 0;
-  background: var(--color-bg-surface);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: var(--space-3) var(--space-5);
   margin-bottom: var(--space-5);
   overflow-x: auto;
@@ -143,17 +150,25 @@
 }
 
 .statLabel {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.12em;
   color: var(--color-text-muted);
   text-transform: uppercase;
 }
 
 .statValue {
-  font-size: var(--text-base);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
   letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The last stat (win rate) is the headline number. */
+.stat:last-child .statValue {
+  color: var(--color-interactive);
+  text-shadow: 0 0 14px var(--color-interactive-glow);
 }
 
 .statDivider {
@@ -167,13 +182,23 @@
 /* --- Section title --------------------------------------------------------- */
 
 .sectionTitle {
+  display: flex;
+  align-items: center;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.2em;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
   margin-bottom: var(--space-3);
-  margin-top: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.sectionTitle::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: var(--space-3);
+  background: linear-gradient(90deg, var(--color-border-bright), transparent);
 }
 
 .sectionTitle:first-of-type {
@@ -192,9 +217,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--color-bg-surface) 50%, transparent);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
+  text-align: left;
+  color: inherit;
   cursor: pointer;
   transition:
     border-color var(--transition),
@@ -204,7 +233,14 @@
 
 .matchRow:hover {
   background: var(--color-bg-surface);
-  border-color: var(--color-border);
+  border-color: var(--color-border-bright);
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .matchRow {
+    animation: none;
+  }
 }
 
 @keyframes fadeSlideIn {
@@ -220,7 +256,7 @@
 
 .matchOutcome {
   font-family: var(--font-display);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.15em;
   padding: var(--space-1) var(--space-2);
   border-radius: 3px;
@@ -270,7 +306,7 @@
 }
 
 .matchVs {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--color-text-muted);
@@ -283,7 +319,7 @@
 }
 
 .matchMeta {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   font-family: monospace;
   color: var(--color-text-muted);
   display: flex;

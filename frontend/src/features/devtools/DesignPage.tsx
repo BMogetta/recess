@@ -1,18 +1,27 @@
 import { useEffect, useState } from 'react'
+import { SKINS } from '@/lib/skins'
 import styles from './Design.module.css'
 
-type Theme = 'dark' | 'parchment' | 'slate' | 'ivory'
+// The toggle lists skins by name; the document needs each skin's data-theme
+// value (Parchment is "light", Obsidian is "dark").
+type Theme = (typeof SKINS)[number]['dataTheme']
 
 export function DesignPage() {
   const [theme, setTheme] = useState<Theme>(() => {
-    return (document.documentElement.getAttribute('data-theme') as Theme) ?? 'dark'
+    const current = document.documentElement.getAttribute('data-theme')
+    return SKINS.some(s => s.dataTheme === current) ? (current as Theme) : 'dark'
   })
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
+    const previous = document.documentElement.getAttribute('data-theme')
     return () => {
-      document.documentElement.setAttribute('data-theme', 'dark')
+      if (previous) document.documentElement.setAttribute('data-theme', previous)
+      else document.documentElement.removeAttribute('data-theme')
     }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
   return (
@@ -21,14 +30,15 @@ export function DesignPage() {
         <span className={styles.headerLabel}>Recess</span>
         <h1 className={styles.headerTitle}>Design System</h1>
         <div className={styles.themeToggle}>
-          {(['dark', 'parchment', 'slate', 'ivory'] as Theme[]).map(t => (
+          {SKINS.map(skin => (
             <button
               type='button'
-              key={t}
-              className={`${styles.themeBtn} ${theme === t ? styles.themeBtnActive : ''}`}
-              onClick={() => setTheme(t)}
+              key={skin.id}
+              className={`${styles.themeBtn} ${theme === skin.dataTheme ? styles.themeBtnActive : ''}`}
+              aria-pressed={theme === skin.dataTheme}
+              onClick={() => setTheme(skin.dataTheme)}
             >
-              {t}
+              {skin.id}
             </button>
           ))}
         </div>

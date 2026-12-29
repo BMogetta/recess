@@ -92,7 +92,7 @@
 
 @media (max-width: 640px) {
   .cardTable {
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   .tokensTable th,

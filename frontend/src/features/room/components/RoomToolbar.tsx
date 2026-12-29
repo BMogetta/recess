@@ -33,6 +33,8 @@ export function RoomToolbar({ items, activePopover, onToggle, children }: Props)
             className={`${styles.toolbarBtn} ${activePopover === item.id ? styles.toolbarBtnActive : ''}`}
             onClick={() => onToggle(item.id)}
             title={item.label}
+            aria-label={item.label}
+            aria-expanded={activePopover === item.id}
             disabled={item.disabled}
             {...testId(`toolbar-${item.id}`)}
           >
@@ -46,16 +48,21 @@ export function RoomToolbar({ items, activePopover, onToggle, children }: Props)
 
       {activePopover && (
         <>
-          {/* biome-ignore lint/a11y/useSemanticElements: backdrop is a click-outside target, not a button */}
-          <div
+          <button
+            type='button'
             className={styles.popoverBackdrop}
-            role='button'
-            tabIndex={0}
+            tabIndex={-1}
             aria-label='Close popover'
             onClick={() => onToggle(activePopover)}
-            onKeyDown={e => e.key === 'Escape' && onToggle(activePopover)}
           />
-          <div className={styles.popover}>{children}</div>
+          <div
+            className={styles.popover}
+            role='dialog'
+            aria-label={visibleItems.find(i => i.id === activePopover)?.label}
+            onKeyDown={e => e.key === 'Escape' && onToggle(activePopover)}
+          >
+            {children}
+          </div>
         </>
       )}
     </div>

@@ -1,10 +1,17 @@
 export {
+  centerDelta,
   dealVariants,
+  fanPose,
+  fanStep,
+  flightSpring,
   flipTransition,
   flipVariants,
   flyInVariants,
   getFlyOutTarget,
   liftWhileHover,
+  poseSpring,
+  reflowSpring,
+  seededTilt,
   slideInVariants,
   springTransition,
 } from './animations'
@@ -12,10 +19,19 @@ export { Card } from './Card'
 export { CardHand } from './CardHand'
 export { CardPile } from './CardPile'
 export { CardZone } from './CardZone'
+export { OpponentHand } from './OpponentHand'
+export { matchStableIds } from './stableIds'
+export type { CardPose, TableCardProps } from './TableCard'
+export { TableCard } from './TableCard'
+export { CardTable, type ReducedMotionSetting, useReducedCardMotion } from './table'
 export type {
+  CardEntry,
   CardHandProps,
   CardPileProps,
   CardProps,
+  CardSize,
   CardZoneEntry,
+  CardZoneLayout,
   CardZoneProps,
+  OpponentHandProps,
 } from './types'

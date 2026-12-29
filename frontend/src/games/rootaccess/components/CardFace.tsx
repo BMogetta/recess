@@ -1,25 +1,83 @@
+import { Fragment } from 'react'
 import type { CardName } from './CardDisplay'
 import { CARD_META } from './CardDisplay'
 import styles from './CardDisplay.module.css'
+import { CardEmblem } from './CardEmblem'
 
 interface Props {
   card: CardName
+  /** Thumbnail variant: no rules text. Narrow cards also drop it on their own. */
+  compact?: boolean
+}
+
+type Tier = 'low' | 'mid' | 'high' | 'apex'
+
+/** Restrained rank tiers: 0-2, 3-5, 6-8, and the top card. */
+function tierOf(value: number): Tier {
+  if (value >= 9) return 'apex'
+  if (value >= 6) return 'high'
+  if (value >= 3) return 'mid'
+  return 'low'
+}
+
+const PATTERN: Record<CardName, 'circuit' | 'hex' | 'scan' | 'rings' | 'grid'> = {
+  backdoor: 'grid',
+  ping: 'rings',
+  sniffer: 'scan',
+  buffer_overflow: 'scan',
+  firewall: 'hex',
+  reboot: 'rings',
+  debugger: 'circuit',
+  swap: 'circuit',
+  encrypted_key: 'hex',
+  root: 'circuit',
+}
+
+/**
+ * Long names like BUFFER_OVERFLOW may wrap only after an underscore: the
+ * <wbr> is the sole break opportunity, and the name's CSS forbids emergency
+ * breaks inside a word.
+ */
+function breakable(label: string) {
+  const parts = label.split('_')
+  return parts.map((part, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: label segments are static and positional
+    <Fragment key={i}>
+      {part}
+      {i < parts.length - 1 && (
+        <>
+          _<wbr />
+        </>
+      )}
+    </Fragment>
+  ))
 }
 
 /** @package */
-export function CardFace({ card }: Props) {
+export function CardFace({ card, compact = false }: Props) {
   const meta = CARD_META[card]
 
   return (
-    <>
+    <div
+      className={styles.cardFace}
+      data-card={card}
+      data-tier={tierOf(meta.value)}
+      data-compact={compact || undefined}
+    >
       <div className={styles.header}>
         <span className={styles.value}>{meta.value}</span>
-        <span className={styles.name}>{meta.label}</span>
+        <span className={styles.name}>{breakable(meta.label)}</span>
       </div>
-      <div className={styles.effect}>{meta.effect}</div>
+      <div className={styles.art} data-pattern={PATTERN[card]}>
+        <span className={styles.sheen} aria-hidden='true' />
+        <div className={styles.emblemBox}>
+          <CardEmblem card={card} />
+        </div>
+      </div>
+      {!compact && <div className={styles.effect}>{meta.effect}</div>}
       <div className={styles.footer}>
         <span className={styles.valueLarge}>{meta.value}</span>
       </div>
-    </>
+    </div>
   )
 }

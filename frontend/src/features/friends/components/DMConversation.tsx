@@ -101,6 +101,7 @@ export function DMConversation({ otherPlayerId, otherUsername, onBack }: DMConve
           className={styles.backBtn}
           {...testId('dm-back-btn')}
           onClick={onBack}
+          aria-label='Back to conversations'
         >
           &#8592;
         </button>
@@ -119,7 +120,13 @@ export function DMConversation({ otherPlayerId, otherUsername, onBack }: DMConve
         )}
       </div>
 
-      <div className={styles.messages} ref={listRef}>
+      <div
+        className={styles.messages}
+        ref={listRef}
+        role='log'
+        aria-live='polite'
+        aria-label={`Conversation with ${otherUsername}`}
+      >
         {safeMessages.length === 0 ? (
           <p className={styles.empty}>No messages yet. Say hi!</p>
         ) : (

@@ -292,6 +292,8 @@
     "round": "Round {{n}}",
     "setAside": "Set aside: {{card}}",
     "setAsideLabel": "Set aside",
+    "deck": "Deck",
+    "deckLabel": "Deck, {{count}} cards left",
     "yourHand": "Your hand",
     "play": "Play {{card}}",
     "noCards": "No cards in hand",

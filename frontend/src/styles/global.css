@@ -39,6 +39,7 @@
   --primitive-parchment-200: #e0d4c0;
   --primitive-parchment-100: #ede5d6;
   --primitive-parchment-50: #f5f0e8;
+  --primitive-parchment-25: #fbf8f2;
 
   /* Obsidian ramp (dark theme surfaces) */
   --primitive-obsidian-900: #0a0a0b;
@@ -63,9 +64,11 @@
   --primitive-indigo-500: #7b8cde;
   --primitive-indigo-400: #9aaae8;
   --primitive-indigo-700: #3d4a8a;
+  --primitive-indigo-900: #1f2650;
   --primitive-indigo-glow: rgba(123, 140, 222, 0.15);
 
   /* Ivory ramp (warm white surfaces) */
+  --primitive-ivory-0: #ffffff;
   --primitive-ivory-50: #fafaf7;
   --primitive-ivory-100: #f2f2ec;
   --primitive-ivory-200: #e8e8de;
@@ -83,6 +86,18 @@
   --primitive-charcoal-400: #888888;
 
   /* Semantic fixed colors */
+  /* Dice and coin skins (ui/dice kit) */
+  --primitive-bone-100: #efe4c8;
+  --primitive-bone-300: #cdbb92;
+  --primitive-umber-900: #2b1b0c;
+  --primitive-steel-100: #dde2f2;
+  --primitive-steel-300: #aeb6d4;
+  --primitive-moss-800: #2b4326;
+  --primitive-moss-900: #1d2f1a;
+  --primitive-brass-600: #8c6d24;
+  --primitive-bronze-600: #8a5a2b;
+  --primitive-silver-300: #c3c9de;
+
   --primitive-danger: #c0392b;
   --primitive-success: #2d6a4f;
   --primitive-warning: #d4a853;
@@ -124,6 +139,35 @@
 
   /* Focus ring */
   --color-focus-ring: rgba(212, 168, 83, 0.4);
+
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-obsidian-700);
+  --color-card-face-edge: var(--primitive-obsidian-800);
+  --color-card-back: var(--primitive-amber-900);
+  /* Dice and coin (ui/dice kit). Body must stand out from the table and
+     the ink from the body; a test checks the contrast ratios. */
+  --color-dice-body: var(--primitive-bone-100);
+  --color-dice-body-shade: var(--primitive-bone-300);
+  --color-dice-ink: var(--primitive-umber-900);
+  --color-dice-rim: var(--primitive-amber-500);
+  --color-dice-shadow: rgba(0, 0, 0, 0.7);
+  --color-coin-face: var(--primitive-amber-500);
+  --color-coin-edge: var(--primitive-amber-700);
+  --color-coin-ink: var(--primitive-umber-900);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-obsidian-700);
+  --color-sheet-line: rgba(212, 168, 83, 0.24);
+  --color-pen: var(--primitive-amber-400);
+  --color-pen-pending: var(--primitive-amber-300);
+  --color-sheet-region-a: rgba(212, 168, 83, 0.1);
+  --color-sheet-region-b: rgba(76, 175, 130, 0.1);
+  --color-sheet-region-c: rgba(123, 140, 222, 0.12);
+  --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+
+  --color-card-border: rgba(212, 168, 83, 0.22);
+  --color-table: rgba(212, 168, 83, 0.05);
+  --color-shadow: rgba(0, 0, 0, 0.6);
 
   /* Noise overlay */
   --noise-opacity: 0.4;
@@ -181,6 +225,34 @@
   /* Focus ring */
   --color-focus-ring: rgba(123, 79, 46, 0.4);
 
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-parchment-25);
+  --color-card-face-edge: var(--primitive-parchment-100);
+  --color-card-back: var(--primitive-ink-700);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-ink-700);
+  --color-dice-body-shade: var(--primitive-ink-900);
+  --color-dice-ink: var(--primitive-parchment-25);
+  --color-dice-rim: var(--primitive-ink-500);
+  --color-dice-shadow: rgba(44, 24, 16, 0.35);
+  --color-coin-face: var(--primitive-bronze-600);
+  --color-coin-edge: var(--primitive-ink-800);
+  --color-coin-ink: var(--primitive-parchment-25);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-parchment-25);
+  --color-sheet-line: rgba(123, 79, 46, 0.3);
+  --color-pen: var(--primitive-ink-800);
+  --color-pen-pending: var(--primitive-ink-500);
+  --color-sheet-region-a: rgba(123, 79, 46, 0.08);
+  --color-sheet-region-b: rgba(30, 77, 53, 0.08);
+  --color-sheet-region-c: rgba(61, 74, 138, 0.08);
+  --color-sheet-region-d: rgba(155, 34, 21, 0.07);
+
+  --color-card-border: rgba(123, 79, 46, 0.28);
+  --color-table: rgba(123, 79, 46, 0.06);
+  --color-shadow: rgba(44, 24, 16, 0.24);
+
   /* Noise overlay — subtle on light */
   --noise-opacity: 0.15;
 
@@ -236,6 +308,34 @@
 
   /* Focus ring */
   --color-focus-ring: rgba(123, 140, 222, 0.35);
+
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-slate-700);
+  --color-card-face-edge: var(--primitive-slate-800);
+  --color-card-back: var(--primitive-indigo-900);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-steel-100);
+  --color-dice-body-shade: var(--primitive-steel-300);
+  --color-dice-ink: var(--primitive-indigo-900);
+  --color-dice-rim: var(--primitive-indigo-500);
+  --color-dice-shadow: rgba(0, 0, 0, 0.7);
+  --color-coin-face: var(--primitive-silver-300);
+  --color-coin-edge: var(--primitive-indigo-700);
+  --color-coin-ink: var(--primitive-indigo-900);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-slate-700);
+  --color-sheet-line: rgba(123, 140, 222, 0.26);
+  --color-pen: var(--primitive-indigo-400);
+  --color-pen-pending: var(--primitive-steel-300);
+  --color-sheet-region-a: rgba(123, 140, 222, 0.12);
+  --color-sheet-region-b: rgba(76, 175, 130, 0.1);
+  --color-sheet-region-c: rgba(212, 168, 83, 0.1);
+  --color-sheet-region-d: rgba(224, 85, 85, 0.1);
+
+  --color-card-border: rgba(123, 140, 222, 0.24);
+  --color-table: rgba(123, 140, 222, 0.05);
+  --color-shadow: rgba(0, 0, 0, 0.6);
 
   /* Noise overlay */
   --noise-opacity: 0.3;
@@ -293,6 +393,34 @@
   /* Focus ring */
   --color-focus-ring: rgba(74, 103, 65, 0.35);
 
+  /* Card surfaces (ui/cards kit) */
+  --color-card-face: var(--primitive-ivory-0);
+  --color-card-face-edge: var(--primitive-ivory-100);
+  --color-card-back: var(--primitive-moss-700);
+  /* Dice and coin (ui/dice kit) */
+  --color-dice-body: var(--primitive-moss-800);
+  --color-dice-body-shade: var(--primitive-moss-900);
+  --color-dice-ink: var(--primitive-ivory-50);
+  --color-dice-rim: var(--primitive-moss-500);
+  --color-dice-shadow: rgba(30, 30, 30, 0.3);
+  --color-coin-face: var(--primitive-brass-600);
+  --color-coin-edge: var(--primitive-moss-900);
+  --color-coin-ink: var(--primitive-ivory-50);
+
+  /* Roll & write sheets (ui/sheet kit) */
+  --color-sheet-paper: var(--primitive-ivory-0);
+  --color-sheet-line: rgba(74, 103, 65, 0.3);
+  --color-pen: var(--primitive-moss-800);
+  --color-pen-pending: var(--primitive-moss-500);
+  --color-sheet-region-a: rgba(74, 103, 65, 0.08);
+  --color-sheet-region-b: rgba(138, 106, 46, 0.08);
+  --color-sheet-region-c: rgba(61, 74, 138, 0.07);
+  --color-sheet-region-d: rgba(176, 48, 32, 0.07);
+
+  --color-card-border: rgba(74, 103, 65, 0.22);
+  --color-table: rgba(74, 103, 65, 0.05);
+  --color-shadow: rgba(30, 30, 30, 0.18);
+
   /* Noise overlay — barely visible on near-white */
   --noise-opacity: 0.08;
 
@@ -340,6 +468,9 @@
 
   --font-scale: 1;
 
+  /* Card faces and table captions: dense text on 60-132px cards */
+  --text-3xs: calc(0.5rem * var(--font-scale));
+  --text-2xs: calc(0.5625rem * var(--font-scale));
   --text-xs: calc(0.6875rem * var(--font-scale));
   --text-sm: calc(0.75rem * var(--font-scale));
   --text-base: calc(0.875rem * var(--font-scale));
@@ -369,8 +500,18 @@
   --shadow-sm: 0 1px 3px rgba(44, 24, 16, 0.08);
   --shadow-md: 0 4px 12px rgba(44, 24, 16, 0.12);
 
+  /* Card elevation (theme-aware through --color-shadow) */
+  --shadow-card:
+    0 1px 1px color-mix(in srgb, var(--color-shadow) 50%, transparent),
+    0 4px 10px -4px var(--color-shadow);
+  --shadow-card-raised:
+    0 2px 4px color-mix(in srgb, var(--color-shadow) 50%, transparent),
+    0 18px 32px -12px var(--color-shadow);
+
   /* Z-index scale */
   --z-base: 0;
+  /* Badges and captions above the cards of the same zone */
+  --z-raised: 50;
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 300;
@@ -473,31 +614,56 @@ input {
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   padding: 10px var(--space-5);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  border-radius: var(--radius);
-  transition: all var(--transition);
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition),
+    border-color var(--transition),
+    color var(--transition),
+    box-shadow var(--transition),
+    transform 80ms ease;
   cursor: pointer;
 }
 
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
 .btn-primary {
-  background: var(--color-interactive);
+  background: linear-gradient(
+    180deg,
+    var(--color-interactive-hover) 0%,
+    var(--color-interactive) 100%
+  );
   color: var(--color-bg-base);
   border: 1px solid var(--color-interactive);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-bg-base) 18%, transparent),
+    var(--shadow-card);
 }
 .btn-primary:hover {
   background: var(--color-interactive-hover);
-  box-shadow: 0 0 20px var(--color-interactive-glow);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-bg-base) 18%, transparent),
+    0 0 20px var(--color-interactive-glow);
 }
 
 .btn-secondary {
-  background: var(--color-bg-elevated);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-bright);
+  box-shadow: var(--shadow-card);
 }
 .btn-secondary:hover {
   background: var(--color-bg-hover);
@@ -518,10 +684,11 @@ input {
 .btn-danger {
   background: transparent;
   color: var(--color-danger);
-  border: 1px solid rgba(192, 57, 43, 0.3);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
 }
 .btn-danger:hover {
-  background: rgba(192, 57, 43, 0.1);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 60%, transparent);
 }
 
 .btn-sm {
@@ -538,13 +705,19 @@ input {
 .input {
   width: 100%;
   padding: 10px 14px;
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-bg-base) 55%, var(--color-bg-surface));
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: var(--text-sm);
-  transition: border-color var(--transition);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--color-shadow) 30%, transparent);
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition);
   outline: none;
+}
+.input:hover {
+  border-color: color-mix(in srgb, var(--color-interactive) 40%, transparent);
 }
 :focus-visible {
   outline: none;
@@ -574,9 +747,10 @@ input {
 
 /* Card */
 .card {
-  background: var(--color-bg-surface);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 70%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: var(--space-5);
 }
 
@@ -591,7 +765,7 @@ input {
 .badge {
   display: inline-block;
   padding: 2px var(--space-2);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   border-radius: var(--radius);
@@ -631,6 +805,12 @@ input {
 
 .page-enter {
   animation: fadeIn 300ms ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter {
+    animation: none;
+  }
 }
 
 .pulse {

@@ -1,15 +1,76 @@
-/* CardHand — fan layout */
+/* CardHand: fanned hand. Slots overlap through negative margins computed
+   from the available width, so reflow is a plain layout change that the
+   kit animates. */
 
 .hand {
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  position: relative;
-  min-height: 200px;
-  padding: var(--space-4);
+  width: 100%;
+  min-height: calc(var(--hand-card-h) + var(--space-6));
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  --hand-card-h: 156px;
 }
 
-.slot {
+.hand[data-size="sm"] {
+  --hand-card-h: 84px;
+}
+
+.hand[data-size="lg"] {
+  --hand-card-h: 184px;
+}
+
+/* Captions hang below their card, in space the hand reserves for them, so
+   they never cover a card face or whatever is docked under the hand. */
+.hand[data-captions] {
+  padding-bottom: calc(var(--space-2) + var(--space-5));
+}
+
+.caption {
   position: absolute;
-  transform-origin: bottom center;
+  top: calc(100% + var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(var(--hand-card-h) * 1.3);
+  text-align: center;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.empty {
+  align-self: center;
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .hand {
+    --hand-card-h: 123px;
+    padding: var(--space-6) var(--space-2) var(--space-2);
+  }
+
+  .hand[data-captions] {
+    padding-bottom: calc(var(--space-2) + var(--space-8));
+  }
+
+  .hand[data-size="sm"] {
+    --hand-card-h: 67px;
+  }
+
+  .hand[data-size="lg"] {
+    --hand-card-h: 146px;
+  }
 }

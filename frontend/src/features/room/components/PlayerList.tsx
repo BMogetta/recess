@@ -81,7 +81,8 @@ export function PlayerList({
       <p className='label' {...testId('player-count')}>
         {t('room.playersCount', { current: players.length, max: maxPlayers })}
       </p>
-      <div className={styles.playerList}>
+      {/* Players joining and leaving are announced. */}
+      <div className={styles.playerList} aria-live='polite'>
         {players.map(p => {
           const isSelf = p.id === currentPlayerId
           const isDropdownOpen = openDropdownId === p.id
@@ -96,6 +97,8 @@ export function PlayerList({
               <span
                 className={styles.presenceDot}
                 data-online={String(presenceMap[p.id] ?? false)}
+                role='img'
+                aria-label={presenceMap[p.id] ? t('friends.online') : t('friends.offline')}
                 {...testId(`presence-dot-${p.id}`)}
               />
               {p.avatar_url && <img src={p.avatar_url} alt='' className={styles.avatar} />}
@@ -107,10 +110,17 @@ export function PlayerList({
                     className={styles.playerNameBtn}
                     onClick={() => setOpenDropdownId(isDropdownOpen ? null : p.id)}
                     title={t('room.optionsFor', { name: p.username })}
+                    aria-haspopup='menu'
+                    aria-expanded={isDropdownOpen}
                   >
                     {p.username}
                     {isMuted && (
-                      <span className={styles.mutedIndicator} title={t('room.locallyMuted')}>
+                      <span
+                        className={styles.mutedIndicator}
+                        title={t('room.locallyMuted')}
+                        role='img'
+                        aria-label={t('room.locallyMuted')}
+                      >
                         🔇
                       </span>
                     )}
@@ -170,6 +180,7 @@ export function PlayerList({
                   disabled={removingBotId === p.id}
                   onClick={() => onRemoveBot(p.id)}
                   title='Remove bot'
+                  aria-label='Remove bot'
                 >
                   x
                 </button>
@@ -178,7 +189,11 @@ export function PlayerList({
           )
         })}
         {Array.from({ length: maxPlayers - players.length }).map((_, i) => (
-          <div key={i} className={`${styles.playerRow} ${styles.empty}`}>
+          <div
+            // biome-ignore lint/suspicious/noArrayIndexKey: empty seats are positional
+            key={i}
+            className={`${styles.playerRow} ${styles.empty}`}
+          >
             <div className={styles.emptySlot} />
             <span className={styles.waitingText}>{t('room.waitingForPlayer')}</span>
           </div>

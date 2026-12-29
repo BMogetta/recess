@@ -20,8 +20,8 @@
 .backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(2px);
+  background: var(--color-bg-overlay);
+  backdrop-filter: blur(3px);
   border: none;
   padding: 0;
   cursor: default;

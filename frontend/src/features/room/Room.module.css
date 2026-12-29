@@ -6,10 +6,16 @@
 
 .panel {
   width: 100%;
-  max-width: 440px;
-  margin: 0 auto;
-  padding: var(--space-10) var(--space-8);
-  flex: 1;
+  max-width: 480px;
+  margin: var(--space-8) auto;
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  align-self: flex-start;
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--color-table) 0%, transparent 70%),
+    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 50%);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: var(--shadow-card-raised);
 }
 
 /* ---------------------------------------------------------------------------
@@ -30,9 +36,10 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: var(--color-bg-elevated);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
   color: var(--color-text-muted);
   cursor: pointer;
   transition:
@@ -65,7 +72,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: var(--font-weight-bold);
   line-height: 16px;
   text-align: center;
@@ -75,7 +82,7 @@
 }
 
 .toolbarLabel {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -99,7 +106,7 @@
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-bright);
   border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-card-raised);
   padding: var(--space-4);
   animation: popoverIn 0.15s ease;
 }
@@ -119,6 +126,10 @@
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-dropdown) - 1);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
 }
 
 .header {
@@ -137,9 +148,10 @@
 
 .code {
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: var(--text-2xl);
   letter-spacing: 0.25em;
   color: var(--color-interactive);
+  text-shadow: 0 0 18px var(--color-interactive-glow);
 }
 
 .playersSection {
@@ -158,16 +170,35 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-bg-elevated);
-  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  animation: seatIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* Empty slot — dashed border, dimmed */
+@keyframes seatIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Empty seat: an inset well with a slow breathing dot. */
 .playerRow.empty {
+  background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
   border-style: dashed;
-  opacity: 0.5;
+  border-color: var(--color-border-bright);
+  box-shadow: inset 0 1px 4px color-mix(in srgb, var(--color-shadow) 30%, transparent);
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playerRow {
+    animation: none;
+  }
 }
 
 .avatar {
@@ -180,8 +211,21 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--color-bg-hover);
   border: 1px dashed var(--color-border-bright);
+  background: radial-gradient(circle, var(--color-interactive-dim) 0 2px, transparent 3px);
+  animation: seatBreathe 2.4s ease-in-out infinite;
+}
+
+@keyframes seatBreathe {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emptySlot {
+    animation: none;
+  }
 }
 
 .playerName {
@@ -222,14 +266,15 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-2) var(--space-4);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-bg-base) 50%, var(--color-bg-surface));
+  border: 1px dashed var(--color-border-bright);
+  border-radius: var(--radius-md);
   margin-top: var(--space-2);
 }
 
 .codeDisplay {
-  font-size: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
   letter-spacing: 0.25em;
   color: var(--color-interactive);
 }
@@ -494,29 +539,32 @@
   }
 
   .code {
-    font-size: 26px;
+    font-size: var(--text-xl);
     letter-spacing: 0.2em;
   }
 
   .codeDisplay {
-    font-size: 18px;
+    font-size: var(--text-lg);
     letter-spacing: 0.2em;
   }
 }
 
 @media (max-width: 640px) {
   .panel {
+    margin: var(--space-3);
     padding: var(--space-4) var(--space-3);
-    max-width: 100%;
+    max-width: none;
+    width: auto;
+    align-self: stretch;
   }
 
   .code {
-    font-size: 22px;
+    font-size: var(--text-xl);
     letter-spacing: 0.15em;
   }
 
   .codeDisplay {
-    font-size: 16px;
+    font-size: var(--text-base);
   }
 
   .toolbar {

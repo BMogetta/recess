@@ -1,0 +1,24 @@
+/* TableCard: slot (layout + exit) > flight (travel + drag) > pose (fan, lift) */
+
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.flight {
+  position: relative;
+  transform-origin: 50% 50%;
+}
+
+.slot[data-flying] .flight {
+  cursor: grabbing;
+}
+
+.pose {
+  /* Rotate around a point below the card so a fan reads as held in a hand. */
+  transform-origin: 50% 120%;
+  will-change: transform;
+}

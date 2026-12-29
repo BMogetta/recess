@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
-import { CardPile } from '@/ui/cards'
+import { OpponentHand } from '@/ui/cards'
 import { DimOverlay, useHintsEnabled } from '@/ui/hints'
 import { testId } from '@/utils/testId'
 import styles from './PlayerBoard.module.css'
+import { DECK_ANCHOR, handAnchor } from './useCardIds'
 
 interface Props {
   playerId: string
@@ -33,6 +34,7 @@ interface Props {
 
 /** @package */
 export function PlayerBoard({
+  playerId,
   username,
   tokens,
   tokensToWin,
@@ -140,7 +142,11 @@ export function PlayerBoard({
             role='group'
             aria-label={t('rootaccess.opponentHand', { name: username })}
           >
-            <CardPile count={handSize} faceDown={true} />
+            <OpponentHand
+              count={handSize}
+              anchorName={handAnchor(playerId)}
+              enterFrom={DECK_ANCHOR}
+            />
           </div>
         )}
       </div>

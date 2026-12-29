@@ -71,12 +71,16 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
   cursor: pointer;
-  transition: all var(--transition);
+  transition:
+    border-color var(--transition),
+    box-shadow var(--transition),
+    background var(--transition);
 }
 
 .skinOption:hover {
@@ -86,19 +90,27 @@
 
 .skinOptionActive {
   border-color: var(--color-interactive);
-  background: var(--color-interactive-glow);
+  background: linear-gradient(
+    180deg,
+    var(--color-interactive-glow) 0%,
+    var(--color-bg-surface) 100%
+  );
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-interactive) 30%, transparent),
+    0 0 14px var(--color-interactive-glow);
 }
 
 .skinSwatch {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: 2px solid;
   display: block;
+  box-shadow: var(--shadow-card);
 }
 
 .skinName {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -166,8 +178,13 @@
   cursor: not-allowed;
 }
 
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
 .toggleOn {
-  background: var(--color-interactive-dim);
+  background: color-mix(in srgb, var(--color-interactive) 35%, var(--color-bg-hover));
   border-color: var(--color-interactive-dim);
 }
 
@@ -179,9 +196,16 @@
   height: 14px;
   background: var(--color-text-muted);
   border-radius: 50%;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-shadow) 60%, transparent);
   transition:
-    transform var(--transition),
+    transform 180ms cubic-bezier(0.3, 1.4, 0.5, 1),
     background var(--transition);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleThumb {
+    transition: none;
+  }
 }
 
 .toggleOn .toggleThumb {
@@ -192,9 +216,9 @@
 /* Select dropdown */
 .select {
   padding: var(--space-2) var(--space-2);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-bg-base) 55%, var(--color-bg-surface));
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: var(--text-sm);
   font-family: var(--font-mono);
@@ -318,5 +342,59 @@
 
   .skinOption {
     padding: var(--space-1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Dialog: slides down from the top-right, under the header's gear button
+   --------------------------------------------------------------------------- */
+
+.dialogOverlay {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 60px var(--space-4) var(--space-4);
+}
+
+.dialog {
+  position: relative;
+  z-index: calc(var(--z-modal) + 1);
+  width: 100%;
+  max-width: 480px;
+  height: calc(100vh - 80px);
+  max-height: calc(100vh - 80px);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: dialogIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .dialogOverlay {
+    padding: 52px var(--space-3) var(--space-3);
+  }
+
+  .dialog {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
   }
 }
