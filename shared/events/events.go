@@ -54,6 +54,15 @@ type GameSessionFinished struct {
 	Players      []SessionPlayer `json:"players"`
 }
 
+// EndedByReadyTimeout marks a session that never started because not every
+// player readied up in time. Like an aborted game on chess sites or a match
+// nobody accepted in queue-based games, it is not rated and earns nothing,
+// whoever failed to show. Punishing no-shows belongs to matchmaking, not MMR.
+const EndedByReadyTimeout = "ready_timeout"
+
+// Aborted reports whether the session ended before play started.
+func (e GameSessionFinished) Aborted() bool { return e.EndedBy == EndedByReadyTimeout }
+
 type SessionPlayer struct {
 	PlayerID string `json:"player_id"`
 	Seat     int    `json:"seat"`

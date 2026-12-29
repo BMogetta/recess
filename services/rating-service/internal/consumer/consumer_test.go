@@ -183,3 +183,18 @@ func TestConsumer_GroupDistributesAcrossReplicas(t *testing.T) {
 		t.Fatalf("expected both replicas to receive messages, got c1=%d c2=%d", got1, got2)
 	}
 }
+
+// Aborted sessions (nobody, or not everybody, readied up) must never reach
+// the rating engine, so a no-show cannot move anyone's MMR.
+func TestHandle_ReadyTimeoutIsNotRated(t *testing.T) {
+	mock := &mockProcessor{}
+	c := newHandlerOnly(mock)
+	payload := []byte(`{"session_id":"s1","mode":"ranked","ended_by":"ready_timeout","players":[{"player_id":"p1","outcome":"win"},{"player_id":"p2","outcome":"loss"}]}`)
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if n := mock.calls.Load(); n != 0 {
+		t.Fatalf("ready_timeout session reached the rating processor %d time(s)", n)
+	}
+}
