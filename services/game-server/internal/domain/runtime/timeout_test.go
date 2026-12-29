@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
@@ -66,8 +67,8 @@ func TestParseRedisOpt_WithPassword(t *testing.T) {
 
 func TestTurnTaskID(t *testing.T) {
 	id := uuid.MustParse("11111111-1111-1111-1111-111111111111")
-	got := turnTaskID(id)
-	want := "timer:session:11111111-1111-1111-1111-111111111111"
+	got := turnTaskID(id, 7)
+	want := "timer:session:11111111-1111-1111-1111-111111111111:7"
 	if got != want {
 		t.Errorf("expected %s, got %s", want, got)
 	}
@@ -132,7 +133,7 @@ func TestOnTimeout_SkipsFinishedSession(t *testing.T) {
 	_ = fs.FinishSession(ctx, session.ID)
 
 	// Should be a no-op — session is already finished.
-	h.onTimeout(session.ID)
+	h.onTimeout(session.ID, &session.MoveCount)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.FinishedAt == nil {
@@ -147,7 +148,7 @@ func TestOnTimeout_SkipsSuspendedSession(t *testing.T) {
 	_ = fs.SuspendSession(ctx, session.ID, "pause_vote")
 
 	// Should be a no-op — session is suspended.
-	h.onTimeout(session.ID)
+	h.onTimeout(session.ID, &session.MoveCount)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.SuspendedAt == nil {
@@ -161,7 +162,7 @@ func TestOnTimeout_SkipsSuspendedSession(t *testing.T) {
 func TestOnTimeout_SkipsNonExistentSession(t *testing.T) {
 	h, _ := newTimerHandlersForTest(t)
 	// Should not panic on unknown session.
-	h.onTimeout(uuid.New())
+	h.onTimeout(uuid.New(), nil)
 }
 
 func TestOnReadyTimeout_SkipsSuspendedSession(t *testing.T) {
@@ -202,5 +203,29 @@ func TestIsDeleteFailure(t *testing.T) {
 				t.Errorf("isDeleteFailure(%v) = %v, want %v", tc.err, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestIsStaleTurnTimeout(t *testing.T) {
+	now := time.Now()
+	secs := 30
+	session := store.GameSession{MoveCount: 4, TurnTimeoutSecs: &secs}
+	four, three := 4, 3
+
+	if isStaleTurnTimeout(session, &four, now) {
+		t.Error("timer for the current turn must not be stale")
+	}
+	if !isStaleTurnTimeout(session, &three, now) {
+		t.Error("timer for a previous turn must be stale")
+	}
+
+	// Tasks without a move count fall back to the turn deadline.
+	session.LastMoveAt = now.Add(-10 * time.Second)
+	if !isStaleTurnTimeout(session, nil, now) {
+		t.Error("legacy timer before the deadline must be stale")
+	}
+	session.LastMoveAt = now.Add(-31 * time.Second)
+	if isStaleTurnTimeout(session, nil, now) {
+		t.Error("legacy timer past the deadline must apply")
 	}
 }

@@ -71,7 +71,7 @@ func (svc *Service) VotePause(ctx context.Context, sessionID, playerID uuid.UUID
 
 	if allVoted {
 		if svc.timer != nil {
-			svc.timer.Cancel(sessionID)
+			svc.timer.Cancel(session)
 		}
 		if err := svc.store.SuspendSession(ctx, sessionID, "pause_vote"); err != nil {
 			return PauseVoteResult{}, fmt.Errorf("VotePause: suspend session: %w", err)
@@ -146,7 +146,7 @@ func (svc *Service) VoteResume(ctx context.Context, sessionID, playerID uuid.UUI
 			resumed, err := svc.store.GetGameSession(ctx, sessionID)
 			if err == nil && resumed.TurnTimeoutSecs != nil && *resumed.TurnTimeoutSecs > 0 {
 				penalty := time.Duration(float64(*resumed.TurnTimeoutSecs)*ResumePenalty) * time.Second
-				svc.timer.ScheduleIn(resumed.ID, penalty)
+				svc.timer.ScheduleIn(resumed, penalty)
 			}
 		}
 	}

@@ -26,7 +26,21 @@ var (
 	ErrGameOver        = errors.New("game is already over")
 	ErrInvalidMove     = errors.New("invalid move")
 	ErrSuspended       = errors.New("game is suspended")
+
+	// errStaleTurn is returned when a turn-timer move targets a turn that
+	// already ended.
+	errStaleTurn = errors.New("turn already ended")
 )
+
+// applyOpts carries internal-only knobs for applyMove.
+type applyOpts struct {
+	// expectedMoveCount, when set, rejects the move with errStaleTurn unless
+	// the session is still on that turn.
+	expectedMoveCount *int
+	// fromTurnTimer marks a move applied by the turn timer's own handler. The
+	// expiring timer task is still active in asynq and cannot be cancelled.
+	fromTurnTimer bool
+}
 
 // MoveResult is returned after a move is successfully applied.
 type MoveResult struct {
@@ -223,6 +237,10 @@ func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, se
 
 // ApplyMove validates and applies a player move to the given session.
 func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any) (MoveResult, error) {
+	return svc.applyMove(ctx, sessionID, playerID, payload, applyOpts{})
+}
+
+func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any, opts applyOpts) (MoveResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
 		return MoveResult{}, ErrSessionNotFound
@@ -233,6 +251,11 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	if session.SuspendedAt != nil {
 		return MoveResult{}, ErrSuspended
 	}
+	if opts.expectedMoveCount != nil && session.MoveCount != *opts.expectedMoveCount {
+		return MoveResult{}, errStaleTurn
+	}
+	// The turn that this move ends; its timer is disarmed after commit.
+	endedTurn := session
 
 	game, err := svc.registry.Get(session.GameID)
 	if err != nil {
@@ -332,10 +355,11 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, fmt.Errorf("ApplyMove: reload session: %w", err)
 	}
 
+	if svc.timer != nil && !opts.fromTurnTimer {
+		svc.timer.Cancel(endedTurn)
+	}
+
 	if over {
-		if svc.timer != nil {
-			svc.timer.Cancel(sessionID)
-		}
 
 		players, _ := svc.store.ListRoomPlayers(ctx, session.RoomID)
 		// Publish for every mode. Subscribers filter on their own concerns:
@@ -521,7 +545,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
+		svc.timer.Cancel(session)
 	}
 
 	if err := svc.store.FinishSession(ctx, sessionID); err != nil {
@@ -618,13 +642,18 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 	}
 
 	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
+		svc.timer.Cancel(session)
 	}
 
 	if err := svc.store.UpdateSessionState(ctx, sessionID, rawState); err != nil {
 		return MoveResult{}, fmt.Errorf("LoadState: persist state: %w", err)
 	}
-	session.State = rawState
+	// UpdateSessionState bumps move_count; reload so the new timer is armed
+	// for the turn the session is actually on.
+	session, err = svc.store.GetGameSession(ctx, sessionID)
+	if err != nil {
+		return MoveResult{}, fmt.Errorf("LoadState: reload session: %w", err)
+	}
 
 	if svc.timer != nil {
 		svc.timer.Schedule(session)
@@ -739,7 +768,7 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	}
 
 	if svc.timer != nil {
-		svc.timer.Cancel(sessionID)
+		svc.timer.Cancel(session)
 	}
 
 	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusWaiting); err != nil {

@@ -55,11 +55,11 @@ type noopTimer struct {
 func (t *noopTimer) Schedule(session store.GameSession) {
 	t.scheduled = append(t.scheduled, session.ID)
 }
-func (t *noopTimer) ScheduleIn(sessionID uuid.UUID, _ time.Duration) {
-	t.scheduled = append(t.scheduled, sessionID)
+func (t *noopTimer) ScheduleIn(session store.GameSession, _ time.Duration) {
+	t.scheduled = append(t.scheduled, session.ID)
 }
-func (t *noopTimer) Cancel(sessionID uuid.UUID) {
-	t.cancelled = append(t.cancelled, sessionID)
+func (t *noopTimer) Cancel(session store.GameSession) {
+	t.cancelled = append(t.cancelled, session.ID)
 }
 func (t *noopTimer) ScheduleReady(sessionID uuid.UUID, _ time.Duration) {
 	t.scheduled = append(t.scheduled, sessionID)
@@ -102,6 +102,7 @@ func newTimerHandlers(st store.Store, _ store.TimeoutPenalty) (*runtime.TimerHan
 	reg := &fakeRegistry{&stubGame{}}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	svc := runtime.New(st, reg, nil, nil, log)
+	svc.SetTimer(timer)
 	h := runtime.NewTimerHandlers(svc, hub, st, nil, timer, reg)
 	return h, timer
 }
@@ -282,5 +283,41 @@ func TestHandleReadyTimeout_NoneReady_Draw(t *testing.T) {
 	result := fs.GameResults[gs.ID]
 	if !result.IsDraw {
 		t.Error("expected draw when no players were ready")
+	}
+}
+
+func makeTurnTask(sessionID uuid.UUID, moveCount int) *asynq.Task {
+	payload, _ := json.Marshal(map[string]any{"session_id": sessionID.String(), "move_count": moveCount})
+	return asynq.NewTask(runtime.TypeTurnTimeout, payload)
+}
+
+// A turn timer that fires after its turn already ended (the player moved,
+// but the old task could not be removed in time) must not penalise the
+// player who is now on the clock.
+func TestHandleTurnTimeout_IgnoresStaleTurn(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	st := &timerFakeStore{FakeStore: fs, penalty: store.PenaltyLoseGame}
+	h, _ := newTimerHandlers(st, store.PenaltyLoseGame)
+
+	gs, _ := seedTimerSession(t, fs, "stub", 2)
+	s := fs.Sessions[gs.ID]
+	s.MoveCount = 3
+	fs.Sessions[gs.ID] = s
+
+	if err := h.HandleTurnTimeout(context.Background(), makeTurnTask(gs.ID, 2)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := fs.Sessions[gs.ID]
+	if got.FinishedAt != nil || got.MoveCount != 3 {
+		t.Fatalf("stale timeout was applied: finished=%v move_count=%d", got.FinishedAt != nil, got.MoveCount)
+	}
+
+	// The timer for the current turn still applies.
+	if err := h.HandleTurnTimeout(context.Background(), makeTurnTask(gs.ID, 3)); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if fs.Sessions[gs.ID].FinishedAt == nil {
+		t.Fatal("expected the current-turn timeout to finish the session")
 	}
 }

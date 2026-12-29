@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,8 +22,11 @@ const (
 	defaultQueue = "game"
 )
 
-func turnTaskID(sessionID uuid.UUID) string {
-	return "timer:session:" + sessionID.String()
+// turnTaskID is unique per turn so the timer for the next turn can be
+// enqueued from inside the handler of the expiring one: asynq refuses to
+// delete or reuse the ID of a task that is still active.
+func turnTaskID(sessionID uuid.UUID, moveCount int) string {
+	return "timer:session:" + sessionID.String() + ":" + strconv.Itoa(moveCount)
 }
 
 func readyTaskID(sessionID uuid.UUID) string {
@@ -31,6 +35,9 @@ func readyTaskID(sessionID uuid.UUID) string {
 
 type timerPayload struct {
 	SessionID string `json:"session_id"`
+	// MoveCount identifies the turn a turn timer was armed for. Nil for ready
+	// timers and for turn timers enqueued before per-turn IDs existed.
+	MoveCount *int `json:"move_count,omitempty"`
 }
 
 // AsynqTimer implements Timer using Asynq delayed tasks.
@@ -48,27 +55,29 @@ func (t *AsynqTimer) Schedule(session store.GameSession) {
 		return
 	}
 	dur := time.Duration(*session.TurnTimeoutSecs) * time.Second
-	t.enqueue(TypeTurnTimeout, turnTaskID(session.ID), session.ID, dur)
+	t.ScheduleIn(session, dur)
 }
 
-func (t *AsynqTimer) ScheduleIn(sessionID uuid.UUID, delay time.Duration) {
-	t.enqueue(TypeTurnTimeout, turnTaskID(sessionID), sessionID, delay)
+func (t *AsynqTimer) ScheduleIn(session store.GameSession, delay time.Duration) {
+	moveCount := session.MoveCount
+	t.enqueue(TypeTurnTimeout, turnTaskID(session.ID, moveCount),
+		timerPayload{SessionID: session.ID.String(), MoveCount: &moveCount}, delay)
 }
 
-func (t *AsynqTimer) Cancel(sessionID uuid.UUID) {
-	t.deleteTask(turnTaskID(sessionID))
+func (t *AsynqTimer) Cancel(session store.GameSession) {
+	t.deleteTask(turnTaskID(session.ID, session.MoveCount))
 }
 
 func (t *AsynqTimer) ScheduleReady(sessionID uuid.UUID, timeout time.Duration) {
-	t.enqueue(TypeReadyTimeout, readyTaskID(sessionID), sessionID, timeout)
+	t.enqueue(TypeReadyTimeout, readyTaskID(sessionID), timerPayload{SessionID: sessionID.String()}, timeout)
 }
 
 func (t *AsynqTimer) CancelReady(sessionID uuid.UUID) {
 	t.deleteTask(readyTaskID(sessionID))
 }
 
-func (t *AsynqTimer) enqueue(taskType, taskID string, sessionID uuid.UUID, delay time.Duration) {
-	payload, err := json.Marshal(timerPayload{SessionID: sessionID.String()})
+func (t *AsynqTimer) enqueue(taskType, taskID string, p timerPayload, delay time.Duration) {
+	payload, err := json.Marshal(p)
 	if err != nil {
 		slog.Error("asynq timer: marshal payload failed", "task_type", taskType, "error", err)
 		return
