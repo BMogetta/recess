@@ -6,6 +6,7 @@ import { sfx } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { Card, CardPile, CardTable } from '@/ui/cards'
 import { ModalOverlay } from '@/ui/ModalOverlay'
+import { testId } from '@/utils/testId'
 import type { CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import { CentralDiscard } from './CentralDiscard'
@@ -174,6 +175,8 @@ export function RootAccess({
   }, [currentPlayerId])
 
   const localHand = (state.hands[localPlayerId] ?? []) as CardName[]
+  // Spectators are not seated: no hand and no local player strip.
+  const isSpectator = !state.players.includes(localPlayerId)
   const discardItems: DiscardItem[] = (state.discard_order ??
     Object.entries(state.discard_piles).flatMap(([player_id, cards]) =>
       cards.map(card => ({ player_id, card })),
@@ -510,17 +513,24 @@ export function RootAccess({
           )}
 
           <div className={isOver ? styles.localStripInFlow : styles.localStripFixed}>
-            <PlayerBoard
-              playerId={localPlayerId}
-              username={getUsername(localPlayerId)}
-              tokens={localTokens}
-              tokensToWin={target}
-              isEliminated={state.eliminated.includes(localPlayerId)}
-              isProtected={state.protected.includes(localPlayerId)}
-              hasPlayedBackdoor={state.backdoor_played_by.includes(localPlayerId)}
-              isLocal={true}
-              isCurrentTurn={currentPlayerId === localPlayerId}
-            />
+            {isSpectator ? (
+              <div className={styles.spectatorStrip} {...testId('spectator-strip')}>
+                <span className={styles.spectatorDot} aria-hidden='true' />
+                {t('game.spectating')}
+              </div>
+            ) : (
+              <PlayerBoard
+                playerId={localPlayerId}
+                username={getUsername(localPlayerId)}
+                tokens={localTokens}
+                tokensToWin={target}
+                isEliminated={state.eliminated.includes(localPlayerId)}
+                isProtected={state.protected.includes(localPlayerId)}
+                hasPlayedBackdoor={state.backdoor_played_by.includes(localPlayerId)}
+                isLocal={true}
+                isCurrentTurn={currentPlayerId === localPlayerId}
+              />
+            )}
           </div>
 
           {/* Floating action overlay — picker + play button, anchored above the hand

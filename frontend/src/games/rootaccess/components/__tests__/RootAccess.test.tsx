@@ -170,3 +170,22 @@ describe('RootAccess optimistic play', () => {
     expect(screen.getByTestId('card-pile')).toHaveAttribute('title', 'Deck, 3 cards left')
   })
 })
+
+describe('RootAccess spectator view', () => {
+  it('shows a spectator label instead of a player strip for the viewer id', () => {
+    render(
+      <RootAccess
+        state={baseState(LOCAL, OPP)}
+        currentPlayerId={LOCAL}
+        localPlayerId='watcher-9'
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={false}
+        players={PLAYERS}
+      />,
+    )
+    expect(screen.getByTestId('spectator-strip')).toHaveTextContent('Spectating')
+    expect(screen.queryByText('watcher-9'.slice(0, 8))).not.toBeInTheDocument()
+    expect(screen.queryByText('you')).not.toBeInTheDocument()
+  })
+})

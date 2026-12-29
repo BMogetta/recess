@@ -233,6 +233,30 @@
   z-index: var(--z-dropdown, 30);
 }
 
+.spectatorStrip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px dashed var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.spectatorDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-interactive);
+  box-shadow: 0 0 6px var(--color-interactive);
+}
+
 /* Once the game is over the strip joins the flow, so the game-over actions
    rendered below the board are never covered by it. */
 .localStripInFlow {
