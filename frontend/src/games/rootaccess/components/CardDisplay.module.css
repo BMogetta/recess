@@ -79,7 +79,7 @@
   line-height: 1.25;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .rule {

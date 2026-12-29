@@ -497,7 +497,7 @@ export function RootAccess({
             />
           )}
 
-          <div className={styles.localStripFixed}>
+          <div className={isOver ? styles.localStripInFlow : styles.localStripFixed}>
             <PlayerBoard
               playerId={localPlayerId}
               username={getUsername(localPlayerId)}

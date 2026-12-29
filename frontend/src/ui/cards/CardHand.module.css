@@ -21,9 +21,12 @@
   --hand-card-h: 184px;
 }
 
+/* Caption sits on the lower edge of the card, so it never falls under
+   whatever is docked below the hand. */
 .caption {
   position: absolute;
-  top: calc(100% + var(--space-1));
+  bottom: var(--space-6);
+  z-index: 2;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;

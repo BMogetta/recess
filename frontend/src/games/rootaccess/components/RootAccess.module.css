@@ -233,6 +233,14 @@
   z-index: var(--z-dropdown, 30);
 }
 
+/* Once the game is over the strip joins the flow, so the game-over actions
+   rendered below the board are never covered by it. */
+.localStripInFlow {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
 /* Floating action overlay — anchored above the hand area, lifted out of flow
    so toggling a card selection never re-flows the page (no scroll, no shift). */
 .actionOverlay {
