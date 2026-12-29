@@ -24,6 +24,7 @@ import {
 import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
+import { SheetPreview } from './SheetPreview'
 
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
@@ -35,12 +36,20 @@ export const THEME_LABELS: Record<PreviewTheme, string> = {
   ivory: 'Ivory',
 }
 
-export const PREVIEW_VIEWS = ['kit', 'dice', 'gallery', 'replay', ...PREVIEW_GAMES] as const
+export const PREVIEW_VIEWS = [
+  'kit',
+  'dice',
+  'sheet',
+  'gallery',
+  'replay',
+  ...PREVIEW_GAMES,
+] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
 
 const VIEW_LABELS: Record<PreviewView, string> = {
   kit: 'Card kit',
   dice: 'Dice',
+  sheet: 'Sheet kit',
   gallery: 'Card gallery',
   replay: 'Replay',
   rootaccess: 'Root Access',
@@ -128,6 +137,7 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
 
       {game === 'kit' && <KitPlayground key={resetKey} />}
       {game === 'dice' && <DicePreview key={resetKey} />}
+      {game === 'sheet' && <SheetPreview key={resetKey} />}
       {game === 'gallery' && <CardGalleries />}
       {game === 'replay' && <ReplayPreview key={resetKey} />}
       {isGameView(game) && (

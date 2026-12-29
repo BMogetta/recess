@@ -65,3 +65,18 @@ describe('GamesPreview card gallery', () => {
     expect(gallery.querySelectorAll('figure')).toHaveLength(30)
   })
 })
+
+describe('GamesPreview sheet kit', () => {
+  it('marks an available cell, confirms it and reaches the score table', () => {
+    render(<GamesPreview game='sheet' scenario='start' theme='dark' onChange={vi.fn()} />)
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    expect(confirm).toBeDisabled()
+    const available = screen.getAllByRole('button', { name: /, available$/ })[0]
+    fireEvent.click(available)
+    expect(confirm).toBeEnabled()
+    fireEvent.click(confirm)
+    expect(screen.getByRole('button', { name: 'Confirmed' })).toBeDisabled()
+    fireEvent.click(screen.getByTestId('sheet-end-game'))
+    expect(screen.getByRole('table', { name: /Final scores/ })).toBeInTheDocument()
+  })
+})
