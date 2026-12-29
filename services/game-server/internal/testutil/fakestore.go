@@ -341,6 +341,9 @@ func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []
 	if !ok {
 		return ErrNotFound
 	}
+	if gs.FinishedAt != nil {
+		return store.ErrSessionFinished
+	}
 	gs.State = state
 	gs.MoveCount++
 	f.Sessions[id] = gs
@@ -353,6 +356,9 @@ func (f *FakeStore) FinishSession(_ context.Context, id uuid.UUID) error {
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
+	}
+	if gs.FinishedAt != nil {
+		return store.ErrSessionFinished
 	}
 	now := time.Now()
 	gs.FinishedAt = &now

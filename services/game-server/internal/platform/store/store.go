@@ -2,10 +2,17 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// ErrSessionFinished is returned by session writes that require an active
+// session when the session is already finished (or does not exist). It is
+// the finish-once guard: of several concurrent finish paths, exactly one
+// FinishSession call succeeds.
+var ErrSessionFinished = errors.New("session already finished")
 
 // --- Models ------------------------------------------------------------------
 
@@ -228,7 +235,11 @@ type Store interface {
 	CountPauseVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	CountResumeVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) (GameSession, error)
+	// UpdateSessionState writes state and bumps move_count. Returns
+	// ErrSessionFinished if the session is no longer active.
 	UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte) error
+	// FinishSession marks the session finished. Returns ErrSessionFinished if
+	// it was already finished, so only one finish path can win.
 	FinishSession(ctx context.Context, id uuid.UUID) error
 	SuspendSession(ctx context.Context, id uuid.UUID, reason string) error
 	ResumeSession(ctx context.Context, id uuid.UUID) error

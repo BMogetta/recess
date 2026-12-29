@@ -10,6 +10,8 @@ import (
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/game-server/internal/testutil"
+	sharedtestutil "github.com/recess/shared/testutil"
 )
 
 func TestSurrender_Success(t *testing.T) {
@@ -276,5 +278,46 @@ func TestVoteRematch_TwoPlayers_PartialThenConsensus(t *testing.T) {
 	}
 	if !unanimous {
 		t.Error("expected unanimous true after both votes")
+	}
+}
+
+// failingResultStore refuses to record game results.
+type failingResultStore struct {
+	*testutil.FakeStore
+}
+
+func (failingResultStore) CreateGameResult(context.Context, store.CreateGameResultParams) (store.GameResult, error) {
+	return store.GameResult{}, errors.New("insert failed")
+}
+
+// WithTx must hand the wrapper, not the embedded FakeStore, to fn.
+func (s failingResultStore) WithTx(_ context.Context, fn func(store.Store) error) error {
+	return fn(s)
+}
+
+// A surrender whose result cannot be recorded must fail instead of
+// publishing game.session.finished with a zero result_id.
+func TestSurrender_ResultInsertFailureDoesNotPublish(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	st := failingResultStore{fs}
+	rdb, _ := sharedtestutil.NewTestRedis(t)
+	svc := runtime.New(st, &fakeRegistry{game: &stubTicTacToe{}}, nil, rdb, nil)
+	ctx := context.Background()
+
+	p1, _ := fs.CreatePlayer(ctx, "fail1")
+	p2, _ := fs.CreatePlayer(ctx, "fail2")
+	room, _ := fs.CreateRoom(ctx, store.CreateRoomParams{
+		Code: "FAIL0001", GameID: "tictactoe", OwnerID: p1.ID, MaxPlayers: 2,
+	})
+	_ = fs.AddPlayerToRoom(ctx, room.ID, p1.ID, 0)
+	_ = fs.AddPlayerToRoom(ctx, room.ID, p2.ID, 1)
+	stateBytes, _ := json.Marshal(engine.GameState{CurrentPlayerID: engine.PlayerID(p1.ID.String()), Data: map[string]any{}})
+	session, _ := fs.CreateGameSession(ctx, room.ID, "tictactoe", stateBytes, nil, store.SessionModeRanked)
+
+	if _, err := svc.Surrender(ctx, session.ID, p1.ID); err == nil {
+		t.Fatal("expected Surrender to fail when the result cannot be recorded")
+	}
+	if n, _ := rdb.XLen(ctx, "game.session.finished").Result(); n != 0 {
+		t.Fatalf("expected no game.session.finished event, got %d", n)
 	}
 }

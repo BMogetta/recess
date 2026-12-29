@@ -212,14 +212,6 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 
 	isDraw := len(notReady) == len(players)
 
-	if err := h.st.FinishSession(ctx, sessionID); err != nil {
-		slog.Error("turn timer: ready timeout finish session failed", "session_id", sessionID, "error", err)
-		return
-	}
-	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-		slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
-	}
-
 	var winnerID *uuid.UUID
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
@@ -248,15 +240,31 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 	}
 
-	if _, err := h.st.CreateGameResult(ctx, store.CreateGameResultParams{
-		SessionID: sessionID,
-		GameID:    session.GameID,
-		WinnerID:  winnerID,
-		IsDraw:    isDraw,
-		EndedBy:   store.EndedByReadyTimeout,
-		Players:   resultPlayers,
+	if err := h.st.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.FinishSession(ctx, sessionID); err != nil {
+			return fmt.Errorf("finish session: %w", err)
+		}
+		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+			slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
+		}
+		if _, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: sessionID,
+			GameID:    session.GameID,
+			WinnerID:  winnerID,
+			IsDraw:    isDraw,
+			EndedBy:   store.EndedByReadyTimeout,
+			Players:   resultPlayers,
+		}); err != nil {
+			return fmt.Errorf("create game result: %w", err)
+		}
+		return nil
 	}); err != nil {
-		slog.Error("turn timer: ready timeout create result failed", "session_id", sessionID, "error", err)
+		if errors.Is(err, store.ErrSessionFinished) {
+			// Another finish path (surrender, admin close) won the race.
+			return
+		}
+		slog.Error("turn timer: ready timeout end session failed", "session_id", sessionID, "error", err)
+		return
 	}
 
 	h.hub.Broadcast(session.RoomID, ws.Event{

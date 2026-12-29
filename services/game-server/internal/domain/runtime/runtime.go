@@ -319,6 +319,8 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}); err != nil {
 			return fmt.Errorf("record move: %w", err)
 		}
+		// Conditional on finished_at IS NULL: a move racing a surrender or
+		// timeout that already finished the session rolls back here.
 		if err := tx.UpdateSessionState(ctx, sessionID, stateJSON); err != nil {
 			return fmt.Errorf("update state: %w", err)
 		}
@@ -346,6 +348,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}
 		return nil
 	}); err != nil {
+		if errors.Is(err, store.ErrSessionFinished) {
+			return MoveResult{}, ErrGameOver
+		}
 		return MoveResult{}, fmt.Errorf("ApplyMove: %w", err)
 	}
 
@@ -544,19 +549,6 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, ErrNotParticipant
 	}
 
-	if svc.timer != nil {
-		svc.timer.Cancel(session)
-	}
-
-	if err := svc.store.FinishSession(ctx, sessionID); err != nil {
-		return MoveResult{}, fmt.Errorf("Surrender: finish session: %w", err)
-	}
-	session.FinishedAt = timePtr(time.Now())
-
-	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
-	}
-
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
 		outcome := store.OutcomeLoss
@@ -570,16 +562,39 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		}
 	}
 
-	gameResult, err := svc.store.CreateGameResult(ctx, store.CreateGameResultParams{
-		SessionID: session.ID,
-		GameID:    session.GameID,
-		WinnerID:  opponentID,
-		IsDraw:    false,
-		EndedBy:   store.EndedByForfeit,
-		Players:   resultPlayers,
-	})
-	if err != nil {
-		svc.log.Error("Surrender: record game result", "session_id", sessionID, "error", err)
+	// Finish and result commit together, so the session is never finished
+	// without a result and a concurrent finish path cannot add a second one.
+	var gameResult store.GameResult
+	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.FinishSession(ctx, sessionID); err != nil {
+			return fmt.Errorf("finish session: %w", err)
+		}
+		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+			svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
+		}
+		var err error
+		gameResult, err = tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: session.ID,
+			GameID:    session.GameID,
+			WinnerID:  opponentID,
+			IsDraw:    false,
+			EndedBy:   store.EndedByForfeit,
+			Players:   resultPlayers,
+		})
+		if err != nil {
+			return fmt.Errorf("create game result: %w", err)
+		}
+		return nil
+	}); err != nil {
+		if errors.Is(err, store.ErrSessionFinished) {
+			return MoveResult{}, ErrGameOver
+		}
+		return MoveResult{}, fmt.Errorf("Surrender: %w", err)
+	}
+	session.FinishedAt = timePtr(time.Now())
+
+	if svc.timer != nil {
+		svc.timer.Cancel(session)
 	}
 
 	// See ApplyMove: publish for every mode and let consumers filter.

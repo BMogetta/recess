@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -352,6 +353,18 @@ func TestFinishSession(t *testing.T) {
 	fetched, _ := s.GetGameSession(ctx, session.ID)
 	if fetched.FinishedAt == nil {
 		t.Error("expected FinishedAt to be set")
+	}
+
+	// Finish-once: a second finish and any further state write are refused.
+	if err := s.FinishSession(ctx, session.ID); !errors.Is(err, store.ErrSessionFinished) {
+		t.Errorf("second FinishSession: expected ErrSessionFinished, got %v", err)
+	}
+	if err := s.UpdateSessionState(ctx, session.ID, []byte(`{}`)); !errors.Is(err, store.ErrSessionFinished) {
+		t.Errorf("UpdateSessionState after finish: expected ErrSessionFinished, got %v", err)
+	}
+	again, _ := s.GetGameSession(ctx, session.ID)
+	if !again.FinishedAt.Equal(*fetched.FinishedAt) {
+		t.Error("finished_at must not move on a second finish")
 	}
 }
 
