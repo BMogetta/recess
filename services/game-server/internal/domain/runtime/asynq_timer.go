@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -89,9 +90,19 @@ func (t *AsynqTimer) enqueue(taskType, taskID string, sessionID uuid.UUID, delay
 }
 
 func (t *AsynqTimer) deleteTask(taskID string) {
-	if err := t.inspector.DeleteTask(defaultQueue, taskID); err != nil && err != asynq.ErrTaskNotFound {
+	if err := t.inspector.DeleteTask(defaultQueue, taskID); isDeleteFailure(err) {
 		slog.Error("asynq timer: delete task failed", "task_id", taskID, "error", err)
 	}
+}
+
+// isDeleteFailure reports whether a DeleteTask error is worth logging.
+// Inspector wraps its sentinels, so they must be matched with errors.Is. A
+// missing task or queue just means there was nothing to delete.
+func isDeleteFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	return !errors.Is(err, asynq.ErrTaskNotFound) && !errors.Is(err, asynq.ErrQueueNotFound)
 }
 
 // ParseRedisOpt extracts addr and password from a redis:// URL for asynq.RedisClientOpt.

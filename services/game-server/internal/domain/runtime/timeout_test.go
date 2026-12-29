@@ -3,10 +3,12 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/hibiken/asynq"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/testutil"
@@ -177,5 +179,28 @@ func TestOnReadyTimeout_SkipsSuspendedSession(t *testing.T) {
 	}
 	if refetched.FinishedAt != nil {
 		t.Error("suspended session should NOT be finished by ready timeout")
+	}
+}
+
+// --- deleteTask error classification ------------------------------------------
+
+func TestIsDeleteFailure(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		// Inspector.DeleteTask wraps the sentinels as fmt.Errorf("asynq: %w", ...).
+		{"wrapped task not found", fmt.Errorf("asynq: %w", asynq.ErrTaskNotFound), false},
+		{"wrapped queue not found", fmt.Errorf("asynq: %w", asynq.ErrQueueNotFound), false},
+		{"other", errors.New("cannot delete task in active state"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isDeleteFailure(tc.err); got != tc.want {
+				t.Errorf("isDeleteFailure(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
 	}
 }
