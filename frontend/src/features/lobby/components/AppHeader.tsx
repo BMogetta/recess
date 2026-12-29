@@ -8,9 +8,8 @@ import { dm } from '@/features/room/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
 import { Dropdown } from '@/ui/Dropdown'
-import { ModalOverlay } from '@/ui/ModalOverlay'
 import { RulesModal } from '@/ui/RulesModal'
-import { Settings } from '@/ui/Settings'
+import { SettingsDialog } from '@/ui/Settings'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
 
@@ -204,13 +203,7 @@ export function AppHeader({ onLogout }: Props) {
       {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
 
       {/* Settings modal */}
-      {settingsOpen && (
-        <ModalOverlay onClose={() => setSettingsOpen(false)} className={styles.modalOverlay}>
-          <div className={styles.modalPanel}>
-            <Settings onClose={() => setSettingsOpen(false)} />
-          </div>
-        </ModalOverlay>
-      )}
+      {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </>
   )
 }

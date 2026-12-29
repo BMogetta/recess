@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
+import { ModalOverlay } from './ModalOverlay'
 import styles from './Settings.module.css'
 import { useToast } from './Toast'
 
@@ -31,6 +32,23 @@ function saveSettingsToCache(settings: Required<PlayerSettingMap>) {
 
 interface Props {
   onClose?: () => void
+}
+
+/** Settings in their modal dialog, as opened from the header's gear button. */
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <ModalOverlay onClose={onClose} className={styles.dialogOverlay}>
+      <div
+        className={styles.dialog}
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby='settings-title'
+        {...testId('settings-dialog')}
+      >
+        <Settings onClose={onClose} />
+      </div>
+    </ModalOverlay>
+  )
 }
 
 export function Settings({ onClose }: Props) {
@@ -72,7 +90,9 @@ export function Settings({ onClose }: Props) {
   return (
     <div className={styles.root}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{t('settings.title')}</h2>
+        <h2 id='settings-title' className={styles.title}>
+          {t('settings.title')}
+        </h2>
         {onClose && (
           <button type='button' className='btn btn-ghost btn-sm' onClick={onClose}>
             ✕

@@ -15,6 +15,7 @@ import { Route as DesignRouteImport } from './routes/design'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RateLimitedRouteImport } from './routes/rate-limited'
 import { Route as DevGamesRouteImport } from './routes/dev.games'
+import { Route as DevPreviewRouteImport } from './routes/dev.preview'
 import { Route as GameSessionIdRouteImport } from './routes/game.$sessionId'
 import { Route as ProfilePlayerIdRouteImport } from './routes/profile.$playerId'
 import { Route as RoomsRoomIdRouteImport } from './routes/rooms.$roomId'
@@ -51,6 +52,11 @@ const DevGamesRoute = DevGamesRouteImport.update({
   path: '/dev/games',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DevPreviewRoute = DevPreviewRouteImport.update({
+  id: '/dev/preview',
+  path: '/dev/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GameSessionIdRoute = GameSessionIdRouteImport.update({
   id: '/game/$sessionId',
   path: '/game/$sessionId',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/rate-limited': typeof RateLimitedRoute
   '/dev/games': typeof DevGamesRoute
+  '/dev/preview': typeof DevPreviewRoute
   '/game/$sessionId': typeof GameSessionIdRoute
   '/profile/$playerId': typeof ProfilePlayerIdRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/rate-limited': typeof RateLimitedRoute
   '/dev/games': typeof DevGamesRoute
+  '/dev/preview': typeof DevPreviewRoute
   '/game/$sessionId': typeof GameSessionIdRoute
   '/profile/$playerId': typeof ProfilePlayerIdRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/rate-limited': typeof RateLimitedRoute
   '/dev/games': typeof DevGamesRoute
+  '/dev/preview': typeof DevPreviewRoute
   '/game/$sessionId': typeof GameSessionIdRoute
   '/profile/$playerId': typeof ProfilePlayerIdRoute
   '/rooms/$roomId': typeof RoomsRoomIdRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/rate-limited'
     | '/dev/games'
+    | '/dev/preview'
     | '/game/$sessionId'
     | '/profile/$playerId'
     | '/rooms/$roomId'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/rate-limited'
     | '/dev/games'
+    | '/dev/preview'
     | '/game/$sessionId'
     | '/profile/$playerId'
     | '/rooms/$roomId'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/rate-limited'
     | '/dev/games'
+    | '/dev/preview'
     | '/game/$sessionId'
     | '/profile/$playerId'
     | '/rooms/$roomId'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RateLimitedRoute: typeof RateLimitedRoute
   DevGamesRoute: typeof DevGamesRoute
+  DevPreviewRoute: typeof DevPreviewRoute
   GameSessionIdRoute: typeof GameSessionIdRoute
   ProfilePlayerIdRoute: typeof ProfilePlayerIdRoute
   RoomsRoomIdRoute: typeof RoomsRoomIdRoute
@@ -218,6 +231,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevGamesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dev/preview': {
+      id: '/dev/preview'
+      path: '/dev/preview'
+      fullPath: '/dev/preview'
+      preLoaderRoute: typeof DevPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/game/$sessionId': {
       id: '/game/$sessionId'
       path: '/game/$sessionId'
@@ -263,6 +283,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RateLimitedRoute: RateLimitedRoute,
   DevGamesRoute: DevGamesRoute,
+  DevPreviewRoute: DevPreviewRoute,
   GameSessionIdRoute: GameSessionIdRoute,
   ProfilePlayerIdRoute: ProfilePlayerIdRoute,
   RoomsRoomIdRoute: RoomsRoomIdRoute,

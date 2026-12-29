@@ -27,7 +27,7 @@ import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './r
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
 
-const THEME_LABELS: Record<PreviewTheme, string> = {
+export const THEME_LABELS: Record<PreviewTheme, string> = {
   dark: 'Obsidian',
   light: 'Parchment',
   slate: 'Slate',
@@ -56,7 +56,7 @@ interface Props extends GamesPreviewSelection {
 }
 
 /** Applies a data-theme for the preview and restores the previous one on unmount. */
-function usePreviewTheme(theme: PreviewTheme) {
+export function usePreviewTheme(theme: PreviewTheme) {
   const previous = useRef<string | null>(null)
   useEffect(() => {
     previous.current = document.documentElement.getAttribute('data-theme')
@@ -180,7 +180,7 @@ interface SegmentedProps<T extends string> {
   idPrefix: string
 }
 
-function Segmented<T extends string>({
+export function Segmented<T extends string>({
   label,
   options,
   value,

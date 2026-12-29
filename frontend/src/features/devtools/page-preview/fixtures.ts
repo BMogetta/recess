@@ -1,0 +1,428 @@
+import type {
+  AllowedEmail,
+  AuditLog,
+  DirectMessage,
+  DmConversation,
+  FriendshipView,
+  GameInfo,
+  GameSession,
+  GetRoomResponse,
+  LeaderboardEntry,
+  ListAchievementDefinitionsResponse,
+  ListNotificationsResponse,
+  ListPlayerMatchesResponse,
+  Player,
+  PlayerAchievement,
+  PlayerProfile,
+  PlayerReport,
+  PlayerStats,
+  RoomMessage,
+  SystemStats,
+} from '@/lib/schema-generated.zod'
+
+// ---------------------------------------------------------------------------
+// Static API fixtures for the dev page preview. Shapes follow the generated
+// Zod schemas (a test parses them), so pages render exactly as with a server.
+// ---------------------------------------------------------------------------
+
+const T0 = Date.parse('2026-12-20T18:00:00Z')
+const at = (minutesAgo: number) => new Date(T0 - minutesAgo * 60_000).toISOString()
+/** Relative to the real clock, for "x minutes ago" style labels. */
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+export const ME: Player = {
+  id: 'p-you',
+  username: 'mogwai',
+  role: 'owner',
+  is_bot: false,
+  created_at: at(60 * 24 * 200),
+}
+
+const PEOPLE = [
+  { id: 'p-ada', username: 'ada' },
+  { id: 'p-lin', username: 'lin' },
+  { id: 'p-kofi', username: 'kofi' },
+  { id: 'p-iris', username: 'iris' },
+  { id: 'p-tomas', username: 'tomas' },
+  { id: 'p-yuki', username: 'yuki' },
+]
+
+export const GAMES: GameInfo[] = [
+  {
+    id: 'rootaccess',
+    name: 'Root Access',
+    min_players: 2,
+    max_players: 4,
+    settings: [
+      {
+        key: 'turn_timeout',
+        label: 'Turn timer',
+        type: 'select',
+        default: '60',
+        options: [
+          { value: '30', label: '30s' },
+          { value: '60', label: '60s' },
+          { value: '120', label: '2 min' },
+        ],
+      },
+      { key: 'tokens_to_win', label: 'Tokens to win', type: 'int', default: '7', min: 3, max: 9 },
+    ],
+  },
+  { id: 'tictactoe', name: 'TicTacToe', min_players: 2, max_players: 2, settings: [] },
+]
+
+function roomPlayer(
+  p: { id: string; username: string },
+  seat: number,
+  extra: Partial<GetRoomResponse['players'][number]> = {},
+): GetRoomResponse['players'][number] {
+  return {
+    id: p.id,
+    username: p.username,
+    role: 'player',
+    is_bot: false,
+    created_at: at(60 * 24 * 30),
+    seat,
+    joined_at: at(10 - seat),
+    ...extra,
+  }
+}
+
+export const ROOM_ID = 'room-preview'
+
+export const ROOM: GetRoomResponse = {
+  room: {
+    id: ROOM_ID,
+    code: 'KX7P2Q',
+    game_id: 'rootaccess',
+    owner_id: ME.id,
+    status: 'waiting',
+    max_players: 4,
+    turn_timeout_secs: 60,
+    created_at: at(12),
+    updated_at: at(2),
+  },
+  players: [
+    roomPlayer({ id: ME.id, username: ME.username }, 0, { role: 'owner' }),
+    roomPlayer(PEOPLE[0], 1),
+    roomPlayer({ id: 'p-bot', username: 'sentinel' }, 2, { is_bot: true, bot_profile: 'hard' }),
+  ],
+  settings: { turn_timeout: '60', tokens_to_win: '7' },
+}
+
+export const ROOMS: { items: GetRoomResponse[]; total: number } = {
+  items: [
+    ROOM,
+    {
+      room: {
+        ...ROOM.room,
+        id: 'room-2',
+        code: 'B4N9TT',
+        owner_id: 'p-lin',
+        game_id: 'tictactoe',
+        max_players: 2,
+      },
+      players: [roomPlayer(PEOPLE[1], 0, { role: 'owner' })],
+      settings: {},
+    },
+    {
+      room: { ...ROOM.room, id: 'room-3', code: 'ZQ81LM', owner_id: 'p-kofi', max_players: 3 },
+      players: [roomPlayer(PEOPLE[2], 0, { role: 'owner' }), roomPlayer(PEOPLE[3], 1)],
+      settings: { turn_timeout: '120' },
+    },
+  ],
+  total: 3,
+}
+
+export const ROOM_MESSAGES: { items: RoomMessage[]; total: number } = {
+  items: [
+    ['p-ada', 'gl hf everyone'],
+    [ME.id, 'ready when you are'],
+    ['p-ada', 'adding a bot to make it three?'],
+    [ME.id, 'already did, sentinel on hard'],
+  ].map(([player_id, content], i) => ({
+    message_id: `msg-${i}`,
+    room_id: ROOM_ID,
+    player_id,
+    content,
+    reported: false,
+    hidden: false,
+    timestamp: ago(8 - i),
+  })),
+  total: 4,
+}
+
+export const LEADERBOARD: LeaderboardEntry[] = [
+  ['p-ada', 'ada', 1842, 212],
+  ['p-bot', 'sentinel', 1790, 980],
+  [ME.id, ME.username, 1655, 143],
+  ['p-lin', 'lin', 1601, 88],
+  ['p-kofi', 'kofi', 1544, 61],
+  ['p-iris', 'iris', 1490, 40],
+  ['p-tomas', 'tomas', 1422, 33],
+  ['p-yuki', 'yuki', 1380, 17],
+].map(([player_id, username, rating, games], i) => ({
+  rank: i + 1,
+  player_id: String(player_id),
+  username: String(username),
+  is_bot: player_id === 'p-bot',
+  ...(player_id === 'p-bot' ? { bot_profile: 'hard' as const } : {}),
+  display_rating: Number(rating),
+  games_played: Number(games),
+}))
+
+export const ACTIVE_SESSIONS: GameSession[] = [
+  {
+    id: 'session-live',
+    room_id: 'room-3',
+    game_id: 'rootaccess',
+    mode: 'casual',
+    move_count: 14,
+    suspend_count: 0,
+    ready_players: [ME.id, 'p-kofi'],
+    turn_timeout_secs: 60,
+    last_move_at: ago(1),
+    started_at: ago(9),
+  },
+]
+
+export const NOTIFICATIONS: ListNotificationsResponse = {
+  items: [
+    {
+      id: 'n-1',
+      player_id: ME.id,
+      type: 'room_invitation',
+      payload: {
+        room_id: 'room-3',
+        room_code: 'ZQ81LM',
+        from_player_id: 'p-kofi',
+        from_username: 'kofi',
+      },
+      action_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      created_at: ago(2),
+    },
+    {
+      id: 'n-2',
+      player_id: ME.id,
+      type: 'friend_request',
+      payload: { from_player_id: 'p-yuki', from_username: 'yuki' },
+      created_at: ago(25),
+    },
+    {
+      id: 'n-3',
+      player_id: ME.id,
+      type: 'ban_issued',
+      payload: {
+        reason: 'decline_threshold',
+        expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+      },
+      created_at: ago(60 * 3),
+    },
+    {
+      id: 'n-4',
+      player_id: ME.id,
+      type: 'friend_request_accepted',
+      payload: { from_player_id: 'p-iris', from_username: 'iris' },
+      read_at: ago(60 * 20),
+      created_at: ago(60 * 26),
+    },
+  ],
+  total: 4,
+}
+
+export const FRIENDS: FriendshipView[] = PEOPLE.slice(0, 5).map((p, i) => ({
+  friend_id: p.id,
+  friend_username: p.username,
+  status: 'accepted',
+  created_at: at(60 * 24 * (40 - i)),
+}))
+
+export const FRIENDS_PENDING: FriendshipView[] = [
+  { friend_id: 'p-yuki', friend_username: 'yuki', status: 'pending', created_at: ago(25) },
+]
+
+export const PRESENCE: Record<string, boolean> = {
+  'p-ada': true,
+  'p-lin': true,
+  'p-kofi': false,
+  'p-iris': true,
+  'p-tomas': false,
+}
+
+export const DM_CONVERSATIONS: DmConversation[] = [
+  {
+    other_player_id: 'p-ada',
+    other_username: 'ada',
+    last_message: 'rematch tonight?',
+    last_message_at: ago(4),
+    unread_count: 2,
+  },
+  {
+    other_player_id: 'p-lin',
+    other_username: 'lin',
+    last_message: 'nice swap play',
+    last_message_at: ago(60 * 5),
+    unread_count: 0,
+  },
+  {
+    other_player_id: 'p-kofi',
+    other_username: 'kofi',
+    last_message: 'see you in the lobby',
+    last_message_at: ago(60 * 30),
+    unread_count: 0,
+  },
+]
+
+export const DM_HISTORY: DirectMessage[] = [
+  ['p-ada', 'that firewall at the end was brutal'],
+  [ME.id, 'had to, you were one token away'],
+  ['p-ada', 'fair'],
+  ['p-ada', 'rematch tonight?'],
+].map(([sender, content], i) => ({
+  message_id: `dm-${i}`,
+  sender_id: sender,
+  receiver_id: sender === ME.id ? 'p-ada' : ME.id,
+  content,
+  reported: false,
+  hidden: false,
+  ...(sender === ME.id || i < 2 ? { read_at: ago(10) } : {}),
+  timestamp: ago(12 - i * 2),
+}))
+
+export const STATS: PlayerStats = {
+  player_id: ME.id,
+  total_games: 143,
+  wins: 81,
+  losses: 52,
+  draws: 7,
+  forfeits: 3,
+}
+
+export const PROFILE: PlayerProfile = {
+  player_id: ME.id,
+  username: ME.username,
+  is_bot: false,
+  bio: 'Plays Root Access late at night. Always holds the firewall.',
+  country: 'AR',
+  updated_at: at(60 * 24 * 3),
+}
+
+export const MATCHES: ListPlayerMatchesResponse = {
+  matches: (
+    [
+      ['win', 'win', 'p-ada', 'ada', 640],
+      ['loss', 'win', 'p-bot', 'sentinel', 410],
+      ['win', 'forfeit', 'p-lin', 'lin', 220],
+      ['draw', 'draw', 'p-kofi', 'kofi', 95],
+      ['win', 'timeout', 'p-iris', 'iris', 300],
+      ['loss', 'win', 'p-ada', 'ada', 720],
+    ] as const
+  ).map(([outcome, ended_by, opponent_id, opponent_username, duration], i) => ({
+    id: `match-${i}`,
+    session_id: `session-${i}`,
+    game_id: i % 3 === 2 ? 'tictactoe' : 'rootaccess',
+    outcome,
+    ended_by,
+    duration_secs: duration,
+    created_at: at(60 * (i * 7 + 2)),
+    opponent_id,
+    opponent_username,
+    ...(opponent_id === 'p-bot'
+      ? { opponent_is_bot: true, opponent_bot_profile: 'hard' as const }
+      : {}),
+  })),
+  total: 6,
+}
+
+export const ACHIEVEMENT_DEFINITIONS: ListAchievementDefinitionsResponse = {
+  definitions: (
+    [
+      ['games_played', 'tiered', [1, 10, 50, 100, 500]],
+      ['games_won', 'tiered', [1, 10, 50, 100]],
+      ['win_streak', 'tiered', [3, 5, 10]],
+      ['first_draw', 'flat', [1]],
+      ['ttt_perfect_game', 'flat', [1]],
+      ['ttt_games_played', 'tiered', [1, 10, 50]],
+    ] as const
+  ).map(([key, type, thresholds]) => ({
+    key,
+    name_key: `achievements.${key}.name`,
+    game_id: key.startsWith('ttt_') ? 'tictactoe' : '',
+    type,
+    tiers: thresholds.map((threshold, i) => ({
+      threshold,
+      name_key: `achievements.${key}.tiers.${i + 1}.name`,
+      description_key: `achievements.${key}.tiers.${i + 1}.description`,
+    })),
+  })),
+}
+
+export const ACHIEVEMENTS: PlayerAchievement[] = [
+  ['games_played', 4, 143],
+  ['games_won', 3, 81],
+  ['win_streak', 1, 4],
+  ['first_draw', 1, 1],
+].map(([achievement_key, tier, progress], i) => ({
+  id: `ach-${i}`,
+  player_id: ME.id,
+  achievement_key: String(achievement_key),
+  tier: Number(tier),
+  progress: Number(progress),
+  unlocked_at: at(60 * 24 * (i + 1)),
+}))
+
+export const ADMIN_STATS: SystemStats = {
+  online_players: 37,
+  active_rooms: 9,
+  active_sessions: 6,
+  total_players: 1284,
+  total_sessions_today: 212,
+}
+
+export const ADMIN_PLAYERS: Player[] = [
+  ME,
+  ...PEOPLE.map((p, i) => ({
+    id: p.id,
+    username: p.username,
+    role: (i === 0 ? 'manager' : 'player') as Player['role'],
+    is_bot: false,
+    created_at: at(60 * 24 * (90 - i * 9)),
+  })),
+]
+
+export const ALLOWED_EMAILS: AllowedEmail[] = [
+  { email: 'ada@example.com', role: 'manager', note: 'moderator', created_at: at(60 * 24 * 60) },
+  { email: 'lin@example.com', role: 'player', created_at: at(60 * 24 * 20) },
+  {
+    email: 'guest@example.com',
+    role: 'player',
+    expires_at: new Date(Date.now() + 86_400_000 * 5).toISOString(),
+    created_at: at(60 * 24 * 2),
+  },
+]
+
+export const REPORTS: PlayerReport[] = [
+  {
+    id: 'rep-1',
+    reporter_id: 'p-ada',
+    reported_id: 'p-tomas',
+    reason: 'spam in room chat',
+    context: { room_id: 'room-2' },
+    status: 'pending',
+    created_at: ago(90),
+  },
+]
+
+export const AUDIT_LOGS: AuditLog[] = [
+  ['role.update', 'player', 'p-ada', { role: 'manager' }],
+  ['ban.create', 'player', 'p-spammer', { reason: 'spam' }],
+  ['broadcast.send', 'system', 'all', { type: 'info' }],
+].map(([action, target_type, target_id, details], i) => ({
+  id: `audit-${i}`,
+  actor_id: ME.id,
+  action: String(action),
+  target_type: String(target_type),
+  target_id: String(target_id),
+  details: details as Record<string, unknown>,
+  created_at: at(60 * (i * 5 + 1)),
+}))

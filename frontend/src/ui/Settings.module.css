@@ -320,3 +320,57 @@
     padding: var(--space-1);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Dialog: slides down from the top-right, under the header's gear button
+   --------------------------------------------------------------------------- */
+
+.dialogOverlay {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 60px var(--space-4) var(--space-4);
+}
+
+.dialog {
+  position: relative;
+  z-index: calc(var(--z-modal) + 1);
+  width: 100%;
+  max-width: 480px;
+  height: calc(100vh - 80px);
+  max-height: calc(100vh - 80px);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: dialogIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .dialogOverlay {
+    padding: 52px var(--space-3) var(--space-3);
+  }
+
+  .dialog {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+}
