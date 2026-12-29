@@ -89,12 +89,17 @@ export function NotificationsPanel({ items, onClose }: NotificationsPanelProps) 
           <h2 className={styles.title} id='notifications-title'>
             {t('notifications.title')}
           </h2>
-          <button type='button' className={styles.closeBtn} onClick={handleClose}>
-            x
+          <button
+            type='button'
+            className={styles.closeBtn}
+            onClick={handleClose}
+            aria-label={t('common.closeDialog')}
+          >
+            ×
           </button>
         </div>
 
-        <div className={styles.list}>
+        <div className={styles.list} aria-live='polite'>
           {safeItems.length === 0 ? (
             <p className={styles.empty}>{t('notifications.empty')}</p>
           ) : (
