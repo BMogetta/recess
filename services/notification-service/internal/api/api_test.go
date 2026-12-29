@@ -31,19 +31,6 @@ func newMockStore() *mockStore {
 	}
 }
 
-func (m *mockStore) Create(_ context.Context, p store.CreateParams) (store.Notification, error) {
-	n := store.Notification{
-		ID:              uuid.New(),
-		PlayerID:        p.PlayerID,
-		Type:            p.Type,
-		Payload:         p.Payload,
-		ActionExpiresAt: p.ActionExpiresAt,
-		CreatedAt:       time.Now(),
-	}
-	m.notifications[n.ID] = n
-	return n, nil
-}
-
 func (m *mockStore) Get(_ context.Context, id uuid.UUID) (store.Notification, error) {
 	n, ok := m.notifications[id]
 	if !ok {
@@ -374,34 +361,20 @@ func TestDecline(t *testing.T) {
 	}
 }
 
-func TestCreate_Internal(t *testing.T) {
-	st := newMockStore()
-	pub := &stubPublisher{}
-	playerID := uuid.New()
+// Notifications are created only by the event consumer. There must be no HTTP
+// route that lets a caller create one with an arbitrary type and payload (for
+// example a forged friend_request).
+func TestNoHTTPCreateRoute(t *testing.T) {
+	handler := newTestHandler(newMockStore(), &stubPublisher{})
 
-	handler := newTestHandler(st, pub)
-
-	body := store.CreateParams{
-		PlayerID: playerID,
-		Type:     store.NotificationTypeFriendRequest,
-		Payload:  json.RawMessage(`{"from_player_id":"test"}`),
+	body := map[string]any{
+		"player_id": uuid.NewString(),
+		"type":      "friend_request",
+		"payload":   map[string]string{"from_player_id": uuid.NewString()},
 	}
+	rec := postAs(t, handler, "/internal/notifications", uuid.New(), body)
 
-	var buf bytes.Buffer
-	_ = json.NewEncoder(&buf).Encode(body)
-	req := httptest.NewRequest(http.MethodPost, "/internal/notifications", &buf)
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
-	}
-
-	if len(pub.events) != 1 {
-		t.Errorf("expected 1 published event, got %d", len(pub.events))
-	}
-	if pub.events[0].Type != sharedws.EventNotificationReceived {
-		t.Errorf("expected event type %s, got %s", sharedws.EventNotificationReceived, pub.events[0].Type)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
 	}
 }

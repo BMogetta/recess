@@ -385,7 +385,6 @@ services:
       #   POST /api/v1/notifications/{id}/read
       #   POST /api/v1/notifications/{id}/accept
       #   POST /api/v1/notifications/{id}/decline
-      # /internal/* is NOT exposed via Traefik — internal network only.
       - "traefik.http.routers.notification-service.rule=PathRegexp(`^/api/v1/players/[^/]+/notifications`) || PathRegexp(`^/api/v1/notifications/`)"
       - "traefik.http.routers.notification-service.entrypoints=web"
       - "traefik.http.routers.notification-service.priority=50"

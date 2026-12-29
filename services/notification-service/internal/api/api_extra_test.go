@@ -103,18 +103,6 @@ func TestDecline_NotFound(t *testing.T) {
 	}
 }
 
-func TestCreate_InvalidJSON(t *testing.T) {
-	handler := newTestHandler(newMockStore(), &stubPublisher{})
-	req := httptest.NewRequest(http.MethodPost, "/internal/notifications", nil)
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", rec.Code)
-	}
-}
-
 // helper
 func newTestNotification(id, playerID uuid.UUID, ntype string) store.Notification {
 	return store.Notification{
