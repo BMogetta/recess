@@ -132,8 +132,13 @@ export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
           <h2 className={styles.title} id='friends-title'>
             {t('friends.title')}
           </h2>
-          <button type='button' className={styles.closeBtn} onClick={onClose}>
-            x
+          <button
+            type='button'
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label={t('common.closeDialog')}
+          >
+            ×
           </button>
         </div>
 
@@ -162,6 +167,7 @@ export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
             type='button'
             {...testId('friends-tab')}
             className={`${styles.tab} ${tab === 'friends' ? styles.tabActive : ''}`}
+            aria-pressed={tab === 'friends'}
             onClick={() => setTab('friends')}
           >
             {t('friends.friendsCount', { count: safeFriends.length })}
@@ -170,6 +176,7 @@ export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
             type='button'
             {...testId('pending-tab')}
             className={`${styles.tab} ${tab === 'pending' ? styles.tabActive : ''}`}
+            aria-pressed={tab === 'pending'}
             onClick={() => setTab('pending')}
           >
             {t('friends.pending')}
