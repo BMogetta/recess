@@ -3,6 +3,8 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/alicebob/miniredis/v2"
@@ -238,5 +240,47 @@ func TestHandleMatchExpiry_AsynqHandler_InvalidMatchID(t *testing.T) {
 	task := asynq.NewTask(TypeMatchExpiry, payload)
 	if err := svc.HandleMatchExpiry(context.Background(), task); err == nil {
 		t.Error("expected error for invalid match_id")
+	}
+}
+
+// --- cancelExpiry error classification ----------------------------------------
+
+func TestIsDeleteFailure(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		// Inspector.DeleteTask wraps the sentinels as fmt.Errorf("asynq: %w", ...).
+		{"wrapped task not found", fmt.Errorf("asynq: %w", asynq.ErrTaskNotFound), false},
+		{"wrapped queue not found", fmt.Errorf("asynq: %w", asynq.ErrQueueNotFound), false},
+		{"other", errors.New("cannot delete task in active state"), true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isDeleteFailure(tc.err); got != tc.want {
+				t.Errorf("isDeleteFailure(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+// A real Inspector returns a wrapped not-found error for a missing task.
+// cancelExpiry must classify it as benign.
+func TestCancelExpiry_MissingTaskIsBenign(t *testing.T) {
+	_, mr := newTestService(t)
+	insp := asynq.NewInspector(asynq.RedisClientOpt{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = insp.Close() })
+
+	err := insp.DeleteTask(asynqQueue, expiryTaskID(uuid.New()))
+	if err == nil {
+		t.Fatal("expected an error deleting a missing task")
+	}
+	if err == asynq.ErrTaskNotFound { //nolint:errorlint // asserting the error is wrapped
+		t.Skip("inspector no longer wraps ErrTaskNotFound")
+	}
+	if isDeleteFailure(err) {
+		t.Errorf("missing task classified as failure: %v", err)
 	}
 }

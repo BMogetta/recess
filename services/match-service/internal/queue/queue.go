@@ -24,6 +24,7 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -518,10 +519,20 @@ func (s *Service) scheduleExpiry(matchID uuid.UUID) {
 // cancelExpiry removes the pending expiry task for a resolved match.
 func (s *Service) cancelExpiry(matchID uuid.UUID) {
 	if s.asynqInspector != nil {
-		if err := s.asynqInspector.DeleteTask(asynqQueue, expiryTaskID(matchID)); err != nil && err != asynq.ErrTaskNotFound {
+		if err := s.asynqInspector.DeleteTask(asynqQueue, expiryTaskID(matchID)); isDeleteFailure(err) {
 			slog.Error("queue: cancel expiry failed", "match_id", matchID, "error", err)
 		}
 	}
+}
+
+// isDeleteFailure reports whether a DeleteTask error is worth logging.
+// Inspector wraps its sentinels, so they must be matched with errors.Is. A
+// missing task or queue just means there was nothing to delete.
+func isDeleteFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	return !errors.Is(err, asynq.ErrTaskNotFound) && !errors.Is(err, asynq.ErrQueueNotFound)
 }
 
 // HandleMatchExpiry is the Asynq handler for match expiry tasks.
