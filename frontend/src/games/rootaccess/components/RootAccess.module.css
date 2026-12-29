@@ -5,7 +5,7 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: 0;
   max-width: 960px;
   margin: 0 auto;
@@ -45,7 +45,7 @@
   justify-content: center;
   align-items: flex-start;
   gap: var(--space-8);
-  padding: var(--space-4) var(--space-6) var(--space-3);
+  padding: var(--space-3) var(--space-6) var(--space-3);
   background:
     radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 72%),
     radial-gradient(
@@ -65,7 +65,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .slotLabel,
@@ -284,6 +284,19 @@
 
 /* --- Responsive ------------------------------------------------------------ */
 
+/* Below 1024px the centered strip reaches the bottom-right corner, where the
+   fixed build-version badge lives (bottom: 28px). Lift the strip above the
+   badge's row instead of covering it. */
+@media (max-width: 1024px) {
+  .localStripFixed {
+    bottom: calc(28px + var(--space-8));
+  }
+
+  .localArea {
+    padding-bottom: calc(72px + var(--space-8));
+  }
+}
+
 @media (max-width: 768px) {
   .root {
     padding: var(--space-3);
@@ -298,14 +311,6 @@
     gap: var(--space-5);
     padding: var(--space-4) var(--space-3) var(--space-5);
   }
-
-  .localStripFixed {
-    bottom: 16px;
-  }
-
-  .localArea {
-    padding-bottom: 64px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -317,14 +322,6 @@
   .opponents {
     gap: var(--space-2);
     grid-auto-columns: minmax(0, 140px);
-  }
-
-  .localStripFixed {
-    bottom: 12px;
-  }
-
-  .localArea {
-    padding-bottom: 56px;
   }
 
   .table {

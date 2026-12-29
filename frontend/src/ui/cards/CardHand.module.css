@@ -8,8 +8,8 @@
   justify-content: center;
   align-items: flex-end;
   width: 100%;
-  min-height: calc(var(--hand-card-h) + var(--space-8));
-  padding: var(--space-6) var(--space-4) var(--space-2);
+  min-height: calc(var(--hand-card-h) + var(--space-6));
+  padding: var(--space-4) var(--space-4) var(--space-2);
   --hand-card-h: 156px;
 }
 
@@ -21,16 +21,32 @@
   --hand-card-h: 184px;
 }
 
-/* Caption sits on the lower edge of the card, so it never falls under
-   whatever is docked below the hand. */
+/* Captions hang below their card, in space the hand reserves for them, so
+   they never cover a card face or whatever is docked under the hand. */
+.hand[data-captions] {
+  padding-bottom: calc(var(--space-2) + var(--space-5));
+}
+
 .caption {
   position: absolute;
-  bottom: var(--space-6);
-  z-index: var(--z-raised);
+  top: calc(100% + var(--space-2));
   left: 50%;
   transform: translateX(-50%);
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(var(--hand-card-h) * 1.3);
+  text-align: center;
+  line-height: 1.2;
   pointer-events: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }
 
 .empty {
@@ -44,6 +60,10 @@
   .hand {
     --hand-card-h: 123px;
     padding: var(--space-6) var(--space-2) var(--space-2);
+  }
+
+  .hand[data-captions] {
+    padding-bottom: calc(var(--space-2) + var(--space-8));
   }
 
   .hand[data-size="sm"] {

@@ -66,7 +66,7 @@ describe('HandDisplay', () => {
         blockedCards={['swap']}
       />,
     )
-    expect(screen.getByText('Must play ENCRYPTED_KEY')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Must play ENCRYPTED_KEY')
   })
 
   it('does not call onSelect for blocked cards', async () => {

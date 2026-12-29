@@ -123,7 +123,9 @@ describe('CardHand', () => {
         renderCaption={e => (e.id === 'b' ? 'must play' : null)}
       />,
     )
-    expect(screen.getByText('must play')).toBeInTheDocument()
+    // Announced through the hand's live region, shown visually under the card.
+    expect(screen.getByRole('status')).toHaveTextContent('must play')
+    expect(screen.getAllByText('must play')).toHaveLength(2)
     rerender(<CardHand cards={[]} renderCard={renderCard} emptyLabel='No cards' />)
     expect(screen.getByText('No cards')).toBeInTheDocument()
   })

@@ -142,6 +142,9 @@ export function CardHand<T>({
   }
 
   const canInteract = !inactive && Boolean(onSelect || onPlay)
+  const captions = renderCaption
+    ? cards.map(entry => ({ id: entry.id, node: renderCaption(entry) })).filter(c => c.node)
+    : []
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: fieldset would break the fan layout
@@ -150,11 +153,19 @@ export function CardHand<T>({
       className={styles.hand}
       data-size={size}
       data-inactive={inactive || undefined}
+      data-captions={captions.length > 0 || undefined}
       role='group'
       aria-label={label}
       {...testId('card-hand')}
     >
       {count === 0 && emptyLabel ? <span className={styles.empty}>{emptyLabel}</span> : null}
+      {/* Always mounted so caption changes (for example a forced play) are
+          announced; the visible copies under the cards are aria-hidden. */}
+      <div className={styles.srOnly} role='status' aria-live='polite'>
+        {captions.map(c => (
+          <span key={c.id}>{c.node} </span>
+        ))}
+      </div>
       <AnimatePresence mode='popLayout' initial={false}>
         {cards.map((entry, index) => {
           const isSelected = selectedId === entry.id
@@ -176,7 +187,7 @@ export function CardHand<T>({
           }
 
           const playable = canInteract && !entry.disabled
-          const caption = renderCaption?.(entry)
+          const caption = captions.find(c => c.id === entry.id)?.node
           return (
             <TableCard
               key={entry.id}
@@ -222,7 +233,13 @@ export function CardHand<T>({
                   : undefined
               }
               decorate={decorate ? card => decorate(entry, card) : undefined}
-              caption={caption ? <span className={styles.caption}>{caption}</span> : undefined}
+              caption={
+                caption ? (
+                  <span className={styles.caption} aria-hidden='true'>
+                    {caption}
+                  </span>
+                ) : undefined
+              }
             />
           )
         })}
