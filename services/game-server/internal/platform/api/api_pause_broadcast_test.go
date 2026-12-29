@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,7 +71,7 @@ func TestVotePause_BroadcastSuspendedAtMatchesSession(t *testing.T) {
 	}
 
 	cast := func(playerID uuid.UUID) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/sessions/"+sessionID.String()+"/pause", nil)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/sessions/"+sessionID.String()+"/pause", strings.NewReader("{}"))
 		req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "u", "player"))
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, req)

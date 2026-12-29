@@ -90,8 +90,8 @@ func setupSuspendedSession(t *testing.T, router http.Handler, s *fakeStore) (own
 	owner, guest, sessionID = setupActiveSession(t, router, s)
 	path := "/api/v1/sessions/" + sessionID
 
-	postJSONAs(t, router, path+"/pause", uuid.MustParse(owner.id), "player", nil)
-	postJSONAs(t, router, path+"/pause", uuid.MustParse(guest.id), "player", nil)
+	postJSONAs(t, router, path+"/pause", uuid.MustParse(owner.id), "player", map[string]any{})
+	postJSONAs(t, router, path+"/pause", uuid.MustParse(guest.id), "player", map[string]any{})
 	return owner, guest, sessionID
 }
 
@@ -104,7 +104,7 @@ func TestVotePause_FirstVote(t *testing.T) {
 	router, s := newTestRouter(t)
 	owner, _, sessionID := setupActiveSession(t, router, s)
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -135,8 +135,8 @@ func TestVotePause_AllVoted_Suspends(t *testing.T) {
 	owner, guest, sessionID := setupActiveSession(t, router, s)
 	path := "/api/v1/sessions/" + sessionID + "/pause"
 
-	postJSONAs(t, router, path, uuid.MustParse(owner.id), "player", nil)
-	w := postJSONAs(t, router, path, uuid.MustParse(guest.id), "player", nil)
+	postJSONAs(t, router, path, uuid.MustParse(owner.id), "player", map[string]any{})
+	w := postJSONAs(t, router, path, uuid.MustParse(guest.id), "player", map[string]any{})
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -160,7 +160,7 @@ func TestVotePause_AlreadyPaused(t *testing.T) {
 	owner, _, sessionID := setupSuspendedSession(t, router, s)
 
 	// Usamos postJSONAs para que pase el 401 y llegue al error de lógica 409
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
@@ -174,7 +174,7 @@ func TestVotePause_GameOver(t *testing.T) {
 	id := findSessionID(t, s, sessionID)
 	_ = s.FinishSession(context.Background(), id)
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
@@ -186,7 +186,7 @@ func TestVotePause_NotParticipant(t *testing.T) {
 	_, _, sessionID := setupActiveSession(t, router, s)
 	outsider, _ := s.CreatePlayer(context.Background(), "charlie")
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", outsider.ID, "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/pause", outsider.ID, "player", map[string]any{})
 
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
@@ -212,7 +212,7 @@ func TestVoteResume_FirstVote(t *testing.T) {
 	router, s := newTestRouter(t)
 	owner, _, sessionID := setupSuspendedSession(t, router, s)
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -224,8 +224,8 @@ func TestVoteResume_AllVoted_Resumes(t *testing.T) {
 	owner, guest, sessionID := setupSuspendedSession(t, router, s)
 	path := "/api/v1/sessions/" + sessionID + "/resume"
 
-	postJSONAs(t, router, path, uuid.MustParse(owner.id), "player", nil)
-	w := postJSONAs(t, router, path, uuid.MustParse(guest.id), "player", nil)
+	postJSONAs(t, router, path, uuid.MustParse(owner.id), "player", map[string]any{})
+	w := postJSONAs(t, router, path, uuid.MustParse(guest.id), "player", map[string]any{})
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -252,7 +252,7 @@ func TestVoteResume_NotSuspended(t *testing.T) {
 	router, s := newTestRouter(t)
 	owner, _, sessionID := setupActiveSession(t, router, s)
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
@@ -264,7 +264,7 @@ func TestVoteResume_NotParticipant(t *testing.T) {
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 	outsider, _ := s.CreatePlayer(context.Background(), "charlie")
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", outsider.ID, "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", outsider.ID, "player", map[string]any{})
 
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
@@ -278,7 +278,7 @@ func TestVoteResume_GameOver(t *testing.T) {
 	id := findSessionID(t, s, sessionID)
 	_ = s.FinishSession(context.Background(), id)
 
-	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", nil)
+	w := postJSONAs(t, router, "/api/v1/sessions/"+sessionID+"/resume", uuid.MustParse(owner.id), "player", map[string]any{})
 
 	if w.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())

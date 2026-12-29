@@ -292,7 +292,7 @@ func TestRemoveBot_Success(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusNoContent {
@@ -320,7 +320,7 @@ func TestRemoveBot_NonOwnerForbidden(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		guest.ID, "player", nil,
+		guest.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusForbidden {
@@ -347,7 +347,7 @@ func TestRemoveBot_NotABot(t *testing.T) {
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), human.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+human.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusBadRequest {
@@ -374,7 +374,7 @@ func TestRemoveBot_NotInRoom(t *testing.T) {
 	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:notinroom")
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusNotFound {
@@ -398,7 +398,7 @@ func TestRemoveBot_InvalidBotID(t *testing.T) {
 	_ = json.NewDecoder(createResp.Body).Decode(&view)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/not-a-uuid",
-		owner.ID, "player", nil,
+		owner.ID, "player", map[string]any{},
 	)
 
 	if w.Code != http.StatusBadRequest {
