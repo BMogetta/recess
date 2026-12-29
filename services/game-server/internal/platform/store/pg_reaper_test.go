@@ -61,6 +61,20 @@ func TestCleanupOrphanRooms_ReapsRankedRoomWithoutSession(t *testing.T) {
 	_, _, casual := setupRoom(t, s)
 	backdate(casual.ID)
 
+	// Targeted cleanup only touches the given players' rooms.
+	other, otherOwner := rankedRoom()
+	backdate(other.ID)
+	n, err := s.DeleteUnstartedRankedRooms(ctx, []uuid.UUID{otherOwner.ID}, time.Minute)
+	if err != nil {
+		t.Fatalf("DeleteUnstartedRankedRooms: %v", err)
+	}
+	if n != 1 {
+		t.Errorf("DeleteUnstartedRankedRooms deleted %d rooms, want 1", n)
+	}
+	if _, err := s.GetRoom(ctx, orphan.ID); err != nil {
+		t.Errorf("targeted cleanup removed another player's room: %v", err)
+	}
+
 	if _, err := s.CleanupOrphanRooms(ctx, time.Hour, time.Hour); err != nil {
 		t.Fatalf("CleanupOrphanRooms: %v", err)
 	}

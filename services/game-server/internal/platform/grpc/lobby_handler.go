@@ -2,6 +2,7 @@ package grpchandler
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -11,6 +12,12 @@ import (
 	"github.com/recess/game-server/internal/platform/store"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
 )
+
+// staleRankedRoomAge is how old an unstarted ranked room must be before
+// CreateRankedRoom treats it as left over from a failed start. Creating the
+// room and starting its session take milliseconds; a new proposal for the
+// same players takes several seconds, so this cannot hit a start in flight.
+const staleRankedRoomAge = 10 * time.Second
 
 // LobbyHandler implements lobbyv1.LobbyServiceServer.
 // CreateRankedRoom is called by match-service after both players accept a match.
@@ -36,6 +43,13 @@ func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.Create
 	playerB, err := uuid.Parse(req.PlayerBId)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid player_b_id: %v", err)
+	}
+
+	// A previous ranked match whose StartSession failed leaves its room in
+	// waiting state, and match-service has already re-queued both players.
+	// Clear it now rather than failing every new match until the reaper runs.
+	if _, err := h.st.DeleteUnstartedRankedRooms(ctx, []uuid.UUID{playerA, playerB}, staleRankedRoomAge); err != nil {
+		return nil, status.Errorf(codes.Internal, "clear stale ranked rooms: %v", err)
 	}
 
 	roomView, err := h.lobbySvc.CreateRoom(ctx, req.GameId, playerA, nil)

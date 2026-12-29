@@ -1025,21 +1025,11 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 	}
 
 	// 2. Hard-delete ranked rooms whose session never started.
-	resRanked, err := s.pool.Exec(ctx,
-		`DELETE FROM rooms r
-		 WHERE r.status = 'waiting'
-		   AND r.deleted_at IS NULL
-		   AND r.created_at < NOW() - $1::interval
-		   AND EXISTS (
-		       SELECT 1 FROM room_settings rs
-		       WHERE rs.room_id = r.id AND rs.key = 'session_mode' AND rs.value = $2)
-		   AND NOT EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.room_id = r.id)`,
-		RankedRoomStartGrace, string(SessionModeRanked),
-	)
+	ranked, err := s.deleteUnstartedRankedRooms(ctx, RankedRoomStartGrace, nil)
 	if err != nil {
 		return int(res1.RowsAffected()), fmt.Errorf("CleanupOrphanRooms (ranked): %w", err)
 	}
-	cleaned := res1.RowsAffected() + resRanked.RowsAffected()
+	cleaned := res1.RowsAffected() + ranked
 
 	// 3. Soft-delete finished rooms older than threshold.
 	res2, err := s.pool.Exec(ctx,
@@ -1054,6 +1044,39 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 	}
 
 	return int(cleaned + res2.RowsAffected()), nil
+}
+
+// DeleteUnstartedRankedRooms deletes ranked waiting rooms without a session,
+// older than olderThan, that any of playerIDs sits in.
+func (s *PGStore) DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error) {
+	n, err := s.deleteUnstartedRankedRooms(ctx, olderThan, playerIDs)
+	if err != nil {
+		return 0, fmt.Errorf("DeleteUnstartedRankedRooms: %w", err)
+	}
+	return int(n), nil
+}
+
+// deleteUnstartedRankedRooms deletes ranked rooms still waiting with no
+// session after olderThan. A nil playerIDs means every such room.
+func (s *PGStore) deleteUnstartedRankedRooms(ctx context.Context, olderThan time.Duration, playerIDs []uuid.UUID) (int64, error) {
+	res, err := s.db().Exec(ctx,
+		`DELETE FROM rooms r
+		 WHERE r.status = 'waiting'
+		   AND r.deleted_at IS NULL
+		   AND r.created_at < NOW() - $1::interval
+		   AND EXISTS (
+		       SELECT 1 FROM room_settings rs
+		       WHERE rs.room_id = r.id AND rs.key = 'session_mode' AND rs.value = $2)
+		   AND NOT EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.room_id = r.id)
+		   AND ($3::uuid[] IS NULL OR EXISTS (
+		       SELECT 1 FROM room_players rp
+		       WHERE rp.room_id = r.id AND rp.player_id = ANY($3::uuid[])))`,
+		olderThan, string(SessionModeRanked), playerIDs,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected(), nil
 }
 
 // --- Helpers -----------------------------------------------------------------

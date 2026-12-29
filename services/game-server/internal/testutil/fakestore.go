@@ -879,6 +879,10 @@ func (f *FakeStore) CountSessionsToday(_ context.Context) (int, error) {
 
 // --- Cleanup -----------------------------------------------------------------
 
+func (f *FakeStore) DeleteUnstartedRankedRooms(_ context.Context, _ []uuid.UUID, _ time.Duration) (int, error) {
+	return 0, nil
+}
+
 func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
