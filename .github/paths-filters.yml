@@ -151,6 +151,11 @@ ws-gateway:
   - 'shared/proto/game/**'
   - 'shared/proto/user/**'
 
+# The shared module itself: any change under shared/ runs its own tests and lint.
+# Not a deployable, so CD ignores this group.
+shared:
+  - 'shared/**'
+
 # Frontend depends on shared/schemas because make gen-types emits the Zod types from JSON Schema.
 frontend:
   - 'frontend/**'

@@ -27,7 +27,7 @@ jobs:
     name: Detect changes
     runs-on: ubuntu-latest
     outputs:
-      go-services: ${{ steps.go-services.outputs.matrix }}
+      go-modules: ${{ steps.go-modules.outputs.matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
       compose: ${{ steps.filter.outputs.compose }}
     steps:
@@ -38,22 +38,29 @@ jobs:
         with:
           filters: .github/paths-filters.yml
 
-      - name: Build Go service matrix
-        id: go-services
+      # One matrix entry per go.work module whose filter group matched:
+      # services/<name> -> group <name>, shared -> group shared.
+      - name: Build Go module matrix
+        id: go-modules
+        env:
+          CHANGES: ${{ steps.filter.outputs.changes }}
         run: |
-          raw='${{ steps.filter.outputs.changes }}'
-          matrix=$(echo "$raw" | jq -c '[.[] | select(. != "frontend" and . != "compose")]')
+          set -euo pipefail
+          modules=$(awk '$1 ~ /^\.\// { sub(/^\.\//, "", $1); print $1 }' go.work \
+            | jq -Rsc 'split("\n") | map(select(. != "")) | map({name: (split("/") | last), dir: .})')
+          matrix=$(jq -c --argjson changes "$CHANGES" \
+            '[.[] | select(.name as $n | $changes | any(.[]; . == $n))]' <<<"$modules")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   go-lint:
-    name: "Lint: ${{ matrix.service }}"
+    name: "Lint: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.changes.outputs.go-services) }}
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -64,17 +71,21 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.11.4
-          working-directory: services/${{ matrix.service }}
+          working-directory: ${{ matrix.module.dir }}
+          # shared/ entered CI with 21 pre-existing findings (mostly errcheck
+          # in tests). Gate only new ones there until they are fixed; the
+          # services are clean and stay fully gated.
+          only-new-issues: ${{ matrix.module.name == 'shared' }}
 
   go-test:
-    name: "Test: ${{ matrix.service }}"
+    name: "Test: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJson(needs.changes.outputs.go-services) }}
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -82,12 +93,12 @@ jobs:
           go-version-file: go.work
           cache: true
       - name: Run tests
-        run: go test -race -count=1 -coverprofile=coverage.out ./services/${{ matrix.service }}/...
+        run: go test -race -count=1 -coverprofile=coverage.out ./${{ matrix.module.dir }}/...
       - name: Upload coverage (artifact)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: coverage-${{ matrix.service }}
+          name: coverage-${{ matrix.module.name }}
           path: coverage.out
           retention-days: 7
       - name: Upload coverage to Codecov
@@ -95,7 +106,7 @@ jobs:
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           files: coverage.out
-          flags: ${{ matrix.service }}
+          flags: ${{ matrix.module.name }}
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
@@ -139,7 +150,7 @@ jobs:
   go-vuln:
     name: "Go: govulncheck"
     needs: changes
-    if: ${{ needs.changes.outputs.go-services != '[]' }}
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

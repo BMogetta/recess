@@ -68,12 +68,15 @@ jobs:
         id: resolve
         run: |
           set -euo pipefail
+          # Deployable services. paths-filters.yml also has CI-only groups
+          # (shared, compose, ...) that must never become build targets.
+          all_services='["auth-service","chat-service","game-server","match-service","notification-service","rating-service","user-service","ws-gateway"]'
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             sha="${{ github.sha }}"
             target="${{ inputs.target }}"
             case "$target" in
               all|all-services)
-                services='["auth-service","chat-service","game-server","match-service","notification-service","rating-service","user-service","ws-gateway"]'
+                services="$all_services"
                 ;;
               frontend)
                 services='[]'
@@ -89,7 +92,7 @@ jobs:
           else
             sha="${{ github.event.workflow_run.head_sha }}"
             raw='${{ steps.filter.outputs.changes }}'
-            services=$(echo "$raw" | jq -c '[.[] | select(. != "frontend" and . != "compose")]')
+            services=$(echo "$raw" | jq -c --argjson all "$all_services" '[.[] | select(. as $n | $all | any(.[]; . == $n))]')
             frontend='${{ steps.filter.outputs.frontend }}'
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
