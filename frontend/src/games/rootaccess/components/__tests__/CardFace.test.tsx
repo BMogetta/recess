@@ -35,4 +35,21 @@ describe('CardFace', () => {
     expect(container.textContent).toContain(CARD_META[card].label)
     expect(container.textContent).toContain(String(CARD_META[card].value))
   })
+
+  it('only offers line breaks after underscores in card names', () => {
+    for (const card of ALL_CARDS) {
+      const { container, unmount } = render(<CardFace card={card} />)
+      const name = container.querySelector('[class*="name"]') as HTMLElement
+      const label = CARD_META[card].label
+      // Full name is intact as text, with one <wbr> per underscore and every
+      // <wbr> directly preceded by "_", so no break can fall inside a word.
+      expect(name.textContent).toBe(label)
+      const wbrs = name.querySelectorAll('wbr')
+      expect(wbrs).toHaveLength(label.split('_').length - 1)
+      for (const wbr of wbrs) {
+        expect(wbr.previousSibling?.textContent?.endsWith('_')).toBe(true)
+      }
+      unmount()
+    }
+  })
 })

@@ -72,14 +72,17 @@
 
 .name {
   min-width: 0;
-  padding-top: 3px;
-  font-size: 10px;
+  padding-top: 4px;
+  /* Sized so the longest segment ("ENCRYPTED_") fits beside the value. */
+  font-size: 9px;
   font-weight: var(--font-weight-medium);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
   line-height: 1.25;
   text-transform: uppercase;
   color: var(--color-text-primary);
-  overflow-wrap: break-word;
+  /* Never split inside a word; wraps happen only at the <wbr> after "_". */
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .rule {
@@ -130,9 +133,16 @@
     font-size: var(--text-xs);
   }
 
+  /* Narrow cards: name goes under the value so it gets the full width. */
+  .header {
+    flex-direction: column;
+    gap: 2px;
+  }
+
   .name {
     font-size: 8px;
-    padding-top: 2px;
+    letter-spacing: 0.04em;
+    padding-top: 0;
   }
 
   .effect {

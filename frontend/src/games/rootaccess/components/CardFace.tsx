@@ -7,7 +7,11 @@ interface Props {
   card: CardName
 }
 
-/** Long names like BUFFER_OVERFLOW may break after an underscore. */
+/**
+ * Long names like BUFFER_OVERFLOW may wrap only after an underscore: the
+ * <wbr> is the sole break opportunity, and the name's CSS forbids emergency
+ * breaks inside a word.
+ */
 function breakable(label: string) {
   const parts = label.split('_')
   return parts.map((part, i) => (
