@@ -98,6 +98,7 @@ export function RoundSummary({
               <div className={styles.tokenTrack}>
                 {Array.from({ length: p.tokensToWin }).map((_, i) => (
                   <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional slots
                     key={i}
                     className={[styles.token, i < p.tokens ? styles.tokenFilled : ''].join(' ')}
                   />

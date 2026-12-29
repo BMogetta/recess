@@ -89,7 +89,11 @@ export function CentralDiscard({
                     <span className={styles.playerName}>{getUsername(playerId)}</span>
                     <div className={styles.cardRow}>
                       {cards.map((card, i) => (
-                        <div key={`${card}-${i}`} className={styles.historyCard}>
+                        <div
+                          // biome-ignore lint/suspicious/noArrayIndexKey: a player's discards are append-only, so position is identity
+                          key={`${card}-${i}`}
+                          className={styles.historyCard}
+                        >
                           <CardFace card={card as CardName} />
                         </div>
                       ))}

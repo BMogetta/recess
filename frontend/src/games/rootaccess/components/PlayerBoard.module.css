@@ -53,14 +53,6 @@
   min-width: unset;
 }
 
-.local .header {
-  flex: 1;
-}
-
-.local .tokens {
-  flex-shrink: 0;
-}
-
 /* Header — name, badges */
 
 .header {
@@ -76,7 +68,7 @@
 }
 
 .turnIndicator {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-interactive);
 }
 
@@ -104,7 +96,7 @@
 }
 
 .youBadge {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-interactive);
@@ -117,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-muted);
@@ -179,7 +171,7 @@
 }
 
 .badge {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   border-radius: var(--radius);
@@ -237,6 +229,16 @@
   padding-top: var(--space-1);
   border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
   pointer-events: none;
+}
+
+/* Local strip layout (after the base rules it refines) */
+
+.local .header {
+  flex: 1;
+}
+
+.local .tokens {
+  flex-shrink: 0;
 }
 
 /* --- Responsive ------------------------------------------------------------ */

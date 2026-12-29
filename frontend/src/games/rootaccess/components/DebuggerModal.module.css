@@ -24,7 +24,7 @@
 
 .title {
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: var(--text-lg);
   color: var(--color-interactive);
   letter-spacing: 0.08em;
 }
@@ -42,7 +42,7 @@
 }
 
 .label {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-text-secondary);
@@ -63,7 +63,7 @@
 
 /* "Keep" tag — shown below the card the player selects to keep */
 .tagKeep {
-  font-size: 9px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-interactive);
@@ -86,7 +86,7 @@
 }
 
 .hint {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-text-muted);
   font-style: italic;
 }

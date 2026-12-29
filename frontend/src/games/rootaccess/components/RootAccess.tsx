@@ -450,6 +450,7 @@ export function RootAccess({
                     const t = i - (arr.length - 1) / 2
                     return (
                       <div
+                        // biome-ignore lint/suspicious/noArrayIndexKey: set-aside cards are fixed for the round
                         key={`${card}-${i}`}
                         className={styles.setAsideLayer}
                         style={{
@@ -626,7 +627,11 @@ export function RootAccess({
               </header>
               <div className={styles.setAsideBody}>
                 {state.set_aside_visible.map((card, i) => (
-                  <div key={`${card}-${i}`} className={styles.setAsideRevealCard}>
+                  <div
+                    // biome-ignore lint/suspicious/noArrayIndexKey: set-aside cards are fixed for the round
+                    key={`${card}-${i}`}
+                    className={styles.setAsideRevealCard}
+                  >
                     <CardFace card={card as CardName} />
                   </div>
                 ))}

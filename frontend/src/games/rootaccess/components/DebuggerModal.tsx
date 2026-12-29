@@ -70,7 +70,11 @@ export function DebuggerModal({ choices, onConfirm }: Props) {
             {choices.map((card, i) => {
               const returnPos = returnOrder.indexOf(i)
               return (
-                <div key={i} className={styles.cardSlot}>
+                <div
+                  // biome-ignore lint/suspicious/noArrayIndexKey: choices are a fixed list for this modal; the index is what the move sends
+                  key={i}
+                  className={styles.cardSlot}
+                >
                   <Card
                     front={
                       <div className={styles.face}>
@@ -101,7 +105,11 @@ export function DebuggerModal({ choices, onConfirm }: Props) {
                 if (i === keptIdx) return null
                 const pos = returnOrder.indexOf(i)
                 return (
-                  <div key={i} className={styles.cardSlot}>
+                  <div
+                    // biome-ignore lint/suspicious/noArrayIndexKey: choices are a fixed list for this modal; the index is what the move sends
+                    key={i}
+                    className={styles.cardSlot}
+                  >
                     <Card
                       front={
                         <div className={styles.face}>

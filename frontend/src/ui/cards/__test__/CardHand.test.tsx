@@ -17,6 +17,29 @@ const cards: CardEntry<TestCard>[] = [
 
 const renderCard = (c: TestCard) => <span>{c.name}</span>
 
+/** Hand with selection state owned by the test, like a game would. */
+function SelectableHand({
+  onSelect,
+  onPlay,
+}: {
+  onSelect: (e: CardEntry<TestCard> | null) => void
+  onPlay: (e: CardEntry<TestCard>) => void
+}) {
+  const [selected, setSelected] = useState<string | null>(null)
+  return (
+    <CardHand
+      cards={cards}
+      renderCard={renderCard}
+      selectedId={selected}
+      onSelect={e => {
+        onSelect(e)
+        setSelected(e?.id ?? null)
+      }}
+      onPlay={onPlay}
+    />
+  )
+}
+
 function buttons() {
   return screen.getAllByRole('button')
 }
@@ -40,22 +63,7 @@ describe('CardHand', () => {
   it('selects first, then plays the selected card on a second activation', () => {
     const onPlay = vi.fn()
     const onSelect = vi.fn()
-    function Harness() {
-      const [selected, setSelected] = useState<string | null>(null)
-      return (
-        <CardHand
-          cards={cards}
-          renderCard={renderCard}
-          selectedId={selected}
-          onSelect={e => {
-            onSelect(e)
-            setSelected(e?.id ?? null)
-          }}
-          onPlay={onPlay}
-        />
-      )
-    }
-    render(<Harness />)
+    render(<SelectableHand onSelect={onSelect} onPlay={onPlay} />)
     fireEvent.click(buttons()[2])
     expect(onSelect).toHaveBeenLastCalledWith(cards[2])
     expect(onPlay).not.toHaveBeenCalled()
@@ -68,22 +76,7 @@ describe('CardHand', () => {
     const user = userEvent.setup()
     const onPlay = vi.fn()
     const onSelect = vi.fn()
-    function Harness() {
-      const [selected, setSelected] = useState<string | null>(null)
-      return (
-        <CardHand
-          cards={cards}
-          renderCard={renderCard}
-          selectedId={selected}
-          onSelect={e => {
-            onSelect(e)
-            setSelected(e?.id ?? null)
-          }}
-          onPlay={onPlay}
-        />
-      )
-    }
-    render(<Harness />)
+    render(<SelectableHand onSelect={onSelect} onPlay={onPlay} />)
     // Roving tabindex: only one card is in the tab order.
     expect(buttons().filter(b => b.tabIndex === 0)).toHaveLength(1)
     await user.tab()
