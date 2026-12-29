@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -203,13 +204,70 @@ func TestMuteAndUnmute(t *testing.T) {
 	}
 }
 
+func (e testEnv) seedPlayerWithRole(t *testing.T, username string, role store.PlayerRole) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := e.pool.Exec(context.Background(),
+		`INSERT INTO players (id, username, role) VALUES ($1, $2, $3)`, id, username, role)
+	if err != nil {
+		t.Fatalf("seedPlayerWithRole: %v", err)
+	}
+	return id
+}
+
+// The store enforces the ban hierarchy on its own, using the actor's current
+// DB role, so a stale JWT or a handler bug cannot ban a peer or an owner.
+func TestIssueBan_RoleHierarchy(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	owner := env.seedPlayerWithRole(t, "owner", store.RoleOwner)
+	manager := env.seedPlayerWithRole(t, "manager", store.RoleManager)
+	manager2 := env.seedPlayerWithRole(t, "manager2", store.RoleManager)
+	player := env.seedPlayerWithRole(t, "player", store.RolePlayer)
+
+	denied := []struct {
+		name          string
+		actor, target uuid.UUID
+	}{
+		{"manager bans owner", manager, owner},
+		{"manager bans manager", manager, manager2},
+		{"owner bans self", owner, owner},
+		{"player bans player", player, manager},
+	}
+	for _, tc := range denied {
+		if _, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: tc.target, BannedBy: tc.actor}); !errors.Is(err, store.ErrForbidden) {
+			t.Errorf("%s: expected ErrForbidden, got %v", tc.name, err)
+		}
+	}
+	for _, id := range []uuid.UUID{owner, manager, manager2} {
+		if active, _ := env.store.CheckActiveBan(ctx, id); active != nil {
+			t.Errorf("player %s was banned by a denied call", id)
+		}
+	}
+
+	ban, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: manager2, BannedBy: owner})
+	if err != nil {
+		t.Fatalf("owner bans manager: %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, manager); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("manager lifts manager ban: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, owner); err != nil {
+		t.Errorf("owner lifts manager ban: %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, owner); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("lifting twice: expected ErrNotFound, got %v", err)
+	}
+}
+
 // --- Bans --------------------------------------------------------------------
 
 func TestBanFlow(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 
-	admin := env.seedPlayer(t, "admin")
+	admin := env.seedPlayerWithRole(t, "admin", store.RoleManager)
 	player := env.seedPlayer(t, "player")
 
 	reason := "cheating"

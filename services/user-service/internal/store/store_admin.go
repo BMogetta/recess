@@ -2,10 +2,12 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Player is a minimal player record for admin listing purposes.
@@ -100,6 +102,19 @@ func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role Pl
 		return fmt.Errorf("SetPlayerRole: player not found")
 	}
 	return nil
+}
+
+// GetPlayerRole returns the current role of a player, or ErrNotFound.
+func (s *pgStore) GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) {
+	var role PlayerRole
+	err := s.db.QueryRow(ctx, `SELECT role FROM players WHERE id = $1`, playerID).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("GetPlayerRole: %w", err)
+	}
+	return role, nil
 }
 
 func (s *pgStore) ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error) {

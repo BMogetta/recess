@@ -151,7 +151,9 @@ type Store interface {
 	UnmutePlayer(ctx context.Context, muterID, mutedID uuid.UUID) error
 	GetMutedPlayers(ctx context.Context, playerID uuid.UUID) ([]PlayerMute, error)
 
-	// Bans
+	// Bans. IssueBan and LiftBan return ErrForbidden unless the actor's
+	// current role is strictly higher than the target's; owners can never be
+	// banned and nobody can ban or unban themselves.
 	IssueBan(ctx context.Context, params IssueBanParams) (Ban, error)
 	GetBan(ctx context.Context, banID uuid.UUID) (Ban, error)
 	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error
@@ -185,6 +187,7 @@ type Store interface {
 	// Admin — players
 	ListPlayers(ctx context.Context, limit, offset int) ([]Player, error)
 	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) error
+	GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) // ErrNotFound if missing
 
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)

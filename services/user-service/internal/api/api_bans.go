@@ -38,6 +38,9 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if !authorizeBanTarget(w, r, st, callerID, playerID) {
+			return
+		}
 		ban, err := st.IssueBan(r.Context(), store.IssueBanParams{
 			PlayerID:  playerID,
 			BannedBy:  callerID,
@@ -45,6 +48,10 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			ExpiresAt: expiresAt,
 		})
 		if err != nil {
+			if errors.Is(err, store.ErrForbidden) {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to issue ban")
 			return
 		}
@@ -72,9 +79,16 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if !authorizeBanTarget(w, r, st, callerID, ban.PlayerID) {
+			return
+		}
 		if err := st.LiftBan(r.Context(), banID, callerID); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusNotFound, "ban not found or already lifted")
+				return
+			}
+			if errors.Is(err, store.ErrForbidden) {
+				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}
 			writeError(w, http.StatusInternalServerError, "failed to lift ban")
@@ -86,6 +100,33 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		})
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// authorizeBanTarget enforces the moderation hierarchy for issuing or lifting
+// a ban: the caller's role must be strictly higher than the target's, owners
+// can never be banned, and nobody can act on themselves. It writes the error
+// response and returns false when the action is not allowed. The store query
+// enforces the same rule against the caller's current DB role.
+func authorizeBanTarget(w http.ResponseWriter, r *http.Request, st store.Store, callerID, targetID uuid.UUID) bool {
+	if callerID == targetID {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return false
+	}
+	targetRole, err := st.GetPlayerRole(r.Context(), targetID)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "player not found")
+		return false
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load player")
+		return false
+	}
+	callerRole, _ := sharedmw.RoleFromContext(r.Context())
+	if targetRole == store.RoleOwner || hasRole(string(targetRole), callerRole) {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return false
+	}
+	return true
 }
 
 func handleListBans(st store.Store) http.HandlerFunc {
