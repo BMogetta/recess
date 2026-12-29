@@ -261,6 +261,63 @@ func TestIssueBan_RoleHierarchy(t *testing.T) {
 	}
 }
 
+// When rows exist in both directions (B blocks A after A's request to B was
+// accepted), GetFriendship must report the block so DM and join gates see it.
+func TestGetFriendship_BlockWinsOverReverseRow(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+	if _, err := env.store.AcceptFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if _, err := env.store.BlockPlayer(ctx, bob, alice); err != nil {
+		t.Fatalf("BlockPlayer: %v", err)
+	}
+
+	for _, pair := range [][2]uuid.UUID{{alice, bob}, {bob, alice}} {
+		f, err := env.store.GetFriendship(ctx, pair[0], pair[1])
+		if err != nil {
+			t.Fatalf("GetFriendship: %v", err)
+		}
+		if f.Status != store.FriendshipStatusBlocked || f.RequesterID != bob {
+			t.Errorf("GetFriendship(%s, %s) = %s by %s, want blocked by bob", pair[0], pair[1], f.Status, f.RequesterID)
+		}
+	}
+}
+
+// A reverse pending request must not hide an accepted friendship.
+func TestGetFriendship_AcceptedWinsOverReversePending(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+	if _, err := env.store.AcceptFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, bob, alice); err != nil {
+		t.Fatalf("reverse SendFriendRequest: %v", err)
+	}
+
+	f, err := env.store.GetFriendship(ctx, alice, bob)
+	if err != nil {
+		t.Fatalf("GetFriendship: %v", err)
+	}
+	if f.Status != store.FriendshipStatusAccepted {
+		t.Errorf("GetFriendship = %s, want accepted", f.Status)
+	}
+}
+
 // --- Bans --------------------------------------------------------------------
 
 func TestBanFlow(t *testing.T) {

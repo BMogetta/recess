@@ -54,7 +54,8 @@ func (m *mockStore) GetFriendship(_ context.Context, playerA, playerB uuid.UUID)
 	if f, ok := m.friendships[friendKey(playerB, playerA)]; ok {
 		return f, nil
 	}
-	return store.Friendship{}, store.ErrNotFound
+	// Matches the Postgres store: no relationship is a zero value, not an error.
+	return store.Friendship{}, nil
 }
 
 func (m *mockStore) ListFriends(_ context.Context, playerID uuid.UUID) ([]store.FriendshipView, error) {

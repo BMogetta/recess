@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/recess/services/user-service/internal/store"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -26,6 +28,32 @@ func TestSendFriendRequest(t *testing.T) {
 	// Verify friendship stored.
 	if _, ok := st.friendships[friendKey(requester, target)]; !ok {
 		t.Fatal("friendship not stored")
+	}
+}
+
+// A blocked player (either direction) cannot send a friend request, which
+// would otherwise reach the blocker as a notification.
+func TestSendFriendRequest_Blocked(t *testing.T) {
+	for _, blockerIsTarget := range []bool{true, false} {
+		st := newMockStore()
+		router := newTestRouter(st)
+		requester := uuid.New()
+		target := uuid.New()
+		if blockerIsTarget {
+			_, _ = st.BlockPlayer(context.Background(), target, requester)
+		} else {
+			_, _ = st.BlockPlayer(context.Background(), requester, target)
+		}
+
+		path := fmt.Sprintf("/api/v1/players/%s/friends/%s", requester, target)
+		rec := postJSONAs(t, router, path, requester, sharedmw.RolePlayer, nil)
+
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("blockerIsTarget=%v: expected 403, got %d: %s", blockerIsTarget, rec.Code, rec.Body.String())
+		}
+		if f, ok := st.friendships[friendKey(requester, target)]; ok && f.Status == store.FriendshipStatusPending {
+			t.Fatalf("blockerIsTarget=%v: pending request stored despite block", blockerIsTarget)
+		}
 	}
 }
 

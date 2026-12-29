@@ -97,6 +97,17 @@ func handleSendFriendRequest(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "cannot send friend request to yourself")
 			return
 		}
+		// A block in either direction also stops friend requests, so a blocked
+		// player cannot keep reaching the blocker through notifications.
+		existing, err := st.GetFriendship(r.Context(), requesterID, targetID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to send friend request")
+			return
+		}
+		if existing.Status == store.FriendshipStatusBlocked {
+			writeError(w, http.StatusForbidden, "cannot send a friend request to this player")
+			return
+		}
 		friendship, err := st.SendFriendRequest(r.Context(), requesterID, targetID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to send friend request")

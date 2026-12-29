@@ -8,12 +8,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// GetFriendship returns the relationship between two players. Rows can exist
+// in both directions (for example B blocks A after accepting A's request), so
+// a block always wins (callers gate DMs and room joins on it), then an
+// accepted friendship beats a stray pending row in the other direction.
 func (s *pgStore) GetFriendship(ctx context.Context, playerA, playerB uuid.UUID) (Friendship, error) {
 	row := s.db.QueryRow(ctx, `
 		SELECT requester_id, addressee_id, status, note, created_at, updated_at
 		FROM users.friendships
 		WHERE (requester_id = $1 AND addressee_id = $2)
 		   OR (requester_id = $2 AND addressee_id = $1)
+		ORDER BY CASE status WHEN 'blocked' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END, updated_at DESC
 		LIMIT 1
 	`, playerA, playerB)
 
