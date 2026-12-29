@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"go.opentelemetry.io/otel/attribute"
 	otellog "go.opentelemetry.io/otel/log"
 	"go.opentelemetry.io/otel/log/global"
 )
@@ -31,16 +32,16 @@ func (h *otelHandler) Handle(ctx context.Context, r slog.Record) error {
 
 	record.SetSeverity(slogLevelToOtel(r.Level))
 	record.SetSeverityText(r.Level.String())
-	record.SetBody(otellog.StringValue(r.Message))
+	record.SetBody(attribute.StringValue(r.Message))
 	record.SetTimestamp(r.Time)
 
 	// Forward slog attributes as OTel log attributes.
 	r.Attrs(func(a slog.Attr) bool {
-		record.AddAttributes(otellog.String(a.Key, a.Value.String()))
+		record.AddAttributes(attribute.String(a.Key, a.Value.String()))
 		return true
 	})
 	for _, a := range h.attrs {
-		record.AddAttributes(otellog.String(a.Key, a.Value.String()))
+		record.AddAttributes(attribute.String(a.Key, a.Value.String()))
 	}
 
 	h.logger.Emit(ctx, record)
