@@ -269,19 +269,24 @@ export function MapSheet({
 }
 
 function RoomFace({ room }: { room: MapRoom }) {
+  const shape = markShapeFor({ state: room.state, kind: 'check' })
   return (
     <>
-      {room.condition ? (
-        <span className={styles.condition} aria-hidden='true' data-condition={room.condition.kind}>
-          {conditionText(room.condition)}
-        </span>
-      ) : (
-        room.value !== undefined && (
-          <span className={styles.value} aria-hidden='true'>
-            {room.value}
+      {/* Value and mark side by side, so a mark never hides the printed value. */}
+      <span className={styles.face} aria-hidden='true' data-marked={shape ? 'true' : undefined}>
+        {room.condition ? (
+          <span className={styles.condition} data-condition={room.condition.kind}>
+            {conditionText(room.condition)}
           </span>
-        )
-      )}
+        ) : (
+          room.value !== undefined && <span className={styles.value}>{room.value}</span>
+        )}
+        {shape && (
+          <span className={styles.markSlot}>
+            <Mark shape={shape} pending={room.state === 'pending'} seed={room.id} />
+          </span>
+        )}
+      </span>
       {room.reward && (
         <span className={styles.reward} aria-hidden='true'>
           {room.reward.icon}
@@ -293,11 +298,6 @@ function RoomFace({ room }: { room: MapRoom }) {
           {room.action.dice ? <span className={styles.diceBadge}>{room.action.dice}</span> : null}
         </span>
       )}
-      <Mark
-        shape={markShapeFor({ state: room.state, kind: 'check' })}
-        pending={room.state === 'pending'}
-        seed={room.id}
-      />
     </>
   )
 }

@@ -5,9 +5,12 @@
 
 .mark {
   position: absolute;
-  inset: 8%;
-  width: 84%;
-  height: 84%;
+  top: 50%;
+  left: 50%;
+  /* Capped so marks in large cells stay pen-sized instead of covering the cell. */
+  width: min(84%, 56px);
+  height: min(84%, 56px);
+  transform: translate(-50%, -50%);
   overflow: visible;
   pointer-events: none;
 }

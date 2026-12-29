@@ -51,6 +51,7 @@
 .room,
 .block {
   position: absolute;
+  container-type: size;
   padding: 0;
   border: 1.5px dashed var(--color-pen);
   border-radius: 0;
@@ -147,26 +148,46 @@
   z-index: var(--z-raised);
 }
 
-.value,
-.condition {
+/* Room content scales with the room (container units) between two token
+   sizes, so values and conditions stay legible in big and small rooms. */
+.face {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  color: var(--color-pen);
+  gap: 4cqmin;
   pointer-events: none;
 }
 
+.value,
+.condition {
+  font-family: var(--font-display);
+  color: var(--color-pen);
+  line-height: 1;
+}
+
 .value {
-  font-size: var(--text-xl);
+  font-size: clamp(var(--text-lg), 30cqmin, calc(var(--text-2xl) * 1.6));
 }
 
 .condition {
-  font-size: var(--text-sm);
+  font-size: clamp(var(--text-sm), 22cqmin, calc(var(--text-2xl) * 1.2));
   letter-spacing: 0.02em;
   white-space: nowrap;
+}
+
+/* The pen mark keeps a normal cell size and sits beside the value. */
+.markSlot {
+  position: relative;
+  flex: none;
+  width: clamp(28px, 30cqmin, 52px);
+  aspect-ratio: 1;
+}
+
+.face[data-marked] .value,
+.face[data-marked] .condition {
+  opacity: 0.75;
 }
 
 .reward,
@@ -225,11 +246,18 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: var(--space-1);
+  /* Clear of the frame (and the inner rule of large blocks) on every side. */
+  padding: var(--space-2) var(--space-2) var(--space-1);
   pointer-events: none;
 }
 
+.block[data-size="large"] .blockInner {
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
 .blockName {
+  max-width: 100%;
+  padding: 0 var(--space-1);
   font-family: var(--font-display);
   font-size: var(--text-2xs);
   letter-spacing: 0.06em;
@@ -319,14 +347,4 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-  .value {
-    font-size: var(--text-lg);
-  }
-
-  .condition {
-    font-size: var(--text-xs);
-  }
 }
