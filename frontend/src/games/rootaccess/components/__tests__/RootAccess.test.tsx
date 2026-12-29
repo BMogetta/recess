@@ -189,3 +189,19 @@ describe('RootAccess spectator view', () => {
     expect(screen.queryByText('you')).not.toBeInTheDocument()
   })
 })
+
+describe('RootAccess opponent hand size', () => {
+  function opponentCards() {
+    return within(screen.getByTestId('opponent-hand')).getAllByTestId('card')
+  }
+
+  it('uses hand_counts from the server when present', () => {
+    renderGame({ ...baseState(LOCAL, OPP), hand_counts: { [LOCAL]: 2, [OPP]: 3 } })
+    expect(opponentCards()).toHaveLength(3)
+  })
+
+  it('falls back to one card between turns when hand_counts is absent', () => {
+    renderGame(baseState(LOCAL, OPP))
+    expect(opponentCards()).toHaveLength(1)
+  })
+})

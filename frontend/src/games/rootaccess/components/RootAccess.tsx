@@ -48,6 +48,9 @@ export interface RootAccessState {
   deck: string[]
   /** Cards left in the deck. Preferred over deck.length when present. */
   deck_count?: number
+  /** Cards each player holds. Opponent hands are filtered, so this is the
+   * only way to know their size. Absent from older servers. */
+  hand_counts?: Record<string, number>
   hands: Record<string, string[]>
   /**
    * Winner of the most recently completed round. Persists across round
@@ -254,10 +257,12 @@ export function RootAccess({
 
   function opponentHandSize(id: string): number {
     if (state.eliminated.includes(id)) return 0
+    const counted = state.hand_counts?.[id]
+    if (typeof counted === 'number') return counted
     const reported = state.hands[id]?.length
     if (reported && reported > 0) return reported
-    // The server filters opponent hands to empty. Between turns a player holds
-    // one card; on their turn they have drawn a second.
+    // Older servers send neither counts nor opponent cards. Between turns a
+    // player holds one card; on their turn they have drawn a second.
     return id === currentPlayerId && state.phase === 'playing' && !isOver ? 2 : 1
   }
 

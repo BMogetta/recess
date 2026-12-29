@@ -125,7 +125,7 @@ function withDiscards(
   return { ...state, discard_order: order, discard_piles: piles }
 }
 
-function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccessState> {
+function rootAccessFixtureRaw(scenario: PreviewScenario): PreviewFixture<RootAccessState> {
   switch (scenario) {
     case 'start': {
       const state: RootAccessState = {
@@ -251,7 +251,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
       }
     }
     case 'spectator': {
-      const mid = rootAccessFixture('mid')
+      const mid = rootAccessFixtureRaw('mid')
       return {
         ...mid,
         state: { ...mid.state, hands: { [LOCAL_ID]: [], [ADA]: [], [LIN]: [] } },
@@ -262,6 +262,25 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
       }
     }
   }
+}
+
+/** Adds the server's per-player hand sizes, derived from the fixture. */
+function withHandCounts(f: PreviewFixture<RootAccessState>): PreviewFixture<RootAccessState> {
+  const { state } = f
+  const live = state.phase === 'playing'
+  const hand_counts = Object.fromEntries(
+    state.players.map(id => {
+      if (state.eliminated.includes(id)) return [id, 0]
+      const known = state.hands[id]?.length ?? 0
+      if (known > 0) return [id, known]
+      return [id, live && id === f.currentPlayerId ? 2 : 1]
+    }),
+  )
+  return { ...f, state: { ...state, hand_counts } }
+}
+
+function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccessState> {
+  return withHandCounts(rootAccessFixtureRaw(scenario))
 }
 
 // ---------------------------------------------------------------------------
@@ -342,6 +361,11 @@ export function getFixture(game: PreviewGame, scenario: PreviewScenario): Previe
 // They only cover what the preview needs to exercise motion, not game rules.
 // ---------------------------------------------------------------------------
 
+function bumpCount(state: RootAccessState, playerId: string, delta: number) {
+  const counts = state.hand_counts ?? {}
+  return { ...counts, [playerId]: Math.max(0, (counts[playerId] ?? 1) + delta) }
+}
+
 export function applyRootAccessPlay(
   state: RootAccessState,
   playerId: string,
@@ -361,6 +385,7 @@ export function applyRootAccessPlay(
     discard_order: order,
     discard_piles: piles,
     protected: state.protected.filter(id => id !== playerId),
+    hand_counts: bumpCount(state, playerId, -1),
   }
 }
 
@@ -372,7 +397,12 @@ export function applyRootAccessDraw(state: RootAccessState, playerId: string): R
   const hand = [...(state.hands[playerId] ?? [])]
   // Opponent hands are filtered to [] by the server; keep that shape.
   if (playerId === LOCAL_ID) hand.push(drawn)
-  return { ...state, ...hiddenDeck(left - 1), hands: { ...state.hands, [playerId]: hand } }
+  return {
+    ...state,
+    ...hiddenDeck(left - 1),
+    hands: { ...state.hands, [playerId]: hand },
+    hand_counts: bumpCount(state, playerId, 1),
+  }
 }
 
 export function applyTicTacToeMove(
