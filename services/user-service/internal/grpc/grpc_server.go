@@ -2,8 +2,10 @@ package grpc
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
+	"github.com/recess/services/user-service/internal/social"
 	"github.com/recess/services/user-service/internal/store"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"google.golang.org/grpc/codes"
@@ -14,10 +16,11 @@ import (
 type Server struct {
 	userv1.UnimplementedUserServiceServer
 	store store.Store
+	pub   social.AcceptedPublisher
 }
 
-func NewServer(st store.Store) *Server {
-	return &Server{store: st}
+func NewServer(st store.Store, pub social.AcceptedPublisher) *Server {
+	return &Server{store: st, pub: pub}
 }
 
 // CheckBan is called by game-server on login and WebSocket connect.
@@ -90,7 +93,10 @@ func (s *Server) AcceptFriendRequest(ctx context.Context, req *userv1.AcceptFrie
 		return nil, status.Errorf(codes.InvalidArgument, "invalid addressee_id: %v", err)
 	}
 
-	if _, err := s.store.AcceptFriendRequest(ctx, requesterID, addresseeID); err != nil {
+	if _, err := social.AcceptFriendRequest(ctx, s.store, s.pub, requesterID, addresseeID, ""); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, status.Error(codes.NotFound, "friend request not found")
+		}
 		return nil, status.Errorf(codes.Internal, "accept friend request: %v", err)
 	}
 

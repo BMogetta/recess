@@ -86,7 +86,7 @@ func main() {
 	grpcServer := grpc.NewServer(
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 	)
-	userv1.RegisterUserServiceServer(grpcServer, usgrpc.NewServer(st))
+	userv1.RegisterUserServiceServer(grpcServer, usgrpc.NewServer(st, pub))
 
 	lis, err := net.Listen("tcp", grpcAddr)
 	if err != nil {

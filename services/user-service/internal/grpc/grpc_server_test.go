@@ -16,10 +16,11 @@ import (
 
 type mockStore struct {
 	store.Store // embed to satisfy interface; unused methods panic
-	ban        *store.Ban
-	friendship store.Friendship
-	mutes      []store.PlayerMute
-	acceptErr  error
+	ban         *store.Ban
+	friendship  store.Friendship
+	mutes       []store.PlayerMute
+	acceptErr   error
+	username    string
 }
 
 func (m *mockStore) CheckActiveBan(_ context.Context, _ uuid.UUID) (*store.Ban, error) {
@@ -31,6 +32,20 @@ func (m *mockStore) GetFriendship(_ context.Context, _, _ uuid.UUID) (store.Frie
 func (m *mockStore) GetMutedPlayers(_ context.Context, _ uuid.UUID) ([]store.PlayerMute, error) {
 	return m.mutes, nil
 }
+func (m *mockStore) GetProfile(_ context.Context, playerID uuid.UUID) (store.PlayerProfile, error) {
+	return store.PlayerProfile{PlayerID: playerID, Username: m.username}, nil
+}
+
+type mockPublisher struct {
+	accepted []store.Friendship
+	username string
+}
+
+func (p *mockPublisher) PublishFriendshipAccepted(_ context.Context, f store.Friendship, username string) {
+	p.accepted = append(p.accepted, f)
+	p.username = username
+}
+
 func (m *mockStore) AcceptFriendRequest(_ context.Context, requesterID, addresseeID uuid.UUID) (store.Friendship, error) {
 	if m.acceptErr != nil {
 		return store.Friendship{}, m.acceptErr
@@ -45,7 +60,7 @@ func (m *mockStore) AcceptFriendRequest(_ context.Context, requesterID, addresse
 // --- CheckBan ----------------------------------------------------------------
 
 func TestCheckBan_NotBanned(t *testing.T) {
-	s := NewServer(&mockStore{ban: nil})
+	s := NewServer(&mockStore{ban: nil}, &mockPublisher{})
 
 	resp, err := s.CheckBan(context.Background(), &userv1.CheckBanRequest{
 		PlayerId: uuid.NewString(),
@@ -65,7 +80,7 @@ func TestCheckBan_Banned(t *testing.T) {
 		ID:        uuid.New(),
 		Reason:    &reason,
 		ExpiresAt: &expiry,
-	}})
+	}}, &mockPublisher{})
 
 	resp, err := s.CheckBan(context.Background(), &userv1.CheckBanRequest{
 		PlayerId: uuid.NewString(),
@@ -89,7 +104,7 @@ func TestCheckBan_BannedNoExpiry(t *testing.T) {
 	s := NewServer(&mockStore{ban: &store.Ban{
 		ID:     uuid.New(),
 		Reason: &reason,
-	}})
+	}}, &mockPublisher{})
 
 	resp, err := s.CheckBan(context.Background(), &userv1.CheckBanRequest{
 		PlayerId: uuid.NewString(),
@@ -106,7 +121,7 @@ func TestCheckBan_BannedNoExpiry(t *testing.T) {
 }
 
 func TestCheckBan_InvalidPlayerID(t *testing.T) {
-	s := NewServer(&mockStore{})
+	s := NewServer(&mockStore{}, &mockPublisher{})
 
 	_, err := s.CheckBan(context.Background(), &userv1.CheckBanRequest{
 		PlayerId: "not-a-uuid",
@@ -122,7 +137,7 @@ func TestCheckBan_InvalidPlayerID(t *testing.T) {
 // --- GetFriendship -----------------------------------------------------------
 
 func TestGetFriendship_None(t *testing.T) {
-	s := NewServer(&mockStore{friendship: store.Friendship{}})
+	s := NewServer(&mockStore{friendship: store.Friendship{}}, &mockPublisher{})
 
 	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
 		PlayerAId: uuid.NewString(),
@@ -143,7 +158,7 @@ func TestGetFriendship_Accepted(t *testing.T) {
 		RequesterID: a,
 		AddresseeID: b,
 		Status:      store.FriendshipStatusAccepted,
-	}})
+	}}, &mockPublisher{})
 
 	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
 		PlayerAId: a.String(),
@@ -166,7 +181,7 @@ func TestGetFriendship_Blocked(t *testing.T) {
 		RequesterID: blocker,
 		AddresseeID: uuid.New(),
 		Status:      store.FriendshipStatusBlocked,
-	}})
+	}}, &mockPublisher{})
 
 	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
 		PlayerAId: blocker.String(),
@@ -184,7 +199,7 @@ func TestGetFriendship_Blocked(t *testing.T) {
 }
 
 func TestGetFriendship_InvalidPlayerA(t *testing.T) {
-	s := NewServer(&mockStore{})
+	s := NewServer(&mockStore{}, &mockPublisher{})
 
 	_, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
 		PlayerAId: "bad",
@@ -196,7 +211,7 @@ func TestGetFriendship_InvalidPlayerA(t *testing.T) {
 }
 
 func TestGetFriendship_InvalidPlayerB(t *testing.T) {
-	s := NewServer(&mockStore{})
+	s := NewServer(&mockStore{}, &mockPublisher{})
 
 	_, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
 		PlayerAId: uuid.NewString(),
@@ -210,7 +225,7 @@ func TestGetFriendship_InvalidPlayerB(t *testing.T) {
 // --- GetMutes ----------------------------------------------------------------
 
 func TestGetMutes_Empty(t *testing.T) {
-	s := NewServer(&mockStore{mutes: []store.PlayerMute{}})
+	s := NewServer(&mockStore{mutes: []store.PlayerMute{}}, &mockPublisher{})
 
 	resp, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
 		PlayerId: uuid.NewString(),
@@ -229,7 +244,7 @@ func TestGetMutes_WithMutes(t *testing.T) {
 	s := NewServer(&mockStore{mutes: []store.PlayerMute{
 		{MuterID: muter, MutedID: m1},
 		{MuterID: muter, MutedID: m2},
-	}})
+	}}, &mockPublisher{})
 
 	resp, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
 		PlayerId: muter.String(),
@@ -246,7 +261,7 @@ func TestGetMutes_WithMutes(t *testing.T) {
 }
 
 func TestGetMutes_InvalidPlayerID(t *testing.T) {
-	s := NewServer(&mockStore{})
+	s := NewServer(&mockStore{}, &mockPublisher{})
 
 	_, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
 		PlayerId: "bad",
@@ -258,20 +273,49 @@ func TestGetMutes_InvalidPlayerID(t *testing.T) {
 
 // --- AcceptFriendRequest -----------------------------------------------------
 
+// Accepting through gRPC (the notification action) must publish the same
+// complete friendship.accepted event as the HTTP path.
 func TestAcceptFriendRequest_Success(t *testing.T) {
-	s := NewServer(&mockStore{})
+	pub := &mockPublisher{}
+	s := NewServer(&mockStore{username: "bob"}, pub)
+	requester, addressee := uuid.New(), uuid.New()
+
+	_, err := s.AcceptFriendRequest(context.Background(), &userv1.AcceptFriendRequestRequest{
+		RequesterId: requester.String(),
+		AddresseeId: addressee.String(),
+	})
+	if err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if len(pub.accepted) != 1 {
+		t.Fatalf("expected one friendship.accepted publish, got %d", len(pub.accepted))
+	}
+	if pub.accepted[0].RequesterID != requester || pub.accepted[0].AddresseeID != addressee {
+		t.Errorf("wrong ids published: %+v", pub.accepted[0])
+	}
+	if pub.username != "bob" {
+		t.Errorf("addressee username = %q, want bob", pub.username)
+	}
+}
+
+func TestAcceptFriendRequest_NotFound(t *testing.T) {
+	pub := &mockPublisher{}
+	s := NewServer(&mockStore{acceptErr: store.ErrNotFound}, pub)
 
 	_, err := s.AcceptFriendRequest(context.Background(), &userv1.AcceptFriendRequestRequest{
 		RequesterId: uuid.NewString(),
 		AddresseeId: uuid.NewString(),
 	})
-	if err != nil {
-		t.Fatalf("AcceptFriendRequest: %v", err)
+	if status.Code(err) != codes.NotFound {
+		t.Errorf("expected NotFound, got %s", status.Code(err))
+	}
+	if len(pub.accepted) != 0 {
+		t.Errorf("published %d events for a missing request", len(pub.accepted))
 	}
 }
 
 func TestAcceptFriendRequest_InvalidRequesterID(t *testing.T) {
-	s := NewServer(&mockStore{})
+	s := NewServer(&mockStore{}, &mockPublisher{})
 
 	_, err := s.AcceptFriendRequest(context.Background(), &userv1.AcceptFriendRequestRequest{
 		RequesterId: "bad",
@@ -283,7 +327,7 @@ func TestAcceptFriendRequest_InvalidRequesterID(t *testing.T) {
 }
 
 func TestAcceptFriendRequest_StoreError(t *testing.T) {
-	s := NewServer(&mockStore{acceptErr: context.DeadlineExceeded})
+	s := NewServer(&mockStore{acceptErr: context.DeadlineExceeded}, &mockPublisher{})
 
 	_, err := s.AcceptFriendRequest(context.Background(), &userv1.AcceptFriendRequestRequest{
 		RequesterId: uuid.NewString(),
