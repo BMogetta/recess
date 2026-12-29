@@ -158,7 +158,14 @@ export function RoomsTab({ callerRole }: Props) {
               <tr
                 key={r.id}
                 className={styles.clickableRow}
+                tabIndex={0}
                 onClick={() => handleSelectRoom(r.id)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleSelectRoom(r.id)
+                  }
+                }}
                 {...testId(`room-row-${r.id}`)}
               >
                 <td>{r.code}</td>

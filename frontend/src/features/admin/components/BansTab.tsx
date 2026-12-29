@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { admin } from '@/features/admin/api'
 import type { Ban } from '@/lib/schema-generated.zod'
+import { ModalOverlay } from '@/ui/ModalOverlay'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -113,22 +114,12 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
       </div>
 
       {showDialog && (
-        // biome-ignore lint/a11y/useSemanticElements: backdrop is a click-outside target, not a button
-        <div
-          className={styles.dialogBackdrop}
-          role='button'
-          tabIndex={0}
-          aria-label='Close dialog'
-          onClick={() => setShowDialog(false)}
-          onKeyDown={e => e.key === 'Escape' && setShowDialog(false)}
-        >
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: stopPropagation on the dialog card is only to block backdrop clicks */}
+        <ModalOverlay onClose={() => setShowDialog(false)}>
           <div
             className={`card ${styles.dialog}`}
             role='dialog'
             aria-modal='true'
             aria-labelledby='ban-dialog-title'
-            onClick={e => e.stopPropagation()}
             {...testId('ban-dialog')}
           >
             <h3 id='ban-dialog-title'>Ban Player</h3>
@@ -196,7 +187,7 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
               </button>
             </div>
           </div>
-        </div>
+        </ModalOverlay>
       )}
 
       {loading ? (

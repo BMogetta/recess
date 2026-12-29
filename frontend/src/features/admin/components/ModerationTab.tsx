@@ -153,7 +153,14 @@ export function ModerationTab({ callerRole, onBanPlayer }: Props) {
               <tr
                 key={r.id}
                 className={styles.clickableRow}
+                tabIndex={0}
                 onClick={() => setSelected(r)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setSelected(r)
+                  }
+                }}
                 {...testId(`report-row-${r.id}`)}
               >
                 <td className={styles.muted}>{r.reporter_id}</td>

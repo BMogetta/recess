@@ -48,7 +48,9 @@ export function Admin() {
     <div className={styles.root} {...testId('admin-panel')}>
       <header className={styles.header}>
         <div className={styles.title}>
-          <span className={styles.icon}>&#x2699;</span>
+          <span className={styles.icon} aria-hidden='true'>
+            &#x2699;
+          </span>
           Admin Panel
         </div>
         <span className={styles.roleBadge} data-role={player.role}>
@@ -62,6 +64,7 @@ export function Admin() {
             type='button'
             key={key}
             className={`${styles.tab} ${tab === key ? styles.tabActive : ''}`}
+            aria-pressed={tab === key}
             onClick={() => setTab(key as Tab)}
             {...testId(`tab-${key}`)}
           >
