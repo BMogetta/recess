@@ -17,7 +17,17 @@ export {
   type RingSpec,
   ringLayout,
 } from './layout'
+export { MapSheet, mapSpaceLabel } from './MapSheet'
 export { Mark, type MarkShape } from './Mark'
+export {
+  conditionText,
+  conditionWords,
+  connectedIds,
+  type Edge,
+  mapEdges,
+  sharedEdge,
+  walkOrder,
+} from './mapGraph'
 export { NodeMap } from './NodeMap'
 export { type OpponentSheet, OpponentSheets } from './OpponentSheets'
 export { RoundBar } from './RoundBar'
@@ -28,12 +38,19 @@ export type {
   CellKind,
   CellState,
   CellTint,
+  DiceCondition,
   FreeformCell,
   FreeformGroup,
   FreeformSheetProps,
   GroupOutline,
+  MapBlock,
+  MapCellVariant,
+  MapIcon,
   MapNode,
   MapPath,
+  MapRoom,
+  MapSheetProps,
+  MapSpace,
   NodeMapProps,
   NodeState,
   PathState,

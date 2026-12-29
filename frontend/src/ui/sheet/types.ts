@@ -166,3 +166,76 @@ export interface FreeformSheetProps {
   onActivate?: (cell: FreeformCell) => void
   onErase?: (cell: FreeformCell) => void
 }
+
+// ---------------------------------------------------------------------------
+// Connected maps: rectangular rooms of any size joined by declared neighbours.
+// ---------------------------------------------------------------------------
+
+export type MapCellVariant = 'plain' | 'shaded' | 'blue' | 'green' | 'treasure' | 'highlight'
+
+/** A dice condition shown instead of a value, for example "die = die" or "sum >= 9". */
+export type DiceCondition =
+  | { kind: 'pair'; relation: '=' | '<' | '>' }
+  | { kind: 'sum'; relation: '=' | '>=' | '<='; target: number }
+  | { kind: 'single'; relation: '=' | '>=' | '<='; target: number }
+
+export interface MapIcon {
+  icon: ReactNode
+  /** Accessible name, for example "gem". */
+  label: string
+}
+
+interface MapNodeBase {
+  id: string
+  /** Accessible position or name, for example "Cell 2b". */
+  name: string
+  /** Kind of space, for example "room"; part of the accessible name. */
+  type?: string
+  /** Top-left corner and size in the map's coordinate space. */
+  x: number
+  y: number
+  w: number
+  h: number
+  /** Declared connections. Touching rooms are not connected unless listed. */
+  neighbors: string[]
+  state: CellState
+}
+
+export interface MapRoom extends MapNodeBase {
+  kind: 'room'
+  value?: number | string
+  condition?: DiceCondition
+  variant?: MapCellVariant
+  reward?: MapIcon
+  action?: MapIcon & { dice?: number }
+}
+
+export interface MapBlock extends MapNodeBase {
+  kind: 'block'
+  /** Larger creatures render as a large block. */
+  size?: 'regular' | 'large'
+  illustration?: ReactNode
+  /** Values that may be written against this block. */
+  accepts: (number | string)[]
+  health: number
+  /** Health boxes already marked. */
+  marked: number
+  /** Boxes marked this round. */
+  pending?: number
+  columns?: 1 | 2
+  reward?: string
+}
+
+export type MapSpace = MapRoom | MapBlock
+
+export interface MapSheetProps {
+  label: string
+  spaces: MapSpace[]
+  width: number
+  height: number
+  /** Where Tab order starts walking the connections. */
+  startId?: string
+  readOnly?: boolean
+  onActivate?: (space: MapSpace) => void
+  onErase?: (space: MapSpace) => void
+}
