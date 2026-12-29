@@ -299,6 +299,8 @@ func (s *Service) Dequeue(ctx context.Context, playerID uuid.UUID) (bool, error)
 // If both players have accepted, the room is created, the session is started,
 // and match_ready is published to both players via Redis.
 // Returns ErrMatchNotFound if the match has already expired or been resolved.
+// Returns ErrMatchStartFailed if the match could not be started; both players
+// are then back in the queue with their original wait time.
 func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) error {
 	key := pendingKey(matchID)
 
@@ -338,9 +340,10 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 		return nil
 	}
 
-	// Extract MMRs before deleting the pending record.
+	// Extract MMRs and join times before deleting the pending record.
 	mmrA, _ := strconv.ParseFloat(fields["mmr_a"], 64)
 	mmrB, _ := strconv.ParseFloat(fields["mmr_b"], 64)
+	joinedA, joinedB := fields["joined_a"], fields["joined_b"]
 
 	// Both accepted — delete pending + shadow and cancel expiry task
 	// before starting the match to prevent double-processing.
@@ -351,9 +354,65 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 	}
 	s.cancelExpiry(matchID)
 
-	err = s.startMatch(ctx, playerA, playerB, mmrA, mmrB)
+	if err := s.startMatch(ctx, playerA, playerB, mmrA, mmrB); err != nil {
+		// The pending record and expiry task are gone, so nothing else will
+		// resolve this match. Put both players back where they were.
+		s.recoverFailedMatch(context.WithoutCancel(ctx), matchID, []requeueEntry{
+			{playerID: playerA, mmr: mmrA, joinedAt: joinedA},
+			{playerID: playerB, mmr: mmrB, joinedAt: joinedB},
+		}, err)
+		return fmt.Errorf("%w: %w", ErrMatchStartFailed, err)
+	}
 	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
-	return err
+	return nil
+}
+
+// requeueEntry is a player to put back in the queue with their original
+// MMR and join time, so a failed match start does not cost them priority.
+type requeueEntry struct {
+	playerID uuid.UUID
+	mmr      float64
+	joinedAt string // RFC 3339; empty means "now"
+}
+
+// recoverFailedMatch returns both players of a match that could not be
+// started to the queue, keeping their original wait time, and tells them so.
+func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, players []requeueEntry, cause error) {
+	slog.Error("queue: match start failed, re-queueing players",
+		"match_id", matchID, "error", cause)
+
+	for _, p := range players {
+		s.clearPlayerMatch(ctx, matchID, p.playerID)
+
+		joinedAt := p.joinedAt
+		if _, err := time.Parse(time.RFC3339, joinedAt); err != nil {
+			joinedAt = time.Now().UTC().Format(time.RFC3339)
+		}
+		res, err := enqueueScript.Run(ctx, s.rdb,
+			[]string{keyQueueSortedSet, metaKey(p.playerID), playerMatchKey(p.playerID)},
+			p.playerID.String(),
+			strconv.FormatFloat(p.mmr, 'f', -1, 64),
+			joinedAt,
+			int(QueueMetaTTL.Seconds()),
+		).Int()
+		if err != nil {
+			slog.Error("queue: re-queue after failed match start",
+				"match_id", matchID, "player_id", p.playerID, "error", err)
+			s.publishToPlayer(ctx, p.playerID, sharedws.Event{
+				Type:    sharedws.EventMatchCancelled,
+				Payload: map[string]any{"match_id": matchID, "reason": "server_error"},
+			})
+			continue
+		}
+		if res != 1 {
+			// Already queued again or in another match: nothing to restore.
+			continue
+		}
+		s.publishToPlayer(ctx, p.playerID, sharedws.Event{
+			Type:    sharedws.EventQueueJoined,
+			Payload: map[string]any{"match_id": matchID, "reason": "match_start_failed"},
+		})
+	}
 }
 
 // Decline records that playerID has declined the proposed match.
@@ -542,7 +601,8 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 // proposeScript claims both players for a match in one atomic step: it
 // re-validates that both are still queued and not confirming another match,
 // removes them from the queue, and writes the pending, shadow and per-player
-// match keys. Returns 1 if the match was created, 0 if either player was gone.
+// match keys. The pending record keeps each player's joined_at so a failed
+// match start can restore their wait time. Returns 1 if the match was created, 0 if either player was gone.
 //
 // KEYS: 1 queue, 2 meta A, 3 meta B, 4 pending, 5 shadow, 6 player match A,
 // 7 player match B.
@@ -555,10 +615,13 @@ end
 if redis.call('EXISTS', KEYS[6]) == 1 or redis.call('EXISTS', KEYS[7]) == 1 then
   return 0
 end
+local joined_a = redis.call('HGET', KEYS[2], 'joined_at') or ''
+local joined_b = redis.call('HGET', KEYS[3], 'joined_at') or ''
 redis.call('ZREM', KEYS[1], ARGV[1], ARGV[2])
 redis.call('DEL', KEYS[2], KEYS[3])
 redis.call('HSET', KEYS[4], 'player_a', ARGV[1], 'player_b', ARGV[2],
-  'accepted_a', '0', 'accepted_b', '0', 'mmr_a', ARGV[4], 'mmr_b', ARGV[5])
+  'accepted_a', '0', 'accepted_b', '0', 'mmr_a', ARGV[4], 'mmr_b', ARGV[5],
+  'joined_a', joined_a, 'joined_b', joined_b)
 redis.call('EXPIRE', KEYS[4], ARGV[6])
 redis.call('HSET', KEYS[5], 'player_a', ARGV[1], 'player_b', ARGV[2],
   'accepted_a', '0', 'accepted_b', '0')
@@ -829,7 +892,9 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		Mode:   "ranked",
 	})
 	if err != nil {
-		return fmt.Errorf("startMatch: start session: %w", err)
+		// The room stays behind in waiting state; game-server's reaper
+		// removes ranked rooms whose session never started.
+		return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
 	}
 
 	payload := map[string]any{
@@ -898,6 +963,10 @@ var (
 	ErrMatchPending        = fmt.Errorf("player is confirming a proposed match")
 	ErrMatchNotFound       = fmt.Errorf("match not found or already expired")
 	ErrNotMatchParticipant = fmt.Errorf("player is not a participant in this match")
+
+	// ErrMatchStartFailed means both players accepted but the room or session
+	// could not be created. Both players were returned to the queue.
+	ErrMatchStartFailed = fmt.Errorf("match could not be started")
 )
 
 // ResetPlayer removes all queue state for a player: queue entry, metadata,

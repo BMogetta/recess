@@ -122,6 +122,7 @@ func handleLeaveQueue(svc *queue.Service) http.HandlerFunc {
 // Body: { "match_id": "uuid" }
 // Records that the player accepts the proposed match.
 // 404 if the match has expired or already been resolved.
+// 503 if the match could not be started; both players are back in the queue.
 func handleAcceptMatch(svc *queue.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -151,6 +152,10 @@ func handleAcceptMatch(svc *queue.Service) http.HandlerFunc {
 			}
 			if errors.Is(err, queue.ErrNotMatchParticipant) {
 				writeError(w, http.StatusForbidden, "not a participant in this match")
+				return
+			}
+			if errors.Is(err, queue.ErrMatchStartFailed) {
+				writeError(w, http.StatusServiceUnavailable, "match could not be started, returned to queue")
 				return
 			}
 			writeError(w, http.StatusInternalServerError, "failed to accept match")
