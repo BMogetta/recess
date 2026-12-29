@@ -922,7 +922,7 @@ func (f *FakeStore) RelayOutbox(_ context.Context, filter store.OutboxFilter, pu
 		claimed++
 		o.Attempts++
 		if err := publish(o.OutboxEvent); err != nil {
-			continue
+			break
 		}
 		o.Published = true
 		published++

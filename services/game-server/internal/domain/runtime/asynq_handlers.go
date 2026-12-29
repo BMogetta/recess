@@ -228,9 +228,6 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
 		}
-		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-			slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
-		}
 		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: sessionID,
 			GameID:    session.GameID,
@@ -255,6 +252,10 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		return
 	}
 
+	// Outside the transaction: a failed statement would abort it.
+	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+		slog.Error("turn timer: ready timeout finish room failed", "room_id", session.RoomID, "error", err)
+	}
 	if h.svc != nil {
 		h.svc.relayOutboxEvent(ctx, outboxID)
 	}

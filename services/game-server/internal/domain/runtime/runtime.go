@@ -590,9 +590,6 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
 		}
-		if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-			svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
-		}
 		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: session.ID,
 			GameID:    session.GameID,
@@ -614,6 +611,12 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, fmt.Errorf("Surrender: %w", err)
 	}
 	session.FinishedAt = timePtr(time.Now())
+
+	// Outside the transaction: a failed statement aborts a Postgres
+	// transaction, and a stale room status must not undo the finish.
+	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
+	}
 
 	if svc.timer != nil {
 		svc.timer.Cancel(session)
@@ -840,6 +843,9 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 
 const streamGameSessionFinished = "game.session.finished"
 
+// outboxPublishTimeout bounds the post-commit publish of one outbox event.
+const outboxPublishTimeout = 5 * time.Second
+
 // gameFinishedEvent builds the game.session.finished payload consumed by the
 // rating-service and user-service consumer groups.
 func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult) sharedEvents.GameSessionFinished {
@@ -900,8 +906,10 @@ func (svc *Service) relayOutboxEvent(ctx context.Context, id uuid.UUID) {
 	if svc.producer == nil {
 		return
 	}
-	// The caller's request may be cancelled already; the publish still runs.
-	ctx = context.WithoutCancel(ctx)
+	// The caller's request may be cancelled already; the publish still runs,
+	// bounded so a hung broker cannot stall the caller.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outboxPublishTimeout)
+	defer cancel()
 	if _, err := svc.store.RelayOutbox(ctx, store.OutboxFilter{EventID: &id}, svc.outboxPublisher(ctx)); err != nil {
 		svc.log.Error("outbox: relay event", "event_id", id, "error", err)
 	}
@@ -924,7 +932,9 @@ func (svc *Service) RunOutboxRelay(ctx context.Context, interval, retention time
 			return
 		case <-ticker.C:
 		}
-		n, err := svc.RelayPendingOutbox(ctx)
+		tickCtx, cancel := context.WithTimeout(ctx, interval)
+		n, err := svc.RelayPendingOutbox(tickCtx)
+		cancel()
 		if err != nil {
 			svc.log.Error("outbox: relay pending", "error", err)
 		} else if n > 0 {

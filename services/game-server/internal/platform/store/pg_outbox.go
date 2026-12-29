@@ -25,7 +25,7 @@ func (s *PGStore) InsertOutboxEvent(ctx context.Context, e OutboxEvent) error {
 // concurrent relays (other replicas, or the post-commit fast path) never
 // pick the same row, and hands each to publish while the row lock is held.
 // Successful events are marked published; failures bump attempts and stay
-// pending for the next run.
+// pending; the batch stops at the first failure.
 func (s *PGStore) RelayOutbox(ctx context.Context, f OutboxFilter, publish func(OutboxEvent) error) (int, error) {
 	limit := f.Limit
 	if limit <= 0 {
@@ -82,7 +82,9 @@ func (s *PGStore) RelayOutbox(ctx context.Context, f OutboxFilter, publish func(
 			); err != nil {
 				return published, fmt.Errorf("RelayOutbox record failure: %w", err)
 			}
-			continue
+			// The broker is likely down; leave the rest for the next run
+			// instead of holding row locks through more timeouts.
+			break
 		}
 		if _, err := tx.Exec(ctx,
 			`UPDATE event_outbox SET published_at = NOW(), attempts = attempts + 1, last_error = NULL
