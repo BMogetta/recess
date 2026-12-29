@@ -3,6 +3,7 @@ package testutil
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,17 +13,25 @@ import (
 var ErrNotFound = errors.New("not found")
 
 // FakeStore is an in-memory implementation of store.Store for use in tests.
+//
+// Store methods are safe for concurrent use: runtime code under test spawns
+// goroutines (bot moves, timer handlers) that hit the store while the test
+// goroutine polls it. Direct access to the exported maps is not synchronized
+// and must only happen while no such goroutine is running.
 type FakeStore struct {
-	Players           map[uuid.UUID]store.Player
-	Rooms             map[uuid.UUID]store.Room
-	RoomPlayers       map[uuid.UUID][]store.RoomPlayer
-	RoomSettings      map[uuid.UUID]map[string]string
-	Sessions          map[uuid.UUID]store.GameSession
-	Moves             map[uuid.UUID][]store.Move
-	PauseVoteMap      map[uuid.UUID][]uuid.UUID
-	ResumeVoteMap     map[uuid.UUID][]uuid.UUID
-	GameResults       map[uuid.UUID]store.GameResult
-	RematchVotes      map[uuid.UUID][]store.RematchVote
+	// Pointer so that structs embedding FakeStore by value share one lock.
+	mu *sync.Mutex
+
+	Players       map[uuid.UUID]store.Player
+	Rooms         map[uuid.UUID]store.Room
+	RoomPlayers   map[uuid.UUID][]store.RoomPlayer
+	RoomSettings  map[uuid.UUID]map[string]string
+	Sessions      map[uuid.UUID]store.GameSession
+	Moves         map[uuid.UUID][]store.Move
+	PauseVoteMap  map[uuid.UUID][]uuid.UUID
+	ResumeVoteMap map[uuid.UUID][]uuid.UUID
+	GameResults   map[uuid.UUID]store.GameResult
+	RematchVotes  map[uuid.UUID][]store.RematchVote
 
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
@@ -31,22 +40,25 @@ type FakeStore struct {
 
 func NewFakeStore() *FakeStore {
 	return &FakeStore{
-		Players:           make(map[uuid.UUID]store.Player),
-		Rooms:             make(map[uuid.UUID]store.Room),
-		RoomPlayers:       make(map[uuid.UUID][]store.RoomPlayer),
-		RoomSettings:      make(map[uuid.UUID]map[string]string),
-		Sessions:          make(map[uuid.UUID]store.GameSession),
-		Moves:             make(map[uuid.UUID][]store.Move),
-		PauseVoteMap:      make(map[uuid.UUID][]uuid.UUID),
-		ResumeVoteMap:     make(map[uuid.UUID][]uuid.UUID),
-		GameResults:       make(map[uuid.UUID]store.GameResult),
-		RematchVotes:      make(map[uuid.UUID][]store.RematchVote),
+		mu:            &sync.Mutex{},
+		Players:       make(map[uuid.UUID]store.Player),
+		Rooms:         make(map[uuid.UUID]store.Room),
+		RoomPlayers:   make(map[uuid.UUID][]store.RoomPlayer),
+		RoomSettings:  make(map[uuid.UUID]map[string]string),
+		Sessions:      make(map[uuid.UUID]store.GameSession),
+		Moves:         make(map[uuid.UUID][]store.Move),
+		PauseVoteMap:  make(map[uuid.UUID][]uuid.UUID),
+		ResumeVoteMap: make(map[uuid.UUID][]uuid.UUID),
+		GameResults:   make(map[uuid.UUID]store.GameResult),
+		RematchVotes:  make(map[uuid.UUID][]store.RematchVote),
 	}
 }
 
 // --- Players -----------------------------------------------------------------
 
 func (f *FakeStore) CreatePlayer(_ context.Context, username string) (store.Player, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p := store.Player{ID: uuid.New(), Username: username, IsBot: false, CreatedAt: time.Now()}
 	f.Players[p.ID] = p
 	return p, nil
@@ -54,12 +66,16 @@ func (f *FakeStore) CreatePlayer(_ context.Context, username string) (store.Play
 
 // CreateBotPlayer inserts a player with IsBot = true.
 func (f *FakeStore) CreateBotPlayer(_ context.Context, username string) (store.Player, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p := store.Player{ID: uuid.New(), Username: username, IsBot: true, CreatedAt: time.Now()}
 	f.Players[p.ID] = p
 	return p, nil
 }
 
 func (f *FakeStore) GetPlayer(_ context.Context, id uuid.UUID) (store.Player, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	p, ok := f.Players[id]
 	if !ok {
 		return store.Player{}, ErrNotFound
@@ -68,6 +84,8 @@ func (f *FakeStore) GetPlayer(_ context.Context, id uuid.UUID) (store.Player, er
 }
 
 func (f *FakeStore) GetPlayerByUsername(_ context.Context, username string) (store.Player, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, p := range f.Players {
 		if p.Username == username {
 			return p, nil
@@ -82,6 +100,8 @@ func (f *FakeStore) SoftDeletePlayer(_ context.Context, _ uuid.UUID) error      
 // --- Rooms -------------------------------------------------------------------
 
 func (f *FakeStore) CreateRoom(_ context.Context, p store.CreateRoomParams) (store.Room, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r := store.Room{
 		ID:         uuid.New(),
 		Code:       p.Code,
@@ -105,6 +125,8 @@ func (f *FakeStore) CreateRoom(_ context.Context, p store.CreateRoomParams) (sto
 }
 
 func (f *FakeStore) GetRoom(_ context.Context, id uuid.UUID) (store.Room, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r, ok := f.Rooms[id]
 	if !ok {
 		return store.Room{}, ErrNotFound
@@ -113,6 +135,8 @@ func (f *FakeStore) GetRoom(_ context.Context, id uuid.UUID) (store.Room, error)
 }
 
 func (f *FakeStore) GetRoomByCode(_ context.Context, code string) (store.Room, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, r := range f.Rooms {
 		if r.Code == code {
 			return r, nil
@@ -122,6 +146,8 @@ func (f *FakeStore) GetRoomByCode(_ context.Context, code string) (store.Room, e
 }
 
 func (f *FakeStore) UpdateRoomStatus(_ context.Context, id uuid.UUID, status store.RoomStatus) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r, ok := f.Rooms[id]
 	if !ok {
 		return ErrNotFound
@@ -132,6 +158,8 @@ func (f *FakeStore) UpdateRoomStatus(_ context.Context, id uuid.UUID, status sto
 }
 
 func (f *FakeStore) ListWaitingRooms(_ context.Context, limit, offset int) ([]store.Room, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var rooms []store.Room
 	for _, r := range f.Rooms {
 		if r.Status == store.RoomStatusWaiting {
@@ -149,6 +177,8 @@ func (f *FakeStore) ListWaitingRooms(_ context.Context, limit, offset int) ([]st
 }
 
 func (f *FakeStore) CountWaitingRooms(_ context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	for _, r := range f.Rooms {
 		if r.Status == store.RoomStatusWaiting {
@@ -161,6 +191,8 @@ func (f *FakeStore) CountWaitingRooms(_ context.Context) (int, error) {
 func (f *FakeStore) SoftDeleteRoom(_ context.Context, _ uuid.UUID) error { return nil }
 
 func (f *FakeStore) UpdateRoomOwner(_ context.Context, roomID, newOwnerID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r, ok := f.Rooms[roomID]
 	if !ok {
 		return ErrNotFound
@@ -171,6 +203,8 @@ func (f *FakeStore) UpdateRoomOwner(_ context.Context, roomID, newOwnerID uuid.U
 }
 
 func (f *FakeStore) DeleteRoom(_ context.Context, roomID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	delete(f.Rooms, roomID)
 	return nil
 }
@@ -178,6 +212,8 @@ func (f *FakeStore) DeleteRoom(_ context.Context, roomID uuid.UUID) error {
 // --- Room settings -----------------------------------------------------------
 
 func (f *FakeStore) GetRoomSettings(_ context.Context, roomID uuid.UUID) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	settings, ok := f.RoomSettings[roomID]
 	if !ok {
 		return map[string]string{}, nil
@@ -190,6 +226,8 @@ func (f *FakeStore) GetRoomSettings(_ context.Context, roomID uuid.UUID) (map[st
 }
 
 func (f *FakeStore) SetRoomSetting(_ context.Context, roomID uuid.UUID, key, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if _, ok := f.RoomSettings[roomID]; !ok {
 		f.RoomSettings[roomID] = make(map[string]string)
 	}
@@ -200,6 +238,8 @@ func (f *FakeStore) SetRoomSetting(_ context.Context, roomID uuid.UUID, key, val
 // --- Room players ------------------------------------------------------------
 
 func (f *FakeStore) AddPlayerToRoom(_ context.Context, roomID, playerID uuid.UUID, seat int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.RoomPlayers[roomID] = append(f.RoomPlayers[roomID], store.RoomPlayer{
 		RoomID: roomID, PlayerID: playerID, Seat: seat, JoinedAt: time.Now(),
 	})
@@ -207,6 +247,8 @@ func (f *FakeStore) AddPlayerToRoom(_ context.Context, roomID, playerID uuid.UUI
 }
 
 func (f *FakeStore) RemovePlayerFromRoom(_ context.Context, roomID, playerID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	players := f.RoomPlayers[roomID]
 	updated := players[:0]
 	for _, p := range players {
@@ -219,10 +261,14 @@ func (f *FakeStore) RemovePlayerFromRoom(_ context.Context, roomID, playerID uui
 }
 
 func (f *FakeStore) ListRoomPlayers(_ context.Context, roomID uuid.UUID) ([]store.RoomPlayer, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.RoomPlayers[roomID], nil
 }
 
 func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for roomID, players := range f.RoomPlayers {
 		room, ok := f.Rooms[roomID]
 		if !ok {
@@ -250,6 +296,8 @@ func (f *FakeStore) CreateGameSession(
 	turnTimeoutSecs *int,
 	mode store.SessionMode,
 ) (store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs := store.GameSession{
 		ID:              uuid.New(),
 		RoomID:          roomID,
@@ -266,6 +314,8 @@ func (f *FakeStore) CreateGameSession(
 }
 
 func (f *FakeStore) GetGameSession(_ context.Context, id uuid.UUID) (store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return store.GameSession{}, ErrNotFound
@@ -274,6 +324,8 @@ func (f *FakeStore) GetGameSession(_ context.Context, id uuid.UUID) (store.GameS
 }
 
 func (f *FakeStore) GetActiveSessionByRoom(_ context.Context, roomID uuid.UUID) (store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, gs := range f.Sessions {
 		if gs.RoomID == roomID && gs.FinishedAt == nil {
 			return gs, nil
@@ -283,6 +335,8 @@ func (f *FakeStore) GetActiveSessionByRoom(_ context.Context, roomID uuid.UUID) 
 }
 
 func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -294,6 +348,8 @@ func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []
 }
 
 func (f *FakeStore) FinishSession(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -305,6 +361,8 @@ func (f *FakeStore) FinishSession(_ context.Context, id uuid.UUID) error {
 }
 
 func (f *FakeStore) SuspendSession(_ context.Context, id uuid.UUID, reason string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -318,6 +376,8 @@ func (f *FakeStore) SuspendSession(_ context.Context, id uuid.UUID, reason strin
 }
 
 func (f *FakeStore) ResumeSession(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -337,6 +397,8 @@ func (f *FakeStore) ResumeSession(_ context.Context, id uuid.UUID) error {
 }
 
 func (f *FakeStore) ListActiveSessions(_ context.Context, playerID uuid.UUID) ([]store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var sessions []store.GameSession
 	for _, gs := range f.Sessions {
 		if gs.FinishedAt != nil || gs.DeletedAt != nil {
@@ -353,6 +415,8 @@ func (f *FakeStore) ListActiveSessions(_ context.Context, playerID uuid.UUID) ([
 }
 
 func (f *FakeStore) SoftDeleteSession(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -367,6 +431,8 @@ func (f *FakeStore) SoftDeleteSession(_ context.Context, id uuid.UUID) error {
 // Tests do not populate game configs, so returning defaults avoids
 // resolveTimeout failures in lobby.StartGame.
 func (f *FakeStore) GetGameConfig(_ context.Context, _ string) (store.GameConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return store.GameConfig{
 		DefaultTimeoutSecs: 60,
 		MinTimeoutSecs:     10,
@@ -375,6 +441,8 @@ func (f *FakeStore) GetGameConfig(_ context.Context, _ string) (store.GameConfig
 }
 
 func (f *FakeStore) TouchLastMoveAt(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return ErrNotFound
@@ -385,6 +453,8 @@ func (f *FakeStore) TouchLastMoveAt(_ context.Context, id uuid.UUID) error {
 }
 
 func (f *FakeStore) CountFinishedSessions(_ context.Context, roomID uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	for _, gs := range f.Sessions {
 		if gs.RoomID == roomID && gs.FinishedAt != nil {
@@ -395,6 +465,8 @@ func (f *FakeStore) CountFinishedSessions(_ context.Context, roomID uuid.UUID) (
 }
 
 func (f *FakeStore) GetLastFinishedSession(_ context.Context, roomID uuid.UUID) (store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var last *store.GameSession
 	for _, gs := range f.Sessions {
 		gs := gs
@@ -413,6 +485,8 @@ func (f *FakeStore) GetLastFinishedSession(_ context.Context, roomID uuid.UUID) 
 // ListSessionsNeedingTimer returns active, non-suspended sessions with a turn
 // timeout configured. Used by TurnTimer.ReschedulePending on startup.
 func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var result []store.GameSession
 	for _, gs := range f.Sessions {
 		if gs.FinishedAt != nil || gs.DeletedAt != nil || gs.SuspendedAt != nil {
@@ -429,6 +503,8 @@ func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSes
 // --- Moves -------------------------------------------------------------------
 
 func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams) (store.Move, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	m := store.Move{
 		ID:         uuid.New(),
 		SessionID:  params.SessionID,
@@ -443,10 +519,14 @@ func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams)
 }
 
 func (f *FakeStore) ListSessionMoves(_ context.Context, sessionID uuid.UUID, _, _ int) ([]store.Move, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.Moves[sessionID], nil
 }
 
 func (f *FakeStore) GetMoveAt(_ context.Context, sessionID uuid.UUID, moveNumber int) (store.Move, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, m := range f.Moves[sessionID] {
 		if m.MoveNumber == moveNumber {
 			return m, nil
@@ -458,6 +538,8 @@ func (f *FakeStore) GetMoveAt(_ context.Context, sessionID uuid.UUID, moveNumber
 // --- Results -----------------------------------------------------------------
 
 func (f *FakeStore) CreateGameResult(_ context.Context, params store.CreateGameResultParams) (store.GameResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r := store.GameResult{
 		ID:        uuid.New(),
 		SessionID: params.SessionID,
@@ -478,6 +560,8 @@ func (f *FakeStore) WithTx(_ context.Context, fn func(store.Store) error) error 
 }
 
 func (f *FakeStore) UpdateGameResultEndedBy(_ context.Context, sessionID uuid.UUID, endedBy store.EndedBy) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r, ok := f.GameResults[sessionID]
 	if !ok {
 		return ErrNotFound
@@ -488,6 +572,8 @@ func (f *FakeStore) UpdateGameResultEndedBy(_ context.Context, sessionID uuid.UU
 }
 
 func (f *FakeStore) GetGameResult(_ context.Context, sessionID uuid.UUID) (store.GameResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	r, ok := f.GameResults[sessionID]
 	if !ok {
 		return store.GameResult{}, ErrNotFound
@@ -496,16 +582,22 @@ func (f *FakeStore) GetGameResult(_ context.Context, sessionID uuid.UUID) (store
 }
 
 func (f *FakeStore) GetPlayerStats(_ context.Context, playerID uuid.UUID) (store.PlayerStats, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return store.PlayerStats{PlayerID: playerID}, nil
 }
 
 func (f *FakeStore) ListPlayerHistory(_ context.Context, _ uuid.UUID, _, _ int) ([]store.GameResult, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return []store.GameResult{}, nil
 }
 
 // --- Rematch -----------------------------------------------------------------
 
 func (f *FakeStore) UpsertRematchVote(_ context.Context, sessionID, playerID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	votes := f.RematchVotes[sessionID]
 	for _, v := range votes {
 		if v.PlayerID == playerID {
@@ -521,10 +613,14 @@ func (f *FakeStore) UpsertRematchVote(_ context.Context, sessionID, playerID uui
 }
 
 func (f *FakeStore) ListRematchVotes(_ context.Context, sessionID uuid.UUID) ([]store.RematchVote, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.RematchVotes[sessionID], nil
 }
 
 func (f *FakeStore) DeleteRematchVotes(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	delete(f.RematchVotes, sessionID)
 	return nil
 }
@@ -548,6 +644,8 @@ func (f *FakeStore) ListSessionEvents(ctx context.Context, sessionID uuid.UUID) 
 // --- Pause / resume votes ----------------------------------------------------
 
 func (f *FakeStore) VotePause(_ context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if _, ok := f.Sessions[sessionID]; !ok {
 		return false, ErrNotFound
 	}
@@ -561,11 +659,15 @@ func (f *FakeStore) VotePause(_ context.Context, sessionID uuid.UUID, playerID u
 }
 
 func (f *FakeStore) ClearPauseVotes(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.PauseVoteMap[sessionID] = []uuid.UUID{}
 	return nil
 }
 
 func (f *FakeStore) VoteResume(_ context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if _, ok := f.Sessions[sessionID]; !ok {
 		return false, ErrNotFound
 	}
@@ -579,21 +681,29 @@ func (f *FakeStore) VoteResume(_ context.Context, sessionID uuid.UUID, playerID 
 }
 
 func (f *FakeStore) ClearResumeVotes(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.ResumeVoteMap[sessionID] = []uuid.UUID{}
 	return nil
 }
 
 func (f *FakeStore) CountPauseVotes(_ context.Context, sessionID uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return len(f.PauseVoteMap[sessionID]), nil
 }
 
 func (f *FakeStore) CountResumeVotes(_ context.Context, sessionID uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return len(f.ResumeVoteMap[sessionID]), nil
 }
 
 // --- Ready handshake ---------------------------------------------------------
 
 func (f *FakeStore) VoteReady(_ context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[sessionID]
 	if !ok {
 		return false, ErrNotFound
@@ -610,6 +720,8 @@ func (f *FakeStore) VoteReady(_ context.Context, sessionID uuid.UUID, playerID u
 }
 
 func (f *FakeStore) ClearReadyVotes(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[sessionID]
 	if !ok {
 		return ErrNotFound
@@ -620,6 +732,8 @@ func (f *FakeStore) ClearReadyVotes(_ context.Context, sessionID uuid.UUID) erro
 }
 
 func (f *FakeStore) ForceCloseSession(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	gs, ok := f.Sessions[sessionID]
 	if !ok {
 		return ErrNotFound
@@ -674,10 +788,14 @@ func (f *FakeStore) countHumanPlayers(roomID uuid.UUID) int {
 // --- Match history -----------------------------------------------------------
 
 func (f *FakeStore) ListPlayerMatches(_ context.Context, _ uuid.UUID, _, _ int) ([]store.MatchHistoryEntry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return nil, nil
 }
 
 func (f *FakeStore) CountPlayerMatches(_ context.Context, _ uuid.UUID) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return 0, nil
 }
 
@@ -686,6 +804,8 @@ func (f *FakeStore) CountPlayerMatches(_ context.Context, _ uuid.UUID) (int, err
 // --- Admin stats -------------------------------------------------------------
 
 func (f *FakeStore) CountActiveRooms(_ context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	for _, r := range f.Rooms {
 		if r.DeletedAt == nil && (r.Status == store.RoomStatusWaiting || r.Status == store.RoomStatusInProgress) {
@@ -696,6 +816,8 @@ func (f *FakeStore) CountActiveRooms(_ context.Context) (int, error) {
 }
 
 func (f *FakeStore) CountActiveSessions(_ context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	for _, gs := range f.Sessions {
 		if gs.FinishedAt == nil && gs.DeletedAt == nil {
@@ -706,6 +828,8 @@ func (f *FakeStore) CountActiveSessions(_ context.Context) (int, error) {
 }
 
 func (f *FakeStore) CountTotalPlayers(_ context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	for _, p := range f.Players {
 		if p.DeletedAt == nil && !p.IsBot {
@@ -716,6 +840,8 @@ func (f *FakeStore) CountTotalPlayers(_ context.Context) (int, error) {
 }
 
 func (f *FakeStore) CountSessionsToday(_ context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	today := time.Now().Truncate(24 * time.Hour)
 	for _, gs := range f.Sessions {
@@ -729,6 +855,8 @@ func (f *FakeStore) CountSessionsToday(_ context.Context) (int, error) {
 // --- Cleanup -----------------------------------------------------------------
 
 func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	count := 0
 	now := time.Now()
 	for id, r := range f.Rooms {
