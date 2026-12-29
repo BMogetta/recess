@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-routing smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -94,6 +94,12 @@ seed-test:
 # Does NOT require Docker — only runs unit/integration tests.
 coverage:
 	@bash scripts/update-coverage.sh
+
+# Apply the full shared/db migration chain on fresh Postgres via the production
+# migrator image and the docker-compose initdb path, then diff the schemas.
+# Requires only Docker. Same check as the "DB migration chain" CI job.
+check-migrations:
+	@bash scripts/check-migrations.sh
 
 # Verify Traefik routes reach the correct services.
 # Requires: make up-app first.

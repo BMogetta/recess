@@ -30,6 +30,7 @@ jobs:
       go-modules: ${{ steps.go-modules.outputs.matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
       compose: ${{ steps.filter.outputs.compose }}
+      db-migrations: ${{ steps.filter.outputs.db-migrations }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -193,6 +194,19 @@ jobs:
             (cd "$mod" && govulncheck ./...)
           done
 
+  # Applies every shared/db migration on fresh Postgres through the production
+  # migrator image (as a non-superuser owner, twice, with the prod seed) and
+  # through the docker-compose initdb scripts, then diffs the two schemas.
+  db-migrations:
+    name: DB migration chain
+    needs: changes
+    if: ${{ needs.changes.outputs.db-migrations == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Apply migration chain
+        run: bash scripts/check-migrations.sh
+
   schema-drift:
     name: Schema Drift
     runs-on: ubuntu-latest
@@ -278,7 +292,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-test, go-vuln, frontend-ci, schema-drift, gitleaks, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, gitleaks, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

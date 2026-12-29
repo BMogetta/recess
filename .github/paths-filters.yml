@@ -7,10 +7,10 @@
 # pattern it names rather than editing the check. Keep the lists flat
 # (paths-filter does not flatten nested sequences).
 #
-# Note on shared/db: only `migrations/**` is wired in. The migrator image (Dockerfile,
-# entrypoint.sh, .dockerignore) and seeds/ are k8s-only artifacts that don't affect
-# Go service runtime or testcontainers-based tests, so they're intentionally excluded
-# from the per-service triggers.
+# Note on shared/db: only `migrations/**` is wired into the service groups. The
+# migrator image (Dockerfile, entrypoint.sh, .dockerignore) and seeds/ don't affect
+# Go service runtime or testcontainers-based tests; the CI-only `db-migrations`
+# group covers them instead.
 
 game-server:
   - 'services/game-server/**'
@@ -172,6 +172,14 @@ go-workspace:
   - '.github/workflows/ci.yml'
   - '.github/paths-filters.yml'
   - 'scripts/check-paths-filters.py'
+
+# CI-only: the migration chain check (scripts/check-migrations.sh). CD ignores it;
+# db-migrate-image.yml builds the migrator image on its own trigger.
+db-migrations:
+  - 'shared/db/**'
+  - 'docker-compose.yml'
+  - 'scripts/check-migrations.sh'
+  - '.github/workflows/ci.yml'
 
 # The shared module itself: any change under shared/ runs its own tests and lint.
 # Not a deployable, so CD ignores this group.
