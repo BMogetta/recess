@@ -119,7 +119,35 @@ describe('RootAccess optimistic play', () => {
     expect(within(discard()).getByText('BUFFER_OVERFLOW').closest('[data-enter]')).toBe(optimistic)
   })
 
-  it('returns the card to the hand when the move is not confirmed', async () => {
+  it('flies the card back as soon as the move is rejected', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn(() => Promise.resolve(false))
+    renderGame(baseState(LOCAL, OPP), onMove)
+    await user.click(handCard('BUFFER_OVERFLOW'))
+    await user.click(screen.getByRole('button', { name: 'them' }))
+    await user.click(screen.getByRole('button', { name: /play/i }))
+    await vi.waitFor(() =>
+      expect(within(discard()).queryByText('BUFFER_OVERFLOW')).not.toBeInTheDocument(),
+    )
+    expect(handCard('BUFFER_OVERFLOW')).toBeInTheDocument()
+  })
+
+  it('keeps the card on the pile after an accepted move until the state arrives', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const onMove = vi.fn(() => Promise.resolve(true))
+    renderGame(baseState(LOCAL, OPP), onMove)
+    await user.click(handCard('BUFFER_OVERFLOW'))
+    await user.click(screen.getByRole('button', { name: 'them' }))
+    await user.click(screen.getByRole('button', { name: /play/i }))
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+    expect(within(discard()).getByText('BUFFER_OVERFLOW')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('returns the card to the hand when no outcome ever arrives', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const state = baseState(LOCAL, OPP)
@@ -128,7 +156,7 @@ describe('RootAccess optimistic play', () => {
     await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
 
-    // Request in flight, then rejected: state never changes.
+    // onMove returns nothing (lost response): only the fallback applies.
     rerenderWith(state, true)
     rerenderWith(state, false)
     // Still waiting: a slow confirmation must not bounce the card back.

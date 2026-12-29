@@ -14,7 +14,12 @@ interface RendererProps {
   gameId: string
   gameData: GameData
   localPlayerId: string
-  onMove: (payload: Record<string, unknown>) => void
+  /**
+   * Sends a move. The returned promise settles with the outcome of the
+   * request (true = accepted, false = rejected) and never rejects, so
+   * renderers can undo optimistic UI at once. Renderers may ignore it.
+   */
+  onMove: (payload: Record<string, unknown>) => Promise<boolean>
   disabled: boolean
   isOver: boolean
   players: {

@@ -179,6 +179,7 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
   const [lastMoveAt] = useState(() => new Date().toISOString())
   // Static until the first local move, so screenshots of a fixture are stable.
   const [live, setLive] = useState(false)
+  const [rejectNext, setRejectNext] = useState(false)
   const timers = useRef<number[]>([])
 
   useEffect(() => {
@@ -211,7 +212,17 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
     return () => window.clearTimeout(t)
   }, [live, game, fixture])
 
-  function handleMove(payload: Record<string, unknown>) {
+  function handleMove(payload: Record<string, unknown>): Promise<boolean> {
+    if (rejectNext) {
+      // Simulates the server refusing the move: nothing changes.
+      setRejectNext(false)
+      return Promise.resolve(false)
+    }
+    applyMove(payload)
+    return Promise.resolve(true)
+  }
+
+  function applyMove(payload: Record<string, unknown>) {
     setMoveCount(n => n + 1)
     setLive(true)
     if (game === 'tictactoe') {
@@ -254,6 +265,17 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
   return (
     <div className={`${gameStyles.root} ${styles.stage}`} {...testId('preview-stage')}>
       <div className={gameStyles.panel}>
+        <div className={styles.stageTools}>
+          <button
+            type='button'
+            className='btn btn-ghost btn-sm'
+            aria-pressed={rejectNext}
+            onClick={() => setRejectNext(r => !r)}
+            {...testId('preview-reject-next')}
+          >
+            {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
+          </button>
+        </div>
         <GameTopBar
           gameId={game}
           moveCount={moveCount}

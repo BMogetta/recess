@@ -111,7 +111,7 @@ interface PlayerInfo {
 /** Anchor and drop-target name of the central discard pile. */
 const DISCARD_ANCHOR = 'ra:discard'
 
-/** How long an optimistic play waits for the server before flying back. */
+/** Fallback: how long an optimistic play waits when no outcome ever arrives. */
 const PENDING_TIMEOUT_MS = 5000
 
 interface PendingPlay {
@@ -123,7 +123,8 @@ interface Props {
   state: RootAccessState
   currentPlayerId: string
   localPlayerId: string
-  onMove: (payload: Record<string, unknown>) => void
+  /** May return a promise of whether the server accepted the move. */
+  onMove: (payload: Record<string, unknown>) => Promise<boolean> | undefined
   disabled: boolean
   isOver: boolean
   players?: PlayerInfo[]
@@ -194,10 +195,9 @@ export function RootAccess({
     setPending(null)
   }, [serverKey])
 
-  // The renderer cannot tell a rejected move from a slow confirmation (the
-  // HTTP response and the WS state update arrive separately), so the card
-  // stays on the pile, and the hand stays locked, until the state changes
-  // or this timeout gives up and flies it back.
+  // An accepted move keeps the card on the pile (hand locked) until the WS
+  // state arrives; a rejected one flies back as soon as onMove reports it.
+  // This timeout is only the fallback for a response that never comes.
   useEffect(() => {
     if (!pending) return
     const timer = window.setTimeout(() => setPending(null), PENDING_TIMEOUT_MS)
@@ -312,7 +312,14 @@ export function RootAccess({
     const playedId = id ?? cardIds.hand.find(e => e.data === card)?.id ?? null
     if (playedId) setPending({ id: playedId, card })
     clearSelection()
-    onMove(payload)
+    const outcome = onMove(payload)
+    // Rejected: fly the card back right away instead of waiting out the
+    // fallback timeout (which only covers a lost response).
+    if (outcome && playedId) {
+      outcome.then(accepted => {
+        if (!accepted) setPending(p => (p?.id === playedId ? null : p))
+      })
+    }
   }
 
   function handleSubmit() {

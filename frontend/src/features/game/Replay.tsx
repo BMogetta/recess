@@ -171,7 +171,7 @@ export function ReplayView({
             gameId={gameId}
             gameData={stateAfter}
             localPlayerId=''
-            onMove={() => {}}
+            onMove={() => Promise.resolve(false)}
             disabled={true}
             isOver={step === moves.length}
             players={players}

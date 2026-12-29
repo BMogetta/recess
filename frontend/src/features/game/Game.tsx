@@ -272,7 +272,14 @@ export function Game({ sessionId }: { sessionId: string }) {
                   gameId={session.game_id}
                   gameData={gameData}
                   localPlayerId={player.id}
-                  onMove={payload => move.mutate(payload)}
+                  onMove={payload =>
+                    // onError above still surfaces the error; this only tells
+                    // the renderer whether the move went through.
+                    move.mutateAsync(payload).then(
+                      () => true,
+                      () => false,
+                    )
+                  }
                   disabled={isSpectator || !isMyTurn || move.isPending}
                   isOver={gameOver.isOver}
                   players={roomPlayers}

@@ -87,6 +87,11 @@
   color: var(--color-bg-base);
 }
 
+.stageTools {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .stage {
   min-height: 640px;
 }
