@@ -181,7 +181,13 @@ export function TicTacToeBoard({
                 disabled={!isClickable}
                 aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
               >
-                {cell !== '' && <Mark mark={cell} />}
+                {cell !== '' && (
+                  <>
+                    <Mark mark={cell} />
+                    {/* Text copy of the mark for text-based queries (replay e2e). */}
+                    <span className={styles.srOnly}>{cell}</span>
+                  </>
+                )}
                 {isEmpty && isMyTurn && localMark && (
                   <span className={styles.hoverSymbol}>
                     <Mark mark={localMark} ghost={true} />
