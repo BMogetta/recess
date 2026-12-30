@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEFAULT_SETTINGS } from '@/lib/api'
+import { DEFAULT_SETTINGS, type PlayerSettingMap } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
 import { applyPreferences } from '@/lib/preferences'
 import { applySkin, SKINS } from '@/lib/skins'
@@ -34,6 +34,9 @@ vi.mock('@/lib/api', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/api')>()
   return {
     ...actual,
+    // A non-1.0 music default so the unmute test can tell the channel's own
+    // default apart from a generic full-volume fallback.
+    DEFAULT_SETTINGS: { ...actual.DEFAULT_SETTINGS, volume_music: 0.6 },
     playerSettings: {
       get: vi.fn(),
       update: vi.fn().mockResolvedValue({ player_id: 'p1', settings: {}, updated_at: '' }),
@@ -53,7 +56,7 @@ vi.mock('@/lib/skins', async importOriginal => {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function renderSettings(onClose = vi.fn()) {
+function renderSettings(onClose = vi.fn(), overrides: Partial<PlayerSettingMap> = {}) {
   // Ensure the store has a player so Settings can read player.id.
   useAppStore.setState({
     player: {
@@ -65,7 +68,7 @@ function renderSettings(onClose = vi.fn()) {
     },
   })
   useSettingsStore.setState({
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, ...overrides },
   })
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -420,6 +423,24 @@ describe('VolumeRow', () => {
     expect(slider).not.toBeDisabled()
     fireEvent.change(slider, { target: { value: '0.5' } })
     expect(useSettingsStore.getState().settings.volume_master).toBe(0.5)
+  })
+
+  it('unmuting restores the level the channel had before muting', () => {
+    renderAt('Sound')
+    fireEvent.change(screen.getByRole('slider', { name: 'SFX volume' }), {
+      target: { value: '0.35' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Mute SFX' }))
+    expect(useSettingsStore.getState().settings.volume_sfx).toBe(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute SFX' }))
+    expect(useSettingsStore.getState().settings.volume_sfx).toBe(0.35)
+  })
+
+  it('unmuting a channel saved as muted restores that channel default', () => {
+    renderSettings(vi.fn(), { volume_music: 0 })
+    openCategory('Sound')
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute Music' }))
+    expect(useSettingsStore.getState().settings.volume_music).toBe(0.6)
   })
 })
 
