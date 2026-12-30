@@ -2,7 +2,10 @@
 // authenticate → playerWS → queue → match → roomWS → game loop → repeat.
 //
 // The loop is single-threaded per bot. Each bot runs in its own goroutine
-// from main, and each goroutine owns its Client and adapter.
+// from main, and each goroutine owns its Client and adapter. In backfill mode
+// the activation task hands the game to one more goroutine so the task can
+// complete; the busy flag still keeps the bot to one activation or game at a
+// time.
 package runner
 
 import (
@@ -12,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -58,9 +62,15 @@ var (
 	// (match_found, accept, match_ready) after joining the queue before it
 	// withdraws. If a second human arrived between detection and the bot's
 	// join, the matchmaker pairs both humans and our bot would otherwise sit
-	// there forever. It does not bound the game itself. A variable so tests
-	// can shorten it.
+	// there forever. It does not bound the game itself, and it fits inside
+	// the activation task's 2 minute timeout set by match-service. A variable
+	// so tests can shorten it.
 	backfillJoinTimeout = 45 * time.Second
+
+	// releaseTimeout bounds the Redis and HTTP calls that return a bot to the
+	// pool after its activation or game, which run on a fresh context
+	// because the one they belong to may already be done.
+	releaseTimeout = 5 * time.Second
 
 	// turnRetryDelay is the pause between attempts at one turn.
 	turnRetryDelay = time.Second
@@ -186,8 +196,15 @@ type Runner struct {
 	client   *client.Client
 	bot      *botpkg.BotPlayer
 
-	// activating is true while handleActivate runs (backfill mode).
-	activating atomic.Bool
+	// busy is true from the moment a backfill activation is taken until the
+	// bot is back in bot:available: through the activation task and then
+	// the game it hands off. The reconciler leaves a busy bot alone, and a
+	// stray activation that arrives meanwhile is dropped.
+	busy atomic.Bool
+
+	// games tracks backfill games still running after their activation task
+	// returned, so RunBackfill waits for them before deregistering the bot.
+	games sync.WaitGroup
 }
 
 // New builds a Runner.
@@ -246,7 +263,7 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 			return ctx.Err()
 		}
 		gameLog := r.log.With("game", i+1)
-		if err := r.playOne(ctx, playerWS, gameLog, 0); err != nil {
+		if err := r.playOne(ctx, playerWS, gameLog); err != nil {
 			gameLog.Error("game failed", "error", err)
 			// Keep the bot alive — transient queue/match failures should not
 			// kill the process. Small back-off so we do not spin on a server
@@ -259,8 +276,9 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 }
 
 // RunBackfill authenticates once, registers the bot in bot:known + bot:available,
-// and runs an Asynq server that plays a match every time the match-service
-// picks this bot to fill in for a lonely human.
+// and runs an Asynq server that takes the bot into a match every time the
+// match-service picks this bot to fill in for a lonely human. Each game runs
+// on ctx after its activation task completed.
 //
 // Between matches the bot sits idle in bot:available so the detector can pick
 // a different bot for parallel activations. The bot never self-queues — if the
@@ -302,7 +320,7 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 
 	srv, mux := newActivationServer(asynqOpts, botID, asynqSlogAdapter{log: r.log},
 		func(taskCtx context.Context, task *asynq.Task) error {
-			return r.handleActivate(taskCtx, rdb, task)
+			return r.handleActivate(taskCtx, ctx, rdb, task)
 		})
 
 	insp := asynq.NewInspector(asynqOpts)
@@ -310,7 +328,7 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	reconciler := &availabilityReconciler{
 		rdb:    rdb,
 		botID:  botID,
-		busy:   r.activating.Load,
+		busy:   r.busy.Load,
 		queued: func(context.Context) (int, error) { return pendingActivations(insp, activateQueue(botID)) },
 		log:    r.log,
 	}
@@ -321,22 +339,36 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	srvErr := make(chan error, 1)
 	go func() { srvErr <- srv.Run(mux) }()
 
+	// A game handed off by an activation runs on ctx, so cancelling ctx ends
+	// it too; wait for it before the deferred deregistration runs.
 	select {
 	case <-ctx.Done():
 		srv.Shutdown()
 		<-srvErr
+		r.games.Wait()
 		return ctx.Err()
 	case err := <-srvErr:
+		r.games.Wait()
 		return err
 	}
 }
 
-// handleActivate is the per-bot Asynq handler. The queue is unique to this
-// bot, so receiving the task is itself the signal; we still verify
-// the payload's player_id as defense in depth in case routing ever drifts.
-func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *asynq.Task) error {
-	r.activating.Store(true)
-	defer r.activating.Store(false)
+// handleActivate is the per-bot Asynq handler. It covers only the
+// activation: log in, join the queue, accept the proposal and join the room.
+// Once the bot is in its game it hands the game to a goroutine on lifeCtx
+// (the bot's lifetime, not the task's) and returns, so the task completes
+// within the short timeout match-service gives it however long the game
+// lasts. Any activation that does not reach a game returns the bot to
+// bot:available before returning.
+//
+// The queue is unique to this bot, so receiving the task is itself the
+// signal; we still verify the payload's player_id as defense in depth in
+// case routing ever drifts.
+//
+// It always acknowledges (returns nil) once the payload parses: the task is
+// enqueued with no retries, and a retry would put a second copy of the bot in
+// the queue or replay an activation that already reached its game.
+func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Client, task *asynq.Task) error {
 	botID := r.bot.ID.String()
 
 	var am activateMessage
@@ -348,12 +380,26 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 			"task_player_id", am.PlayerID, "bot_id", botID)
 		return nil
 	}
-
-	if reason := staleReason(ctx, rdb, am, time.Now()); reason != "" {
-		r.log.Info("dropping stale activation", "reason", reason, "human_id", am.HumanID, "issued_at", am.IssuedAt)
-		if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
-			r.log.Error("re-add bot:available", "error", err)
+	if !r.busy.CompareAndSwap(false, true) {
+		// Still playing a previous activation's game. match-service only
+		// activates bots in bot:available, which this one is not, so this
+		// is a leftover task; the running game re-adds the bot when done.
+		r.log.Warn("activation while busy, ignoring", "human_id", am.HumanID)
+		return nil
+	}
+	// Count the activation as a running game from here, so a shutdown that
+	// reaches games.Wait while this handler still runs waits for it too.
+	r.games.Add(1)
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			r.release(rdb)
+			r.games.Done()
 		}
+	}()
+
+	if reason := staleReason(taskCtx, rdb, am, time.Now()); reason != "" {
+		r.log.Info("dropping stale activation", "reason", reason, "human_id", am.HumanID, "issued_at", am.IssuedAt)
 		return nil
 	}
 
@@ -362,42 +408,58 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 
 	// Log in again for every activation: the access token lives 15 minutes
 	// and a resident bot may have idled far longer since the last one.
-	if err := r.client.Login(ctx); err != nil {
+	if err := r.client.Login(taskCtx); err != nil {
 		gameLog.Error("login before backfill game failed", "error", err)
-		if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
-			r.log.Error("re-add bot:available", "error", err)
-		}
 		return nil
 	}
 
-	// Dial player WS per activation — keeping it open between activations
-	// lets intermediaries close it on idle, which then surfaces as
-	// match_found: unexpected EOF right after join.
-	if err := func() error {
-		playerWS, err := r.client.DialPlayerWS(ctx)
+	// Dial the player WS per activation: kept open between activations,
+	// intermediaries close it on idle, which then surfaces as
+	// match_found: unexpected EOF right after join. The game itself only
+	// needs the room socket, so it is closed once the match started.
+	mr, roomWS, err := func() (matchReadyPayload, *websocket.Conn, error) {
+		playerWS, err := r.client.DialPlayerWS(taskCtx)
 		if err != nil {
-			return fmt.Errorf("dial player ws: %w", err)
+			return matchReadyPayload{}, nil, fmt.Errorf("dial player ws: %w", err)
 		}
 		defer func() { _ = playerWS.Close() }()
-		return r.playOneBackfill(ctx, playerWS, gameLog)
-	}(); err != nil {
-		gameLog.Error("backfill game failed", "error", err)
+		return r.enterBackfillMatch(taskCtx, playerWS, gameLog)
+	}()
+	if err != nil {
+		gameLog.Error("backfill activation failed", "error", err)
+		return nil
 	}
 
-	// Back into the available pool regardless of outcome: a failed game
-	// should not evict the bot permanently. The detector's SREM-on-claim
-	// already guarantees we won't be re-selected mid-game.
-	// The task ctx may have expired (a game past the Asynq task timeout),
-	// and the re-add must still land.
-	addCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	handedOff = true
+	go r.playBackfillGame(lifeCtx, rdb, mr, roomWS, gameLog)
+	return nil
+}
+
+// playBackfillGame plays a game handed off by handleActivate, then returns
+// the bot to bot:available whatever the outcome: a failed game should not
+// evict the bot permanently, and the detector's SREM-on-claim already keeps
+// it from being picked while it plays.
+func (r *Runner) playBackfillGame(ctx context.Context, rdb *redis.Client, mr matchReadyPayload, roomWS *websocket.Conn, log *slog.Logger) {
+	defer r.games.Done()
+	defer r.release(rdb)
+	defer func() { _ = roomWS.Close() }()
+	if err := r.playGame(ctx, roomWS, mr.SessionID, log); err != nil && ctx.Err() == nil {
+		log.Error("backfill game failed", "error", err)
+	}
+}
+
+// release marks the bot idle and puts it back in bot:available. Idle comes
+// first: once the bot is in the set the detector may activate it at once, and
+// a still-busy bot would drop that activation. It runs on a fresh context:
+// the task or lifetime context may already be done, and the re-add must
+// still land.
+func (r *Runner) release(rdb *redis.Client) {
+	r.busy.Store(false)
+	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
 	defer cancel()
-	if err := rdb.SAdd(addCtx, keyBotAvailable, botID).Err(); err != nil {
+	if err := rdb.SAdd(ctx, keyBotAvailable, r.bot.ID.String()).Err(); err != nil {
 		r.log.Error("re-add bot:available", "error", err)
 	}
-
-	// Always ack — Asynq retries would re-trigger an already-played match.
-	// The publisher set MaxRetry(0) anyway; this is belt-and-suspenders.
-	return nil
 }
 
 // asynqSlogAdapter bridges Asynq's Logger interface to slog.
@@ -409,35 +471,55 @@ func (a asynqSlogAdapter) Warn(args ...any)  { a.log.Warn(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Error(args ...any) { a.log.Error(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Fatal(args ...any) { a.log.Error(fmt.Sprint(args...)) }
 
-// playOneBackfill plays one match with a bounded wait for it to
-// materialize. If the wait times out, the bot leaves the queue so it doesn't
-// sit forever when a second human paired with the first before the bot's
-// POST /queue landed. The game itself is not bounded by that wait.
-func (r *Runner) playOneBackfill(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger) error {
+// enterBackfillMatch joins the queue, waits at most backfillJoinTimeout for
+// the match to start and opens the room socket. If the bot does not get into
+// a game it leaves the queue, so it never sits there after its activation:
+// a second human may have paired with the first before the bot's POST
+// /queue landed, or the activation ran out of time.
+func (r *Runner) enterBackfillMatch(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger) (matchReadyPayload, *websocket.Conn, error) {
 	defer unblockOnDone(ctx, playerWS)()
-	err := r.playOne(ctx, playerWS, log, backfillJoinTimeout)
-	if errors.Is(err, errMatchWaitTimeout) {
-		log.Warn("match did not materialize in time, withdrawing")
-		if leaveErr := r.client.LeaveQueue(ctx); leaveErr != nil {
-			log.Warn("leave queue after timeout", "error", leaveErr)
+	mr, err := r.enterMatch(ctx, playerWS, log, backfillJoinTimeout)
+	if err != nil {
+		if errors.Is(err, errMatchWaitTimeout) {
+			log.Warn("match did not materialize in time, withdrawing")
 		}
+		leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+		defer cancel()
+		if leaveErr := r.client.LeaveQueue(leaveCtx); leaveErr != nil {
+			log.Warn("leave queue after a failed activation", "error", leaveErr)
+		}
+		return mr, nil, err
 	}
-	return err
+	roomWS, err := r.client.DialRoomWS(ctx, mr.RoomID)
+	if err != nil {
+		return mr, nil, fmt.Errorf("dial room ws: %w", err)
+	}
+	return mr, roomWS, nil
 }
 
-// playOne runs one full queue → match → game → result cycle. matchWait, when
-// positive, bounds the wait from joining the queue to match_ready.
-func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger, matchWait time.Duration) error {
+// enterMatch joins the queue and waits for the match to start. matchWait,
+// when positive, bounds the wait from joining the queue to match_ready.
+func (r *Runner) enterMatch(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger, matchWait time.Duration) (matchReadyPayload, error) {
 	if err := r.client.JoinQueue(ctx); err != nil {
-		return fmt.Errorf("join queue: %w", err)
+		return matchReadyPayload{}, fmt.Errorf("join queue: %w", err)
 	}
 	log.Info("joined queue")
 
 	mr, err := r.awaitMatch(ctx, playerWS, log, matchWait)
 	if err != nil {
-		return err
+		return mr, err
 	}
 	log.Info("match ready", "room_id", mr.RoomID, "session_id", mr.SessionID)
+	return mr, nil
+}
+
+// playOne runs one full queue → match → game → result cycle (autonomous
+// mode, no bound on the match wait).
+func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger) error {
+	mr, err := r.enterMatch(ctx, playerWS, log, 0)
+	if err != nil {
+		return err
+	}
 
 	roomWS, err := r.client.DialRoomWS(ctx, mr.RoomID)
 	if err != nil {

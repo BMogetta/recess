@@ -236,12 +236,28 @@ waited past `BACKFILL_THRESHOLD_SECS`).
 that serves only its own queue. Routing must be by queue: a server dequeues
 every task in its queues whatever the type, so a shared queue let one bot
 take another bot's task and archive it as "handler not found".
-**Retention:** 2 minutes. **Retry:** 0 (one-shot).
+**Timeout:** 2 minutes. **Retention:** 2 minutes. **Retry:** 0 (one-shot: a
+retry could queue a second copy of the bot or replay an activation that
+already reached its game).
 **Payload:** `{"player_id": "<bot-uuid>", "human_id": "<human-uuid>", "issued_at": "<RFC3339>"}`
+
+The task covers only the activation: log in, join the queue, accept the
+proposal and join the room. The handler returns, and the task completes,
+once the bot is in its game; the game runs in bot-runner's own lifecycle
+and does not hold the task. An activation that does not reach a game
+leaves the queue and returns the bot to `bot:available`. The handler
+acknowledges every task whose payload parses, so a failure never archives
+one.
 
 bot-runner drops (acks without playing) an activation older than 30s or
 whose human is no longer in `queue:ranked`, and returns the bot to
-`bot:available`. `human_id` and `issued_at` are optional for older tasks.
+`bot:available`. It also acks and ignores an activation that arrives while
+the bot is still playing. `human_id` and `issued_at` are optional for older
+tasks.
+
+match-service also records `queue:backfill:<bot-uuid>` → human ID (TTL 2
+minutes) when it activates a bot, and proposes that human and bot together
+without the spread check once both are queued (see `shared/redis-keymap.md`).
 
 #### `notification:friendship-requested`
 **Publisher:** user-service (on friend request created).

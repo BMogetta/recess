@@ -152,11 +152,18 @@ through it gets `match_cancelled` and bot-runner returns it to
 
 How bot-runner plays an activation:
 
+- The activation task covers only the activation: log in, join the queue,
+  accept the proposal and join the room. It completes once the bot is in its
+  game, within its 2 minute Asynq timeout and with no retries (a retry could
+  put a second copy of the bot in the queue). The game then runs in
+  bot-runner's own lifecycle, which plays it to the end however long it
+  takes and returns the bot to `bot:available` afterwards. A stray
+  activation that arrives while the bot plays is acknowledged and ignored.
 - It logs in again for every activation, and again on any 401 mid-game: the
   access token lives 15 minutes and a resident bot idles far longer.
-- It waits at most 45s from joining the queue to `match_ready`, then leaves
-  the queue. That wait does not bound the game; the activation task's
-  timeout (Asynq default, 30 minutes) does.
+- It waits at most 45s from joining the queue to `match_ready`. An activation
+  that does not reach a game (that wait, `match_cancelled`, or the task
+  timeout) leaves the queue and returns the bot to `bot:available`.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
 - It does not rely on room events alone. game-server auto-confirms bots, so a
@@ -165,8 +172,9 @@ How bot-runner plays an activation:
   start, and polls the session every 3s for a missed `game_ready` or
   `move_applied`. If the room socket drops it plays on by polling alone.
 - A session that ends before it starts (the ready timeout sends `game_over`
-  instead of `game_ready`) ends the activation, and the bot goes back to
-  `bot:available` either way.
+  instead of `game_ready`) ends the game, and the bot goes back to
+  `bot:available` either way. On shutdown bot-runner cancels running games
+  and waits for them before deregistering.
 
 Relevant env vars (see `.env.example`):
 

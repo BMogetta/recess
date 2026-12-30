@@ -348,7 +348,8 @@ func newFakeRunner(t *testing.T, f *fakeAPI, srv *httptest.Server) *Runner {
 // runners.
 const backfillGameLimit = 30 * time.Second
 
-// runBackfillGame plays one backfill activation's game and returns its error.
+// runBackfillGame enters one backfill match and plays its game, returning the
+// first error.
 // If the game does not return within backfillGameLimit it fails the test with
 // the fake's state and every goroutine's stack, so a hang can be diagnosed
 // from the log alone.
@@ -362,7 +363,15 @@ func runBackfillGame(t *testing.T, r *Runner, f *fakeAPI) error {
 	}
 	defer func() { _ = conn.Close() }()
 	done := make(chan error, 1)
-	go func() { done <- r.playOneBackfill(ctx, conn, r.log) }()
+	go func() {
+		mr, roomWS, err := r.enterBackfillMatch(ctx, conn, r.log)
+		if err != nil {
+			done <- err
+			return
+		}
+		defer func() { _ = roomWS.Close() }()
+		done <- r.playGame(ctx, roomWS, mr.SessionID, r.log)
+	}()
 	select {
 	case err := <-done:
 		return err

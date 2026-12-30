@@ -54,7 +54,7 @@ func TestHandleActivate_DropsStaleActivation(t *testing.T) {
 		HumanID:  uuid.NewString(),
 		IssuedAt: time.Now().Add(-10 * time.Minute),
 	})
-	if err := r.handleActivate(ctx, rdb, asynq.NewTask(botActivateTaskType(botID.String()), payload)); err != nil {
+	if err := r.handleActivate(ctx, ctx, rdb, asynq.NewTask(botActivateTaskType(botID.String()), payload)); err != nil {
 		t.Fatalf("handleActivate: %v", err)
 	}
 	if ok, _ := rdb.SIsMember(ctx, keyBotAvailable, botID.String()).Result(); !ok {
