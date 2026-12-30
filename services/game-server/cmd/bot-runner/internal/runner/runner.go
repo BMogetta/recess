@@ -32,6 +32,7 @@ import (
 const (
 	keyBotKnown     = "bot:known"
 	keyBotAvailable = "bot:available"
+	keyRankedQueue  = "queue:ranked"
 
 	// queueBotActivatePrefix prefixes each bot's own activation queue. An
 	// Asynq server dequeues every task in the queues it serves, whatever the
@@ -45,6 +46,12 @@ const (
 	// detection and the bot's join, the matchmaker pairs both humans and our
 	// bot would otherwise sit there forever.
 	backfillJoinTimeout = 45 * time.Second
+
+	// activationMaxAge drops an activation that waited this long before the
+	// bot picked it up. The human it was meant for has either been paired or
+	// given up; a task left pending while the runner was down would
+	// otherwise be replayed long after the fact on restart.
+	activationMaxAge = 30 * time.Second
 )
 
 func botActivateTaskType(botID string) string {
@@ -71,10 +78,28 @@ func newActivationServer(opts asynq.RedisClientOpt, botID string, logger asynq.L
 	return srv, mux
 }
 
-// activateMessage is the payload the match-service publishes on
-// bot.activate. Mirrors queue.activatePayload.
+// activateMessage is the payload of a bot activation task. Mirrors
+// queue.activatePayload. HumanID and IssuedAt are empty on tasks enqueued
+// before match-service started sending them.
 type activateMessage struct {
-	PlayerID string `json:"player_id"`
+	PlayerID string    `json:"player_id"`
+	HumanID  string    `json:"human_id,omitempty"`
+	IssuedAt time.Time `json:"issued_at,omitzero"`
+}
+
+// staleReason explains why an activation should be dropped, or returns "" to
+// play it. A Redis error is not a reason: better one wasted queue join than a
+// lone human left waiting.
+func staleReason(ctx context.Context, rdb *redis.Client, am activateMessage, now time.Time) string {
+	if !am.IssuedAt.IsZero() && now.Sub(am.IssuedAt) > activationMaxAge {
+		return "expired"
+	}
+	if am.HumanID != "" && rdb != nil {
+		if _, err := rdb.ZScore(ctx, keyRankedQueue, am.HumanID).Result(); errors.Is(err, redis.Nil) {
+			return "human no longer queued"
+		}
+	}
+	return ""
 }
 
 // Event types we care about on the wire. Duplicated as untyped constants
@@ -271,6 +296,14 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 	if am.PlayerID != botID {
 		r.log.Warn("activate task targeted at different bot, ignoring",
 			"task_player_id", am.PlayerID, "bot_id", botID)
+		return nil
+	}
+
+	if reason := staleReason(ctx, rdb, am, time.Now()); reason != "" {
+		r.log.Info("dropping stale activation", "reason", reason, "human_id", am.HumanID, "issued_at", am.IssuedAt)
+		if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
+			r.log.Error("re-add bot:available", "error", err)
+		}
 		return nil
 	}
 
