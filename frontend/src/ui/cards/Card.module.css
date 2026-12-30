@@ -2,24 +2,25 @@
    kit container (hand, zone, pile) sets through data-size. */
 
 .perspective {
-  --card-w: 112px;
-  --card-h: 156px;
+  --card-w: var(--card-w-md);
+  --card-h: calc(var(--card-w) * var(--card-ratio));
   --card-radius: var(--radius-lg);
   perspective: 900px;
+  /* Card faces can adapt to the rendered card width with
+     @container card (...) queries and cqw units. */
+  container: card / inline-size;
   display: inline-block;
   width: var(--card-w);
   height: var(--card-h);
 }
 
 .perspective[data-size="sm"] {
-  --card-w: 60px;
-  --card-h: 84px;
+  --card-w: var(--card-w-sm);
   --card-radius: var(--radius-md);
 }
 
 .perspective[data-size="lg"] {
-  --card-w: 132px;
-  --card-h: 184px;
+  --card-w: var(--card-w-lg);
 }
 
 .card {
@@ -152,23 +153,6 @@ button.card[data-disabled="true"] {
 
 .perspective[data-size="sm"] .defaultBack::before {
   inset: 4px;
-}
-
-@media (max-width: 640px) {
-  .perspective {
-    --card-w: 88px;
-    --card-h: 123px;
-  }
-
-  .perspective[data-size="sm"] {
-    --card-w: 48px;
-    --card-h: 67px;
-  }
-
-  .perspective[data-size="lg"] {
-    --card-w: 104px;
-    --card-h: 146px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

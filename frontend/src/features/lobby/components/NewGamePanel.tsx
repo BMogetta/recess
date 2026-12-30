@@ -11,6 +11,7 @@ import { keys } from '@/lib/queryClient'
 import type { GameInfo } from '@/lib/schema-generated.zod'
 import { useQueueStore } from '@/stores/queueStore'
 import { useAppStore } from '@/stores/store'
+import { formatPlayerCount } from '@/utils/playerCount'
 import { testId } from '@/utils/testId'
 import styles from './NewGamePanel.module.css'
 
@@ -173,7 +174,7 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
             >
               {t(`lobby.gameNames.${g.id}`, { defaultValue: g.name })}
               <span className={styles.playerCount}>
-                {t('lobby.playerCount', { min: g.min_players, max: g.max_players })}
+                {formatPlayerCount(t, g.min_players, g.max_players)}
                 {g.cooperative && ` · ${t('lobby.coop')}`}
               </span>
             </button>

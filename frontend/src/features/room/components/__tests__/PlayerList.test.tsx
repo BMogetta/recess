@@ -78,8 +78,8 @@ describe('PlayerList', () => {
 
   it('shows bot badge and remove button for bot players', () => {
     render(<PlayerList {...baseProps} players={[...players, botPlayer]} />)
-    expect(screen.getByText('Bot')).toBeInTheDocument()
-    expect(screen.getByTitle('Remove bot')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Bot' })).toBeInTheDocument()
+    expect(screen.getByTitle(/^Remove /)).toBeInTheDocument()
   })
 
   it('hides remove bot button for non-owners', () => {
@@ -91,12 +91,12 @@ describe('PlayerList', () => {
         currentPlayerId='p2'
       />,
     )
-    expect(screen.queryByTitle('Remove bot')).toBeNull()
+    expect(screen.queryByTitle(/^Remove /)).toBeNull()
   })
 
   it('shows spectator count when > 0', () => {
     render(<PlayerList {...baseProps} spectatorCount={3} />)
-    expect(screen.getByText(/3/)).toBeInTheDocument()
+    expect(screen.getByTestId('spectator-count')).toHaveTextContent('3 watching')
   })
 
   it('hides spectator count when 0', () => {
@@ -106,6 +106,19 @@ describe('PlayerList', () => {
 
   it('disables remove bot button when bot is being removed', () => {
     render(<PlayerList {...baseProps} players={[...players, botPlayer]} removingBotId='bot1' />)
-    expect(screen.getByTitle('Remove bot')).toBeDisabled()
+    expect(screen.getByTitle(/^Remove /)).toBeDisabled()
+  })
+  it('names the bot in its remove button', () => {
+    render(<PlayerList {...baseProps} players={[...players, botPlayer]} />)
+    expect(screen.getByRole('button', { name: `Remove ${botPlayer.username}` })).toBeInTheDocument()
+  })
+
+  it('offers an add-bot shortcut in empty seats only when given a handler', () => {
+    const onAddBot = vi.fn()
+    const { rerender } = render(<PlayerList {...baseProps} />)
+    expect(screen.queryByTestId('empty-seat-add-bot-0')).toBeNull()
+    rerender(<PlayerList {...baseProps} onAddBot={onAddBot} />)
+    screen.getByTestId('empty-seat-add-bot-0').click()
+    expect(onAddBot).toHaveBeenCalledTimes(1)
   })
 })

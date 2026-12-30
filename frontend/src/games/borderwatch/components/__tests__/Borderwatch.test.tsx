@@ -73,6 +73,12 @@ describe('Borderwatch', () => {
       'aria-label',
       expect.stringContaining('secured by marshal'),
     )
+    // Markers without an action are still focusable, so keyboard users get
+    // the owner tooltip; the name stays out of the marker itself.
+    const marker = screen.getByTestId('bw-marker-1')
+    expect(marker).toHaveAttribute('tabindex', '0')
+    expect(marker).toHaveAttribute('aria-label', expect.stringContaining('secured by marshal'))
+    expect(marker).not.toHaveTextContent('marshal')
   })
 
   it('plays a troop on a post', async () => {

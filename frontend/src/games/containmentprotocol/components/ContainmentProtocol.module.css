@@ -1,22 +1,35 @@
-/* Containment Protocol board. Desktop first; collapses at 768 and 640. */
+/* Containment Protocol inside the GameViewport. Wide screens: the systems
+   and supplies sit in the side rail, teammates' hands fill the board in one
+   row, the own hand docks at the bottom. At 768px the table folds into a
+   strip above the board and teammates wrap into two columns. Card sizes
+   come from --cp-card-size, solved per region from container units. */
 
-.root {
-  --cp-gap: var(--space-3);
+/* Registered as a length so each region resolves its container units where
+   it declares the size; cards nest their own containers, and an unregistered
+   value would be re-evaluated against those. */
+@property --cp-card-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 90px;
+}
+
+.viewport {
+  --cp-gap: var(--space-2);
+  color: var(--color-text-primary);
+}
+
+.actionsStack {
   display: flex;
   flex-direction: column;
-  gap: var(--cp-gap);
-  width: 100%;
-  max-width: 1100px;
-  margin: 0 auto;
-  color: var(--color-text-primary);
+  gap: var(--space-1);
 }
 
 .status {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2) var(--space-4);
-  min-height: var(--space-6);
+  gap: var(--space-1) var(--space-4);
+  min-height: var(--space-5);
   font-size: var(--text-sm);
 }
 
@@ -31,17 +44,17 @@
 }
 
 .table {
-  display: grid;
-  grid-template-columns: minmax(200px, 260px) 1fr;
+  --cp-card-size: clamp(44px, 9cqh, 76px);
+  display: flex;
+  flex-direction: column;
   gap: var(--cp-gap);
-  align-items: start;
 }
 
 .supplies {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-bg-surface);
@@ -113,12 +126,9 @@
   color: var(--color-text-secondary);
 }
 
-.deckCard {
-  width: 22px;
-  height: 30px;
-  border-radius: 4px;
-  border: 1px solid var(--color-card-border);
-  background: var(--color-card-back);
+.deckPile {
+  --card-w-sm: var(--space-6);
+  display: inline-flex;
 }
 
 .finalRound {
@@ -133,8 +143,8 @@
 .systems {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-table);
@@ -144,7 +154,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -160,8 +170,8 @@
 .emptyStack {
   --cp-tint: var(--color-border-bright);
   display: block;
-  width: 64px;
-  height: 90px;
+  width: calc(var(--cp-card-size) * 0.71);
+  height: var(--cp-card-size);
   border: 2px dashed var(--cp-tint);
   border-radius: 8px;
 }
@@ -179,25 +189,81 @@
   color: var(--color-text-primary);
 }
 
+/* One row of teammates. A panel's fixed part (header, clue pips, padding
+   and room for the clue panel) is reserved, the cards get the rest of the
+   height, capped so the largest hand fits the panel width. */
 .teammates {
-  display: flex;
-  flex-wrap: wrap;
+  --cp-cols: 3;
+  --cp-rows: 1;
+  --cp-hand: 4;
+  --cp-panel-fixed: calc(var(--space-12) * 2);
+  --cp-card-size: clamp(
+    36px,
+    min(
+      calc(100cqh / var(--cp-rows) - var(--cp-panel-fixed)),
+      calc(
+        (100cqw / var(--cp-cols) - var(--space-6) - var(--space-2) * var(--cp-hand)) /
+        var(--cp-hand) /
+        0.71
+      )
+    ),
+    104px
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--cp-cols), minmax(0, 1fr));
+  align-content: center;
   gap: var(--cp-gap);
+  width: 100%;
+  max-height: 100%;
+}
+
+.teammates[data-hand="5"] {
+  --cp-hand: 5;
+}
+
+.teammates[data-count="1"] {
+  --cp-cols: 1;
+}
+.teammates[data-count="2"] {
+  --cp-cols: 2;
+}
+.teammates[data-count="4"] {
+  --cp-cols: 4;
+}
+.teammates[data-count="5"] {
+  --cp-cols: 3;
+  --cp-rows: 2;
+}
+
+/* An open clue panel needs room in its row: cards shrink while it shows. */
+.teammates:has(.cluePanel) {
+  --cp-panel-fixed: calc(var(--space-12) * 4);
 }
 
 .player,
 .ownHand {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-bg-surface);
 }
 
-.player {
-  flex: 1 1 320px;
+.ownHand {
+  --cp-card-size: clamp(48px, 11cqh, 96px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+.ownHand .playerHeader {
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 14rem;
 }
 
 .player[data-current="true"],
@@ -242,9 +308,21 @@
 }
 
 .cards {
+  /* Kit table cards take the module card size exactly. */
+  --card-w-md: calc(var(--cp-card-size) * 0.71);
+  --card-ratio: 1.408;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: center;
   gap: var(--space-2);
+}
+
+/* One hand card: the kit card plus its clue pips, as narrow as the card so
+   the pips adapt (cp-slot queries in ModuleCard.module.css). */
+.handSlot {
+  container: cp-slot / inline-size;
+  width: calc(var(--cp-card-size) * 0.71);
+  flex: none;
 }
 
 .cluePanel {
@@ -326,7 +404,7 @@
 }
 
 .discard {
-  padding: var(--space-3);
+  padding: var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-bg-surface);
@@ -341,9 +419,10 @@
 }
 
 .discardGroups {
+  --cp-card-size: calc(var(--space-12) * 1.25);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -353,7 +432,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 40px;
 }
 
 .discardColor {
@@ -370,10 +448,11 @@
 
 .debrief {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-4);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--color-border-bright);
   border-radius: 8px;
   background: var(--color-bg-elevated);
@@ -400,7 +479,7 @@
 .debriefScore {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
 }
 
 .debriefRating,
@@ -417,44 +496,66 @@
   text-align: center;
 }
 
-@media (max-width: 1024px) {
+/* Narrow: the table is a strip above the board, teammates take two
+   columns, and the own hand stacks its header over the cards. */
+@container game-viewport (max-width: 768px) {
   .table {
-    grid-template-columns: 1fr;
+    --cp-card-size: clamp(36px, 7cqh, 60px);
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .supplies {
+    flex: 0 0 auto;
+    justify-content: center;
+  }
+
+  .systems {
+    flex: 1 1 auto;
+  }
+
+  .teammates,
+  .teammates[data-count] {
+    --cp-cols: 2;
+    --cp-rows: 2;
+  }
+
+  .teammates[data-count="1"] {
+    --cp-cols: 1;
+    --cp-rows: 1;
+  }
+
+  .teammates[data-count="2"] {
+    --cp-rows: 1;
+  }
+
+  .teammates[data-count="5"] {
+    --cp-rows: 3;
+  }
+
+  .ownHand {
+    display: flex;
+  }
+
+  .ownHand .playerHeader {
+    flex-direction: row;
+    max-width: none;
+  }
+}
+
+@container game-viewport (max-width: 640px) {
+  .table {
+    flex-direction: column;
   }
 
   .supplies {
     flex-direction: row;
     flex-wrap: wrap;
-    align-items: center;
-  }
-}
-
-@media (max-width: 768px) {
-  .player {
-    flex-basis: 100%;
-  }
-}
-
-@media (max-width: 640px) {
-  .root {
-    --cp-gap: var(--space-2);
-  }
-
-  .supplies,
-  .systems,
-  .player,
-  .ownHand,
-  .discard {
-    padding: var(--space-2);
+    gap: var(--space-1) var(--space-3);
   }
 
   .stackList {
     gap: var(--space-1);
-  }
-
-  .emptyStack {
-    width: 46px;
-    height: 66px;
   }
 
   .cards {

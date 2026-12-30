@@ -185,6 +185,10 @@ rules component, card types, and assets.
 
 Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hover lift, fan layout, fly animations, and AnimatePresence transitions.
 
+Card sizes come from the `--card-w-sm/md/lg` and `--card-ratio` tokens in `global.css`, so a container can scale cards by overriding them, and each card is an inline-size container named `card` that faces can query.
+
+Game layout: every game renderer renders into `GameViewport` (`src/ui/layout/`), which fits the space below the app header so a game never scrolls the page. It has regions for `opponents`, `board`, `side` (folds into a toggled panel at 768px of container width), `actions` and `hand`, and `opponentsPlacement='side'` moves opponents to the side column on wide screens. The root is the `game-viewport` size container and the board region is `gv-board`, so boards and cards scale with container query units (`cqh`, `cqw`) instead of fixed pixels. Render fixed overlays (modals, round summaries) outside the viewport or through a portal: a size container is the containing block of its fixed descendants. `npm run test:fit` checks every game scenario of `/dev/games` at desktop, tablet and phone sizes for page scroll and for the board and own hand staying on screen; run it after changing a game layout.
+
 #### Styling Guidelines
 
 ##### Typography & Units
@@ -227,7 +231,12 @@ Use `max-width` media queries to adapt down:
 - `640px`  — mobile: single column, hide secondary panels
 
 Never use `min-width` unless building a genuinely mobile-first component.
-Breakpoint values: 640 / 768 / 1024 / 1280px — no other values.
+Page breakpoints: `@media` queries with 640 / 768 / 1024 / 1280px only, no other values.
+Component thresholds are a different tool: `@container` queries on a named
+container (for example `card`, `gv-board`, `game-viewport`), defined in the
+component's own CSS module with a comment saying what the container measures
+and why the threshold sits where it does. They may use any value the component
+needs (a card face dropping its rules text below 84px), but still `max-width`.
 For global font scaling on small screens, adjust `--font-scale` on `:root`,
 never override individual `--text-*` tokens.
 

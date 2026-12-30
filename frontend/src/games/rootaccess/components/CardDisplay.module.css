@@ -19,10 +19,11 @@
   user-select: none;
 }
 
-/* Face layout. A size container so the same face reads well on a full
-   hand card and on a thumbnail in the history modal. */
+/* Face layout. A named size container (ra-face) so the same face reads well
+   on a full hand card and on a thumbnail in the history modal; the
+   thresholds below are face widths, not page breakpoints. */
 .cardFace {
-  container-type: size;
+  container: ra-face / size;
   position: relative;
   width: 100%;
   height: 100%;
@@ -76,7 +77,7 @@
 .art {
   --pat: color-mix(in srgb, var(--color-interactive) 11%, transparent);
   position: relative;
-  flex: 0 0 32cqh;
+  flex: 0 0 36cqh;
   min-height: 0;
   display: flex;
   align-items: center;
@@ -214,8 +215,8 @@
      on larger cards. */
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-clamp: 4;
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
   font-size: var(--text-2xs);
   line-height: var(--line-height-tight);
   color: var(--color-text-secondary);
@@ -245,21 +246,22 @@
   color: color-mix(in srgb, var(--color-interactive) 55%, transparent);
 }
 
-/* Large cards have room for the whole rules text. */
-@container (min-width: 110px) {
+/* Large faces (110px and up) show the whole rules text; regular hand cards
+   clamp it to four lines. */
+@container ra-face (max-width: 109px) {
   .effect {
-    -webkit-line-clamp: 7;
-    line-clamp: 7;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
   }
 
   .art {
-    flex-basis: 36cqh;
+    flex-basis: 32cqh;
   }
 }
 
 /* Thumbnails: keep value and name, drop the rules text. Container sizes
    are content-box, so a 112px card measures 96px here. */
-@container (max-width: 78px) {
+@container ra-face (max-width: 78px) {
   .cardFace {
     padding: var(--space-1);
   }
@@ -306,7 +308,8 @@
   }
 }
 
-@container (max-width: 52px) {
+/* Tiny thumbnails: the value alone identifies the card. */
+@container ra-face (max-width: 52px) {
   .name {
     display: none;
   }

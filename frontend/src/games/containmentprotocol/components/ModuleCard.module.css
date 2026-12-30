@@ -2,8 +2,14 @@
    token; the letter in the corner repeats it for color-blind players. */
 
 .slot {
-  --cp-card-w: 64px;
-  --cp-card-h: 90px;
+  /* Height comes from --cp-card-size, which each board region sets from
+     the space it has (container query units); the width follows. */
+  --cp-card-h: var(--cp-card-size, 90px);
+  --cp-card-w: calc(var(--cp-card-h) * 0.71);
+  /* The clue pips under the card adapt to its width. */
+  container: cp-slot / inline-size;
+  width: var(--cp-card-w);
+  flex: none;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -16,8 +22,7 @@
 }
 
 .slot[data-size="sm"] {
-  --cp-card-w: 40px;
-  --cp-card-h: 56px;
+  --cp-card-h: calc(var(--cp-card-size, 90px) * 0.62);
 }
 
 button.slot {
@@ -29,13 +34,16 @@ button.slot:disabled {
   cursor: default;
 }
 
+/* Inset rings: hand cards sit inside the kit's card face, which clips
+   anything drawn outside the card. */
 button.slot:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
 }
 
 .card {
   --cp-tint: var(--color-text-secondary);
+  container: cp-card / inline-size;
   position: relative;
   display: flex;
   align-items: center;
@@ -108,15 +116,12 @@ button.slot:focus-visible {
 }
 
 .slot[data-highlighted="true"] .card {
-  box-shadow:
-    0 0 0 3px var(--color-interactive),
-    0 4px 10px var(--color-interactive-glow);
-  transform: translateY(calc(-1 * var(--space-1)));
+  border-color: var(--color-interactive);
+  box-shadow: inset 0 0 0 2px var(--color-interactive);
 }
 
 .slot[data-selected="true"] .card {
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-  transform: translateY(calc(-1 * var(--space-2)));
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
 }
 
 .corner {
@@ -209,13 +214,38 @@ button.slot:focus-visible {
   text-decoration: line-through;
 }
 
-@media (max-width: 640px) {
-  .slot {
-    --cp-card-w: 46px;
-    --cp-card-h: 66px;
+/* Narrow cards (cp-slot is the card slot width, a component threshold):
+   under 52px the five pips and digits would get wider than the card, so
+   they shrink. */
+@container cp-slot (max-width: 52px) {
+  .knowRow {
+    gap: calc(var(--space-1) / 4);
   }
+  .knowPip {
+    width: 5px;
+    height: 5px;
+  }
+  .knowValue {
+    font-size: var(--text-3xs);
+  }
+}
 
-  .value {
-    font-size: var(--text-xl);
+/* Small cards: smaller numerals. Thresholds are card widths (cp-card), not
+   page breakpoints: under 48px the display numeral crowds the corner, under
+   34px it needs the base size. */
+@container cp-card (max-width: 48px) {
+  .value,
+  .backValue {
+    font-size: var(--text-lg);
+  }
+  .corner {
+    font-size: var(--text-2xs);
+  }
+}
+
+@container cp-card (max-width: 34px) {
+  .value,
+  .backValue {
+    font-size: var(--text-base);
   }
 }

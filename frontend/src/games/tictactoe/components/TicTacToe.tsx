@@ -1,6 +1,7 @@
 import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { useRoomStore } from '@/stores/roomStore'
+import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import styles from './TicTacToe.module.css'
 
@@ -110,108 +111,113 @@ export function TicTacToeBoard({
   const opponentOnline = opponent && !opponentIsBot ? (presenceMap[opponent.id] ?? false) : true
 
   return (
-    <div className={styles.stage}>
-      {opponent && (
-        <div className={styles.opponentStrip}>
-          {!opponentIsBot && (
-            <span
-              className={styles.presenceDot}
-              data-online={String(opponentOnline)}
-              {...testId('opponent-presence-dot')}
-            />
-          )}
-          <span className={styles.opponentName}>{opponent.username}</span>
-          {opponentIsBot && (
-            <span className={styles.botBadge}>
-              {t('room.bot')}
-              {opponentBotProfile && (
-                <>
-                  <span className={styles.botBadgeSep} aria-hidden='true'>
-                    ·
-                  </span>
-                  <span className={styles.botBadgeProfile}>{opponentBotProfile}</span>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      )}
-      <MotionConfig reducedMotion='user'>
-        <div className={styles.board} data-my-turn={isMyTurn || undefined}>
-          {/* Grid lines drawn in as the board appears */}
-          <svg className={styles.grid} viewBox='0 0 300 300' aria-hidden='true'>
-            {[100, 200].map((p, k) => (
-              <g key={p}>
-                <motion.line
-                  x1={p}
-                  y1='14'
-                  x2={p}
-                  y2='286'
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.5, delay: k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
-                />
-                <motion.line
-                  x1='14'
-                  y1={p}
-                  x2='286'
-                  y2={p}
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.5, delay: 0.16 + k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
-                />
-              </g>
-            ))}
-          </svg>
-
-          {board.map((cell, i) => {
-            const isEmpty = cell === ''
-            const isClickable = isEmpty && isMyTurn
-            const inWin = win?.includes(i) ?? false
-
-            return (
-              <button
-                type='button'
-                // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
-                key={i}
-                data-cell={i}
-                data-win={inWin || undefined}
-                className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
-                onClick={() => isClickable && onMove(i)}
-                disabled={!isClickable}
-                aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
-              >
-                {cell !== '' && (
+    <GameViewport
+      tid='ttt-viewport'
+      opponents={
+        opponent ? (
+          <div className={styles.opponentStrip}>
+            {!opponentIsBot && (
+              <span
+                className={styles.presenceDot}
+                data-online={String(opponentOnline)}
+                {...testId('opponent-presence-dot')}
+              />
+            )}
+            <span className={styles.opponentName}>{opponent.username}</span>
+            {opponentIsBot && (
+              <span className={styles.botBadge}>
+                {t('room.bot')}
+                {opponentBotProfile && (
                   <>
-                    <Mark mark={cell} />
-                    {/* Text copy of the mark for text-based queries (replay e2e). */}
-                    <span className={styles.srOnly}>{cell}</span>
+                    <span className={styles.botBadgeSep} aria-hidden='true'>
+                      ·
+                    </span>
+                    <span className={styles.botBadgeProfile}>{opponentBotProfile}</span>
                   </>
                 )}
-                {isEmpty && isMyTurn && localMark && (
-                  <span className={styles.hoverSymbol}>
-                    <Mark mark={localMark} ghost={true} />
-                  </span>
-                )}
-              </button>
-            )
-          })}
-
-          {win && (
-            <svg className={styles.strike} viewBox='0 0 300 300' aria-hidden='true'>
-              <motion.line
-                x1={cellCenter(win[0]).x}
-                y1={cellCenter(win[0]).y}
-                x2={cellCenter(win[2]).x}
-                y2={cellCenter(win[2]).y}
-                initial={{ pathLength: 0, opacity: 0 }}
-                animate={{ pathLength: 1, opacity: 1 }}
-                transition={{ duration: 0.45, delay: 0.25, ease: [0.3, 0.7, 0.2, 1] }}
-              />
+              </span>
+            )}
+          </div>
+        ) : undefined
+      }
+      board={
+        <MotionConfig reducedMotion='user'>
+          <div className={styles.board} data-my-turn={isMyTurn || undefined}>
+            {/* Grid lines drawn in as the board appears */}
+            <svg className={styles.grid} viewBox='0 0 300 300' aria-hidden='true'>
+              {[100, 200].map((p, k) => (
+                <g key={p}>
+                  <motion.line
+                    x1={p}
+                    y1='14'
+                    x2={p}
+                    y2='286'
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.5, delay: k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                  />
+                  <motion.line
+                    x1='14'
+                    y1={p}
+                    x2='286'
+                    y2={p}
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ duration: 0.5, delay: 0.16 + k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                  />
+                </g>
+              ))}
             </svg>
-          )}
-        </div>
-      </MotionConfig>
-    </div>
+
+            {board.map((cell, i) => {
+              const isEmpty = cell === ''
+              const isClickable = isEmpty && isMyTurn
+              const inWin = win?.includes(i) ?? false
+
+              return (
+                <button
+                  type='button'
+                  // biome-ignore lint/suspicious/noArrayIndexKey: cells are positional
+                  key={i}
+                  data-cell={i}
+                  data-win={inWin || undefined}
+                  className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
+                  onClick={() => isClickable && onMove(i)}
+                  disabled={!isClickable}
+                  aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
+                >
+                  {cell !== '' && (
+                    <>
+                      <Mark mark={cell} />
+                      {/* Text copy of the mark for text-based queries (replay e2e). */}
+                      <span className={styles.srOnly}>{cell}</span>
+                    </>
+                  )}
+                  {isEmpty && isMyTurn && localMark && (
+                    <span className={styles.hoverSymbol}>
+                      <Mark mark={localMark} ghost={true} />
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+
+            {win && (
+              <svg className={styles.strike} viewBox='0 0 300 300' aria-hidden='true'>
+                <motion.line
+                  x1={cellCenter(win[0]).x}
+                  y1={cellCenter(win[0]).y}
+                  x2={cellCenter(win[2]).x}
+                  y2={cellCenter(win[2]).y}
+                  initial={{ pathLength: 0, opacity: 0 }}
+                  animate={{ pathLength: 1, opacity: 1 }}
+                  transition={{ duration: 0.45, delay: 0.25, ease: [0.3, 0.7, 0.2, 1] }}
+                />
+              </svg>
+            )}
+          </div>
+        </MotionConfig>
+      }
+    />
   )
 }

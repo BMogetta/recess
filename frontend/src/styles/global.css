@@ -551,8 +551,17 @@
      - default     → non-interactive / decorative
      -------------------------------------------------------------------------- */
 
+  /* Card sizes (ui/cards kit). Heights follow from the shared ratio, so a
+     container that overrides a width (for example the GameViewport hand)
+     scales the whole card. */
+  --card-ratio: 1.4;
+  --card-w-sm: 60px;
+  --card-w-md: 112px;
+  --card-w-lg: 132px;
+
   /* Layout constants */
   --layout-sidebar-width: 240px;
+  --layout-game-max: 1440px;
   --layout-navbar-height: 56px;
   --layout-content-max: 1200px;
 
@@ -606,6 +615,28 @@ body::before {
   pointer-events: none;
   z-index: var(--z-noise);
   opacity: var(--noise-opacity);
+}
+
+/* App shell: header on top, the routed page below. While a live game page
+   (not a replay, which is a long scrolling page) shows a game viewport, the
+   shell locks to the viewport height so the game fits and the page itself
+   never scrolls. */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.app-shell:has([data-game-page] [data-game-viewport]) {
+  height: 100%;
+  overflow: hidden;
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 a {
@@ -895,5 +926,8 @@ input {
   :root {
     --font-scale: 0.85;
     --layout-sidebar-width: 0px;
+    --card-w-sm: 48px;
+    --card-w-md: 88px;
+    --card-w-lg: 104px;
   }
 }

@@ -1,23 +1,14 @@
-/* OpponentHand: compact face-down fan */
+/* OpponentHand: compact face-down fan. Sizes follow --card-w-sm, so a
+   container can shrink the fan by overriding that token. */
 
 .hand {
   display: inline-flex;
   align-items: flex-end;
   justify-content: center;
-  min-height: 86px;
+  min-height: calc(var(--card-w-sm) * var(--card-ratio) + var(--space-1));
   padding: var(--space-1) var(--space-2) 0;
 }
 
 .slot + .slot {
-  margin-left: -38px;
-}
-
-@media (max-width: 640px) {
-  .hand {
-    min-height: 72px;
-  }
-
-  .slot + .slot {
-    margin-left: -30px;
-  }
+  margin-left: calc(var(--card-w-sm) * -0.63);
 }

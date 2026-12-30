@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import styles from './ModalOverlay.module.css'
 
@@ -32,7 +33,9 @@ export function ModalOverlay({ onClose, children, className }: Props) {
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  return (
+  // Portaled to <body>: a size container (the in-game GameViewport) would
+  // otherwise become the containing block of this fixed overlay and clip it.
+  return createPortal(
     <div className={`${styles.overlay} ${className ?? ''}`}>
       <button
         type='button'
@@ -42,6 +45,7 @@ export function ModalOverlay({ onClose, children, className }: Props) {
         tabIndex={-1}
       />
       {children}
-    </div>
+    </div>,
+    document.body,
   )
 }

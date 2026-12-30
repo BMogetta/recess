@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { RoomView } from '@/lib/api'
 import { testId } from '@/utils/testId'
 import styles from './RoomCard.module.css'
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function RoomCard({ view, onJoin, disabled }: Props) {
+  const { t } = useTranslation()
   const { room, players, settings } = view
   const isPrivate = settings?.room_visibility === 'private'
 
@@ -43,7 +45,7 @@ export function RoomCard({ view, onJoin, disabled }: Props) {
               />
             ))}
           </span>
-          {players.length}/{room.max_players} players
+          {t('lobby.roomOccupancy', { current: players.length, count: room.max_players })}
         </span>
         {!isPrivate && (
           <button

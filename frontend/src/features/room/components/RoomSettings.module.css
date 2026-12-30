@@ -1,237 +1,133 @@
-.sidebar {
+/* RoomSettings: the game settings panel inside the room popover. Each row
+   pairs a label and its help text with the control (host) or the current
+   value (everyone else). */
+
+.root {
   display: flex;
   flex-direction: column;
-  background: var(--color-bg-surface);
-  border-left: 1px solid var(--color-border);
-  transition: width var(--transition);
-  overflow: hidden;
-  height: 100vh;
-  position: sticky;
-  top: 0;
-}
-
-.open {
-  width: 280px;
-  min-width: 280px;
-}
-
-.closed {
-  width: 40px;
-  min-width: 40px;
-}
-
-/* Toggle button — collapses/expands the sidebar */
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  color: var(--color-text-muted);
-  border-bottom: 1px solid var(--color-border);
-  width: 100%;
-  cursor: pointer;
-  transition:
-    color var(--transition),
-    background var(--transition);
-  white-space: nowrap;
-}
-
-.toggle:hover {
-  color: var(--color-text-secondary);
-  background: var(--color-bg-elevated);
-}
-
-.toggleLabel {
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-/* Header — title + unread count */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-3);
 }
 
 .title {
   font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.08em;
+  color: var(--color-text-primary);
 }
 
-.count {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  color: var(--color-text-muted);
-}
-
-/* Messages scroll area */
-.messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-3) 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.empty {
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-  text-align: center;
-  padding: var(--space-6) var(--space-4);
-}
-
-/* Individual message bubble */
-.message {
-  padding: var(--space-1) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-/* Own messages — right-aligned */
-.self {
-  align-items: flex-end;
-}
-
-.messageMeta {
+.hostOnly {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.messageTime {
-  font-size: var(--text-2xs);
-  color: var(--color-text-muted);
-}
-
-.messageBubble {
-  font-size: var(--text-sm);
-  line-height: var(--line-height-base);
-  color: var(--color-text-primary);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: 2px;
-  padding: var(--space-2) var(--space-2);
-  max-width: 220px;
-  word-break: break-word;
-}
-
-/* Own message bubble — amber tinted */
-.self .messageBubble {
-  background: var(--color-interactive-glow);
-  border-color: var(--color-interactive-dim);
-  color: var(--color-text-primary);
-}
-
-/* Input row */
-.inputRow {
-  display: flex;
-  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-bg-base) 45%, transparent);
+  border: 1px dashed var(--color-border-bright);
+  border-radius: var(--radius-md);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto);
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--color-border);
 }
 
-.input {
-  flex: 1;
-  font-size: var(--text-sm);
-  padding: 7px var(--space-2);
+.row:first-child {
+  border-top: none;
+  padding-top: 0;
 }
 
-.sendBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all var(--transition);
-}
-
-.sendBtn:hover:not(:disabled) {
-  border-color: var(--color-interactive-dim);
-  color: var(--color-interactive);
-  background: var(--color-interactive-glow);
-}
-
-.sendBtn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-/* ---------------------------------------------------------------------------
-   Sender username — shown above message bubble for other players
-   --------------------------------------------------------------------------- */
-
-.senderName {
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-interactive-muted);
-  letter-spacing: 0.03em;
-}
-
-/* ---------------------------------------------------------------------------
-   System messages — slash command feedback, rendered inline in the chat
-   --------------------------------------------------------------------------- */
-
-.systemMessage {
-  margin: var(--space-1) var(--space-4);
-  padding: var(--space-2) var(--space-2);
-  background: var(--color-bg-base);
-  border: 1px solid var(--color-border);
-  border-left: 2px solid var(--color-interactive-dim);
-  border-radius: var(--radius);
+.labelGroup {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-.systemLine {
+.settingLabel {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.settingDesc {
   font-size: var(--text-xs);
+  line-height: var(--line-height-tight);
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  white-space: pre;
-  line-height: var(--line-height-loose);
 }
 
-/* --- Responsive ------------------------------------------------------------ */
+.control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
 
-@media (max-width: 768px) {
-  .open {
-    width: 240px;
-    min-width: 240px;
-  }
+.select {
+  width: auto;
+  min-width: 8rem;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  cursor: pointer;
+}
+
+.number {
+  width: 6rem;
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.readonlyValue {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.pending {
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+}
+
+.error {
+  max-width: 16rem;
+  font-size: var(--text-xs);
+  text-align: right;
+  color: var(--color-danger);
 }
 
 @media (max-width: 640px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    right: 0;
-    z-index: var(--z-modal);
-    height: 100vh;
+  .row {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .open {
+  .control {
+    align-items: stretch;
+  }
+
+  .select,
+  .number {
     width: 100%;
-    min-width: 0;
-    max-width: 320px;
   }
 
-  .closed {
-    width: 0;
-    min-width: 0;
+  .error {
+    max-width: none;
+    text-align: left;
   }
 }

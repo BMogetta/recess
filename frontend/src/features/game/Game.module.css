@@ -18,7 +18,7 @@
 
 .panel {
   width: 100%;
-  max-width: 960px;
+  max-width: var(--layout-game-max);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -65,6 +65,12 @@
   display: flex;
   justify-content: center;
   overflow: auto;
+}
+
+/* Renderers built on the GameViewport fit this box themselves; clipping
+   instead of scrolling keeps fly-in animations from flashing a scrollbar. */
+.boardWrapper:has(> [data-game-viewport]) {
+  overflow: hidden;
 }
 
 .board {

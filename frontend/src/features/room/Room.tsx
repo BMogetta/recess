@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { gameRegistry } from '@/features/lobby/api'
 import { bots, rooms } from '@/features/room/api'
-import type { BotProfile, LobbySetting } from '@/lib/schema-generated.zod'
+import type { BotProfile, GameInfo, LobbySetting } from '@/lib/schema-generated.zod'
 import { useRoomStore } from '@/stores/roomStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { useToast } from '@/ui/Toast'
-import { withBotDisplayNames } from '@/utils/botNames'
+import { botNumbers, withBotDisplayNames } from '@/utils/botNames'
 import { type AppError, catchToAppError, error, ok } from '@/utils/errors'
+import { formatPlayerCount } from '@/utils/playerCount'
 import { testAttr, testId } from '@/utils/testId'
 import { BotSection } from './components/BotSection'
 import { ChatPopover } from './components/ChatPopover'
@@ -42,6 +43,7 @@ export function Room({ roomId }: { roomId: string }) {
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState<AppError | null>(null)
   const [settingDescriptors, setSettingDescriptors] = useState<LobbySetting[]>([])
+  const [gameInfo, setGameInfo] = useState<GameInfo | null>(null)
   const [activePopover, setActivePopover] = useState<PopoverId | null>(null)
 
   // --- Bot state --------------------------------------------------------------
@@ -147,7 +149,10 @@ export function Room({ roomId }: { roomId: string }) {
       .list()
       .then(games => {
         const game = games.find(g => g.id === view.room.game_id)
-        if (game) setSettingDescriptors(game.settings)
+        if (game) {
+          setSettingDescriptors(game.settings)
+          setGameInfo(game)
+        }
       })
       .catch(() => {})
   }, [view?.room.game_id, view])
@@ -266,12 +271,8 @@ export function Room({ roomId }: { roomId: string }) {
 
   if (!view) {
     return (
-      <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}
-      >
-        <p className='pulse' style={{ color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
-          {t('room.loading')}
-        </p>
+      <div className={styles.loading}>
+        <p className='pulse'>{t('room.loading')}</p>
       </div>
     )
   }
@@ -283,7 +284,13 @@ export function Room({ roomId }: { roomId: string }) {
   const isParticipant = view.players.some(p => p.id === player.id)
   const isSpectator = !isParticipant
   const isOwner = !isSpectator && ownerId === player.id
-  const canStart = isOwner && view.players.length >= 2
+  // Every game needs at least two seats filled, and some need more.
+  const minPlayers = Math.max(2, gameInfo?.min_players ?? 2)
+  // Until the game's minimum is known, do not offer a start the server may refuse.
+  const canStart = isOwner && gameInfo !== null && view.players.length >= minPlayers
+  const gameName = t(`lobby.gameNames.${room.game_id}`, {
+    defaultValue: gameInfo?.name ?? room.game_id,
+  })
   const isPrivate = settings.room_visibility === 'private'
   const hasOpenSlot = view.players.length < room.max_players
 
@@ -295,6 +302,16 @@ export function Room({ roomId }: { roomId: string }) {
   const hasSettings = visibleDescriptors.length > 0
 
   const showBotButton = isOwner && gameHasBotAdapter && botProfiles.length > 0
+  // The server seats a new bot at the lowest free seat, and bots are
+  // numbered by seat, so preview the number it will get there.
+  const takenSeats = new Set(view.players.map((p, i) => p.seat ?? i))
+  let freeSeat = 0
+  while (takenSeats.has(freeSeat)) freeSeat++
+  const nextBotNumber =
+    botNumbers([
+      ...view.players,
+      { id: '__next_bot__', username: '', is_bot: true, seat: freeSeat },
+    ]).get('__next_bot__') ?? 1
 
   const toolbarItems = [
     {
@@ -302,6 +319,7 @@ export function Room({ roomId }: { roomId: string }) {
       label: t('room.settings'),
       icon: SettingsIcon,
       visible: hasSettings,
+      group: isOwner ? ('host' as const) : ('room' as const),
     },
     {
       id: 'bot' as const,
@@ -309,6 +327,8 @@ export function Room({ roomId }: { roomId: string }) {
       icon: BotIcon,
       visible: showBotButton,
       disabled: !hasOpenSlot,
+      disabledReason: t('room.roomFull'),
+      group: 'host' as const,
     },
     {
       id: 'invite' as const,
@@ -340,6 +360,7 @@ export function Room({ roomId }: { roomId: string }) {
             onAdd={handleAddBot}
             adding={addingBot}
             error={botError}
+            nextBotNumber={nextBotNumber}
           />
         )
       case 'invite':
@@ -368,19 +389,31 @@ export function Room({ roomId }: { roomId: string }) {
 
       <div className={styles.panel}>
         <header className={styles.header}>
-          <div>
-            <p className={styles.gameLabel}>{room.game_id}</p>
+          <div className={styles.titleBlock}>
+            <p className={styles.gameLabel} {...testId('room-game')}>
+              <span className={styles.gameName}>{gameName}</span>
+              {gameInfo && (
+                <span className={styles.gamePlayers}>
+                  {formatPlayerCount(t, gameInfo.min_players, gameInfo.max_players)}
+                </span>
+              )}
+            </p>
             <h1 {...testId('room-code')} className={styles.code}>
               {room.code}
             </h1>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className={styles.headerBadges}>
             <span className='badge badge-amber'>{t('room.waiting')}</span>
             {isSpectator && <span className='badge badge-muted'>{t('room.spectating')}</span>}
           </div>
         </header>
 
-        <RoomToolbar items={toolbarItems} activePopover={activePopover} onToggle={togglePopover}>
+        <RoomToolbar
+          items={toolbarItems}
+          activePopover={activePopover}
+          onToggle={togglePopover}
+          groupLabels={{ room: t('room.roomTools'), host: t('room.hostControls') }}
+        >
           {popoverContent}
         </RoomToolbar>
 
@@ -396,9 +429,8 @@ export function Room({ roomId }: { roomId: string }) {
           onMute={handleMute}
           onUnmute={handleUnmute}
           onRemoveBot={handleRemoveBot}
+          onAddBot={showBotButton && hasOpenSlot ? () => setActivePopover('bot') : undefined}
         />
-
-        <hr className='divider' />
 
         <RoomActions
           isSpectator={isSpectator}
@@ -406,7 +438,7 @@ export function Room({ roomId }: { roomId: string }) {
           canStart={canStart}
           starting={starting}
           startError={startError}
-          playersNeeded={2 - view.players.length}
+          playersNeeded={minPlayers - view.players.length}
           onStart={handleStart}
           onLeave={handleLeave}
         />

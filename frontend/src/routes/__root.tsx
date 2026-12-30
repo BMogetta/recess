@@ -135,13 +135,13 @@ function RootComponent() {
     <ToastProvider>
       <GatewayNotices />
       <ErrorBoundary>
-        <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+        <div className='app-shell'>
           <div className={alertsStyles.topAlerts}>
             <SystemBanner />
             <BroadcastBanners />
           </div>
           {player && <AppHeader onLogout={handleLogout} />}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div className='app-main'>
             <Outlet />
           </div>
         </div>

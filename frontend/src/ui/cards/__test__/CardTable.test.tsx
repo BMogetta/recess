@@ -121,6 +121,17 @@ describe('CardTable flights', () => {
     const slot = slotOf('Drawn')
     expect(slot).toHaveAttribute('data-enter', 'anchor')
     expect(slot).toHaveAttribute('data-flying', 'true')
+    // It travels face-down and turns over only after landing.
+    expect(slot.querySelector('[data-facedown]')).toHaveAttribute('data-facedown', 'true')
+  })
+
+  it('shows a drawn card face-up at once when reduced motion is on', () => {
+    render(<Table reducedMotion='always' />)
+    act(() => screen.getByRole('button', { name: 'draw' }).click())
+    expect(slotOf('Drawn').querySelector('[data-facedown]')).toHaveAttribute(
+      'data-facedown',
+      'false',
+    )
   })
 
   it('skips flights when reduced motion is on', () => {

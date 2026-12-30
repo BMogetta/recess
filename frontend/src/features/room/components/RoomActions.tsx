@@ -39,13 +39,12 @@ export function RoomActions({
               type='button'
               {...testId('start-game-btn')}
               data-can-start={canStart}
-              className='btn btn-primary'
+              className={`btn btn-primary ${styles.startBtn}`}
               onClick={onStart}
               disabled={!canStart || starting}
-              style={{ flex: 1 }}
             >
               {starting
-                ? 'Starting...'
+                ? t('room.starting')
                 : canStart
                   ? t('room.startGame')
                   : t('room.needMorePlayers', { count: playersNeeded })}

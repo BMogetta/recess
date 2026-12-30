@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
@@ -102,7 +103,7 @@ export function Board({
                 post={post}
                 index={i}
                 owner={owner}
-                ownerName={post.owner ? getUsername(post.owner) : ''}
+                status={t('borderwatch.post.label', { n: i + 1, status: statusText(post) })}
                 target={interaction.markerTarget?.(i) ?? null}
                 claim={claim}
               />
@@ -118,7 +119,6 @@ export function Board({
           )
         })}
       </div>
-      <p className={styles.legend}>{t('borderwatch.formationLegend')}</p>
     </section>
   )
 }
@@ -268,59 +268,96 @@ interface MarkerProps {
   post: Post
   index: number
   owner: 'self' | 'opp' | undefined
-  ownerName: string
+  /** "Post 3, secured by marshal." Shown as a tooltip, never inside the marker. */
+  status: string
   target: Affordance | null
   claim: Affordance | null
 }
 
-function Marker({ post, index, owner, ownerName, target, claim }: MarkerProps) {
+const ICON_PROPS = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const
+
+/** Shield with a check: the post is secured. */
+function SecuredIcon() {
+  return (
+    <svg {...ICON_PROPS} aria-hidden='true'>
+      <path d='M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z' />
+      <path d='M9 12l2 2 4-4' />
+    </svg>
+  )
+}
+
+/** Flag: the post can be claimed now. */
+function ClaimIcon() {
+  return (
+    <svg {...ICON_PROPS} aria-hidden='true'>
+      <path d='M5 21V4' />
+      <path d='M5 4h11l-2 4 2 4H5' />
+    </svg>
+  )
+}
+
+function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
   const { t } = useTranslation()
+  const tipId = useId()
+  // Escape hides the tooltip until focus moves (WCAG 1.4.13 dismissible).
+  const [tipDismissed, setTipDismissed] = useState(false)
+  // Edge posts anchor the tooltip inward so the board never clips it.
+  const edge = index < 2 ? 'start' : index > 6 ? 'end' : undefined
   const content = (
     <>
       <span className={styles.number} aria-hidden='true'>
         {index + 1}
       </span>
-      <span className={styles.terrain} aria-hidden='true'>
+      <span className={styles.icons} aria-hidden='true'>
+        {claim ? (
+          <span className={styles.icon} data-kind='claim'>
+            <ClaimIcon />
+          </span>
+        ) : (
+          owner && (
+            <span className={styles.icon} data-kind='secured' {...testId(`bw-secured-${index}`)}>
+              <SecuredIcon />
+            </span>
+          )
+        )}
         {post.blizzard && (
-          <span className={styles.terrainTag} title={t('borderwatch.orders.blizzard')}>
-            <svg
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth={2}
-              aria-hidden='true'
-            >
+          <span className={styles.icon} data-kind='terrain'>
+            <svg {...ICON_PROPS} aria-hidden='true'>
               <path d='M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9' />
             </svg>
           </span>
         )}
         {post.trench && (
-          <span className={styles.terrainTag} title={t('borderwatch.orders.trench')}>
-            <svg
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth={2}
-              aria-hidden='true'
-            >
+          <span className={styles.icon} data-kind='terrain'>
+            <svg {...ICON_PROPS} aria-hidden='true'>
               <path d='M3 9h4v6h10V9h4' />
             </svg>
           </span>
         )}
       </span>
-      {owner && (
-        <span className={styles.secured} aria-hidden='true' {...testId(`bw-secured-${index}`)}>
-          {ownerName}
-        </span>
-      )}
     </>
   )
 
   // Claiming and terrain targeting never overlap (claims are offered only
   // with no card selected), so the marker itself is the one button.
   const action = claim ?? target
+  const tip = [
+    status,
+    post.blizzard ? t('borderwatch.orders.blizzard') : '',
+    post.trench ? t('borderwatch.orders.trench') : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
-    <div className={styles.markerWrap}>
+    <div className={styles.markerWrap} data-edge={edge}>
       {action ? (
         <button
           type='button'
@@ -329,21 +366,47 @@ function Marker({ post, index, owner, ownerName, target, claim }: MarkerProps) {
           data-target={target ? true : undefined}
           data-claim={claim ? true : undefined}
           aria-label={action.label}
+          aria-describedby={tipId}
           onClick={action.onClick}
+          onKeyDown={e => {
+            if (e.key === 'Escape') setTipDismissed(true)
+          }}
+          onBlur={() => setTipDismissed(false)}
           {...testId(claim ? `bw-claim-${index}` : `bw-marker-${index}`)}
         >
           {content}
-          {claim && (
-            <span className={styles.claimLabel} aria-hidden='true'>
-              {t('borderwatch.action.claim')}
-            </span>
-          )}
         </button>
       ) : (
-        <div className={styles.marker} data-owner={owner} {...testId(`bw-marker-${index}`)}>
+        // Focusable without an action so keyboard users can open the same
+        // owner tooltip that hover shows; the label carries its text.
+        <div
+          className={styles.marker}
+          data-owner={owner}
+          role='img'
+          aria-label={tip}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: focus exposes the tooltip
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'Escape') setTipDismissed(true)
+          }}
+          onBlur={() => setTipDismissed(false)}
+          {...testId(`bw-marker-${index}`)}
+        >
           {content}
         </div>
       )}
+      {/* The post group already carries this text for screen readers; the
+          tooltip is the sighted equivalent, on hover or keyboard focus. */}
+      <span
+        className={styles.tip}
+        data-dismissed={tipDismissed || undefined}
+        id={tipId}
+        role='tooltip'
+        aria-hidden='true'
+        {...testId(`bw-marker-tip-${index}`)}
+      >
+        {tip}
+      </span>
     </div>
   )
 }

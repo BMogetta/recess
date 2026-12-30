@@ -21,7 +21,7 @@ describe('RoomActions', () => {
 
   it('shows need more players message when not enough', () => {
     render(<RoomActions {...base} canStart={false} playersNeeded={1} />)
-    expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Need 1 more player(s)')
+    expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Need 1 more player')
   })
 
   it('shows Starting... when starting', () => {

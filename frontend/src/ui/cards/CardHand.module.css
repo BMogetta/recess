@@ -10,15 +10,15 @@
   width: 100%;
   min-height: calc(var(--hand-card-h) + var(--space-6));
   padding: var(--space-4) var(--space-4) var(--space-2);
-  --hand-card-h: 156px;
+  --hand-card-h: calc(var(--card-w-md) * var(--card-ratio));
 }
 
 .hand[data-size="sm"] {
-  --hand-card-h: 84px;
+  --hand-card-h: calc(var(--card-w-sm) * var(--card-ratio));
 }
 
 .hand[data-size="lg"] {
-  --hand-card-h: 184px;
+  --hand-card-h: calc(var(--card-w-lg) * var(--card-ratio));
 }
 
 /* Captions hang below their card, in space the hand reserves for them, so
@@ -58,19 +58,10 @@
 
 @media (max-width: 640px) {
   .hand {
-    --hand-card-h: 123px;
     padding: var(--space-6) var(--space-2) var(--space-2);
   }
 
   .hand[data-captions] {
     padding-bottom: calc(var(--space-2) + var(--space-8));
-  }
-
-  .hand[data-size="sm"] {
-    --hand-card-h: 67px;
-  }
-
-  .hand[data-size="lg"] {
-    --hand-card-h: 146px;
   }
 }

@@ -151,6 +151,33 @@
   display: none;
 }
 
+/* Component thresholds on the kit's `card` container (the rendered card
+   width), not page breakpoints. Below 84px the kind and meta lines no longer
+   fit beside the value; below 56px the name does not either. */
+@container card (max-width: 84px) {
+  .meta,
+  .kind {
+    display: none;
+  }
+  .name {
+    font-size: var(--text-2xs);
+  }
+  .value {
+    font-size: var(--text-xl);
+  }
+}
+
+@container card (max-width: 56px) {
+  .name {
+    display: none;
+  }
+  .value {
+    font-size: var(--text-base);
+    top: var(--space-1);
+    left: var(--space-1);
+  }
+}
+
 /* Board chip: value first, glyph second, faction edge on the left. */
 .mini {
   display: flex;
@@ -185,8 +212,9 @@
 }
 
 .miniGlyph {
-  width: 20px;
-  height: 20px;
+  /* Follows the board slot height when the board scales down. */
+  width: clamp(12px, calc(var(--bw-slot-h, 36px) * 0.6), 20px);
+  height: clamp(12px, calc(var(--bw-slot-h, 36px) * 0.6), 20px);
   flex: none;
   color: var(--bw-accent);
 }
@@ -200,10 +228,6 @@
   }
   .value {
     font-size: var(--text-xl);
-  }
-  .miniGlyph {
-    width: 16px;
-    height: 16px;
   }
   .mini {
     padding: 0 var(--space-1);

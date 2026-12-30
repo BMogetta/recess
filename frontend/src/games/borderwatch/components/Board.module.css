@@ -1,33 +1,42 @@
 /* Board.module.css: the nine Border Posts. Each column is the opponent's
    side (top, growing up from the marker), the post marker, and the bottom
    player's side (growing down). Sides always reserve four slots so markers
-   line up whatever each post's capacity. */
+   line up whatever each post's capacity.
+
+   Everything vertical derives from --bw-slot-h, which is solved from the
+   height of the GameViewport board region (cqh): a column is 9.5 slot
+   heights plus a fixed part (paddings, gaps, the two formation hints). */
 
 .boardWrap {
-  --bw-slot-h: 36px;
   --bw-slot-gap: var(--space-1);
+  --bw-formation-h: calc(var(--text-2xs) * 1.4 + 6px);
+  /* Wrap and side paddings, post, side and slot gaps, hints, borders. */
+  --bw-fixed: calc(var(--space-2) * 4 + var(--space-1) * 10 + var(--bw-formation-h) * 2 + 4px);
+  --bw-slot-h: clamp(16px, calc((100cqh - var(--bw-fixed)) / 9.5), 40px);
   --bw-side-h: calc(var(--bw-slot-h) * 4 + var(--bw-slot-gap) * 3 + var(--space-2));
-  --bw-col-min: 84px;
+  --bw-marker-h: clamp(28px, calc(var(--bw-slot-h) * 1.5), 56px);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  justify-content: center;
+  width: 100%;
+  max-height: 100%;
   min-width: 0;
-  padding: var(--space-3);
+  padding: var(--space-2);
   background: radial-gradient(ellipse at 50% 50%, var(--color-table) 0%, transparent 80%);
   border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   border-radius: calc(var(--radius-lg) * 2);
   box-shadow: inset 0 1px 24px color-mix(in srgb, var(--color-shadow) 25%, transparent);
 }
 
-/* The row scrolls inside the board on narrow screens; the page never does. */
+/* Columns share the width; the row only scrolls on a board narrower than
+   nine minimal columns, and the page never does. */
 .board {
   display: grid;
-  grid-template-columns: repeat(9, minmax(var(--bw-col-min), 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(9, minmax(40px, 1fr));
+  gap: clamp(calc(var(--space-1) / 2), 0.8cqw, var(--space-2));
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  padding: var(--space-1);
 }
 
 .post {
@@ -131,11 +140,13 @@ button.side:hover {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   column-gap: var(--space-1);
   align-content: center;
-  height: calc(var(--text-2xs) * 2.4 + 4px);
+  height: var(--bw-formation-h);
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 1px var(--space-1);
   font-size: var(--text-2xs);
   line-height: 1.2;
@@ -158,6 +169,9 @@ button.side:hover {
 }
 
 .tierName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
 }
 
@@ -166,27 +180,30 @@ button.side:hover {
   font-weight: 700;
 }
 
-/* Post marker */
+/* Post marker: number, state icons and, when secured, a notch pointing to
+   the owner's side. Names never print inside it (they live in the tooltip
+   and the post's accessible label), so it fits the narrowest column. */
 
 .markerWrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-1);
   justify-content: center;
 }
 
 .marker {
+  --bw-marker-accent: var(--color-border-bright);
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  height: 56px;
+  gap: clamp(calc(var(--space-1) / 2), calc(var(--bw-slot-h) * 0.15), var(--space-1));
+  height: var(--bw-marker-h);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-1);
-  border: 2px solid var(--color-border-bright);
+  padding: 0 var(--space-1);
+  border: 2px solid var(--bw-marker-accent);
   border-radius: 999px;
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
@@ -194,66 +211,81 @@ button.side:hover {
 }
 
 .marker[data-owner="self"] {
-  border-color: var(--color-interactive);
-  background: color-mix(in srgb, var(--color-interactive) 22%, var(--color-bg-elevated));
+  --bw-marker-accent: var(--color-interactive);
+  background: color-mix(in srgb, var(--color-interactive) 20%, var(--color-bg-elevated));
 }
 
 .marker[data-owner="opp"] {
-  border-color: var(--color-danger);
-  background: color-mix(in srgb, var(--color-danger) 18%, var(--color-bg-elevated));
+  --bw-marker-accent: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-bg-elevated));
+}
+
+/* Side indicator: a notch on the edge facing the side that secured it. */
+.marker[data-owner]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: var(--space-1) solid transparent;
+  border-right: var(--space-1) solid transparent;
+  transform: translateX(-50%);
+}
+
+.marker[data-owner="self"]::after {
+  bottom: calc(var(--space-1) * -1.75);
+  border-top: var(--space-1) solid var(--bw-marker-accent);
+}
+
+.marker[data-owner="opp"]::after {
+  top: calc(var(--space-1) * -1.75);
+  border-bottom: var(--space-1) solid var(--bw-marker-accent);
 }
 
 button.marker {
   cursor: pointer;
   border-style: dashed;
-  border-color: var(--color-interactive);
+  --bw-marker-accent: var(--color-interactive);
   box-shadow: 0 0 0 3px var(--color-interactive-glow);
 }
 
 .post[data-claimable] .marker {
-  border-color: var(--color-interactive);
   box-shadow: 0 0 14px 2px var(--color-interactive-glow);
 }
 
 .number {
-  font-size: var(--text-lg);
+  font-size: clamp(var(--text-sm), calc(var(--bw-slot-h) * 0.5), var(--text-lg));
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.terrain {
-  display: flex;
-  gap: 2px;
-  min-height: 0;
+.icons {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-1) / 4);
+  min-width: 0;
 }
 
-.terrainTag {
+.icon {
   display: inline-flex;
-  width: 16px;
-  height: 16px;
+  flex: none;
+  width: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
+  height: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
   color: var(--color-interactive);
 }
 
-.terrainTag svg {
+.icon[data-kind="secured"] {
+  color: var(--bw-marker-accent);
+}
+
+.icon svg {
   width: 100%;
   height: 100%;
 }
 
-.secured {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-3xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
 button.marker[data-claim] {
   border-style: solid;
-  border-color: var(--color-interactive);
   background: var(--color-interactive);
   color: var(--color-bg-base);
   animation: bw-pulse 1.6s ease-in-out infinite;
@@ -263,15 +295,8 @@ button.marker[data-claim]:hover {
   background: var(--color-interactive-hover);
 }
 
-button.marker[data-claim] .terrainTag {
+button.marker[data-claim] .icon {
   color: inherit;
-}
-
-.claimLabel {
-  font-size: var(--text-3xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -280,35 +305,65 @@ button.marker[data-claim] .terrainTag {
   }
 }
 
-.legend {
-  margin: 0;
+/* Tooltip with the owner and terrain, on hover or keyboard focus. */
+.tip {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  z-index: var(--z-dropdown);
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-2xs);
-  color: var(--color-text-muted);
-  text-align: center;
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  transform: translateX(-50%);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--transition);
 }
 
-@media (max-width: 1024px) {
+.markerWrap[data-edge="start"] .tip {
+  left: 0;
+  transform: none;
+}
+
+.markerWrap[data-edge="end"] .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.markerWrap:hover .tip,
+.marker:focus-visible + .tip:not([data-dismissed]) {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* Board-width thresholds on the gv-board container (the board region, not
+   the page). Narrower boards: columns are too thin for "Royal Phalanx 24"
+   on one line, so the hint wraps onto two. */
+@container gv-board (max-width: 1024px) {
   .boardWrap {
-    --bw-col-min: 76px;
-    padding: var(--space-2);
+    --bw-formation-h: calc(var(--text-2xs) * 2.6 + 6px);
+  }
+  .formation {
+    flex-wrap: wrap;
+    white-space: normal;
   }
 }
 
-@media (max-width: 640px) {
+@container gv-board (max-width: 640px) {
   .boardWrap {
-    --bw-slot-h: 30px;
-    --bw-col-min: 60px;
-    padding: var(--space-2) var(--space-1);
-  }
-  .board {
-    gap: var(--space-1);
+    padding: var(--space-1);
   }
   .number {
     font-size: var(--text-base);
-  }
-  /* Narrow columns wrap tier names onto a third line. */
-  .formation {
-    height: calc(var(--text-2xs) * 3.6 + 4px);
   }
 }
 
@@ -327,7 +382,7 @@ button.marker[data-claim] .terrainTag {
 
 button.side:focus-visible,
 .slotButton:focus-visible,
-button.marker:focus-visible {
+.markerWrap .marker:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
