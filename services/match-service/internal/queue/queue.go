@@ -130,8 +130,8 @@ func playerMatchKey(playerID uuid.UUID) string { return keyPlayerMatch + playerI
 
 // keyInSession maps a human player to the ranked session match-service
 // started for them. It blocks Enqueue until game.session.finished for that
-// session clears it (see ClearSession). The TTL is a safety net for a session
-// that ends without that event (an admin force-close publishes nothing).
+// session clears it (see ClearSession), including an admin force-close
+// (ended_by admin). The TTL is a safety net for an event that never arrives.
 const (
 	keyInSession = "queue:in_session:"
 	inSessionTTL = 2 * time.Hour
