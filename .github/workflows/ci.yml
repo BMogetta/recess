@@ -1,3 +1,14 @@
+# Pull request and main-branch checks. `changes` decides which Go modules,
+# frontend and compose checks a change needs (.github/paths-filters.yml);
+# every other job is skipped otherwise. `CI Success` is the only required
+# check from this workflow: it fails when any job it needs failed or was
+# cancelled, so jobs can be added, split or renamed without touching the
+# ruleset as long as they stay in its `needs` list.
+#
+# Go tests: one `Test:` job per changed module, game-server split into
+# shards (see the go-test job). Container-backed packages share one Postgres
+# and one Redis container per package (docs/testing.md).
+
 name: CI
 
 on:
@@ -29,6 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go-modules: ${{ steps.go-modules.outputs.matrix }}
+      go-test: ${{ steps.go-modules.outputs.test-matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
       compose: ${{ steps.filter.outputs.compose }}
       db-migrations: ${{ steps.filter.outputs.db-migrations }}
@@ -43,6 +55,9 @@ jobs:
       # One matrix entry per go.work module whose filter group matched:
       # services/<name> -> group <name>, shared -> group shared. A change to a
       # workspace-wide input (group go-workspace) selects every module.
+      # The test matrix is the same list with game-server split into the
+      # shards defined by GS_SHARD_* in the go-test job (its suite is several
+      # times longer than any other module's); lint and vuln stay per module.
       - name: Build Go module matrix
         id: go-modules
         env:
@@ -54,7 +69,12 @@ jobs:
           matrix=$(jq -c --argjson changes "$CHANGES" \
             'if ($changes | any(.[]; . == "go-workspace")) then .
              else [.[] | select(.name as $n | $changes | any(.[]; . == $n))] end' <<<"$modules")
+          test_matrix=$(jq -c \
+            '[.[] | if .name == "game-server"
+                    then (["games", "containers", "rest"][] as $s | . + {shard: $s, label: "\(.name) (\($s))"})
+                    else . + {shard: "", label: .name} end]' <<<"$matrix")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "test-matrix=$test_matrix" >> "$GITHUB_OUTPUT"
 
   paths-filters:
     name: Paths filter coverage
@@ -95,28 +115,62 @@ jobs:
           # services are clean and stay fully gated.
           only-new-issues: ${{ matrix.module.name == 'shared' }}
 
+  # Container-backed tests share one Postgres and one Redis container per
+  # package (shared/testutil), so their cost is mostly the -race build. The
+  # setup-go cache keeps the module and build caches between runs. It is
+  # keyed on the module's go.sum plus the workspace inputs because the repo
+  # root has no go.sum (the default key looks for one and caches nothing).
+  # The game-server shards share a key: the first to finish saves it.
+  #
+  # game-server runs as three shards, each with its own coverage profile
+  # uploaded under the same Codecov flag (Codecov merges uploads per flag):
+  #   games      - games/... (bot searches, the longest packages)
+  #   containers - packages that start Postgres/Redis containers
+  #   rest       - every other game-server package
+  # A package matching neither pattern falls into rest, so a new package is
+  # always tested.
   go-test:
-    name: "Test: ${{ matrix.module.name }}"
+    name: "Test: ${{ matrix.module.label }}"
     needs: changes
-    if: ${{ needs.changes.outputs.go-modules != '[]' }}
+    if: ${{ needs.changes.outputs.go-test != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
+        module: ${{ fromJson(needs.changes.outputs.go-test) }}
+    env:
+      GS_SHARD_GAMES: '^github\.com/recess/game-server/games(/|$)'
+      GS_SHARD_CONTAINERS: '^github\.com/recess/game-server/(internal/platform/store|internal/domain/(runtime|lobby)|cmd/bot-runner/internal/runner)$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
           cache: true
+          cache-dependency-path: |
+            ${{ matrix.module.dir }}/go.sum
+            shared/go.sum
+            go.work.sum
       - name: Run tests
-        run: go test -race -count=1 -coverprofile=coverage.out ./${{ matrix.module.dir }}/...
+        env:
+          MODULE_DIR: ${{ matrix.module.dir }}
+          SHARD: ${{ matrix.module.shard }}
+        run: |
+          set -euo pipefail
+          case "$SHARD" in
+            "")         pkgs=$(go list "./$MODULE_DIR/...") ;;
+            games)      pkgs=$(go list "./$MODULE_DIR/..." | grep -E "$GS_SHARD_GAMES") ;;
+            containers) pkgs=$(go list "./$MODULE_DIR/..." | grep -E "$GS_SHARD_CONTAINERS") ;;
+            rest)       pkgs=$(go list "./$MODULE_DIR/..." | grep -Ev "$GS_SHARD_GAMES|$GS_SHARD_CONTAINERS") ;;
+            *)          echo "unknown shard: $SHARD" >&2; exit 1 ;;
+          esac
+          # shellcheck disable=SC2086 # one package path per word
+          go test -race -count=1 -coverprofile=coverage.out $pkgs
       - name: Upload coverage (artifact)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.module.name }}
+          name: coverage-${{ matrix.module.name }}${{ matrix.module.shard && format('-{0}', matrix.module.shard) || '' }}
           path: coverage.out
           retention-days: 7
       - name: Upload coverage to Codecov

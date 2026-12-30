@@ -79,6 +79,11 @@ Run one package the way CI does (from the repo root, workspace on):
 go test -race -cover -count=1 ./services/user-service/internal/store/
 ```
 
+In CI (`.github/workflows/ci.yml`) each Go module gets its own `Test:` job;
+game-server is split into three shards (`games`, `containers`, `rest`) that
+upload coverage under the same Codecov flag. `CI Success` is the required
+check and aggregates all of them.
+
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
 full size. Bot game tests are bounded by move counts, never by wall-clock
