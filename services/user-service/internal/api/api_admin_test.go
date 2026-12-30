@@ -18,9 +18,18 @@ import (
 
 // --- Broadcast ---------------------------------------------------------------
 
+// newBroadcastRouter serves the router with a publisher on a working Redis,
+// so a broadcast can actually be published.
+func newBroadcastRouter(t *testing.T, st *mockStore) http.Handler {
+	t.Helper()
+	pub, _, _ := newTestPublisher(t)
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	return NewRouter(st, pub, noopAuth, nil)
+}
+
 func TestBroadcast(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 
 	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -37,7 +46,7 @@ func TestBroadcast(t *testing.T) {
 // with who sent what.
 func TestBroadcast_WritesAuditLog(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 	manager := st.addPlayer(store.RoleManager)
 
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -53,11 +62,35 @@ func TestBroadcast_WritesAuditLog(t *testing.T) {
 	if got.ActorID != manager || got.Action != "broadcast_sent" || !strings.Contains(string(got.Details), "restart") {
 		t.Fatalf("unexpected audit row: %+v details=%s", got, got.Details)
 	}
+	if !strings.Contains(string(got.Details), `"delivery":"delivered"`) {
+		t.Fatalf("audit row must record delivery=delivered, got %s", got.Details)
+	}
+}
+
+// A broadcast Redis refuses answers 503 with a generic message and is still
+// audited, as failed.
+func TestBroadcast_PublishFailure(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st) // stub publisher: Redis unreachable
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": "restart soon", "type": "info",
+	})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "localhost") || strings.Contains(rec.Body.String(), "dial") {
+		t.Fatalf("503 body leaks internals: %s", rec.Body.String())
+	}
+	if len(st.auditLogs) != 1 || !strings.Contains(string(st.auditLogs[0].Details), `"delivery":"failed"`) {
+		t.Fatalf("expected one audit row with delivery=failed, got %+v", st.auditLogs)
+	}
 }
 
 func TestBroadcast_TooLong(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 	manager := st.addPlayer(store.RoleManager)
 
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -76,7 +109,7 @@ func TestBroadcast_TooLong(t *testing.T) {
 
 func TestBroadcast_DefaultType(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 
 	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{

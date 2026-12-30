@@ -213,7 +213,9 @@ func TestPublishBroadcast(t *testing.T) {
 	pub, rdb, _ := newTestPublisher(t)
 
 	msg := subscribe(t, rdb, channelBroadcastSent, func() {
-		pub.PublishBroadcast(context.Background(), "hello world", "info", "admin-id")
+		if err := pub.PublishBroadcast(context.Background(), "hello world", "info", "admin-id"); err != nil {
+			t.Errorf("PublishBroadcast: %v", err)
+		}
 	})
 
 	var evt events.AdminBroadcastSent
@@ -225,6 +227,15 @@ func TestPublishBroadcast(t *testing.T) {
 	}
 	if evt.BroadcastType != "info" {
 		t.Errorf("broadcast_type: got %q", evt.BroadcastType)
+	}
+}
+
+// The admin must learn that a broadcast never left: the Redis error comes back.
+func TestPublishBroadcast_ReturnsRedisError(t *testing.T) {
+	pub, _, mr := newTestPublisher(t)
+	mr.Close()
+	if err := pub.PublishBroadcast(context.Background(), "hello", "info", "admin-id"); err == nil {
+		t.Fatal("expected an error with Redis down")
 	}
 }
 

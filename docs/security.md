@@ -124,7 +124,8 @@ user-service appends its admin actions to `admin.audit_logs` (actor, action,
 target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
 `ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
 `role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
-type). The row is written after the action; a failed write is logged and
+type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
+when it did not and the API answered 503). The row is written after the action; a failed write is logged and
 does not undo the action.
 
 game-server and chat-service have no audit table. A session force-close

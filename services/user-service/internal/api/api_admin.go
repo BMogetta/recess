@@ -47,11 +47,23 @@ func handleBroadcast(st store.Store, pub *Publisher) http.HandlerFunc {
 		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		pub.PublishBroadcast(r.Context(), req.Message, req.Type, callerID.String())
+		pubErr := pub.PublishBroadcast(r.Context(), req.Message, req.Type, callerID.String())
+		delivery := "delivered"
+		if pubErr != nil {
+			delivery = "failed"
+			slog.ErrorContext(r.Context(), "admin: publish broadcast", "actor_id", callerID, "error", pubErr)
+		}
+		// The attempt is audited either way: a failed broadcast is still an
+		// admin action someone may need to explain.
 		logAudit(r.Context(), st, callerID, "broadcast_sent", "broadcast", "all", map[string]any{
-			"message": req.Message,
-			"type":    req.Type,
+			"message":  req.Message,
+			"type":     req.Type,
+			"delivery": delivery,
 		})
+		if pubErr != nil {
+			writeError(w, http.StatusServiceUnavailable, "broadcast unavailable")
+			return
+		}
 
 		w.WriteHeader(http.StatusNoContent)
 	}

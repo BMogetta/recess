@@ -335,6 +335,13 @@ reason ("logout" | "refresh_reuse" | "banned" | "role_changed")
 to that replica. Every ws-gateway replica must broadcast independently.
 **Payload:** message, broadcast_type ("info" | "warning"), sent_by
 
+Pub/Sub is at most once and reaches only sockets connected at publish time:
+a player who connects a second later never sees the broadcast, and there is
+no replay. When Redis refuses the publish, `POST /api/v1/admin/broadcast`
+answers 503 `broadcast unavailable` and the audit row records
+`delivery: "failed"` (`"delivered"` otherwise). "Delivered" means Redis
+accepted the message, not that any client received it.
+
 #### `player.unbanned`
 **Publisher:** user-service. **Consumer:** none currently. Reserved for future.
 
