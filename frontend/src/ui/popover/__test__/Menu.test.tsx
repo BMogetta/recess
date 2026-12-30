@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName } from '../Menu'
@@ -75,5 +75,15 @@ describe('Menu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Account' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Admin' }))
     expect(screen.getByRole('menu')).toBeInTheDocument()
+  })
+
+  it('closes on Tab and gives focus back to the trigger', async () => {
+    render(<Harness />)
+    const trigger = screen.getByRole('button', { name: 'Account' })
+    await userEvent.click(trigger)
+    await nextFrame()
+    fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Profile' }), { key: 'Tab' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(trigger).toHaveFocus()
   })
 })

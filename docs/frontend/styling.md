@@ -120,9 +120,15 @@ What the primitive handles:
   chosen side is exposed as `--popover-max-height` / `--popover-max-width`;
   long content scrolls inside it.
 - Closing: Escape (returns focus to the trigger), a press outside, or focus
-  leaving the panel. Presses and focus inside nested portals rendered by its
+  leaving the panel. Tab past the last control (any Tab in a menu) closes it
+  and continues from the trigger; Shift+Tab before the first control lands
+  on the trigger. Presses and focus inside nested portals rendered by its
   children count as inside. Only the innermost open popover answers Escape,
   and it does so before a `ModalOverlay` underneath.
+- Known limit: a modal opened by something else while a page-level popover
+  (friends, messages) is open renders under that popover, and the first
+  Escape closes the popover. Close the popover before opening a modal from
+  outside it.
 - Focus: moves to the first focusable element on open (`initialFocus` can
   pick another target, the panel itself, or nothing).
 - ARIA: `usePopover` sets `aria-haspopup`, `aria-expanded` and

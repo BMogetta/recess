@@ -184,23 +184,28 @@ function PopoverPanel({
   const focusOutTimer = useRef<number | null>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Callers may pass a new anchor function every render; read it through a
+  // ref so positioning and listeners are not torn down each time.
+  const anchorRef = useRef(anchor)
+  anchorRef.current = anchor
+  const getAnchor = useCallback(() => resolveAnchor(anchorRef.current), [])
   const [token] = useState(() => Symbol('popover'))
 
   const close = useCallback(
     (reason: PopoverCloseReason) => {
       if (returnFocus && (reason === 'escape' || reason === 'select')) {
-        resolveAnchor(anchor)?.focus()
+        getAnchor()?.focus()
       }
       onCloseRef.current(reason)
     },
-    [anchor, returnFocus],
+    [getAnchor, returnFocus],
   )
 
   // ── Positioning ─────────────────────────────────────────────────────────
   const update = useCallback(() => {
     const panel = panelRef.current
     if (!panel) return
-    const el = resolveAnchor(anchor)
+    const el = getAnchor()
     const viewport = { width: window.innerWidth, height: window.innerHeight }
     const r = el?.getBoundingClientRect()
     // No anchor in the DOM (e.g. its header is not rendered): drop the
@@ -228,7 +233,7 @@ function PopoverPanel({
         ? prev
         : { ...next, minWidth },
     )
-  }, [anchor, placement, offset, matchAnchorWidth])
+  }, [getAnchor, placement, offset, matchAnchorWidth])
 
   useLayoutEffect(() => {
     update()
@@ -245,7 +250,7 @@ function PopoverPanel({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
     if (ro) {
       if (panelRef.current) ro.observe(panelRef.current)
-      const el = resolveAnchor(anchor)
+      const el = getAnchor()
       if (el) ro.observe(el)
     }
     return () => {
@@ -254,7 +259,7 @@ function PopoverPanel({
       window.removeEventListener('scroll', schedule, true)
       ro?.disconnect()
     }
-  }, [update, anchor])
+  }, [update, getAnchor])
 
   // ── Initial focus ───────────────────────────────────────────────────────
   // Next frame: the panel is hidden until it has been measured and placed,
@@ -281,7 +286,7 @@ function PopoverPanel({
       if (inside) return
       const target = e.target as Node | null
       // The trigger toggles on its own click; closing here would reopen it.
-      if (target && resolveAnchor(anchor)?.contains(target)) return
+      if (target && getAnchor()?.contains(target)) return
       close('outside')
     }
     // Capture phase, so the topmost popover handles Escape before a modal
@@ -298,7 +303,7 @@ function PopoverPanel({
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKey, true)
     }
-  }, [anchor, close, token])
+  }, [getAnchor, close, token])
 
   useEffect(() => {
     openStack.push(token)
@@ -326,9 +331,39 @@ function PopoverPanel({
       const panel = panelRef.current
       if (!panel || !active || active === document.body) return
       if (panel.contains(active)) return
-      if (resolveAnchor(anchor)?.contains(active)) return
+      if (getAnchor()?.contains(active)) return
       close('focusout')
     }, 0)
+  }
+
+  // Tab out of the panel: it is portaled to the end of <body>, so the
+  // browser would move focus off the page. Hand focus back to the anchor
+  // and close; a forward Tab then continues from the anchor to the next
+  // control, a backward Tab lands on the anchor itself.
+  function handleKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
+    onKeyDown?.(e)
+    if (e.defaultPrevented || e.key !== 'Tab' || !closeOnFocusOut) return
+    const panel = panelRef.current
+    // Keys from nested portals (a dialog opened from the panel) bubble here
+    // through React; they are not ours to handle.
+    if (!panel?.contains(e.target as Node)) return
+    const focusables = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+      el => el.tabIndex >= 0,
+    )
+    const active = document.activeElement
+    const leaving =
+      role === 'menu' ||
+      focusables.length === 0 ||
+      (e.shiftKey
+        ? active === focusables[0] || active === panel
+        : active === focusables[focusables.length - 1])
+    if (!leaving) return
+    const anchorEl = getAnchor()
+    if (anchorEl) {
+      anchorEl.focus()
+      if (e.shiftKey) e.preventDefault()
+    }
+    onCloseRef.current('focusout')
   }
 
   function handleFocus() {
@@ -368,7 +403,7 @@ function PopoverPanel({
       }}
       onFocus={handleFocus}
       onBlur={handleBlur}
-      onKeyDown={onKeyDown}
+      onKeyDown={handleKeyDown}
       {...(testId ? makeTestId(testId) : {})}
     >
       {children}
