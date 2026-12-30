@@ -184,7 +184,7 @@ describe('category sidebar', () => {
   })
 
   it.each([
-    ['Appearance', ['Theme', 'Layout and language']],
+    ['Appearance', ['Theme', 'Layout and language', 'Chat']],
     ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
     ['Gameplay', ['During a match']],
     ['Sound', ['Output', 'Channels']],
@@ -487,6 +487,24 @@ describe('preferences', () => {
   afterEach(() => {
     // Resets every <html> attribute and Motion's skipAnimations.
     applyPreferences(DEFAULT_SETTINGS)
+  })
+
+  it('persists the emoji skin tone chosen under Appearance', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    renderSettings()
+    const select = screen.getByRole('combobox', { name: 'Emoji Skin Tone' })
+    expect(select).toHaveValue('default')
+    await act(async () => {
+      fireEvent.change(select, { target: { value: 'medium-dark' } })
+    })
+    expect(useSettingsStore.getState().settings.emoji_skin_tone).toBe('medium-dark')
+    expect(JSON.parse(localStorage.getItem('tf:settings') ?? '{}').emoji_skin_tone).toBe(
+      'medium-dark',
+    )
+    expect(playerSettings.update).toHaveBeenLastCalledWith(
+      'player-1',
+      expect.objectContaining({ emoji_skin_tone: 'medium-dark' }),
+    )
   })
 
   it('offers every accent of the current theme and applies the chosen one', () => {

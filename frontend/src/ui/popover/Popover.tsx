@@ -407,6 +407,7 @@ function PopoverPanel({
       aria-modal={role === 'dialog' ? false : undefined}
       tabIndex={-1}
       data-side={side}
+      data-popover=''
       className={`${styles.popover} ${unstyled ? '' : styles.surface} ${className ?? ''}`}
       style={panelStyle}
       onPointerDownCapture={() => {

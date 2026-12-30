@@ -34,6 +34,10 @@ type PlayerSettingMap struct {
 	// FriendsEntry places the friends entry: "floating" (the bottom-left
 	// button) or "header" (an item in the app header).
 	FriendsEntry *string `json:"friends_entry,omitempty"`
+	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
+	// sender's client applies it when inserting an emoji; messages store the
+	// final emoji, so other players see exactly what was sent.
+	EmojiSkinTone *string `json:"emoji_skin_tone,omitempty"`
 
 	// Notifications
 	NotifyDM            *bool `json:"notify_dm,omitempty"`
@@ -101,6 +105,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	defaultVision := "default"
 	normal := "normal"
 	floating := "floating"
+	defaultSkinTone := "default"
 	dndStart := "22:00"
 	dndEnd := "08:00"
 	deviceZone := ""
@@ -118,6 +123,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		ColorVision:         &defaultVision,
 		AnimationSpeed:      &normal,
 		FriendsEntry:        &floating,
+		EmojiSkinTone:       &defaultSkinTone,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
 		NotifyFriendRequest: &t,
@@ -248,6 +254,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.ColorVision, stored.ColorVision)
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
+	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
 	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
 	mergePtr(&m.DNDStart, stored.DNDStart)
 	mergePtr(&m.DNDEnd, stored.DNDEnd)

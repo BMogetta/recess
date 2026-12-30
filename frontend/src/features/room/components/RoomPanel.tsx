@@ -52,6 +52,9 @@ export function RoomPanel({ id, title, onClose, modal = false, children }: Props
     function trapTab(e: KeyboardEvent) {
       const panel = panelRef.current
       if (!panel) return
+      // A popover opened from the panel (the emoji picker) is portaled to
+      // <body>; it handles its own Tab and hands focus back to its trigger.
+      if (document.activeElement?.closest('[data-popover]')) return
       const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
       if (focusable.length === 0) return
       const first = focusable[0]

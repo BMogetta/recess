@@ -85,9 +85,15 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
 		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
-		`"friends_entry":"header"}`
+		`"friends_entry":"header",` +
+		`"emoji_skin_tone":"medium-dark"}`
 	if code := put(valid); code != http.StatusOK {
 		t.Fatalf("valid preferences: got %d, want 200", code)
+	}
+	for _, tone := range []string{"default", "light", "medium-light", "medium", "medium-dark", "dark"} {
+		if code := put(fmt.Sprintf(`{"emoji_skin_tone":%q}`, tone)); code != http.StatusOK {
+			t.Errorf("emoji_skin_tone %q: got %d, want 200", tone, code)
+		}
 	}
 	if code := put(`{"time_zone":""}`); code != http.StatusOK {
 		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
@@ -106,6 +112,9 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"allow_game_invites":"nobody"}`,
 		`{"friends_entry":"sidebar"}`,
 		`{"friends_entry":true}`,
+		`{"emoji_skin_tone":"tan"}`,
+		`{"emoji_skin_tone":"1F3FD"}`,
+		`{"emoji_skin_tone":3}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", body, code)

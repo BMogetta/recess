@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { execFileSync } from 'child_process'
 import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
+import { emojibase } from './vite-plugins/emojibase.ts'
 
 function git(args: string[]): string | null {
   try {
@@ -52,6 +53,7 @@ export default defineConfig(({ command }) => ({
       autoCodeSplitting: true,
     }),
     react(),
+    emojibase(),
   ],
   resolve: {
     alias: {

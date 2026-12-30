@@ -10,8 +10,10 @@ import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
+import { EmojiPickerButton, useInsertAtCaret } from '@/ui/emoji'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
+import { testId } from '@/utils/testId'
 import styles from './ChatPopover.module.css'
 
 interface Props {
@@ -40,6 +42,8 @@ function appendMessage(
   if (prev.items.some(m => m.message_id === msg.message_id)) return prev
   return { ...prev, items: [...prev.items, msg], total: prev.total + 1 }
 }
+
+const MAX_MESSAGE_LENGTH = 500
 
 let sysId = 0
 function nextSysId() {
@@ -76,6 +80,7 @@ export function ChatPopover({
   const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([])
   const messagesRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const insertEmoji = useInsertAtCaret(inputRef, draft, setDraft, MAX_MESSAGE_LENGTH)
 
   const { data: blockedList = [] } = useQuery({
     queryKey: keys.mutes(player.id),
@@ -330,8 +335,10 @@ export function ChatPopover({
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSend()}
-            maxLength={500}
+            maxLength={MAX_MESSAGE_LENGTH}
+            {...testId('chat-input')}
           />
+          <EmojiPickerButton onSelect={insertEmoji} testId='chat-emoji-btn' />
           <button
             type='button'
             className={styles.sendBtn}

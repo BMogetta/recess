@@ -26,7 +26,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -91,9 +91,9 @@ off) until a service creates game invites, so it never offers a choice that
 blocks nothing.
 
 The Settings dialog (`src/ui/Settings.tsx`) groups the settings into six
-categories: Appearance (theme, accent, density, friends entry, language), Accessibility
-(font, font size, high contrast, color vision, animation speed, reduce
-motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
+categories: Appearance (theme, accent, density, friends entry, language, emoji
+skin tone), Accessibility (font, font size, high contrast, color vision,
+animation speed, reduce motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
 and the volume channels), Notifications (notification toggles and sound, do
 not disturb with its window and time zone) and Privacy and safety (online
 status, allow DMs, game invites, blocked players). On desktop a sidebar lists
@@ -104,7 +104,38 @@ a full-screen sheet: the first screen lists the categories with a one-line
 live summary each (`categorySummaries`), a tap drills in and Back returns,
 focusing the category that was open. A new setting goes into one category's
 group in `renderCategory`, and into that category's summary when it is one
-players check at a glance.
+players check at a glance. `usePlayerSettingChange` (`src/hooks/`) is the one
+way to change a setting from anywhere (optimistic store update, localStorage
+cache, debounced backend sync); Settings and the emoji picker both use it.
+
+### Emoji picker
+
+Room chat and direct messages have an emoji button next to the input
+(`EmojiPickerButton`, `src/ui/emoji/`). It opens a `Popover` above the input
+with search, recently used emoji (a per-device list in localStorage), the
+emoji by category and a skin tone row. The picker is
+[frimousse](https://frimousse.liveblocks.io) styled with design tokens, and
+emoji render with the system emoji font (no image set). Search uses the
+Emojibase labels and tags of the app language (en or es). Keyboard: focus
+starts in the search, the arrow keys move through the grid and Enter inserts;
+recents and skin tones are toolbars (one tab stop, arrow keys inside).
+`useInsertAtCaret` inserts the chosen emoji at the caret, replacing any
+selection, respects the input's `maxLength` and puts focus back on the input
+right after the emoji.
+
+The `emoji_skin_tone` setting (`default` plus the five Fitzpatrick tones) is
+set from the picker or from Settings > Appearance. The sender's client applies
+it when inserting (`applySkinTone`), and only to emoji that have toned
+variants. Messages store the final characters, so other players always see
+exactly what was sent; nothing re-tones received emoji.
+
+Emojibase data never comes from a CDN: `vite-plugins/emojibase.ts` serves
+`/emojibase/<emojibase-data version>/{en,es}/{data,messages}.json` from the
+pinned `emojibase-data` package in dev and emits the same files (plus the
+licence) into `dist` on build. nginx caches that path as immutable and
+gzips it, since a new package version gets a new path. frimousse also keeps
+the parsed data in localStorage and checks it against the server with a HEAD
+request (ETag) at most once per browser session.
 
 The friends entry setting (`friends_entry`: `floating` by default, or
 `header`) picks where friends open from. `FriendsLayer`

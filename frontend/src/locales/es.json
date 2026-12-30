@@ -128,6 +128,8 @@
     "animationSpeedFast": "Rápida",
     "animationSpeedNone": "Ninguna",
     "reduceMotionImplied": "Activado mientras la velocidad de animación sea Ninguna",
+    "emojiSkinTone": "Tono de piel de los emoji",
+    "emojiSkinToneDescription": "Se aplica a los emoji que envías que tienen tonos de piel",
     "dnd": "No molestar",
     "dndDescription": "Cada día, en esta franja, las notificaciones siguen llegando pero sin sonido",
     "dndStart": "Desde",
@@ -168,7 +170,8 @@
       "alerts": "Avisos",
       "visibility": "Visibilidad",
       "reach": "Quién puede contactarte",
-      "quietHours": "Horario de silencio"
+      "quietHours": "Horario de silencio",
+      "chat": "Chat"
     },
     "summary": {
       "on": "sí",
@@ -1262,6 +1265,23 @@
       "hairAccessories": "Accesorio de pelo",
       "hairAccessoriesColor": "Color del accesorio",
       "backgroundColor": "Fondo"
+    }
+  },
+  "emoji": {
+    "open": "Insertar emoji",
+    "picker": "Selector de emoji",
+    "search": "Buscar emoji",
+    "loading": "Cargando emoji...",
+    "empty": "No se encontraron emoji",
+    "recent": "Usados recientemente",
+    "skinTone": "Tono de piel",
+    "tone": {
+      "default": "Predeterminado",
+      "light": "Claro",
+      "mediumLight": "Medio claro",
+      "medium": "Medio",
+      "mediumDark": "Medio oscuro",
+      "dark": "Oscuro"
     }
   }
 }

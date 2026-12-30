@@ -1,11 +1,11 @@
-import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useFlag } from '@unleash/proxy-client-react'
 import type { TFunction } from 'i18next'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { DEFAULT_SETTINGS, Language, type PlayerSettingMap, playerSettings } from '@/lib/api'
+import { usePlayerSettingChange } from '@/hooks/usePlayerSettingChange'
+import { DEFAULT_SETTINGS, Language, type PlayerSettingMap } from '@/lib/api'
 import { Flags } from '@/lib/flags'
 import {
   Accent,
@@ -13,33 +13,18 @@ import {
   AnimationSpeed,
   ColorVision,
   Density,
+  type EmojiSkinTone,
   FontFamily,
   FriendsEntry,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { useAppStore } from '@/stores/store'
-import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import { Avatar } from './avatar'
+import { SKIN_TONE_LABEL_KEYS, SKIN_TONE_OPTIONS } from './emoji/skinTone'
 import { ModalOverlay } from './ModalOverlay'
 import styles from './Settings.module.css'
-import { useToast } from './Toast'
-
-// ---------------------------------------------------------------------------
-// Settings cache helpers (mirrors App.tsx)
-// ---------------------------------------------------------------------------
-
-const SETTINGS_CACHE_KEY = 'tf:settings'
-
-function saveSettingsToCache(settings: Required<PlayerSettingMap>) {
-  try {
-    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings))
-  } catch {
-    // localStorage unavailable — fail silently.
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Categories
@@ -161,10 +146,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function Settings({ onClose }: Props) {
-  const player = useAppStore(s => s.player)!
   const settings = useSettingsStore(s => s.settings)
-  const updateSetting = useSettingsStore(s => s.updateSetting)
-  const toast = useToast()
+  const change = usePlayerSettingChange()
   const { blockedPlayers, unblock, unblockPending } = useBlockPlayer()
   const { t } = useTranslation()
   // Default off: until an invite flow exists the option has nothing to block.
@@ -241,34 +224,6 @@ export function Settings({ onClose }: Props) {
     buttons[next].focus()
   }
 
-  // Debounced backend sync — fires 600ms after the last change.
-  // Each call sends the full current settings object so rapid changes
-  // don't cause partial writes.
-  const syncToBackend = useDebouncedCallback(
-    async (patch: PlayerSettingMap) => {
-      const [err] = await playerSettings
-        .update(player.id, patch)
-        .then(r => [null, r] as const)
-        .catch(e => [catchToAppError(e), null] as const)
-
-      if (err) {
-        toast.showError(err)
-      }
-    },
-    { wait: 600 },
-  )
-
-  // Optimistic update + cache write + debounced backend sync.
-  const change = useCallback(
-    <K extends keyof PlayerSettingMap>(key: K, value: PlayerSettingMap[K]) => {
-      updateSetting(key, value)
-      const next = { ...useSettingsStore.getState().settings, [key]: value }
-      saveSettingsToCache(next)
-      syncToBackend(next)
-    },
-    [updateSetting, syncToBackend],
-  )
-
   const showNav = !isPhone || !detail
   const showPanel = !isPhone || detail
   const summaries = isPhone ? categorySummaries(settings, blockedPlayers.length, t) : null
@@ -342,6 +297,19 @@ export function Settings({ onClose }: Props) {
                 options={LANGUAGE_OPTIONS}
                 onChange={v => change('language', v as Language)}
                 tid='settings-language'
+              />
+            </Group>
+            <Group title={t('settings.groups.chat')}>
+              <SelectRow
+                label={t('settings.emojiSkinTone')}
+                description={t('settings.emojiSkinToneDescription')}
+                value={settings.emoji_skin_tone}
+                options={SKIN_TONE_OPTIONS.map(o => ({
+                  value: o.tone,
+                  label: `${o.swatch} ${t(SKIN_TONE_LABEL_KEYS[o.tone])}`,
+                }))}
+                onChange={v => change('emoji_skin_tone', v as EmojiSkinTone)}
+                tid='settings-emoji-skin-tone'
               />
             </Group>
           </>
