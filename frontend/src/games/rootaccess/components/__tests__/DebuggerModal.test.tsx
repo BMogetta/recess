@@ -145,4 +145,34 @@ describe('DebuggerModal', () => {
 
     expect(screen.getByRole('button', { name: /confirm/i })).toBeDisabled()
   })
+
+  // A Debugger played on a Repository with one card left offers 2 choices.
+  it('returns a single card when only 2 choices are offered', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    render(<DebuggerModal choices={['backdoor', 'ping']} onConfirm={onConfirm} />)
+
+    await user.click(screen.getAllByTestId('card')[0]) // keep backdoor
+    const confirmBtn = screen.getByRole('button', { name: /confirm/i })
+    expect(confirmBtn).toBeDisabled()
+
+    // The counter reads 0/1, and the stacking hint for 2 cards is gone.
+    expect(screen.getByText(/\(0\/1\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/card 2 goes on top/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getAllByTestId('card')[2]) // return ping
+    expect(confirmBtn).not.toBeDisabled()
+    await user.click(confirmBtn)
+    expect(onConfirm).toHaveBeenCalledWith('backdoor', ['ping'])
+  })
+
+  it('confirms with no return when the Repository was empty', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    render(<DebuggerModal choices={['backdoor']} onConfirm={onConfirm} />)
+
+    await user.click(screen.getAllByTestId('card')[0])
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    expect(onConfirm).toHaveBeenCalledWith('backdoor', [])
+  })
 })

@@ -485,3 +485,25 @@ func TestBotVsBot_CompletesGame(t *testing.T) {
 		t.Fatal("bot-vs-bot timed out after 120s")
 	}
 }
+
+func TestLegalMoves_DebuggerPendingWithShortDeck(t *testing.T) {
+	adapter := botadapter.New()
+	for _, choices := range [][]any{{"ping", "sniffer"}, {"ping"}, {"ping", "ping", "sniffer"}} {
+		state := initState(t, "p1", "p2")
+		state.Data["phase"] = "debugger_pending"
+		state.Data["debugger_choices"] = choices
+		state.Data["hands"] = map[string]any{"p1": []any{}}
+		state.CurrentPlayerID = "p1"
+
+		moves := adapter.ValidMoves(toBotState(state))
+		if len(moves) == 0 {
+			t.Fatalf("choices %v: no resolve moves", choices)
+		}
+		for _, m := range moves {
+			payload, _ := m.Payload()
+			if err := (&botadapter.RootAccess{}).ValidateMove(state, engine.Move{PlayerID: "p1", Payload: payload}); err != nil {
+				t.Errorf("choices %v: illegal move %v: %v", choices, payload, err)
+			}
+		}
+	}
+}

@@ -263,14 +263,17 @@ func standardMoves(s engine.GameState) []bot.BotMove {
 	return moves
 }
 
+// debuggerResolveMoves keeps each choice in turn and returns the rest. There
+// are fewer than 3 choices when the Debugger was played on a short deck.
 func debuggerResolveMoves(s engine.GameState) []bot.BotMove {
 	choices := getStringSlice(s.Data, "debugger_choices")
-	if len(choices) != 3 {
+	if len(choices) == 0 || len(choices) > 3 {
 		return nil
 	}
 	var moves []bot.BotMove
+	seen := make(map[bot.BotMove]bool, len(choices))
 	for i, keep := range choices {
-		ret := make([]string, 0, 2)
+		ret := make([]string, 0, len(choices)-1)
 		for j, c := range choices {
 			if j != i {
 				ret = append(ret, c)
@@ -281,7 +284,8 @@ func debuggerResolveMoves(s engine.GameState) []bot.BotMove {
 			"keep":   keep,
 			"return": ret,
 		})
-		if err == nil {
+		if err == nil && !seen[m] {
+			seen[m] = true
 			moves = append(moves, m)
 		}
 	}
