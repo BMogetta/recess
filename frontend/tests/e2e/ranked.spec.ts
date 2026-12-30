@@ -51,10 +51,13 @@ async function getGamesPlayed(page: Page, playerId: string, gameId = 'tictactoe'
 async function ensureLobby(...pages: Page[]) {
   for (const page of pages) {
     // If stuck on a game-over screen (forfeit from cleanup), dismiss it first.
+    // The game view can still be on screen right after a navigation to the
+    // lobby, while the lobby route loads. Its button then detaches mid-click,
+    // and an unbounded click waits for it until the test times out. Bound the
+    // click and fall through to the lobby check below either way.
     const backBtn = page.getByTestId('back-to-lobby-btn')
     if (await backBtn.isVisible().catch(() => false)) {
-      await backBtn.click()
-      await expect(page).toHaveURL('/', { timeout: 10_000 })
+      await backBtn.click({ timeout: 5_000 }).catch(() => {})
     }
 
     const onLobby = await page
@@ -148,11 +151,15 @@ async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: st
     })
     .toBeGreaterThan(gamesBefore)
 
-  // Return to lobby.
+  // Return to lobby. The URL changes before the lobby renders, so wait for
+  // the lobby itself: the next iteration must not find the game view.
   await p1.getByTestId('back-to-lobby-btn').click()
   await p2.getByTestId('back-to-lobby-btn').click()
-  await expect(p1).toHaveURL('/', { timeout: 10_000 })
-  await expect(p2).toHaveURL('/', { timeout: 10_000 })
+  for (const page of [p1, p2]) {
+    await expect(page).toHaveURL('/', { timeout: 10_000 })
+    await expect(page.getByTestId('game-option-tictactoe')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByTestId('back-to-lobby-btn')).toHaveCount(0)
+  }
 }
 
 // --- Tests -------------------------------------------------------------------
@@ -194,9 +201,12 @@ test.describe('Ranked matchmaking', () => {
     }
 
     // Both players should now have games_played >= 5 (leaderboardMinGames).
+    // The tictactoe board was cached before the fifth game; selecting the game
+    // must refetch it rather than show the stale "no ranked games" state.
     await p1.getByTestId('game-option-tictactoe').click()
 
     await expect(p1.getByTestId('leaderboard-table')).toBeVisible({ timeout: 15_000 })
+    await expect(p1.getByTestId('leaderboard-row').first()).toBeVisible()
 
     // Verify both players appear and have divergent ratings.
     const [ratingP1, ratingP2] = await Promise.all([getRating(p1, p1Id), getRating(p1, p2Id)])
