@@ -80,8 +80,9 @@ When running with `--profile production`:
 ```bash
 cp .env.example .env
 # fill in at minimum: ENV=production, DOMAIN, ALLOWED_ORIGINS=https://<domain>,
-# GITHUB_*, JWT_SECRET, OWNER_EMAIL, all DB + REDIS passwords,
+# GITHUB_*, OWNER_EMAIL, all DB + REDIS passwords,
 # DB_HOST=pgbouncer, GRAFANA_ADMIN_PASSWORD, CLOUDFLARE_TUNNEL_TOKEN
+make gen-keys      # JWT_SIGNING_KEY, JWT_PUBLIC_KEYS, AUTH_KEY_SEED (ENV_FILE=.env.prod if you use one)
 make up-prod
 ```
 

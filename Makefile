@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-go test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-go test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -205,6 +205,12 @@ gen-proto:
 
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
+# Write a local token keypair (JWT_SIGNING_KEY, JWT_PUBLIC_KEYS) and seed
+# (AUTH_KEY_SEED) into the gitignored .env. Keeps keys already set unless
+# FORCE=1. Never prints the values. ENV_FILE=.env.prod targets another file.
+gen-keys:
+	@bash scripts/gen-auth-keys.sh $(or $(ENV_FILE),.env)
+
 # Verify that all required tools are installed.
 setup:
 	@echo "Checking required tools..."
@@ -223,6 +229,7 @@ setup:
 	check docker --version; \
 	check docker compose version 2>/dev/null || check docker-compose --version; \
 	check jq --version; \
+	check openssl version; \
 	check golangci-lint --version; \
 	echo ""; \
 	echo "Code generation (required for make gen-types / gen-proto):"; \

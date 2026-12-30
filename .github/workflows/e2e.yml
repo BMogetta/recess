@@ -97,10 +97,11 @@ jobs:
           {
             echo "TEST_MODE=true"
             echo "POSTGRES_PASSWORD=recess"
-            echo "JWT_SECRET=ci-test-secret-do-not-use-in-prod"
             echo "GITHUB_CLIENT_ID=ci-dummy-client-id"
             echo "GITHUB_CLIENT_SECRET=ci-dummy-client-secret"
           } >> .env
+          # A throwaway token keypair and seed per run; nothing is committed.
+          bash scripts/gen-auth-keys.sh .env
 
       # use: false keeps the default builder current, so plain `docker build`
       # in make seed-test still loads its image into the daemon.

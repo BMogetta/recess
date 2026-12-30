@@ -186,6 +186,18 @@ else
   PASS=$((PASS + 1))
   record "POST /auth/bot-login" "none (internal)" "pass"
 fi
+# auth-service's JWK Set sits outside the /auth prefix, so no route reaches
+# it. Reaching it would show as a key set or as its proxy refusal.
+jwks_out=$(curl -s -D - "$BASE/.well-known/jwks.json" 2>/dev/null || true)
+if printf '%s' "$jwks_out" | grep -qi '^x-internal-only:' || printf '%s' "$jwks_out" | grep -q '"kty":"OKP"'; then
+  echo -e "  ${RED}✗${NC} GET /.well-known/jwks.json reaches auth-service on the public entrypoint"
+  FAIL=$((FAIL + 1))
+  record "GET /.well-known/jwks.json" "none (internal)" "fail"
+else
+  echo -e "  ${GREEN}✓${NC} GET /.well-known/jwks.json not routed to auth-service"
+  PASS=$((PASS + 1))
+  record "GET /.well-known/jwks.json" "none (internal)" "pass"
+fi
 if curl -s "$BASE/metrics" 2>/dev/null | grep -q '^# HELP traefik_'; then
   echo -e "  ${RED}✗${NC} GET /metrics serves Traefik metrics on the public entrypoint"
   FAIL=$((FAIL + 1))

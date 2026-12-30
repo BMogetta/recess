@@ -27,7 +27,7 @@ The `.env` file controls all secrets and configuration. Required values:
 |----------|---------------|
 | `GITHUB_CLIENT_ID` | [GitHub OAuth App](https://github.com/settings/developers) |
 | `GITHUB_CLIENT_SECRET` | Same OAuth app |
-| `JWT_SECRET` | `openssl rand -hex 32` |
+| `JWT_SIGNING_KEY`, `JWT_PUBLIC_KEYS`, `AUTH_KEY_SEED` | `make gen-keys` (writes a local keypair and seed into `.env`) |
 | `OWNER_EMAIL` | Your GitHub primary email (first-run allowlist) |
 
 All other variables have sensible defaults for local development. See `.env.example` for the full list with comments.
