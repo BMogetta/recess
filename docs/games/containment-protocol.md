@@ -159,5 +159,19 @@ The rules leave no gap in card counts, clues, faults or end triggers. The implem
 
 ---
 
-## 12. Localization
+## 12. Bot conventions
+Bots follow fixed conventions, so a human can predict them and play along:
+
+- **Focus of a clue:** the target's oldest card that no clue has touched yet (the chop) when the clue touches it, otherwise the newest card the clue touches for the first time.
+- **Play clue:** a focus that is not the chop was playable when the clue was given. The same holds for a chop focus, unless the clue named the value `5` or no card the focus could be was playable at the time: then it is a **save**, which only protects the card.
+- **Bots play** a card when every identity its clues and the visible cards allow is playable, or when it is the focus of a play clue whose candidates are all still playable (with 2 faults only certain plays).
+- **Bots save** the next player's chop when it is the last copy of a needed card (every `5` included) and that player has nothing to play.
+- **Bots discard** known trash first, otherwise their chop.
+- **Final round:** with at most 1 fault, a bot with nothing better gambles on its card most likely to be playable.
+
+Bot-only tables average about 19 points in Base Mode (200 fixed seeds, 2 to 5 players) and about 22 of 30 in Advanced Mode.
+
+---
+
+## 13. Localization
 Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Containment Protocol is "Protocolo de Contención", scan tokens are "Fichas de Escaneo", voltage faults are "Fallos de Voltaje", the Module Deck is the "Mazo de Módulos", the System Stacks are the "Sistemas", and the rating labels are "Detonación catastrófica", "Fallo crítico: casi todos los módulos comprometidos", "Contención parcial", "Operación exitosa", "Desactivación de élite" and "Protocolo perfecto (100% neutralizado)". The cable colors are Rojo, Azul, Verde, Amarillo, Blanco and Multicolor (Núcleo Óptico).

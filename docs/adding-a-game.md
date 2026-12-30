@@ -78,6 +78,16 @@ type SettingsInitializer interface {
 
 When a game implements it, the lobby calls `InitWithSettings` with the room's settings instead of `Init`. `Init` must still work on its own with the game's defaults. See `games/centralyard` (`match_mode` picks a best-of-3 or single-round match).
 
+**CooperativeGame**: declare a game where every player is on one team against the game.
+
+```go
+type CooperativeGame interface {
+    AbandonedResult(state GameState) TeamResult
+}
+```
+
+`IsOver` then returns `engine.CooperativeResult(outcome, score, maxScore)` (outcome `TeamVictory`, `TeamDefeat` or `TeamCompleted`) instead of a winner. The platform records a shared team result (each player gets the `cooperative` outcome), publishes `game.session.finished` with `cooperative: true` and a `team` object, never rates the session and refuses to start it ranked. `AbandonedResult` is the result recorded when the platform ends the session itself (a surrender or a ready timeout); it should be a defeat. On the frontend, add the game's rating label function to `GAME_TEAM_RATINGS` in `registry.tsx` if the rules define one. See `games/containmentprotocol`.
+
 ### 3. Register the Game
 
 Use an `init()` function. Every plugin has one anyway, since the bot adapter (below) registers from the same function or a sibling one:
@@ -131,6 +141,16 @@ func NewAdapter() *Adapter { return &Adapter{game: &MyGame{}} }
 Because the adapter lives in the same package as the engine, the blank import in `main.go` (step 3) wires both at once. Do NOT create a separate adapter package under `internal/bot/adapter/` — that path exists only for the generic registry and should not gain subdirectories.
 
 See `games/rootaccess/adapter.go` and `games/tictactoe/adapter.go` for working examples, plus `BOT.md` for the MCTS design and personality profiles.
+
+A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:
+
+```go
+type Decider interface {
+    Decide(s BotGameState, playerID engine.PlayerID) (BotMove, error)
+}
+```
+
+`BotPlayer.DecideMove` then calls `Decide` and skips MCTS. In-process bots receive the full server state, so `Decide` must project it to the bot's own view first (for example through the game's `FilterState`). See `games/containmentprotocol/adapter.go`.
 
 ### 5. Achievements (optional)
 
