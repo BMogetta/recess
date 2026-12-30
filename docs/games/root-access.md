@@ -131,6 +131,7 @@ Every played card first goes to the player's discard pile, then its effect resol
   - **Short deck:** if fewer than 2 cards remain, fewer are drawn and fewer are returned. With 1 card left there are 2 choices and exactly 1 card returns. With an empty deck there is 1 choice (the player's own card), they keep it and return nothing.
   - The returned cards must be exactly the choices minus the kept card, counting copies, so a duplicated card cannot be kept and returned at once.
   - The turn passes only after the resolution move.
+  - **Timeout while pending:** if the turn timer runs out before the player resolves, the Debugger is settled as if they kept their own card: the drawn cards return to the bottom of the deck in the order they were drawn, then the player is eliminated and their own card is discarded face-up like any eliminated hand (a Backdoor counts, section 7). The drawn cards are never revealed. The next player takes a normal turn.
 - **Swap (7):** the actor and the target exchange their remaining cards.
 - **Encrypted Key (8):** no effect. Forced when held with Swap or Reboot (section 5).
 - **Root (9):** playing it eliminates you. It also eliminates you if it is discarded by a Reboot. A Root that goes to the discard pile because you were eliminated for another reason changes nothing.
@@ -165,7 +166,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 ## 9. Game modes and variants/settings
 - **Player count:** room setting `player_count`, integer 2 to 5, default 2. It drives the 2-player face-up set-aside variant and the token goal.
 - **Common room settings** (shared by every game): `room_visibility` (public or private), `allow_spectators` (no or yes), `first_mover_policy`, `first_mover_seat`, `rematch_first_mover_policy`. The first-mover choice only decides who sits first in round 1; the engine itself always starts with the first seat of the list it receives.
-- **Turn timer and penalties:** the platform's timeout penalty applies, but Root Access ignores the `lose_turn` and `lose_game` distinction: **in both cases the player who timed out is eliminated from the current round** (not from the game). The game continues; if only 1 player remains the round ends.
+- **Turn timer and penalties:** the platform's timeout penalty applies, but Root Access ignores the `lose_turn` and `lose_game` distinction: **in both cases the player who timed out is eliminated from the current round** (not from the game). The game continues; if only 1 player remains the round ends. A timeout while the player's own Debugger is pending settles that Debugger first (section 6), so the next player never inherits it.
 - No other modes or variants exist in code.
 
 ---
@@ -182,6 +183,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 9. **Do I draw if the deck is empty on my turn?** No; the round ends instead and the highest card wins.
 10. **Who sees a Sniffer result?** Only the player who played the Sniffer.
 11. **How are hands shown to spectators?** Hands are empty for spectators; only hand sizes are visible (section 11).
+12. **What if my turn timer runs out while my Debugger is pending?** The Debugger is settled as if you kept your own card, the drawn cards go back under the deck unseen, and you are eliminated from the round (section 6).
 
 ---
 
@@ -201,13 +203,12 @@ The text leaves room for the readings below. Each is what the code does; please 
 
 ### Rules readings and mismatches
 8. **Targeting optional:** the engine accepts Ping, Sniffer, Buffer Overflow or Swap with no target even when a valid opponent exists; the card then does nothing. The UI never offers this when targets exist.
-9. **Timeout during a pending Debugger:** `penalty_lose` is accepted in every phase. Reading the code, a timeout while a Debugger is pending eliminates the player but does not clear the pending phase or its choices, so the next player would face a Debugger resolution. No test covers it.
-10. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
-11. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
-12. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
-13. **Schema vs state:** the state schema lists `round_over` as a phase, which the engine never sets, and does not list `hand_counts` or `deck_count`, which the filtered state adds.
-14. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
-15. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
+9. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
+10. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
+11. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
+12. **Schema vs state:** the state schema lists `round_over` as a phase, which the engine never sets, and does not list `hand_counts` or `deck_count`, which the filtered state adds.
+13. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+14. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
 
 ---
 

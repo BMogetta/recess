@@ -2,6 +2,7 @@ package rootaccess_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/recess/game-server/games/rootaccess"
@@ -701,6 +702,135 @@ func TestApplyMove_PenaltyLose_EliminatesActivePlayer(t *testing.T) {
 	}
 	if !isEliminated(t, next, "p1") {
 		t.Error("expected p1 to be eliminated by penalty_lose")
+	}
+}
+
+// countCards returns how many cards the state holds across the deck, hands,
+// discard piles, set-aside cards and pending Debugger choices.
+func countCards(t *testing.T, state engine.GameState) int {
+	t.Helper()
+	state = roundtrip(t, state)
+	n := len(getStringSlice(t, state, "deck")) + len(getStringSlice(t, state, "set_aside_visible")) +
+		len(getStringSlice(t, state, "debugger_choices"))
+	if getString(t, state, "set_aside_face_down") != "" {
+		n++
+	}
+	hands, _ := state.Data["hands"].(map[string]any)
+	for id := range hands {
+		n += len(getHand(t, state, id))
+	}
+	piles, _ := state.Data["discard_piles"].(map[string]any)
+	for _, pile := range piles {
+		cards, _ := pile.([]any)
+		n += len(cards)
+	}
+	return n
+}
+
+// A turn timeout while the player's own Debugger is pending must settle the
+// Debugger: the next player gets a normal turn, never someone else's
+// Debugger resolution. Both timer penalties map to the same move.
+func TestPenaltyLose_DuringPendingDebugger(t *testing.T) {
+	for _, penalty := range []string{"lose_turn", "lose_game"} {
+		for _, n := range []int{2, 3, 4} {
+			ids := []string{"p1", "p2", "p3", "p4"}[:n]
+			t.Run(fmt.Sprintf("%s/%d players", penalty, n), func(t *testing.T) {
+				state := mustInit(t, ids...)
+				state = setHand(state, "p1", "debugger", "backdoor")
+				for _, id := range ids[1:] {
+					state = setHand(state, id, "firewall")
+				}
+				state = setDeck(state, "ping", "sniffer", "buffer_overflow", "firewall")
+				state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
+				if getString(t, state, "phase") != "debugger_pending" {
+					t.Fatalf("setup: expected debugger_pending, got %s", getString(t, state, "phase"))
+				}
+
+				before := countCards(t, state)
+
+				state = mustApply(t, state, move("p1", game.TimeoutMove(penalty)))
+
+				if got := getString(t, state, "phase"); got != "playing" {
+					t.Fatalf("phase after timeout = %q, want playing", got)
+				}
+				if choices := getStringSlice(t, state, "debugger_choices"); choices != nil {
+					t.Fatalf("debugger_choices left behind: %v", choices)
+				}
+				if n == 2 {
+					// p2 is the last player standing: the round ends and a
+					// fresh one is dealt. p1's own Backdoor was discarded by
+					// elimination, so it earns the bonus.
+					if got := countCards(t, state); got != 21 {
+						t.Fatalf("new round holds %d cards, want 21", got)
+					}
+					if got := getInt(t, state, "round"); got != 2 {
+						t.Fatalf("round = %d, want 2", got)
+					}
+					if getToken(t, state, "p2") != 1 || getToken(t, state, "p1") != 1 {
+						t.Fatalf("tokens p1=%d p2=%d, want 1 and 1", getToken(t, state, "p1"), getToken(t, state, "p2"))
+					}
+					return
+				}
+
+				if got := countCards(t, state); got != before {
+					t.Fatalf("card count after timeout = %d, want %d", got, before)
+				}
+				if !isEliminated(t, state, "p1") {
+					t.Fatal("p1 not eliminated")
+				}
+				if state.CurrentPlayerID != "p2" {
+					t.Fatalf("current player = %s, want p2", state.CurrentPlayerID)
+				}
+				// p1's own card is discarded like any eliminated hand; the
+				// drawn cards go back under the deck in draw order.
+				piles, _ := roundtrip(t, state).Data["discard_piles"].(map[string]any)
+				if got := fmt.Sprint(piles["p1"]); got != "[debugger backdoor]" {
+					t.Fatalf("p1 discards = %s, want [debugger backdoor]", got)
+				}
+				if got := getStringSlice(t, state, "deck"); fmt.Sprint(got) != "[firewall ping sniffer]" {
+					t.Fatalf("deck = %v, want [firewall ping sniffer]", got)
+				}
+				if got := getHand(t, state, "p2"); fmt.Sprint(got) != "[firewall buffer_overflow]" {
+					t.Fatalf("p2 hand = %v, want [firewall buffer_overflow]", got)
+				}
+				// p2 plays a normal turn.
+				state = mustApply(t, state, move("p2", map[string]any{"card": "firewall"}))
+				if state.CurrentPlayerID != "p3" {
+					t.Fatalf("after p2's turn current player = %s, want p3", state.CurrentPlayerID)
+				}
+			})
+		}
+	}
+}
+
+// Sessions saved before the fix can hold a dead player's pending Debugger
+// while the turn already passed to someone holding two cards. A timeout then
+// must not hand that player the dead player's cards.
+func TestPenaltyLose_LeakedDebuggerKeepsCurrentHand(t *testing.T) {
+	state := mustInit(t, "p1", "p2", "p3", "p4")
+	state.CurrentPlayerID = "p2"
+	state.Data["phase"] = "debugger_pending"
+	state.Data["debugger_choices"] = []string{"backdoor", "ping", "sniffer"}
+	state.Data["eliminated"] = []string{"p1"}
+	state = setHand(state, "p1")
+	state = setHand(state, "p2", "firewall", "swap")
+	state = setHand(state, "p3", "root")
+	state = setHand(state, "p4", "ping")
+	state = setDeck(state, "ping", "ping")
+
+	state = mustApply(t, state, move("p2", game.TimeoutMove("lose_turn")))
+
+	if getString(t, state, "phase") == "debugger_pending" || getStringSlice(t, state, "debugger_choices") != nil {
+		t.Fatal("leaked Debugger state not cleared")
+	}
+	piles, _ := roundtrip(t, state).Data["discard_piles"].(map[string]any)
+	if got := fmt.Sprint(piles["p2"]); got != "[firewall swap]" {
+		t.Fatalf("p2 discards = %s, want their own [firewall swap]", got)
+	}
+	for _, id := range getStringSlice(t, state, "backdoor_played_by") {
+		if id == "p2" {
+			t.Fatal("p2 credited with the dead player's Backdoor")
+		}
 	}
 }
 

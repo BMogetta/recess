@@ -502,8 +502,41 @@ func applyRoot(state engine.GameState, playerID string) (engine.GameState, error
 }
 
 func applyPenaltyLose(state engine.GameState, playerID engine.PlayerID) (engine.GameState, error) {
+	if getString(state.Data, "phase") == phaseDebuggerPending && playerID == state.CurrentPlayerID {
+		state = abandonDebugger(state, string(playerID))
+	}
 	state = eliminatePlayer(state, string(playerID))
 	return advanceTurn(state)
+}
+
+// abandonDebugger settles a Debugger whose player timed out before resolving
+// it, so the next player does not inherit the pending phase. It resolves the
+// way a player keeping their own card would: that card (the first choice) goes
+// back to the hand, where elimination discards it face-up like any hand, and
+// the drawn cards return to the bottom of the deck in the order they were
+// drawn. Drawn cards never reach the discard pile, so nothing extra is
+// revealed and a drawn Backdoor does not count as played.
+func abandonDebugger(state engine.GameState, playerID string) engine.GameState {
+	choices := getStringSlice(state.Data, "debugger_choices")
+	hands := getHands(state.Data)
+	if len(hands[playerID]) > 0 {
+		// A pending Debugger empties its owner's hand, so a player holding
+		// cards does not own these choices: a session saved before timeouts
+		// settled the Debugger left a dead player's choices behind. Clear
+		// them without touching this player's hand.
+		delete(state.Data, "debugger_choices")
+		state.Data["phase"] = phasePlaying
+		return state
+	}
+	if len(choices) > 0 {
+		hands[playerID] = []string{choices[0]}
+		deck := getStringSlice(state.Data, "deck")
+		state.Data["deck"] = append(deck, choices[1:]...)
+	}
+	state.Data["hands"] = handsToAny(hands)
+	delete(state.Data, "debugger_choices")
+	state.Data["phase"] = phasePlaying
+	return state
 }
 
 // ---------------------------------------------------------------------------
