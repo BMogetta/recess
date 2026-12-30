@@ -34,4 +34,7 @@ COPY seeds/ /seeds/
 COPY entrypoint.sh /usr/local/bin/recess-db-migrate
 RUN chmod +x /usr/local/bin/recess-db-migrate
 
+# Runs as nobody so the Job can use a restricted security context.
+USER 65534:65534
+
 ENTRYPOINT ["/usr/local/bin/recess-db-migrate"]
