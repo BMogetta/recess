@@ -3,6 +3,7 @@ package streams_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -202,7 +203,10 @@ func waitMetricFunc(t *testing.T, name string, labels map[string]string, ok func
 func TestMetrics_ProcessedRetryDLQAndGauges(t *testing.T) {
 	rdb := testutil.NewTestRedisContainer(t)
 
-	const stream, group = "test.metrics", "metrics-group"
+	// Metrics live in the process-wide default registry, so a unique stream
+	// name keeps repeated runs (-count=N) from seeing earlier counts.
+	stream := fmt.Sprintf("test.metrics.%d", time.Now().UnixNano())
+	const group = "metrics-group"
 	sg := map[string]string{"stream": stream, "group": group}
 	withResult := func(r string) map[string]string {
 		return map[string]string{"stream": stream, "group": group, "result": r}
@@ -297,5 +301,52 @@ func TestProducer_NoSpanWritesPayloadOnly(t *testing.T) {
 	}
 	if len(entries[0].Values) != 1 || entries[0].Values["payload"] != "1" {
 		t.Fatalf("untraced entry should hold only payload, got %v", entries[0].Values)
+	}
+}
+
+// A handler that succeeds while the worker is being cancelled must still
+// get its entry acked; otherwise it stays pending and runs again later.
+func TestWorker_AcksSuccessEvenWhenRunContextCancelled(t *testing.T) {
+	rdb := testutil.NewTestRedisContainer(t)
+	const stream, group = "test.cancel-ack", "g"
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	w := streams.NewWorker(rdb, stream, group, "c1",
+		func(_ context.Context, _ []byte) error {
+			close(entered)
+			<-release
+			return nil
+		},
+		streams.WithBlock(50*time.Millisecond),
+		streams.WithMetricsInterval(0),
+	)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = w.Run(ctx); close(done) }()
+	<-w.Started()
+
+	if _, err := streams.NewProducer(rdb).Publish(context.Background(), stream, "x"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler never called")
+	}
+	cancel()
+	close(release)
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("worker did not stop")
+	}
+
+	pending, err := rdb.XPending(context.Background(), stream, group).Result()
+	if err != nil {
+		t.Fatalf("xpending: %v", err)
+	}
+	if pending.Count != 0 {
+		t.Fatalf("entry left pending after a successful handler: count=%d", pending.Count)
 	}
 }

@@ -23,6 +23,10 @@ const (
 	defaultMetricsInterval       = 15 * time.Second
 
 	fieldPayload = "payload"
+
+	// settleTimeout bounds the post-handler Redis calls (ack, delivery
+	// count, DLQ write) that run detached from the worker's context.
+	settleTimeout = 5 * time.Second
 )
 
 // Worker reads from a single stream within a single consumer group, runs
@@ -241,7 +245,9 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 		// retry usefully; would loop forever otherwise.
 		w.log.WarnContext(ctx, "streams: malformed entry, dropping",
 			"stream", w.stream, "id", m.ID)
-		_ = w.rdb.XAck(ctx, w.stream, w.group, m.ID).Err()
+		ackCtx, cancelAck := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+		_ = w.rdb.XAck(ackCtx, w.stream, w.group, m.ID).Err()
+		cancelAck()
 		messagesProcessed.WithLabelValues(w.stream, w.group, ResultMalformed).Inc()
 		return
 	}
@@ -264,9 +270,16 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 	err = w.handler(ctx, payload)
 	handlerDuration.WithLabelValues(w.stream, w.group).Observe(time.Since(start).Seconds())
 
+	// The handler's outcome must reach Redis even if the worker is shutting
+	// down: acking with a cancelled ctx would leave a handled entry pending
+	// and get it processed again after reclaim. The timeout starts now, so
+	// a slow handler does not eat into it.
+	settleCtx, cancelSettle := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancelSettle()
+
 	if err == nil {
 		messagesProcessed.WithLabelValues(w.stream, w.group, ResultOK).Inc()
-		if ackErr := w.rdb.XAck(ctx, w.stream, w.group, m.ID).Err(); ackErr != nil {
+		if ackErr := w.rdb.XAck(settleCtx, w.stream, w.group, m.ID).Err(); ackErr != nil {
 			w.log.ErrorContext(ctx, "streams: xack",
 				"stream", w.stream, "id", m.ID, "error", ackErr)
 		}
@@ -280,7 +293,7 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 		return
 	}
 
-	count, perr := w.deliveryCount(ctx, m.ID)
+	count, perr := w.deliveryCount(settleCtx, m.ID)
 	if perr != nil {
 		w.log.ErrorContext(ctx, "streams: xpending lookup",
 			"stream", w.stream, "id", m.ID, "error", perr)
@@ -290,7 +303,7 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 	}
 
 	if count >= int64(w.maxRetries) {
-		if w.toDLQ(ctx, m.ID, payload, carrier, err) {
+		if w.toDLQ(settleCtx, m.ID, payload, carrier, err) {
 			messagesProcessed.WithLabelValues(w.stream, w.group, ResultDLQ).Inc()
 		} else {
 			messagesProcessed.WithLabelValues(w.stream, w.group, ResultRetry).Inc()
