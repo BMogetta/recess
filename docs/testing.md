@@ -50,6 +50,35 @@ Coverage report:
 make coverage    # runs Go + Vitest tests, updates README badges
 ```
 
+#### Container-backed tests
+
+Store, queue and stream tests run against real Postgres and Redis through
+testcontainers (`shared/testutil`), so they need Docker. Each test package
+starts at most one Postgres and one Redis container, on first use, and every
+test in the package shares them:
+
+- `testutil.NewTestDB(t, migrations...)` applies each distinct migration list
+  once to a template database, then gives every call its own database cloned
+  from that template (`CREATE DATABASE test_N TEMPLATE tmpl_...`, a few
+  milliseconds). Tests never see each other's rows and are safe to run with
+  `t.Parallel()`. The database is dropped (`WITH (FORCE)`) when the test ends.
+- `testutil.NewTestRedisContainer(t)` returns a client selected on a logical
+  database no other test in the package uses, flushed when the test ends. A
+  second client for the same test, such as asynq options or an inspector, must
+  copy both `rdb.Options().Addr` and `rdb.Options().DB`; with the address alone
+  it lands on DB 0, which no test owns. Pub/Sub channels are server-wide, so
+  parallel tests must not share channel names.
+- Every package that uses either helper has a `main_test.go` with
+  `func TestMain(m *testing.M) { testutil.Main(m) }`, which terminates the
+  containers after the last test. A new container-backed package needs the
+  same file.
+
+Run one package the way CI does (from the repo root, workspace on):
+
+```bash
+go test -race -cover -count=1 ./services/user-service/internal/store/
+```
+
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
 full size. Bot game tests are bounded by move counts, never by wall-clock

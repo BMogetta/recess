@@ -32,7 +32,7 @@ func installTracing(t *testing.T) {
 func redisOpt(t *testing.T) asynq.RedisClientOpt {
 	t.Helper()
 	rdb := testutil.NewTestRedisContainer(t)
-	return asynq.RedisClientOpt{Addr: rdb.Options().Addr}
+	return asynq.RedisClientOpt{Addr: rdb.Options().Addr, DB: rdb.Options().DB}
 }
 
 // runServer starts an asynq server on queue "q" whose handler reports the

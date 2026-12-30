@@ -35,7 +35,7 @@ func TestActivationRouting_OnlyTargetBotConsumes(t *testing.T) {
 		t.Skip("requires docker")
 	}
 	rdb := testutil.NewTestRedisContainer(t)
-	opts := asynq.RedisClientOpt{Addr: rdb.Options().Addr}
+	opts := asynq.RedisClientOpt{Addr: rdb.Options().Addr, DB: rdb.Options().DB}
 
 	botA, botB := uuid.NewString(), uuid.NewString()
 	var mu sync.Mutex

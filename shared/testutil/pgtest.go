@@ -2,12 +2,21 @@ package testutil
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -46,55 +55,209 @@ const (
 	MigrationDMReadWindows     Migration = "019_dm_read_audit_windows.up.sql"
 )
 
-// NewTestDB spins up a Postgres container, runs the requested migrations,
-// and returns a connection string. The container is terminated when the test ends.
+const (
+	pgUser     = "test"
+	pgPassword = "test"
+	// pgAdminDB is the database the helper connects to for CREATE/DROP
+	// DATABASE. Tests never get it.
+	pgAdminDB = "postgres"
+)
+
+// pgServer is the Postgres container shared by every NewTestDB call in one
+// test binary (one Go package). Starting a container costs seconds; creating
+// a database from a migrated template costs milliseconds.
+type pgServer struct {
+	container *postgres.PostgresContainer
+	host      string
+	port      string
+	admin     *pgxpool.Pool
+
+	// mu serializes CREATE DATABASE: Postgres refuses to copy a template
+	// while another session is connected to it, and building a template
+	// keeps a connection open until its migrations are applied.
+	mu        sync.Mutex
+	templates map[string]string // migration-set key -> template name
+}
+
+var (
+	pgOnce   sync.Once
+	pgShared *pgServer
+	pgErr    error
+	dbSeq    atomic.Int64
+)
+
+// NewTestDB returns a connection string to a fresh database that has exactly
+// the requested migrations applied, in order.
+//
+// All calls in one test binary share a single Postgres container, started on
+// first use. Each distinct migration list is applied once to a template
+// database; every call then gets its own database cloned from that template
+// (CREATE DATABASE ... TEMPLATE), so tests never see each other's rows and
+// can run in parallel. The database is dropped when the test ends. Call
+// Main from the package's TestMain to terminate the container when the
+// package finishes; without it the testcontainers reaper removes it.
 func NewTestDB(t *testing.T, migrations ...Migration) string {
 	t.Helper()
 	ctx := context.Background()
 
-	container, err := postgres.RunContainer(ctx,
-		testcontainers.WithImage("postgres:16-alpine"),
-		postgres.WithDatabase("recess_test"),
-		postgres.WithUsername("test"),
-		postgres.WithPassword("test"),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(30*time.Second),
-		),
-	)
+	srv, err := sharedPG()
 	if err != nil {
-		t.Fatalf("testutil: failed to start postgres container: %v", err)
+		t.Fatalf("testutil: %v", err)
+	}
+
+	tmpl, err := srv.template(ctx, migrations)
+	if err != nil {
+		t.Fatalf("testutil: %v", err)
+	}
+
+	name := fmt.Sprintf("test_%d", dbSeq.Add(1))
+	srv.mu.Lock()
+	_, err = srv.admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+" TEMPLATE "+pgx.Identifier{tmpl}.Sanitize())
+	srv.mu.Unlock()
+	if err != nil {
+		t.Fatalf("testutil: create database from %s: %v", tmpl, err)
 	}
 
 	t.Cleanup(func() {
-		if err := container.Terminate(ctx); err != nil {
-			t.Logf("testutil: failed to terminate container: %v", err)
+		// FORCE terminates connections a test left open (an unclosed pool),
+		// so they do not pile up against max_connections in the shared server.
+		if _, err := srv.admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
+			t.Logf("testutil: drop database %s: %v", name, err)
 		}
 	})
 
-	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
+	return srv.dsn(name)
+}
+
+func sharedPG() (*pgServer, error) {
+	pgOnce.Do(func() {
+		pgShared, pgErr = startPG(context.Background())
+	})
+	return pgShared, pgErr
+}
+
+func startPG(ctx context.Context) (*pgServer, error) {
+	container, err := postgres.Run(ctx, "postgres:16-alpine",
+		postgres.WithDatabase(pgAdminDB),
+		postgres.WithUsername(pgUser),
+		postgres.WithPassword(pgPassword),
+		// The module already runs with fsync=off. These trade durability
+		// nobody needs in a throwaway server for faster commits and room for
+		// the many short-lived pools tests open.
+		testcontainers.WithCmdArgs(
+			"-c", "synchronous_commit=off",
+			"-c", "full_page_writes=off",
+			"-c", "max_connections=500",
+		),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
 	if err != nil {
-		t.Fatalf("testutil: failed to get connection string: %v", err)
+		if container != nil {
+			_ = container.Terminate(ctx)
+		}
+		return nil, fmt.Errorf("start postgres container: %w", err)
 	}
 
-	// Run migrations.
-	pool, err := pgxpool.New(ctx, dsn)
-	if err != nil {
-		t.Fatalf("testutil: failed to connect for migrations: %v", err)
+	srv := &pgServer{container: container, templates: map[string]string{}}
+	if srv.host, err = container.Host(ctx); err != nil {
+		_ = container.Terminate(ctx)
+		return nil, fmt.Errorf("postgres container host: %w", err)
 	}
-	defer pool.Close()
+	port, err := container.MappedPort(ctx, "5432/tcp")
+	if err != nil {
+		_ = container.Terminate(ctx)
+		return nil, fmt.Errorf("postgres container port: %w", err)
+	}
+	srv.port = port.Port()
+
+	if srv.admin, err = pgxpool.New(ctx, srv.dsn(pgAdminDB)); err != nil {
+		_ = container.Terminate(ctx)
+		return nil, fmt.Errorf("connect admin pool: %w", err)
+	}
+	return srv, nil
+}
+
+func (s *pgServer) dsn(db string) string {
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(pgUser, pgPassword),
+		Host:     net.JoinHostPort(s.host, s.port),
+		Path:     "/" + db,
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
+}
+
+// template returns the name of a database with the given migrations applied,
+// building it on first request. The template is never handed to a test.
+func (s *pgServer) template(ctx context.Context, migrations []Migration) (string, error) {
+	names := make([]string, len(migrations))
+	for i, m := range migrations {
+		names[i] = string(m)
+	}
+	key := strings.Join(names, "\n")
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if name, ok := s.templates[key]; ok {
+		return name, nil
+	}
+
+	sum := sha256.Sum256([]byte(key))
+	name := "tmpl_" + hex.EncodeToString(sum[:8])
+	ident := pgx.Identifier{name}.Sanitize()
+	if _, err := s.admin.Exec(ctx, "CREATE DATABASE "+ident); err != nil {
+		return "", fmt.Errorf("create template %s: %w", name, err)
+	}
+
+	// On failure drop the half-built template, so the next test with the
+	// same list reports the migration error again instead of "already exists".
+	fail := func(err error) (string, error) {
+		_, _ = s.admin.Exec(ctx, "DROP DATABASE IF EXISTS "+ident+" WITH (FORCE)")
+		return "", err
+	}
+
+	if err := applyMigrations(ctx, s.dsn(name), migrations); err != nil {
+		return fail(err)
+	}
+
+	// No connections allowed: a stray session on the template would make
+	// every later CREATE DATABASE ... TEMPLATE fail.
+	if _, err := s.admin.Exec(ctx, "ALTER DATABASE "+ident+" WITH IS_TEMPLATE true ALLOW_CONNECTIONS false"); err != nil {
+		return fail(fmt.Errorf("seal template %s: %w", name, err))
+	}
+
+	s.templates[key] = name
+	return name, nil
+}
+
+func applyMigrations(ctx context.Context, dsn string, migrations []Migration) error {
+	// A single connection, closed before returning, so the template has no
+	// sessions left when it is copied.
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("connect for migrations: %w", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
 
 	dir := migrationsDir()
 	for _, m := range migrations {
 		sql, err := os.ReadFile(filepath.Join(dir, string(m)))
 		if err != nil {
-			t.Fatalf("testutil: failed to read migration %s: %v", m, err)
+			return fmt.Errorf("read migration %s: %w", m, err)
 		}
-		if _, err := pool.Exec(ctx, string(sql)); err != nil {
-			t.Fatalf("testutil: failed to run migration %s: %v", m, err)
+		if _, err := conn.Exec(ctx, string(sql)); err != nil {
+			return fmt.Errorf("run migration %s: %w", m, err)
 		}
 	}
+	return nil
+}
 
-	return dsn
+func (s *pgServer) terminate(ctx context.Context) error {
+	s.admin.Close()
+	return s.container.Terminate(ctx)
 }

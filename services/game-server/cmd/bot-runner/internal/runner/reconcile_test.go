@@ -92,7 +92,7 @@ func TestPendingActivations(t *testing.T) {
 		t.Skip("requires docker")
 	}
 	rdb := testutil.NewTestRedisContainer(t)
-	opts := asynq.RedisClientOpt{Addr: rdb.Options().Addr}
+	opts := asynq.RedisClientOpt{Addr: rdb.Options().Addr, DB: rdb.Options().DB}
 	insp := asynq.NewInspector(opts)
 	t.Cleanup(func() { _ = insp.Close() })
 	botID := uuid.NewString()
