@@ -361,20 +361,42 @@ func makeMoveWithTarget(card CardName, target string) bot.BotMove {
 }
 
 func makeGuardMove(target string, guess CardName) bot.BotMove {
-	return bot.BotMove(`{"card":"` + string(CardPing) + `","guess":` + jsonQuote(string(guess)) + `,"target_player_id":` + jsonQuote(target) + `}`)
+	return bot.BotMove(`{"card":` + jsonQuote(string(CardPing)) + `,"guess":` + jsonQuote(string(guess)) + `,"target_player_id":` + jsonQuote(target) + `}`)
 }
 
-// jsonQuote returns s as encoding/json encodes it. Card names and player
-// IDs need no escaping; anything else goes through encoding/json.
+// jsonQuote returns s quoted exactly as encoding/json encodes it. The
+// inputs are card names and the player IDs of a game, a small set, so the
+// result is memoized: rollouts call this on every ply.
 func jsonQuote(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; c < 0x20 || c >= 0x80 || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' {
-			raw, _ := json.Marshal(s)
-			return string(raw)
-		}
+	quoteMu.RLock()
+	q, ok := quoteCache[s]
+	quoteMu.RUnlock()
+	if ok {
+		return q
 	}
-	return `"` + s + `"`
+	raw, err := json.Marshal(s)
+	if err != nil {
+		// Marshalling a string never fails; keep a valid JSON string anyway.
+		raw = []byte(`""`)
+	}
+	q = string(raw)
+	quoteMu.Lock()
+	if len(quoteCache) >= maxCachedQuotes {
+		// Player IDs change across games in a long-lived bot-runner.
+		quoteCache = make(map[string]string)
+	}
+	quoteCache[s] = q
+	quoteMu.Unlock()
+	return q
 }
+
+// maxCachedQuotes bounds the quote memo; card names refill it at once.
+const maxCachedQuotes = 4096
+
+var (
+	quoteMu    sync.RWMutex
+	quoteCache = map[string]string{}
+)
 
 // maxCachedPayloads bounds the parsed-move cache. Moves name player IDs, so
 // an adapter that outlives many games (the bot-runner's) would keep growing
