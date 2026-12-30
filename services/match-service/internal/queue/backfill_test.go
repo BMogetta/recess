@@ -480,6 +480,14 @@ func TestBackfillScan_ActivationPayloadShape(t *testing.T) {
 	if got.Type != wantType {
 		t.Errorf("task type = %q, want %q", got.Type, wantType)
 	}
+	// The task covers only the activation, with a short timeout and no
+	// retries that could put the bot in the queue twice.
+	if got.Timeout != BotActivateTimeout {
+		t.Errorf("timeout = %s, want %s", got.Timeout, BotActivateTimeout)
+	}
+	if got.MaxRetry != 0 {
+		t.Errorf("max retry = %d, want 0", got.MaxRetry)
+	}
 	// Each bot's server serves only its own queue; a shared queue lets one
 	// bot dequeue and archive another bot's activation.
 	if want := BotActivateQueue(bot); got.Queue != want {

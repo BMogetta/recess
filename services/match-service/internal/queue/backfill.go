@@ -93,9 +93,16 @@ const (
 	// without the spread check once both are queued and unmatched.
 	keyBackfillPair = "queue:backfill:"
 
+	// BotActivateTimeout is the Asynq timeout of a bot activation task. The
+	// task covers only the activation (login, join the queue, accept, join
+	// the room) and completes once the bot is in its game; the game runs in
+	// bot-runner's own lifecycle. bot-runner waits at most 45 s for its
+	// match, so this leaves room for login and the room join.
+	BotActivateTimeout = 2 * time.Minute
+
 	// backfillPairTTL bounds keyBackfillPair. An activation that has not put
-	// the bot in the queue by then is dropped by bot-runner anyway.
-	backfillPairTTL = 2 * time.Minute
+	// the bot in the queue by then has timed out.
+	backfillPairTTL = BotActivateTimeout
 )
 
 // BotActivateTaskType returns the Asynq task type used to activate a
@@ -266,9 +273,13 @@ func (s *Service) BackfillScan(ctx context.Context) {
 		IssuedAt: time.Now().UTC(),
 	})
 	task := asynq.NewTask(BotActivateTaskType(botID), payload)
+	// No retries: a retried activation would queue a second copy of the bot
+	// or replay one that already reached its game. A lost activation is
+	// recovered by bot-runner's reconciler returning the bot to the pool.
 	if _, err := s.asynqClient.Enqueue(task,
 		asynq.Queue(BotActivateQueue(botID)),
 		asynq.MaxRetry(0),
+		asynq.Timeout(BotActivateTimeout),
 		asynq.Retention(2*time.Minute),
 	); err != nil {
 		slog.Error("backfill: enqueue activate", "bot", botID, "error", err)
