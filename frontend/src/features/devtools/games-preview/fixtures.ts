@@ -19,6 +19,7 @@ export const PREVIEW_SCENARIOS = [
   'sellBonus',
   'roundEnd',
   'stalled',
+  'fullHand',
   'claimable',
   'ordersTargeting',
   'drawPhase',
@@ -33,6 +34,7 @@ type CommonScenario = Exclude<
   | 'sellBonus'
   | 'roundEnd'
   | 'stalled'
+  | 'fullHand'
   | 'claimable'
   | 'ordersTargeting'
   | 'drawPhase'
@@ -52,6 +54,7 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   sellBonus: 'Sell with bonus',
   roundEnd: 'Round end',
   stalled: 'No progress',
+  fullHand: 'Full hand',
   claimable: 'Claimable post',
   ordersTargeting: 'Order targeting',
   drawPhase: 'Draw phase',
@@ -415,6 +418,7 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
     'sellBonus',
     'roundEnd',
     'stalled',
+    'fullHand',
     'gameOver',
     'opponentTurn',
     'spectator',

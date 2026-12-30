@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
 import styles from './CardFace.module.css'
@@ -66,9 +67,13 @@ interface Props {
 export function CardFace({ card, selected = false, tid }: Props) {
   const { t } = useTranslation()
   const key = cardKey(card)
+  const name = t(`centralyard.cards.${key}`)
+  // The stylesheet sizes the name so its longest word fits the card.
+  const longestWord = Math.max(...name.split(/\s+/).map(w => w.length))
   return (
     <div
       className={styles.face}
+      style={{ '--cy-name-chars': longestWord } as CSSProperties}
       data-card={key}
       data-selected={selected || undefined}
       {...(tid ? testId(tid) : {})}
@@ -86,7 +91,7 @@ export function CardFace({ card, selected = false, tid }: Props) {
       >
         {glyphPaths(card)}
       </svg>
-      <span className={styles.name}>{t(`centralyard.cards.${key}`)}</span>
+      <span className={styles.name}>{name}</span>
       <span className={styles.meta} aria-hidden='true'>
         {card === GUARD
           ? t('centralyard.favorShort')

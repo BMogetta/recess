@@ -25,6 +25,7 @@ type Scenario =
   | 'sellBonus'
   | 'roundEnd'
   | 'stalled'
+  | 'fullHand'
   | 'gameOver'
   | 'spectator'
 
@@ -254,6 +255,27 @@ export function centralYardFixture(scenario: Scenario): PreviewFixture<CentralYa
             taken: ['GOOD_CLOTHES', 'GOOD_TEA'],
             given: ['GOOD_CIGS', 'GOOD_CIGS'],
           },
+        },
+        LOCAL_ID,
+      )
+    }
+    case 'fullHand': {
+      // Seven cards, the tightest fan, with the longest names side by side.
+      const hand = [
+        'GOOD_PHONE',
+        'GOOD_PILLS',
+        'GOOD_SHIV',
+        'GOOD_CIGS',
+        'GOOD_CIGS',
+        'GOOD_CLOTHES',
+        'GOOD_TEA',
+      ]
+      const s = mid()
+      return fixture(
+        {
+          ...s,
+          hands: { [LOCAL_ID]: hand, [BOT]: [] },
+          hand_counts: { [LOCAL_ID]: hand.length, [BOT]: 5 },
         },
         LOCAL_ID,
       )

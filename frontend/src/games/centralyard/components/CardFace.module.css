@@ -1,22 +1,27 @@
-/* Central Yard card face. Each type takes its accent from a semantic token. */
+/* Central Yard card face. Each type takes its accent from a semantic token.
+   Content is aligned to the start edge: in a fanned hand the next card
+   covers the end side of this one, so text there would be hidden. */
 
 .face {
   --cy-accent: var(--color-interactive);
+  /* Upper bound for the name size; narrower layouts lower it. */
+  --cy-name-size: var(--text-sm);
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   gap: var(--space-1);
   width: 100%;
   height: 100%;
-  padding: var(--space-3) var(--space-1) var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-2);
   background: var(--color-card-face);
   border: 1px solid var(--color-card-border);
   border-radius: var(--card-radius, 8px);
   color: var(--color-text-primary);
   overflow: hidden;
-  text-align: center;
+  text-align: start;
 }
 
 .face[data-card="phone"] {
@@ -61,10 +66,16 @@
 }
 
 .name {
-  font-size: var(--text-sm);
+  /* The longest word (--cy-name-chars, set by CardFace) gets at most about
+     half the face width, so it stays in the part a fan leaves visible
+     and never breaks mid-word. Short names keep the theme size. */
+  font-size: min(var(--cy-name-size), calc(85cqi / var(--cy-name-chars, 8)));
   font-weight: 600;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  max-inline-size: 100%;
+  /* Last resort for a word wider than estimated (wide glyphs, an untranslated
+     key): wrap it rather than let the face clip it. */
+  overflow-wrap: break-word;
 }
 
 .meta {
@@ -74,8 +85,8 @@
   color: var(--color-text-muted);
 }
 
-[data-size="sm"] .name {
-  font-size: var(--text-2xs);
+[data-size="sm"] .face {
+  --cy-name-size: var(--text-2xs);
 }
 
 [data-size="sm"] .meta {
@@ -86,7 +97,7 @@
   .meta {
     display: none;
   }
-  .name {
-    font-size: var(--text-2xs);
+  .face {
+    --cy-name-size: var(--text-2xs);
   }
 }

@@ -456,6 +456,11 @@
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
   }
+  /* The hand fans to the width it gets; centred items shrink to their
+     content, which let a full hand spill past the panel. */
+  .handArea {
+    justify-self: stretch;
+  }
   .earned {
     align-items: center;
   }
