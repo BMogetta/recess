@@ -6,18 +6,23 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	sharedevents "github.com/recess/shared/events"
+	"github.com/redis/go-redis/v9"
 )
 
 // --- mock disconnector -------------------------------------------------------
 
 type mockDisconnector struct {
-	disconnected []uuid.UUID
+	disconnected []uuid.UUID // DisconnectPlayer calls
+	sessions     []string    // DisconnectSession calls, "player/session"
 }
 
 func (m *mockDisconnector) DisconnectPlayer(playerID uuid.UUID) {
 	m.disconnected = append(m.disconnected, playerID)
+}
+
+func (m *mockDisconnector) DisconnectSession(playerID uuid.UUID, sessionID string) {
+	m.sessions = append(m.sessions, playerID.String()+"/"+sessionID)
 }
 
 // --- mock broadcaster --------------------------------------------------------
@@ -32,33 +37,45 @@ func (m *mockBroadcaster) BroadcastAll(data []byte) {
 
 // --- tests -------------------------------------------------------------------
 
-func TestHandleSessionRevoked(t *testing.T) {
-	disc := &mockDisconnector{}
-	c := New(nil, disc, &mockBroadcaster{}, slog.Default())
-
-	playerID := uuid.New()
-	evt := sharedevents.PlayerSessionRevoked{
+func revokedMessage(t *testing.T, playerID uuid.UUID, sessionID, reason string) *redis.Message {
+	t.Helper()
+	payload, err := json.Marshal(sharedevents.PlayerSessionRevoked{
 		Meta:      sharedevents.Meta{EventID: uuid.NewString()},
 		PlayerID:  playerID.String(),
-		SessionID: uuid.NewString(),
-		Reason:    "banned",
+		SessionID: sessionID,
+		Reason:    reason,
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	payload, _ := json.Marshal(evt)
+	return &redis.Message{Channel: channelSessionRevoked, Payload: string(payload)}
+}
 
-	msg := &redis.Message{
-		Channel: channelSessionRevoked,
-		Payload: string(payload),
-	}
+// A ban carries no session_id: every socket of the player closes.
+func TestHandleSessionRevoked_BanClosesEverySocket(t *testing.T) {
+	disc := &mockDisconnector{}
+	c := New(nil, disc, &mockBroadcaster{}, slog.Default())
+	playerID := uuid.New()
 
-	if err := c.handle(t.Context(), msg); err != nil {
+	if err := c.handle(t.Context(), revokedMessage(t, playerID, "", "banned")); err != nil {
 		t.Fatalf("handle: %v", err)
 	}
-
-	if len(disc.disconnected) != 1 {
-		t.Fatalf("expected 1 disconnect, got %d", len(disc.disconnected))
+	if len(disc.disconnected) != 1 || disc.disconnected[0] != playerID || len(disc.sessions) != 0 {
+		t.Fatalf("disconnects = %v sessions = %v, want one player-wide disconnect", disc.disconnected, disc.sessions)
 	}
-	if disc.disconnected[0] != playerID {
-		t.Errorf("expected disconnect for %s, got %s", playerID, disc.disconnected[0])
+}
+
+// Logout, reuse and role changes carry the family: only its sockets close.
+func TestHandleSessionRevoked_FamilyClosesOnlyItsSockets(t *testing.T) {
+	disc := &mockDisconnector{}
+	c := New(nil, disc, &mockBroadcaster{}, slog.Default())
+	playerID, sid := uuid.New(), uuid.NewString()
+
+	if err := c.handle(t.Context(), revokedMessage(t, playerID, sid, "logout")); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if len(disc.disconnected) != 0 || len(disc.sessions) != 1 || disc.sessions[0] != playerID.String()+"/"+sid {
+		t.Fatalf("disconnects = %v sessions = %v, want one session disconnect", disc.disconnected, disc.sessions)
 	}
 }
 
@@ -184,7 +201,7 @@ func TestHandleSessionRevoked_EmptyPlayerID(t *testing.T) {
 	payload, _ := json.Marshal(sharedevents.PlayerSessionRevoked{
 		Meta:      sharedevents.Meta{EventID: uuid.NewString()},
 		PlayerID:  "",
-		SessionID: uuid.NewString(),
+		SessionID: "", // ban: every socket of the player
 		Reason:    "banned",
 	})
 
@@ -231,7 +248,7 @@ func TestHandleSessionRevoked_AllReasons(t *testing.T) {
 			evt := sharedevents.PlayerSessionRevoked{
 				Meta:      sharedevents.Meta{EventID: uuid.NewString()},
 				PlayerID:  playerID.String(),
-				SessionID: uuid.NewString(),
+				SessionID: "", // ban: every socket of the player
 				Reason:    reason,
 			}
 			payload, _ := json.Marshal(evt)
@@ -291,7 +308,7 @@ func TestHandleSessionRevoked_RedeliveryFiresEachTime(t *testing.T) {
 	evt := sharedevents.PlayerSessionRevoked{
 		Meta:      sharedevents.Meta{EventID: uuid.NewString()},
 		PlayerID:  playerID.String(),
-		SessionID: uuid.NewString(),
+		SessionID: "", // ban: every socket of the player
 		Reason:    "banned",
 	}
 	payload, _ := json.Marshal(evt)
@@ -347,7 +364,7 @@ func TestHandleSessionRevoked_MultipleConsecutiveCalls(t *testing.T) {
 		evt := sharedevents.PlayerSessionRevoked{
 			Meta:      sharedevents.Meta{EventID: uuid.NewString()},
 			PlayerID:  playerID.String(),
-			SessionID: uuid.NewString(),
+			SessionID: "", // ban: every socket of the player
 			Reason:    "banned",
 		}
 		payload, _ := json.Marshal(evt)

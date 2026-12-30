@@ -130,6 +130,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 
 		spectator := !isParticipant
 		c := hub.NewClient(h, roomID, playerID, conn, spectator, ps)
+		setSession(c, r)
 		h.SubscribeRoom(roomID, c)
 		h.SubscribePlayer(playerID, c)
 
@@ -216,6 +217,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 		}
 
 		c := hub.NewClient(h, uuid.Nil, playerID, conn, false, nil)
+		setSession(c, r)
 
 		// Room subscription callbacks — called from ReadPump when the client
 		// sends subscribe_room / unsubscribe_room control messages.
@@ -313,6 +315,14 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 		}()
 		go c.WritePump()
 	}
+}
+
+// setSession copies the access token's family and expiry, which the auth
+// middleware put in the request context, onto the client.
+func setSession(c *hub.Client, r *http.Request) {
+	sid, _ := middleware.SessionIDFromContext(r.Context())
+	exp, _ := middleware.TokenExpiryFromContext(r.Context())
+	c.SetSession(sid, exp)
 }
 
 // publishRoomLeave tells the rest of a room that a client left it: the new

@@ -125,6 +125,19 @@ spectators are switched off, is dropped from the room: a player socket gets a
 `room_unsubscribed` event and stays open for its player channel (watching
 again means a new `subscribe_room`), a dedicated room socket is closed.
 
+Each socket records the family (`sid`) and the expiry (`exp`) of the access
+token it was opened with, and the handshake goes through the shared auth
+middleware, so a revoked family cannot open one. Close codes the gateway
+sends (`shared/ws`):
+
+| Code | Reason | When | Client |
+|------|--------|------|--------|
+| 4001 | `token_expired` | the socket's access token reached `exp` | refresh, reconnect |
+| 4003 | `session_revoked` | `player.session.revoked`: the socket's family was revoked (logout, refresh token reuse, role change), or the player was banned (every socket) | sign in again |
+
+A revocation closes only the sockets of that family, so a logout on one
+device leaves the player's other devices connected; a ban closes them all.
+
 One player can hold at most 16 sockets per gateway replica
 (`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
 capped at 512 bytes and a client whose 64-message send buffer fills is

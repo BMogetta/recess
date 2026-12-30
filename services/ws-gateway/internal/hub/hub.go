@@ -200,16 +200,31 @@ func (h *Hub) UnsubscribePlayer(playerID uuid.UUID, c *Client) {
 	}
 }
 
-// DisconnectPlayer closes all WebSocket connections for a player by closing
-// their send channels. ReadPump detects the close and cleans up.
-// Used by the session-revoked consumer to force-disconnect banned players.
+// DisconnectPlayer closes every WebSocket connection of a player with
+// CloseSessionRevoked, whatever family it was opened with. Used when the
+// player is banned. ReadPump detects the close and cleans up.
 func (h *Hub) DisconnectPlayer(playerID uuid.UUID) {
 	for _, c := range h.playerClients(playerID) {
-		// nil signals WritePump to close; if the buffer is full, close directly.
-		if !c.trySend(nil) {
-			c.closeSend()
+		c.closeWith(sharedws.CloseSessionRevoked, "session_revoked")
+	}
+}
+
+// DisconnectSession closes the player's connections opened with the
+// refresh token family sessionID (logout, refresh token reuse, role change).
+// Sockets of the player's other families, other devices, stay open.
+func (h *Hub) DisconnectSession(playerID uuid.UUID, sessionID string) {
+	for _, c := range h.playerClients(playerID) {
+		if c.SessionID() == sessionID {
+			c.closeWith(sharedws.CloseSessionRevoked, "session_revoked")
 		}
 	}
+}
+
+// PlayerSocketCount returns how many sockets of playerID this replica holds.
+func (h *Hub) PlayerSocketCount(playerID uuid.UUID) int {
+	h.pmu.RLock()
+	defer h.pmu.RUnlock()
+	return len(h.players[playerID])
 }
 
 // HasParticipant reports whether playerID still has a participant (non
