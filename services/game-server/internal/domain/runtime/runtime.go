@@ -718,6 +718,12 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 	}
 
 	if err := svc.store.UpdateSessionState(ctx, sessionID, rawState, session.MoveCount); err != nil {
+		if errors.Is(err, store.ErrStaleMoveCount) {
+			return MoveResult{}, ErrMoveConflict
+		}
+		if errors.Is(err, store.ErrSessionFinished) {
+			return MoveResult{}, ErrGameOver
+		}
 		return MoveResult{}, fmt.Errorf("LoadState: persist state: %w", err)
 	}
 	// UpdateSessionState bumps move_count; reload so the new timer is armed
