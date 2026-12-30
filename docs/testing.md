@@ -93,6 +93,28 @@ npm test          # run all tests
 npm run test:ui   # interactive UI
 ```
 
+### Layout fit (frontend)
+
+Every game renders into the `GameViewport` layout (`frontend/src/ui/layout/`),
+which must fit the screen without page scroll. A Playwright check keeps it
+that way. It needs no backend: it starts its own Vite server and loads the
+`/dev/games` preview with `frame=app`, which puts a copy of the app header
+above the game.
+
+```bash
+cd frontend
+npm run test:fit   # playwright test -c playwright.fit.config.ts
+```
+
+For each game scenario it asserts:
+- no page scroll at 1280x720, 1366x768, 1440x900 and 1920x1080, and no
+  scroll inside the board region
+- the board and the own hand on screen at 768 and 640 widths
+- every skin in Spanish at 1280x720
+
+Set `FIT_PORT` to use a port other than 3417. Add new games and scenarios to
+`frontend/tests/fit/fit.spec.ts`.
+
 ---
 
 ## Smoke Test
