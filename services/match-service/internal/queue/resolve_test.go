@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	sharedmw "github.com/recess/shared/middleware"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
 	"github.com/redis/go-redis/v9"
@@ -313,6 +314,80 @@ func TestFindAndPropose_EvictsEntryPastMaxWait(t *testing.T) {
 	if _, err := svc.Enqueue(ctx, stale); err != nil {
 		t.Errorf("evicted player cannot queue again: %v", err)
 	}
+}
+
+// A platform-banned player keeps a valid access token for a while; the
+// queue must refuse them during that window, including re-queues.
+func TestRemoveBanned_BlocksEnqueue(t *testing.T) {
+	svc, mr := newQueueTestService(t, &stubRatingClient{})
+	ctx := context.Background()
+	p := uuid.New()
+	if _, err := svc.Enqueue(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+
+	drain := collectEvents(t, svc, p)
+
+	removed, err := svc.RemoveBanned(ctx, p, nil)
+	if err != nil || !removed {
+		t.Fatalf("RemoveBanned = (%v, %v), want (true, nil)", removed, err)
+	}
+	if !hasEvent(drain()[p], sharedws.EventQueueLeft, "banned") {
+		t.Error("dequeued player not told")
+	}
+	if _, err := svc.Enqueue(ctx, p); !errors.Is(err, ErrPlatformBanned) {
+		t.Fatalf("Enqueue after ban: want ErrPlatformBanned, got %v", err)
+	}
+	if ttl := mr.TTL(banGuardKey(p)); ttl <= 0 || ttl > sharedmw.JWTTTL {
+		t.Errorf("ban guard TTL = %v, want (0, JWTTTL]", ttl)
+	}
+
+	// A short ban only blocks until it ends.
+	q := uuid.New()
+	exp := time.Now().Add(2 * time.Minute)
+	if _, err := svc.RemoveBanned(ctx, q, &exp); err != nil {
+		t.Fatal(err)
+	}
+	if ttl := mr.TTL(banGuardKey(q)); ttl <= 0 || ttl > 2*time.Minute {
+		t.Errorf("short ban guard TTL = %v, want (0, 2m]", ttl)
+	}
+	mr.FastForward(2*time.Minute + time.Second)
+	if _, err := svc.Enqueue(ctx, q); err != nil {
+		t.Errorf("Enqueue after the ban ended: %v", err)
+	}
+}
+
+func TestRemoveBanned_CancelsPendingProposal(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	ctx := context.Background()
+	banned, other := uuid.New(), uuid.New()
+	matchID, joined := proposeBackdated(t, svc, banned, other)
+	if err := svc.Accept(ctx, other, matchID); err != nil {
+		t.Fatal(err)
+	}
+	drain := collectEvents(t, svc, banned, other)
+
+	removed, err := svc.RemoveBanned(ctx, banned, nil)
+	if err != nil || !removed {
+		t.Fatalf("RemoveBanned = (%v, %v), want (true, nil)", removed, err)
+	}
+	if err := svc.Accept(ctx, banned, matchID); !errors.Is(err, ErrMatchNotFound) {
+		t.Errorf("banned player could still accept: %v", err)
+	}
+	if got, _ := svc.rdb.HGet(ctx, metaKey(other), "joined_at").Result(); got != joined[other] {
+		t.Errorf("opponent joined_at = %q, want original %q", got, joined[other])
+	}
+	if n, _ := svc.rdb.LLen(ctx, declinesKey(banned)).Result(); n != 0 {
+		t.Errorf("banned player got %d decline strikes", n)
+	}
+	events := drain()
+	if !hasEvent(events[other], sharedws.EventQueueJoined, "opponent_left") {
+		t.Errorf("opponent not re-queued with a notice: %+v", events[other])
+	}
+	if !hasEvent(events[banned], sharedws.EventMatchCancelled, "banned") {
+		t.Errorf("banned player not told: %+v", events[banned])
+	}
+	assertNoProposalState(t, svc, matchID, banned, other)
 }
 
 // The common stale case is a lone player who closed the app: one queued

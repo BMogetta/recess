@@ -355,6 +355,24 @@ func TestJoinQueue_RatingUnavailable_Returns503(t *testing.T) {
 	assertErrorJSON(t, rec, "rating unavailable")
 }
 
+func TestJoinQueue_PlatformBanned_Returns403(t *testing.T) {
+	router, svc, _ := newTestRouterWithService(t)
+	playerID := uuid.New()
+	if _, err := svc.RemoveBanned(context.Background(), playerID, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
+	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", "player"))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+	}
+	assertErrorJSON(t, rec, "banned")
+}
+
 // ---------------------------------------------------------------------------
 // DELETE /api/v1/queue — leave queue (success paths)
 // ---------------------------------------------------------------------------

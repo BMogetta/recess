@@ -55,6 +55,7 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 // Adds the authenticated player to the ranked matchmaking queue.
 // 503 if the ranked-matchmaking-enabled feature flag is OFF (ops kill switch).
 // 429 if the player is serving a queue ban (repeated declines or timeouts).
+// 403 if the player was banned platform-wide (player.banned).
 // 409 if the player is already in the queue, confirming a proposed match, or
 // in a ranked session.
 // 503 if rating-service cannot provide the player's MMR.
@@ -94,6 +95,10 @@ func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.Handle
 			}
 			if errors.Is(err, queue.ErrInSession) {
 				writeError(w, http.StatusConflict, "already in a ranked game")
+				return
+			}
+			if errors.Is(err, queue.ErrPlatformBanned) {
+				writeError(w, http.StatusForbidden, "banned")
 				return
 			}
 			if errors.Is(err, queue.ErrRatingUnavailable) {

@@ -42,6 +42,7 @@ import (
 	"github.com/recess/shared/domain/rating"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
+	sharedmw "github.com/recess/shared/middleware"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
 )
@@ -137,6 +138,17 @@ const (
 
 func inSessionKey(playerID uuid.UUID) string { return keyInSession + playerID.String() }
 
+// keyBanGuard marks a player banned platform-wide (player.banned). Enqueue
+// refuses while it is set. Access tokens stay valid until they expire and
+// match-service does not call user-service, so the guard covers that window:
+// its TTL is the shorter of the ban and the access token lifetime, after
+// which the revoked session can no longer reach the queue. player.unbanned
+// has no consumer, so a ban lifted inside that window still blocks queueing
+// until the guard expires.
+const keyBanGuard = "queue:banned:"
+
+func banGuardKey(playerID uuid.UUID) string { return keyBanGuard + playerID.String() }
+
 func metaKey(playerID uuid.UUID) string      { return keyQueueMeta + playerID.String() }
 func pendingKey(matchID uuid.UUID) string    { return keyPending + matchID.String() }
 func shadowKey(matchID uuid.UUID) string     { return keyShadow + matchID.String() }
@@ -223,11 +235,12 @@ type QueuePosition struct {
 // the window where a proposal could land between them.
 //
 // KEYS: 1 queue sorted set, 2 player meta hash, 3 player match key,
-// 4 player in-session key.
+// 4 player in-session key, 5 platform ban guard.
 // ARGV: 1 player ID, 2 MMR, 3 joined_at, 4 meta TTL seconds.
 // Returns 1 on success, 0 if already queued, -1 if a match is pending, -2 if
-// the player is in a ranked session.
+// the player is in a ranked session, -3 if the player is banned.
 var enqueueScript = redis.NewScript(`
+if redis.call('EXISTS', KEYS[5]) == 1 then return -3 end
 if redis.call('ZSCORE', KEYS[1], ARGV[1]) then return 0 end
 if redis.call('EXISTS', KEYS[3]) == 1 then return -1 end
 if redis.call('EXISTS', KEYS[4]) == 1 then return -2 end
@@ -242,6 +255,7 @@ return 1
 // Returns ErrAlreadyQueued if the player is already in the queue.
 // Returns ErrMatchPending if the player is confirming a proposed match.
 // Returns ErrInSession if the player is still in a ranked session.
+// Returns ErrPlatformBanned if the player was banned platform-wide.
 // Returns ErrRatingUnavailable if rating-service cannot provide the MMR.
 func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePosition, error) {
 	// Check for active ban.
@@ -268,6 +282,16 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 	if pending > 0 {
 		return QueuePosition{}, ErrMatchPending
 	}
+	// Checked again in the script; this one spares a banned player the
+	// rating call (and a 503 instead of 403 when rating-service is down).
+	banned, err := s.rdb.Exists(ctx, banGuardKey(playerID)).Result()
+	if err != nil {
+		return QueuePosition{}, fmt.Errorf("Enqueue: ban guard: %w", err)
+	}
+	if banned > 0 {
+		return QueuePosition{}, ErrPlatformBanned
+	}
+
 	// rating-service already answers DefaultMMR for a player with no rated
 	// games, so an error means it is down. Queueing at a guessed MMR would
 	// pair the player against the wrong bracket; refuse instead.
@@ -287,6 +311,8 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 		return QueuePosition{}, ErrMatchPending
 	case -2:
 		return QueuePosition{}, ErrInSession
+	case -3:
+		return QueuePosition{}, ErrPlatformBanned
 	}
 
 	pos, err := s.queuePosition(ctx, playerID)
@@ -317,7 +343,7 @@ func (s *Service) runEnqueue(ctx context.Context, playerID uuid.UUID, mmr float6
 	return enqueueScript.Run(ctx, s.rdb,
 		[]string{
 			keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID),
-			inSessionKey(playerID),
+			inSessionKey(playerID), banGuardKey(playerID),
 		},
 		playerID.String(),
 		strconv.FormatFloat(mmr, 'f', -1, 64),
@@ -346,6 +372,63 @@ func (s *Service) Dequeue(ctx context.Context, playerID uuid.UUID) (bool, error)
 		return false, fmt.Errorf("Dequeue: %w", err)
 	}
 	return removed > 0, nil
+}
+
+// RemoveBanned handles a platform ban (player.banned): it blocks the player
+// from queueing for the rest of their access token's life, removes them from
+// the queue, and cancels a proposal they are confirming. The opponent of that
+// proposal is re-queued if they had accepted, otherwise told it is cancelled;
+// nobody takes a decline strike. expiresAt is nil for a permanent ban.
+// Returns whether the player was queued or confirming a match.
+func (s *Service) RemoveBanned(ctx context.Context, playerID uuid.UUID, expiresAt *time.Time) (bool, error) {
+	ttl := sharedmw.JWTTTL
+	if expiresAt != nil {
+		left := time.Until(*expiresAt)
+		if left <= 0 {
+			// Already over (a late redelivery): nothing to block.
+			return false, nil
+		}
+		ttl = min(ttl, left)
+	}
+	if err := s.rdb.Set(ctx, banGuardKey(playerID), "1", ttl).Err(); err != nil {
+		return false, fmt.Errorf("RemoveBanned: guard: %w", err)
+	}
+
+	removed, err := s.Dequeue(ctx, playerID)
+	if err != nil {
+		return false, fmt.Errorf("RemoveBanned: %w", err)
+	}
+	if removed {
+		s.publishToPlayer(ctx, playerID, sharedws.Event{
+			Type:    sharedws.EventQueueLeft,
+			Payload: map[string]any{"reason": "banned"},
+		})
+	}
+
+	matchIDStr, err := s.rdb.Get(ctx, playerMatchKey(playerID)).Result()
+	if errors.Is(err, redis.Nil) {
+		return removed, nil
+	}
+	if err != nil {
+		return removed, fmt.Errorf("RemoveBanned: player match: %w", err)
+	}
+	matchID, err := uuid.Parse(matchIDStr)
+	if err != nil {
+		return removed, nil
+	}
+	fields, err := s.claimForLeaver(ctx, playerID, matchID)
+	if errors.Is(err, ErrMatchNotFound) || errors.Is(err, ErrNotMatchParticipant) {
+		return removed, nil
+	}
+	if err != nil {
+		return removed, fmt.Errorf("RemoveBanned: %w", err)
+	}
+	s.releaseOpponent(ctx, matchID, playerID, fields, "opponent_left")
+	s.publishToPlayer(ctx, playerID, sharedws.Event{
+		Type:    sharedws.EventMatchCancelled,
+		Payload: map[string]any{"match_id": matchID, "reason": "banned"},
+	})
+	return true, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -424,7 +507,7 @@ return {2, fields}
 `)
 
 // declineScript claims a pending match for a participant who walks away
-// (decline): it deletes the pending and shadow records and
+// (decline or platform ban): it deletes the pending and shadow records and
 // returns the pending fields, so a concurrent accept either landed before
 // (and is visible in the fields) or finds the match gone.
 //
@@ -519,7 +602,7 @@ func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, pla
 //   - A backfill bot: bot-runner only queues on an activation and does not
 //     answer a second match_found, so a re-queued bot would sit in the queue
 //     and time out the next human it is paired with.
-//   - A player in a session in the meantime.
+//   - A player banned or in a session in the meantime.
 //
 // A player who already queued again on their own gets no event.
 func (s *Service) requeue(ctx context.Context, matchID uuid.UUID, p requeueEntry, reason, cancelReason string) {
@@ -1231,6 +1314,7 @@ var (
 	ErrAlreadyQueued       = fmt.Errorf("player is already in the queue")
 	ErrMatchPending        = fmt.Errorf("player is confirming a proposed match")
 	ErrInSession           = fmt.Errorf("player is in a ranked session")
+	ErrPlatformBanned      = fmt.Errorf("player is banned")
 	ErrRatingUnavailable   = fmt.Errorf("rating unavailable")
 	ErrMatchNotFound       = fmt.Errorf("match not found or already expired")
 	ErrNotMatchParticipant = fmt.Errorf("player is not a participant in this match")
@@ -1248,6 +1332,7 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe.Del(ctx, metaKey(playerID))
 	pipe.Del(ctx, playerMatchKey(playerID))
 	pipe.Del(ctx, inSessionKey(playerID))
+	pipe.Del(ctx, banGuardKey(playerID))
 	pipe.Del(ctx, declinesKey(playerID))
 	pipe.Del(ctx, banKey(playerID))
 	_, err := pipe.Exec(ctx)

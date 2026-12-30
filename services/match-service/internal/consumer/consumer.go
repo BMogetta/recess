@@ -1,5 +1,6 @@
-// Package consumer reads player.banned from a Redis Stream and removes
-// the banned player from the matchmaking queue.
+// Package consumer reads player.banned from a Redis Stream, removes the
+// banned player from the matchmaking queue, cancels a proposal they are
+// confirming and blocks them from queueing again.
 //
 // Stream: player.banned. Consumer group: "match-service".
 package consumer
@@ -27,7 +28,9 @@ const (
 
 // Dequeuer is the minimal queue interface the consumer needs.
 type Dequeuer interface {
-	Dequeue(ctx context.Context, playerID uuid.UUID) (bool, error)
+	// RemoveBanned blocks, dequeues and releases a banned player. expiresAt
+	// is nil for a permanent ban.
+	RemoveBanned(ctx context.Context, playerID uuid.UUID, expiresAt *time.Time) (bool, error)
 }
 
 // Consumer reads player.banned events and removes the player from the queue.
@@ -75,19 +78,31 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return nil
 	}
 
-	removed, err := c.queue.Dequeue(ctx, playerID)
+	var expiresAt *time.Time
+	if evt.ExpiresAt != nil {
+		t, err := time.Parse(time.RFC3339, *evt.ExpiresAt)
+		if err != nil {
+			// Treat an unreadable expiry as permanent: the guard is capped
+			// at the access token lifetime anyway.
+			c.log.Warn("match: invalid expires_at in player.banned", "expires_at", *evt.ExpiresAt, "event_id", evt.EventID)
+		} else {
+			expiresAt = &t
+		}
+	}
+
+	removed, err := c.queue.RemoveBanned(ctx, playerID, expiresAt)
 	if err != nil {
-		return fmt.Errorf("dequeue banned player: %w", err)
+		return fmt.Errorf("remove banned player: %w", err)
 	}
 
 	if removed {
 		c.log.Info("match: dequeued banned player", "player_id", playerID, "event_id", evt.EventID)
 	}
 
-	// Mark only after the dequeue succeeded: marking first would make the
+	// Mark only after the removal succeeded: marking first would make the
 	// Streams retry of a failed attempt look like a duplicate and drop it.
-	// Dequeue is idempotent, so two concurrent deliveries both running it
-	// is harmless.
+	// RemoveBanned is idempotent, so two concurrent deliveries both running
+	// it is harmless.
 	if err := c.markEvent(ctx, evt.EventID); err != nil {
 		c.log.Warn("match: dedupe mark failed", "event_id", evt.EventID, "error", err)
 	}
