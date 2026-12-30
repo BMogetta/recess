@@ -224,12 +224,15 @@ and only the owner applies the setup scripts.
 
 - **Repository work**: a fine-grained personal access token limited to
   `recess` and `recess-deploy`, with Contents, Pull requests, Issues,
-  Workflows and Actions read/write, and Metadata, Checks, Commit statuses,
+  Workflows and Actions read/write, and Metadata, Commit statuses,
   Deployments, Code scanning alerts, Dependabot alerts and Secret scanning
   alerts read. No Administration, Secrets, Variables or Webhooks. Give it to
-  the session as `GH_TOKEN`. Checks read matters on `recess-deploy`: the
-  repository is private, so without it `gh pr checks` and the PR check
-  rollup cannot see its CI.
+  the session as `GH_TOKEN`. Fine-grained tokens have no Checks permission
+  (it exists only for GitHub Apps), so on the private `recess-deploy`
+  `gh pr checks` and the PR check rollup fail with "Resource not accessible
+  by personal access token". Its CI is all GitHub Actions, so read it with
+  `gh run list` / `gh run view` (Actions read) instead. On the public
+  `recess` the checks are readable without the permission.
 - **Project**: the Project belongs to the user account, and a fine-grained
   token cannot reach a user-level Project (GraphQL answers "Resource not
   accessible by personal access token"). `issue-status.sh` and `project.sh`
