@@ -371,7 +371,7 @@ The monorepo uses a Go workspace (`go.work`). The repo root is not a module, so 
 
 ## Turn Timers & Match Expiry
 
-Both use **Asynq**, a distributed task queue backed by Redis. Tasks are persisted and guaranteed exactly-once delivery, safe for horizontal scaling.
+Both use **Asynq**, a distributed task queue backed by Redis. Tasks are persisted and each one is handed to a single worker at a time, so horizontal scaling is safe. Delivery is at-least-once: a task is retried after a handler error, a timeout or a crash before the ack, so every task handler must be idempotent.
 
 - **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause.
 - **Match expiry** (match-service): scheduled when a match is proposed, cancelled when it is accepted or declined.

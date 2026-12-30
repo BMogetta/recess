@@ -431,7 +431,7 @@ listed in `shared/contracts.md`.
 
 ### Turn Timers & Match Expiry
 
-Turn timers (game-server) and match confirmation expiry (match-service) use **Asynq** — a distributed task queue backed by Redis. Tasks are persisted and guaranteed exactly-once delivery, making the system safe for multi-instance horizontal scaling.
+Turn timers (game-server) and match confirmation expiry (match-service) use **Asynq** — a distributed task queue backed by Redis. Tasks are persisted and each one is handed to a single worker at a time, so multi-instance horizontal scaling is safe. Delivery is at-least-once: a task is retried after a handler error, a timeout or a crash before the ack, so every task handler must be idempotent (applying the same task twice has the same effect as once).
 
 ### Security
 
