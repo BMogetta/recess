@@ -224,6 +224,24 @@ locking to coordinate access across parallel Playwright workers:
 The pool lives in `frontend/tests/e2e/player-pool.ts`. Lock files are in
 `.player-pool.lock` / `.player-pool.json`. Run `make clean-test` to reset.
 
+Some slots are reserved and never handed out by `acquirePlayers`: the ranked
+pair, the admin (manager role), the bot accounts and the ban target. The ban
+target exists because a ban revokes every session of the player, so its saved
+browser state is dead for the rest of the run.
+
+Workers share one stack, so a test must not depend on global state another
+worker can change at the same time:
+
+- Acquire players from the pool; never hardcode a pool index outside a
+  reserved fixture.
+- Find your own room by id or code, not by position in the lobby list
+  (`.first()` may be another worker's room).
+- Filter notifications, friend requests and DMs by the other player's id: pool
+  players carry leftovers from earlier tests.
+- `cleanupPlayer` (run by every fixture) leaves the player's waiting rooms
+  across all pages of `GET /api/v1/rooms`; with only the first page, the
+  lobby redirected players into rooms left behind by earlier tests.
+
 **Fixtures** (`frontend/tests/e2e/fixtures.ts`):
 - `players` — 2 players with cleanup and navigation to `/`
 - `playersWithSpectator` — 3 players (2 participants + 1 spectator)
