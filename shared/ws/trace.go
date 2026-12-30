@@ -49,9 +49,7 @@ func NewPlayerMessage(ctx context.Context, event any) ([]byte, error) {
 	if err != nil {
 		return data, nil
 	}
-	out := make([]byte, 0, len(data)+len(playerTracePrefix)+len(tr)+1)
-	out = append(out, playerTracePrefix...)
-	out = append(out, tr...)
+	out := append([]byte(playerTracePrefix), tr...)
 	if rest := bytes.TrimSpace(data[1:]); len(rest) > 0 && rest[0] != '}' {
 		out = append(out, ',')
 	}
