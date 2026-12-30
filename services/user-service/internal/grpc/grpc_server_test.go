@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/avatar"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -30,6 +31,22 @@ type mockStore struct {
 	// friendshipErr and settingsErr make those lookups fail.
 	friendshipErr error
 	settingsErr   error
+	// avatars are stored specs; GetAvatars falls back to the default.
+	avatars     map[uuid.UUID]avatar.Spec
+	avatarCalls [][]uuid.UUID
+}
+
+func (m *mockStore) GetAvatars(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]avatar.Spec, error) {
+	m.avatarCalls = append(m.avatarCalls, ids)
+	out := make(map[uuid.UUID]avatar.Spec, len(ids))
+	for _, id := range ids {
+		if s, ok := m.avatars[id]; ok {
+			out[id] = s
+			continue
+		}
+		out[id] = avatar.Default(id.String())
+	}
+	return out, nil
 }
 
 func (m *mockStore) GetPlayerSettings(_ context.Context, playerID uuid.UUID) (store.PlayerSettings, error) {
@@ -402,6 +419,68 @@ func TestGetPresenceVisibility_InvalidInput(t *testing.T) {
 		ids[i] = uuid.NewString()
 	}
 	_, err = s.GetPresenceVisibility(context.Background(), &userv1.GetPresenceVisibilityRequest{PlayerIds: ids})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("too many ids: got %v, want InvalidArgument", err)
+	}
+}
+
+// --- GetAvatars --------------------------------------------------------------
+
+func TestGetAvatars(t *testing.T) {
+	custom, plain, unknown := uuid.New(), uuid.New(), uuid.New()
+	customSpec := avatar.Default(uuid.NewString())
+	m := &mockStore{avatars: map[uuid.UUID]avatar.Spec{custom: customSpec}}
+	s := NewServer(m, &mockPublisher{})
+
+	resp, err := s.GetAvatars(context.Background(), &userv1.GetAvatarsRequest{
+		PlayerIds: []string{custom.String(), plain.String(), unknown.String(), custom.String()},
+	})
+	if err != nil {
+		t.Fatalf("GetAvatars: %v", err)
+	}
+	if len(resp.Avatars) != 3 {
+		t.Fatalf("got %d avatars, want 3: %v", len(resp.Avatars), resp.Avatars)
+	}
+	if !avatar.Equal(avatar.FromProto(resp.Avatars[custom.String()]), customSpec) {
+		t.Fatal("stored spec not returned")
+	}
+	// Players without a stored spec, known or not, get the generated default.
+	for _, id := range []uuid.UUID{plain, unknown} {
+		if !avatar.Equal(avatar.FromProto(resp.Avatars[id.String()]), avatar.Default(id.String())) {
+			t.Fatalf("player %s: want the default avatar", id)
+		}
+	}
+	if len(m.avatarCalls) != 1 || len(m.avatarCalls[0]) != 3 {
+		t.Fatalf("store calls = %v, want one call with 3 distinct ids", m.avatarCalls)
+	}
+}
+
+func TestGetAvatars_EmptyInput(t *testing.T) {
+	s := NewServer(&mockStore{}, &mockPublisher{})
+	resp, err := s.GetAvatars(context.Background(), &userv1.GetAvatarsRequest{})
+	if err != nil {
+		t.Fatalf("GetAvatars: %v", err)
+	}
+	if len(resp.Avatars) != 0 {
+		t.Fatalf("got %v, want no avatars", resp.Avatars)
+	}
+}
+
+func TestGetAvatars_InvalidInput(t *testing.T) {
+	s := NewServer(&mockStore{}, &mockPublisher{})
+	_, err := s.GetAvatars(context.Background(), &userv1.GetAvatarsRequest{PlayerIds: []string{"nope"}})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("invalid id: got %v, want InvalidArgument", err)
+	}
+	ids := make([]string, MaxAvatarIDs)
+	for i := range ids {
+		ids[i] = uuid.NewString()
+	}
+	if _, err := s.GetAvatars(context.Background(), &userv1.GetAvatarsRequest{PlayerIds: ids}); err != nil {
+		t.Fatalf("exactly %d ids: %v", MaxAvatarIDs, err)
+	}
+	ids = append(ids, uuid.NewString())
+	_, err = s.GetAvatars(context.Background(), &userv1.GetAvatarsRequest{PlayerIds: ids})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("too many ids: got %v, want InvalidArgument", err)
 	}

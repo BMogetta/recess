@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/avatar"
 	"github.com/recess/shared/platform/randutil"
 )
 
@@ -37,7 +39,14 @@ type RoomViewPlayer struct {
 	store.Player
 	Seat     int       `json:"seat"`
 	JoinedAt time.Time `json:"joined_at"`
+	// Avatar comes from user-service. It is absent when user-service could
+	// not be reached; clients then show the default for the player id.
+	Avatar *avatar.Spec `json:"avatar,omitempty"`
 }
+
+// AvatarLookup returns avatar specs keyed by player id, in one call to
+// user-service for the whole list.
+type AvatarLookup func(ctx context.Context, playerIDs []string) (map[string]avatar.Spec, error)
 
 // RoomView is the full state of a room as seen by clients.
 type RoomView struct {
@@ -56,11 +65,25 @@ type GameRegistry interface {
 type Service struct {
 	store    store.Store
 	registry GameRegistry
+	avatars  AvatarLookup
+}
+
+// Option configures a Service.
+type Option func(*Service)
+
+// WithAvatars makes room views carry each player's avatar. Without it (or
+// when the lookup fails) room views have no avatars.
+func WithAvatars(lookup AvatarLookup) Option {
+	return func(s *Service) { s.avatars = lookup }
 }
 
 // New creates a new lobby Service.
-func New(s store.Store, registry GameRegistry) *Service {
-	return &Service{store: s, registry: registry}
+func New(s store.Store, registry GameRegistry, opts ...Option) *Service {
+	svc := &Service{store: s, registry: registry}
+	for _, opt := range opts {
+		opt(svc)
+	}
+	return svc
 }
 
 // CreateRoom creates a new room and adds the owner as the first player.
@@ -418,7 +441,7 @@ func (svc *Service) ListWaitingRooms(ctx context.Context, limit, offset int) ([]
 
 	views := make([]RoomView, 0, len(rooms))
 	for _, r := range rooms {
-		v, err := svc.getRoomView(ctx, r)
+		v, err := svc.buildRoomView(ctx, r)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -432,7 +455,41 @@ func (svc *Service) ListWaitingRooms(ctx context.Context, limit, offset int) ([]
 	return views, total, nil
 }
 
+// getRoomView builds the view of one room, with avatars. ListWaitingRooms
+// builds views without them: the lobby's room list shows no avatars, and
+// fetching them per room would cost one user-service call per row.
 func (svc *Service) getRoomView(ctx context.Context, room store.Room) (RoomView, error) {
+	view, err := svc.buildRoomView(ctx, room)
+	if err != nil {
+		return RoomView{}, err
+	}
+	svc.attachAvatars(ctx, view.Players)
+	return view, nil
+}
+
+// attachAvatars fills each player's avatar with one user-service call. On
+// failure the players keep no avatar and the room is served anyway.
+func (svc *Service) attachAvatars(ctx context.Context, players []RoomViewPlayer) {
+	if svc.avatars == nil || len(players) == 0 {
+		return
+	}
+	ids := make([]string, len(players))
+	for i, p := range players {
+		ids[i] = p.ID.String()
+	}
+	specs, err := svc.avatars(ctx, ids)
+	if err != nil {
+		slog.WarnContext(ctx, "lobby: avatars unavailable, serving the room without them", "error", err)
+		return
+	}
+	for i := range players {
+		if spec, ok := specs[ids[i]]; ok {
+			players[i].Avatar = &spec
+		}
+	}
+}
+
+func (svc *Service) buildRoomView(ctx context.Context, room store.Room) (RoomView, error) {
 	roomPlayers, err := svc.store.ListRoomPlayers(ctx, room.ID)
 	if err != nil {
 		return RoomView{}, fmt.Errorf("getRoomView: list players: %w", err)

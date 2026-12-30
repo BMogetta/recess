@@ -1,4 +1,5 @@
 import type { ContainmentprotocolState } from '@/lib/schema-generated.zod'
+import type { AvatarSpec } from '@/ui/avatar'
 
 /**
  * Filtered Containment Protocol state as the server sends it. Generated from
@@ -32,4 +33,6 @@ export interface PlayerInfo {
   username: string
   is_bot?: boolean
   bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+  /** From the room's player list; null when it carried none. */
+  avatar?: AvatarSpec | null
 }

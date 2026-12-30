@@ -72,7 +72,9 @@ function buildEndpointZod(schema, name) {
 function propToZod(prop) {
   // $ref → use the def schema variable
   if (prop['$ref']) {
-    const varName = refToSchemaName[prop['$ref']]
+    // Endpoint schemas write "defs/<name>.json"; a def refers to a sibling
+    // def by file name, relative to defs/ (see NewSchemaRegistry in Go).
+    const varName = refToSchemaName[prop['$ref']] ?? refToSchemaName[`defs/${prop['$ref']}`]
     if (varName) return varName
   }
 

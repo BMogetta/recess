@@ -75,14 +75,8 @@ export type ContainmentprotocolState = z.infer<typeof containmentprotocolStateSc
 export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
 export type DirectMessage = z.infer<typeof directMessageSchema>
 
-export const dmConversationSchema = z.object({ "other_player_id": z.string(), "other_username": z.string(), "other_avatar_url": z.string().optional(), "last_message": z.string(), "last_message_at": z.string().datetime({ offset: true }), "unread_count": z.number().int() })
-export type DmConversation = z.infer<typeof dmConversationSchema>
-
 export const friendshipSchema = z.object({ "requester_id": z.string(), "addressee_id": z.string(), "status": z.enum(["pending","accepted","blocked"]), "note": z.string().optional(), "created_at": z.string().datetime({ offset: true }), "updated_at": z.string().datetime({ offset: true }) })
 export type Friendship = z.infer<typeof friendshipSchema>
-
-export const friendshipViewSchema = z.object({ "friend_id": z.string(), "friend_username": z.string(), "friend_avatar_url": z.string().optional(), "status": z.enum(["pending","accepted","blocked"]), "created_at": z.string().datetime({ offset: true }) })
-export type FriendshipView = z.infer<typeof friendshipViewSchema>
 
 export const gameIdSchema = z.enum(["borderwatch","centralyard","containmentprotocol","rootaccess","tictactoe"]).describe("A registered game. Must match the game-server registry (a game-server test checks it).")
 export type GameId = z.infer<typeof gameIdSchema>
@@ -95,9 +89,6 @@ export type GameResultRecord = z.infer<typeof gameResultRecordSchema>
 
 export const gameSessionSchema = z.object({ "id": z.string(), "room_id": z.string(), "game_id": z.string(), "name": z.string().optional(), "mode": z.string(), "move_count": z.number().int(), "suspend_count": z.number().int(), "suspended_at": z.string().datetime({ offset: true }).optional(), "suspended_reason": z.string().optional(), "ready_players": z.array(z.string()), "turn_timeout_secs": z.number().int().optional(), "last_move_at": z.string().datetime({ offset: true }), "started_at": z.string().datetime({ offset: true }), "finished_at": z.string().datetime({ offset: true }).optional() })
 export type GameSession = z.infer<typeof gameSessionSchema>
-
-export const leaderboardEntrySchema = z.object({ "rank": z.number().int(), "player_id": z.string(), "username": z.string(), "is_bot": z.boolean(), "bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "display_rating": z.number(), "games_played": z.number().int(), "wins": z.number().int().gte(0), "losses": z.number().int().gte(0), "draws": z.number().int().gte(0) })
-export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>
 
 export const lobbySettingSchema = z.object({ "key": z.string(), "label": z.string(), "description": z.string().optional(), "type": z.enum(["select","int"]), "default": z.string(), "options": z.array(z.object({ "value": z.string(), "label": z.string() })).optional(), "min": z.number().int().optional(), "max": z.number().int().optional() })
 export type LobbySetting = z.infer<typeof lobbySettingSchema>
@@ -113,9 +104,6 @@ export type Notification = z.infer<typeof notificationSchema>
 
 export const pauseVoteResultSchema = z.object({ "all_voted": z.boolean(), "votes": z.number().int(), "required": z.number().int() })
 export type PauseVoteResult = z.infer<typeof pauseVoteResultSchema>
-
-export const playerSchema = z.object({ "id": z.string(), "username": z.string(), "role": z.enum(["player","manager","owner"]), "avatar_url": z.string().optional(), "is_bot": z.boolean(), "bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "created_at": z.string().datetime({ offset: true }), "deleted_at": z.string().datetime({ offset: true }).optional() })
-export type Player = z.infer<typeof playerSchema>
 
 export const playerAchievementSchema = z.object({ "id": z.string(), "player_id": z.string(), "achievement_key": z.string(), "tier": z.number().int(), "progress": z.number().int(), "unlocked_at": z.string().datetime({ offset: true }) })
 export type PlayerAchievement = z.infer<typeof playerAchievementSchema>
@@ -141,12 +129,6 @@ export type ReadyVoteResult = z.infer<typeof readyVoteResultSchema>
 export const roomSchema = z.object({ "id": z.string(), "code": z.string(), "game_id": z.string(), "owner_id": z.string(), "status": z.enum(["waiting","in_progress","finished"]), "max_players": z.number().int(), "turn_timeout_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "updated_at": z.string().datetime({ offset: true }), "deleted_at": z.string().datetime({ offset: true }).optional() })
 export type Room = z.infer<typeof roomSchema>
 
-export const roomMessageSchema = z.object({ "message_id": z.string(), "room_id": z.string(), "player_id": z.string(), "content": z.string(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
-export type RoomMessage = z.infer<typeof roomMessageSchema>
-
-export const roomPlayerSchema = z.object({ "id": z.string(), "username": z.string(), "role": z.enum(["player","manager","owner"]), "avatar_url": z.string().optional(), "is_bot": z.boolean(), "bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "created_at": z.string().datetime({ offset: true }), "deleted_at": z.string().datetime({ offset: true }).optional(), "seat": z.number().int(), "joined_at": z.string().datetime({ offset: true }) })
-export type RoomPlayer = z.infer<typeof roomPlayerSchema>
-
 export const rootaccessStateSchema = z.object({ "round": z.number().int().gte(1), "phase": z.enum(["playing","debugger_pending","game_over"]), "players": z.array(z.string()), "tokens": z.record(z.string(), z.number().int().gte(0)), "tokens_to_win": z.number().int().gte(1).describe("Access Tokens needed to win the game, set from the player count.").optional(), "eliminated": z.array(z.string()), "protected": z.array(z.string()), "backdoor_played_by": z.array(z.string()), "discard_piles": z.record(z.string(), z.array(z.string())).describe("Per-player discard history in order (oldest first)."), "discard_order": z.array(z.object({ "player_id": z.string(), "card": z.string() })).describe("Global chronological discard order (oldest first). Populated by the backend in phase 2; absent means UI should fall back to per-player piles.").optional(), "set_aside_visible": z.array(z.string()), "deck": z.array(z.string()).describe("Blank entries: only the length is meaningful. The draw order stays on the server."), "deck_count": z.number().int().gte(0).describe("Cards left in the deck.").optional(), "hands": z.record(z.string(), z.array(z.string())).describe("The viewer's own hand; every other hand is empty."), "hand_counts": z.record(z.string(), z.number().int().gte(0)).describe("Cards each player holds. Public, unlike the cards themselves.").optional(), "round_winner_id": z.union([z.string().describe("Winner of the most recently completed round. Persists across round transitions so the client can render a round summary during the hand-off to the new round."), z.null().describe("Winner of the most recently completed round. Persists across round transitions so the client can render a round summary during the hand-off to the new round.")]).describe("Winner of the most recently completed round. Persists across round transitions so the client can render a round summary during the hand-off to the new round.").optional(), "last_round_backdoor_bonus_by": z.array(z.string()).describe("Snapshot of backdoor_played_by at round end. Used by the round summary UI; separate from backdoor_played_by which resets each round.").optional(), "game_winner_id": z.union([z.string(), z.null()]).optional(), "debugger_choices": z.array(z.string()).optional(), "private_reveals": z.record(z.string(), z.string()).optional() }).describe("Filtered view of Root Access engine state sent to clients. Hands of other players are empty; hand_counts carries their sizes.")
 export type RootaccessState = z.infer<typeof rootaccessStateSchema>
 
@@ -155,6 +137,27 @@ export type SessionEvent = z.infer<typeof sessionEventSchema>
 
 export const systemStatsSchema = z.object({ "online_players": z.number().int(), "active_rooms": z.number().int(), "active_sessions": z.number().int(), "total_players": z.number().int(), "total_sessions_today": z.number().int() })
 export type SystemStats = z.infer<typeof systemStatsSchema>
+
+export const dmConversationSchema = z.object({
+  "other_player_id": z.string(),
+  "other_username": z.string(),
+  "other_avatar_url": z.string().optional(),
+  "other_avatar": avatarSpecSchema.nullish(),
+  "last_message": z.string(),
+  "last_message_at": z.string().datetime({ offset: true }),
+  "unread_count": z.number().int()
+})
+export type DmConversation = z.infer<typeof dmConversationSchema>
+
+export const friendshipViewSchema = z.object({
+  "friend_id": z.string(),
+  "friend_username": z.string(),
+  "friend_avatar_url": z.string().optional(),
+  "friend_avatar": avatarSpecSchema,
+  "status": z.enum(["pending", "accepted", "blocked"]),
+  "created_at": z.string().datetime({ offset: true })
+})
+export type FriendshipView = z.infer<typeof friendshipViewSchema>
 
 export const gameInfoSchema = z.object({
   "id": z.string(),
@@ -165,6 +168,34 @@ export const gameInfoSchema = z.object({
   "cooperative": z.boolean().optional()
 })
 export type GameInfo = z.infer<typeof gameInfoSchema>
+
+export const leaderboardEntrySchema = z.object({
+  "rank": z.number().int(),
+  "player_id": z.string(),
+  "username": z.string(),
+  "avatar": avatarSpecSchema.nullish(),
+  "is_bot": z.boolean(),
+  "bot_profile": z.enum(["easy", "medium", "hard", "aggressive"]).optional(),
+  "display_rating": z.number(),
+  "games_played": z.number().int(),
+  "wins": z.number().int().gte(0),
+  "losses": z.number().int().gte(0),
+  "draws": z.number().int().gte(0)
+})
+export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>
+
+export const playerSchema = z.object({
+  "id": z.string(),
+  "username": z.string(),
+  "role": z.enum(["player", "manager", "owner"]),
+  "avatar_url": z.string().optional(),
+  "avatar": avatarSpecSchema.nullish(),
+  "is_bot": z.boolean(),
+  "bot_profile": z.enum(["easy", "medium", "hard", "aggressive"]).optional(),
+  "created_at": z.string().datetime({ offset: true }),
+  "deleted_at": z.string().datetime({ offset: true }).optional()
+})
+export type Player = z.infer<typeof playerSchema>
 
 export const playerProfileSchema = z.object({
   "player_id": z.string(),
@@ -190,6 +221,33 @@ export const playerSettingsSchema = z.object({
   "updated_at": z.string().datetime({ offset: true })
 })
 export type PlayerSettings = z.infer<typeof playerSettingsSchema>
+
+export const roomMessageSchema = z.object({
+  "message_id": z.string(),
+  "room_id": z.string(),
+  "player_id": z.string(),
+  "avatar": avatarSpecSchema.nullish(),
+  "content": z.string(),
+  "reported": z.boolean(),
+  "hidden": z.boolean(),
+  "timestamp": z.string().datetime({ offset: true })
+})
+export type RoomMessage = z.infer<typeof roomMessageSchema>
+
+export const roomPlayerSchema = z.object({
+  "id": z.string(),
+  "username": z.string(),
+  "role": z.enum(["player", "manager", "owner"]),
+  "avatar_url": z.string().optional(),
+  "avatar": avatarSpecSchema.nullish(),
+  "is_bot": z.boolean(),
+  "bot_profile": z.enum(["easy", "medium", "hard", "aggressive"]).optional(),
+  "created_at": z.string().datetime({ offset: true }),
+  "deleted_at": z.string().datetime({ offset: true }).optional(),
+  "seat": z.number().int(),
+  "joined_at": z.string().datetime({ offset: true })
+})
+export type RoomPlayer = z.infer<typeof roomPlayerSchema>
 
 // ---- Endpoint schemas ----------------------------------------------------
 

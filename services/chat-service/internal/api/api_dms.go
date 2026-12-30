@@ -192,7 +192,7 @@ func handleGetUnreadDMCount(st store.Store) http.HandlerFunc {
 }
 
 // GET /api/v1/players/{playerID}/dm/conversations
-func handleListDMConversations(st store.Store) http.HandlerFunc {
+func handleListDMConversations(st store.Store, avatars AvatarSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
 		if err != nil {
@@ -216,7 +216,7 @@ func handleListDMConversations(st store.Store) http.HandlerFunc {
 			return
 		}
 
-		writeJSON(w, http.StatusOK, convos)
+		writeJSON(w, http.StatusOK, withOtherAvatars(r.Context(), avatars, convos))
 	}
 }
 

@@ -72,7 +72,7 @@ func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 }
 
 // GET /api/v1/rooms/{roomID}/messages
-func handleGetRoomMessages(st store.Store) http.HandlerFunc {
+func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
 		if err != nil {
@@ -122,7 +122,7 @@ func handleGetRoomMessages(st store.Store) http.HandlerFunc {
 		}
 
 		writeJSON(w, http.StatusOK, map[string]any{
-			"items": messages,
+			"items": withAuthorAvatars(r.Context(), avatars, messages),
 			"total": total,
 		})
 	}

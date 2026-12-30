@@ -57,7 +57,7 @@ export function PlayersTab({ callerRole, callerID }: Props) {
               <tr key={p.id}>
                 <td>
                   <div className={styles.playerCell}>
-                    <Avatar playerId={p.id} size='sm' />
+                    <Avatar playerId={p.id} spec={p.avatar ?? null} size='sm' />
                     <span>{p.username}</span>
                     {p.id === callerID && <span className={styles.youBadge}>you</span>}
                   </div>

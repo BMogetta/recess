@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type BlockedPlayer, blocks } from '@/features/friends/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
+import type { AvatarSpec } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 
@@ -28,15 +29,15 @@ export function useBlockPlayer() {
   })
 
   const blockMut = useMutation({
-    mutationFn: ({ targetId }: { targetId: string; username: string; avatarUrl?: string }) =>
+    mutationFn: ({ targetId }: { targetId: string; username: string; avatar?: AvatarSpec }) =>
       blocks.block(player.id, targetId),
-    onSuccess: (_data, { targetId, username, avatarUrl }) => {
+    onSuccess: (_data, { targetId, username, avatar }) => {
       // Add to local blocked list
       const current = qc.getQueryData<BlockedPlayer[]>(keys.blockedPlayers(player.id)) ?? []
       if (!current.some(b => b.id === targetId)) {
         qc.setQueryData<BlockedPlayer[]>(keys.blockedPlayers(player.id), [
           ...current,
-          { id: targetId, username, avatar_url: avatarUrl, blocked_at: new Date().toISOString() },
+          { id: targetId, username, avatar, blocked_at: new Date().toISOString() },
         ])
       }
       // Remove from friends list since blocking removes friendship server-side

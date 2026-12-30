@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
@@ -43,6 +43,8 @@ interface PlayerInfo {
   username: string
   is_bot?: boolean
   bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+  /** From the room's player list; null when it carried none. */
+  avatar?: AvatarSpec | null
 }
 
 interface Props {
@@ -646,7 +648,7 @@ function PlayerPanel({
     >
       <header className={styles.panelHeader}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} size='sm' />
+        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
         <span className={styles.playerName}>{username}</span>
         {info?.is_bot && (
           <span className={styles.botBadge}>

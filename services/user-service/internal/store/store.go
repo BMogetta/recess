@@ -35,8 +35,10 @@ type FriendshipView struct {
 	FriendID        uuid.UUID        `json:"friend_id"`
 	FriendUsername  string           `json:"friend_username"`
 	FriendAvatarURL *string          `json:"friend_avatar_url,omitempty"`
-	Status          FriendshipStatus `json:"status"`
-	CreatedAt       time.Time        `json:"created_at"`
+	// FriendAvatar is the stored spec, or the default for the friend's id.
+	FriendAvatar avatar.Spec      `json:"friend_avatar"`
+	Status       FriendshipStatus `json:"status"`
+	CreatedAt    time.Time        `json:"created_at"`
 }
 
 type PlayerMute struct {
@@ -207,11 +209,15 @@ type Store interface {
 	// Profiles
 	GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerProfile, error)
 	// UpsertProfile returns ErrTitleNotUnlocked when Title names an
-	// achievement the player has not unlocked. A new profile row starts with
-	// the player's default avatar.
+	// achievement the player has not unlocked. It never writes an avatar.
 	UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error)
-	// UpdateAvatar stores a spec the caller already validated.
+	// UpdateAvatar stores a spec the caller already validated. A spec equal
+	// to the player's generated default is stored as NULL: only customised
+	// avatars are stored, defaults are generated on read.
 	UpdateAvatar(ctx context.Context, playerID uuid.UUID, spec avatar.Spec) (PlayerProfile, error)
+	// GetAvatars returns the avatar of every given player: the stored spec,
+	// or the default generated from the id (also for ids with no player).
+	GetAvatars(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]avatar.Spec, error)
 
 	// Achievements
 	// UpsertAchievement writes one row directly. Session-driven progress must

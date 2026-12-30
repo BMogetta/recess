@@ -38,7 +38,9 @@ const (
 const FlagChatEnabled = "chat-enabled"
 
 // limiter rate-limits message hides per admin; nil disables it (tests).
-func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter) http.Handler {
+// avatars puts avatars in room message and DM conversation lists; nil
+// serves them without (tests).
+func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
 	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
@@ -68,14 +70,14 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Room chat -----------------------------------------------------------
 	r.With(sendGate, validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
-	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st))
+	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
 	r.Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
 	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide))).
 		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 	// --- Direct messages -----------------------------------------------------
 	r.With(sendGate, validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
-	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st))
+	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
 	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
 	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
 	r.Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))

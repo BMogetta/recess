@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { sfx } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
+import { type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { Card, CardPile, CardTable } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
@@ -107,6 +108,8 @@ interface PlayerInfo {
   username: string
   is_bot?: boolean
   bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+  /** From the room's player list; null when it carried none. */
+  avatar?: AvatarSpec | null
 }
 
 /** Anchor and drop-target name of the central discard pile. */
@@ -419,6 +422,7 @@ export function RootAccess({
                   key={id}
                   playerId={id}
                   username={getUsername(id)}
+                  avatar={avatarFromList(players.find(p => p.id === id))}
                   tokens={state.tokens[id] ?? 0}
                   tokensToWin={target}
                   handSize={opponentHandSize(id)}
@@ -541,6 +545,7 @@ export function RootAccess({
                 <PlayerBoard
                   playerId={localPlayerId}
                   username={getUsername(localPlayerId)}
+                  avatar={avatarFromList(players.find(p => p.id === localPlayerId))}
                   tokens={localTokens}
                   tokensToWin={target}
                   isEliminated={state.eliminated.includes(localPlayerId)}

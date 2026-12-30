@@ -455,6 +455,20 @@ func (m *mockStore) UpdateAvatar(_ context.Context, playerID uuid.UUID, spec ava
 	return p, nil
 }
 
+func (m *mockStore) GetAvatars(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]avatar.Spec, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[uuid.UUID]avatar.Spec, len(ids))
+	for _, id := range ids {
+		if p, ok := m.profiles[id]; ok && p.Avatar.Version != 0 {
+			out[id] = p.Avatar
+			continue
+		}
+		out[id] = avatar.Default(id.String())
+	}
+	return out, nil
+}
+
 // --- Achievements ------------------------------------------------------------
 
 func (m *mockStore) UpsertAchievement(_ context.Context, playerID uuid.UUID, key string, tier, progress int) (store.PlayerAchievement, error) {

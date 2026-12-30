@@ -16,6 +16,7 @@ import (
 	"github.com/recess/game-server/internal/platform/api"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/avatar"
 	sharedevents "github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedtestutil "github.com/recess/shared/testutil"
@@ -144,6 +145,47 @@ func TestGetRoom_Success(t *testing.T) {
 	_ = json.NewDecoder(w.Body).Decode(&got)
 	if got.Room.ID != view.Room.ID {
 		t.Errorf("expected room ID %s, got %s", view.Room.ID, got.Room.ID)
+	}
+}
+
+func TestGetRoom_PlayersCarryAvatars(t *testing.T) {
+	s := newFakeStore()
+	reg := newFakeRegistry(&stubGame{})
+	lookups := 0
+	svc := lobby.New(s, reg, lobby.WithAvatars(func(_ context.Context, ids []string) (map[string]avatar.Spec, error) {
+		lookups++
+		out := make(map[string]avatar.Spec, len(ids))
+		for _, id := range ids {
+			out[id] = avatar.Default(id)
+		}
+		return out, nil
+	}))
+	router := api.NewRouter(svc, runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil, nil)
+	owner, _ := s.CreatePlayer(context.Background(), "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "chess"})
+	var view lobby.RoomView
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+
+	lookups = 0
+	w := getJSON(t, router, "/api/v1/rooms/"+view.Room.ID.String(), owner.ID)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var got struct {
+		Players []struct {
+			ID     string       `json:"id"`
+			Avatar *avatar.Spec `json:"avatar"`
+		} `json:"players"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&got); err != nil {
+		t.Fatal(err)
+	}
+	if lookups != 1 || len(got.Players) != 1 || got.Players[0].Avatar == nil {
+		t.Fatalf("want one lookup and the player's avatar, got %d lookups and %+v", lookups, got.Players)
+	}
+	if !avatar.Equal(*got.Players[0].Avatar, avatar.Default(owner.ID.String())) {
+		t.Fatal("wrong avatar in the room response")
 	}
 }
 

@@ -191,7 +191,7 @@ rules component, card types, and assets.
 
 Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hover lift, fan layout, fly animations, and AnimatePresence transitions.
 
-Avatars: render a player with `Avatar` from `src/ui/avatar` (`playerId`, `size` `xs`..`xl` or `fill`, optional `label`), never the GitHub `avatar_url` or an initial in a circle. It draws the DiceBear Lorelei SVG from the player's stored avatar spec (fetched through the shared profile query) and shows the deterministic default from the player id until then, so nobody has an empty circle. Specs are only ever built from the `defs/avatar_spec.json` enums; `AvatarBuilder` edits one and `defaultAvatarSpec` must stay in step with `avatar.Default` in `shared/avatar` (shared fixture).
+Avatars: render a player with `Avatar` from `src/ui/avatar` (`playerId`, `size` `xs`..`xl` or `fill`, optional `label`, `spec`), never the GitHub `avatar_url` or an initial in a circle. It draws the DiceBear Lorelei SVG from an avatar spec. Player lists carry each player's spec (`avatar`, `friend_avatar`, `other_avatar`; see "Avatars in player lists" in `shared/contracts.md`), so a list passes `spec={item.avatar ?? null}` (`avatarFromList(entry)` for a roster lookup) and sends no request: `null` means the list has none and shows the deterministic default from the player id. Only where no list provides one (a profile page, the own header avatar) leave `spec` out: the stored spec is then fetched through the shared profile query, with the default shown until then, so nobody has an empty circle. A new player list must carry the spec too: user-service joins its own table, other services call `user.v1.UserService.GetAvatars` once per list through `avatar.Lookup` and serve the list without avatars when it fails. Specs are only ever built from the `defs/avatar_spec.json` enums; `AvatarBuilder` edits one and `defaultAvatarSpec` must stay in step with `avatar.Default` in `shared/avatar` (shared fixture).
 
 Card sizes come from the `--card-w-sm/md/lg` and `--card-ratio` tokens in `global.css`, so a container can scale cards by overriding them, and each card is an inline-size container named `card` that faces can query.
 
@@ -322,7 +322,7 @@ shared/schemas/*.json  →  Go: embedded + validated at runtime (middleware)
 - Endpoint schemas: `{verb}_{noun}.{request|response}.json` (e.g., `create_room.request.json`)
 - Shared types: `defs/{type_name}.json` (e.g., `defs/game_session.json`)
 - Title field → PascalCase type name (e.g., `"title": "CreateRoomRequest"`)
-- Use `$ref` to reference defs: `{ "$ref": "defs/game_session.json" }`
+- Use `$ref` to reference defs: `{ "$ref": "defs/game_session.json" }`; inside `defs/`, refer to a sibling def by file name (`{ "$ref": "avatar_spec.json" }`)
 - No `DTO` suffix — use domain names (`GameSession`, not `GameSessionDTO`)
 
 ##### Adding a new endpoint

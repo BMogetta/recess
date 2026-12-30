@@ -89,7 +89,7 @@ func main() {
 	eventStore := events.New(rdb, st)
 
 	reg := games.DefaultRegistry()
-	lobbyService := lobby.New(st, reg)
+	lobbyService := lobby.New(st, reg, lobby.WithAvatars(userClient.GetAvatars))
 	runtimeService := runtime.New(st, reg, eventStore, rdb, slog.Default())
 	hub := ws.NewHubWithRedis(rdb)
 

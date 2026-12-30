@@ -125,7 +125,7 @@ export function RoomsTab({ callerRole }: Props) {
           <ul className={styles.playerList}>
             {selectedRoom.players.map(p => (
               <li key={p.id} className={styles.playerCell}>
-                <Avatar playerId={p.id} size='sm' />
+                <Avatar playerId={p.id} spec={p.avatar ?? null} size='sm' />
                 <span>{p.username}</span>
                 <span className={styles.roleBadge} data-role={p.role}>
                   {p.role}

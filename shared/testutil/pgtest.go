@@ -54,6 +54,7 @@ const (
 	MigrationAuditTrail        Migration = "018_audit_trail.up.sql"
 	MigrationDMReadWindows     Migration = "019_dm_read_audit_windows.up.sql"
 	MigrationProfileIdentity   Migration = "020_profile_identity.up.sql"
+	MigrationDefaultAvatars    Migration = "021_generated_default_avatars.up.sql"
 )
 
 const (
@@ -256,6 +257,15 @@ func applyMigrations(ctx context.Context, dsn string, migrations []Migration) er
 		}
 	}
 	return nil
+}
+
+// ApplyMigration runs one more migration on a database from NewTestDB, for
+// tests of a data migration: seed rows on the earlier schema, then apply it.
+func ApplyMigration(t *testing.T, dsn string, m Migration) {
+	t.Helper()
+	if err := applyMigrations(context.Background(), dsn, []Migration{m}); err != nil {
+		t.Fatalf("testutil: %v", err)
+	}
 }
 
 func (s *pgServer) terminate(ctx context.Context) error {

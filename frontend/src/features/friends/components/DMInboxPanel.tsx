@@ -42,10 +42,8 @@ export function DMInboxPanel({
   const safeConversations = conversations ?? []
 
   if (selectedId) {
-    const name =
-      selectedUsername ||
-      safeConversations.find(c => c.other_player_id === selectedId)?.other_username ||
-      'Player'
+    const selected = safeConversations.find(c => c.other_player_id === selectedId)
+    const name = selectedUsername || selected?.other_username || 'Player'
     return (
       <Popover
         key='conversation'
@@ -61,6 +59,7 @@ export function DMInboxPanel({
         <DMConversation
           otherPlayerId={selectedId}
           otherUsername={name}
+          otherAvatar={selected ? (selected.other_avatar ?? null) : undefined}
           titleId='dm-conversation-title'
           onBack={() => setSelectedId(null)}
         />
@@ -112,7 +111,7 @@ export function DMInboxPanel({
                 setSelectedUsername(conv.other_username)
               }}
             >
-              <Avatar playerId={conv.other_player_id} size='md' />
+              <Avatar playerId={conv.other_player_id} spec={conv.other_avatar ?? null} size='md' />
               <div className={styles.convInfo}>
                 <span className={styles.convName}>{conv.other_username}</span>
                 <span className={styles.convPreview}>

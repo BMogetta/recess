@@ -110,6 +110,7 @@ export function Profile({ playerId }: { playerId: string }) {
                     block({
                       targetId: playerId,
                       username: playerId.slice(0, 8),
+                      avatar: profile?.avatar,
                     })
                   }
                   disabled={blockPending}

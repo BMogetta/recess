@@ -6,6 +6,8 @@
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame)
 //          chat-service (DM permission, CanSendDirectMessage)
+//          game-server, chat-service, rating-service (avatars for the player
+//                        lists they serve, GetAvatars)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -714,6 +716,156 @@ func (x *CanSendDirectMessageResponse) GetReason() string {
 	return ""
 }
 
+// AvatarSpec mirrors shared/schemas/defs/avatar_spec.json: a versioned spec
+// the frontend renders as SVG, never an image.
+type AvatarSpec struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       int32                  `protobuf:"varint,1,opt,name=version,proto3" json:"version,omitempty"`
+	Style         string                 `protobuf:"bytes,2,opt,name=style,proto3" json:"style,omitempty"`
+	Options       map[string]string      `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // option key -> enum value
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AvatarSpec) Reset() {
+	*x = AvatarSpec{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AvatarSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AvatarSpec) ProtoMessage() {}
+
+func (x *AvatarSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AvatarSpec.ProtoReflect.Descriptor instead.
+func (*AvatarSpec) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AvatarSpec) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *AvatarSpec) GetStyle() string {
+	if x != nil {
+		return x.Style
+	}
+	return ""
+}
+
+func (x *AvatarSpec) GetOptions() map[string]string {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+type GetAvatarsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PlayerIds     []string               `protobuf:"bytes,1,rep,name=player_ids,json=playerIds,proto3" json:"player_ids,omitempty"` // UUIDs, at most 500; duplicates allowed
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAvatarsRequest) Reset() {
+	*x = GetAvatarsRequest{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAvatarsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAvatarsRequest) ProtoMessage() {}
+
+func (x *GetAvatarsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAvatarsRequest.ProtoReflect.Descriptor instead.
+func (*GetAvatarsRequest) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetAvatarsRequest) GetPlayerIds() []string {
+	if x != nil {
+		return x.PlayerIds
+	}
+	return nil
+}
+
+type GetAvatarsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Avatars       map[string]*AvatarSpec `protobuf:"bytes,1,rep,name=avatars,proto3" json:"avatars,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // player UUID -> spec
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAvatarsResponse) Reset() {
+	*x = GetAvatarsResponse{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAvatarsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAvatarsResponse) ProtoMessage() {}
+
+func (x *GetAvatarsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAvatarsResponse.ProtoReflect.Descriptor instead.
+func (*GetAvatarsResponse) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetAvatarsResponse) GetAvatars() map[string]*AvatarSpec {
+	if x != nil {
+		return x.Avatars
+	}
+	return nil
+}
+
 var File_shared_proto_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_shared_proto_user_v1_user_proto_rawDesc = "" +
@@ -762,7 +914,23 @@ const file_shared_proto_user_v1_user_proto_rawDesc = "" +
 	"\frecipient_id\x18\x02 \x01(\tR\vrecipientId\"P\n" +
 	"\x1cCanSendDirectMessageResponse\x12\x18\n" +
 	"\aallowed\x18\x01 \x01(\bR\aallowed\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason2\xe4\x04\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xb4\x01\n" +
+	"\n" +
+	"AvatarSpec\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x14\n" +
+	"\x05style\x18\x02 \x01(\tR\x05style\x12:\n" +
+	"\aoptions\x18\x03 \x03(\v2 .user.v1.AvatarSpec.OptionsEntryR\aoptions\x1a:\n" +
+	"\fOptionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"2\n" +
+	"\x11GetAvatarsRequest\x12\x1d\n" +
+	"\n" +
+	"player_ids\x18\x01 \x03(\tR\tplayerIds\"\xa9\x01\n" +
+	"\x12GetAvatarsResponse\x12B\n" +
+	"\aavatars\x18\x01 \x03(\v2(.user.v1.GetAvatarsResponse.AvatarsEntryR\aavatars\x1aO\n" +
+	"\fAvatarsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12)\n" +
+	"\x05value\x18\x02 \x01(\v2\x13.user.v1.AvatarSpecR\x05value:\x028\x012\xab\x05\n" +
 	"\vUserService\x12?\n" +
 	"\bCheckBan\x12\x18.user.v1.CheckBanRequest\x1a\x19.user.v1.CheckBanResponse\x12N\n" +
 	"\rGetFriendship\x12\x1d.user.v1.GetFriendshipRequest\x1a\x1e.user.v1.GetFriendshipResponse\x12?\n" +
@@ -770,7 +938,9 @@ const file_shared_proto_user_v1_user_proto_rawDesc = "" +
 	"\x13AcceptFriendRequest\x12#.user.v1.AcceptFriendRequestRequest\x1a$.user.v1.AcceptFriendRequestResponse\x12f\n" +
 	"\x15GetPresenceVisibility\x12%.user.v1.GetPresenceVisibilityRequest\x1a&.user.v1.GetPresenceVisibilityResponse\x12T\n" +
 	"\x0fCanInviteToGame\x12\x1f.user.v1.CanInviteToGameRequest\x1a .user.v1.CanInviteToGameResponse\x12c\n" +
-	"\x14CanSendDirectMessage\x12$.user.v1.CanSendDirectMessageRequest\x1a%.user.v1.CanSendDirectMessageResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
+	"\x14CanSendDirectMessage\x12$.user.v1.CanSendDirectMessageRequest\x1a%.user.v1.CanSendDirectMessageResponse\x12E\n" +
+	"\n" +
+	"GetAvatars\x12\x1a.user.v1.GetAvatarsRequest\x1a\x1b.user.v1.GetAvatarsResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
 
 var (
 	file_shared_proto_user_v1_user_proto_rawDescOnce sync.Once
@@ -784,7 +954,7 @@ func file_shared_proto_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_shared_proto_user_v1_user_proto_rawDescData
 }
 
-var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_shared_proto_user_v1_user_proto_goTypes = []any{
 	(*CheckBanRequest)(nil),               // 0: user.v1.CheckBanRequest
 	(*CheckBanResponse)(nil),              // 1: user.v1.CheckBanResponse
@@ -800,29 +970,39 @@ var file_shared_proto_user_v1_user_proto_goTypes = []any{
 	(*CanInviteToGameResponse)(nil),       // 11: user.v1.CanInviteToGameResponse
 	(*CanSendDirectMessageRequest)(nil),   // 12: user.v1.CanSendDirectMessageRequest
 	(*CanSendDirectMessageResponse)(nil),  // 13: user.v1.CanSendDirectMessageResponse
-	nil,                                   // 14: user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	(*AvatarSpec)(nil),                    // 14: user.v1.AvatarSpec
+	(*GetAvatarsRequest)(nil),             // 15: user.v1.GetAvatarsRequest
+	(*GetAvatarsResponse)(nil),            // 16: user.v1.GetAvatarsResponse
+	nil,                                   // 17: user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	nil,                                   // 18: user.v1.AvatarSpec.OptionsEntry
+	nil,                                   // 19: user.v1.GetAvatarsResponse.AvatarsEntry
 }
 var file_shared_proto_user_v1_user_proto_depIdxs = []int32{
-	14, // 0: user.v1.GetPresenceVisibilityResponse.visible:type_name -> user.v1.GetPresenceVisibilityResponse.VisibleEntry
-	0,  // 1: user.v1.UserService.CheckBan:input_type -> user.v1.CheckBanRequest
-	2,  // 2: user.v1.UserService.GetFriendship:input_type -> user.v1.GetFriendshipRequest
-	4,  // 3: user.v1.UserService.GetMutes:input_type -> user.v1.GetMutesRequest
-	6,  // 4: user.v1.UserService.AcceptFriendRequest:input_type -> user.v1.AcceptFriendRequestRequest
-	8,  // 5: user.v1.UserService.GetPresenceVisibility:input_type -> user.v1.GetPresenceVisibilityRequest
-	10, // 6: user.v1.UserService.CanInviteToGame:input_type -> user.v1.CanInviteToGameRequest
-	12, // 7: user.v1.UserService.CanSendDirectMessage:input_type -> user.v1.CanSendDirectMessageRequest
-	1,  // 8: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
-	3,  // 9: user.v1.UserService.GetFriendship:output_type -> user.v1.GetFriendshipResponse
-	5,  // 10: user.v1.UserService.GetMutes:output_type -> user.v1.GetMutesResponse
-	7,  // 11: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
-	9,  // 12: user.v1.UserService.GetPresenceVisibility:output_type -> user.v1.GetPresenceVisibilityResponse
-	11, // 13: user.v1.UserService.CanInviteToGame:output_type -> user.v1.CanInviteToGameResponse
-	13, // 14: user.v1.UserService.CanSendDirectMessage:output_type -> user.v1.CanSendDirectMessageResponse
-	8,  // [8:15] is the sub-list for method output_type
-	1,  // [1:8] is the sub-list for method input_type
-	1,  // [1:1] is the sub-list for extension type_name
-	1,  // [1:1] is the sub-list for extension extendee
-	0,  // [0:1] is the sub-list for field type_name
+	17, // 0: user.v1.GetPresenceVisibilityResponse.visible:type_name -> user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	18, // 1: user.v1.AvatarSpec.options:type_name -> user.v1.AvatarSpec.OptionsEntry
+	19, // 2: user.v1.GetAvatarsResponse.avatars:type_name -> user.v1.GetAvatarsResponse.AvatarsEntry
+	14, // 3: user.v1.GetAvatarsResponse.AvatarsEntry.value:type_name -> user.v1.AvatarSpec
+	0,  // 4: user.v1.UserService.CheckBan:input_type -> user.v1.CheckBanRequest
+	2,  // 5: user.v1.UserService.GetFriendship:input_type -> user.v1.GetFriendshipRequest
+	4,  // 6: user.v1.UserService.GetMutes:input_type -> user.v1.GetMutesRequest
+	6,  // 7: user.v1.UserService.AcceptFriendRequest:input_type -> user.v1.AcceptFriendRequestRequest
+	8,  // 8: user.v1.UserService.GetPresenceVisibility:input_type -> user.v1.GetPresenceVisibilityRequest
+	10, // 9: user.v1.UserService.CanInviteToGame:input_type -> user.v1.CanInviteToGameRequest
+	12, // 10: user.v1.UserService.CanSendDirectMessage:input_type -> user.v1.CanSendDirectMessageRequest
+	15, // 11: user.v1.UserService.GetAvatars:input_type -> user.v1.GetAvatarsRequest
+	1,  // 12: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
+	3,  // 13: user.v1.UserService.GetFriendship:output_type -> user.v1.GetFriendshipResponse
+	5,  // 14: user.v1.UserService.GetMutes:output_type -> user.v1.GetMutesResponse
+	7,  // 15: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
+	9,  // 16: user.v1.UserService.GetPresenceVisibility:output_type -> user.v1.GetPresenceVisibilityResponse
+	11, // 17: user.v1.UserService.CanInviteToGame:output_type -> user.v1.CanInviteToGameResponse
+	13, // 18: user.v1.UserService.CanSendDirectMessage:output_type -> user.v1.CanSendDirectMessageResponse
+	16, // 19: user.v1.UserService.GetAvatars:output_type -> user.v1.GetAvatarsResponse
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_shared_proto_user_v1_user_proto_init() }
@@ -836,7 +1016,7 @@ func file_shared_proto_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shared_proto_user_v1_user_proto_rawDesc), len(file_shared_proto_user_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

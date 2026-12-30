@@ -2,8 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { players } from '@/lib/api'
 import { queryClient as appQueryClient, keys } from '@/lib/queryClient'
 import type { LeaderboardEntry } from '@/lib/schema-generated.zod'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { leaderboard } from '../api'
 import { LeaderboardPanel } from '../components/LeaderboardPanel'
 
@@ -65,6 +68,26 @@ describe('LeaderboardPanel', () => {
     ])
     render(panel(newClient(), 'tictactoe'))
     expect(await screen.findByTestId('leaderboard-winrate-p1')).toHaveTextContent('50%')
+  })
+
+  it('renders each avatar from the entry without a profile request', async () => {
+    const profile = vi.spyOn(players, 'profile')
+    const spec = defaultAvatarSpec('custom-face')
+    vi.mocked(leaderboard.get).mockResolvedValue([
+      { ...entry, avatar: spec },
+      { ...entry, rank: 2, player_id: 'p2', username: 'bob' },
+    ])
+    render(panel(newClient(), 'tictactoe'))
+
+    expect(await screen.findByTestId('avatar-p1')).toHaveAttribute('src', avatarDataUri(spec))
+    // No avatar in the entry (user-service was down): the default, still no request.
+    expect(screen.getByTestId('avatar-p2')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p2')),
+    )
+    await new Promise(r => setTimeout(r, 0))
+    expect(profile).not.toHaveBeenCalled()
+    profile.mockRestore()
   })
 
   it('names the short column headers for screen readers', async () => {

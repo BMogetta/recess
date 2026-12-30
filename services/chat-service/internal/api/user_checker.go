@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/recess/shared/avatar"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -38,6 +39,12 @@ func NewGRPCUserChecker(addr string) (*GRPCUserChecker, error) {
 // Close releases the underlying gRPC connection.
 func (c *GRPCUserChecker) Close() error {
 	return c.conn.Close()
+}
+
+// Avatars implements AvatarSource with one GetAvatars call, bounded by
+// avatar.LookupTimeout.
+func (c *GRPCUserChecker) Avatars(ctx context.Context, playerIDs []string) (map[string]avatar.Spec, error) {
+	return avatar.Lookup(ctx, c.client, playerIDs)
 }
 
 // CanSendDirectMessage asks user-service whether senderID may DM recipientID.

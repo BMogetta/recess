@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/recess/shared/avatar"
 )
 
 // ---------------------------------------------------------------------------
@@ -75,6 +77,46 @@ func TestNewSchemaRegistry_RefResolution(t *testing.T) {
 
 	if _, ok := reg.compiled["create_room.response"]; !ok {
 		t.Fatal("create_room.response not compiled — $ref resolution may have failed")
+	}
+}
+
+func TestNewSchemaRegistry_DefToDefRefs(t *testing.T) {
+	// get_room.response -> defs/room_player.json -> avatar_spec.json (a def
+	// referring to a sibling def). The nested ref must resolve and validate.
+	reg := mustRegistry(t)
+	schema := reg.compiled["get_room.response"]
+	room := map[string]any{
+		"id": "r", "code": "ABC", "game_id": "tictactoe", "owner_id": "p",
+		"status": "waiting", "max_players": 2,
+		"created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+	}
+	player := func(av any) map[string]any {
+		p := map[string]any{
+			"id": "p", "username": "alice", "role": "player", "is_bot": false,
+			"created_at": "2026-01-01T00:00:00Z", "seat": 0, "joined_at": "2026-01-01T00:00:00Z",
+		}
+		if av != nil {
+			p["avatar"] = av
+		}
+		return p
+	}
+	doc := func(av any) any {
+		raw, _ := json.Marshal(map[string]any{"room": room, "players": []any{player(av)}, "settings": map[string]any{}})
+		var v any
+		_ = json.Unmarshal(raw, &v)
+		return v
+	}
+
+	if err := schema.Validate(doc(nil)); err != nil {
+		t.Fatalf("player without avatar: %v", err)
+	}
+	if err := schema.Validate(doc(avatar.Default("p"))); err != nil {
+		t.Fatalf("player with a valid avatar: %v", err)
+	}
+	bad := avatar.Default("p")
+	bad.Options["hair"] = "<script>"
+	if err := schema.Validate(doc(bad)); err == nil {
+		t.Fatal("an avatar outside the enums must fail validation")
 	}
 }
 

@@ -6,6 +6,8 @@
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame)
 //          chat-service (DM permission, CanSendDirectMessage)
+//          game-server, chat-service, rating-service (avatars for the player
+//                        lists they serve, GetAvatars)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -39,6 +41,7 @@ const (
 	UserService_GetPresenceVisibility_FullMethodName = "/user.v1.UserService/GetPresenceVisibility"
 	UserService_CanInviteToGame_FullMethodName       = "/user.v1.UserService/CanInviteToGame"
 	UserService_CanSendDirectMessage_FullMethodName  = "/user.v1.UserService/CanSendDirectMessage"
+	UserService_GetAvatars_FullMethodName            = "/user.v1.UserService/GetAvatars"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -75,6 +78,13 @@ type UserServiceClient interface {
 	// allow_dms=nobody, and only between friends when allow_dms=friends_only.
 	// chat-service calls it before storing a DM; user-service owns every input.
 	CanSendDirectMessage(ctx context.Context, in *CanSendDirectMessageRequest, opts ...grpc.CallOption) (*CanSendDirectMessageResponse, error)
+	// GetAvatars returns the avatar spec of each requested player, for the
+	// player lists other services serve: one call per list, never one per
+	// player. A player without a stored spec, and an unknown id, gets the
+	// default generated from the id, so every requested id is in the map.
+	// Callers treat an error as "no avatars" and still serve the list; the
+	// frontend then shows the same default.
+	GetAvatars(ctx context.Context, in *GetAvatarsRequest, opts ...grpc.CallOption) (*GetAvatarsResponse, error)
 }
 
 type userServiceClient struct {
@@ -155,6 +165,16 @@ func (c *userServiceClient) CanSendDirectMessage(ctx context.Context, in *CanSen
 	return out, nil
 }
 
+func (c *userServiceClient) GetAvatars(ctx context.Context, in *GetAvatarsRequest, opts ...grpc.CallOption) (*GetAvatarsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAvatarsResponse)
+	err := c.cc.Invoke(ctx, UserService_GetAvatars_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -189,6 +209,13 @@ type UserServiceServer interface {
 	// allow_dms=nobody, and only between friends when allow_dms=friends_only.
 	// chat-service calls it before storing a DM; user-service owns every input.
 	CanSendDirectMessage(context.Context, *CanSendDirectMessageRequest) (*CanSendDirectMessageResponse, error)
+	// GetAvatars returns the avatar spec of each requested player, for the
+	// player lists other services serve: one call per list, never one per
+	// player. A player without a stored spec, and an unknown id, gets the
+	// default generated from the id, so every requested id is in the map.
+	// Callers treat an error as "no avatars" and still serve the list; the
+	// frontend then shows the same default.
+	GetAvatars(context.Context, *GetAvatarsRequest) (*GetAvatarsResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -219,6 +246,9 @@ func (UnimplementedUserServiceServer) CanInviteToGame(context.Context, *CanInvit
 }
 func (UnimplementedUserServiceServer) CanSendDirectMessage(context.Context, *CanSendDirectMessageRequest) (*CanSendDirectMessageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CanSendDirectMessage not implemented")
+}
+func (UnimplementedUserServiceServer) GetAvatars(context.Context, *GetAvatarsRequest) (*GetAvatarsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAvatars not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -367,6 +397,24 @@ func _UserService_CanSendDirectMessage_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_GetAvatars_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAvatarsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetAvatars(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetAvatars_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetAvatars(ctx, req.(*GetAvatarsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -401,6 +449,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CanSendDirectMessage",
 			Handler:    _UserService_CanSendDirectMessage_Handler,
+		},
+		{
+			MethodName: "GetAvatars",
+			Handler:    _UserService_GetAvatars_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

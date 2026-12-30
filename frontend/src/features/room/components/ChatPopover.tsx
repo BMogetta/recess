@@ -9,7 +9,7 @@ import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/sch
 import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import styles from './ChatPopover.module.css'
@@ -309,6 +309,7 @@ export function ChatPopover({
                   msg={msg}
                   isSelf={msg.player_id === player.id}
                   senderUsername={sender?.username}
+                  senderAvatar={authorAvatar(msg, sender)}
                 />
               )
             })}
@@ -363,14 +364,32 @@ export function ChatPopover({
 
 // --- ChatMessage -------------------------------------------------------------
 
+/**
+ * The author's avatar with no request: the one the message history carries,
+ * else the one the room's player list carries (`null` = the list has none,
+ * show the default). Live messages carry no avatar, but their authors are in
+ * the room. Only an author found in neither (left the room, and the history
+ * carried no avatar) is undefined, and the avatar loads from the profile.
+ */
+function authorAvatar(
+  msg: RoomMessage,
+  sender: RoomPlayer | undefined,
+): AvatarSpec | null | undefined {
+  if (msg.avatar) return msg.avatar
+  if (sender) return sender.avatar ?? null
+  return undefined
+}
+
 function ChatMessage({
   msg,
   isSelf,
   senderUsername,
+  senderAvatar,
 }: {
   msg: RoomMessage
   isSelf: boolean
   senderUsername?: string
+  senderAvatar: AvatarSpec | null | undefined
 }) {
   const time = msg.timestamp
     ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -379,7 +398,7 @@ function ChatMessage({
   return (
     <div className={`${styles.message} ${isSelf ? styles.self : ''}`}>
       <div className={styles.messageMeta}>
-        {!isSelf && <Avatar playerId={msg.player_id} size='xs' />}
+        {!isSelf && <Avatar playerId={msg.player_id} spec={senderAvatar} size='xs' />}
         {!isSelf && senderUsername && <span className={styles.senderName}>{senderUsername}</span>}
         <span className={styles.messageTime}>{time}</span>
       </div>

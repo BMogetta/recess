@@ -7,7 +7,7 @@ import type { DirectMessage } from '@/lib/schema-generated.zod'
 import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -16,6 +16,12 @@ import styles from './DMConversation.module.css'
 interface DMConversationProps {
   otherPlayerId: string
   otherUsername: string
+  /**
+   * The other player's avatar from the conversation list (`null` when the
+   * list carried none). Omitted when the conversation was opened from
+   * outside the list; the header then loads it from the profile.
+   */
+  otherAvatar?: AvatarSpec | null
   /** Id for the username heading, so a containing dialog can be labelled by it. */
   titleId?: string
   onBack: () => void
@@ -24,6 +30,7 @@ interface DMConversationProps {
 export function DMConversation({
   otherPlayerId,
   otherUsername,
+  otherAvatar,
   onBack,
   titleId,
 }: DMConversationProps) {
@@ -113,7 +120,7 @@ export function DMConversation({
         >
           &#8592;
         </button>
-        <Avatar playerId={otherPlayerId} size='sm' />
+        <Avatar playerId={otherPlayerId} spec={otherAvatar} size='sm' />
         <span className={styles.username} id={titleId}>
           {otherUsername}
         </span>
@@ -121,7 +128,13 @@ export function DMConversation({
           <button
             type='button'
             className={`${styles.blockBtn}`}
-            onClick={() => block({ targetId: otherPlayerId, username: otherUsername })}
+            onClick={() =>
+              block({
+                targetId: otherPlayerId,
+                username: otherUsername,
+                avatar: otherAvatar ?? undefined,
+              })
+            }
             disabled={blockPending}
             title='Block player'
             {...testId('dm-block-btn')}

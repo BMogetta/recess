@@ -23,6 +23,7 @@ import (
 	httphandler "github.com/recess/rating-service/internal/handler"
 	"github.com/recess/rating-service/internal/service"
 	"github.com/recess/rating-service/internal/store"
+	"github.com/recess/rating-service/internal/userclient"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/domain/rating"
@@ -72,6 +73,15 @@ func main() {
 	}
 	cons := consumer.New(rdb, svc, slog.Default(), hostname)
 	grpcH := grpchandler.New(st)
+
+	// ── user-service client (leaderboard avatars) ─────────────────────────────
+	userServiceAddr := config.Env("USER_SERVICE_ADDR", "user-service:9082")
+	userClient, err := userclient.New(userServiceAddr)
+	if err != nil {
+		slog.Error("failed to create user-service client", "error", err)
+		panic(err)
+	}
+	defer func() { _ = userClient.Close() }()
 
 	// ── gRPC server ───────────────────────────────────────────────────────────
 	grpcAddr := config.Env("GRPC_ADDR", ":9085")
@@ -128,7 +138,7 @@ func main() {
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
-		httphandler.New(st, slog.Default()).RegisterRoutes(r)
+		httphandler.New(st, slog.Default(), userClient).RegisterRoutes(r)
 	})
 
 	addr := config.Env("HTTP_ADDR", ":8085")

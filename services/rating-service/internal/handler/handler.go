@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/rating-service/internal/store"
+	"github.com/recess/shared/avatar"
 )
 
 const (
@@ -18,15 +20,23 @@ const (
 	leaderboardMinGames     = 5
 )
 
-// Handler holds dependencies for public HTTP routes.
-type Handler struct {
-	store store.Store
-	log   *slog.Logger
+// AvatarSource returns avatar specs keyed by player id, in one user-service
+// call for a whole list.
+type AvatarSource interface {
+	Avatars(ctx context.Context, playerIDs []string) (map[string]avatar.Spec, error)
 }
 
-// New constructs a Handler.
-func New(st store.Store, log *slog.Logger) *Handler {
-	return &Handler{store: st, log: log}
+// Handler holds dependencies for public HTTP routes.
+type Handler struct {
+	store   store.Store
+	log     *slog.Logger
+	avatars AvatarSource
+}
+
+// New constructs a Handler. avatars may be nil: the leaderboard is then
+// served without avatars and the frontend shows each player's default.
+func New(st store.Store, log *slog.Logger, avatars AvatarSource) *Handler {
+	return &Handler{store: st, log: log, avatars: avatars}
 }
 
 // RegisterRoutes mounts all public API routes onto r.
@@ -79,8 +89,11 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		Wins          int     `json:"wins"`
 		Losses        int     `json:"losses"`
 		Draws         int     `json:"draws"`
+		// Avatar is absent when user-service could not be reached.
+		Avatar *avatar.Spec `json:"avatar,omitempty"`
 	}
 
+	specs := h.leaderboardAvatars(r.Context(), rows)
 	entries := make([]entry, len(rows))
 	for i, row := range rows {
 		entries[i] = entry{
@@ -94,6 +107,9 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 			Wins:          row.Wins,
 			Losses:        row.Losses,
 			Draws:         row.Draws,
+		}
+		if spec, ok := specs[row.PlayerID.String()]; ok {
+			entries[i].Avatar = &spec
 		}
 	}
 
@@ -109,6 +125,24 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		"entries": entries,
 		"total":   total,
 	})
+}
+
+// leaderboardAvatars fetches the avatars of one leaderboard page in a single
+// user-service call. A failure is logged and the page is served without them.
+func (h *Handler) leaderboardAvatars(ctx context.Context, rows []*store.LeaderboardRow) map[string]avatar.Spec {
+	if h.avatars == nil || len(rows) == 0 {
+		return nil
+	}
+	ids := make([]string, len(rows))
+	for i, row := range rows {
+		ids[i] = row.PlayerID.String()
+	}
+	specs, err := h.avatars.Avatars(ctx, ids)
+	if err != nil {
+		h.log.WarnContext(ctx, "handler: avatars unavailable, serving the leaderboard without them", "error", err)
+		return nil
+	}
+	return specs
 }
 
 // handlePlayerRating returns the current rating for a single player + game.

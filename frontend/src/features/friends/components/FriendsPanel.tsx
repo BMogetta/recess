@@ -205,14 +205,14 @@ export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: 
                 key={f.friend_id}
                 friendId={f.friend_id}
                 username={f.friend_username}
-                avatarUrl={f.friend_avatar_url}
+                avatar={f.friend_avatar}
                 online={onlineMap[f.friend_id] ?? false}
                 onDM={onOpenDM}
                 onRemove={id => {
                   setPendingId(id)
                   removeMut.mutate(id)
                 }}
-                onBlock={(id, username, avatarUrl) => block({ targetId: id, username, avatarUrl })}
+                onBlock={(id, username, avatar) => block({ targetId: id, username, avatar })}
                 removePending={pendingId === f.friend_id}
                 blockPending={blockPending}
               />
@@ -228,6 +228,7 @@ export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: 
                 key={f.friend_id}
                 requesterId={f.friend_id}
                 username={f.friend_username}
+                avatar={f.friend_avatar}
                 onAccept={id => {
                   setPendingId(id)
                   acceptMut.mutate(id)

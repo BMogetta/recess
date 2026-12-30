@@ -7,6 +7,7 @@ import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { Move, RoomPlayer, SessionEvent } from '@/lib/schema-generated.zod'
 import { useAppStore } from '@/stores/store'
+import type { AvatarSpec } from '@/ui/avatar'
 import { withBotDisplayNames } from '@/utils/botNames'
 import { testId } from '@/utils/testId'
 import styles from './Replay.module.css'
@@ -18,6 +19,7 @@ type ReplayPlayer = {
   username: string
   is_bot?: boolean
   bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+  avatar?: AvatarSpec | null
 }
 
 function toReplayPlayer(p: RoomPlayer): ReplayPlayer {
@@ -26,6 +28,7 @@ function toReplayPlayer(p: RoomPlayer): ReplayPlayer {
     username: p.username,
     is_bot: p.is_bot,
     bot_profile: p.bot_profile,
+    avatar: p.avatar ?? null,
   }
 }
 

@@ -1,15 +1,16 @@
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import styles from './FriendsPanel.module.css'
 
 interface FriendItemProps {
   friendId: string
   username: string
-  avatarUrl?: string
+  /** The friend's avatar, carried by the friends list. */
+  avatar: AvatarSpec
   online: boolean
   onDM: (friendId: string) => void
   onRemove: (friendId: string) => void
-  onBlock: (friendId: string, username: string, avatarUrl?: string) => void
+  onBlock: (friendId: string, username: string, avatar: AvatarSpec) => void
   removePending: boolean
   blockPending: boolean
 }
@@ -17,7 +18,7 @@ interface FriendItemProps {
 export function FriendItem({
   friendId,
   username,
-  avatarUrl,
+  avatar,
   online,
   onDM,
   onRemove,
@@ -33,7 +34,7 @@ export function FriendItem({
         role='img'
         aria-label={online ? 'Online' : 'Offline'}
       />
-      <Avatar playerId={friendId} size='sm' />
+      <Avatar playerId={friendId} spec={avatar} size='sm' />
       <span className={styles.friendName}>{username}</span>
       <div className={styles.friendActions}>
         <button
@@ -59,7 +60,7 @@ export function FriendItem({
         <button
           type='button'
           className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-          onClick={() => onBlock(friendId, username, avatarUrl)}
+          onClick={() => onBlock(friendId, username, avatar)}
           disabled={blockPending}
           title='Block player'
           {...testId('block-btn')}

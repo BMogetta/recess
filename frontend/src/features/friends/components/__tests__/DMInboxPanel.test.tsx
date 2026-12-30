@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { players } from '@/lib/api'
 import { useAppStore } from '@/stores/store'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { DM_INBOX_ANCHOR_ID, DMInboxPanel } from '../DMInboxPanel'
 
 vi.mock('@/features/friends/api', () => ({
@@ -62,6 +65,37 @@ describe('DMInboxPanel popover semantics', () => {
     renderPanel('p-ada')
     const dialog = await screen.findByRole('dialog', { name: 'ada' })
     await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement))
+  })
+
+  it('renders each conversation avatar from the list without a profile request', async () => {
+    const profile = vi.spyOn(players, 'profile')
+    const { dmConversations } = await import('@/features/friends/api')
+    const spec = defaultAvatarSpec('custom-face')
+    vi.mocked(dmConversations.list).mockResolvedValueOnce([
+      {
+        other_player_id: 'p-ada',
+        other_username: 'ada',
+        other_avatar: spec,
+        last_message: 'hi',
+        last_message_at: '2026-01-01T00:00:00Z',
+        unread_count: 0,
+      },
+      {
+        other_player_id: 'p-lin',
+        other_username: 'lin',
+        last_message: 'yo',
+        last_message_at: '2026-01-01T00:00:00Z',
+        unread_count: 0,
+      },
+    ])
+    renderPanel()
+    expect(await screen.findByTestId('avatar-p-ada')).toHaveAttribute('src', avatarDataUri(spec))
+    expect(screen.getByTestId('avatar-p-lin')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p-lin')),
+    )
+    expect(profile).not.toHaveBeenCalled()
+    profile.mockRestore()
   })
 
   it('closes on Escape and returns focus to the header envelope', async () => {

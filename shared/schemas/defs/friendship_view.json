@@ -7,8 +7,12 @@
     "friend_id": { "type": "string" },
     "friend_username": { "type": "string" },
     "friend_avatar_url": { "type": "string" },
+    "friend_avatar": {
+      "$ref": "avatar_spec.json",
+      "description": "The stored spec, or the default generated from the player id when none is stored."
+    },
     "status": { "type": "string", "enum": ["pending", "accepted", "blocked"] },
     "created_at": { "type": "string", "format": "date-time" }
   },
-  "required": ["friend_id", "friend_username", "status", "created_at"]
+  "required": ["friend_id", "friend_username", "friend_avatar", "status", "created_at"]
 }
