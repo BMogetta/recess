@@ -44,6 +44,13 @@ export const AnimationSpeed = {
 } as const
 export type AnimationSpeed = (typeof AnimationSpeed)[keyof typeof AnimationSpeed]
 
+/** Where the friends entry lives: the floating button or an app header item. */
+export const FriendsEntry = {
+  Floating: 'floating',
+  Header: 'header',
+} as const
+export type FriendsEntry = (typeof FriendsEntry)[keyof typeof FriendsEntry]
+
 export const AllowGameInvites = {
   Anyone: 'anyone',
   FriendsOnly: 'friends_only',

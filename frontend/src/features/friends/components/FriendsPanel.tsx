@@ -5,7 +5,7 @@ import { friends, players, presence } from '@/features/friends/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
-import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
+import { focusAnchor, type Placement, Popover, type PopoverAnchor } from '@/ui/popover'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -15,20 +15,34 @@ import { PendingRequestItem } from './PendingRequestItem'
 
 type Tab = 'friends' | 'pending'
 
-/** DOM id of the floating Friends button the panel hangs from. */
-export const FRIENDS_ANCHOR_ID = 'friends-floating-btn'
+/**
+ * DOM id of the friends entry the panel hangs from: the floating button or
+ * the header item, whichever the friends_entry setting shows (never both).
+ */
+export const FRIENDS_ANCHOR_ID = 'friends-entry-btn'
+
+/** DOM id of the friends panel, for the entries' `aria-controls`. */
+export const FRIENDS_PANEL_ID = 'friends-panel'
 
 const defaultAnchor: PopoverAnchor = () => document.getElementById(FRIENDS_ANCHOR_ID)
 
 interface FriendsPanelProps {
   onClose: () => void
   onOpenDM: (friendId: string) => void
-  /** Element the panel hangs from. Defaults to the floating Friends button. */
+  /** Element the panel hangs from. Defaults to the friends entry. */
   anchor?: PopoverAnchor
+  /** Opens upward from the floating button, downward from the header. */
+  placement?: Placement
   id?: string
 }
 
-export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: FriendsPanelProps) {
+export function FriendsPanel({
+  onClose,
+  onOpenDM,
+  anchor = defaultAnchor,
+  placement = 'top-start',
+  id,
+}: FriendsPanelProps) {
   const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
   const toast = useToast()
@@ -130,7 +144,7 @@ export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: 
       onClose={onClose}
       anchor={anchor}
       id={id}
-      placement='top-start'
+      placement={placement}
       unstyled={true}
       className={styles.panel}
       testId='friends-panel'
@@ -276,22 +290,29 @@ export function FriendsButton({
       aria-controls={expanded ? controls : undefined}
       {...testId('friends-btn')}
     >
-      <svg
-        aria-hidden='true'
-        width='14'
-        height='14'
-        viewBox='0 0 24 24'
-        fill='none'
-        stroke='currentColor'
-        strokeWidth='1.5'
-      >
-        <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
-        <circle cx='9' cy='7' r='4' />
-        <path d='M22 21v-2a4 4 0 0 0-3-3.87' />
-        <path d='M16 3.13a4 4 0 0 1 0 7.75' />
-      </svg>
+      <FriendsIcon size={14} />
       {t('friends.title')}
       {pendingCount > 0 && <span className={styles.floatingBadge}>{pendingCount}</span>}
     </button>
+  )
+}
+
+/** The two-people glyph of both friends entries. */
+export function FriendsIcon({ size }: { size: number }) {
+  return (
+    <svg
+      aria-hidden='true'
+      width={size}
+      height={size}
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='1.5'
+    >
+      <path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2' />
+      <circle cx='9' cy='7' r='4' />
+      <path d='M22 21v-2a4 4 0 0 0-3-3.87' />
+      <path d='M16 3.13a4 4 0 0 1 0 7.75' />
+    </svg>
   )
 }

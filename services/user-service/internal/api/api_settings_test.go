@@ -84,7 +84,8 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 	valid := `{"font_family":"opendyslexic","accent":"teal","density":"compact",` +
 		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
-		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only"}`
+		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
+		`"friends_entry":"header"}`
 	if code := put(valid); code != http.StatusOK {
 		t.Fatalf("valid preferences: got %d, want 200", code)
 	}
@@ -103,6 +104,8 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"dnd_end":"7:00"}`,
 		`{"time_zone":"../etc/passwd"}`,
 		`{"allow_game_invites":"nobody"}`,
+		`{"friends_entry":"sidebar"}`,
+		`{"friends_entry":true}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", body, code)

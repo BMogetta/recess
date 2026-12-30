@@ -3,11 +3,19 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
+import {
+  FRIENDS_ANCHOR_ID,
+  FRIENDS_PANEL_ID,
+  FriendsIcon,
+} from '@/features/friends/components/FriendsPanel'
+import { usePendingFriendCount } from '@/features/friends/hooks/usePendingFriendCount'
 import { notifications } from '@/features/notifications/api'
 import { NotificationsPanel } from '@/features/notifications/components/NotificationsPanel'
 import { dm } from '@/features/room/api'
 import { GAME_RULES } from '@/games/registry'
+import { FriendsEntry } from '@/lib/preferences'
 import { keys } from '@/lib/queryClient'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
@@ -30,6 +38,9 @@ export function AppHeader({ onLogout }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const notifPopover = usePopover()
   const dmTarget = useAppStore(s => s.dmTarget)
+  const friendsOpen = useAppStore(s => s.friendsOpen)
+  // The root layout renders the floating friends button instead otherwise.
+  const friendsInHeader = useSettingsStore(s => s.settings.friends_entry) === FriendsEntry.Header
   const [rulesOpen, setRulesOpen] = useState(false)
   // Read when the rulebook opens: the game of the current page (game, replay
   // or room) wins over the last one viewed this session.
@@ -48,12 +59,14 @@ export function AppHeader({ onLogout }: Props) {
     refetchInterval: 30_000,
   })
 
+  const pendingFriendCount = usePendingFriendCount(player.id, friendsInHeader)
+
   const unreadNotifs = (notifList ?? []).filter(n => !n.read_at).length
   const unreadDMCount = unreadDMs?.count ?? 0
 
   return (
     <>
-      <header className={styles.header}>
+      <header className={styles.header} data-friends-entry={friendsInHeader ? 'header' : undefined}>
         <Link to='/' className={styles.logo}>
           <span className={styles.logoIcon}>♟</span>
           <span className={styles.logoText}>RECESS</span>
@@ -144,6 +157,33 @@ export function AppHeader({ onLogout }: Props) {
               <span className={styles.badge}>{unreadDMCount > 9 ? '9+' : unreadDMCount}</span>
             )}
           </button>
+
+          {/* Friends, when the friends_entry setting puts them in the header */}
+          {friendsInHeader && (
+            <button
+              type='button'
+              className={styles.iconBtn}
+              {...testId('header-friends-btn')}
+              id={FRIENDS_ANCHOR_ID}
+              title={t('friends.title')}
+              aria-haspopup='dialog'
+              aria-expanded={friendsOpen}
+              aria-controls={friendsOpen ? FRIENDS_PANEL_ID : undefined}
+              onClick={() => {
+                const { friendsOpen: open, setFriendsOpen } = useAppStore.getState()
+                setFriendsOpen(!open)
+              }}
+            >
+              <FriendsIcon size={16} />
+              {/* Name from content (label + visible count), like the bell. */}
+              <span className={styles.srOnly}>{t('friends.title')}</span>
+              {pendingFriendCount > 0 && (
+                <span className={styles.badge}>
+                  {pendingFriendCount > 9 ? '9+' : pendingFriendCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Settings gear */}
           <button

@@ -11,6 +11,7 @@ import {
   ColorVision,
   Density,
   FontFamily,
+  FriendsEntry,
 } from './preferences'
 import type {
   AvatarSpec,
@@ -160,6 +161,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   high_contrast: false,
   color_vision: ColorVision.Default,
   animation_speed: AnimationSpeed.Normal,
+  friends_entry: FriendsEntry.Floating,
   notify_dm: true,
   notify_game_invite: true,
   notify_friend_request: true,

@@ -1179,11 +1179,11 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	if *d.FontFamily != "house" || *d.Accent != "default" || *d.Density != "comfortable" ||
 		*d.HighContrast || *d.ColorVision != "default" || *d.AnimationSpeed != "normal" ||
 		*d.DNDEnabled || *d.DNDStart != "22:00" || *d.DNDEnd != "08:00" || *d.TimeZone != "" ||
-		*d.AllowGameInvites != store.AllowGameInvitesAnyone {
+		*d.AllowGameInvites != store.AllowGameInvitesAnyone || *d.FriendsEntry != "floating" {
 		t.Fatalf("unexpected preference defaults: %+v", d)
 	}
 
-	font, accent, speed, zone := "opendyslexic", "teal", "none", "Europe/Madrid"
+	font, accent, speed, zone, entry := "opendyslexic", "teal", "none", "Europe/Madrid", "header"
 	on, friends := true, store.AllowGameInvitesFriendsOnly
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
 		FontFamily:       &font,
@@ -1193,6 +1193,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		DNDEnabled:       &on,
 		TimeZone:         &zone,
 		AllowGameInvites: &friends,
+		FriendsEntry:     &entry,
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
@@ -1203,7 +1204,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	}
 	s := got.Settings
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
-		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends {
+		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}
 	// Keys the player did not send keep their defaults.
