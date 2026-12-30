@@ -306,6 +306,14 @@ export function Borderwatch({
     </span>
   )
 
+  // Hidden hands grow from the deck the last draw came from, so an
+  // opponent's draw flies face-down from that pile into their fan.
+  const drawSource = (player: string) => {
+    const la = state.last_action
+    const drew = la?.player_id === player && (la.action === 'draw' || la.action === 'scout_draw')
+    return drew && la?.deck === 'order' ? ORDER_DECK_ANCHOR : TROOP_DECK_ANCHOR
+  }
+
   const deckDraw = (deck: DeckName) =>
     drawing && !pending && (deck === 'troop' ? state.troop_count : state.order_count) > 0
       ? () => submit(drawPayload(deck, state.phase === 'scout_draw'))
@@ -341,6 +349,7 @@ export function Borderwatch({
               <OpponentHand
                 count={state.hand_counts[opponent] ?? 0}
                 anchorName={handAnchor(opponent)}
+                enterFrom={drawSource(opponent)}
                 label={t('borderwatch.opponentHand', {
                   name: getUsername(opponent),
                   count: state.hand_counts[opponent] ?? 0,
@@ -545,6 +554,7 @@ export function Borderwatch({
                   <OpponentHand
                     count={state.hand_counts[self] ?? 0}
                     anchorName={handAnchor(self)}
+                    enterFrom={drawSource(self)}
                     label={t('borderwatch.opponentHand', {
                       name: getUsername(self),
                       count: state.hand_counts[self] ?? 0,
