@@ -107,7 +107,7 @@ type createRoomRequest struct {
 }
 
 // POST /api/v1/rooms
-func handleCreateRoom(svc *lobby.Service, st store.Store) http.HandlerFunc {
+func handleCreateRoom(svc *lobby.Service, st store.Store, flags featureflags.Checker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req createRoomRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -126,6 +126,13 @@ func handleCreateRoom(svc *lobby.Service, st store.Store) http.HandlerFunc {
 				"error":      "active session exists",
 				"session_id": sessionID,
 			})
+			return
+		}
+
+		// The lobby hides disabled games; refuse them here too so a direct API
+		// call cannot open a room for a game that is switched off.
+		if flags != nil && !flags.IsEnabled(gameEnabledFlag(req.GameID), true) {
+			writeLobbyError(w, lobby.ErrGameNotFound)
 			return
 		}
 
