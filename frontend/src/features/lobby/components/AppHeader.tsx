@@ -9,6 +9,7 @@ import { dm } from '@/features/room/api'
 import { GAME_RULES } from '@/games/registry'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
+import { Avatar } from '@/ui/avatar'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
 import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
@@ -174,13 +175,12 @@ export function AppHeader({ onLogout }: Props) {
             triggerClassName={styles.avatarTrigger}
             menuClassName={styles.userMenu}
             trigger={
-              player.avatar_url ? (
-                <img src={player.avatar_url} alt='' className={styles.avatar} />
-              ) : (
-                <span className={styles.avatarFallback} aria-hidden='true'>
-                  {player.username.slice(0, 1).toUpperCase()}
-                </span>
-              )
+              <Avatar
+                playerId={player.id}
+                size='md'
+                className={styles.avatar}
+                testIdSuffix='header'
+              />
             }
           >
             <div className={styles.menuHeader} role='presentation'>

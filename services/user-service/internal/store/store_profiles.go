@@ -2,11 +2,15 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/recess/shared/avatar"
 )
 
 func (s *pgStore) FindPlayerByUsername(ctx context.Context, username string) (Player, error) {
@@ -28,39 +32,104 @@ func (s *pgStore) FindPlayerByUsername(ctx context.Context, username string) (Pl
 
 func (s *pgStore) GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerProfile, error) {
 	// LEFT JOIN on user_profiles so rows that never upserted a profile still
-	// return identity fields (username, is_bot, bot_profile). This lets the
-	// profile page render bots even though they will never fill in bio/country.
+	// return identity fields (username, is_bot, bot_profile) and a default
+	// avatar. This lets the profile page render bots even though they will
+	// never fill in their profile.
 	row := s.db.QueryRow(ctx, `
 		SELECT p.id, p.username, p.avatar_url, p.is_bot, p.bot_profile,
-		       pp.bio, pp.country, COALESCE(pp.updated_at, p.created_at)
+		       pp.avatar, pp.display_name, pp.pronouns, pp.bio, pp.country,
+		       pp.favorite_game, pp.title, pp.banner_color,
+		       COALESCE(pp.updated_at, p.created_at)
 		FROM players p
 		LEFT JOIN users.player_profiles pp ON pp.player_id = p.id
 		WHERE p.id = $1 AND p.deleted_at IS NULL
 	`, playerID)
 
 	var p PlayerProfile
-	err := row.Scan(&p.PlayerID, &p.Username, &p.AvatarURL, &p.IsBot, &p.BotProfile, &p.Bio, &p.Country, &p.UpdatedAt)
+	var spec []byte
+	err := row.Scan(&p.PlayerID, &p.Username, &p.AvatarURL, &p.IsBot, &p.BotProfile,
+		&spec, &p.DisplayName, &p.Pronouns, &p.Bio, &p.Country,
+		&p.FavoriteGame, &p.Title, &p.BannerColor, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Caller navigated to a player that does not exist (or is soft-deleted).
 		return PlayerProfile{}, fmt.Errorf("player not found")
 	}
-	return p, err
+	if err != nil {
+		return PlayerProfile{}, err
+	}
+	p.Avatar = storedOrDefaultAvatar(ctx, playerID, spec)
+	return p, nil
+}
+
+// storedOrDefaultAvatar decodes a stored spec. A missing spec, or one that no
+// longer validates (for example after an option was retired from the
+// schema), falls back to the player's default so the account still renders.
+func storedOrDefaultAvatar(ctx context.Context, playerID uuid.UUID, raw []byte) avatar.Spec {
+	if len(raw) == 0 {
+		return avatar.Default(playerID.String())
+	}
+	var spec avatar.Spec
+	if err := json.Unmarshal(raw, &spec); err != nil || avatar.Validate(spec) != nil {
+		slog.WarnContext(ctx, "profile: stored avatar is invalid, using the default", "player_id", playerID)
+		return avatar.Default(playerID.String())
+	}
+	return spec
 }
 
 func (s *pgStore) UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error) {
-	if _, err := s.db.Exec(ctx, `
-		INSERT INTO users.player_profiles (player_id, bio, country)
-		VALUES ($1, $2, $3)
+	defaultAvatar, err := json.Marshal(avatar.Default(params.PlayerID.String()))
+	if err != nil {
+		return PlayerProfile{}, fmt.Errorf("encode default avatar: %w", err)
+	}
+	// The WHERE clause enforces the title rule in the same statement as the
+	// write: a title must name an achievement the player has unlocked (tier
+	// 1 or higher), otherwise no row is written. avatar is only set when the
+	// row is created, so every profile row has one; later upserts keep it.
+	tag, err := s.db.Exec(ctx, `
+		INSERT INTO users.player_profiles
+		       (player_id, display_name, pronouns, bio, country, favorite_game, title, banner_color, avatar)
+		SELECT $1, $2, $3, $4, $5, $6, $7::text, $8, $9
+		WHERE $7::text IS NULL OR EXISTS (
+			SELECT 1 FROM users.player_achievements
+			WHERE player_id = $1 AND achievement_key = $7::text AND tier >= 1
+		)
 		ON CONFLICT (player_id) DO UPDATE
-		SET bio        = EXCLUDED.bio,
-		    country    = EXCLUDED.country,
-		    updated_at = NOW()
-	`, params.PlayerID, params.Bio, params.Country); err != nil {
+		SET display_name  = EXCLUDED.display_name,
+		    pronouns      = EXCLUDED.pronouns,
+		    bio           = EXCLUDED.bio,
+		    country       = EXCLUDED.country,
+		    favorite_game = EXCLUDED.favorite_game,
+		    title         = EXCLUDED.title,
+		    banner_color  = EXCLUDED.banner_color,
+		    updated_at    = NOW()
+	`, params.PlayerID, params.DisplayName, params.Pronouns, params.Bio, params.Country,
+		params.FavoriteGame, params.Title, params.BannerColor, defaultAvatar)
+	if err != nil {
 		return PlayerProfile{}, fmt.Errorf("upsert profile: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return PlayerProfile{}, ErrTitleNotUnlocked
 	}
 	// Re-read via GetProfile so identity fields (username, avatar, is_bot,
 	// bot_profile) come back in the same shape every caller expects.
 	return s.GetProfile(ctx, params.PlayerID)
+}
+
+func (s *pgStore) UpdateAvatar(ctx context.Context, playerID uuid.UUID, spec avatar.Spec) (PlayerProfile, error) {
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return PlayerProfile{}, fmt.Errorf("encode avatar: %w", err)
+	}
+	if _, err := s.db.Exec(ctx, `
+		INSERT INTO users.player_profiles (player_id, avatar)
+		VALUES ($1, $2)
+		ON CONFLICT (player_id) DO UPDATE
+		SET avatar     = EXCLUDED.avatar,
+		    updated_at = NOW()
+	`, playerID, raw); err != nil {
+		return PlayerProfile{}, fmt.Errorf("update avatar: %w", err)
+	}
+	return s.GetProfile(ctx, playerID)
 }
 
 func (s *pgStore) UpsertAchievement(ctx context.Context, playerID uuid.UUID, key string, tier, progress int) (PlayerAchievement, error) {

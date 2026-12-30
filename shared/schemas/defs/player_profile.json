@@ -2,19 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/player_profile.json",
   "title": "PlayerProfile",
+  "description": "Public profile. Never carries private settings.",
   "type": "object",
   "properties": {
     "player_id": { "type": "string" },
     "username": { "type": "string" },
     "avatar_url": { "type": "string" },
+    "avatar": {
+      "$ref": "defs/avatar_spec.json",
+      "description": "The stored spec, or the default generated from the player id when none is stored."
+    },
     "is_bot": { "type": "boolean" },
     "bot_profile": {
       "type": "string",
       "enum": ["easy", "medium", "hard", "aggressive"]
     },
-    "bio": { "type": "string" },
+    "display_name": { "type": "string", "maxLength": 32 },
+    "pronouns": { "type": "string", "maxLength": 24 },
+    "bio": { "type": "string", "maxLength": 160 },
     "country": { "type": "string" },
+    "favorite_game": { "$ref": "defs/game_id.json" },
+    "title": { "type": "string" },
+    "banner_color": { "$ref": "defs/banner_color.json" },
     "updated_at": { "type": "string", "format": "date-time" }
   },
-  "required": ["player_id", "username", "is_bot", "updated_at"]
+  "required": ["player_id", "username", "avatar", "is_bot", "updated_at"]
 }

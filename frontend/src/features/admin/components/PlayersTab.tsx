@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { admin } from '@/features/admin/api'
 import { PlayerRole } from '@/lib/api'
 import type { Player } from '@/lib/schema-generated.zod'
+import { Avatar } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -56,7 +57,7 @@ export function PlayersTab({ callerRole, callerID }: Props) {
               <tr key={p.id}>
                 <td>
                   <div className={styles.playerCell}>
-                    {p.avatar_url && <img src={p.avatar_url} alt='' className={styles.avatar} />}
+                    <Avatar playerId={p.id} size='sm' />
                     <span>{p.username}</span>
                     {p.id === callerID && <span className={styles.youBadge}>you</span>}
                   </div>

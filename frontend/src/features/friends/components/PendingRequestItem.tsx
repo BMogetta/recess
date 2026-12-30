@@ -1,10 +1,10 @@
+import { Avatar } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import styles from './FriendsPanel.module.css'
 
 interface PendingRequestItemProps {
   requesterId: string
   username: string
-  avatarUrl?: string
   onAccept: (requesterId: string) => void
   onDecline: (requesterId: string) => void
   pending: boolean
@@ -13,14 +13,13 @@ interface PendingRequestItemProps {
 export function PendingRequestItem({
   requesterId,
   username,
-  avatarUrl,
   onAccept,
   onDecline,
   pending,
 }: PendingRequestItemProps) {
   return (
     <div className={styles.friendRow} {...testId(`pending-${requesterId}`)}>
-      {avatarUrl && <img src={avatarUrl} alt='' className={styles.avatar} />}
+      <Avatar playerId={requesterId} size='sm' />
       <span className={styles.friendName}>{username}</span>
       <div className={styles.friendActions}>
         <button

@@ -100,37 +100,14 @@
 }
 
 .avatar {
-  display: block;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
   border: 1px solid var(--color-border-bright);
-  transition:
-    border-color var(--transition),
-    box-shadow var(--transition);
-}
-
-.avatarFallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border-bright);
-  background: var(--color-bg-surface);
-  color: var(--color-interactive);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-semibold);
   transition:
     border-color var(--transition),
     box-shadow var(--transition);
 }
 
 .avatarTrigger:hover .avatar,
-.avatarTrigger[aria-expanded="true"] .avatar,
-.avatarTrigger:hover .avatarFallback,
-.avatarTrigger[aria-expanded="true"] .avatarFallback {
+.avatarTrigger[aria-expanded="true"] .avatar {
   border-color: var(--color-interactive);
   box-shadow: 0 0 0 2px var(--color-interactive-glow);
 }

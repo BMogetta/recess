@@ -32,12 +32,28 @@
   flex-shrink: 0;
 }
 
-.avatar,
-.avatarPlaceholder {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
+/* A chosen banner colour tints the header and draws its top edge. The
+   value is a theme token (see banner.ts), so it follows the theme. */
+.header[data-banner] {
+  border-top: var(--space-1) solid var(--profile-banner);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--profile-banner) 28%, var(--color-bg-elevated)) 0%,
+    var(--color-bg-surface) 100%
+  );
+}
+
+.avatarSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   flex-shrink: 0;
+}
+
+.avatar {
+  width: calc(var(--space-12) + var(--space-8));
+  height: calc(var(--space-12) + var(--space-8));
   /* Accent ring with a gap, like a seal. */
   border: 2px solid var(--color-bg-surface);
   box-shadow:
@@ -45,14 +61,14 @@
     0 0 18px var(--color-interactive-glow);
 }
 
-.avatarPlaceholder {
-  background: linear-gradient(160deg, var(--color-bg-elevated), var(--color-bg-base));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  color: var(--color-interactive);
+.editAvatarBtn,
+.editProfileBtn {
+  white-space: nowrap;
+}
+
+.editProfileBtn {
+  margin-top: var(--space-2);
+  padding-left: 0;
 }
 
 .headerInfo {
@@ -99,7 +115,41 @@
   color: var(--color-interactive-hover);
 }
 
+.pronouns,
+.handle {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.handle {
+  display: block;
+  margin-top: 2px;
+}
+
+.playerTitle {
+  display: inline-block;
+  margin-top: var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.favoriteGame {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
 .bio {
+  white-space: pre-line;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   margin: 2px 0 0;
@@ -387,10 +437,9 @@
     gap: var(--space-3);
   }
 
-  .avatar,
-  .avatarPlaceholder {
-    width: 44px;
-    height: 44px;
+  .avatar {
+    width: var(--space-12);
+    height: var(--space-12);
   }
 
   .statsBar {

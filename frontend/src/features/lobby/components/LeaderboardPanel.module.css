@@ -165,12 +165,6 @@
   color: var(--color-interactive-hover);
 }
 
-.avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-}
-
 .table .rating {
   font-family: var(--font-mono);
   color: var(--color-interactive);

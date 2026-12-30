@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { type DMConversation as DMConversationType, dmConversations } from '@/features/friends/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
+import { Avatar } from '@/ui/avatar'
 import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
 import { testId } from '@/utils/testId'
 import { DMConversation } from './DMConversation'
@@ -111,9 +112,7 @@ export function DMInboxPanel({
                 setSelectedUsername(conv.other_username)
               }}
             >
-              {conv.other_avatar_url && (
-                <img src={conv.other_avatar_url} alt='' className={styles.avatar} />
-              )}
+              <Avatar playerId={conv.other_player_id} size='md' />
               <div className={styles.convInfo}>
                 <span className={styles.convName}>{conv.other_username}</span>
                 <span className={styles.convPreview}>

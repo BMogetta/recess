@@ -53,6 +53,7 @@ const (
 	MigrationAdminAborted      Migration = "017_admin_aborted_results.up.sql"
 	MigrationAuditTrail        Migration = "018_audit_trail.up.sql"
 	MigrationDMReadWindows     Migration = "019_dm_read_audit_windows.up.sql"
+	MigrationProfileIdentity   Migration = "020_profile_identity.up.sql"
 )
 
 const (

@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { players } from '@/lib/api'
+import type { PlayerProfile } from '@/lib/schema-generated.zod'
+import { Avatar } from '../Avatar'
+import { defaultAvatarSpec } from '../avatarSpec'
+import { avatarDataUri } from '../renderAvatar'
+
+function withClient(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('Avatar', () => {
+  it('renders the default avatar of the player without a provider', () => {
+    render(<Avatar playerId='p1' />)
+    const img = screen.getByTestId('avatar-p1')
+    expect(img).toHaveAttribute('src', avatarDataUri(defaultAvatarSpec('p1')))
+    // Decorative by default: a visible name sits next to it.
+    expect(img).toHaveAttribute('alt', '')
+  })
+
+  it('uses the label as its accessible name', () => {
+    render(<Avatar playerId='p1' label='Avatar of Alice' />)
+    expect(screen.getByRole('img', { name: 'Avatar of Alice' })).toBeInTheDocument()
+  })
+
+  it('renders an explicit spec without fetching', () => {
+    const spy = vi.spyOn(players, 'profile')
+    const spec = defaultAvatarSpec('someone-else')
+    render(withClient(<Avatar playerId='p1' spec={spec} />))
+    expect(screen.getByTestId('avatar-p1')).toHaveAttribute('src', avatarDataUri(spec))
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('shows the saved avatar from the profile once it loads', async () => {
+    const saved = defaultAvatarSpec('saved-face')
+    vi.spyOn(players, 'profile').mockResolvedValue({
+      player_id: 'p1',
+      username: 'alice',
+      is_bot: false,
+      avatar: saved,
+      updated_at: '2026-01-01T00:00:00Z',
+    } as PlayerProfile)
+
+    render(withClient(<Avatar playerId='p1' />))
+    // Default first, so there is never an empty circle.
+    expect(screen.getByTestId('avatar-p1')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p1')),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('avatar-p1')).toHaveAttribute('src', avatarDataUri(saved)),
+    )
+  })
+
+  it('keeps the default when the profile request fails', async () => {
+    const spy = vi.spyOn(players, 'profile').mockRejectedValue(new Error('boom'))
+    render(withClient(<Avatar playerId='p1' />))
+    await waitFor(() => expect(spy).toHaveBeenCalled())
+    expect(screen.getByTestId('avatar-p1')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p1')),
+    )
+  })
+})

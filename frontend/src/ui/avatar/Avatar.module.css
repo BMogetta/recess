@@ -1,0 +1,42 @@
+/* The SVG carries its own circle (radius 50), so the image only needs a
+   square box; border-radius keeps hover rings and transparent backgrounds
+   round too. */
+.avatar {
+  display: block;
+  flex-shrink: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-bg-elevated);
+  object-fit: cover;
+  user-select: none;
+}
+
+.xs {
+  width: var(--space-5);
+  height: var(--space-5);
+}
+
+.sm {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+
+.md {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+.lg {
+  width: var(--space-12);
+  height: var(--space-12);
+}
+
+.xl {
+  width: calc(var(--space-12) * 2);
+  height: calc(var(--space-12) * 2);
+}
+
+.fill {
+  width: 100%;
+  height: 100%;
+}

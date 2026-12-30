@@ -11,7 +11,7 @@ Routes are evaluated by priority (highest wins). When multiple routes match, the
 | 200 | `/otlp/*` | otel-collector | 4318 |
 | 150 | `/ws/*` | ws-gateway | 8084 |
 | 100 | `/auth/*` except `/auth/bot-login` | auth-service | 8081 |
-| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/{profile,friends,block,mute,mutes,achievements,report,settings}`, `/api/v1/admin/{players,allowed-emails,bans,reports,broadcast,audit-logs}` | user-service | 8082 |
+| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/{profile,friends,block,mute,mutes,achievements,report,settings}` (prefix match, so `profile/avatar` too), `/api/v1/admin/{players,allowed-emails,bans,reports,broadcast,audit-logs}` | user-service | 8082 |
 | 50 | `/api/v1/rooms/{id}/messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm/*` | chat-service | 8083 |
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service | 8085 |
 | 50 | `/api/v1/players/{id}/notifications`, `/api/v1/notifications/*` | notification-service | 8086 |

@@ -20,6 +20,7 @@ import type {
   RoomMessage,
   SystemStats,
 } from '@/lib/schema-generated.zod'
+import { defaultAvatarSpec } from '@/ui/avatar'
 
 // ---------------------------------------------------------------------------
 // Static API fixtures for the dev page preview. Shapes follow the generated
@@ -407,6 +408,11 @@ export const STATS: PlayerStats = {
 export const PROFILE: PlayerProfile = {
   player_id: ME.id,
   username: ME.username,
+  avatar: defaultAvatarSpec(ME.id),
+  display_name: 'Bruno M.',
+  pronouns: 'he/him',
+  favorite_game: 'rootaccess',
+  banner_color: 'sheet-tint-blue',
   is_bot: false,
   bio: 'Plays Root Access late at night. Always holds the firewall.',
   country: 'AR',

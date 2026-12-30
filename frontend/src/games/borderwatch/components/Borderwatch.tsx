@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { Avatar } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { GameTable } from '@/ui/layout'
 import {
@@ -591,6 +592,7 @@ export function Borderwatch({
             {...testId('bw-panel-opp')}
           >
             <PlayerPlate
+              playerId={opponent}
               name={getUsername(opponent)}
               info={players.find(p => p.id === opponent)}
               isTurn={currentPlayerId === opponent && !matchOver}
@@ -664,6 +666,7 @@ export function Borderwatch({
             <div className={styles.seatInfo}>
               {status}
               <PlayerPlate
+                playerId={self}
                 name={getUsername(self)}
                 info={players.find(p => p.id === self)}
                 isTurn={currentPlayerId === self && !matchOver}
@@ -781,6 +784,7 @@ function NotesToggle({
 // ---------------------------------------------------------------------------
 
 interface PlateProps {
+  playerId: string
   name: string
   info?: PlayerInfo
   isTurn: boolean
@@ -794,6 +798,7 @@ interface PlateProps {
 
 /** Name and counters of a seat, compact enough to sit beside a hand. */
 function PlayerPlate({
+  playerId,
   name,
   info,
   isTurn,
@@ -809,6 +814,7 @@ function PlayerPlate({
     <header className={styles.plate}>
       <span className={styles.plateName}>
         <span className={styles.turnDot} aria-hidden='true' />
+        <Avatar playerId={playerId} size='sm' />
         <span className={styles.playerName}>{name}</span>
         {isTurn && <span className={styles.turnChip}>{t('borderwatch.turn')}</span>}
       </span>

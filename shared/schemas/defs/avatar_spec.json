@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/avatar_spec.json",
+  "title": "AvatarSpec",
+  "description": "Versioned avatar spec, rendered client-side as SVG with the DiceBear Lorelei style. Every option is an enum, so no free-form string reaches the renderer. Optional parts use \"none\". Colors are 6-digit hex without \"#\".",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "style": {
+      "type": "string",
+      "const": "lorelei"
+    },
+    "options": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "head": {
+          "type": "string",
+          "enum": [
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04"
+          ]
+        },
+        "hair": {
+          "type": "string",
+          "enum": [
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04",
+            "variant05",
+            "variant06",
+            "variant07",
+            "variant08",
+            "variant09",
+            "variant10",
+            "variant11",
+            "variant12",
+            "variant13",
+            "variant14",
+            "variant15",
+            "variant16",
+            "variant17",
+            "variant18",
+            "variant19",
+            "variant20",
+            "variant21",
+            "variant22",
+            "variant23",
+            "variant24",
+            "variant25",
+            "variant26",
+            "variant27",
+            "variant28",
+            "variant29",
+            "variant30",
+            "variant31",
+            "variant32",
+            "variant33",
+            "variant34",
+            "variant35",
+            "variant36",
+            "variant37",
+            "variant38",
+            "variant39",
+            "variant40",
+            "variant41",
+            "variant42",
+            "variant43",
+            "variant44",
+            "variant45",
+            "variant46",
+            "variant47",
+            "variant48"
+          ]
+        },
+        "hairColor": {
+          "type": "string",
+          "enum": [
+            "000000",
+            "2c1b18",
+            "4a312c",
+            "724133",
+            "a55728",
+            "b58143",
+            "d6b370",
+            "e8e1e1",
+            "c93305",
+            "ec6a8f",
+            "5b7fd6",
+            "5aa36b"
+          ]
+        },
+        "eyes": {
+          "type": "string",
+          "enum": [
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04",
+            "variant05",
+            "variant06",
+            "variant07",
+            "variant08",
+            "variant09",
+            "variant10",
+            "variant11",
+            "variant12",
+            "variant13",
+            "variant14",
+            "variant15",
+            "variant16",
+            "variant17",
+            "variant18",
+            "variant19",
+            "variant20",
+            "variant21",
+            "variant22",
+            "variant23",
+            "variant24"
+          ]
+        },
+        "eyebrows": {
+          "type": "string",
+          "enum": [
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04",
+            "variant05",
+            "variant06",
+            "variant07",
+            "variant08",
+            "variant09",
+            "variant10",
+            "variant11",
+            "variant12",
+            "variant13"
+          ]
+        },
+        "mouth": {
+          "type": "string",
+          "enum": [
+            "happy01",
+            "happy02",
+            "happy03",
+            "happy04",
+            "happy05",
+            "happy06",
+            "happy07",
+            "happy08",
+            "happy09",
+            "happy10",
+            "happy11",
+            "happy12",
+            "happy13",
+            "happy14",
+            "happy15",
+            "happy16",
+            "happy17",
+            "happy18",
+            "sad01",
+            "sad02",
+            "sad03",
+            "sad04",
+            "sad05",
+            "sad06",
+            "sad07",
+            "sad08",
+            "sad09"
+          ]
+        },
+        "nose": {
+          "type": "string",
+          "enum": [
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04",
+            "variant05",
+            "variant06"
+          ]
+        },
+        "skinColor": {
+          "type": "string",
+          "enum": [
+            "ffffff",
+            "fde7d6",
+            "f8d2b4",
+            "efbf98",
+            "d9a066",
+            "b5794a",
+            "8d5524",
+            "5f3920"
+          ]
+        },
+        "freckles": {
+          "type": "string",
+          "enum": [
+            "none",
+            "variant01"
+          ]
+        },
+        "beard": {
+          "type": "string",
+          "enum": [
+            "none",
+            "variant01",
+            "variant02"
+          ]
+        },
+        "glasses": {
+          "type": "string",
+          "enum": [
+            "none",
+            "variant01",
+            "variant02",
+            "variant03",
+            "variant04",
+            "variant05"
+          ]
+        },
+        "glassesColor": {
+          "type": "string",
+          "enum": [
+            "000000",
+            "5a3e2b",
+            "b58143",
+            "c0c0c0",
+            "c93305",
+            "5b7fd6",
+            "5aa36b",
+            "8e5bd6"
+          ]
+        },
+        "earrings": {
+          "type": "string",
+          "enum": [
+            "none",
+            "variant01",
+            "variant02",
+            "variant03"
+          ]
+        },
+        "earringsColor": {
+          "type": "string",
+          "enum": [
+            "000000",
+            "5a3e2b",
+            "b58143",
+            "c0c0c0",
+            "c93305",
+            "5b7fd6",
+            "5aa36b",
+            "8e5bd6"
+          ]
+        },
+        "hairAccessories": {
+          "type": "string",
+          "enum": [
+            "none",
+            "flowers"
+          ]
+        },
+        "hairAccessoriesColor": {
+          "type": "string",
+          "enum": [
+            "000000",
+            "5a3e2b",
+            "b58143",
+            "c0c0c0",
+            "c93305",
+            "5b7fd6",
+            "5aa36b",
+            "8e5bd6"
+          ]
+        },
+        "backgroundColor": {
+          "type": "string",
+          "enum": [
+            "transparent",
+            "f3e3c3",
+            "f6d3c5",
+            "dfe8d0",
+            "d3e2f2",
+            "e6daf2",
+            "f2e6a8",
+            "d9d9d9"
+          ]
+        }
+      },
+      "required": [
+        "head",
+        "hair",
+        "hairColor",
+        "eyes",
+        "eyebrows",
+        "mouth",
+        "nose",
+        "skinColor",
+        "freckles",
+        "beard",
+        "glasses",
+        "glassesColor",
+        "earrings",
+        "earringsColor",
+        "hairAccessories",
+        "hairAccessoriesColor",
+        "backgroundColor"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "style",
+    "options"
+  ]
+}

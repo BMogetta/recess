@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Avatar } from '@/ui/avatar'
 import { OpponentHand } from '@/ui/cards'
 import { DimOverlay, useHintsEnabled } from '@/ui/hints'
 import { testId } from '@/utils/testId'
@@ -77,6 +78,7 @@ export function PlayerBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
+            <Avatar playerId={playerId} size='sm' />
             <span className={styles.username}>{username}</span>
             {isBot && (
               <span className={styles.botBadge}>

@@ -12,6 +12,8 @@
     "test:fit": "playwright test -c playwright.fit.config.ts"
   },
   "dependencies": {
+    "@dicebear/core": "9.4.3",
+    "@dicebear/lorelei": "9.4.3",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/api-logs": "^0.221.0",
     "@opentelemetry/core": "^2.10.0",

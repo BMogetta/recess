@@ -53,6 +53,32 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 | 10 | `/api/*` (catchall) | game-server |
 | 1 | `/` (catchall) | frontend |
 
+### Public profile and avatar (REST, user-service)
+
+`GET /api/v1/players/{id}/profile` is public and returns `defs/player_profile.json`:
+identity (`username`, `is_bot`, `bot_profile`), the profile fields
+(`display_name`, `pronouns`, `bio`, `country`, `favorite_game`, `title`,
+`banner_color`) and `avatar`. It never carries player settings.
+
+- `avatar` is always present: the stored spec, or the default generated from
+  the player id when none is stored (or the stored one no longer validates).
+  The spec (`defs/avatar_spec.json`) is `{version: 1, style: "lorelei",
+  options}` where every option is an enum, so no free-form string reaches the
+  client's SVG renderer. Clients render it with DiceBear; it is never an image.
+  The default is `avatar.Default` in `shared/avatar` and `defaultAvatarSpec` in
+  the frontend; `shared/avatar/testdata/defaults.json` pins both.
+- `PUT /api/v1/players/{id}/profile` (`upsert_profile.request.json`) replaces
+  every editable field; an omitted or empty field is cleared. Length limits are
+  in the schema and in the `users.player_profiles` CHECKs. `favorite_game` is
+  `defs/game_id.json` (a game-server test keeps it equal to the registry),
+  `banner_color` is `defs/banner_color.json` (theme token names), and `title`
+  must name an achievement the caller has unlocked (tier 1 or more), else 422.
+- `PUT /api/v1/players/{id}/profile/avatar` (`update_avatar.request.json`)
+  stores a spec; anything outside the enums is a 400.
+
+Both writes require the caller to be `{id}` (403 otherwise). A new profile row
+stores the default avatar, so creating a profile never leaves it empty.
+
 ---
 
 ## gRPC contracts

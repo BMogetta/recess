@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/banner_color.json",
+  "title": "BannerColor",
+  "description": "Profile banner color, named after a theme palette token (--color-<value>) so it follows the active theme.",
+  "type": "string",
+  "enum": [
+    "interactive",
+    "interactive-dim",
+    "success",
+    "danger",
+    "warning",
+    "card-back",
+    "sheet-tint-blue",
+    "sheet-tint-green"
+  ]
+}

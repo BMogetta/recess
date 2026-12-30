@@ -228,7 +228,6 @@ export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: 
                 key={f.friend_id}
                 requesterId={f.friend_id}
                 username={f.friend_username}
-                avatarUrl={f.friend_avatar_url}
                 onAccept={id => {
                   setPendingId(id)
                   acceptMut.mutate(id)

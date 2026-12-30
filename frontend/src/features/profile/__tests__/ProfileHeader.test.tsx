@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { ProfileHeader } from '../components/ProfileHeader'
 
 describe('ProfileHeader', () => {
@@ -11,22 +13,54 @@ describe('ProfileHeader', () => {
     expect(screen.getByText('I love board games')).toBeInTheDocument()
   })
 
-  it('renders avatar image when provided', () => {
+  it('renders the saved avatar spec with an accessible name', () => {
+    const spec = defaultAvatarSpec('saved')
+    render(<ProfileHeader playerId='p1' username='alice' avatar={spec} isLoading={false} />)
+    const img = screen.getByRole('img', { name: 'Avatar of alice' })
+    expect(img).toHaveAttribute('src', avatarDataUri(spec))
+  })
+
+  it('falls back to the default avatar, never an empty circle', () => {
+    render(<ProfileHeader playerId='p1' username='alice' isLoading={false} />)
+    expect(screen.getByRole('img', { name: 'Avatar of alice' })).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p1')),
+    )
+  })
+
+  it('shows the display name, handle, pronouns, title and favorite game', () => {
     render(
       <ProfileHeader
         playerId='p1'
         username='alice'
-        avatarUrl='https://example.com/avatar.png'
+        displayName='Alice L.'
+        pronouns='she/her'
+        title='first_win'
+        favoriteGame='borderwatch'
         isLoading={false}
       />,
     )
-    const img = screen.getByAltText('alice')
-    expect(img).toHaveAttribute('src', 'https://example.com/avatar.png')
+    expect(screen.getByTestId('profile-username')).toHaveTextContent('Alice L.')
+    expect(screen.getByTestId('profile-handle')).toHaveTextContent('@alice')
+    expect(screen.getByTestId('profile-pronouns')).toHaveTextContent('she/her')
+    expect(screen.getByTestId('profile-title')).toBeInTheDocument()
+    expect(screen.getByTestId('profile-favorite-game')).toHaveTextContent('Borderwatch')
   })
 
-  it('renders avatar placeholder when no image', () => {
-    render(<ProfileHeader playerId='p1' username='alice' isLoading={false} />)
-    expect(screen.getByText('A')).toBeInTheDocument()
+  it('offers edit buttons only when handlers are given', () => {
+    const { rerender } = render(<ProfileHeader playerId='p1' username='alice' isLoading={false} />)
+    expect(screen.queryByTestId('profile-edit-avatar-btn')).toBeNull()
+    rerender(
+      <ProfileHeader
+        playerId='p1'
+        username='alice'
+        isLoading={false}
+        onEditAvatar={() => {}}
+        onEditProfile={() => {}}
+      />,
+    )
+    expect(screen.getByTestId('profile-edit-avatar-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('profile-edit-btn')).toBeInTheDocument()
   })
 
   it('renders country when provided', () => {
