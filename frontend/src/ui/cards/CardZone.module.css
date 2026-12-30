@@ -1,8 +1,8 @@
 /* CardZone: a destination on the table */
 
 .zone {
-  --zone-card-w: 112px;
-  --zone-card-h: 156px;
+  --zone-card-w: var(--card-w-md);
+  --zone-card-h: calc(var(--zone-card-w) * var(--card-ratio));
   position: relative;
   display: flex;
   align-items: center;
@@ -18,13 +18,11 @@
 }
 
 .zone[data-size="sm"] {
-  --zone-card-w: 60px;
-  --zone-card-h: 84px;
+  --zone-card-w: var(--card-w-sm);
 }
 
 .zone[data-size="lg"] {
-  --zone-card-w: 132px;
-  --zone-card-h: 184px;
+  --zone-card-w: var(--card-w-lg);
 }
 
 /* Empty slot outline: an inset card-shaped well. */
@@ -108,21 +106,4 @@
   box-shadow: var(--shadow-card);
   z-index: var(--z-raised);
   pointer-events: none;
-}
-
-@media (max-width: 640px) {
-  .zone {
-    --zone-card-w: 88px;
-    --zone-card-h: 123px;
-  }
-
-  .zone[data-size="sm"] {
-    --zone-card-w: 48px;
-    --zone-card-h: 67px;
-  }
-
-  .zone[data-size="lg"] {
-    --zone-card-w: 104px;
-    --zone-card-h: 146px;
-  }
 }

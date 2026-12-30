@@ -3,8 +3,12 @@ import { PREVIEW_SCENARIOS, type PreviewScenario } from '@/features/devtools/gam
 import {
   GamesPreview,
   type GamesPreviewSelection,
+  PREVIEW_FRAMES,
+  PREVIEW_LANGS,
   PREVIEW_THEMES,
   PREVIEW_VIEWS,
+  type PreviewFrame,
+  type PreviewLang,
   type PreviewTheme,
   type PreviewView,
 } from '@/features/devtools/games-preview/GamesPreview'
@@ -23,6 +27,13 @@ export const Route = createFileRoute('/dev/games')({
     game: pick<PreviewView>(PREVIEW_VIEWS, search.game, 'rootaccess'),
     scenario: pick<PreviewScenario>(PREVIEW_SCENARIOS, search.scenario, 'myTurn'),
     theme: pick<PreviewTheme>(PREVIEW_THEMES, search.theme, 'dark'),
+    // Optional: absent keeps the URL clean and the current language.
+    ...(PREVIEW_FRAMES.includes(search.frame as PreviewFrame)
+      ? { frame: search.frame as PreviewFrame }
+      : {}),
+    ...(PREVIEW_LANGS.includes(search.lang as PreviewLang)
+      ? { lang: search.lang as PreviewLang }
+      : {}),
   }),
   component: GamesPreviewRoute,
 })

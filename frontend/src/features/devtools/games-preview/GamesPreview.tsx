@@ -7,6 +7,7 @@ import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { teamSummary } from '@/features/game/team-result'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
+import headerStyles from '@/features/lobby/components/AppHeader.module.css'
 import type {
   BorderwatchState,
   CentralYardState,
@@ -71,10 +72,23 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   containmentprotocol: 'Containment Protocol',
 }
 
+export const PREVIEW_FRAMES = ['preview', 'app'] as const
+/**
+ * 'preview' shows the preview toolbars; 'app' hides them behind a stand-in
+ * of the real app header, so a game gets exactly the space it has in a real
+ * session (used by the fit checks).
+ */
+export type PreviewFrame = (typeof PREVIEW_FRAMES)[number]
+
+export const PREVIEW_LANGS = ['en', 'es'] as const
+export type PreviewLang = (typeof PREVIEW_LANGS)[number]
+
 export interface GamesPreviewSelection {
   game: PreviewView
   scenario: PreviewScenario
   theme: PreviewTheme
+  frame?: PreviewFrame
+  lang?: PreviewLang
 }
 
 interface Props extends GamesPreviewSelection {
@@ -101,9 +115,24 @@ export function usePreviewTheme(theme: PreviewTheme) {
  * tiny local reducer, so card motion and layout can be checked in every theme
  * without a backend.
  */
-export function GamesPreview({ game, scenario, theme, onChange }: Props) {
+export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, onChange }: Props) {
   usePreviewTheme(theme)
+  usePreviewLang(lang)
   const [resetKey, setResetKey] = useState(0)
+
+  if (frame === 'app' && isGameView(game)) {
+    return (
+      <div className={styles.root} {...testId('games-preview')}>
+        <AppHeaderStandIn />
+        <GameStage
+          key={`${game}-${scenario}-${resetKey}`}
+          game={game}
+          scenario={scenario}
+          bare={true}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={styles.root} {...testId('games-preview')}>
@@ -159,6 +188,45 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
         <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
       )}
     </div>
+  )
+}
+
+/** Switches the UI language for the preview and restores it on unmount. */
+function usePreviewLang(lang: PreviewLang | undefined) {
+  const { i18n } = useTranslation()
+  const previous = useRef(i18n.language)
+  useEffect(() => {
+    const initial = previous.current
+    return () => {
+      void i18n.changeLanguage(initial)
+    }
+  }, [i18n])
+  useEffect(() => {
+    if (lang) void i18n.changeLanguage(lang)
+  }, [lang, i18n])
+}
+
+/**
+ * Same box as the real AppHeader (same classes, same icon button sizes), so
+ * the game below it gets the height it has in a real session.
+ */
+function AppHeaderStandIn() {
+  return (
+    <header className={headerStyles.header} {...testId('preview-app-header')}>
+      <span className={headerStyles.logo}>
+        <span className={headerStyles.logoIcon} aria-hidden='true'>
+          ♟
+        </span>
+        <span className={headerStyles.logoText}>RECESS</span>
+      </span>
+      <div className={headerStyles.actions} aria-hidden='true'>
+        <span className={headerStyles.iconBtn} />
+        <span className={headerStyles.iconBtn} />
+        <span className={headerStyles.divider} />
+        <span className={headerStyles.iconBtn} />
+        <span className={headerStyles.iconBtn} />
+      </div>
+    </header>
   )
 }
 
@@ -246,7 +314,16 @@ export function Segmented<T extends string>({
 const OPPONENT_THINK_MS = 900
 const OPPONENT_POOL = ['ping', 'sniffer', 'firewall', 'backdoor', 'buffer_overflow']
 
-function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewScenario }) {
+function GameStage({
+  game,
+  scenario,
+  bare = false,
+}: {
+  game: PreviewGame
+  scenario: PreviewScenario
+  /** Hides the preview-only tools so the stage matches the real game page. */
+  bare?: boolean
+}) {
   const { t } = useTranslation()
   const [fixture, setFixture] = useState<PreviewFixture<unknown>>(() => getFixture(game, scenario))
   const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null)
@@ -411,17 +488,19 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
   return (
     <div className={`${gameStyles.root} ${styles.stage}`} {...testId('preview-stage')}>
       <div className={gameStyles.panel}>
-        <div className={styles.stageTools}>
-          <button
-            type='button'
-            className='btn btn-ghost btn-sm'
-            aria-pressed={rejectNext}
-            onClick={() => setRejectNext(r => !r)}
-            {...testId('preview-reject-next')}
-          >
-            {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
-          </button>
-        </div>
+        {!bare && (
+          <div className={styles.stageTools}>
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              aria-pressed={rejectNext}
+              onClick={() => setRejectNext(r => !r)}
+              {...testId('preview-reject-next')}
+            >
+              {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
+            </button>
+          </div>
+        )}
         <GameTopBar
           gameId={game}
           moveCount={moveCount}

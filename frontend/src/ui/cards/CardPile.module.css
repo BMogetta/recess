@@ -1,8 +1,8 @@
 /* CardPile: draw deck with a visible edge that thins as it empties */
 
 .pile {
-  --pile-w: 112px;
-  --pile-h: 156px;
+  --pile-w: var(--card-w-md);
+  --pile-h: calc(var(--pile-w) * var(--card-ratio));
   --pile-thickness: 4px;
   position: relative;
   display: inline-block;
@@ -11,13 +11,11 @@
 }
 
 .pile[data-size="sm"] {
-  --pile-w: 60px;
-  --pile-h: 84px;
+  --pile-w: var(--card-w-sm);
 }
 
 .pile[data-size="lg"] {
-  --pile-w: 132px;
-  --pile-h: 184px;
+  --pile-w: var(--card-w-lg);
 }
 
 /* Paper edge: a solid block offset under the cards. */
@@ -61,21 +59,4 @@
   box-shadow: var(--shadow-card);
   pointer-events: none;
   z-index: var(--z-raised);
-}
-
-@media (max-width: 640px) {
-  .pile {
-    --pile-w: 88px;
-    --pile-h: 123px;
-  }
-
-  .pile[data-size="sm"] {
-    --pile-w: 48px;
-    --pile-h: 67px;
-  }
-
-  .pile[data-size="lg"] {
-    --pile-w: 104px;
-    --pile-h: 146px;
-  }
 }

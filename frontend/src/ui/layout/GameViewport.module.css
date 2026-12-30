@@ -1,0 +1,156 @@
+/* GameViewport: in-game layout that fits its parent exactly. The root is a
+   size container, so the grid inside can query the space the game really
+   has, and so can every region (container query units resolve against it). */
+
+.root {
+  container: game-viewport / size;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.grid {
+  /* Hand cards take about a fifth of the game height, within the kit's
+     small and regular sizes. Games may override --gv-hand-share. */
+  --gv-hand-share: 19cqh;
+  --gv-card-w: clamp(44px, min(calc(var(--gv-hand-share) / 1.4), 11cqw), 112px);
+  --gv-side-w: clamp(200px, 22cqw, 300px);
+  --gv-gap: var(--space-2);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "opponents"
+    "board"
+    "actions"
+    "hand";
+  gap: var(--gv-gap);
+  height: 100%;
+  min-height: 0;
+}
+
+.grid[data-side] {
+  grid-template-columns: minmax(0, 1fr) var(--gv-side-w);
+  grid-template-areas:
+    "opponents side"
+    "board side"
+    "actions side"
+    "hand side";
+}
+
+/* Opponents in the rail: the board spans the first row, so it starts at the
+   top of the viewport and the side column holds opponents, then the panel. */
+.grid[data-side][data-opponents="side"] {
+  grid-template-areas:
+    "board opponents"
+    "board side"
+    "actions side"
+    "hand side";
+}
+
+.opponents,
+.board,
+.actions,
+.hand,
+.side {
+  min-width: 0;
+  min-height: 0;
+}
+
+.opponents {
+  grid-area: opponents;
+}
+
+.board {
+  grid-area: board;
+  container: gv-board / size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Safety net: a board that cannot shrink any further scrolls inside its
+     own region instead of pushing the page. */
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.actions {
+  grid-area: actions;
+}
+
+.hand {
+  grid-area: hand;
+  /* The card kit sizes hand cards and small piles from these. */
+  --card-w-md: var(--gv-card-w);
+  --card-w-sm: calc(var(--gv-card-w) * 0.6);
+}
+
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gv-gap);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The toggle only exists for the folded side panel on narrow screens. Two
+   classes beat the global .btn display. */
+.grid .sideToggle {
+  display: none;
+}
+
+/* Narrow: one column. The side panel becomes a sheet the player opens over
+   the top of the board; the board and the hand never leave the screen. */
+@container game-viewport (max-width: 768px) {
+  .grid {
+    --gv-hand-share: 17cqh;
+    --gv-gap: var(--space-1);
+  }
+
+  /* The toggle shares the actions row, so it never covers the board. */
+  .grid[data-side],
+  .grid[data-side][data-opponents="side"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "opponents opponents"
+      "board board"
+      "actions toggle"
+      "hand hand";
+  }
+
+  .grid .sideToggle {
+    display: inline-flex;
+    grid-area: toggle;
+    align-self: center;
+  }
+
+  /* Opens over the bottom of the board, next to its toggle. */
+  .side {
+    grid-area: board;
+    align-self: end;
+    justify-self: end;
+    z-index: var(--z-raised);
+    width: min(100%, 320px);
+    max-height: 100%;
+    padding: var(--space-3);
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border-bright);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card-raised);
+  }
+
+  .grid:not([data-side-open]) .side {
+    display: none;
+  }
+}
+
+@container game-viewport (max-width: 640px) {
+  .grid {
+    --gv-hand-share: 16cqh;
+  }
+}
