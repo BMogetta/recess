@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.4.2-alpha.1...auth-service-v0.5.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* propagate traces across async hops, correlate logs and add queue metrics ([#351](https://github.com/BMogetta/recess/issues/351)) ([4355944](https://github.com/BMogetta/recess/commit/4355944f7316b2f9e02e552b29c3e2ebe1dedb7f))
+
 ## [0.4.2-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.4.1-alpha.1...auth-service-v0.4.2-alpha.1) (2026-12-30)
 
 
