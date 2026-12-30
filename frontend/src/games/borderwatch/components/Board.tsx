@@ -377,7 +377,21 @@ function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
           {content}
         </button>
       ) : (
-        <div className={styles.marker} data-owner={owner} {...testId(`bw-marker-${index}`)}>
+        // Focusable without an action so keyboard users can open the same
+        // owner tooltip that hover shows; the label carries its text.
+        <div
+          className={styles.marker}
+          data-owner={owner}
+          role='img'
+          aria-label={tip}
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: focus exposes the tooltip
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'Escape') setTipDismissed(true)
+          }}
+          onBlur={() => setTipDismissed(false)}
+          {...testId(`bw-marker-${index}`)}
+        >
           {content}
         </div>
       )}

@@ -381,7 +381,7 @@ button.marker[data-claim] .icon {
 
 button.side:focus-visible,
 .slotButton:focus-visible,
-button.marker:focus-visible {
+.marker:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
