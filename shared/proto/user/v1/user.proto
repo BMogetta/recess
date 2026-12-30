@@ -5,6 +5,7 @@
 //          notification-service (accept friend request on notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame)
+//          chat-service (DM permission, CanSendDirectMessage)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -45,6 +46,12 @@ service UserService {
   // must call it and drop the invite when allowed=false; user-service owns
   // both inputs, so callers never read them directly.
   rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse);
+
+  // CanSendDirectMessage decides whether sender may send recipient a direct
+  // message: never across a block, never when the recipient set
+  // allow_dms=nobody, and only between friends when allow_dms=friends_only.
+  // chat-service calls it before storing a DM; user-service owns every input.
+  rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -110,4 +117,16 @@ message CanInviteToGameRequest {
 message CanInviteToGameResponse {
   bool   allowed = 1;
   string reason  = 2; // "" when allowed | "blocked" | "friends_only"
+}
+
+// --- Direct messages ---------------------------------------------------------
+
+message CanSendDirectMessageRequest {
+  string sender_id    = 1; // UUID
+  string recipient_id = 2; // UUID
+}
+
+message CanSendDirectMessageResponse {
+  bool   allowed = 1;
+  string reason  = 2; // "" when allowed | "blocked" | "nobody" | "friends_only"
 }

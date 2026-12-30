@@ -15,14 +15,22 @@ import (
 	sharedmw "github.com/recess/shared/middleware"
 )
 
-// UserChecker abstracts the gRPC call to user-service for relationship checks.
-// When nil, the DM handler fails closed and rejects every DM.
+// UserChecker abstracts the gRPC call to user-service that decides whether a
+// DM may be sent. user-service owns every input (the recipient's allow_dms
+// setting, friendships and blocks), so chat-service never reads them itself.
+// When nil, or when the call fails, the DM handler fails closed with 503.
 type UserChecker interface {
-	// FriendshipStatus returns the relationship between two players as
-	// user-service reports it: "none", "pending", "accepted" or "blocked"
-	// (a block in either direction).
-	FriendshipStatus(ctx context.Context, playerAID, playerBID string) (string, error)
+	// CanSendDirectMessage reports whether senderID may DM recipientID. When
+	// refused, reason is one of the DMDenied* values.
+	CanSendDirectMessage(ctx context.Context, senderID, recipientID string) (allowed bool, reason string, err error)
 }
+
+// Reasons user-service gives when it refuses a DM (CanSendDirectMessage).
+const (
+	DMDeniedBlocked     = "blocked"
+	DMDeniedNobody      = "nobody"
+	DMDeniedFriendsOnly = "friends_only"
+)
 
 // FlagChatEnabled is the Unleash flag that gates message sends (room + DM).
 // When OFF, send endpoints return 503; reads, reports, and moderation still

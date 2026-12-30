@@ -191,3 +191,52 @@ func (s *Server) CanInviteToGame(ctx context.Context, req *userv1.CanInviteToGam
 	}
 	return &userv1.CanInviteToGameResponse{Allowed: true}, nil
 }
+
+// Reasons CanSendDirectMessage gives when it refuses a DM.
+const (
+	DMDeniedBlocked     = "blocked"
+	DMDeniedNobody      = "nobody"
+	DMDeniedFriendsOnly = "friends_only"
+)
+
+// CanSendDirectMessage is the server-side gate for direct messages. A block in
+// either direction always refuses; otherwise the recipient's allow_dms
+// setting decides: nobody refuses everyone, friends_only refuses anyone who
+// is not an accepted friend.
+func (s *Server) CanSendDirectMessage(ctx context.Context, req *userv1.CanSendDirectMessageRequest) (*userv1.CanSendDirectMessageResponse, error) {
+	senderID, err := uuid.Parse(req.SenderId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid sender_id: %v", err)
+	}
+	recipientID, err := uuid.Parse(req.RecipientId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid recipient_id: %v", err)
+	}
+	if senderID == recipientID {
+		return nil, status.Error(codes.InvalidArgument, "sender and recipient are the same player")
+	}
+
+	friendship, err := s.store.GetFriendship(ctx, senderID, recipientID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get friendship: %v", err)
+	}
+	if friendship.Status == store.FriendshipStatusBlocked {
+		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedBlocked}, nil
+	}
+
+	settings, err := s.store.GetPlayerSettings(ctx, recipientID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get settings: %v", err)
+	}
+	allow := store.AllowDMsAnyone
+	if settings.Settings.AllowDMs != nil {
+		allow = *settings.Settings.AllowDMs
+	}
+	switch {
+	case allow == store.AllowDMsNobody:
+		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedNobody}, nil
+	case allow == store.AllowDMsFriendsOnly && friendship.Status != store.FriendshipStatusAccepted:
+		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedFriendsOnly}, nil
+	}
+	return &userv1.CanSendDirectMessageResponse{Allowed: true}, nil
+}

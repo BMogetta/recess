@@ -115,13 +115,14 @@ proposal and make no call.
 
 ### `user.v1.UserService`
 **Owner:** user-service
-**Callers:** game-server, ws-gateway
+**Callers:** game-server, ws-gateway, chat-service
 
 ```protobuf
 rpc GetProfile(GetProfileRequest)   returns (GetProfileResponse)
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
+rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse)
 ```
 
 **GetProfile — when:** game-server needs display data (username, avatar)
@@ -152,6 +153,23 @@ behind the `game-invites-enabled` flag until one does):
 the first one that does must call this RPC before it stores or delivers
 the invite and drop the invite when `allowed` is false, never read
 `player_settings` or `users.friendships` itself.
+
+**CanSendDirectMessage.** The server-side gate for direct messages, owned
+by user-service because it holds every input: friendships, blocks and the
+recipient's `allow_dms` setting (`anyone` by default, `friends_only` or
+`nobody`; any other stored value behaves as `anyone`). Request:
+`sender_id`, `recipient_id` (invalid or equal IDs return
+`InvalidArgument`). Response: `allowed`, and `reason` when refused:
+`blocked` (a block in either direction, whatever the setting), `nobody`
+(the recipient takes no DMs, friends included) or `friends_only` (the
+recipient only takes DMs from accepted friends; a pending request does not
+count). Database failures return `Internal`. chat-service calls it with a
+2 s deadline before storing every DM (`POST /api/v1/players/{id}/dm`) and
+answers 403 when `allowed` is false. It fails closed: when the call errors
+or times out, or no client is configured, the DM is not stored and the
+sender gets 503 `dm permission check unavailable`, the same stance as the
+session denylist (see "Revocation" in `docs/security.md`). chat-service
+never reads `player_settings` or `users.friendships` itself.
 
 **Proto file:** `shared/proto/user/v1/user.proto`
 

@@ -11,7 +11,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 )
 
-const relationshipLookupTimeout = 2 * time.Second
+const dmPermissionTimeout = 2 * time.Second
 
 // GRPCUserChecker implements UserChecker via gRPC calls to user-service.
 type GRPCUserChecker struct {
@@ -40,18 +40,18 @@ func (c *GRPCUserChecker) Close() error {
 	return c.conn.Close()
 }
 
-// FriendshipStatus returns the relationship status reported by user-service.
-func (c *GRPCUserChecker) FriendshipStatus(ctx context.Context, playerAID, playerBID string) (string, error) {
+// CanSendDirectMessage asks user-service whether senderID may DM recipientID.
+func (c *GRPCUserChecker) CanSendDirectMessage(ctx context.Context, senderID, recipientID string) (bool, string, error) {
 	// Every DM waits on this call, so bound it instead of hanging on a stuck
 	// user-service.
-	ctx, cancel := context.WithTimeout(ctx, relationshipLookupTimeout)
+	ctx, cancel := context.WithTimeout(ctx, dmPermissionTimeout)
 	defer cancel()
-	resp, err := c.client.GetFriendship(ctx, &userv1.GetFriendshipRequest{
-		PlayerAId: playerAID,
-		PlayerBId: playerBID,
+	resp, err := c.client.CanSendDirectMessage(ctx, &userv1.CanSendDirectMessageRequest{
+		SenderId:    senderID,
+		RecipientId: recipientID,
 	})
 	if err != nil {
-		return "", fmt.Errorf("user checker: GetFriendship: %w", err)
+		return false, "", fmt.Errorf("user checker: CanSendDirectMessage: %w", err)
 	}
-	return resp.Status, nil
+	return resp.Allowed, resp.Reason, nil
 }

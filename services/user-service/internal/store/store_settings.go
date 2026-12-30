@@ -62,12 +62,21 @@ type PlayerSettingMap struct {
 	ShowTimerWarning *bool `json:"show_timer_warning,omitempty"`
 
 	// Privacy
-	ShowOnlineStatus *bool   `json:"show_online_status,omitempty"`
-	AllowDMs         *string `json:"allow_dms,omitempty"`
+	ShowOnlineStatus *bool `json:"show_online_status,omitempty"`
+	// AllowDMs is "anyone", "friends_only" or "nobody"; enforced by
+	// CanSendDirectMessage, which chat-service calls before storing a DM.
+	AllowDMs *string `json:"allow_dms,omitempty"`
 	// AllowGameInvites is "anyone" or "friends_only"; enforced by
 	// CanInviteToGame, which every invite creator must call.
 	AllowGameInvites *string `json:"allow_game_invites,omitempty"`
 }
+
+// Allowed values for AllowDMs. Any other stored value behaves as anyone.
+const (
+	AllowDMsAnyone      = "anyone"
+	AllowDMsFriendsOnly = "friends_only"
+	AllowDMsNobody      = "nobody"
+)
 
 // Allowed values for AllowGameInvites.
 const (
@@ -81,7 +90,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	dark := "dark"
 	en := "en"
 	medium := "medium"
-	anyone := "anyone"
+	anyone := AllowDMsAnyone
 	vol1 := 1.0
 	house := "house"
 	defaultAccent := "default"
