@@ -16,7 +16,7 @@ export type AchievementDefinition = z.infer<typeof achievementDefinitionSchema>
 export const allowedEmailSchema = z.object({ "email": z.string(), "role": z.enum(["player","manager","owner"]), "note": z.string().optional(), "invited_by": z.string().optional(), "expires_at": z.string().datetime({ offset: true }).optional(), "created_at": z.string().datetime({ offset: true }) })
 export type AllowedEmail = z.infer<typeof allowedEmailSchema>
 
-export const auditLogSchema = z.object({ "id": z.string(), "actor_id": z.string(), "action": z.string(), "target_type": z.string(), "target_id": z.string(), "details": z.record(z.string(), z.any()).optional(), "service": z.enum(["user-service","game-server","chat-service"]), "created_at": z.string().datetime({ offset: true }) })
+export const auditLogSchema = z.object({ "id": z.string(), "actor_id": z.string(), "action": z.string(), "target_type": z.string(), "target_id": z.string(), "details": z.record(z.string(), z.any()).optional(), "service": z.enum(["user-service","game-server","chat-service"]), "created_at": z.string().datetime({ offset: true }), "last_page_read_at": z.string().datetime({ offset: true }).describe("dm_read only: the latest page the owner read in this access, when more than one page was read. created_at is the first page.").optional() })
 export type AuditLog = z.infer<typeof auditLogSchema>
 
 export const banSchema = z.object({ "id": z.string(), "player_id": z.string(), "banned_by": z.string(), "reason": z.string().optional(), "expires_at": z.string().datetime({ offset: true }).optional(), "lifted_at": z.string().datetime({ offset: true }).optional(), "lifted_by": z.string().optional(), "created_at": z.string().datetime({ offset: true }) })

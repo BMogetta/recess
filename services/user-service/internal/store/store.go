@@ -226,7 +226,7 @@ type Store interface {
 	// true).
 	GetPresenceVisibility(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	// RecordRemoteAudit writes an audit:record task from another service,
-	// once per event_id.
+	// once per event_id (dm_read repeats widen the row's page range).
 	RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error)
 
 	// Player settings
