@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -73,6 +74,18 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	}) // end auth group
 
 	return r
+}
+
+// IsModerationRoute reports whether r hides a room message
+// (DELETE /api/v1/rooms/{roomID}/messages/{messageID}), the moderation action
+// managers and owners may still take during maintenance mode.
+func IsModerationRoute(r *http.Request) bool {
+	if r.Method != http.MethodDelete {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/rooms/"), "/")
+	return strings.HasPrefix(r.URL.Path, "/api/v1/rooms/") &&
+		len(parts) == 3 && parts[0] != "" && parts[1] == "messages" && parts[2] != ""
 }
 
 // chatSendGate returns a middleware that rejects requests with 503 when the

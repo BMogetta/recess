@@ -88,11 +88,13 @@ func main() {
 	taskRelay := taskoutbox.NewRelay(st.TaskOutbox(), asynqClient, slog.Default())
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
 
-	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
+	denylist := sharedmw.NewRedisDenylist(rdb)
+	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags)
-	handler := sharedmw.Maintenance(flags)(router)
+	handler := sharedmw.Maintenance(flags,
+		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsModerationRoute))(router)
 
 	addr := config.Env("HTTP_ADDR", ":8083")
 	srv := &http.Server{

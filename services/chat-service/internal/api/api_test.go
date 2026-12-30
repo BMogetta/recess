@@ -924,3 +924,23 @@ func TestSendDM_NoUserChecker_Rejects(t *testing.T) {
 		t.Errorf("expected 403 without a user checker, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// Maintenance mode lets admins hide room messages and nothing else here.
+func TestIsModerationRoute(t *testing.T) {
+	room, msg := uuid.NewString(), uuid.NewString()
+	cases := []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodDelete, "/api/v1/rooms/" + room + "/messages/" + msg, true},
+		{http.MethodPost, "/api/v1/rooms/" + room + "/messages", false},
+		{http.MethodPost, "/api/v1/rooms/" + room + "/messages/" + msg + "/report", false},
+		{http.MethodDelete, "/api/v1/rooms/" + room + "/messages/" + msg + "/x", false},
+		{http.MethodPost, "/api/v1/players/" + room + "/dm", false},
+	}
+	for _, tc := range cases {
+		if got := IsModerationRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Errorf("%s %s: got %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}
