@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.3.3-alpha.1...game-server-v0.4.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* add the Borderwatch game with bot support ([#367](https://github.com/BMogetta/recess/issues/367)) ([97d813e](https://github.com/BMogetta/recess/commit/97d813e286f2471b7f31df5da397950ed6332056))
+* add the Central Yard game with bot support ([#364](https://github.com/BMogetta/recess/issues/364)) ([decc31a](https://github.com/BMogetta/recess/commit/decc31a0deaa624093af8212eb790272842864b6))
+* propagate traces across async hops, correlate logs and add queue metrics ([#351](https://github.com/BMogetta/recess/issues/351)) ([4355944](https://github.com/BMogetta/recess/commit/4355944f7316b2f9e02e552b29c3e2ebe1dedb7f))
+
+
+### Bug Fixes
+
+* presence, queue, chat, achievements, friends and game-server races ([#352](https://github.com/BMogetta/recess/issues/352)) ([8a8cd62](https://github.com/BMogetta/recess/commit/8a8cd62c64d3bf5e5cb50f35163dd3164bc2d36f))
+* **rating-service:** streaks by placement, zero-sum multiplayer, stable leaderboard ties ([#363](https://github.com/BMogetta/recess/issues/363)) ([548f852](https://github.com/BMogetta/recess/commit/548f8522d41a43a684c9102de1e81580c9b08b56))
+
 ## [0.3.3-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.3.2-alpha.1...game-server-v0.3.3-alpha.1) (2026-12-30)
 
 
