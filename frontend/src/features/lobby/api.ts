@@ -4,7 +4,7 @@ import type { AcceptMatchRequest, DeclineMatchRequest } from '@/lib/schema-gener
 import {
   gameInfoSchema,
   getLeaderboardResponseSchema,
-  queuePositionSchema,
+  joinQueueResponseSchema,
 } from '@/lib/schema-generated.zod'
 
 // --- Leaderboard -------------------------------------------------------------
@@ -31,7 +31,7 @@ export const gameRegistry = {
 
 export const queue = {
   join: (playerId: string) =>
-    validatedRequest(queuePositionSchema, '/queue', {
+    validatedRequest(joinQueueResponseSchema, '/queue', {
       method: 'POST',
       body: JSON.stringify({ player_id: playerId }),
     }),

@@ -129,9 +129,6 @@ export type PlayerSettingMap = z.infer<typeof playerSettingMapSchema>
 export const playerStatsSchema = z.object({ "player_id": z.string(), "total_games": z.number().int(), "wins": z.number().int(), "losses": z.number().int(), "draws": z.number().int(), "forfeits": z.number().int() })
 export type PlayerStats = z.infer<typeof playerStatsSchema>
 
-export const queuePositionSchema = z.object({ "position": z.number().int(), "estimated_wait_secs": z.number().int() })
-export type QueuePosition = z.infer<typeof queuePositionSchema>
-
 export const readyVoteResultSchema = z.object({ "all_ready": z.boolean(), "ready_players": z.array(z.string()), "required": z.number().int() })
 export type ReadyVoteResult = z.infer<typeof readyVoteResultSchema>
 
@@ -261,6 +258,9 @@ export type GetSessionResponse = z.infer<typeof getSessionResponseSchema>
 
 export const issueBanRequestSchema = z.object({ "reason": z.string().max(500).optional(), "expires_at": z.string().optional() })
 export type IssueBanRequest = z.infer<typeof issueBanRequestSchema>
+
+export const joinQueueResponseSchema = z.object({ "estimated_wait_secs": z.union([z.number().int().gte(0), z.null()]) })
+export type JoinQueueResponse = z.infer<typeof joinQueueResponseSchema>
 
 export const joinRoomRequestSchema = z.object({ "code": z.string().min(1) })
 export type JoinRoomRequest = z.infer<typeof joinRoomRequestSchema>

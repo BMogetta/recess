@@ -73,7 +73,8 @@ A player with no rated games in that game gets the default rating (MMR
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
-the enqueue response must include the player's position.
+the player cannot be queued without it, and the enqueue response's
+estimated wait is read from the MMR bracket.
 
 `GetRating` answers the default MMR (1500) for a player with no rated games,
 so an error means rating-service is failing. match-service then refuses the

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "join_queue.response.json",
+  "title": "JoinQueueResponse",
+  "type": "object",
+  "properties": {
+    "estimated_wait_secs": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    }
+  },
+  "required": ["estimated_wait_secs"]
+}

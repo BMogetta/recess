@@ -272,12 +272,17 @@ func TestJoinQueue_Success(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	var pos queue.QueuePosition
-	if err := json.NewDecoder(rec.Body).Decode(&pos); err != nil {
+	// No position any more, and a null estimate while there are no
+	// time-to-match samples.
+	var body map[string]any
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if pos.Position != 1 {
-		t.Errorf("expected position 1, got %d", pos.Position)
+	if _, ok := body["position"]; ok {
+		t.Error("response still carries position")
+	}
+	if v, ok := body["estimated_wait_secs"]; !ok || v != nil {
+		t.Errorf("estimated_wait_secs = %v (present %v), want null", v, ok)
 	}
 }
 

@@ -27,6 +27,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `queue:banned:`   | STRING        | min(ban, 15m)| queue            |
 | `queue:lock`      | STRING        | 4s           | queue            |
 | `queue:backfill:` | STRING       | 2m           | bot backfill     |
+| `queue:ttm:`      | LIST          | 24h (sliding)| queue            |
 | `bot:known`       | SET           | none         | bot backfill     |
 | `bot:available`   | SET           | none         | bot backfill     |
 | `ws:room:`        | PUB/SUB chan  | ephemeral    | ws hub           |
@@ -319,6 +320,23 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Invariant:** `bot:available ⊆ bot:known`. A bot is never in `available`
   without also being in `known`; the scan relies on this to count active bots
   as `SCARD(known) - SCARD(available)`.
+
+---
+
+### `queue:ttm:{game_id}:{bracket}`
+- **Type:** LIST of integers, newest first
+- **Value:** recent time-to-match samples in whole seconds, from a human
+  player's `joined_at` (kept across re-queues) to the start of their match.
+  `bracket = floor(MMR / 200)`.
+- **Bound:** the last 50 samples (`LTRIM 0 49` after each `LPUSH`)
+- **TTL:** 24h, refreshed on each sample, so a quiet bracket stops
+  estimating from stale waits
+- **Set by:** `queue.Service.Accept` once both players accepted and the
+  session started; one sample per human (bots are skipped)
+- **Read by:** `queue.Service.Enqueue`: `estimated_wait_secs` in the enqueue
+  response is the median of the player's bracket, or `null` with fewer than
+  5 samples.
+- **Example:** `queue:ttm:tictactoe:7` → `[34, 12, 51, ...]`
 
 ---
 

@@ -92,6 +92,15 @@ Each proposal claims both players atomically and re-checks that they
 are still queued and not confirming another match, so a player who left,
 was banned or is still in a ranked session is never proposed.
 
+The enqueue response (`POST /api/v1/queue`) carries only
+`estimated_wait_secs`: the median real time-to-match of recent matches for
+the ranked game and the player's MMR bracket (200 MMR wide), or `null` while
+that bracket has fewer than 5 samples. Each started match adds one sample
+per human, from `joined_at` to the session start, to
+`queue:ttm:{game_id}:{bracket}` (last 50 samples, 24h TTL). The queue shows
+the elapsed time, plus the estimate when there is one. There is no queue
+position: matching is by MMR and wait, not first come first served.
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `MATCHMAKER_TICK_INTERVAL` | `5s` | How often each instance runs a tick (Go duration, must be positive) |

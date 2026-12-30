@@ -224,10 +224,12 @@ func WithSpreadPerSecond(v float64) Option {
 // Enqueue / Dequeue
 // ---------------------------------------------------------------------------
 
-// QueuePosition holds the result of a successful enqueue.
-type QueuePosition struct {
-	Position         int `json:"position"`
-	EstimatedWaitSec int `json:"estimated_wait_secs"`
+// JoinResult holds the result of a successful enqueue.
+type JoinResult struct {
+	// EstimatedWaitSecs is the median recent time-to-match for the ranked
+	// game and the player's MMR bracket, or nil while there are too few
+	// samples to say.
+	EstimatedWaitSecs *int `json:"estimated_wait_secs"`
 }
 
 // enqueueScript adds a player to the queue only if they are neither queued
@@ -257,39 +259,39 @@ return 1
 // Returns ErrInSession if the player is still in a ranked session.
 // Returns ErrPlatformBanned if the player was banned platform-wide.
 // Returns ErrRatingUnavailable if rating-service cannot provide the MMR.
-func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePosition, error) {
+func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (JoinResult, error) {
 	// Check for active ban.
 	ban, err := s.BanStatus(ctx, playerID)
 	if err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: check ban: %w", err)
+		return JoinResult{}, fmt.Errorf("Enqueue: check ban: %w", err)
 	}
 	if ban.Banned {
-		return QueuePosition{}, &ErrBanned{RetryAfterSecs: ban.RetryAfterSecs}
+		return JoinResult{}, &ErrBanned{RetryAfterSecs: ban.RetryAfterSecs}
 	}
 
 	// Check already queued.
 	_, err = s.rdb.ZScore(ctx, keyQueueSortedSet, playerID.String()).Result()
 	if err == nil {
-		return QueuePosition{}, ErrAlreadyQueued
+		return JoinResult{}, ErrAlreadyQueued
 	}
 	if err != redis.Nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: zscore: %w", err)
+		return JoinResult{}, fmt.Errorf("Enqueue: zscore: %w", err)
 	}
 	pending, err := s.rdb.Exists(ctx, playerMatchKey(playerID)).Result()
 	if err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: player match: %w", err)
+		return JoinResult{}, fmt.Errorf("Enqueue: player match: %w", err)
 	}
 	if pending > 0 {
-		return QueuePosition{}, ErrMatchPending
+		return JoinResult{}, ErrMatchPending
 	}
 	// Checked again in the script; this one spares a banned player the
 	// rating call (and a 503 instead of 403 when rating-service is down).
 	banned, err := s.rdb.Exists(ctx, banGuardKey(playerID)).Result()
 	if err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: ban guard: %w", err)
+		return JoinResult{}, fmt.Errorf("Enqueue: ban guard: %w", err)
 	}
 	if banned > 0 {
-		return QueuePosition{}, ErrPlatformBanned
+		return JoinResult{}, ErrPlatformBanned
 	}
 
 	// rating-service already answers DefaultMMR for a player with no rated
@@ -297,33 +299,25 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 	// pair the player against the wrong bracket; refuse instead.
 	mmr, err := s.lookupMMR(ctx, playerID)
 	if err != nil {
-		return QueuePosition{}, fmt.Errorf("%w: %w", ErrRatingUnavailable, err)
+		return JoinResult{}, fmt.Errorf("%w: %w", ErrRatingUnavailable, err)
 	}
 
 	res, err := s.runEnqueue(ctx, playerID, mmr, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: script: %w", err)
+		return JoinResult{}, fmt.Errorf("Enqueue: script: %w", err)
 	}
 	switch res {
 	case 0:
-		return QueuePosition{}, ErrAlreadyQueued
+		return JoinResult{}, ErrAlreadyQueued
 	case -1:
-		return QueuePosition{}, ErrMatchPending
+		return JoinResult{}, ErrMatchPending
 	case -2:
-		return QueuePosition{}, ErrInSession
+		return JoinResult{}, ErrInSession
 	case -3:
-		return QueuePosition{}, ErrPlatformBanned
+		return JoinResult{}, ErrPlatformBanned
 	}
 
-	pos, err := s.queuePosition(ctx, playerID)
-	if err != nil {
-		return QueuePosition{}, fmt.Errorf("Enqueue: position: %w", err)
-	}
-
-	return QueuePosition{
-		Position:         pos,
-		EstimatedWaitSec: estimatedWait(pos),
-	}, nil
+	return JoinResult{EstimatedWaitSecs: s.estimatedWait(ctx, playerID, mmr)}, nil
 }
 
 // lookupMMR fetches the player's current MMR from rating-service.
@@ -474,6 +468,7 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 		return fmt.Errorf("%w: %w", ErrMatchStartFailed, err)
 	}
 	s.clearPlayerMatch(ctx, matchID, pA.playerID, pB.playerID)
+	s.recordTimeToMatch(startCtx, time.Now(), pA, pB)
 	return nil
 }
 
@@ -1331,21 +1326,6 @@ func (s *Service) ClearSession(ctx context.Context, sessionID string, playerIDs 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-// queuePosition returns the 1-based position of a player in the queue.
-func (s *Service) queuePosition(ctx context.Context, playerID uuid.UUID) (int, error) {
-	rank, err := s.rdb.ZRank(ctx, keyQueueSortedSet, playerID.String()).Result()
-	if err != nil {
-		return 0, err
-	}
-	return int(rank) + 1, nil
-}
-
-// estimatedWait returns a rough wait estimate in seconds based on queue position.
-// 10 seconds per position is a deliberately conservative placeholder.
-func estimatedWait(position int) int {
-	return position * 10
-}
 
 // publishToPlayer sends a WS event to a player via Redis pub/sub.
 // The ws-gateway is the sole subscriber and fans out to connected clients.
