@@ -124,6 +124,16 @@ leaving, bots can be removed only while the room is waiting. Bots never
 own a room: when its owner leaves, ownership passes to a human, and a
 waiting room left with only bots closes.
 
+Profiles differ in search budget, which is what sets their strength: easy
+runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
+over 30 and aggressive 1000 over 20 with attack-biased rollouts. Each
+profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
+aggressive 2 s). It is a UX limit, not a strength knob: every game's
+think-budget test checks the budget fits the cap (1/20 of it by default,
+all of it with `BOT_FULL_TESTS=1`), so the cap only cuts a search short on
+a slow or overloaded host. `BOT_MAX_THINK_TIME` overrides it for every
+profile, and `GET /bots/profiles` lists it as `max_think_ms`.
+
 The bot is a player row with `is_bot` and `bot_profile`. The in-memory
 registry is only a cache: a replica that never saw the add (a restart, or
 another replica handling the move) rebuilds the bot from that row. Ranked

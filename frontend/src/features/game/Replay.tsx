@@ -7,6 +7,7 @@ import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { Move, RoomPlayer, SessionEvent } from '@/lib/schema-generated.zod'
 import { useAppStore } from '@/stores/store'
+import { withBotDisplayNames } from '@/utils/botNames'
 import { testId } from '@/utils/testId'
 import styles from './Replay.module.css'
 import { asTeamResult, type TeamResult, teamOutcomeLabel } from './team-result'
@@ -291,7 +292,7 @@ export function Replay({ sessionId }: { sessionId: string }) {
   const result = sessionData?.result
   const events = eventsData ?? []
   const moves = movesData ?? []
-  const participants = roomData?.players.map(toReplayPlayer) ?? []
+  const participants = withBotDisplayNames(roomData?.players ?? [], t).map(toReplayPlayer)
   const baseTime = events[0]?.occurred_at ?? session?.started_at ?? new Date().toISOString()
 
   // Resolve winner name from player list

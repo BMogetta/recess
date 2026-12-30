@@ -54,6 +54,7 @@ type wireRound struct {
 const (
 	reasonStacksEmpty   = "stacks_empty"
 	reasonDeckExhausted = "deck_exhausted"
+	reasonNoProgress    = "no_progress"
 )
 
 type wireLastAction struct {
@@ -80,6 +81,7 @@ type wireState struct {
 	GameSeed     int64                 `json:"game_seed"`
 	RoundStarter string                `json:"round_starter"`
 	RoundTurns   int                   `json:"round_turns"`
+	NoProgress   int                   `json:"no_progress_turns"` // table.Idle
 	Hands        map[string][]string   `json:"hands"`
 	HandCounts   map[string]int        `json:"hand_counts"`
 	Favors       map[string]int        `json:"favors"`
@@ -205,6 +207,7 @@ func writeTable(w *wireState, t *table) {
 	w.Deck = cardList(t.Deck)
 	w.DeckCount = len(t.Deck)
 	w.Discard = cardList(t.Discard)
+	w.NoProgress = int(t.Idle)
 	w.GoodsTokens = map[string][]int{}
 	for g := Card(0); g < numGoods; g++ {
 		vals := goodsTokenValues[g]
@@ -282,6 +285,12 @@ func tableFromWire(w *wireState) (table, error) {
 	if t.Discard, err = parseCards(w.Discard); err != nil {
 		return t, err
 	}
+	if w.NoProgress < 0 || w.NoProgress > noProgressLimit {
+		return t, fmt.Errorf("centralyard: no_progress_turns %d is out of range", w.NoProgress)
+	}
+	// noProgressLimit itself only appears in the final state of a match
+	// that a no-progress round ended (no next round resets it).
+	t.Idle = int8(w.NoProgress)
 	for g := Card(0); g < numGoods; g++ {
 		left := len(w.GoodsTokens[g.String()])
 		if left > len(goodsTokenValues[g]) {

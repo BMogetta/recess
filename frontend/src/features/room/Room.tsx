@@ -8,6 +8,7 @@ import { useRoomStore } from '@/stores/roomStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { useToast } from '@/ui/Toast'
+import { withBotDisplayNames } from '@/utils/botNames'
 import { type AppError, catchToAppError, error, ok } from '@/utils/errors'
 import { testAttr, testId } from '@/utils/testId'
 import { BotSection } from './components/BotSection'
@@ -276,6 +277,9 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   const { room } = view
+  // Bots keep their technical username as identity; the list and chat show
+  // "Bot Hard #2" instead.
+  const displayPlayers = withBotDisplayNames(view.players, t)
   const isParticipant = view.players.some(p => p.id === player.id)
   const isSpectator = !isParticipant
   const isOwner = !isSpectator && ownerId === player.id
@@ -350,7 +354,7 @@ export function Room({ roomId }: { roomId: string }) {
             onUnmute={handleUnmute}
             onMuteAll={handleMuteAll}
             onUnmuteAll={handleUnmuteAll}
-            roomPlayers={view.players}
+            roomPlayers={displayPlayers}
           />
         )
       default:
@@ -381,7 +385,7 @@ export function Room({ roomId }: { roomId: string }) {
         </RoomToolbar>
 
         <PlayerList
-          players={view.players}
+          players={displayPlayers}
           maxPlayers={room.max_players}
           ownerId={ownerId}
           currentPlayerId={player.id}

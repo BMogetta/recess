@@ -48,6 +48,11 @@
       "minimum": 0,
       "description": "Turns played in the current round; 0 right after a round is dealt."
     },
+    "no_progress_turns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Consecutive turns, by either player, with no Supply Deck draw and no sale. The 20th such turn ends the round (reason no_progress) and the next round starts at 0."
+    },
     "hands": {
       "type": "object",
       "description": "Card names per player. Only the viewer's own hand is filled; other hands are empty arrays.",
@@ -286,7 +291,8 @@
               "type": "string",
               "enum": [
                 "stacks_empty",
-                "deck_exhausted"
+                "deck_exhausted",
+                "no_progress"
               ]
             },
             "yard_control_holder": {

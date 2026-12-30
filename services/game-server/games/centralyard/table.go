@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 
 	"github.com/recess/shared/platform/randutil"
 )
@@ -44,6 +45,9 @@ type table struct {
 	// to hold: taken from the Market and not yet sold or given back.
 	// It is always a subset of the real hand.
 	Known [2][numGoods]int8
+	// Idle counts the consecutive turns, by either player, that drew no
+	// card from the Supply Deck and sold nothing (section 8).
+	Idle int8
 }
 
 // clone returns a deep copy of t.
@@ -313,6 +317,7 @@ func (t *table) validateExchange(p int, a action) error {
 // Market refill of section 4, and reports whether a round end condition
 // of section 8 is now met.
 func (t *table) apply(p int, a action, rec *outcome) (roundOver bool) {
+	deckBefore := len(t.Deck)
 	refilled := true
 	switch a.Kind {
 	case actTakeGood:
@@ -388,7 +393,32 @@ func (t *table) apply(p int, a action, rec *outcome) (roundOver bool) {
 			}
 		}
 	}
-	return !refilled || t.emptyStacks() >= emptyStacksEnd
+	if a.Kind == actSell || len(t.Deck) != deckBefore {
+		t.Idle = 0
+	} else {
+		t.Idle++
+	}
+	return !refilled || t.emptyStacks() >= emptyStacksEnd || t.Idle >= noProgressLimit
+}
+
+// pass records a turn that took no action (a lose_turn timeout) and reports
+// whether it ended the round under the no-progress rule.
+func (t *table) pass() (roundOver bool) {
+	t.Idle++
+	return t.Idle >= noProgressLimit
+}
+
+// endReason names the round end condition that holds. Call it only once the
+// round is over: stacks first, then a Market the deck could not refill, and
+// otherwise the no-progress rule.
+func (t *table) endReason() string {
+	switch {
+	case t.emptyStacks() >= emptyStacksEnd:
+		return reasonStacksEmpty
+	case slices.Contains(t.Market[:], cardNone):
+		return reasonDeckExhausted
+	}
+	return reasonNoProgress
 }
 
 // ---------------------------------------------------------------------------

@@ -487,7 +487,12 @@ func TestTimeout_LoseTurnPassesTheTurn(t *testing.T) {
 	if st.CurrentPlayerID != bob {
 		t.Fatalf("turn did not pass")
 	}
-	if after := tableOf(t, st); !reflect.DeepEqual(after, before) {
+	after := tableOf(t, st)
+	if after.Idle != before.Idle+1 {
+		t.Errorf("lose_turn left the no-progress count at %d, want %d", after.Idle, before.Idle+1)
+	}
+	after.Idle = before.Idle
+	if !reflect.DeepEqual(after, before) {
 		t.Errorf("lose_turn changed the table")
 	}
 	if over, _ := game.IsOver(st); over {

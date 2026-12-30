@@ -181,7 +181,19 @@ func (g *CentralYard) ApplyMove(state engine.GameState, move engine.Move) (engin
 			w.Phase = phaseGameOver
 			return engine.GameState{CurrentPlayerID: engine.PlayerID(other), Data: encodeWire(&w)}, nil
 		}
-		return engine.GameState{CurrentPlayerID: engine.PlayerID(other), Data: encodeWire(&w)}, nil
+		// A lost turn draws nothing and sells nothing, so it counts toward
+		// the no-progress rule like an exchange does.
+		t, err := tableFromWire(&w)
+		if err != nil {
+			return state, err
+		}
+		next := other
+		roundOver := t.pass()
+		writeTable(&w, &t)
+		if roundOver {
+			next = resolveRound(&w, &t, reasonNoProgress)
+		}
+		return engine.GameState{CurrentPlayerID: engine.PlayerID(next), Data: encodeWire(&w)}, nil
 	}
 
 	t, err := tableFromWire(&w)
@@ -192,22 +204,14 @@ func (g *CentralYard) ApplyMove(state engine.GameState, move engine.Move) (engin
 		return state, err
 	}
 	rec := outcome{Tier: -1}
-	refillOK := true
 	roundOver := t.apply(p, a, &rec)
-	if roundOver && t.emptyStacks() < emptyStacksEnd {
-		refillOK = false
-	}
 	w.LastAction = lastActionWire(w.Players[p], a, &rec)
 	w.RoundTurns++
 	writeTable(&w, &t)
 
 	next := other
 	if roundOver {
-		reason := reasonStacksEmpty
-		if !refillOK {
-			reason = reasonDeckExhausted
-		}
-		next = resolveRound(&w, &t, reason)
+		next = resolveRound(&w, &t, t.endReason())
 	}
 	return engine.GameState{CurrentPlayerID: engine.PlayerID(next), Data: encodeWire(&w)}, nil
 }

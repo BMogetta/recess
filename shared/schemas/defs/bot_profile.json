@@ -9,7 +9,12 @@
     "determinizations": { "type": "integer" },
     "exploration_c": { "type": "number" },
     "aggressiveness": { "type": "number" },
-    "risk_aversion": { "type": "number" }
+    "risk_aversion": { "type": "number" },
+    "max_think_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Cap on one search, in milliseconds. A UX limit: strength comes from iterations and determinizations."
+    }
   },
   "required": ["name", "iterations", "determinizations", "exploration_c", "aggressiveness", "risk_aversion"]
 }

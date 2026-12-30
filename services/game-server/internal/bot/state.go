@@ -8,9 +8,6 @@ import (
 )
 
 // concreteState wraps engine.GameState and implements BotGameState.
-// Clone uses a JSON round-trip for correctness — the same encoding the runtime
-// uses when persisting state to Postgres, so any type that survives that
-// round-trip is safe here.
 type concreteState struct {
 	state engine.GameState
 }
@@ -24,22 +21,15 @@ func (c *concreteState) EngineState() engine.GameState {
 	return c.state
 }
 
-// Clone performs a deep copy via JSON round-trip.
-// This is intentionally conservative — correctness over performance.
-// A hand-written clone per game can replace this if profiling shows it is a
-// bottleneck (expected: ~20 000 clones per move decision at hard difficulty).
+// Clone deep-copies the state with engine.DeepCopyData: a hand-written copy
+// that returns exactly what a JSON round-trip would (the encoding the
+// runtime persists to Postgres), without paying for encoding/json on every
+// one of the thousands of clones a search makes.
 func (c *concreteState) Clone() BotGameState {
-	b, err := json.Marshal(c.state)
-	if err != nil {
-		// This should never happen — engine.GameState is always JSON-serializable
-		// because the runtime already marshals it to Postgres on every move.
-		panic(fmt.Sprintf("bot: Clone: marshal: %v", err))
-	}
-	var copy engine.GameState
-	if err := json.Unmarshal(b, &copy); err != nil {
-		panic(fmt.Sprintf("bot: Clone: unmarshal: %v", err))
-	}
-	return &concreteState{state: copy}
+	return &concreteState{state: engine.GameState{
+		CurrentPlayerID: c.state.CurrentPlayerID,
+		Data:            engine.DeepCopyData(c.state.Data),
+	}}
 }
 
 // Payload deserializes a BotMove back into the map[string]any payload

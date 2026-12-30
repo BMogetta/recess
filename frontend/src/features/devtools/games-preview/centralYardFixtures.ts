@@ -18,7 +18,16 @@ function previewPlayers(): PreviewPlayer[] {
 }
 
 type Scenario =
-  'start' | 'mid' | 'myTurn' | 'opponentTurn' | 'sellBonus' | 'roundEnd' | 'gameOver' | 'spectator'
+  | 'start'
+  | 'mid'
+  | 'myTurn'
+  | 'opponentTurn'
+  | 'sellBonus'
+  | 'roundEnd'
+  | 'stalled'
+  | 'fullHand'
+  | 'gameOver'
+  | 'spectator'
 
 const FULL_STACKS: Record<string, number[]> = {
   GOOD_PHONE: [7, 7, 5, 5, 5],
@@ -228,6 +237,45 @@ export function centralYardFixture(scenario: Scenario): PreviewFixture<CentralYa
             tokens: [6, 6, 5, 5],
             bonus_tier: 'BON_4',
           },
+        },
+        LOCAL_ID,
+      )
+    }
+    case 'stalled': {
+      // Both players have been swapping with the Market: 3 idle turns left.
+      const s = mid()
+      return fixture(
+        {
+          ...s,
+          no_progress_turns: 17,
+          last_action: {
+            player_id: BOT,
+            action: 'exchange',
+            slots: [1, 4],
+            taken: ['GOOD_CLOTHES', 'GOOD_TEA'],
+            given: ['GOOD_CIGS', 'GOOD_CIGS'],
+          },
+        },
+        LOCAL_ID,
+      )
+    }
+    case 'fullHand': {
+      // Seven cards, the tightest fan, with the longest names side by side.
+      const hand = [
+        'GOOD_PHONE',
+        'GOOD_PILLS',
+        'GOOD_SHIV',
+        'GOOD_CIGS',
+        'GOOD_CIGS',
+        'GOOD_CLOTHES',
+        'GOOD_TEA',
+      ]
+      const s = mid()
+      return fixture(
+        {
+          ...s,
+          hands: { [LOCAL_ID]: hand, [BOT]: [] },
+          hand_counts: { [LOCAL_ID]: hand.length, [BOT]: 5 },
         },
         LOCAL_ID,
       )

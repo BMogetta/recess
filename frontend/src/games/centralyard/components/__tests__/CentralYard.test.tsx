@@ -236,4 +236,43 @@ describe('CentralYard', () => {
     expect(market().getByRole('button', { name: 'Pills' })).toBeInTheDocument()
     expect(screen.getByTestId('cy-action-submit')).toHaveTextContent('Choose cards')
   })
+
+  it('warns politely when the no-progress rule is about to end the round', () => {
+    renderScenario('stalled')
+    const warning = screen.getByTestId('cy-stall')
+    expect(warning.closest('[role="status"]')).not.toBeNull()
+    expect(warning).toHaveTextContent(
+      '3 turns left: the round ends unless someone draws from the deck or sells.',
+    )
+  })
+
+  it('stays quiet while the no-progress count is far from the limit', () => {
+    const { rerender, fixture } = renderScenario('stalled')
+    for (const turns of [0, 13, 20]) {
+      rerender(
+        <CentralYard
+          state={{ ...fixture.state, no_progress_turns: turns }}
+          currentPlayerId={fixture.currentPlayerId}
+          localPlayerId={fixture.localPlayerId}
+          onMove={vi.fn()}
+          disabled={false}
+          isOver={false}
+          players={fixture.players}
+        />,
+      )
+      expect(screen.queryByTestId('cy-stall')).not.toBeInTheDocument()
+    }
+    rerender(
+      <CentralYard
+        state={{ ...fixture.state, no_progress_turns: 19 }}
+        currentPlayerId={fixture.currentPlayerId}
+        localPlayerId={fixture.localPlayerId}
+        onMove={vi.fn()}
+        disabled={false}
+        isOver={false}
+        players={fixture.players}
+      />,
+    )
+    expect(screen.getByTestId('cy-stall')).toHaveTextContent('1 turn left')
+  })
 })

@@ -23,6 +23,7 @@ import {
   cardKey,
   GOODS,
   GUARD,
+  noProgressTurnsLeft,
   YARD_CONTROL_POINTS,
 } from './types'
 import {
@@ -182,6 +183,7 @@ export function CentralYard({
   const slotOf = (id: string) => marketEntries.find(e => e.id === id)?.slot ?? -1
 
   const announce = describeLastAction(state, getUsername, cardName, t)
+  const stallLeft = matchOver ? null : noProgressTurnsLeft(state)
   const yardLeader = favorsLeader(state)
 
   const topBarExtras = (
@@ -268,6 +270,15 @@ export function CentralYard({
                 label={t('centralyard.marketLabel')}
                 onCardClick={isMyTurn && !pending ? e => toggleMarket(slotOf(e.id)) : undefined}
               />
+            </div>
+            {/* The live region stays mounted so screen readers announce the
+                warning when its text appears. */}
+            <div role='status'>
+              {stallLeft !== null && (
+                <p className={styles.stall} {...testId('cy-stall')}>
+                  {t('centralyard.stall', { count: stallLeft })}
+                </p>
+              )}
             </div>
           </div>
 

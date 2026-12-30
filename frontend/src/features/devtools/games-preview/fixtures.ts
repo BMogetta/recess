@@ -18,6 +18,8 @@ export const PREVIEW_SCENARIOS = [
   'spectator',
   'sellBonus',
   'roundEnd',
+  'stalled',
+  'fullHand',
   'claimable',
   'ordersTargeting',
   'drawPhase',
@@ -31,6 +33,8 @@ type CommonScenario = Exclude<
   PreviewScenario,
   | 'sellBonus'
   | 'roundEnd'
+  | 'stalled'
+  | 'fullHand'
   | 'claimable'
   | 'ordersTargeting'
   | 'drawPhase'
@@ -49,6 +53,8 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   spectator: 'Spectator',
   sellBonus: 'Sell with bonus',
   roundEnd: 'Round end',
+  stalled: 'No progress',
+  fullHand: 'Full hand',
   claimable: 'Claimable post',
   ordersTargeting: 'Order targeting',
   drawPhase: 'Draw phase',
@@ -406,7 +412,17 @@ const COMMON_SCENARIOS: readonly CommonScenario[] = [
 export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
   rootaccess: COMMON_SCENARIOS,
   tictactoe: COMMON_SCENARIOS,
-  centralyard: ['start', 'mid', 'sellBonus', 'roundEnd', 'gameOver', 'opponentTurn', 'spectator'],
+  centralyard: [
+    'start',
+    'mid',
+    'sellBonus',
+    'roundEnd',
+    'stalled',
+    'fullHand',
+    'gameOver',
+    'opponentTurn',
+    'spectator',
+  ],
   borderwatch: [
     'start',
     'mid',

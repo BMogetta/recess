@@ -52,10 +52,19 @@ make coverage    # runs Go + Vitest tests, updates README badges
 
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
-full size, including the wall-clock checks that each profile's search fits
-its 2s think time (those are skipped otherwise, since they measure the
-machine). Bot game tests are bounded by move counts, never by wall-clock
+full size. Bot game tests are bounded by move counts, never by wall-clock
 deadlines.
+
+Each game with an MCTS bot has a `TestAdapter_SearchFitsThinkCap` that runs
+every profile's search on a representative position and fails when it does
+not finish within the profile's `MaxThinkTime` (easy 1 s, medium 2 s, hard
+3 s, aggressive 2 s). By default it runs 1/20 of the iterations against the
+same cap, which still catches an order-of-magnitude slowdown under `-race`;
+`BOT_FULL_TESTS=1` runs the full budget. Each game also has a
+`TestClone_MatchesJSONAndSharesNothing` that checks, on random reachable
+states, that the bot's state clones equal the JSON round-trip and share no
+memory with their source (run it under `-race`). `go test -bench 'Clone|Search'`
+in a game package reports the clone and per-search cost.
 
 ```bash
 cd services/game-server

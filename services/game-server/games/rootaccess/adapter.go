@@ -22,6 +22,8 @@ package rootaccess
 
 import (
 	"math/rand"
+	"sync"
+	"sync/atomic"
 
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
@@ -45,6 +47,9 @@ func init() {
 // default) preserves legacy behaviour.
 type Adapter struct {
 	personality bot.PersonalityProfile
+
+	payloads sync.Map // bot.BotMove -> map[string]any, read-only
+	cached   atomic.Int64
 }
 
 // New returns a Root Access BotAdapter with no personality (random rollouts).
@@ -342,26 +347,89 @@ func debuggerResolveMoves(s engine.GameState) []bot.BotMove {
 	return moves
 }
 
+// The move builders return bot.MoveFromPayload's canonical encoding,
+// memoized per (card, target, guess): ValidMoves runs on every ply of every
+// rollout, and a game only ever produces a small set of distinct moves.
+
 func makeMoveNoTarget(card CardName) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{"card": string(card)})
-	return m
+	return cachedMove(moveKey{card: card})
 }
 
 func makeMoveWithTarget(card CardName, target string) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{
-		"card":             string(card),
-		"target_player_id": target,
-	})
-	return m
+	return cachedMove(moveKey{card: card, target: target})
 }
 
 func makeGuardMove(target string, guess CardName) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{
-		"card":             string(CardPing),
-		"target_player_id": target,
-		"guess":            string(guess),
-	})
+	return cachedMove(moveKey{card: CardPing, target: target, guess: guess})
+}
+
+type moveKey struct {
+	card   CardName
+	target string
+	guess  CardName
+}
+
+func cachedMove(k moveKey) bot.BotMove {
+	moveMu.RLock()
+	m, ok := moveCache[k]
+	moveMu.RUnlock()
+	if ok {
+		return m
+	}
+	payload := map[string]any{"card": string(k.card)}
+	if k.target != "" {
+		payload["target_player_id"] = k.target
+	}
+	if k.guess != "" {
+		payload["guess"] = string(k.guess)
+	}
+	m, err := bot.MoveFromPayload(payload)
+	if err != nil {
+		// A map of strings always encodes; never cache a failure.
+		return m
+	}
+	moveMu.Lock()
+	if len(moveCache) >= maxCachedMoves {
+		// Player IDs change across games in a long-lived bot-runner.
+		moveCache = make(map[moveKey]bot.BotMove)
+	}
+	moveCache[k] = m
+	moveMu.Unlock()
 	return m
+}
+
+// maxCachedMoves bounds the move memo; a game refills it within a few plies.
+const maxCachedMoves = 4096
+
+var (
+	moveMu    sync.RWMutex
+	moveCache = map[moveKey]bot.BotMove{}
+)
+
+// maxCachedPayloads bounds the parsed-move cache. Moves name player IDs, so
+// an adapter that outlives many games (the bot-runner's) would keep growing
+// it; it is emptied when full so the current game's moves get cached again.
+const maxCachedPayloads = 4096
+
+// payload decodes m, from the cache when it was decoded before. Cached
+// payloads are shared between searches, which is safe because the engine
+// only reads move payloads.
+func (a *Adapter) payload(m bot.BotMove) (map[string]any, error) {
+	if p, ok := a.payloads.Load(m); ok {
+		return p.(map[string]any), nil
+	}
+	p, err := m.Payload()
+	if err != nil {
+		return nil, err
+	}
+	if a.cached.Load() >= maxCachedPayloads {
+		a.payloads.Clear()
+		a.cached.Store(0)
+	}
+	if _, loaded := a.payloads.LoadOrStore(m, p); !loaded {
+		a.cached.Add(1)
+	}
+	return p, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -371,7 +439,7 @@ func makeGuardMove(target string, guess CardName) bot.BotMove {
 // ApplyMove applies a bot move using the Root Access game engine.
 func (a *Adapter) ApplyMove(state bot.BotGameState, move bot.BotMove) bot.BotGameState {
 	s := state.EngineState()
-	payload, err := move.Payload()
+	payload, err := a.payload(move)
 	if err != nil {
 		return state
 	}
@@ -490,7 +558,7 @@ func (a *Adapter) RolloutPolicy(state bot.BotGameState, moves []bot.BotMove) bot
 // Scores are unbounded in principle but kept in roughly [0, 1] for the built-in
 // profiles. Callers only consume relative ordering.
 func (a *Adapter) scoreMove(m bot.BotMove) float64 {
-	payload, err := m.Payload()
+	payload, err := a.payload(m)
 	if err != nil {
 		return 0
 	}
