@@ -142,3 +142,28 @@ func TestHandleActivate_DropsActivationWhileBusy(t *testing.T) {
 		t.Error("dropped activation cleared the busy flag of the running game")
 	}
 }
+
+// match-service releases a queued backfill bot whose human was matched with
+// someone else by sending queue_left. The activation must end at once, not
+// wait out the match wait, and return the bot to bot:available.
+func TestHandleActivate_ReleasedBotEndsTheActivation(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	f := newFakeAPI(t)
+	f.released = true
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	start := time.Now()
+	if err := r.handleActivate(context.Background(), context.Background(), rdb, activateTask(t, f)); err != nil {
+		t.Fatalf("handleActivate: %v", err)
+	}
+	if took := time.Since(start); took > backfillJoinTimeout/2 {
+		t.Errorf("activation took %s after queue_left", took)
+	}
+	if !isAvailable(t, rdb, f.botID) {
+		t.Error("bot not returned to bot:available")
+	}
+	if r.busy.Load() {
+		t.Error("bot still busy")
+	}
+}

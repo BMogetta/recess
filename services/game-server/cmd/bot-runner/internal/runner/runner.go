@@ -152,6 +152,7 @@ const (
 	evtMatchFound  = "match_found"
 	evtMatchReady  = "match_ready"
 	evtMatchCancel = "match_cancelled"
+	evtQueueLeft   = "queue_left"
 	evtGameReady   = "game_ready"
 	evtMoveApplied = "move_applied"
 	evtGameOver    = "game_over"
@@ -277,7 +278,7 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 
 // RunBackfill authenticates once, registers the bot in bot:known + bot:available,
 // and runs an Asynq server that takes the bot into a match every time the
-// match-service picks this bot to fill in for a lonely human. Each game runs
+// match-service picks this bot for a human with no opponent in reach. Each game runs
 // on ctx after its activation task completed.
 //
 // Between matches the bot sits idle in bot:available so the detector can pick
@@ -555,8 +556,11 @@ func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *
 		return mr, fmt.Errorf("%s: %w", step, err)
 	}
 
+	// queue_left means the bot is out of the queue: match-service released
+	// it (its human was matched with someone else) or it timed out. No
+	// match_found will follow.
 	var mf matchFoundPayload
-	if err := readEventPayload(playerWS, evtMatchFound, &mf); err != nil {
+	if err := readEventPayloadUnless(playerWS, evtMatchFound, evtQueueLeft, &mf); err != nil {
 		return fail("match_found", err)
 	}
 	log.Info("match found", "match_id", mf.MatchID)
@@ -902,27 +906,13 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 
 // --- wire helpers -----------------------------------------------------------
 
-// readEventPayload reads events from conn until one of type wantType arrives,
-// then decodes its payload into out. Non-matching events are silently
-// dropped — the player channel also carries presence / notification traffic.
-func readEventPayload(conn *websocket.Conn, wantType string, out any) error {
-	for {
-		var evt wsEvent
-		if err := conn.ReadJSON(&evt); err != nil {
-			return err
-		}
-		if evt.Type != wantType {
-			continue
-		}
-		return json.Unmarshal(evt.Payload, out)
-	}
-}
-
 // errEventAborted is returned when the abort event arrives first.
 var errEventAborted = errors.New("aborted by server event")
 
-// readEventPayloadUnless is readEventPayload that stops with errEventAborted
-// if abortType arrives before wantType. A nil out skips payload decoding.
+// readEventPayloadUnless reads events from conn until one of type wantType
+// arrives and decodes its payload into out, or stops with errEventAborted if
+// abortType arrives first. Other events are dropped: the player channel also
+// carries presence and notification traffic. A nil out skips decoding.
 func readEventPayloadUnless(conn *websocket.Conn, wantType, abortType string, out any) error {
 	for {
 		var evt wsEvent

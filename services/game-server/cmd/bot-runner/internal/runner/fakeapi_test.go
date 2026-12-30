@@ -34,6 +34,7 @@ type fakeAPI struct {
 
 	// Behaviour knobs, set before the server starts.
 	noMatch        bool          // never send match_found
+	released       bool          // answer the queue join with queue_left (backfill_released)
 	readyTimeout   bool          // answer the ready vote with game_over
 	failFirstMoves int           // answer this many move submissions with 500
 	humanDelay     time.Duration // pause before the human's reply
@@ -112,7 +113,10 @@ func (f *fakeAPI) start() *httptest.Server {
 	})
 	mux.HandleFunc("POST /api/v1/queue", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		if !f.noMatch {
+		switch {
+		case f.released:
+			go f.sendToPlayer(evtQueueLeft, map[string]any{"reason": "backfill_released"})
+		case !f.noMatch:
 			go f.sendToPlayer(evtMatchFound, map[string]any{"match_id": "m1"})
 		}
 	})
