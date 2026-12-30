@@ -112,6 +112,17 @@ from there. A bot is never re-queued by match-service: if its proposal falls
 through it gets `match_cancelled` and bot-runner returns it to
 `bot:available`.
 
+How bot-runner plays an activation:
+
+- It waits at most 45s from joining the queue to `match_ready`, then leaves
+  the queue. That wait does not bound the game; the activation task's
+  timeout (Asynq default, 30 minutes) does.
+- A failed turn is retried three times, then left to the turn timer; the bot
+  keeps playing the next turns instead of abandoning the game.
+- A session that ends before it starts (the ready timeout sends `game_over`
+  instead of `game_ready`) ends the activation, and the bot goes back to
+  `bot:available` either way.
+
 Relevant env vars (see `.env.example`):
 
 | Variable | Consumer | Purpose |
