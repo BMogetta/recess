@@ -15,8 +15,10 @@ import (
 // runtime reloads from Postgres): numbers become float64, slices []any and
 // maps map[string]any. It is built by hand for the value types game states
 // use; any other value goes through encoding/json on its own, so the result
-// never differs from the round-trip it replaces. A value encoding/json
-// cannot handle (unreachable: Data must be JSON-safe) is kept as is.
+// never differs from the round-trip it replaces for JSON-safe Data (valid
+// UTF-8 keys, finite numbers). Values JSON cannot encode, which the Data
+// contract rules out, are kept as is: NaN and infinities are copied, and an
+// unencodable composite value is returned uncopied.
 func DeepCopyData(data map[string]any) map[string]any {
 	if data == nil {
 		return nil

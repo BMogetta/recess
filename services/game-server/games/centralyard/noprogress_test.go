@@ -114,9 +114,24 @@ func TestNoProgress_LostTurnsCount(t *testing.T) {
 	}
 }
 
+func TestNoProgress_EndsAQuickMatch(t *testing.T) {
+	st := stateWith(t, loopTable(), scenario{mode: ModeQuick})
+	for i := 0; i < noProgressLimit; i++ {
+		st = swapPair(t, st)
+	}
+	w := wireOf(t, st)
+	if w.Phase != phaseGameOver || w.LastRound == nil || w.LastRound.Reason != reasonNoProgress {
+		t.Fatalf("quick match did not end on the no-progress rule: phase %s, last_round %+v", w.Phase, w.LastRound)
+	}
+	// The final state keeps the count at the limit and must still load.
+	if _, err := tableFromWire(&w); err != nil {
+		t.Fatalf("final state does not load: %v", err)
+	}
+}
+
 func TestNoProgress_RejectsAnOutOfRangeCount(t *testing.T) {
 	st := stateWith(t, loopTable(), scenario{})
-	st.Data["no_progress_turns"] = float64(noProgressLimit)
+	st.Data["no_progress_turns"] = float64(noProgressLimit + 1)
 	if err := game.ValidateMove(st, mv(alice, takeGood(4))); err == nil {
 		t.Fatal("a state already past the limit was accepted")
 	}

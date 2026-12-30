@@ -182,7 +182,7 @@ func dump(b *strings.Builder, v reflect.Value, seen map[uintptr]bool) {
 // string-keyed map, so any memory v shares with another value shows up as a
 // change there. v must hold a pointer or a reference type (map, slice).
 func Mutate(v any) {
-	mutate(reflect.ValueOf(v), map[uintptr]bool{})
+	mutate(reflect.ValueOf(v), map[visit]bool{})
 }
 
 // settable makes an unexported struct field writable. Test-only: it lets the
@@ -194,17 +194,24 @@ func settable(v reflect.Value) reflect.Value {
 	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem()
 }
 
-func mutate(v reflect.Value, seen map[uintptr]bool) {
+// visit keys a pointer or map already mutated. The type is part of the key:
+// a struct and its first field share an address but both need a visit.
+type visit struct {
+	addr uintptr
+	typ  reflect.Type
+}
+
+func mutate(v reflect.Value, seen map[visit]bool) {
 	if !v.IsValid() {
 		return
 	}
 	v = settable(v)
 	switch v.Kind() {
 	case reflect.Pointer:
-		if v.IsNil() || seen[v.Pointer()] {
+		if v.IsNil() || seen[visit{v.Pointer(), v.Type()}] {
 			return
 		}
-		seen[v.Pointer()] = true
+		seen[visit{v.Pointer(), v.Type()}] = true
 		mutate(v.Elem(), seen)
 	case reflect.Interface:
 		if v.IsNil() {
@@ -238,10 +245,10 @@ func mutate(v reflect.Value, seen map[uintptr]bool) {
 			mutate(v.Index(i), seen)
 		}
 	case reflect.Map:
-		if v.IsNil() || seen[v.Pointer()] {
+		if v.IsNil() || seen[visit{v.Pointer(), v.Type()}] {
 			return
 		}
-		seen[v.Pointer()] = true
+		seen[visit{v.Pointer(), v.Type()}] = true
 		for _, k := range v.MapKeys() {
 			val := v.MapIndex(k)
 			cp := reflect.New(val.Type()).Elem()

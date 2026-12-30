@@ -285,9 +285,11 @@ func tableFromWire(w *wireState) (table, error) {
 	if t.Discard, err = parseCards(w.Discard); err != nil {
 		return t, err
 	}
-	if w.NoProgress < 0 || w.NoProgress >= noProgressLimit {
+	if w.NoProgress < 0 || w.NoProgress > noProgressLimit {
 		return t, fmt.Errorf("centralyard: no_progress_turns %d is out of range", w.NoProgress)
 	}
+	// noProgressLimit itself only appears in the final state of a match
+	// that a no-progress round ended (no next round resets it).
 	t.Idle = int8(w.NoProgress)
 	for g := Card(0); g < numGoods; g++ {
 		left := len(w.GoodsTokens[g.String()])

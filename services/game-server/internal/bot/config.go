@@ -42,8 +42,8 @@ type PersonalityProfile struct {
 	// MaxThinkTime caps how long one search may run. It is a UX limit, not
 	// a strength setting: strength comes from Iterations and
 	// Determinizations, and each cap leaves room for the profile's full
-	// budget (the per-game think-budget tests check that), so it only bites
-	// on a slow or overloaded host.
+	// budget (the per-game think-budget tests check it, in full with
+	// BOT_FULL_TESTS), so it only bites on a slow or overloaded host.
 	MaxThinkTime time.Duration
 }
 

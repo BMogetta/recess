@@ -38,6 +38,14 @@ func TestAdapter_PayloadCacheIsBounded(t *testing.T) {
 	if n := a.cached.Load(); n > maxCachedPayloads {
 		t.Fatalf("cache holds %d payloads, cap %d", n, maxCachedPayloads)
 	}
+	// A full cache starts over, so the latest moves are cached again.
+	last := makeMoveWithTarget(CardSniffer, "latest")
+	if _, err := a.payload(last); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := a.payloads.Load(last); !ok {
+		t.Fatal("the latest move was not cached after the cache filled up")
+	}
 	if _, err := a.payload("not json"); err == nil {
 		t.Fatal("a malformed move must fail to decode")
 	}

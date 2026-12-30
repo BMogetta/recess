@@ -377,7 +377,8 @@ func jsonQuote(s string) string {
 }
 
 // maxCachedPayloads bounds the parsed-move cache. Moves name player IDs, so
-// an adapter that outlives many games would otherwise keep growing it.
+// an adapter that outlives many games (the bot-runner's) would keep growing
+// it; it is emptied when full so the current game's moves get cached again.
 const maxCachedPayloads = 4096
 
 // payload decodes m, from the cache when it was decoded before. Cached
@@ -391,10 +392,12 @@ func (a *Adapter) payload(m bot.BotMove) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a.cached.Load() < maxCachedPayloads {
-		if _, loaded := a.payloads.LoadOrStore(m, p); !loaded {
-			a.cached.Add(1)
-		}
+	if a.cached.Load() >= maxCachedPayloads {
+		a.payloads.Clear()
+		a.cached.Store(0)
+	}
+	if _, loaded := a.payloads.LoadOrStore(m, p); !loaded {
+		a.cached.Add(1)
 	}
 	return p, nil
 }
