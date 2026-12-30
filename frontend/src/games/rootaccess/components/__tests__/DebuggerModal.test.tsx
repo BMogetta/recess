@@ -21,14 +21,14 @@ describe('DebuggerModal', () => {
     const confirmBtn = screen.getByRole('button', { name: /confirm/i })
     expect(confirmBtn).toBeDisabled()
 
-    // Select keep card — click spy (first card).
+    // Select keep card — click backdoor (first card).
     const allCards = screen.getAllByTestId('card')
     await user.click(allCards[0])
     expect(confirmBtn).toBeDisabled()
 
     // Return order section now visible — get all cards again.
     const returnCards = screen.getAllByTestId('card')
-    // returnCards: [spy, guard, priest] from "Your choices" + [guard, priest] from "Return order"
+    // returnCards: [backdoor, ping, sniffer] from "Your choices" + [ping, sniffer] from "Return order"
     // Return order cards are at indices 3 and 4.
     await user.click(returnCards[3])
     expect(confirmBtn).toBeDisabled()
@@ -42,11 +42,11 @@ describe('DebuggerModal', () => {
     const onConfirm = vi.fn()
     render(<DebuggerModal choices={choices} onConfirm={onConfirm} />)
 
-    // Keep spy (index 0).
+    // Keep backdoor (index 0).
     const allCards = screen.getAllByTestId('card')
     await user.click(allCards[0])
 
-    // Select return order: guard first, priest second.
+    // Select return order: ping first, sniffer second.
     const returnCards = screen.getAllByTestId('card')
     await user.click(returnCards[3])
     await user.click(returnCards[4])
@@ -72,11 +72,11 @@ describe('DebuggerModal', () => {
     render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
 
     const allCards = screen.getAllByTestId('card')
-    await user.click(allCards[0]) // keep spy
+    await user.click(allCards[0]) // keep backdoor
 
     const returnCards = screen.getAllByTestId('card')
-    await user.click(returnCards[3]) // guard → 1
-    await user.click(returnCards[4]) // priest → 2
+    await user.click(returnCards[3]) // ping → 1
+    await user.click(returnCards[4]) // sniffer → 2
 
     expect(screen.getAllByTestId('return-order-1')).toHaveLength(2)
     expect(screen.getAllByTestId('return-order-2')).toHaveLength(2)
@@ -147,10 +147,10 @@ describe('DebuggerModal', () => {
     render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
 
     const allCards = screen.getAllByTestId('card')
-    await user.click(allCards[0]) // keep spy
+    await user.click(allCards[0]) // keep backdoor
 
     const returnCards = screen.getAllByTestId('card')
-    await user.click(returnCards[3]) // select guard as return 1
+    await user.click(returnCards[3]) // select ping as return 1
     expect(screen.getAllByTestId('return-order-1')).toHaveLength(2)
 
     await user.click(returnCards[3]) // deselect
