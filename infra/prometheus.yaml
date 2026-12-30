@@ -20,7 +20,7 @@ scrape_configs:
   # All per-service breakdown available via labels (service, router)
   - job_name: traefik
     static_configs:
-      - targets: ["traefik:80"]
+      - targets: ["traefik:8082"] # internal metrics entrypoint, not published
 
   # Direct scrape of every service's /metrics on its real HTTP port: Go
   # runtime metrics (GC, goroutines, heap) the OTel SDK does not emit, plus
