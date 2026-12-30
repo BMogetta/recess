@@ -42,6 +42,11 @@ function setSettings(overrides: Partial<typeof DEFAULT_SETTINGS>) {
   useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, ...overrides } })
 }
 
+/** Lets fire-and-forget playback promises settle. */
+async function flush() {
+  for (let i = 0; i < 10; i++) await Promise.resolve()
+}
+
 beforeEach(() => {
   start.mockClear()
   fetchMock.mockReset().mockImplementation(async () => okResponse())
@@ -79,5 +84,46 @@ describe('sfx engine without the Cache API', () => {
     sfx.play('card.play')
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('sfx engine settings', () => {
+  beforeEach(() => vi.stubGlobal('caches', undefined))
+
+  it('keeps game and chat sounds when notification sounds are off', async () => {
+    setSettings({ notify_sound: false })
+    sfx.play('card.play')
+    sfx.play('chat.receive')
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
+  })
+
+  it('silences notification and queue sounds when notification sounds are off', async () => {
+    setSettings({ notify_sound: false })
+    sfx.play('notification.dm')
+    sfx.play('queue.match_found')
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+  })
+
+  it('plays notification sounds when the toggle is on', async () => {
+    setSettings({ notify_sound: true })
+    sfx.play('notification.dm')
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+  })
+
+  it('silences every category with mute all', async () => {
+    setSettings({ mute_all: true, notify_sound: true })
+    sfx.play('card.play')
+    sfx.play('notification.dm')
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('skips a category whose volume is zero', async () => {
+    setSettings({ volume_sfx: 0 })
+    sfx.play('card.play')
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

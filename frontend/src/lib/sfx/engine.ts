@@ -11,7 +11,8 @@
  *      lives in the in-session cache below.
  * 3. Volume is resolved from the Zustand store settings:
  *    `volume_master * category_volume` (e.g. volume_sfx for game sounds).
- *    If `mute_all` is true or `notify_sound` is false, playback is skipped.
+ *    `mute_all` skips every sound; `notify_sound` false skips only the
+ *    notification and queue categories.
  *
  * ## Cache lifecycle
  * - Stored in Cache API under the name `tf-sfx-v1`.
@@ -50,9 +51,15 @@ const CATEGORY_MAP: Record<string, VolumeCategory> = {
   queue: 'volume_notifications',
 }
 
+// Categories silenced by the "Notification Sound" toggle (`notify_sound`).
+const NOTIFY_CATEGORIES = new Set(['notification', 'queue'])
+
+function categoryOf(id: SfxId): string {
+  return (id as string).split('.')[0]
+}
+
 function getCategoryVolume(id: SfxId): VolumeCategory {
-  const category = (id as string).split('.')[0]
-  return CATEGORY_MAP[category] ?? 'volume_sfx'
+  return CATEGORY_MAP[categoryOf(id)] ?? 'volume_sfx'
 }
 
 // -- Lazy AudioContext -------------------------------------------------------
@@ -182,7 +189,8 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
 
 /**
  * Play a sound by catalog key. Non-blocking, never throws.
- * Respects mute_all, notify_sound, and per-category volume settings.
+ * Respects mute_all, notify_sound (notification and queue sounds only), and
+ * per-category volume settings.
  *
  * For multi-variant entries (arrays), pass `index` to select a specific
  * variant, or omit it for random selection with anti-repetition.
@@ -190,7 +198,8 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
 function play(id: SfxId, index?: number): void {
   const settings = useSettingsStore.getState().settings
 
-  if (settings.mute_all || !settings.notify_sound) return
+  if (settings.mute_all) return
+  if (!settings.notify_sound && NOTIFY_CATEGORIES.has(categoryOf(id))) return
 
   const masterVol = settings.volume_master
   const categoryVol = settings[getCategoryVolume(id)]
