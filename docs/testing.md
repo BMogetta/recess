@@ -163,6 +163,15 @@ For each game scenario it asserts:
 Set `FIT_PORT` to use a port other than 3417. Add new games and scenarios to
 `frontend/tests/fit/fit.spec.ts`.
 
+The same run includes `frontend/tests/fit/card-text.spec.ts`, which loads the
+card galleries (`/dev/games?game=gallery`: every card face and back of every
+card game at every card width the app uses) in all four skins, in English and
+Spanish, at desktop and phone widths, and with the OpenDyslexic font
+preference (the widest face). It fails when any text on a card
+overflows its box, is clipped by an ancestor (overflow or clip-path), is
+hidden, or has a line clamp or ellipsis. Register a new card game's gallery in
+`GAME_CARD_GALLERIES` (`frontend/src/games/registry.tsx`) to cover it.
+
 ---
 
 ## Smoke Test

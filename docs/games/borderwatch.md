@@ -221,3 +221,12 @@ The original text left no questions open, but the implementation needed the read
 
 ## 12. Localization
 Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Border Post is "Puesto fronterizo", the Troop Deck and Order Deck are "Mazo de tropas" and "Mazo de órdenes", the formations are Falange Real (Royal Phalanx), Trío de Veteranos (Veteran Trio), Estandarte Único (Single Banner), Escuadrón Mixto (Mixed Squad) and Fuerza Bruta (Brute Force), and the Order cards are Campeón de la Guardia (Guard Champion), Vanguardia (Vanguard), Escudero (Squire), Ventisca (Blizzard), Barrizal (Trench), Informe de Explorador (Scout Report), Relevo (Redeploy), Emboscada (Ambush) and Desertor (Defector).
+
+---
+
+## 13. Card art
+Heraldic. Every card is a record in `frontend/src/games/borderwatch/components/cardData.ts`, drawn by one face per kind:
+- Troops: a pennant hangs from the top-left edge with the value and a small copy of the faction charge (the part that shows when cards cascade on a post), a heater shield shows the faction's arms, the faction name sits on a ribbon and the unit type below it.
+- Each faction has its own field division and charge, so factions never differ by hue alone: Crimson per bend with a sword, Sapphire a chevron with a bow, Emerald per pale with a pine, Amber a fess with a horseshoe, Purple a saltire with a star, Slate quarterly with a hammer.
+- Orders are sealed scrolls with notched corners: kind header, a wax seal with the order's own mark, the name, the effect and a "Sealed order" footer. Wild orders also hang a pennant with the values they stand for.
+- Backs: the troop deck shows a lozenge-diapered field with a central diamond, the order deck a scroll closed with a watchtower seal.

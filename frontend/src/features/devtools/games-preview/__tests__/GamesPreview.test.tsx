@@ -64,12 +64,21 @@ describe('GamesPreview', () => {
 })
 
 describe('GamesPreview card gallery', () => {
-  it('shows every Root Access card at each size', () => {
+  it('shows every card of every card game at each size', () => {
     render(<GamesPreview game='gallery' scenario='start' theme='dark' onChange={vi.fn()} />)
-    const gallery = screen.getByTestId('card-gallery')
-    // 10 cards x 3 sizes
-    expect(gallery.querySelectorAll('figure')).toHaveLength(30)
-  })
+    const count = (id: string) =>
+      screen.getByTestId(`card-gallery-${id}`).querySelectorAll('figure').length
+    // 9 shared sizes; Containment Protocol adds a 16px discard size.
+    // Root Access: 10 cards, full and compact.
+    expect(count('rootaccess')).toBe(20 * 9)
+    // Borderwatch: 6 factions x 9 values, 9 orders, 2 backs.
+    expect(count('borderwatch')).toBe((54 + 9 + 2) * 9)
+    // Central Yard: 6 goods, the favor card, the back.
+    expect(count('centralyard')).toBe(8 * 9)
+    // Containment Protocol: 6 systems x 5 values, 3 hidden clue states, the back.
+    expect(count('containmentprotocol')).toBe((30 + 3 + 1) * 10)
+    // Over a thousand cards: slow under a loaded parallel run.
+  }, 30_000)
 })
 
 describe('GamesPreview sheet kit', () => {

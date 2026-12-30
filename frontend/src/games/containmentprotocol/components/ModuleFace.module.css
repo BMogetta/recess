@@ -1,0 +1,87 @@
+/* Module face layout, in card units (100cqw wide, about 140cqw tall). The
+   system tint arrives as --cp-tint. */
+
+/* A clue touched this hidden card: its edge takes the accent. */
+.face[data-touched] {
+  --cp-tint: var(--color-interactive);
+}
+
+.labelStart,
+.labelEnd,
+.footStart,
+.footEnd {
+  position: absolute;
+  height: 7cqw;
+  display: flex;
+  align-items: center;
+  font-size: calc(4.8 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.labelStart,
+.labelEnd {
+  top: 12cqw;
+}
+
+.footStart,
+.footEnd {
+  bottom: 4cqw;
+  font-size: calc(4.4 * var(--card-text-unit));
+  letter-spacing: 0.1em;
+}
+
+.labelStart,
+.footStart {
+  left: 7cqw;
+  width: 34cqw;
+  justify-content: flex-start;
+}
+
+.labelEnd,
+.footEnd {
+  right: 7cqw;
+  width: 50cqw;
+  justify-content: flex-end;
+}
+
+.labelStart {
+  font-weight: 700;
+  color: var(--cp-tint);
+}
+
+.placard {
+  position: absolute;
+  left: 21cqw;
+  top: 22cqw;
+  width: 58cqw;
+  height: 58cqw;
+}
+
+.diagram {
+  position: absolute;
+  left: 7cqw;
+  top: 87cqw;
+  width: 86cqw;
+  height: 24cqw;
+}
+
+.clues {
+  position: absolute;
+  left: 7cqw;
+  top: 84cqw;
+  width: 86cqw;
+  height: 30cqw;
+}
+
+/* Right of the chip row, which holds at most five chips (to 74cqw). */
+.redaction {
+  position: absolute;
+  left: 77cqw;
+  top: 92cqw;
+  width: 15cqw;
+  height: 9cqw;
+}

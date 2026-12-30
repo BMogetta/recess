@@ -102,6 +102,14 @@
   --primitive-bronze-600: #8a5a2b;
   --primitive-silver-300: #c3c9de;
 
+  /* Card art: kraft paper (Central Yard) and the light-skin suit hues that
+     keep Amber and Slate apart from the brown accent and text. */
+  --primitive-kraft-800: #312c25;
+  --primitive-kraft-200: #eadcbf;
+  --primitive-kraft-100: #f1e6cd;
+  --primitive-ochre-600: #a86400;
+  --primitive-steel-600: #56606e;
+
   --primitive-danger: #db695d;
   --primitive-success: #429b73;
   --primitive-warning: #d4a853;
@@ -177,6 +185,21 @@
   /* Preprinted cell swatches; always paired with a ring style and glyph. */
   --color-sheet-tint-blue: #4f86d9;
   --color-sheet-tint-green: #4caf82;
+
+  /* Card art suits: factions, goods and systems on game card faces. Every
+     card that differs by suit also differs by a shape or pattern, so these
+     hues are never the only cue. */
+  --color-suit-red: var(--color-danger);
+  --color-suit-blue: var(--color-sheet-tint-blue);
+  --color-suit-green: var(--color-success);
+  --color-suit-teal: var(--color-sheet-tint-green);
+  --color-suit-amber: var(--color-warning);
+  --color-suit-purple: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
+  --color-suit-grey: var(--color-text-secondary);
+  --color-suit-white: var(--color-text-primary);
+  /* Card art papers: Central Yard kraft and its coffee stain. */
+  --color-kraft: var(--primitive-kraft-800);
+  --color-kraft-stain: rgba(160, 120, 60, 0.28);
 
   --color-card-border: rgba(212, 168, 83, 0.22);
   --color-table: rgba(212, 168, 83, 0.05);
@@ -266,6 +289,19 @@
   --color-sheet-tint-blue: #2f5ea8;
   --color-sheet-tint-green: #2f7a4f;
 
+  /* Card art suits (see the Obsidian skin). Warning and secondary text are
+     browns here, so Amber and Grey get their own hues. */
+  --color-suit-red: var(--color-danger);
+  --color-suit-blue: var(--color-sheet-tint-blue);
+  --color-suit-green: var(--color-success);
+  --color-suit-teal: var(--color-sheet-tint-green);
+  --color-suit-amber: var(--primitive-ochre-600);
+  --color-suit-purple: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
+  --color-suit-grey: var(--primitive-steel-600);
+  --color-suit-white: var(--color-text-primary);
+  --color-kraft: var(--primitive-kraft-200);
+  --color-kraft-stain: rgba(130, 90, 40, 0.22);
+
   --color-card-border: rgba(123, 79, 46, 0.28);
   --color-table: rgba(123, 79, 46, 0.06);
   --color-shadow: rgba(44, 24, 16, 0.24);
@@ -353,6 +389,18 @@
   /* Preprinted cell swatches; always paired with a ring style and glyph. */
   --color-sheet-tint-blue: #7b9cf0;
   --color-sheet-tint-green: #4caf82;
+
+  /* Card art suits (see the Obsidian skin). */
+  --color-suit-red: var(--color-danger);
+  --color-suit-blue: var(--color-sheet-tint-blue);
+  --color-suit-green: var(--color-success);
+  --color-suit-teal: var(--color-sheet-tint-green);
+  --color-suit-amber: var(--color-warning);
+  --color-suit-purple: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
+  --color-suit-grey: var(--color-text-secondary);
+  --color-suit-white: var(--color-text-primary);
+  --color-kraft: var(--primitive-kraft-800);
+  --color-kraft-stain: rgba(160, 120, 60, 0.28);
 
   --color-card-border: rgba(123, 140, 222, 0.24);
   --color-table: rgba(123, 140, 222, 0.05);
@@ -442,6 +490,18 @@
   --color-sheet-tint-blue: #2f5ea8;
   --color-sheet-tint-green: #3d7a46;
 
+  /* Card art suits (see the Obsidian and Parchment skins). */
+  --color-suit-red: var(--color-danger);
+  --color-suit-blue: var(--color-sheet-tint-blue);
+  --color-suit-green: var(--color-success);
+  --color-suit-teal: var(--color-sheet-tint-green);
+  --color-suit-amber: var(--primitive-ochre-600);
+  --color-suit-purple: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
+  --color-suit-grey: var(--primitive-steel-600);
+  --color-suit-white: var(--color-text-primary);
+  --color-kraft: var(--primitive-kraft-100);
+  --color-kraft-stain: rgba(130, 90, 40, 0.2);
+
   --color-card-border: rgba(74, 103, 65, 0.22);
   --color-table: rgba(74, 103, 65, 0.05);
   --color-shadow: rgba(30, 30, 30, 0.18);
@@ -496,6 +556,8 @@
   /* Body and control text. The house face is the mono; the font family
      preference (preferences.css) swaps it. */
   --font-body: var(--font-mono);
+  /* Typewriter face of Central Yard cards (self-hosted, see fonts.css). */
+  --font-typewriter: "Special Elite", "JetBrains Mono", monospace;
 
   --font-scale: 1;
 
@@ -573,6 +635,22 @@
   --card-w-sm: 60px;
   --card-w-md: 112px;
   --card-w-lg: 132px;
+
+  /* Card face geometry (ui/cards kit). Faces lay out in card units: 1cqw of
+     the kit's `card` container is 1% of the card width (the height is
+     --card-ratio * 100cqw), so a face is one drawing at every size. Card
+     text sizes multiply --card-text-unit, which follows the user's font
+     scale; FitText shrinks a block that would not fit. */
+  --card-text-unit: calc(1cqw * var(--font-scale));
+  /* Line height of card text: tall enough for the content area of every
+     card font (Cinzel and JetBrains Mono reach 1.345em), so a line never
+     overflows its own box. */
+  --card-line-height: 1.35;
+  --card-face-radius: 6cqw;
+  --card-frame-inset: 3cqw;
+  --card-frame-inset-inner: 5cqw;
+  --card-gutter: 8cqw;
+  --card-hairline: max(1px, 0.8cqw);
 
   /* Layout constants */
   --layout-sidebar-width: 240px;

@@ -1,4 +1,5 @@
 export { centralYardAssets } from './assets'
+export { CentralYardCardGallery } from './components/CardGallery'
 export { CentralYard } from './components/CentralYard'
 export { CentralYardLobbyPreview } from './components/LobbyPreview'
 export { CentralYardRules } from './components/Rules'

@@ -1,0 +1,45 @@
+/* Kraft slip. The ruling comes from --cy-paper, set per paper kind. */
+
+.sheet {
+  --cy-rule: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+  --cy-margin: color-mix(in srgb, var(--color-danger) 35%, transparent);
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: 3cqw 3cqw 0 0;
+  background:
+    radial-gradient(
+      circle at 80% 22%,
+      transparent 8.5cqw,
+      var(--color-kraft-stain) 9cqw 10.2cqw,
+      transparent 10.8cqw
+    ),
+    radial-gradient(
+      ellipse at 50% 45%,
+      transparent 55%,
+      color-mix(in srgb, var(--color-shadow) 70%, transparent) 130%
+    ),
+    var(--cy-paper, none), var(--color-kraft);
+}
+
+/* Ruled pad: a margin line and horizontal rules. */
+.sheet[data-paper="ruled"] {
+  --cy-paper:
+    linear-gradient(90deg, transparent 5cqw, var(--cy-margin) 5cqw 5.6cqw, transparent 5.6cqw),
+    repeating-linear-gradient(0deg, transparent 0 7cqw, var(--cy-rule) 7cqw 7.6cqw);
+}
+
+/* Graph paper: a square grid. */
+.sheet[data-paper="graph"] {
+  --cy-paper:
+    repeating-linear-gradient(0deg, transparent 0 5cqw, var(--cy-rule) 5cqw 5.5cqw),
+    repeating-linear-gradient(90deg, transparent 0 5cqw, var(--cy-rule) 5cqw 5.5cqw);
+}
+
+/* Tag stock: diagonal hatching and a header rule. */
+.sheet[data-paper="hatch"] {
+  --cy-paper:
+    linear-gradient(0deg, transparent 22cqw, var(--cy-margin) 22cqw 22.6cqw, transparent 22.6cqw),
+    repeating-linear-gradient(45deg, transparent 0 3cqw, var(--cy-rule) 3cqw 3.5cqw);
+}

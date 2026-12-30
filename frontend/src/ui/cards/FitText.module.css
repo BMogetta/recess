@@ -1,0 +1,26 @@
+/* FitText. The caller's class sizes and places the box and sets the largest
+   font size; FitText only scales the inner text. Zero-specificity defaults
+   so any caller rule wins. Line heights must be unitless so they follow the
+   scaled size. */
+
+:where(.box) {
+  /* Positioned, so the text's offsetLeft/offsetTop are relative to the box
+     (start-side overflow shows as a negative offset). */
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+
+.box {
+  /* Break only between words. A word too wide for the box makes FitText
+     shrink the text rather than split the word. */
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+.text {
+  display: block;
+  font-size: calc(1em * var(--fit-scale, 1));
+}

@@ -1,0 +1,63 @@
+/* Borderwatch card backs, in the theme accent over the kit's back colour. */
+
+.troop {
+  --bw-acc: var(--color-interactive);
+  background:
+    repeating-linear-gradient(
+      60deg,
+      transparent 0 7cqw,
+      color-mix(in srgb, var(--bw-acc) 22%, transparent) 7cqw 7.8cqw
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      transparent 0 7cqw,
+      color-mix(in srgb, var(--bw-acc) 22%, transparent) 7cqw 7.8cqw
+    ),
+    var(--color-card-back);
+}
+
+.troop::before,
+.troop::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.troop::before {
+  inset: var(--card-frame-inset);
+  border: 1px solid color-mix(in srgb, var(--bw-acc) 60%, transparent);
+  border-radius: 3.5cqw;
+}
+
+.troop::after {
+  inset: var(--card-frame-inset-inner);
+  border: 1px solid color-mix(in srgb, var(--bw-acc) 30%, transparent);
+  border-radius: 2cqw;
+}
+
+.lozenge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34cqw;
+  height: 34cqw;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid var(--bw-acc);
+  background: color-mix(in srgb, var(--bw-acc) 30%, var(--color-card-back));
+  box-shadow:
+    0 0 0 2cqw color-mix(in srgb, var(--color-card-back) 80%, transparent),
+    0 0 0 2.6cqw color-mix(in srgb, var(--bw-acc) 50%, transparent);
+}
+
+.order {
+  --bw-acc: var(--color-interactive);
+  background: var(--color-card-back);
+}
+
+.seal {
+  position: absolute;
+  left: 22cqw;
+  top: 42cqw;
+  width: 56cqw;
+  height: 56cqw;
+}

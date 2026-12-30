@@ -7,6 +7,7 @@ import { Avatar } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
+import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import styles from './CentralYard.module.css'
 import {
@@ -54,6 +55,8 @@ interface Props {
   isOver: boolean
   players?: PlayerInfo[]
 }
+
+const renderBack = () => <CardBack />
 
 /** Central Yard renderer. @package */
 export function CentralYard({
@@ -213,6 +216,7 @@ export function CentralYard({
             position='top'
           >
             <OpponentHand
+              renderBack={renderBack}
               count={handSize(state, opponent)}
               anchorName={handAnchor(opponent)}
               label={t('centralyard.opponentHand', {
@@ -230,6 +234,7 @@ export function CentralYard({
                   count={state.deck_count}
                   faceDown={true}
                   anchorName={DECK_ANCHOR}
+                  renderBack={renderBack}
                   label={t('centralyard.deckLabel', { count: state.deck_count })}
                   size='sm'
                 />
@@ -477,6 +482,7 @@ export function CentralYard({
           >
             {isSpectator ? (
               <OpponentHand
+                renderBack={renderBack}
                 count={handSize(state, self)}
                 anchorName={handAnchor(self)}
                 label={t('centralyard.opponentHand', {

@@ -1,0 +1,10 @@
+/* Redaction bars: blacked-out lines in the text colour. */
+
+.bars {
+  display: block;
+}
+
+.bar {
+  fill: var(--color-text-primary);
+  opacity: 0.85;
+}

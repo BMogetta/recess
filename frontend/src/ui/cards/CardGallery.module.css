@@ -1,0 +1,60 @@
+/* Card gallery (dev preview and the card text check): every card of a game
+   at every size. */
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-interactive);
+}
+
+.size {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sizeTitle {
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.caption {
+  max-width: 12ch;
+  font-size: var(--text-3xs);
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+@media (max-width: 640px) {
+  .gallery {
+    padding: var(--space-3) var(--space-2);
+  }
+}

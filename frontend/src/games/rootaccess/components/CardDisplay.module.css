@@ -19,9 +19,12 @@
   user-select: none;
 }
 
-/* Face layout. A named size container (ra-face) so the same face reads well
-   on a full hand card and on a thumbnail in the history modal; the
-   thresholds below are face widths, not page breakpoints. */
+/* Face layout. A named size container (ra-face): every length below is in
+   face units, so a thumbnail is the hand card scaled down and the text fits
+   the same way at every size. The padding resolves against the kit card;
+   everything inside against the face's content box (about 84% of the card
+   width), which is why inner values are larger. At the 112px hand size
+   they match the theme tokens (8px padding, 9px text, 22px value disc). */
 .cardFace {
   container: ra-face / size;
   position: relative;
@@ -29,8 +32,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
+  gap: 3.6cqw;
+  padding: 7.2cqw;
   overflow: hidden;
   user-select: none;
 }
@@ -39,7 +42,7 @@
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: 8.5cqw;
 }
 
 .value {
@@ -47,11 +50,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 23.4cqw;
+  height: 23.4cqw;
   font-family: var(--font-display);
-  font-size: var(--text-sm);
-  line-height: 1;
+  font-size: calc(12.8 * var(--card-text-unit));
+  line-height: var(--card-line-height);
   color: var(--color-interactive);
   border: 1px solid color-mix(in srgb, var(--color-interactive) 45%, transparent);
   border-radius: 50%;
@@ -59,13 +62,15 @@
 }
 
 .name {
+  flex: 1 1 0;
   min-width: 0;
-  padding-top: 4px;
-  /* Sized so the longest segment ("ENCRYPTED_") fits beside the value. */
-  font-size: var(--text-2xs);
+  padding-top: 4.3cqw;
+  /* FitText shrinks it when the longest segment ("ENCRYPTED_") does not
+     fit beside the value. */
+  font-size: calc(9.6 * var(--card-text-unit));
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.03em;
-  line-height: 1.25;
+  line-height: var(--card-line-height);
   text-transform: uppercase;
   color: var(--color-text-primary);
   /* Never split inside a word; wraps happen only at the <wbr> after "_". */
@@ -84,7 +89,7 @@
   justify-content: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-interactive) 24%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: 3.6cqw;
   background-color: color-mix(in srgb, var(--color-bg-base) 30%, transparent);
   /* After the header, before the effect text (the DOM puts it last). */
   order: 1;
@@ -92,37 +97,37 @@
 
 .art[data-pattern="circuit"] {
   background-image:
-    radial-gradient(circle, var(--pat) 1.2px, transparent 1.6px),
+    radial-gradient(circle, var(--pat) 1.1cqw, transparent 1.4cqw),
     linear-gradient(90deg, transparent 47%, var(--pat) 47% 53%, transparent 53%),
     linear-gradient(0deg, transparent 47%, var(--pat) 47% 53%, transparent 53%);
   background-size:
-    12px 12px,
-    24px 12px,
-    12px 24px;
+    10.8cqw 10.8cqw,
+    21.6cqw 10.8cqw,
+    10.8cqw 21.6cqw;
 }
 
 .art[data-pattern="hex"] {
   background-image:
-    repeating-linear-gradient(60deg, transparent 0 7px, var(--pat) 7px 8px),
-    repeating-linear-gradient(-60deg, transparent 0 7px, var(--pat) 7px 8px),
-    repeating-linear-gradient(0deg, transparent 0 7px, var(--pat) 7px 8px);
+    repeating-linear-gradient(60deg, transparent 0 6.3cqw, var(--pat) 6.3cqw 7.2cqw),
+    repeating-linear-gradient(-60deg, transparent 0 6.3cqw, var(--pat) 6.3cqw 7.2cqw),
+    repeating-linear-gradient(0deg, transparent 0 6.3cqw, var(--pat) 6.3cqw 7.2cqw);
 }
 
 .art[data-pattern="scan"] {
-  background-image: repeating-linear-gradient(0deg, transparent 0 3px, var(--pat) 3px 4px);
+  background-image: repeating-linear-gradient(0deg, transparent 0 2.7cqw, var(--pat) 2.7cqw 3.6cqw);
 }
 
 .art[data-pattern="rings"] {
   background-image: repeating-radial-gradient(
     circle at 50% 50%,
-    transparent 0 6px,
-    var(--pat) 6px 7px
+    transparent 0 5.4cqw,
+    var(--pat) 5.4cqw 6.3cqw
   );
 }
 
 .art[data-pattern="grid"] {
-  background-image: radial-gradient(circle, var(--pat) 1px, transparent 1.4px);
-  background-size: 8px 8px;
+  background-image: radial-gradient(circle, var(--pat) 0.9cqw, transparent 1.3cqw);
+  background-size: 7.2cqw 7.2cqw;
 }
 
 .emblemBox {
@@ -136,22 +141,22 @@
 .cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::after {
   content: "";
   position: absolute;
-  width: 8px;
-  height: 8px;
+  width: 7.2cqw;
+  height: 7.2cqw;
   border-color: color-mix(in srgb, var(--color-interactive) 70%, transparent);
   border-style: solid;
   pointer-events: none;
 }
 
 .cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::before {
-  top: 2px;
-  left: 2px;
+  top: 1.8cqw;
+  left: 1.8cqw;
   border-width: 1.5px 0 0 1.5px;
 }
 
 .cardFace:is([data-tier="mid"], [data-tier="high"], [data-tier="apex"]) .art::after {
-  right: 2px;
-  bottom: 2px;
+  right: 1.8cqw;
+  bottom: 1.8cqw;
   border-width: 0 1.5px 1.5px 0;
 }
 
@@ -209,23 +214,18 @@
   order: 2;
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  margin-bottom: var(--space-3);
-  /* Hand-size cards show four lines; the full text is in the tooltip and
-     on larger cards. */
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 7;
-  line-clamp: 7;
-  font-size: var(--text-2xs);
-  line-height: var(--line-height-tight);
+  margin-bottom: 12.8cqw;
+  /* The whole rules text, always: FitText shrinks it to fit the space left
+     under the art. */
+  font-size: calc(9.6 * var(--card-text-unit));
+  line-height: var(--card-line-height);
   color: var(--color-text-secondary);
 }
 
 .footer {
   position: absolute;
-  right: var(--space-2);
-  bottom: var(--space-1);
+  right: 8.5cqw;
+  bottom: 4.3cqw;
   display: flex;
   justify-content: flex-end;
 }
@@ -233,7 +233,7 @@
 /* Thumbnail variant: no rules text, the emblem takes the space. */
 .cardFace[data-compact] .art {
   flex: 1 1 auto;
-  margin-bottom: var(--space-4);
+  margin-bottom: 17cqw;
 }
 
 /* Large value in the bottom-right corner, like a printed card index.
@@ -241,76 +241,7 @@
 .valueLarge {
   display: block;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
-  line-height: 1;
+  font-size: calc(21.3 * var(--card-text-unit));
+  line-height: var(--card-line-height);
   color: color-mix(in srgb, var(--color-interactive) 55%, transparent);
-}
-
-/* Large faces (110px and up) show the whole rules text; regular hand cards
-   clamp it to four lines. */
-@container ra-face (max-width: 109px) {
-  .effect {
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-  }
-
-  .art {
-    flex-basis: 32cqh;
-  }
-}
-
-/* Thumbnails: keep value and name, drop the rules text. Container sizes
-   are content-box, so a 112px card measures 96px here. */
-@container ra-face (max-width: 78px) {
-  .cardFace {
-    padding: var(--space-1);
-  }
-
-  .value {
-    width: 18px;
-    height: 18px;
-    font-size: var(--text-xs);
-  }
-
-  /* Narrow cards: name goes under the value so it gets the full width. */
-  .header {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .name {
-    font-size: var(--text-3xs);
-    letter-spacing: 0.04em;
-    padding-top: 0;
-  }
-
-  .effect {
-    display: none;
-  }
-
-  /* Without rules text the emblem carries the card. */
-  .art {
-    flex: 1 1 auto;
-    margin-bottom: var(--space-4);
-  }
-
-  .emblemBox {
-    height: 88%;
-  }
-
-  .valueLarge {
-    font-size: var(--text-lg);
-  }
-
-  .footer {
-    right: var(--space-1);
-    bottom: 2px;
-  }
-}
-
-/* Tiny thumbnails: the value alone identifies the card. */
-@container ra-face (max-width: 52px) {
-  .name {
-    display: none;
-  }
 }

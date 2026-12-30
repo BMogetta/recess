@@ -1,0 +1,37 @@
+/* Shared root of every game card face and back (ui/cards kit). Game faces
+   add their own art on top through their own class. */
+
+.frame {
+  /* Card units (cqw) inside a face measure the face itself, so a face drawn
+     outside a kit Card (a lobby vignette, a custom slot) scales the same. */
+  container: card-face / inline-size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--card-radius, var(--radius-lg));
+  color: var(--color-text-primary);
+  user-select: none;
+  /* Faces stack their own layers; keep those z-indexes inside the card. */
+  isolation: isolate;
+  text-align: center;
+}
+
+.frame[data-selected]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--color-interactive);
+  pointer-events: none;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

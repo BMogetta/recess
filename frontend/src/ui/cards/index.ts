@@ -17,9 +17,18 @@ export {
   springTransition,
 } from './animations'
 export { Card } from './Card'
+export { CardFaceFrame, type CardFaceFrameProps, CardSrOnly } from './CardFaceFrame'
+export {
+  CARD_GALLERY_SIZES,
+  CardGallery,
+  type CardGalleryEntry,
+  type CardGallerySize,
+} from './CardGallery'
 export { CardHand } from './CardHand'
 export { CardPile } from './CardPile'
 export { CardZone } from './CardZone'
+export { FitText, type FitTextProps } from './FitText'
+export { FIT_MIN_PX, fitsBox, minScaleFor, searchFitScale } from './fitMath'
 export { OpponentHand } from './OpponentHand'
 export { matchStableIds } from './stableIds'
 export type { CardPose, TableCardProps } from './TableCard'

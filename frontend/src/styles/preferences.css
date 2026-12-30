@@ -28,6 +28,9 @@
 [data-font="opendyslexic"] {
   --font-body: "OpenDyslexic", system-ui, sans-serif;
   --font-display: var(--font-body);
+  /* Its glyph boxes are 1.82em tall: card lines need the room, or card text
+     overflows its own line boxes (global.css, card face geometry). */
+  --card-line-height: 1.85;
 }
 
 [data-font="serif"] {

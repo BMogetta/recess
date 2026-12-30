@@ -1,0 +1,42 @@
+/* Pennant: card units (cqw of the kit's `card` container). */
+
+.pennant {
+  position: absolute;
+  top: 0;
+  left: 9cqw;
+  z-index: var(--z-raised);
+  width: 20cqw;
+  height: 34cqw;
+  background: var(--bw-acc);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+
+.value {
+  position: absolute;
+  top: 2.5cqw;
+  left: 1cqw;
+  right: 1cqw;
+  height: 17cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: calc(14 * var(--card-text-unit));
+  font-weight: 700;
+  line-height: var(--card-line-height);
+  white-space: nowrap;
+  color: var(--color-card-face);
+}
+
+.badge {
+  --glyph-ink: var(--color-card-face);
+  --glyph-halo: transparent;
+  --glyph-halo-w: 0;
+  --glyph-line-w: 2.6;
+  position: absolute;
+  top: 18.5cqw;
+  left: 5cqw;
+  width: 10cqw;
+  height: 10cqw;
+  overflow: visible;
+}
