@@ -23,6 +23,15 @@ the ban keeps working on REST endpoints until it expires (at most 15 min).
 There is no single-active-session rule: the `session:active:{player_id}` key in
 `shared/redis-keymap.md` is a design that is not implemented.
 
+## WebSocket Gateway
+
+`ws-gateway` authenticates the handshake with the `recess_session` cookie
+(never a query token) and checks the `Origin` header against
+`ALLOWED_ORIGINS`. When that variable is unset it accepts only same-origin
+handshakes (Origin host equal to the request Host), so a page on another site
+cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
+every deployed environment.
+
 ## Ownership Checks (Broken Access Control prevention)
 
 Every endpoint that takes `{playerID}` in the URL **must** verify the caller owns the resource:

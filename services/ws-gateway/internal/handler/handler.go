@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ import (
 )
 
 // allowedOrigins is parsed once from the ALLOWED_ORIGINS env var (comma-separated).
-// When empty, all origins are accepted (dev mode).
+// When empty, only same-origin handshakes are accepted (see checkOrigin).
 var allowedOrigins = parseAllowedOrigins()
 
 func parseAllowedOrigins() map[string]struct{} {
@@ -45,11 +46,21 @@ func parseAllowedOrigins() map[string]struct{} {
 	return m
 }
 
+// checkOrigin rejects cross-site WebSocket hijacking: a page on another
+// origin opening a socket that rides the player's session cookie. With
+// ALLOWED_ORIGINS set, the Origin must be listed. Without it, the Origin host
+// must match the Host the request was sent to, which still covers local
+// setups (Traefik on localhost, the Vite proxy, which keeps the Host). A
+// missing Origin is accepted there, since browsers always send one.
 func checkOrigin(r *http.Request) bool {
-	if len(allowedOrigins) == 0 {
-		return true // dev mode — no restrictions
-	}
 	origin := r.Header.Get("Origin")
+	if len(allowedOrigins) == 0 {
+		if origin == "" {
+			return true
+		}
+		u, err := url.Parse(origin)
+		return err == nil && strings.EqualFold(u.Host, r.Host)
+	}
 	_, ok := allowedOrigins[origin]
 	return ok
 }
