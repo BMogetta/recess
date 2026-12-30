@@ -29,6 +29,15 @@ interface SystemMessage {
   text: string
 }
 
+function appendMessage(
+  prev: GetRoomMessagesResponse | undefined,
+  msg: RoomMessage,
+): GetRoomMessagesResponse {
+  if (!prev) return { items: [msg], total: 1 }
+  if (prev.items.some(m => m.message_id === msg.message_id)) return prev
+  return { ...prev, items: [...prev.items, msg], total: prev.total + 1 }
+}
+
 let sysId = 0
 function nextSysId() {
   return `sys-${++sysId}`
@@ -96,11 +105,9 @@ export function ChatPopover({
       if (event.type === 'chat_message') {
         const msg = event.payload
         if (msg.player_id !== player.id) sfx.play('chat.receive')
-        qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev => {
-          if (!prev) return { items: [msg], total: 1 }
-          if (prev.items.some(m => m.message_id === msg.message_id)) return prev
-          return { ...prev, items: [...prev.items, msg], total: prev.total + 1 }
-        })
+        qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
+          appendMessage(prev, msg),
+        )
       }
       if (event.type === 'chat_message_hidden') {
         const { message_id } = event.payload
@@ -127,7 +134,13 @@ export function ChatPopover({
 
   const sendMessage = useMutation({
     mutationFn: (content: string) => rooms.sendMessage(roomId, player.id, content),
-    onSuccess: () => {
+    onSuccess: msg => {
+      // Show our own message from the POST response. The WS echo can arrive
+      // later or not at all (the room subscription is set up asynchronously);
+      // appendMessage dedupes whichever of the two lands second.
+      qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
+        appendMessage(prev, msg),
+      )
       setDraft('')
       inputRef.current?.focus()
     },
