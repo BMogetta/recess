@@ -2,17 +2,22 @@ package handler
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	authjwt "github.com/recess/auth-service/internal/jwt"
+	"github.com/recess/auth-service/internal/keys"
 	"github.com/recess/shared/middleware"
+	"github.com/recess/shared/middleware/tokentest"
 )
 
 // --- mock store --------------------------------------------------------------
@@ -176,10 +181,33 @@ func (m *mockStore) GetPlayer(_ context.Context, id uuid.UUID) (Player, error) {
 
 // --- helpers -----------------------------------------------------------------
 
-const testJWTSecret = "test-jwt-secret-32bytes-long!!!!"
+// testIssuer holds the test signing key, generated per run (no committed
+// key material). testKeys wires it the way main does.
+var testIssuer, testKeys = mustTestKeys()
+
+func mustTestKeys() (*tokentest.Issuer, Keys) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	verifier, err := middleware.NewTokenVerifier([]ed25519.PublicKey{pub})
+	if err != nil {
+		panic(err)
+	}
+	iss := &tokentest.Issuer{Key: priv, KID: middleware.KeyID(pub), Verifier: verifier}
+	signer, err := authjwt.NewSigner(priv)
+	if err != nil {
+		panic(err)
+	}
+	derived, err := keys.Derive([]byte(strings.Repeat("k", 64)))
+	if err != nil {
+		panic(err)
+	}
+	return iss, Keys{Signer: signer, Verifier: iss.Verifier, Refresh: derived.Refresh, OAuthState: derived.OAuthState}
+}
 
 func newHandler(st Store) *Handler {
-	return New(st, nil, "test-client-id", "test-client-secret", testJWTSecret, false, nil)
+	return New(st, nil, "test-client-id", "test-client-secret", testKeys, false, nil)
 }
 
 // stubFlags implements featureflags.Checker for capability tests.
@@ -193,7 +221,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 }
 
 func newHandlerWithFlags(st Store, flags stubFlags) *Handler {
-	return New(st, nil, "test-client-id", "test-client-secret", testJWTSecret, false, flags)
+	return New(st, nil, "test-client-id", "test-client-secret", testKeys, false, flags)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -347,7 +375,7 @@ func TestHandleLogout(t *testing.T) {
 	sessID, _ := st.newFamily(t, playerID)
 	rev := &recordingRevoker{}
 	h.revoker = rev
-	token, err := authjwt.SignToken(h.jwtSecret, playerID, "alice", "player", sessID)
+	token, err := h.keys.Signer.Sign(playerID, "alice", "player", sessID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +457,7 @@ func TestHandleRefresh_RotatesWithinTheFamily(t *testing.T) {
 	if access == nil || refresh == nil || refresh.Value == "" || refresh.Value == tok {
 		t.Fatalf("expected a new access and refresh cookie, got %v / %v", access, refresh)
 	}
-	claims, err := middleware.VerifyToken(h.jwtSecret, access.Value)
+	claims, err := h.keys.Verifier.Verify(access.Value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,7 +473,7 @@ func TestHandleRefresh_RotatesWithinTheFamily(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("second refresh: %d", rec.Code)
 	}
-	claims, _ = middleware.VerifyToken(h.jwtSecret, responseCookie(rec, middleware.CookieName).Value)
+	claims, _ = h.keys.Verifier.Verify(responseCookie(rec, middleware.CookieName).Value)
 	if claims.SessionID != sessID.String() {
 		t.Errorf("sid after second rotation = %q, want %s", claims.SessionID, sessID)
 	}
@@ -471,7 +499,7 @@ func TestHandleRefresh_PreviousTokenWithinGraceGetsSamePair(t *testing.T) {
 	if a.Value != b.Value {
 		t.Errorf("grace refresh returned a different refresh token")
 	}
-	claims, _ := middleware.VerifyToken(h.jwtSecret, responseCookie(second, middleware.CookieName).Value)
+	claims, _ := h.keys.Verifier.Verify(responseCookie(second, middleware.CookieName).Value)
 	if claims.SessionID != sessID.String() {
 		t.Errorf("grace access token sid = %q, want %s", claims.SessionID, sessID)
 	}
@@ -632,7 +660,7 @@ func TestHandleGitHubLogin_RedirectsToGitHub(t *testing.T) {
 	if stateCookie == nil || !stateCookie.HttpOnly {
 		t.Fatalf("expected an HttpOnly oauth_state cookie, got %v", stateCookie)
 	}
-	state, verifier, err := decodeOAuthState(h.jwtSecret, stateCookie.Value, time.Now())
+	state, verifier, err := decodeOAuthState(h.keys.OAuthState, stateCookie.Value, time.Now())
 	if err != nil {
 		t.Fatalf("decode state cookie: %v", err)
 	}

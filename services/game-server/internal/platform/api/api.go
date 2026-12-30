@@ -26,7 +26,7 @@ import (
 )
 
 // NewRouter builds and returns the main HTTP router.
-// jwtSecret may be nil — auth middleware is skipped (tests only).
+// verifier may be nil: auth middleware is skipped (tests only).
 // limiter may be nil — rate limiting is skipped (tests only).
 // schemas may be nil: the embedded schemas are compiled here. Request
 // validation is never skipped, so TEST_MODE and tests exercise it too.
@@ -35,7 +35,7 @@ func NewRouter(
 	rt *runtime.Service,
 	st store.Store,
 	hub *ws.Hub,
-	jwtSecret []byte,
+	verifier *sharedmw.TokenVerifier,
 	limiter *ratelimit.Limiter,
 	eventStore *events.Store,
 	userClient *userclient.Client,
@@ -72,8 +72,8 @@ func NewRouter(
 
 	// authMW is nil in test mode — all protected routes are open.
 	var authMW func(http.Handler) http.Handler
-	if jwtSecret != nil {
-		authMW = sharedmw.Require(jwtSecret, sharedmw.NewRedisDenylist(rdb))
+	if verifier != nil {
+		authMW = sharedmw.Require(verifier, sharedmw.NewRedisDenylist(rdb))
 	} else {
 		authMW = func(next http.Handler) http.Handler { return next }
 	}
@@ -95,7 +95,7 @@ func NewRouter(
 	}
 	forceCloseLimit := adminLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
 
-	// API routes — protected in production, open when jwtSecret is nil (tests).
+	// API routes: protected in production, open when verifier is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMW)
 

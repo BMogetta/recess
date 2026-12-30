@@ -16,6 +16,8 @@ import (
 	"github.com/recess/auth-service/internal/cleanup"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
+	authjwt "github.com/recess/auth-service/internal/jwt"
+	"github.com/recess/auth-service/internal/keys"
 	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
@@ -45,7 +47,7 @@ func main() {
 		}
 	}()
 
-	jwtSecret := config.MustEnv("JWT_SECRET")
+	authKeys := loadKeys()
 	clientID := config.MustEnv("GITHUB_CLIENT_ID")
 	clientSecret := config.MustEnv("GITHUB_CLIENT_SECRET")
 	secure := config.Env("ENV", "production") != "development"
@@ -81,8 +83,8 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
-	h := handler.New(st, announcer, clientID, clientSecret, jwtSecret, secure, flags)
-	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
+	h := handler.New(st, announcer, clientID, clientSecret, authKeys, secure, flags)
+	authMW := sharedmw.Require(authKeys.Verifier, sharedmw.NewRedisDenylist(rdb))
 
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
@@ -132,4 +134,30 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("http shutdown error", "error", err)
 	}
+}
+
+// loadKeys reads the signing key, the verification keys and the seed, and
+// derives the per-purpose keys. It exits on any misconfiguration, including
+// a signing key whose public half is missing from JWT_PUBLIC_KEYS: tokens
+// this replica issued would then fail verification everywhere.
+func loadKeys() handler.Keys {
+	fail := func(msg string, err error) {
+		slog.Error(msg, "error", err)
+		os.Exit(1)
+	}
+	signer, err := authjwt.NewSigner(config.MustJWTSigningKey())
+	if err != nil {
+		fail("invalid signing key", err)
+	}
+	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
+	if !verifier.HasKey(signer.KID()) {
+		slog.Error("JWT_SIGNING_KEY's public key is not listed in JWT_PUBLIC_KEYS", "kid", signer.KID())
+		os.Exit(1)
+	}
+	derived, err := keys.Derive(config.MustAuthKeySeed())
+	if err != nil {
+		fail("invalid AUTH_KEY_SEED", err)
+	}
+	slog.Info("token keys loaded", "signing_kid", signer.KID(), "verification_keys", len(verifier.PublicKeys()))
+	return handler.Keys{Signer: signer, Verifier: verifier, Refresh: derived.Refresh, OAuthState: derived.OAuthState}
 }

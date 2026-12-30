@@ -56,7 +56,7 @@ func main() {
 		}
 	}()
 
-	jwtSecret := config.MustEnv("JWT_SECRET")
+	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
 	if err != nil {
@@ -138,10 +138,10 @@ func main() {
 
 	// --- HTTP server ---------------------------------------------------------
 	denylist := sharedmw.NewRedisDenylist(rdb)
-	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
+	authMW := sharedmw.Require(verifier, denylist)
 	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName))
 	handler := sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsAdminRoute))(router)
+		sharedmw.WithAdminExemption(verifier, denylist, api.IsAdminRoute))(router)
 
 	httpAddr := config.Env("HTTP_ADDR", ":8082")
 	srv := &http.Server{

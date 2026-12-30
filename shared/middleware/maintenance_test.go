@@ -104,7 +104,7 @@ func maintenanceRequest(t *testing.T, method, path string, claims *Claims) *http
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 	if claims != nil {
-		req.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, *claims, testSecret)})
+		req.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, *claims, testKey)})
 	}
 	return req
 }
@@ -122,7 +122,7 @@ func adminRoutes(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/
 func TestMaintenance_AdminExemption(t *testing.T) {
 	dl, _ := newDenylist(t)
 	flags := stubChecker{enabled: map[string]bool{"maintenance-mode": true}}
-	h := Maintenance(flags, WithAdminExemption(testSecret, dl, adminRoutes))(okHandler())
+	h := Maintenance(flags, WithAdminExemption(testVerifier, dl, adminRoutes))(okHandler())
 
 	cases := []struct {
 		name   string
@@ -151,7 +151,7 @@ func TestMaintenance_AdminExemption(t *testing.T) {
 func TestMaintenance_AdminExemptionHonorsVerification(t *testing.T) {
 	flags := stubChecker{enabled: map[string]bool{"maintenance-mode": true}}
 	dl, _ := newDenylist(t)
-	h := Maintenance(flags, WithAdminExemption(testSecret, dl, adminRoutes))(okHandler())
+	h := Maintenance(flags, WithAdminExemption(testVerifier, dl, adminRoutes))(okHandler())
 
 	revoked := withRole(RoleOwner)
 	if err := dl.Revoke(context.Background(), revoked.SessionID); err != nil {
@@ -172,14 +172,14 @@ func TestMaintenance_AdminExemptionHonorsVerification(t *testing.T) {
 	}
 
 	forged := httptest.NewRequest(http.MethodPost, "/api/v1/admin/broadcast", strings.NewReader("{}"))
-	forged.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, *withRole(RoleOwner), []byte("other-secret"))})
+	forged.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, *withRole(RoleOwner), mustGenerateKey())})
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, forged)
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("forged token: got %d, want 503", rec.Code)
 	}
 
-	down := Maintenance(flags, WithAdminExemption(testSecret, failingDenylist{}, adminRoutes))(okHandler())
+	down := Maintenance(flags, WithAdminExemption(testVerifier, failingDenylist{}, adminRoutes))(okHandler())
 	rec = httptest.NewRecorder()
 	down.ServeHTTP(rec, maintenanceRequest(t, http.MethodPost, "/api/v1/admin/broadcast", withRole(RoleOwner)))
 	if rec.Code != http.StatusServiceUnavailable {

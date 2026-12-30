@@ -125,7 +125,7 @@ func main() {
 		w.Write([]byte("ok"))
 	})
 
-	authMW := sharedmw.Require([]byte(config.MustEnv("JWT_SECRET")), sharedmw.NewRedisDenylist(rdb))
+	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 		httphandler.New(st, slog.Default()).RegisterRoutes(r)

@@ -40,7 +40,7 @@ func main() {
 		}
 	}()
 
-	jwtSecret := config.MustEnv("JWT_SECRET")
+	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
 	// --- Database ------------------------------------------------------------
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
@@ -89,12 +89,12 @@ func main() {
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
 
 	denylist := sharedmw.NewRedisDenylist(rdb)
-	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
+	authMW := sharedmw.Require(verifier, denylist)
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName))
 	handler := sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsModerationRoute))(router)
+		sharedmw.WithAdminExemption(verifier, denylist, api.IsModerationRoute))(router)
 
 	addr := config.Env("HTTP_ADDR", ":8083")
 	srv := &http.Server{

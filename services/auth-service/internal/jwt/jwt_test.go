@@ -1,6 +1,8 @@
 package jwt
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,46 +12,71 @@ import (
 	"github.com/recess/shared/middleware"
 )
 
-var testSecret = []byte("test-secret-key-for-jwt-tests")
-
-func TestSignToken_ValidClaims(t *testing.T) {
-	playerID := uuid.New()
-	token, err := SignToken(testSecret, playerID, "alice", "player", uuid.Nil)
+func newTestSigner(t *testing.T) *Signer {
+	t.Helper()
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
-		t.Fatalf("SignToken: %v", err)
+		t.Fatal(err)
 	}
-
-	parsed, err := gojwt.ParseWithClaims(token, &middleware.Claims{}, func(*gojwt.Token) (any, error) {
-		return testSecret, nil
-	})
+	s, err := NewSigner(priv)
 	if err != nil {
-		t.Fatalf("parse token: %v", err)
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestSigner_Sign(t *testing.T) {
+	s := newTestSigner(t)
+	v, err := middleware.NewTokenVerifier([]ed25519.PublicKey{s.PublicKey()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	playerID, sid := uuid.New(), uuid.New()
+	token, err := s.Sign(playerID, "alice", "player", sid)
+	if err != nil {
+		t.Fatalf("Sign: %v", err)
 	}
 
-	claims := parsed.Claims.(*middleware.Claims)
-	if claims.PlayerID != playerID {
-		t.Errorf("PlayerID = %v, want %v", claims.PlayerID, playerID)
+	claims, err := v.Verify(token)
+	if err != nil {
+		t.Fatalf("verify: %v", err)
 	}
-	if claims.Username != "alice" {
-		t.Errorf("Username = %q, want %q", claims.Username, "alice")
+	if claims.PlayerID != playerID || claims.Username != "alice" || claims.Role != "player" || claims.SessionID != sid.String() {
+		t.Errorf("claims = %+v", claims)
 	}
-	if claims.Role != "player" {
-		t.Errorf("Role = %q, want %q", claims.Role, "player")
+	if claims.ID == "" || claims.ExpiresAt == nil {
+		t.Error("jti or exp missing")
+	}
+
+	parsed, _, err := gojwt.NewParser().ParseUnverified(token, &middleware.Claims{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Header["alg"] != "EdDSA" || parsed.Header["kid"] != s.KID() {
+		t.Errorf("header = %v", parsed.Header)
+	}
+	if s.KID() != middleware.KeyID(s.PublicKey()) {
+		t.Error("kid is not the public key thumbprint")
 	}
 }
 
-func TestSignToken_WrongSecretFails(t *testing.T) {
-	playerID := uuid.New()
-	token, err := SignToken(testSecret, playerID, "alice", "player", uuid.Nil)
+func TestSigner_OtherKeyDoesNotVerify(t *testing.T) {
+	token, err := newTestSigner(t).Sign(uuid.New(), "alice", "player", uuid.New())
 	if err != nil {
-		t.Fatalf("SignToken: %v", err)
+		t.Fatal(err)
 	}
+	v, err := middleware.NewTokenVerifier([]ed25519.PublicKey{newTestSigner(t).PublicKey()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(token); err == nil {
+		t.Error("token verified with another key")
+	}
+}
 
-	_, err = gojwt.ParseWithClaims(token, &middleware.Claims{}, func(*gojwt.Token) (any, error) {
-		return []byte("wrong-secret"), nil
-	})
-	if err == nil {
-		t.Error("expected error when parsing with wrong secret")
+func TestNewSigner_RefusesBadKey(t *testing.T) {
+	if _, err := NewSigner(nil); err == nil {
+		t.Error("nil key accepted")
 	}
 }
 

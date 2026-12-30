@@ -86,7 +86,8 @@ func newRefreshToken() (string, error) {
 // successorToken derives the token that replaces token on rotation. It is
 // deterministic so the server can hand the same successor to a request that
 // presents the previous token within the grace window without storing any
-// token in clear; without the key it cannot be computed from token.
+// token in clear; without the key (derived from AUTH_KEY_SEED with
+// keys.RefreshLabel) it cannot be computed from token.
 func successorToken(key []byte, token string) string {
 	m := hmac.New(sha256.New, key)
 	m.Write([]byte("recess refresh rotation\x00"))

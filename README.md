@@ -24,7 +24,8 @@ that's been saying "we should play something" for three weeks.
 ```bash
 git clone https://github.com/BMogetta/recess.git && cd recess
 make setup                 # verify tools + install frontend deps
-cp .env.example .env       # fill in GitHub OAuth + JWT secret
+cp .env.example .env       # fill in GitHub OAuth
+make gen-keys              # write the token signing key, public key and seed into .env
 make up-app                # start everything
 ```
 

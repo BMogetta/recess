@@ -12,7 +12,8 @@ import (
 
 // oauthStateCookie carries the OAuth state and the PKCE code verifier from
 // /auth/github to the callback. Its value is "state.verifier.issued.mac":
-// the MAC (HMAC-SHA256 keyed by the server secret) makes the value tamper
+// the MAC (HMAC-SHA256 keyed by the OAuth state key, derived from
+// AUTH_KEY_SEED with keys.OAuthStateLabel) makes the value tamper
 // proof and issued (unix seconds) bounds its life server-side to
 // oauthStateTTL, whatever the browser does with Max-Age. It does not bind
 // the value to a browser: that is what the state comparison is for.

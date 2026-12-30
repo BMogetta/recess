@@ -163,12 +163,10 @@ func main() {
 		limiter = ratelimit.New(rdb, 100, time.Minute)
 	}
 
-	var jwtSecret []byte
-	if secret := config.Env("JWT_SECRET", ""); secret != "" {
-		jwtSecret = []byte(secret)
-	} else if !testMode {
-		slog.Error("JWT_SECRET is required in production")
-		os.Exit(1)
+	// Without JWT_PUBLIC_KEYS, TEST_MODE runs with the API open (tests only).
+	var verifier *sharedmw.TokenVerifier
+	if config.Env(config.EnvJWTPublicKeys, "") != "" || !testMode {
+		verifier = sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 	}
 
 	// Request validation stays on in TEST_MODE so e2e runs exercise it.
@@ -189,7 +187,7 @@ func main() {
 		runtimeService,
 		st,
 		hub,
-		jwtSecret,
+		verifier,
 		limiter,
 		eventStore,
 		userClient,
@@ -203,7 +201,7 @@ func main() {
 		handler = limiter.Middleware(router)
 	}
 	handler = sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption(jwtSecret, sharedmw.NewRedisDenylist(rdb), api.IsModerationRoute))(handler)
+		sharedmw.WithAdminExemption(verifier, sharedmw.NewRedisDenylist(rdb), api.IsModerationRoute))(handler)
 
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{

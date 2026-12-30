@@ -7,13 +7,23 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
 | `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080 |
-| `auth-service` | GitHub OAuth, JWT issuance/validation, token refresh | 8081 | -- |
+| `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | -- |
 | `user-service` | Profiles, friends, bans, mutes, reports, settings | 8082 | 9082 |
 | `chat-service` | Room messages, direct messages | 8083 | -- |
 | `ws-gateway` | WebSocket hub, real-time fan-out (room + player channels) | 8084 | -- |
 | `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
 | `notification-service` | In-app notifications, Redis event consumer | 8086 | -- |
 | `match-service` | Ranked matchmaking queue, match confirmation | 8087 | -- |
+
+### Access tokens
+
+auth-service is the only service that can mint access tokens: it signs them
+with an Ed25519 key (`JWT_SIGNING_KEY`, EdDSA, `kid` header). Every service
+verifies them locally in the shared auth middleware with the public keys in
+`JWT_PUBLIC_KEYS` (one, or two during a rotation), so authentication needs no
+call to auth-service. auth-service also derives its refresh token and OAuth
+state keys from `AUTH_KEY_SEED`; no other service holds either secret. Key
+model and rotation: [security.md](security.md), "Token keys".
 
 ## Communication Patterns
 

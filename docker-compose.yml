@@ -136,7 +136,7 @@ services:
       - ENV=${ENV:-development}
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_PUBLIC_KEYS=${JWT_PUBLIC_KEYS}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
       - TEST_MODE=${TEST_MODE:-false}
       - ALLOW_DEBUG_SCENARIOS=${ALLOW_DEBUG_SCENARIOS:-false}

@@ -44,7 +44,7 @@ func fakeGitHub(t *testing.T, ghID int64, login, email string) {
 
 func callback(h *Handler, state string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=abc&state="+state, nil)
-	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.jwtSecret, state, testVerifier, time.Now())})
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, state, testVerifier, time.Now())})
 	rec := httptest.NewRecorder()
 	h.HandleGitHubCallback(rec, req)
 	return rec
@@ -109,7 +109,7 @@ func TestGitHubCallback_RejectsStateMismatch(t *testing.T) {
 	st := newMockStore()
 	h := newHandler(st)
 	req := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=abc&state=attacker", nil)
-	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.jwtSecret, "victim", testVerifier, time.Now())})
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, "victim", testVerifier, time.Now())})
 	rec := httptest.NewRecorder()
 	h.HandleGitHubCallback(rec, req)
 	if rec.Code != http.StatusBadRequest || sessionCookie(rec) != nil {
@@ -129,7 +129,7 @@ func TestGitHubCallback_RejectsUnsignedStateCookie(t *testing.T) {
 		"s1." + testVerifier + ".1.forged",
 		encodeOAuthState([]byte("another-secret"), "s1", testVerifier, time.Now()),
 		// Validly signed but older than the sign-in window.
-		encodeOAuthState(h.jwtSecret, "s1", testVerifier, time.Now().Add(-oauthStateTTL-time.Second)),
+		encodeOAuthState(h.keys.OAuthState, "s1", testVerifier, time.Now().Add(-oauthStateTTL-time.Second)),
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=abc&state=s1", nil)
 		req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: value})
@@ -149,7 +149,7 @@ func TestGitHubCallback_SendsTheCookieVerifier(t *testing.T) {
 	st.allowedEmails["bob@example.com"] = true
 	h := newHandler(st)
 	req := httptest.NewRequest(http.MethodGet, "/auth/github/callback?code=abc&state=s1", nil)
-	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.jwtSecret, "s1", "some-other-verifier-0123456789-abcdefghijkl", time.Now())})
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, "s1", "some-other-verifier-0123456789-abcdefghijkl", time.Now())})
 	rec := httptest.NewRecorder()
 	h.HandleGitHubCallback(rec, req)
 	if rec.Code != http.StatusBadGateway || sessionCookie(rec) != nil {
