@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.5.0-alpha.1...rating-service-v0.6.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* add cooperative play and the Containment Protocol game ([#370](https://github.com/BMogetta/recess/issues/370)) ([ccbd5c1](https://github.com/BMogetta/recess/commit/ccbd5c14f55b41924ff997a4d52e777df5a8796c))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.4.4-alpha.1...rating-service-v0.5.0-alpha.1) (2026-12-30)
 
 
