@@ -78,9 +78,16 @@ json_eq() {
 }
 
 # gql QUERY [VARIABLES_JSON]: run a GraphQL request, print the data object.
+# Every gql call targets the user-level Project. Fine-grained tokens cannot
+# reach a user Project, so agent sessions pass a classic `project`-only token
+# as GH_PROJECT_TOKEN; REST calls keep using GH_TOKEN.
 gql() {
   local q="$1" vars="${2:-}"
   [[ -n "$vars" ]] || vars='{}'
   jq -n --arg q "$q" --argjson v "$vars" '{query: $q, variables: $v}' \
-    | gh api graphql --input - --jq '.data'
+    | if [[ -n "${GH_PROJECT_TOKEN:-}" ]]; then
+        GH_TOKEN="$GH_PROJECT_TOKEN" gh api graphql --input - --jq '.data'
+      else
+        gh api graphql --input - --jq '.data'
+      fi
 }

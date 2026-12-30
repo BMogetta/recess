@@ -459,7 +459,9 @@ labels and the scripts that recreate them: `docs/github-setup.md` and
 - Do not start an issue labeled `needs-decision`, `blocked` or `parked`.
 - When starting an issue, set it to In progress
   (`bash scripts/github/issue-status.sh <N> "In progress"`) and name the
-  branch `<type>/<N>-<slug>`.
+  branch `<type>/<N>-<slug>`. Agent sessions cannot move cards of
+  `BMogetta/recess-deploy` issues (private repo; the script exits 3): put the
+  command it prints in the final report so the owner runs it.
 - PR bodies start with `Closes #N` (`Closes BMogetta/recess-deploy#N` across
   repos), then summary, scope, test plan and contract changes, following
   `.github/pull_request_template.md`. Set the issue to In review once the PR

@@ -27,6 +27,16 @@ number="${positional[0]}"
 status="${positional[1]}"
 title="$(jq -r .title "$GH_SETUP_DIR/project.json")"
 
+# A project-only token cannot see issues of a private repository, so it can
+# neither add nor move their cards. Print the command for the owner's own gh
+# login instead of failing halfway.
+if [[ -n "${GH_PROJECT_TOKEN:-}" && "$(gh api "repos/$REPO" --jq .private)" == "true" ]]; then
+  echo "cannot move $REPO#$number with GH_PROJECT_TOKEN ($REPO is private). Owner, run from the recess checkout:" >&2
+  printf '  GH_TOKEN=$(gh auth token -u %s) bash scripts/github/issue-status.sh %s "%s" --repo %s\n' \
+    "$OWNER" "$number" "$status" "$REPO" >&2
+  exit 3
+fi
+
 content_id="$(gh api "repos/$REPO/issues/$number" --jq .node_id)"
 project="$(gql 'query($l: String!) { user(login: $l) { projectsV2(first: 100) { nodes { id title
     field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } } } } } }' \

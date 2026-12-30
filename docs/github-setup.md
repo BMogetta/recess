@@ -235,10 +235,17 @@ and only the owner applies the setup scripts.
   `recess` the checks are readable without the permission.
 - **Project**: the Project belongs to the user account, and a fine-grained
   token cannot reach a user-level Project (GraphQL answers "Resource not
-  accessible by personal access token"). `issue-status.sh` and `project.sh`
-  need a classic token with only the `project` scope:
-  `GH_TOKEN=... bash scripts/github/issue-status.sh N "In review"`. That scope
-  grants nothing on the repositories.
+  accessible by personal access token"). Sessions also get a classic token
+  with only the `project` scope as `GH_PROJECT_TOKEN`; `lib.sh` runs every
+  Project GraphQL call with it and keeps `GH_TOKEN` for REST. That scope
+  grants nothing on the repositories, but it reaches every Project the owner
+  can see, including those of organizations that allow classic tokens.
+  It cannot see issues of the private `recess-deploy`, so it cannot add or
+  move their cards: `issue-status.sh` stops with exit code 3 and prints the
+  command for the owner, which runs with the owner's own `gh` login:
+  `GH_TOKEN=$(gh auth token -u BMogetta) bash scripts/github/issue-status.sh N "In progress" --repo BMogetta/recess-deploy`.
+  `project.sh` changes the Project's structure and stays an owner-only
+  script.
 - **Checking a token without changing anything**: every REST response
   carries `X-Accepted-Github-Permissions`. A read that returns 403 with
   "Resource not accessible by personal access token" means the permission is
