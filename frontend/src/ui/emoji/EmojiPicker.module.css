@@ -1,0 +1,181 @@
+/* Emoji picker: a trigger for message inputs and the popover panel around
+   frimousse, which ships unstyled. Emoji render with the system emoji font. */
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-self: center;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    border-color var(--transition),
+    color var(--transition),
+    background var(--transition);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.trigger:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.trigger:hover:not(:disabled),
+.trigger[aria-expanded="true"] {
+  border-color: var(--color-interactive-dim);
+  color: var(--color-interactive);
+  background: var(--color-interactive-glow);
+}
+
+/* Eight 36px cells plus the side padding, the 1px popover border on each
+   side and room for a classic scrollbar (frimousse reserves a stable
+   gutter). The popover's max height (the room left above or below the
+   input) caps the panel on short screens. */
+.panel {
+  --emoji-cell: 36px;
+  --emoji-gutter: 16px;
+
+  width: calc(var(--emoji-cell) * 8 + var(--space-2) * 2 + 2px + var(--emoji-gutter));
+  height: min(26rem, var(--popover-max-height, 26rem));
+  overflow: hidden;
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  box-sizing: border-box;
+}
+
+.search {
+  flex-shrink: 0;
+  padding: var(--space-2);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.sectionTitle {
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recents {
+  display: grid;
+  grid-template-columns: repeat(8, var(--emoji-cell));
+}
+
+.viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--color-border);
+}
+
+.viewport:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+.list {
+  padding-bottom: var(--space-1);
+}
+
+.categoryHeader {
+  padding: var(--space-2) var(--space-1) var(--space-1);
+  background: var(--color-bg-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.row {
+  display: flex;
+}
+
+.emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--emoji-cell);
+  height: var(--emoji-cell);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: var(--text-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji:hover,
+.emoji[data-active] {
+  background: var(--color-bg-hover);
+}
+
+.emoji:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+.status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.toneRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.tones {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.tone {
+  width: 28px;
+  height: 28px;
+  font-size: var(--text-base);
+  border: 1px solid transparent;
+}
+
+.toneSelected {
+  border-color: var(--color-interactive);
+  background: var(--color-interactive-glow);
+}

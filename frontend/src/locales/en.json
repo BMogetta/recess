@@ -128,6 +128,8 @@
     "animationSpeedFast": "Fast",
     "animationSpeedNone": "None",
     "reduceMotionImplied": "On while animation speed is None",
+    "emojiSkinTone": "Emoji Skin Tone",
+    "emojiSkinToneDescription": "Applied to emoji you send that come in skin tones",
     "dnd": "Do Not Disturb",
     "dndDescription": "Each day in this window, notifications still arrive but play no sound",
     "dndStart": "From",
@@ -168,7 +170,8 @@
       "alerts": "Alerts",
       "visibility": "Visibility",
       "reach": "Who can reach you",
-      "quietHours": "Quiet hours"
+      "quietHours": "Quiet hours",
+      "chat": "Chat"
     },
     "summary": {
       "on": "on",
@@ -1262,6 +1265,23 @@
       "hairAccessories": "Hair accessory",
       "hairAccessoriesColor": "Hair accessory color",
       "backgroundColor": "Background"
+    }
+  },
+  "emoji": {
+    "open": "Insert emoji",
+    "picker": "Emoji picker",
+    "search": "Search emoji",
+    "loading": "Loading emoji...",
+    "empty": "No emoji found",
+    "recent": "Recently used",
+    "skinTone": "Skin tone",
+    "tone": {
+      "default": "Default",
+      "light": "Light",
+      "mediumLight": "Medium light",
+      "medium": "Medium",
+      "mediumDark": "Medium dark",
+      "dark": "Dark"
     }
   }
 }

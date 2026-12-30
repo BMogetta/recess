@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_TEST_MODE?: string
   /** Build version injected by vite.config.ts (release tag, git describe, or dev-<sha>). */
   readonly VITE_APP_VERSION: string
+  /** Same-origin base URL of the Emojibase data, injected by vite-plugins/emojibase.ts. */
+  readonly VITE_EMOJIBASE_URL: string
 }
 
 interface ImportMeta {

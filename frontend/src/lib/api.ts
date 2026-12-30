@@ -10,6 +10,7 @@ import {
   AnimationSpeed,
   ColorVision,
   Density,
+  EmojiSkinTone,
   FontFamily,
   FriendsEntry,
 } from './preferences'
@@ -162,6 +163,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   color_vision: ColorVision.Default,
   animation_speed: AnimationSpeed.Normal,
   friends_entry: FriendsEntry.Floating,
+  emoji_skin_tone: EmojiSkinTone.Default,
   notify_dm: true,
   notify_game_invite: true,
   notify_friend_request: true,

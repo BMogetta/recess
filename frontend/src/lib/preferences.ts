@@ -50,6 +50,19 @@ export const FriendsEntry = {
   Header: 'header',
 } as const
 export type FriendsEntry = (typeof FriendsEntry)[keyof typeof FriendsEntry]
+/**
+ * Skin tone the sender applies to emoji that support a modifier. The other
+ * five values are the Fitzpatrick tones, named like frimousse's skin tones.
+ */
+export const EmojiSkinTone = {
+  Default: 'default',
+  Light: 'light',
+  MediumLight: 'medium-light',
+  Medium: 'medium',
+  MediumDark: 'medium-dark',
+  Dark: 'dark',
+} as const
+export type EmojiSkinTone = (typeof EmojiSkinTone)[keyof typeof EmojiSkinTone]
 
 export const AllowGameInvites = {
   Anyone: 'anyone',

@@ -8,6 +8,7 @@ import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
+import { EmojiPickerButton, useInsertAtCaret } from '@/ui/emoji'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -40,6 +41,8 @@ export function DMConversation({
   const qc = useQueryClient()
   const [text, setText] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const insertEmoji = useInsertAtCaret(inputRef, text, setText)
   const { block, isBlocked, blockPending } = useBlockPlayer()
   const blocked = isBlocked(otherPlayerId)
 
@@ -169,12 +172,18 @@ export function DMConversation({
 
       <form className={styles.inputRow} onSubmit={handleSend}>
         <input
+          ref={inputRef}
           className={styles.input}
           {...testId('dm-input')}
           aria-label='Direct message'
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder='Type a message...'
+          disabled={sendMut.isPending}
+        />
+        <EmojiPickerButton
+          onSelect={insertEmoji}
+          testId='dm-emoji-btn'
           disabled={sendMut.isPending}
         />
         <button
