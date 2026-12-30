@@ -28,8 +28,8 @@ type Player struct {
 	MMR           float64 // Hidden skill estimate (default 1500).
 	DisplayRating float64 // Public leaderboard rating (default 1500).
 	GamesPlayed   int     // Lifetime game count — drives dynamic K.
-	WinStreak     int     // Current consecutive-win streak (resets on loss).
-	LossStreak    int     // Current consecutive-loss streak (resets on win).
+	WinStreak     int     // Current consecutive-win streak (resets on loss or draw).
+	LossStreak    int     // Current consecutive-loss streak (resets on win or draw).
 }
 
 // NewPlayer creates a player with default ratings.

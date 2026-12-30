@@ -55,6 +55,12 @@ import (
 //     MMR_i     += K_i * Δ_A
 //     Display_i += ConvergenceRate * (MMR_i - Display_i)   ... (4)
 //
+//  6. Streaks use the team's mean actual score S_A = (1/(N-1)) * Σ S_AB:
+//     S_A > 0.5 is a win, S_A < 0.5 a loss, and S_A = 0.5 a draw, which
+//     resets both streaks. In 1v1 this is the plain win / loss / draw; in
+//     an FFA where one player wins and the rest tie for last, every other
+//     player takes a loss.
+//
 // # Properties
 //
 //   - Conservation: total Elo in the system is conserved (zero-sum per pairing).
@@ -89,8 +95,10 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 
 	// --- Step 1: compute per-team aggregate Elo delta ---
 	teamDeltas := make([]float64, n)
+	teamScores := make([]float64, n)
 	for i := 0; i < n; i++ {
 		sumDelta := 0.0
+		sumActual := 0.0
 		for j := 0; j < n; j++ {
 			if i == j {
 				continue
@@ -102,8 +110,10 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 			actual := actualScore(result.Placements[i].Rank, result.Placements[j].Rank)
 
 			sumDelta += actual - expected // Δ_AB  eq(2)
+			sumActual += actual
 		}
 		teamDeltas[i] = sumDelta / float64(n-1) // eq(3)
+		teamScores[i] = sumActual / float64(n-1)
 	}
 
 	// --- Step 2: apply per-player updates ---
@@ -121,13 +131,18 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 			// Converge display toward hidden MMR — eq(4).
 			p.DisplayRating += e.Cfg.DisplayConvergenceRate * (p.MMR - p.DisplayRating)
 
-			// Update streaks: positive delta = win, negative = loss.
-			if delta > 0 {
+			// Streaks follow the placement, not the MMR delta: a draw
+			// against a stronger player raises MMR but is not a win.
+			switch {
+			case teamScores[i] > 0.5:
 				p.WinStreak++
 				p.LossStreak = 0
-			} else if delta < 0 {
+			case teamScores[i] < 0.5:
 				p.LossStreak++
 				p.WinStreak = 0
+			default:
+				p.WinStreak = 0
+				p.LossStreak = 0
 			}
 
 			deltas[p.ID] = mmrChange
