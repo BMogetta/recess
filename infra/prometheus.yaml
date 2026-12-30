@@ -22,26 +22,53 @@ scrape_configs:
     static_configs:
       - targets: ["traefik:80"]
 
-  # game-server direct scrape (Go runtime + app metrics via /metrics)
-  # Keep this even though OTel also pushes metrics — it gives you Go runtime
-  # metrics (GC pauses, goroutine count, heap) that OTel SDK doesn't emit
+  # Direct scrape of every service's /metrics on its real HTTP port: Go
+  # runtime metrics (GC, goroutines, heap) the OTel SDK does not emit, plus
+  # app metrics (recess_*: WS hub, Streams consumer lag/DLQ, Asynq queues).
   - job_name: game-server
     static_configs:
       - targets: ["game-server:8080"]
     metrics_path: /metrics
 
-  # Template: add one job per extracted microservice
-  # - job_name: auth-service
-  #   static_configs:
-  #     - targets: ["auth-service:8081"]
-  #   metrics_path: /metrics
+  - job_name: auth-service
+    static_configs:
+      - targets: ["auth-service:8081"]
+    metrics_path: /metrics
 
-  # - job_name: chat-service
-  #   static_configs:
-  #     - targets: ["chat-service:8082"]
-  #   metrics_path: /metrics
+  - job_name: user-service
+    static_configs:
+      - targets: ["user-service:8082"]
+    metrics_path: /metrics
 
-# alerting:
-#   alertmanagers:
-#     - static_configs:
-#         - targets: ["alertmanager:9093"]
+  - job_name: chat-service
+    static_configs:
+      - targets: ["chat-service:8083"]
+    metrics_path: /metrics
+
+  - job_name: ws-gateway
+    static_configs:
+      - targets: ["ws-gateway:8084"]
+    metrics_path: /metrics
+
+  - job_name: rating-service
+    static_configs:
+      - targets: ["rating-service:8085"]
+    metrics_path: /metrics
+
+  - job_name: notification-service
+    static_configs:
+      - targets: ["notification-service:8086"]
+    metrics_path: /metrics
+
+  - job_name: match-service
+    static_configs:
+      - targets: ["match-service:8087"]
+    metrics_path: /metrics
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]

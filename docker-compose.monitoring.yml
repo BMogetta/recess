@@ -14,7 +14,7 @@
 # traefik: app_network + monitoring_network (declared in docker-compose.yml)
 #   monitoring_network — sends its own traces to otel-collector
 #
-# Everything else: monitoring_network only.
+# Everything else (tempo, loki, alertmanager): monitoring_network only.
 
 services:
 
@@ -80,10 +80,29 @@ services:
       - --storage.tsdb.retention.time=15d
     volumes:
       - ./infra/prometheus.yaml:/etc/prometheus/prometheus.yml
+      - ./infra/prometheus-rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
     networks:
       - monitoring_network
       - app_network
+    depends_on:
+      - alertmanager
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: alertmanager
+    profiles: [monitoring]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    # Loopback-only so the UI is reachable from the host without Traefik.
+    ports:
+      - "127.0.0.1:59093:9093"
+    networks:
+      - monitoring_network
     restart: unless-stopped
 
   grafana:
