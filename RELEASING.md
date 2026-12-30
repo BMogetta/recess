@@ -22,7 +22,7 @@ commit to main (touching files under a component's directory)
    .github/workflows/release.yml (in recess), one run per tag, in parallel
      - builds the arm64 image natively on an ubuntu-24.04-arm runner
        (no QEMU emulation)
-     - scans with Trivy (HIGH/CRITICAL fail)
+     - scans with Trivy: fixable CRITICAL and HIGH findings fail the release; lower severities do not block and are not uploaded
      - pushes vX.Y.Z + vX.Y + latest tags to ghcr.io
      - emits SLSA provenance + SPDX SBOM
      - cosign-signs the image digest
