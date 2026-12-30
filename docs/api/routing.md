@@ -73,7 +73,7 @@ WebSocket connections use sticky sessions for multi-instance deployments:
 
 ```bash
 make up-app
-make test-routing    # hits each route and updates README.md with results
+make test-routing    # hits each route and checks it reaches the right service
 ```
 
 ## Adding a New Route

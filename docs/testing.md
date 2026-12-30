@@ -44,12 +44,6 @@ go test ./services/game-server/internal/domain/runtime/... # specific package
 go test -run TestName ./path/to/package/...            # single test
 ```
 
-Coverage report:
-
-```bash
-make coverage    # runs Go + Vitest tests, updates README badges
-```
-
 #### Container-backed tests
 
 Store, queue and stream tests run against real Postgres and Redis through
@@ -383,8 +377,6 @@ There's also `testAttr(name, value)` for data attributes beyond test IDs (e.g., 
 | Script | Command | Purpose |
 |--------|---------|---------|
 | `scripts/smoke-test.sh` | `make smoke-test` | Fast API-level validation of core flows |
-| `scripts/update-coverage.sh` | `make coverage` | Aggregate coverage across all services, update README |
-| `scripts/update-e2e-readme.sh` | `make test-e2e-readme` | Run Playwright, update README with results |
 | `scripts/test-routing.sh` | `make test-routing` | Verify Traefik routes reach correct services |
 | `scripts/check-i18n.mjs` | `make check-i18n` | Compare translation keys across locale files |
 | `scripts/gen-schema-zod.mjs` | `make gen-types` | Generate Zod schemas from JSON Schema |

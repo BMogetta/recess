@@ -1,164 +1,94 @@
 # Recess
 
+[![CI](https://github.com/BMogetta/recess/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BMogetta/recess/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/BMogetta/recess/branch/main/graph/badge.svg)](https://app.codecov.io/gh/BMogetta/recess)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BMogetta/recess/badge)](https://scorecard.dev/viewer/?uri=github.com/BMogetta/recess)
+[![License: MIT](https://img.shields.io/github/license/BMogetta/recess)](LICENSE)
 
-> A self-hosted multiplayer engine for the board games collecting dust on your shelf.
+Recess is a public multiplayer platform for board and card games. It hosts
+original games, bots to play against, ranked matchmaking and ELO ratings,
+plus friends, chat and spectating. It runs at
+[recess.bmogetta.com](https://recess.bmogetta.com).
 
-Some games are too good to collect dust. Recess is a self-hosted multiplayer engine
-that lets you play the board games you already own — with the friends you already have.
-No subscriptions, no strangers, no ads. Just your shelf, a server, and the group chat
-that's been saying "we should play something" for three weeks.
+![The Recess lobby](docs/images/lobby.webp)
 
-## Stack
+## Games
 
-| Layer        | Technology                                |
-|--------------|-------------------------------------------|
-| Backend      | Go (microservices, gRPC + REST)           |
-| Frontend     | TypeScript, React 19, Vite                |
-| Real-time    | WebSocket (per-room + per-player)         |
-| Database     | PostgreSQL                                |
-| Cache / PubSub | Redis                                   |
-| Observability| OpenTelemetry → Tempo, Loki, Prometheus, Grafana |
-| Infra        | Docker Compose, Traefik                   |
+| Game | Players | In one line | Rules |
+|------|---------|-------------|-------|
+| Borderwatch | 2 | Build troop formations along nine border posts. Secure three in a row or any five. | [rules](docs/games/borderwatch.md) |
+| Central Yard | 2 | Trade contraband in the prison yard, sell in sets and earn Respect Seals. | [rules](docs/games/central-yard.md) |
+| Containment Protocol | 2-5, co-op | Play as one team: clue each other about cards you cannot see and build every cable system from 1 to 5. | [rules](docs/games/containment-protocol.md) |
+| Root Access | 2-5 | Hold the highest process or be the last connection standing. Scan, bluff and swap your way to root. | [rules](docs/games/root-access.md) |
+| TicTacToe | 2 | Three in a row on a 3x3 grid. The quick duel behind ranked play. | |
 
-## Quick Start
+To add one, see [Adding a game](docs/adding-a-game.md).
+
+## Quick start
+
+Needs Make, Docker with `docker compose`, Go, Node.js, jq and OpenSSL 3
+(versions in [Getting started](docs/getting-started.md)).
 
 ```bash
 git clone https://github.com/BMogetta/recess.git && cd recess
-make setup                 # verify tools + install frontend deps
-cp .env.example .env       # fill in GitHub OAuth
-make gen-keys              # write the token signing key, public key and seed into .env
-make up-app                # start everything
+make setup             # check tools, install frontend deps
+cp .env.example .env
+make gen-keys          # write the token signing keys into .env
+make up-test           # start the stack in test mode (no GitHub OAuth needed)
+make seed-test         # create test players in frontend/tests/e2e/.players.json
 ```
 
-Open `http://localhost`. See [docs/getting-started.md](docs/getting-started.md) for prerequisites and environment variables.
+Test mode lets you sign in as any seeded player. Take an id from the seed
+output, open `http://localhost/auth/test-login?player_id=<id>` in the
+browser, then go to `http://localhost`.
 
-## Documentation
+To sign in with GitHub instead, fill in the OAuth values in `.env` and run
+`make up-app`; see [Getting started](docs/getting-started.md).
+[Testing](docs/testing.md) covers the unit, smoke and Playwright suites.
 
-| Topic | Link |
-|-------|------|
-| Setup, prerequisites, commands | [Getting Started](docs/getting-started.md) |
-| Service map, communication patterns, database | [Architecture](docs/architecture.md) |
-| Implement a new game (Go + React) | [Adding a Game](docs/adding-a-game.md) |
-| Traefik routes, priorities, rate limits | [API Routing](docs/api/routing.md) |
-| JSON Schema, gRPC, Pub/Sub contracts | [Service Contracts](docs/api/contracts.md) |
-| Frontend stack, routes, store, features | [Frontend Overview](docs/frontend/overview.md) |
-| Design tokens, themes, responsive, a11y | [Styling Guide](docs/frontend/styling.md) |
-| Game package boundaries, card UI kit | [Game Packages](docs/frontend/game-packages.md) |
-| Docker profiles, networks, volumes, init | [Docker Infrastructure](docs/infrastructure/docker.md) |
-| OTel, Tempo, Loki, Prometheus, Grafana | [Observability](docs/infrastructure/observability.md) |
-| Unleash setup, SDK integration | [Feature Flags](docs/infrastructure/feature-flags.md) |
-| Auth, ownership checks, injection prevention | [Security](docs/security.md) |
-| Unit tests, Playwright e2e, scripts | [Testing](docs/testing.md) |
-| Issues, project board, repo settings as code, reporting vulnerabilities | [GitHub Setup](docs/github-setup.md), [Security policy](SECURITY.md) |
+## Architecture at a glance
 
-<!-- routing:start -->
-## Routing
+- Go microservices in one monorepo (`services/`), sharing code through a Go
+  workspace and `shared/`: game server and bots, auth, users, chat,
+  WebSocket gateway, ratings, notifications and matchmaking.
+- React 19 + TypeScript frontend (`frontend/`), behind Traefik.
+- gRPC between services; Redis Streams, Asynq and Pub/Sub for async events.
+- PostgreSQL and Redis; OpenTelemetry with Tempo, Loki, Prometheus and
+  Grafana.
+- Kubernetes manifests and ArgoCD live in a separate deploy repository.
 
-| Route | Service | Status |
-|-------|---------|--------|
-| `GET /api/v1/games` | game-server | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/bots/profiles` | game-server | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/sessions/{id}` | game-server | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/stats` | game-server | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /auth/github` | auth-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /auth/me` | auth-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/profile` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/friends` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/settings` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/search` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `POST /api/v1/players/{id}/block/{tid}` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/achievements` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/achievements/definitions` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `POST /api/v1/players/{id}/report` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/players` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/allowed-emails` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/players/{id}/bans` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/reports` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/admin/audit-logs` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `POST /api/v1/admin/broadcast` | user-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/dm` | chat-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/rooms/{id}/messages` | chat-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/dm/conversations` | chat-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/ratings/{game}/leaderboard` | rating-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/ratings/{game}` | rating-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/players/{id}/notifications` | notification-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `POST /api/v1/notifications/{id}/read` | notification-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `POST /api/v1/queue` | match-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `DELETE /api/v1/queue/players/{id}/state` | match-service | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /ws/rooms/{id}` | ws-gateway | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /ws/players/{id}` | ws-gateway | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /api/v1/presence` | ws-gateway | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET grafana.localhost` | grafana | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
-| `GET /` | frontend | ![pass](https://img.shields.io/badge/-pass-brightgreen) |
+Details: [Architecture](docs/architecture.md),
+[service contracts](shared/contracts.md), [security](docs/security.md),
+[API routing](docs/api/routing.md),
+[frontend](docs/frontend/overview.md),
+[Docker setup](docs/infrastructure/docker.md).
 
-_Last updated: 2026-04-16_
+## Development workflow
 
-<!-- routing:end -->
+- Every change starts from a GitHub issue, tracked on the Recess Project
+  board. Branches are named `<type>/<issue>-<slug>`.
+- Pull requests are squash-merged, start with `Closes #N` and carry one
+  `type:*` label and one or more `area:*` labels.
+- Commits and PR titles follow
+  [Conventional Commits](https://www.conventionalcommits.org/) with a
+  component scope (`fix(game-server): ...`).
+- [release-please](https://github.com/googleapis/release-please-action)
+  versions each service and the frontend from those commits and publishes
+  the images.
 
-<!-- e2e:start -->
-## E2E Tests
+Details: [GitHub setup and work flow](docs/github-setup.md),
+[Releasing](RELEASING.md). Report vulnerabilities as described in
+[SECURITY.md](SECURITY.md).
 
-| Spec | Passed | Status |
-|------|--------|--------|
-| admin.spec.ts | 5/5 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| auth.setup.ts | 1/1 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| auth.spec.ts | 1/1 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| bot.spec.ts | 1/2 | ![partial](https://img.shields.io/badge/-1_of_2-yellow) |
-| chat.spec.ts | 5/5 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| dm.spec.ts | 4/4 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| friends.spec.ts | 4/4 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| game.spec.ts | 7/7 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| lobby.spec.ts | 6/6 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| notifications.spec.ts | 3/3 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| presence.spec.ts | 2/5 | ![partial](https://img.shields.io/badge/-2_of_5-yellow) |
-| profile.spec.ts | 5/5 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| ranked.spec.ts | 0/3 | ![fail](https://img.shields.io/badge/-all_fail-red) |
-| session-history.spec.ts | 10/10 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| settings.spec.ts | 7/7 | ![pass](https://img.shields.io/badge/-all_pass-brightgreen) |
-| spectator.spec.ts | 11/12 | ![partial](https://img.shields.io/badge/-11_of_12-yellow) |
-| **Total** | **72/80** | ![progress](https://img.shields.io/badge/-72_of_80-yellow) |
+## Credits
 
-_Last updated: 2026-04-16_
-<!-- e2e:end -->
+- [Cinzel](https://fonts.google.com/specimen/Cinzel) and
+  [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono),
+  self-hosted, under the [SIL Open Font License 1.1](https://openfontlicense.org).
+- Card, chip and dice sound effects from
+  [Kenney's Casino Audio](https://kenney.nl/assets/casino-audio), under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-<!-- i18n:start -->
-## Translations
+## License
 
-| Language | Keys | Coverage |
-|----------|------|----------|
-| English | 313 | ![100%](https://img.shields.io/badge/translated-100%25-brightgreen) |
-| Español | 313 | ![100%](https://img.shields.io/badge/translated-100%25-brightgreen) |
-
-_Last updated: 2026-04-15_
-<!-- i18n:end -->
-
-## Supply-chain checks
-
-[OpenSSF Scorecard](https://github.com/ossf/scorecard) runs weekly, on every
-push to `main` and when branch protection changes
-(`.github/workflows/scorecard.yml`). It scores repository practices such as
-pinned actions, workflow token permissions, branch protection, static
-analysis, signed releases and dangerous workflow patterns. Findings appear in
-the repository's Security tab under code scanning (category `scorecard`), and
-the published score backs the badge above. It is informational, not a merge
-gate.
-
-<!-- coverage:start -->
-## Test Coverage
-
-| Service | Tests | Coverage |
-|---------|-------|----------|
-| auth-service | 53 passed | ![59.5%](https://img.shields.io/badge/coverage-59.5%25-yellow) |
-| chat-service | 36 passed | ![51.6%](https://img.shields.io/badge/coverage-51.6%25-yellow) |
-| game-server | 436 passed | ![57.8%](https://img.shields.io/badge/coverage-57.8%25-yellow) |
-| match-service | 100 passed | ![65.0%](https://img.shields.io/badge/coverage-65.0%25-green) |
-| notification-service | 45 passed | ![65.9%](https://img.shields.io/badge/coverage-65.9%25-green) |
-| rating-service | 39 passed | ![66.6%](https://img.shields.io/badge/coverage-66.6%25-green) |
-| user-service | 105 passed | ![58.6%](https://img.shields.io/badge/coverage-58.6%25-yellow) |
-| ws-gateway | 78 passed | ![51.4%](https://img.shields.io/badge/coverage-51.4%25-yellow) |
-| frontend (vitest) | 676 passed | ![69.7%](https://img.shields.io/badge/coverage-69.7%25-green) |
-
-_Last updated: 2026-04-16_
-
-<!-- coverage:end -->
+[MIT](LICENSE)

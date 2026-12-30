@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-e2e-readme test-go test-routing check-migrations smoke-test coverage check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -129,11 +129,6 @@ GOTEST_FLAGS ?=
 test-go:
 	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
 
-# Run all Go + Vitest tests, collect coverage, and update README.md.
-# Does NOT require Docker — only runs unit/integration tests.
-coverage:
-	@bash scripts/update-coverage.sh
-
 # Apply the full shared/db migration chain on fresh Postgres via the production
 # migrator image and the docker-compose initdb path, then diff the schemas.
 # Requires only Docker. Same check as the "DB migration chain" CI job.
@@ -153,11 +148,6 @@ test-unleash-seed:
 	  -e UNLEASH_TOKEN='*:*.unleash-insecure-api-token' \
 	  -v "$(PWD)/infra/unleash:/seed:ro" \
 	  alpine:3.20 sh -c "apk add --no-cache curl jq >/dev/null && /seed/seed_test.sh"
-
-# Run Playwright tests and update the e2e section in README.md.
-# Requires: make up-test && make seed-test first.
-test-e2e-readme:
-	@bash scripts/update-e2e-readme.sh
 
 # Fast API-level smoke test with curl (~5s). Validates core flows without Playwright.
 # Requires: make up-test && make seed-test first.

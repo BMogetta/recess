@@ -191,6 +191,12 @@ in a new repository with the same name.
   (`govulncheck.yml`) also upload SARIF from scheduled runs on `main`; see
   the image scanning section of `RELEASING.md` for why Trivy must keep
   uploading on the default branch.
+- **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) runs weekly, on
+  every push to `main` and when branch protection changes. It scores
+  practices such as pinned actions, workflow token permissions, branch
+  protection, static analysis and dangerous workflow patterns. Findings land
+  in code scanning (category `scorecard`) and the published score backs the
+  README badge. It is informational, not a merge gate.
 - Commit signatures are not required (owner decision).
 
 ### Secrets
