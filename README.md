@@ -1,5 +1,7 @@
 # Recess
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/BMogetta/recess/badge)](https://scorecard.dev/viewer/?uri=github.com/BMogetta/recess)
+
 > A self-hosted multiplayer engine for the board games collecting dust on your shelf.
 
 Some games are too good to collect dust. Recess is a self-hosted multiplayer engine
@@ -130,6 +132,17 @@ _Last updated: 2026-04-16_
 
 _Last updated: 2026-04-15_
 <!-- i18n:end -->
+
+## Supply-chain checks
+
+[OpenSSF Scorecard](https://github.com/ossf/scorecard) runs weekly, on every
+push to `main` and when branch protection changes
+(`.github/workflows/scorecard.yml`). It scores repository practices such as
+pinned actions, workflow token permissions, branch protection, static
+analysis, signed releases and dangerous workflow patterns. Findings appear in
+the repository's Security tab under code scanning (category `scorecard`), and
+the published score backs the badge above. It is informational, not a merge
+gate.
 
 <!-- coverage:start -->
 ## Test Coverage

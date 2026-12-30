@@ -27,30 +27,38 @@ name: E2E Tests
 #     (see the `e2e` filter in the changes job);
 #   - push to main with the same filter, which also refreshes the image
 #     build cache that pull requests read;
-#   - the `run-e2e` label forces a run on any pull request, and
-#     workflow_dispatch runs it on demand.
+#   - a pull request that carries the `run-e2e` label runs it on its next
+#     opened/synchronize/reopened/ready_for_review event, path filter and
+#     draft state aside;
+#   - workflow_dispatch on the PR branch runs it now, on the branch head
+#     commit, which is the PR's head commit (`gh workflow run e2e.yml --ref
+#     <branch>`). It tests the branch without main merged in, unlike
+#     pull_request runs (docs/testing.md).
+#
+# Why `labeled` is not a trigger: GitHub cannot filter label events by label
+# name, so every label (Dependabot and release-please add them right after
+# opening a PR) would create a new run for the same commit. Required checks
+# only look at the latest run of a workflow per commit, and a skipped
+# `Playwright E2E` counts as passing, so that run could hide a failed one.
+# Without `labeled`, a new run on a commit only comes from a push, a reopen,
+# ready-for-review or a dispatch, and it is either a real run or a skip
+# because the suite does not apply to that PR: it does not touch the stack,
+# or it is a draft, and it has no `run-e2e` label.
 #
 # Deliberately not part of the required "CI Success" aggregate in ci.yml: it
 # should first show a run history on main that is green and not flaky.
-# Before making it required, note that an unrelated `labeled` event creates a
-# run where the aggregate job is skipped, and a skipped required check counts
-# as passing; gate it through an always-running job first.
 
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    # No `labeled`: see "Why `labeled` is not a trigger" above.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  # Label events for labels other than run-e2e get their own group so adding
-  # an unrelated label does not cancel an in-progress run.
-  group: >-
-    e2e-${{ github.event.pull_request.number || github.ref }}${{
-    github.event.action == 'labeled' && github.event.label.name != 'run-e2e'
-    && format('-label-{0}', github.run_id) || '' }}
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
   # Never cancel a running main run: they are the flakiness record and refresh
   # the cache. GitHub still replaces a queued main run with a newer one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -61,8 +69,6 @@ permissions:
 jobs:
   changes:
     name: Detect changes
-    # Unrelated label events never run the suite.
-    if: github.event.action != 'labeled' || github.event.label.name == 'run-e2e'
     runs-on: ubuntu-latest
     outputs:
       # Draft PRs run only with the run-e2e label (ready_for_review triggers it).
@@ -129,9 +135,10 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         id: buildx
 
-      # One cache scope per image, and the tarball path. Pull requests only read the cache that
-      # main runs write: PR-scoped entries would evict main's within the
-      # 10 GB repo limit, and a PR can never write what main reads.
+      # One cache scope per image, and the tarball path. Only runs on main
+      # write the image build cache; pull requests and dispatches on other
+      # branches only read it: branch-scoped entries would evict main's within the 10 GB
+      # repo limit, and another branch can never write what main reads.
       - name: Build cache settings
         id: cache
         env:
@@ -139,7 +146,7 @@ jobs:
         run: |
           from="type=gha,scope=e2e-$IMAGE"
           to=""
-          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
             # A failed cache export (rate limit, timeout) only costs the next
             # run time; it must not fail the build.
             to="type=gha,mode=max,scope=e2e-$IMAGE,ignore-error=true"
@@ -372,13 +379,13 @@ jobs:
   # One check name for the whole suite, whatever the job graph above. It runs
   # exactly when the suite should, and fails unless every image built and
   # every shard passed. Skipped (like the jobs above) when the suite does not
-  # run, so an unrelated label event cannot post a green result.
+  # apply to the change, which GitHub counts as passing. If `changes` itself
+  # fails or is cancelled, this job runs and fails.
   result:
     name: Playwright E2E
     needs: [changes, images, e2e]
     if: >-
       always() &&
-      needs.changes.result != 'skipped' &&
       (needs.changes.result != 'success' || needs.changes.outputs.run == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5

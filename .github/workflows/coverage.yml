@@ -1,0 +1,104 @@
+name: Coverage
+
+# Uploads main's Go coverage to Codecov after CI, from the coverage-*
+# artifacts the CI test jobs upload.
+#
+# Why a separate workflow and not a job in ci.yml: CD starts only when the
+# whole CI run concludes `success`, and any failed job fails the run, even
+# one outside `CI Success`'s needs. Here a Codecov outage turns this run red
+# (visible in the Actions tab, and fail_ci_if_error makes failures loud)
+# without touching CI's conclusion or stopping a deploy. Pull requests upload
+# from ci.yml with fail_ci_if_error: false.
+#
+# Trust: workflow_run runs with this repository's secrets. Like cd.yml, it
+# acts only on CI runs from a push to main of this repository (the
+# `branches` filter alone only compares the branch name, which a fork can
+# copy), so the artifacts come from trusted code. They are passed to the
+# Codecov uploader as data and never executed.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    name: List coverage artifacts
+    # Only green CI runs: a failed or cancelled run would upload partial
+    # profiles as the commit's coverage, so that commit gets none instead.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      artifacts: ${{ steps.list.outputs.artifacts }}
+    steps:
+      - name: List coverage-* artifacts of the CI run
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          artifacts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --jq '.artifacts[] | select(.name | startswith("coverage-")) | select(.expired | not) | .name' \
+            | jq -Rsc 'split("\n") | map(select(. != ""))')
+          echo "artifacts=$artifacts"
+          echo "artifacts=$artifacts" >> "$GITHUB_OUTPUT"
+
+  codecov:
+    name: "Codecov: ${{ matrix.artifact }}"
+    needs: list
+    # No Go module changed, so CI ran no tests and there is nothing to upload.
+    if: needs.list.outputs.artifacts != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        artifact: ${{ fromJson(needs.list.outputs.artifacts) }}
+    steps:
+      # Codecov maps the profile's paths to files in the repository. The
+      # default ref (main's current head) is enough for that file list, and
+      # nothing from the triggering run is ever checked out; the commit the
+      # report belongs to is set with override_commit below. Trade-off: a file
+      # renamed or deleted by a newer main commit loses its lines in this
+      # report.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/coverage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Read Codecov flag
+        id: flag
+        run: |
+          set -euo pipefail
+          flag=$(tr -cd 'a-z0-9-' < "$RUNNER_TEMP/coverage/codecov-flag")
+          [ -n "$flag" ] || { echo "::error::empty Codecov flag"; exit 1; }
+          echo "flag=$flag" >> "$GITHUB_OUTPUT"
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: ${{ runner.temp }}/coverage/coverage.out
+          flags: ${{ steps.flag.outputs.flag }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          override_commit: ${{ github.event.workflow_run.head_sha }}
+          override_branch: main
+          # Only the downloaded profile, not whatever the checkout contains.
+          disable_search: true
+          fail_ci_if_error: true

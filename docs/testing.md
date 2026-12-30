@@ -84,6 +84,26 @@ game-server is split into three shards (`games`, `containers`, `rest`) that
 upload coverage under the same Codecov flag. `CI Success` is the required
 check and aggregates all of them.
 
+Coverage never gates a merge or a deploy. Each `Test:` job saves its
+profile as a `coverage-*` artifact (7-day retention). Uploads to Codecov:
+
+- Pull requests upload straight from the `Test:` job with
+  `fail_ci_if_error: false`. Fork PRs have no access to the `CODECOV_TOKEN`
+  secret, and a Codecov outage must not block merges.
+- Pushes to `main` upload from a separate workflow,
+  `.github/workflows/coverage.yml`, which runs after CI and uploads each
+  artifact with `fail_ci_if_error: true`. A failed upload turns that run red
+  in the Actions tab instead of failing silently. It is a separate workflow,
+  not a job in `ci.yml`, because CD starts only when the whole CI run
+  succeeds, and any failed job in it would stop the deploy. Only green CI
+  runs upload, so a failed or cancelled run leaves that commit without
+  coverage rather than with a partial profile.
+- After a Codecov outage, re-run the failed `Codecov:` jobs of that Coverage
+  run within 7 days. Later re-runs find no artifacts and upload nothing.
+
+Codecov's own commit statuses are informational (`informational: true` in
+`codecov.yml`) and never block.
+
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
 full size. Bot game tests are bounded by move counts, never by wall-clock
@@ -306,11 +326,35 @@ It runs
 on pull requests that touch `services/`, `shared/`, `frontend/`, compose
 files, `.env.example`, `infra/`, the seed tool, the smoke test, the
 readiness script or the Makefile, and on pushes to `main` (draft PRs only
-with the label). Add the `run-e2e` label to force a run on any pull request, or
-start it by hand with workflow dispatch. On failure it uploads the merged
-HTML report (`playwright-report`) and each shard's traces
-(`playwright-test-results-N`).
+with the label). On failure it uploads the merged HTML report
+(`playwright-report`) and each shard's traces (`playwright-test-results-N`).
 It is not part of the required `CI Success` check yet.
+
+To force a run on a pull request the filter skips:
+
+- Run it now on the PR's head commit with workflow dispatch:
+  `gh workflow run e2e.yml --ref <branch>` (or "Run workflow" on the Actions
+  tab). Pick the PR's branch, not `main`. This only works for branches in
+  this repository. It tests the branch as is, while pull request runs test
+  the branch merged with `main`, so a dispatch can pass where the PR run
+  failed on a conflict with newer `main` code; rebase first if the PR run
+  failed.
+- Or add the `run-e2e` label: it takes effect on the next push, reopen or
+  ready-for-review, not when the label is added. This is the only option for
+  fork PRs.
+
+Adding a label does not start a run on purpose. GitHub cannot filter label
+events by label name, so a `labeled` trigger would create a new run for
+every label (Dependabot and release-please add labels right after opening a
+PR). Required checks only evaluate the latest run of a workflow on a commit,
+and a skipped `Playwright E2E` counts as passing, so such a run could hide a
+failed one. Without it, the check on a commit is either a real result or a
+skip because the suite does not apply to that PR, which keeps it safe to
+make `Playwright E2E` a required check later. Two deliberate actions can
+still replace a result on the same commit: a dispatch (see above), and
+removing `run-e2e` from a PR that does not touch the stack and then
+reopening it, which posts a skip. Dispatch runs on a branch other than
+`main` read the image build cache but never write it.
 
 Specs that fail because of a known product bug are marked with
 `test.fail(true, '<reason>')`. They still run; when the bug is fixed
