@@ -75,6 +75,29 @@ function InModal({ onModalClose }: { onModalClose: () => void }) {
   )
 }
 
+function Roving() {
+  const pop = usePopover({ kind: 'listbox' })
+  return (
+    <>
+      <button type='button' {...pop.triggerProps}>
+        Game
+      </button>
+      <button type='button'>Next</button>
+      <Popover {...pop.popoverProps} aria-label='Games'>
+        <input aria-label='Filter' />
+        <div role='listbox' aria-label='Options'>
+          <div role='option' aria-selected={true} tabIndex={0}>
+            One
+          </div>
+          <div role='option' aria-selected={false} tabIndex={-1}>
+            Two
+          </div>
+        </div>
+      </Popover>
+    </>
+  )
+}
+
 describe('Popover', () => {
   it('wires aria-expanded and aria-controls on the trigger', async () => {
     render(<Harness />)
@@ -211,5 +234,16 @@ describe('Popover', () => {
     await nextFrame()
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search' }), { key: 'Tab' })
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('treats Tab from a roving option past the last stop as leaving', async () => {
+    render(<Roving />)
+    const trigger = screen.getByRole('button', { name: 'Game' })
+    await userEvent.click(trigger)
+    await nextFrame()
+    act(() => screen.getByRole('option', { name: 'Two' }).focus())
+    await userEvent.tab()
+    expect(screen.queryByRole('dialog', { name: 'Games' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus()
   })
 })

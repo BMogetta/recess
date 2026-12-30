@@ -200,7 +200,20 @@ What the primitive handles:
   `--radius-lg`, raised shadow) when the panel brings its own.
 
 Full dialogs (settings, the rulebook, confirmations) stay modal on
-`ModalOverlay`.
+`ModalOverlay`. It traps focus for the dialog inside it:
+
+- On open, focus moves to the first focusable element, or to the heading
+  named by `aria-labelledby` when there is none. A child that already
+  focused something (`autoFocus`) keeps it.
+- Tab and Shift+Tab wrap inside the dialog; focus that escapes some other
+  way is pulled back.
+- On close, focus returns to the element that opened the dialog, unless
+  focus had already moved elsewhere on purpose.
+- Popovers opened from inside the dialog count as inside, even though they
+  are portaled: their own Tab handling runs first and hands focus back to
+  the trigger.
+- With stacked dialogs (a confirmation opened from a dialog), only the
+  newest one traps focus.
 
 ## Utility Classes
 
@@ -252,5 +265,5 @@ Never use `min-width` unless building a genuinely mobile-first component. For fo
 - Colour is never the only cue: pair it with a glyph, letter, shape or pattern
 - Dynamic content: `aria-live="polite"` on game state, chat, turn changes
 - Game boards: `role` + `aria-label` on non-native elements
-- Modals: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`
+- Modals: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, inside `ModalOverlay` (focus trap)
 - Never `div`/`span` with `onClick` -- use `button` or anchor

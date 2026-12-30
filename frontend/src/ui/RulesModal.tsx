@@ -1,7 +1,6 @@
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GAME_RULES } from '@/games/registry'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { testId } from '@/utils/testId'
 import { ModalOverlay } from './ModalOverlay'
@@ -39,7 +38,6 @@ interface IndexEntry {
  */
 export function RulesModal({ initialGameId, contextGameId, handCards, onClose }: Props) {
   const { t } = useTranslation()
-  const trapRef = useFocusTrap<HTMLDivElement>()
   const compact = useMediaQuery(COMPACT_QUERY)
   const uid = useId()
   const pageRef = useRef<HTMLElement>(null)
@@ -71,7 +69,6 @@ export function RulesModal({ initialGameId, contextGameId, handCards, onClose }:
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        ref={trapRef}
         className={styles.modal}
         role='dialog'
         aria-modal='true'

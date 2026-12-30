@@ -351,12 +351,23 @@ function PopoverPanel({
       el => el.tabIndex >= 0,
     )
     const active = document.activeElement
+    // By position, not identity: the active element may be a roving
+    // option with tabindex -1 that is not in the list.
     const leaving =
       role === 'menu' ||
       focusables.length === 0 ||
+      !active ||
       (e.shiftKey
-        ? active === focusables[0] || active === panel
-        : active === focusables[focusables.length - 1])
+        ? !focusables.some(
+            el =>
+              el !== active &&
+              el.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING,
+          )
+        : !focusables.some(
+            el =>
+              el !== active &&
+              active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+          ))
     if (!leaving) return
     const anchorEl = getAnchor()
     if (anchorEl) {

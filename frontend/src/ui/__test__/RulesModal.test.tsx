@@ -5,11 +5,6 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { RulesModal } from '../RulesModal'
 import { RULES_LAST_GAME_KEY } from '../rulebook/rulesGame'
 
-// Mock focus trap to avoid ref issues in test
-vi.mock('@/hooks/useFocusTrap', () => ({
-  useFocusTrap: () => ({ current: null }),
-}))
-
 describe('RulesModal', () => {
   beforeEach(() => {
     useSettingsStore.setState({ settings: { show_move_hints: true } as any })

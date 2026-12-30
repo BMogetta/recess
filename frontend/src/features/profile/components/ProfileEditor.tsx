@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { type FormEvent, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { ApiError, players } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
 import {
@@ -27,7 +26,6 @@ interface Props {
 /** Dialog to edit the public profile fields of the signed-in player. */
 export function ProfileEditor({ profile, onClose }: Props) {
   const { t } = useTranslation()
-  const trapRef = useFocusTrap<HTMLDivElement>()
   const uid = useId()
   const { profile: save } = useProfileMutations(profile.player_id)
 
@@ -79,7 +77,6 @@ export function ProfileEditor({ profile, onClose }: Props) {
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        ref={trapRef}
         className={styles.modal}
         role='dialog'
         aria-modal='true'
