@@ -1,0 +1,9 @@
+{
+  "private_vulnerability_reporting": true,
+  "dependabot_alerts": true,
+  "security_and_analysis": {
+    "secret_scanning": "enabled",
+    "secret_scanning_push_protection": "disabled",
+    "dependabot_security_updates": "disabled"
+  }
+}

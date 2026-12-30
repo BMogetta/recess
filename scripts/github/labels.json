@@ -1,0 +1,21 @@
+[
+  { "name": "type:bug", "color": "d73a4a", "description": "Something does not work as intended" },
+  { "name": "type:feature", "color": "a2eeef", "description": "New behavior or capability" },
+  { "name": "type:docs", "color": "0075ca", "description": "Documentation only" },
+  { "name": "type:ci", "color": "6f42c1", "description": "CI, workflows, release tooling" },
+  { "name": "type:security", "color": "b60205", "description": "Hardening that is not an open exploitable weakness (those go to private advisories)" },
+  { "name": "type:chore", "color": "cfd3d7", "description": "Maintenance, refactors, dependency upkeep" },
+  { "name": "area:backend", "color": "c5def5", "description": "Go services and shared module" },
+  { "name": "area:frontend", "color": "c5def5", "description": "React app" },
+  { "name": "area:games", "color": "c5def5", "description": "Game engines and renderers" },
+  { "name": "area:bots", "color": "c5def5", "description": "Bot players and bot runner" },
+  { "name": "area:security", "color": "c5def5", "description": "Auth, access control, secrets" },
+  { "name": "area:ci", "color": "c5def5", "description": "GitHub Actions and release flow" },
+  { "name": "area:deploy", "color": "c5def5", "description": "Cluster, manifests, GitOps" },
+  { "name": "area:docs", "color": "c5def5", "description": "Docs and READMEs" },
+  { "name": "area:telemetry", "color": "c5def5", "description": "Traces, logs, metrics, alerts" },
+  { "name": "needs-decision", "color": "fbca04", "description": "Waiting on an owner decision before work starts" },
+  { "name": "blocked", "color": "d93f0b", "description": "Cannot progress until another item lands" },
+  { "name": "parked", "color": "bfdadc", "description": "Deliberately postponed" },
+  { "name": "good-first-task", "color": "7057ff", "description": "Small and self-contained" }
+]
