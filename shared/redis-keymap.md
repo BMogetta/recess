@@ -238,7 +238,9 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **TTL:** None
 - **Set by:**
   - bot-runner at startup (SADD alongside `bot:known`)
-  - bot-runner after a match ends (SADD to return to the pool)
+  - bot-runner after a match ends, or after dropping a stale activation
+  - bot-runner's reconciler, every 30s: an idle bot with no activation queued
+    that has been missing from the set for over a minute re-adds itself
 - **Deleted by:**
   - `BackfillScan` (SREM when the bot is activated — doubles as an atomic claim)
   - bot-runner on graceful shutdown

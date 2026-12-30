@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -152,6 +153,9 @@ type Runner struct {
 	gameID   string
 	client   *client.Client
 	bot      *botpkg.BotPlayer
+
+	// activating is true while handleActivate runs (backfill mode).
+	activating atomic.Bool
 }
 
 // New builds a Runner.
@@ -268,6 +272,17 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 			return r.handleActivate(taskCtx, rdb, task)
 		})
 
+	insp := asynq.NewInspector(asynqOpts)
+	defer func() { _ = insp.Close() }()
+	reconciler := &availabilityReconciler{
+		rdb:    rdb,
+		botID:  botID,
+		busy:   r.activating.Load,
+		queued: func(context.Context) (int, error) { return pendingActivations(insp, activateQueue(botID)) },
+		log:    r.log,
+	}
+	go reconciler.run(ctx, reconcileInterval)
+
 	r.log.Info("awaiting activation", "queue", activateQueue(botID), "task_type", botActivateTaskType(botID))
 
 	srvErr := make(chan error, 1)
@@ -287,6 +302,8 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 // bot, so receiving the task is itself the signal; we still verify
 // the payload's player_id as defense in depth in case routing ever drifts.
 func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *asynq.Task) error {
+	r.activating.Store(true)
+	defer r.activating.Store(false)
 	botID := r.bot.ID.String()
 
 	var am activateMessage
