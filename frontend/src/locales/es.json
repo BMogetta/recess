@@ -113,6 +113,7 @@
     "matchFoundHint": "Aceptá para iniciar la partida.",
     "acceptMatch": "Aceptar",
     "declineMatch": "Rechazar",
+    "queueBanned": "Rechazaste o dejaste pasar demasiadas partidas. Probá de nuevo más tarde.",
     "rankedNote": "Las partidas competitivas afectan tu",
     "displayRating": "rating visible",
     "backToLobby": "← Lobby"

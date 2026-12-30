@@ -5,18 +5,20 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
 import { rooms } from '@/features/room/api'
+import { ApiError } from '@/lib/api'
 import { Flags } from '@/lib/flags'
 import { keys } from '@/lib/queryClient'
 import type { GameInfo } from '@/lib/schema-generated.zod'
-import { sfx } from '@/lib/sfx'
 import { useQueueStore } from '@/stores/queueStore'
-import { useRoomStore } from '@/stores/roomStore'
-import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { testId } from '@/utils/testId'
 import styles from './NewGamePanel.module.css'
 
 type Tab = 'casual' | 'ranked'
+
+function isAlreadyQueued(err: Error | null): boolean {
+  return err instanceof ApiError && err.status === 409 && err.message === 'already in queue'
+}
 
 interface Props {
   gameList: GameInfo[]
@@ -27,13 +29,10 @@ interface Props {
 
 export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }: Props) {
   const player = useAppStore(s => s.player)!
-  const gateway = useSocketStore(s => s.gateway)
   const queueStatus = useQueueStore(s => s.queueStatus)
   const queueJoinedAt = useQueueStore(s => s.queueJoinedAt)
   const setQueued = useQueueStore(s => s.setQueued)
-  const setMatchFound = useQueueStore(s => s.setMatchFound)
   const clearQueue = useQueueStore(s => s.clearQueue)
-  const handleMatchReady = useRoomStore(s => s.handleMatchReady)
 
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -67,58 +66,6 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     }
   }, [queueStatus, queueJoinedAt])
 
-  // Listen for queue events on the player channel
-  useEffect(() => {
-    if (!gateway) return
-
-    const off = gateway.on(event => {
-      if (event.type === 'match_found') {
-        const payload = event.payload
-        sfx.play('queue.match_found')
-        setMatchFound(payload.match_id)
-      }
-
-      if (event.type === 'match_cancelled') {
-        clearQueue()
-      }
-
-      if (event.type === 'match_ready') {
-        const payload = event.payload
-        // The proposal is over once the game starts. Leaving it in the store
-        // shows a stale "Match found" panel when the player is back in the
-        // lobby, with no way to queue again.
-        clearQueue()
-        handleMatchReady(payload.room_id)
-        navigate({
-          to: '/game/$sessionId',
-          params: { sessionId: payload.session_id },
-        })
-      }
-
-      if (event.type === 'queue_left') {
-        const payload = event.payload
-        if (payload.reason !== 'opponent_declined') {
-          clearQueue()
-        }
-      }
-
-      if (event.type === 'queue_joined') {
-        const payload = event.payload
-        // The server re-queued us after a proposal fell through: close the
-        // match modal and show the queue again.
-        if (
-          payload.reason === 'opponent_declined' ||
-          payload.reason === 'opponent_timeout' ||
-          payload.reason === 'match_start_failed'
-        ) {
-          setQueued(Date.now())
-        }
-      }
-    })
-
-    return () => off()
-  }, [gateway, setMatchFound, clearQueue, navigate, setQueued, handleMatchReady])
-
   const createRoom = useMutation({
     mutationFn: () => rooms.create(effectiveGame, player.id),
     onSuccess: view => {
@@ -142,6 +89,11 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
   const joinQueue = useMutation({
     mutationFn: () => queue.join(player.id),
     onSuccess: () => setQueued(Date.now()),
+    onError: err => {
+      // The server still has us queued (e.g. after a page reload wiped the
+      // store): show the search so the player can see it and cancel.
+      if (isAlreadyQueued(err)) setQueued(Date.now())
+    },
   })
 
   const leaveQueue = useMutation({
@@ -151,8 +103,15 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
   const matchId = useQueueStore(s => s.matchId)
 
+  // A 404 means the proposal is already over (declined, expired or
+  // cancelled) and the event that said so was missed: drop the prompt.
+  const dropGoneMatch = (err: Error) => {
+    if (err instanceof ApiError && err.status === 404) clearQueue()
+  }
+
   const acceptMatch = useMutation({
     mutationFn: () => queue.accept(player.id, matchId!),
+    onError: dropGoneMatch,
   })
 
   // A failed accept (e.g. the match could not be started) is resolved by
@@ -165,12 +124,22 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
   const declineMatch = useMutation({
     mutationFn: () => queue.decline(player.id, matchId!),
     onSuccess: () => clearQueue(),
+    onError: dropGoneMatch,
   })
+
+  const queueBanned =
+    joinQueue.error instanceof ApiError &&
+    joinQueue.error.status === 429 &&
+    joinQueue.error.message === 'queue ban active'
 
   const error =
     createRoom.error?.message ||
     joinRoom.error?.message ||
-    joinQueue.error?.message ||
+    (queueBanned
+      ? t('lobby.queueBanned')
+      : isAlreadyQueued(joinQueue.error)
+        ? ''
+        : joinQueue.error?.message) ||
     leaveQueue.error?.message ||
     acceptMatch.error?.message ||
     declineMatch.error?.message ||

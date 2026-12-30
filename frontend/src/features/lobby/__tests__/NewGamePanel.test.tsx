@@ -1,16 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GatewaySocket, WsEvent } from '@/lib/ws'
+import { ApiError } from '@/lib/api'
 import { QueueStatus, useQueueStore } from '@/stores/queueStore'
-import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
+import { queue } from '../api'
 import { NewGamePanel } from '../components/NewGamePanel'
 
-const navigate = vi.fn()
-
 vi.mock('@tanstack/react-router', () => ({
-  useNavigate: () => navigate,
+  useNavigate: () => vi.fn(),
 }))
 
 vi.mock('@unleash/proxy-client-react', () => ({
@@ -18,26 +16,12 @@ vi.mock('@unleash/proxy-client-react', () => ({
   useFlagsStatus: () => ({ flagsReady: true }),
 }))
 
-type Listener = (event: WsEvent) => void
-
-function fakeGateway() {
-  const listeners = new Set<Listener>()
-  const gw = {
-    on: (fn: Listener) => {
-      listeners.add(fn)
-      return () => listeners.delete(fn)
-    },
-    subscribeRoom: vi.fn(),
-    unsubscribeRoom: vi.fn(),
-  }
-  const emit = (event: WsEvent) => {
-    for (const fn of listeners) fn(event)
-  }
-  return { gw: gw as unknown as GatewaySocket, emit }
-}
+vi.mock('../api', () => ({
+  queue: { join: vi.fn(), leave: vi.fn(), accept: vi.fn(), decline: vi.fn() },
+}))
 
 function renderPanel() {
-  const qc = new QueryClient()
+  const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       <NewGamePanel gameList={[]} effectiveGame='tictactoe' onGameChange={() => {}} />
@@ -45,31 +29,48 @@ function renderPanel() {
   )
 }
 
-describe('NewGamePanel queue events', () => {
+function openRanked() {
+  fireEvent.click(screen.getByTestId('tab-ranked'))
+}
+
+describe('NewGamePanel queue errors', () => {
   beforeEach(() => {
-    navigate.mockReset()
+    vi.mocked(queue.join).mockReset()
+    vi.mocked(queue.accept).mockReset()
     useQueueStore.getState().clearQueue()
     useAppStore.setState({
       player: { id: 'p1', username: 'alice', role: 'user' } as never,
     })
   })
 
-  it('clears the match proposal when the ranked game starts', () => {
-    const { gw, emit } = fakeGateway()
-    useSocketStore.setState({ gateway: gw })
+  it('shows the search when the server says the player is already queued', async () => {
+    vi.mocked(queue.join).mockRejectedValue(new ApiError(409, 'already in queue'))
     renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('find-match-btn'))
 
-    act(() => emit({ type: 'match_found', payload: { match_id: 'm1', quality: 1, timeout: 30 } }))
-    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+    await waitFor(() => expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Queued))
+    expect(screen.queryByText('already in queue')).toBeNull()
+  })
 
-    act(() => emit({ type: 'match_ready', payload: { room_id: 'r1', session_id: 's1' } }))
+  it('drops the prompt when the proposal is already gone', async () => {
+    vi.mocked(queue.accept).mockRejectedValue(
+      new ApiError(404, 'match not found or already expired'),
+    )
+    useQueueStore.getState().setMatchFound('m1')
+    renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('accept-match-btn'))
 
-    expect(navigate).toHaveBeenCalledWith({
-      to: '/game/$sessionId',
-      params: { sessionId: 's1' },
-    })
-    const state = useQueueStore.getState()
-    expect(state.queueStatus).toBe(QueueStatus.Idle)
-    expect(state.matchId).toBeNull()
+    await waitFor(() => expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Idle))
+  })
+
+  it('explains a queue ban', async () => {
+    vi.mocked(queue.join).mockRejectedValue(new ApiError(429, 'queue ban active'))
+    renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    await waitFor(() => expect(screen.getByText(/too many matches/)).toBeTruthy())
   })
 })

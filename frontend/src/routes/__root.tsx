@@ -8,6 +8,7 @@ import { friends } from '@/features/friends/api'
 import { DMInboxPanel } from '@/features/friends/components/DMInboxPanel'
 import { FriendsButton, FriendsPanel } from '@/features/friends/components/FriendsPanel'
 import { AppHeader } from '@/features/lobby/components/AppHeader'
+import { useQueueEvents } from '@/features/lobby/hooks/useQueueEvents'
 import { BroadcastBanners } from '@/features/system-status/BroadcastBanners'
 import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
@@ -75,6 +76,9 @@ function RootComponent() {
   const disconnectGateway = useSocketStore(s => s.disconnectGateway)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const [dmInboxOpen, setDmInboxOpen] = useState(false)
+
+  // Ranked queue events must be handled on every page, not only the lobby.
+  useQueueEvents()
 
   // Preload notification/UI sounds on login.
   useEffect(() => {
