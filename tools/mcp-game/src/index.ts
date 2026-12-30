@@ -187,7 +187,7 @@ server.tool(
   {
     session_id: z.string(),
     state: z
-      .record(z.unknown())
+      .record(z.string(), z.unknown())
       .describe('Full engine.GameState payload — same shape as get_session().state'),
   },
   async ({ session_id, state }) =>
@@ -202,7 +202,7 @@ server.tool(
   'Submits a move on behalf of the authenticated player. Payload shape is game-specific — for rootaccess, { card: string, target_player_id?: uuid, guess?: card }.',
   {
     session_id: z.string(),
-    payload: z.record(z.unknown()).describe('Move payload — game-specific'),
+    payload: z.record(z.string(), z.unknown()).describe('Move payload — game-specific'),
   },
   async ({ session_id, payload }) =>
     callApi(`/api/v1/sessions/${encodeURIComponent(session_id)}/move`, {
