@@ -27,12 +27,15 @@ type githubEmail struct {
 	Verified bool   `json:"verified"`
 }
 
-func exchangeCode(ctx context.Context, clientID, clientSecret, code string) (string, error) {
+// exchangeCode trades the authorization code for a GitHub access token,
+// proving possession of the PKCE verifier the authorize request committed to.
+func exchangeCode(ctx context.Context, clientID, clientSecret, code, verifier string) (string, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, githubTokenURL, nil)
 	q := req.URL.Query()
 	q.Set("client_id", clientID)
 	q.Set("client_secret", clientSecret)
 	q.Set("code", code)
+	q.Set("code_verifier", verifier)
 	req.URL.RawQuery = q.Encode()
 	req.Header.Set("Accept", "application/json")
 

@@ -11,6 +11,16 @@ GitHub OAuth via `auth-service`. Tokens are stored in HTTP-only cookies:
   sliding TTL, `Path=/auth/refresh`, `SameSite=Strict`. Only its SHA-256 is
   stored (`refresh_tokens`).
 
+The GitHub authorization code flow uses PKCE with S256 (RFC 7636; GitHub
+documents `code_challenge` / `code_verifier` for OAuth Apps and accepts only
+S256). `/auth/github` generates the state and a 43-character verifier and
+keeps both in the `oauth_state` cookie (HttpOnly, `Path=/auth`, 5 min) with
+the time it was issued, under an HMAC keyed by the server secret: the value
+cannot be tampered with, and the server refuses one older than 5 min whatever
+the browser keeps. The callback checks the signature, the age and the state,
+then sends the verifier with the code exchange: an intercepted code is
+useless without it.
+
 ### Refresh token families
 
 Each sign-in (GitHub, bot login, test login) starts a family: one

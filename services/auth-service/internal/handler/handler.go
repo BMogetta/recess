@@ -3,12 +3,14 @@ package handler
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -99,38 +101,53 @@ func New(st Store, revoker SessionRevoker, clientID, clientSecret, jwtSecret str
 }
 
 // HandleGitHubLogin redirects the user to GitHub's OAuth consent screen.
+// The request carries a PKCE S256 code challenge (RFC 7636); the verifier
+// stays server-side in the signed oauth_state cookie, so a stolen
+// authorization code cannot be exchanged without it.
 func (h *Handler) HandleGitHubLogin(w http.ResponseWriter, r *http.Request) {
-	state, err := randomState()
+	state, err := randomToken()
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	verifier, err := newPKCEVerifier()
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	http.SetCookie(w, &http.Cookie{
-		Name:     "oauth_state",
-		Value:    state,
+		Name:     oauthStateCookie,
+		Value:    encodeOAuthState(h.jwtSecret, state, verifier, time.Now()),
 		Path:     "/auth",
 		HttpOnly: true,
 		Secure:   h.secure,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   300,
+		MaxAge:   int(oauthStateTTL.Seconds()),
 	})
 
-	redirectURL := fmt.Sprintf(
-		"%s?client_id=%s&scope=read:user,user:email&state=%s",
-		githubAuthURL, h.clientID, state,
-	)
-	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
+	q := url.Values{}
+	q.Set("client_id", h.clientID)
+	q.Set("scope", "read:user,user:email")
+	q.Set("state", state)
+	q.Set("code_challenge", pkceChallenge(verifier))
+	q.Set("code_challenge_method", "S256")
+	http.Redirect(w, r, githubAuthURL+"?"+q.Encode(), http.StatusTemporaryRedirect)
 }
 
 // HandleGitHubCallback handles the OAuth callback from GitHub.
 func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
-	stateCookie, err := r.Cookie("oauth_state")
-	if err != nil || stateCookie.Value != r.URL.Query().Get("state") {
+	stateCookie, err := r.Cookie(oauthStateCookie)
+	if err != nil {
 		http.Error(w, "invalid oauth state", http.StatusBadRequest)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "oauth_state", Path: "/auth", MaxAge: -1})
+	state, verifier, err := decodeOAuthState(h.jwtSecret, stateCookie.Value, time.Now())
+	if err != nil || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
+		http.Error(w, "invalid oauth state", http.StatusBadRequest)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: oauthStateCookie, Path: "/auth", MaxAge: -1})
 
 	code := r.URL.Query().Get("code")
 	if code == "" {
@@ -140,7 +157,7 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	accessToken, err := exchangeCode(ctx, h.clientID, h.clientSecret, code)
+	accessToken, err := exchangeCode(ctx, h.clientID, h.clientSecret, code, verifier)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: exchange code", "error", err)
 		http.Error(w, "oauth failed", http.StatusBadGateway)
@@ -423,12 +440,14 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func randomState() (string, error) {
-	b := make([]byte, 16)
+// randomToken returns 32 random bytes as base64url without padding (43
+// characters, no dots), used for the OAuth state and the PKCE verifier.
+func randomToken() (string, error) {
+	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
-	return base64.URLEncoding.EncodeToString(b), nil
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 // clientIP extracts the client IP from the request, preferring X-Forwarded-For

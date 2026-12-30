@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -608,16 +609,41 @@ func TestHandleGitHubLogin_RedirectsToGitHub(t *testing.T) {
 		t.Errorf("expected client_id in redirect, got %s", location)
 	}
 
-	// Should set oauth_state cookie
-	cookies := rec.Result().Cookies()
-	found := false
-	for _, c := range cookies {
-		if c.Name == "oauth_state" && c.Value != "" {
-			found = true
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if q.Get("code_challenge_method") != "S256" {
+		t.Errorf("code_challenge_method = %q, want S256", q.Get("code_challenge_method"))
+	}
+	if len(q.Get("code_challenge")) != 43 {
+		t.Errorf("code_challenge = %q, want a 43 character S256 challenge", q.Get("code_challenge"))
+	}
+
+	// The signed oauth_state cookie holds the state and the verifier whose
+	// challenge went to GitHub.
+	var stateCookie *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == oauthStateCookie {
+			stateCookie = c
 		}
 	}
-	if !found {
-		t.Error("expected oauth_state cookie to be set")
+	if stateCookie == nil || !stateCookie.HttpOnly {
+		t.Fatalf("expected an HttpOnly oauth_state cookie, got %v", stateCookie)
+	}
+	state, verifier, err := decodeOAuthState(h.jwtSecret, stateCookie.Value, time.Now())
+	if err != nil {
+		t.Fatalf("decode state cookie: %v", err)
+	}
+	if state != q.Get("state") {
+		t.Errorf("cookie state %q != redirect state %q", state, q.Get("state"))
+	}
+	if pkceChallenge(verifier) != q.Get("code_challenge") {
+		t.Error("code_challenge is not the S256 of the cookie verifier")
+	}
+	if len(verifier) < 43 || len(verifier) > 128 {
+		t.Errorf("verifier length %d outside RFC 7636 bounds", len(verifier))
 	}
 }
 
