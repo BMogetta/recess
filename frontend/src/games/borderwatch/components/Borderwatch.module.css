@@ -1,0 +1,241 @@
+/* Borderwatch.module.css: page layout around the board */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.badge {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 30%, transparent);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+}
+
+.slotLabel {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Player panels */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.panel[data-turn] {
+  border-color: color-mix(in srgb, var(--color-interactive) 60%, var(--color-border));
+  box-shadow: 0 0 0 1px var(--color-interactive-glow);
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.turnDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border-bright);
+}
+
+.panel[data-turn] .turnDot {
+  background: var(--color-interactive);
+}
+
+.playerName {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.chip,
+.turnChip {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.turnChip {
+  color: var(--color-interactive);
+  border-color: color-mix(in srgb, var(--color-interactive) 40%, transparent);
+}
+
+.stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.oppBody {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.selfBody {
+  padding-top: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.handArea {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  /* Fanned edge cards rotate past the hand box; keep them inside the panel. */
+  padding-bottom: var(--space-5);
+}
+
+.supply {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.pileSlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Keep pile captions clear of the kit's count badges. */
+.pileSlot > .slotLabel {
+  margin-top: var(--space-2);
+}
+
+.orderHint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.orderHint[data-blocked] {
+  color: var(--color-warning);
+}
+
+/* Announcements and action bar */
+
+.announce {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: var(--text-sm);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.actionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  flex: 1 1 240px;
+}
+
+.returnOrder {
+  margin: 0;
+  flex: 1 1 100%;
+  order: 3;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.gameOver {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  text-align: center;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--color-interactive);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-interactive);
+  border-radius: var(--radius-lg);
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .selfBody {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .handArea {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .root {
+    gap: var(--space-2);
+  }
+  .panel {
+    padding: var(--space-2) var(--space-3);
+  }
+  .stats {
+    margin-left: 0;
+  }
+  .actionBar {
+    padding: var(--space-2) var(--space-3);
+  }
+  .buttons {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .supply {
+    gap: var(--space-6);
+  }
+}

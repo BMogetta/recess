@@ -120,7 +120,8 @@
     "gameNames": {
       "tictactoe": "TicTacToe",
       "rootaccess": "Root Access",
-      "centralyard": "Patio Central"
+      "centralyard": "Patio Central",
+      "borderwatch": "Borderwatch"
     }
   },
   "room": {
@@ -493,6 +494,249 @@
       "modeQuick": "Rápida: una sola ronda."
     },
     "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida."
+  },
+  "borderwatch": {
+    "troopName": "{{faction}} {{value}}",
+    "factions": {
+      "crimson": "Carmesí",
+      "sapphire": "Zafiro",
+      "emerald": "Esmeralda",
+      "amber": "Ámbar",
+      "purple": "Púrpura",
+      "slate": "Pizarra"
+    },
+    "units": {
+      "crimson": "Infantería pesada",
+      "sapphire": "Arqueros",
+      "emerald": "Exploradores",
+      "amber": "Caballería",
+      "purple": "Arcanistas",
+      "slate": "Zapadores"
+    },
+    "orders": {
+      "champion": "Campeón de la Guardia",
+      "vanguard": "Vanguardia",
+      "squire": "Escudero",
+      "blizzard": "Ventisca",
+      "trench": "Barrizal",
+      "scout": "Informe de explorador",
+      "redeploy": "Relevo",
+      "ambush": "Emboscada",
+      "defector": "Desertor"
+    },
+    "orderShort": {
+      "champion": "Cualquier facción, 1-9",
+      "vanguard": "Cualquier facción, 7",
+      "squire": "Cualquier facción, 1-3",
+      "blizzard": "Solo suma",
+      "trench": "4 cartas por lado",
+      "scout": "Robá 3, devolvé 2",
+      "redeploy": "Mové o descartá una tuya",
+      "ambush": "Descartá una rival",
+      "defector": "Robá una tropa rival"
+    },
+    "wildValue": {
+      "champion": "1-9",
+      "vanguard": "7",
+      "squire": "1-3"
+    },
+    "kinds": {
+      "troop": "Tropa",
+      "wild": "Comodín",
+      "terrain": "Terreno",
+      "scout": "Maniobra",
+      "redeploy": "Maniobra",
+      "ambush": "Maniobra",
+      "defector": "Maniobra",
+      "unknown": "Orden"
+    },
+    "board": "Puestos fronterizos",
+    "post": {
+      "label": "Puesto {{n}}, {{status}}.",
+      "contested": "en disputa",
+      "securedByYou": "asegurado por vos",
+      "securedBy": "asegurado por {{name}}",
+      "terrain": "Terreno: {{list}}.",
+      "claimable": "Podés reclamarlo ahora."
+    },
+    "side": {
+      "empty": "vacío, {{capacity}} espacios"
+    },
+    "formation": {
+      "none": "no se puede completar ninguna formación",
+      "noneShort": "Sin completar",
+      "complete": "completa",
+      "potential": "potencial"
+    },
+    "formationLabel": "{{tier}} {{state}} {{sum}}",
+    "formationLegend": "Pistas de formación: punteada es la mejor que todavía se puede lograr, sólida es completa.",
+    "tiers": {
+      "color_run": "Falange Real",
+      "same_value": "Trío de veteranos",
+      "color": "Estandarte único",
+      "run": "Escuadrón mixto",
+      "sum": "Fuerza bruta"
+    },
+    "action": {
+      "claim": "Reclamar",
+      "claimPost": "Reclamar el puesto {{n}}",
+      "cancel": "Cancelar",
+      "playScout": "Jugar Informe de explorador",
+      "discardCard": "Descartar {{card}}",
+      "pass": "Pasar",
+      "draw": {
+        "troop": "Robar tropa ({{count}})",
+        "order": "Robar orden ({{count}})"
+      },
+      "swap": "Invertir orden",
+      "returnCards": "Devolver ({{count}})"
+    },
+    "target": {
+      "place": "Poner {{card}} en el puesto {{n}}",
+      "terrain": "Poner {{card}} en el puesto {{n}}",
+      "redeploy": "Mover {{card}} del puesto {{n}}",
+      "ambush": "Descartar {{card}} del puesto {{n}}",
+      "defector": "Tomar {{card}} del puesto {{n}}",
+      "moveTo": "Mover {{card}} al puesto {{n}}"
+    },
+    "blocked": {
+      "orderLimit": "Bloqueada por el límite de órdenes",
+      "championLimit": "Bloqueada: ya jugaste un Campeón de la Guardia",
+      "noSlot": "Bloqueada: no hay espacio libre",
+      "noTarget": "Bloqueada: no hay objetivo válido"
+    },
+    "blockedShort": {
+      "orderLimit": "Límite de órdenes",
+      "championLimit": "Campeón usado",
+      "noSlot": "Sin espacio",
+      "noTarget": "Sin objetivo"
+    },
+    "scout": {
+      "top": "Arriba",
+      "second": "Segunda",
+      "none": "Todavía no elegiste cartas.",
+      "topItem": "Arriba: {{card}} ({{deck}})",
+      "secondItem": "Después: {{card}} ({{deck}})",
+      "drawnList": "Robadas este turno: {{cards}}"
+    },
+    "deckName": {
+      "troop": "Mazo de tropas",
+      "order": "Mazo de órdenes"
+    },
+    "deckLabel": {
+      "troop": "Mazo de tropas, {{count}} cartas",
+      "order": "Mazo de órdenes, {{count}} cartas"
+    },
+    "turnBadge": "Turno {{n}}",
+    "mode": {
+      "base": "Base",
+      "orders": "Órdenes"
+    },
+    "playerArea": "Zona de {{name}}",
+    "opponentHand": "Mano de {{name}}, {{count}} cartas",
+    "handOrders": "Cartas de orden en mano: {{count}}",
+    "sideOf": "Lado de {{name}}",
+    "yourSide": "Tu lado",
+    "yourHand": "Tu mano, {{count}} de {{limit}} cartas",
+    "handEmpty": "No tenés cartas en la mano",
+    "supply": "Mazos y pila de descarte",
+    "discard": "Descarte",
+    "discardLabel": "Pila de descarte, {{count}} cartas, arriba: {{top}}",
+    "discardEmpty": "Vacía",
+    "orderLimit": {
+      "blocked": "Límite de órdenes: jugaste más cartas de orden que {{name}}. Vas a poder jugar otra cuando juegue una.",
+      "open": "Límite de órdenes: podés jugar una carta de orden ahora, siempre que no hayas jugado más que tu rival."
+    },
+    "knownTop": "Pusiste estas cartas arriba de los mazos: {{cards}}",
+    "bot": "Bot {{profile}}",
+    "turn": "Turno",
+    "postsSecured": "Puestos: {{count}}",
+    "ordersPlayed": "Órdenes jugadas: {{count}}",
+    "championUsed": "Campeón usado",
+    "hint": {
+      "waiting": "Esperando a {{name}}.",
+      "sending": "Enviando...",
+      "draw": "Robá una carta: elegí el Mazo de tropas o el Mazo de órdenes.",
+      "scoutDraw": "Informe de explorador: te quedan {{count}} robos. Elegí un mazo.",
+      "scoutReturn": "Informe de explorador: elegí {{count}} cartas para devolver. La primera que elijas queda arriba.",
+      "redeployDest": "Elegí un puesto resaltado para mover {{card}}, o descartala.",
+      "defectorDest": "Elegí un puesto resaltado de tu lado para {{card}}.",
+      "place": "Elegí un lado resaltado para {{card}}.",
+      "terrain": "Elegí un puesto en disputa para {{card}}.",
+      "scout": "Informe de explorador: robá 3 cartas y después devolvé 2. Confirmá para jugarla.",
+      "redeploy": "Relevo: elegí una de tus cartas en un puesto en disputa.",
+      "ambush": "Emboscada: elegí una carta rival en un puesto en disputa para descartar.",
+      "defector": "Desertor: elegí una tropa rival en un puesto en disputa para tomarla.",
+      "mustPass": "Ninguna carta de tu mano se puede jugar. Pasá el turno.",
+      "claimOrPlay": "Podés reclamar un puesto. Reclamá primero y después jugá una carta.",
+      "play": "Elegí una carta de tu mano para jugar."
+    },
+    "log": {
+      "claim": "{{name}} aseguró el puesto {{n}}.",
+      "pass": "{{name}} pasó.",
+      "draw": "{{name}} robó del {{deck}}.",
+      "scoutDraw": "{{name}} robó del {{deck}} con un Informe de explorador.",
+      "scoutReturn": "{{name}} devolvió {{count}} cartas arriba de los mazos.",
+      "timeout": "A {{name}} se le acabó el tiempo.",
+      "terrain": "{{name}} puso {{card}} en el puesto {{n}}.",
+      "scout": "{{name}} jugó un Informe de explorador.",
+      "ambush": "{{name}} emboscó {{target}} en el puesto {{n}}.",
+      "redeployDiscard": "{{name}} relevó {{target}} del puesto {{n}} a la pila de descarte.",
+      "redeploy": "{{name}} relevó {{target}} del puesto {{n}} al puesto {{to}}.",
+      "defector": "{{name}} tomó {{target}} del puesto {{n}} y lo llevó a su puesto {{to}}.",
+      "play": "{{name}} jugó {{card}} en el puesto {{n}}."
+    },
+    "gameOver": {
+      "line": "{{name}} gana con 3 puestos adyacentes.",
+      "majority": "{{name}} gana con 5 puestos.",
+      "stalemate": "Punto muerto: la partida termina en empate.",
+      "stalemateWin": "Punto muerto: gana {{name}}.",
+      "forfeit": "{{loser}} abandonó. Gana {{name}}.",
+      "winner": "Gana {{name}}.",
+      "draw": "La partida termina en empate."
+    },
+    "rules": {
+      "objective": "Objetivo",
+      "objectiveDesc": "Dos jugadores se disputan 9 puestos fronterizos en fila. Armá formaciones de tropas de tu lado de cada puesto, reclamá los puestos que ganes y asegurá 3 puestos adyacentes o 5 puestos cualesquiera.",
+      "modes": "Modos",
+      "modeBase": "Base: 54 cartas de tropa (facciones Carmesí, Zafiro, Esmeralda, Ámbar, Púrpura y Pizarra, valores del 1 al 9). Mano de 6.",
+      "modeOrders": "Órdenes: suma el Mazo de órdenes de 10 cartas. Mano de 7. Robás del mazo que quieras.",
+      "turn": "Tu turno",
+      "turnClaim": "Reclamar: asegurá los puestos que hayas ganado. Solo al comienzo de tu turno, antes de jugar.",
+      "turnPlay": "Jugar una carta: una tropa o comodín en tu lado de un puesto en disputa con espacio libre (3 espacios, 4 con Barrizal), o una carta de orden. Solo podés pasar si ninguna carta de tu mano se puede jugar.",
+      "turnDraw": "Robar una carta del mazo que elijas (no se roba después de un Informe de explorador ni con los dos mazos vacíos). Tu mano nunca supera su límite.",
+      "formations": "Formaciones, de la más fuerte a la más débil",
+      "tierColorRun": "Falange Real: misma facción, valores consecutivos.",
+      "tierSameValue": "Trío de veteranos: todos del mismo valor.",
+      "tierColor": "Estandarte único: misma facción.",
+      "tierRun": "Escuadrón mixto: valores consecutivos, facciones mezcladas.",
+      "tierSum": "Fuerza bruta: cualquier otra combinación, por suma.",
+      "ties": "Desempates",
+      "tieTier": "Gana la formación más alta.",
+      "tieSum": "Misma formación: gana la suma de valores más alta.",
+      "tieFirst": "Misma formación y suma: gana quien completó primero su lado del puesto.",
+      "claiming": "Reclamar puestos",
+      "claimFull": "Ambos lados completos: el lado más fuerte puede reclamar el puesto.",
+      "claimProvable": "Reclamo anticipado: con tu lado completo, podés reclamar si ninguna forma de completar el lado rival, con cartas que no estén en el tablero ni en el descarte, puede superarte ni empatarte.",
+      "claimPublic": "Solo cuenta la información pública: las cartas de tu propia mano no se excluyen y los comodines de orden sin jugar se ignoran.",
+      "claimLocked": "Las cartas de un puesto asegurado quedan fijas por el resto de la partida.",
+      "winning": "Victoria",
+      "winLine": "Asegurá 3 puestos adyacentes.",
+      "winMajority": "Asegurá 5 puestos cualesquiera.",
+      "orders": "Cartas de orden",
+      "ordersLimit": "Solo podés jugar una carta de orden si no jugaste más cartas de orden que tu rival.",
+      "ordersChampionLimit": "Cada jugador puede jugar como máximo un Campeón de la Guardia por partida.",
+      "orderCards": "El Mazo de órdenes",
+      "cardChampion": "Campeón de la Guardia (2): tropa comodín, vale cualquier facción y cualquier valor del 1 al 9.",
+      "cardVanguard": "Vanguardia: tropa comodín, vale un 7 de cualquier facción.",
+      "cardSquire": "Escudero: tropa comodín, vale un 1, 2 o 3 de cualquier facción.",
+      "cardBlizzard": "Ventisca: terreno en un puesto en disputa. Ahí se ignoran las formaciones; solo cuenta la suma.",
+      "cardTrench": "Barrizal: terreno en un puesto en disputa. Cada lado necesita 4 cartas en vez de 3.",
+      "cardScout": "Informe de explorador: robá 3 cartas combinando los mazos como quieras y después devolvé 2 cartas de tu mano arriba de su propio mazo. Ese turno no robás normalmente.",
+      "cardRedeploy": "Relevo: mové una de tus cartas de un puesto en disputa a otro puesto en disputa con espacio libre, o descartala.",
+      "cardAmbush": "Emboscada: descartá una carta rival de un puesto en disputa.",
+      "cardDefector": "Desertor: tomá una tropa rival (no un comodín) de un puesto en disputa y ponela en tu lado de otro puesto en disputa con espacio libre."
+    }
   },
   "errors": {
     "unauthorized": "Necesitás iniciar sesión para hacer eso.",

@@ -22,6 +22,8 @@ describe('GamesPreview', () => {
           expect(document.querySelectorAll('[data-cell]')).toHaveLength(9)
         } else if (game === 'centralyard') {
           expect(screen.getByTestId('cy-board')).toBeInTheDocument()
+        } else if (game === 'borderwatch') {
+          expect(screen.getByTestId('bw-board')).toBeInTheDocument()
         } else {
           expect(screen.getByTestId('central-discard')).toBeInTheDocument()
         }

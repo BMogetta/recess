@@ -1,0 +1,211 @@
+/* Borderwatch card faces. Each faction takes its accent from a semantic
+   token, so the six colors follow the active theme. Purple has no theme
+   token of its own: it is mixed from the danger and blue tokens. Text stays
+   on the text tokens; the accent only colors the band, glyph and edge. */
+
+.face,
+.mini {
+  --bw-amber: var(--color-warning);
+  --bw-slate: var(--color-text-secondary);
+  --bw-accent: var(--color-text-secondary);
+}
+
+/* The light skins map warning and secondary text to browns, which would make
+   Amber, Slate and Crimson look alike: give those two their own hues there.
+   Both keep 3:1 against the light card face (non-text contrast). */
+:global([data-theme="light"]) :is(.face, .mini),
+:global([data-theme="ivory"]) :is(.face, .mini) {
+  --bw-amber: #a86400;
+  --bw-slate: #56606e;
+}
+
+:is(.face, .mini)[data-faction="crimson"] {
+  --bw-accent: var(--color-danger);
+}
+:is(.face, .mini)[data-faction="sapphire"] {
+  --bw-accent: var(--color-sheet-tint-blue);
+}
+:is(.face, .mini)[data-faction="emerald"] {
+  --bw-accent: var(--color-success);
+}
+:is(.face, .mini)[data-faction="amber"] {
+  --bw-accent: var(--bw-amber);
+}
+:is(.face, .mini)[data-faction="purple"] {
+  --bw-accent: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
+}
+:is(.face, .mini)[data-faction="slate"] {
+  --bw-accent: var(--bw-slate);
+}
+:is(.face, .mini)[data-order] {
+  --bw-accent: var(--color-interactive);
+}
+
+.face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  background: var(--color-card-face);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--card-radius, 8px);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-align: center;
+}
+
+/* Order cards: tinted face, double edge and a corner kind label. */
+.face[data-order] {
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 6px,
+      color-mix(in srgb, var(--color-interactive) 6%, transparent) 6px 7px
+    ),
+    color-mix(in srgb, var(--color-interactive) 10%, var(--color-card-face));
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--color-interactive) 35%, transparent);
+}
+
+.face[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--color-interactive);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: var(--bw-accent);
+}
+
+.value {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.kind {
+  position: absolute;
+  top: var(--space-2);
+  left: 0;
+  right: 0;
+  font-size: var(--text-3xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.glyph {
+  width: 46%;
+  max-width: 52px;
+  aspect-ratio: 1;
+  color: var(--bw-accent);
+  margin-top: var(--space-3);
+}
+
+.name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  font-size: var(--text-3xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  line-height: 1.2;
+}
+
+[data-size="sm"] .value {
+  font-size: var(--text-lg);
+  top: var(--space-1);
+  left: var(--space-1);
+}
+
+[data-size="sm"] .name {
+  font-size: var(--text-2xs);
+}
+
+[data-size="sm"] .meta,
+[data-size="sm"] .kind {
+  display: none;
+}
+
+/* Board chip: value first, glyph second, faction edge on the left. */
+.mini {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-2) 0 var(--space-2);
+  background: var(--color-card-face);
+  border: 1px solid var(--color-card-border);
+  border-left: 4px solid var(--bw-accent);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-card);
+}
+
+.mini[data-order] {
+  background: color-mix(in srgb, var(--color-interactive) 12%, var(--color-card-face));
+}
+
+.miniValue {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.mini[data-order] .miniValue {
+  font-size: var(--text-xs);
+}
+
+.miniGlyph {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--bw-accent);
+}
+
+@media (max-width: 640px) {
+  .meta {
+    display: none;
+  }
+  .name {
+    font-size: var(--text-2xs);
+  }
+  .value {
+    font-size: var(--text-xl);
+  }
+  .miniGlyph {
+    width: 16px;
+    height: 16px;
+  }
+  .mini {
+    padding: 0 var(--space-1);
+  }
+}
