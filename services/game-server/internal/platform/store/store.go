@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/recess/shared/taskoutbox"
 )
 
 // ErrSessionFinished is returned by session writes that require an active
@@ -351,6 +353,12 @@ type Store interface {
 	// sits in, still waiting with no session after olderThan. Such a room is
 	// left behind when StartSession failed; it keeps its players busy.
 	DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error)
+
+	// Task outbox
+	// InsertOutboxTask records an Asynq task (audit:record) in task_outbox.
+	// Call it inside WithTx so the task commits with the change it
+	// describes; the shared/taskoutbox relay enqueues it.
+	InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error
 
 	// Event outbox
 	// InsertOutboxEvent records an event in the transactional outbox. Call it

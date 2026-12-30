@@ -34,6 +34,7 @@ import (
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
 	sharedredis "github.com/recess/shared/redis"
+	"github.com/recess/shared/taskoutbox"
 	"github.com/recess/shared/telemetry"
 
 	// Game plugins: each package's init() registers both the engine
@@ -108,6 +109,10 @@ func main() {
 
 	timer := runtime.NewAsynqTimer(asynqClient, asynqInspector)
 	runtimeService.SetTimer(timer)
+
+	// audit:record tasks (force-close) go through task_outbox to user-service.
+	taskRelay := taskoutbox.NewRelay(st.TaskOutbox(), asynqClient, slog.Default())
+	runtimeService.SetTaskRelay(taskRelay)
 
 	timerHandlers := runtime.NewTimerHandlers(runtimeService, hub, st, eventStore, timer, reg)
 
@@ -229,6 +234,8 @@ func main() {
 	// --- Event outbox relay ----------------------------------------------------
 	// Retries game.session.finished events the post-commit publish missed.
 	go runtimeService.RunOutboxRelay(ctx, 5*time.Second, 24*time.Hour)
+	// Retries audit:record tasks the post-commit enqueue missed.
+	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
 
 	<-ctx.Done()
 	slog.Info("shutting down...")

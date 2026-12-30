@@ -15,8 +15,10 @@ import (
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
+	"github.com/recess/shared/audit"
 	sharedEvents "github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
+	"github.com/recess/shared/taskoutbox"
 )
 
 var (
@@ -67,6 +69,7 @@ type Service struct {
 	timer    Timer
 	events   *events.Store
 	producer *streams.Producer
+	tasks    *taskoutbox.Relay
 	bots     *botRegistry
 	log      *slog.Logger
 }
@@ -96,6 +99,12 @@ func New(st store.Store, registry engine.Registry, ev *events.Store, rdb *redis.
 // Call this after constructing both Service and Timer to avoid a circular dep.
 func (svc *Service) SetTimer(t Timer) {
 	svc.timer = t
+}
+
+// SetTaskRelay installs the relay for task_outbox rows (audit:record). Without
+// one (tests) committed tasks wait for a relay loop.
+func (svc *Service) SetTaskRelay(r *taskoutbox.Relay) {
+	svc.tasks = r
 }
 
 // DefaultReadyTimeout is the time players have to confirm asset loading.
@@ -724,8 +733,9 @@ type ForceCloseParams struct {
 // ForceClose ends an unfinished session as an administrative abort.
 // Manager-only; callers gate access and validate the reason. The session is
 // finished with a game_results row (ended_by admin, every player aborted,
-// no winner) and game.session.finished goes through the outbox in the same
-// transaction: rating-service and user-service skip it as aborted, and
+// no winner), and game.session.finished and the audit:record task (actor,
+// reason) go through the outboxes in the same transaction, so the close is
+// never committed without its audit row on the way: rating-service and user-service skip it as aborted, and
 // match-service clears its in-session guard. The room is finished like on
 // any other end, so its players can create or join another room. Returns
 // ErrGameOver when the session already finished.
@@ -745,6 +755,22 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 	for i, rp := range players {
 		resultPlayers[i] = store.GameResultPlayer{PlayerID: rp.PlayerID, Seat: rp.Seat, Outcome: store.OutcomeAborted}
 	}
+	auditTask, err := audit.NewTask(audit.Entry{
+		Service:    store.TaskProducer,
+		ActorID:    p.ActorID,
+		Action:     audit.ActionSessionForceClosed,
+		TargetType: "session",
+		TargetID:   session.ID.String(),
+		Details: map[string]any{
+			"reason":  p.Reason,
+			"room_id": session.RoomID.String(),
+			"game_id": session.GameID,
+			"mode":    string(session.Mode),
+		},
+	})
+	if err != nil {
+		return store.GameSession{}, fmt.Errorf("ForceClose: %w", err)
+	}
 
 	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
@@ -761,7 +787,10 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 			return fmt.Errorf("create game result: %w", err)
 		}
 		outboxID, err = enqueueGameFinished(ctx, tx, session, players, result, resultPlayers)
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.InsertOutboxTask(ctx, auditTask)
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
 			return store.GameSession{}, ErrGameOver
@@ -780,6 +809,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 		svc.timer.CancelReady(sessionID)
 	}
 	svc.relayOutboxEvent(ctx, outboxID)
+	svc.tasks.Relay(ctx, auditTask.EventID)
 	if svc.events != nil {
 		// The replay shows that an admin closed the game, not which one:
 		// the actor and the reason go to the audit trail only.

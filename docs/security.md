@@ -135,14 +135,16 @@ type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
 when it did not and the API answered 503). The row is written after the action; a failed write is logged and
 does not undo the action.
 
-game-server and chat-service have no audit table. A session force-close
-(`DELETE /api/v1/sessions/{id}`, body `{"reason": "..."}`, reason required
-and at most 500 characters) and a hidden room message
+game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
+body `{"reason": "..."}`, reason required and at most 500 characters) as
+`session_force_closed` with the reason, through its task outbox in the same
+transaction as the close.
+
+chat-service has no audit trail yet. A hidden room message
 (`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
-are recorded only as structured log lines (`admin: session force-closed`,
-`admin: room message hidden`) with the actor, the target and, for a
-force-close, the reason. An owner reading
-another player's DMs is not recorded.
+is recorded only as a structured log line (`admin: room message hidden`)
+with the actor and target. An owner reading another player's DMs is not
+recorded.
 
 ## WebSocket Gateway
 

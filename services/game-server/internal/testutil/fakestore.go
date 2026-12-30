@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/taskoutbox"
 )
 
 var ErrNotFound = errors.New("not found")
@@ -34,6 +35,8 @@ type FakeStore struct {
 	RematchVotes  map[uuid.UUID][]store.RematchVote
 	// Outbox holds outbox events in insertion order.
 	Outbox []FakeOutboxEvent
+	// OutboxTasks holds task_outbox rows (audit:record) in insertion order.
+	OutboxTasks []taskoutbox.Task
 
 	// GameResultPlayers holds the per-player outcomes of each result, keyed
 	// by session ID.
@@ -937,6 +940,13 @@ func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishe
 func (f *FakeStore) Exec(_ context.Context, _ string) error { return nil }
 
 // --- Event outbox ------------------------------------------------------------
+
+func (f *FakeStore) InsertOutboxTask(_ context.Context, t taskoutbox.Task) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.OutboxTasks = append(f.OutboxTasks, t)
+	return nil
+}
 
 // FakeOutboxEvent is an outbox row in the FakeStore.
 type FakeOutboxEvent struct {

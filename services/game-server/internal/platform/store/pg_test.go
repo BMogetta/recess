@@ -15,10 +15,12 @@ func newTestStore(t *testing.T) store.Store {
 		testutil.MigrationInitial,
 		testutil.MigrationUserService,
 		testutil.MigrationRating,
+		testutil.MigrationAdmin,
 		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
 		testutil.MigrationEventOutbox,
+		testutil.MigrationCoopResults,
 		testutil.MigrationAdminAborted,
+		testutil.MigrationAuditTrail,
 	)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/taskoutbox"
 )
 
 // --- helpers -----------------------------------------------------------------
@@ -921,6 +922,7 @@ func TestForceCloseSession_AdminAbortResult(t *testing.T) {
 
 	owner, guest, room := setupRoom(t, s)
 	session := createSession(t, s, room.ID)
+	auditID := uuid.New()
 
 	err := s.WithTx(ctx, func(tx store.Store) error {
 		if err := tx.ForceCloseSession(ctx, session.ID); err != nil {
@@ -935,10 +937,36 @@ func TestForceCloseSession_AdminAbortResult(t *testing.T) {
 				{PlayerID: guest.ID, Seat: 1, Outcome: store.OutcomeAborted},
 			},
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return tx.InsertOutboxTask(ctx, taskoutbox.Task{
+			EventID: auditID, TaskType: "audit:record", Queue: "user", Payload: []byte(`{}`),
+		})
 	})
 	if err != nil {
 		t.Fatalf("force-close tx: %v", err)
+	}
+	// A rolled-back close leaves no task behind.
+	rolledBack := uuid.New()
+	_ = s.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.InsertOutboxTask(ctx, taskoutbox.Task{
+			EventID: rolledBack, TaskType: "audit:record", Queue: "user", Payload: []byte(`{}`),
+		}); err != nil {
+			return err
+		}
+		return tx.ForceCloseSession(ctx, session.ID) // already finished: rolls back
+	})
+	relayed := 0
+	_, err = s.(*store.PGStore).TaskOutbox().RelayTasks(ctx, nil, 10, func(task taskoutbox.Task) error {
+		if task.EventID != auditID {
+			t.Errorf("unexpected task %s in the outbox", task.EventID)
+		}
+		relayed++
+		return nil
+	})
+	if err != nil || relayed != 1 {
+		t.Fatalf("relay: relayed=%d err=%v, want the committed audit task only", relayed, err)
 	}
 
 	result, err := s.GetGameResult(ctx, session.ID)

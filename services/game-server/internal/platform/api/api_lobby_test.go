@@ -827,8 +827,23 @@ func TestForceCloseSession_RecordsAdminAbort(t *testing.T) {
 	_, _, sessionID := setupActiveSession(t, router, s)
 	sid := uuid.MustParse(sessionID)
 
-	if w := forceCloseAs(t, router, sessionID, uuid.New(), "manager"); w.Code != http.StatusNoContent {
+	actor := uuid.New()
+	if w := forceCloseAs(t, router, sessionID, actor, "manager"); w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// The audit:record task commits with the close, carrying actor and reason.
+	if len(s.OutboxTasks) != 1 {
+		t.Fatalf("expected 1 audit task, got %d", len(s.OutboxTasks))
+	}
+	var rec sharedevents.AuditRecord
+	if err := json.Unmarshal(s.OutboxTasks[0].Payload, &rec); err != nil {
+		t.Fatal(err)
+	}
+	if s.OutboxTasks[0].TaskType != sharedevents.TaskAuditRecord || s.OutboxTasks[0].Queue != sharedevents.QueueUser ||
+		rec.Service != "game-server" || rec.ActorID != actor.String() || rec.Action != "session_force_closed" ||
+		rec.TargetType != "session" || rec.TargetID != sessionID || rec.Details["reason"] != "stuck game" {
+		t.Fatalf("unexpected audit task: %+v", rec)
 	}
 
 	result, ok := s.GameResults[sid]
