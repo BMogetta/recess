@@ -485,7 +485,7 @@ func (s *PGStore) CreateGameSession(ctx context.Context, roomID uuid.UUID, gameI
 }
 
 func (s *PGStore) GetGameSession(ctx context.Context, id uuid.UUID) (GameSession, error) {
-	row := s.pool.QueryRow(ctx,
+	row := s.db().QueryRow(ctx,
 		`SELECT id, room_id, game_id, name, state, mode, move_count,
 		        suspend_count, suspended_at, suspended_reason, ready_players,
 		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at

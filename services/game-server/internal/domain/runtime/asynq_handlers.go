@@ -177,64 +177,37 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		return
 	}
 
-	readySet := make(map[string]bool, len(session.ReadyPlayers))
-	for _, id := range session.ReadyPlayers {
-		readySet[id] = true
-	}
-
-	var notReady []uuid.UUID
-	for _, p := range players {
-		if !readySet[p.PlayerID.String()] {
-			notReady = append(notReady, p.PlayerID)
-		}
-	}
-
-	if len(notReady) == 0 {
+	if len(readyTimeoutOutcome(players, session.ReadyPlayers).notReady) == 0 {
 		return
 	}
 
-	isDraw := len(notReady) == len(players)
-
-	var winnerID *uuid.UUID
-	resultPlayers := make([]store.GameResultPlayer, len(players))
-	for i, p := range players {
-		outcome := store.OutcomeWin
-		if isDraw {
-			outcome = store.OutcomeDraw
-		} else {
-			absent := false
-			for _, id := range notReady {
-				if id == p.PlayerID {
-					absent = true
-					break
-				}
-			}
-			if absent {
-				outcome = store.OutcomeLoss
-			} else {
-				w := p.PlayerID
-				winnerID = &w
-			}
-		}
-		resultPlayers[i] = store.GameResultPlayer{
-			PlayerID: p.PlayerID,
-			Seat:     p.Seat,
-			Outcome:  outcome,
-		}
-	}
-
-	var outboxID uuid.UUID
+	var (
+		outboxID uuid.UUID
+		out      readyOutcome
+	)
 	if err := h.st.WithTx(ctx, func(tx store.Store) error {
 		if err := tx.FinishSession(ctx, sessionID); err != nil {
 			return fmt.Errorf("finish session: %w", err)
 		}
+		// FinishSession holds the session row lock now. Re-read the ready
+		// votes under it: the last player may have readied up after the
+		// check above, and a ready vote that arrives from here on blocks
+		// on the lock and then sees the session finished.
+		fresh, err := tx.GetGameSession(ctx, sessionID)
+		if err != nil {
+			return fmt.Errorf("reload session: %w", err)
+		}
+		out = readyTimeoutOutcome(players, fresh.ReadyPlayers)
+		if len(out.notReady) == 0 {
+			return errEveryoneReady
+		}
 		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: sessionID,
 			GameID:    session.GameID,
-			WinnerID:  winnerID,
-			IsDraw:    isDraw,
+			WinnerID:  out.winnerID,
+			IsDraw:    out.isDraw,
 			EndedBy:   store.EndedByReadyTimeout,
-			Players:   resultPlayers,
+			Players:   out.players,
 		})
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
@@ -248,9 +221,14 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 			// Another finish path (surrender, admin close) won the race.
 			return
 		}
+		if errors.Is(err, errEveryoneReady) {
+			slog.Info("turn timer: ready timeout lost the race to the last ready vote", "session_id", sessionID)
+			return
+		}
 		slog.Error("turn timer: ready timeout end session failed", "session_id", sessionID, "error", err)
 		return
 	}
+	winnerID, isDraw, notReady := out.winnerID, out.isDraw, out.notReady
 
 	// Outside the transaction: a failed statement would abort it.
 	if err := h.st.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
@@ -282,6 +260,52 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 	})
 
 	slog.Info("turn timer: ready timeout ended session", "session_id", sessionID, "is_draw", isDraw, "not_ready_count", len(notReady))
+}
+
+// errEveryoneReady rolls back a ready timeout whose session got its last
+// ready vote before the timeout could finish it.
+var errEveryoneReady = errors.New("every player is ready")
+
+// readyOutcome is the result of a ready timeout: who did not ready up, and
+// the resulting winner or draw.
+type readyOutcome struct {
+	notReady []uuid.UUID
+	winnerID *uuid.UUID
+	isDraw   bool
+	players  []store.GameResultPlayer
+}
+
+// readyTimeoutOutcome scores a ready timeout: players who did not ready up
+// lose, the others win, and a draw if nobody readied up.
+func readyTimeoutOutcome(players []store.RoomPlayer, readyPlayers []string) readyOutcome {
+	readySet := make(map[string]bool, len(readyPlayers))
+	for _, id := range readyPlayers {
+		readySet[id] = true
+	}
+	var out readyOutcome
+	absent := make(map[uuid.UUID]bool)
+	for _, p := range players {
+		if !readySet[p.PlayerID.String()] {
+			out.notReady = append(out.notReady, p.PlayerID)
+			absent[p.PlayerID] = true
+		}
+	}
+	out.isDraw = len(out.notReady) == len(players)
+	out.players = make([]store.GameResultPlayer, len(players))
+	for i, p := range players {
+		outcome := store.OutcomeWin
+		switch {
+		case out.isDraw:
+			outcome = store.OutcomeDraw
+		case absent[p.PlayerID]:
+			outcome = store.OutcomeLoss
+		default:
+			w := p.PlayerID
+			out.winnerID = &w
+		}
+		out.players[i] = store.GameResultPlayer{PlayerID: p.PlayerID, Seat: p.Seat, Outcome: outcome}
+	}
+	return out
 }
 
 // ReschedulePending re-arms timers for sessions that were active when the server

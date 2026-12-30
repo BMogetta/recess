@@ -13,10 +13,13 @@ import (
 func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
 	playerStr := playerID.String()
 
+	// finished_at IS NULL: a vote racing the ready timeout blocks on the row
+	// lock the timeout's finish holds, then matches nothing once it commits.
 	_, err := s.pool.Exec(ctx,
 		`UPDATE game_sessions
 		 SET ready_players = array_append(ready_players, $1::TEXT)
 		 WHERE id = $2
+		   AND finished_at IS NULL
 		   AND NOT ($1::TEXT = ANY(ready_players))`,
 		playerStr, sessionID,
 	)
@@ -25,7 +28,7 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 	}
 
 	// Compare ready_players array length against human player count.
-	var allReady bool
+	var allReady, finished bool
 	err = s.pool.QueryRow(ctx,
 		`SELECT
 		     COALESCE(array_length(gs.ready_players, 1), 0)
@@ -33,13 +36,17 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 		     (SELECT COUNT(*)
 		      FROM room_players rp
 		      JOIN players p ON p.id = rp.player_id
-		      WHERE rp.room_id = gs.room_id AND p.is_bot = FALSE)
+		      WHERE rp.room_id = gs.room_id AND p.is_bot = FALSE),
+		     gs.finished_at IS NOT NULL
 		 FROM game_sessions gs
 		 WHERE gs.id = $1`,
 		sessionID,
-	).Scan(&allReady)
+	).Scan(&allReady, &finished)
 	if err != nil {
 		return false, fmt.Errorf("VoteReady: check all ready: %w", err)
+	}
+	if finished {
+		return false, fmt.Errorf("VoteReady: %w", ErrSessionFinished)
 	}
 	return allReady, nil
 }

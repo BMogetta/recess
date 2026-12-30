@@ -738,6 +738,9 @@ func (f *FakeStore) VoteReady(_ context.Context, sessionID uuid.UUID, playerID u
 	if !ok {
 		return false, ErrNotFound
 	}
+	if gs.FinishedAt != nil {
+		return false, store.ErrSessionFinished
+	}
 	playerStr := playerID.String()
 	for _, v := range gs.ReadyPlayers {
 		if v == playerStr {
