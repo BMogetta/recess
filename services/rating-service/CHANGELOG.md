@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.4-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.4.3-alpha.1...rating-service-v0.4.4-alpha.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **game-server:** re-arm turn timers, finish sessions once, add an event outbox ([#333](https://github.com/BMogetta/recess/issues/333)) ([2a3534c](https://github.com/BMogetta/recess/commit/2a3534c6f4427db6fc9461affe2eec9430375bbd))
+* make matchmaking, rating and lobby seats race-free ([#335](https://github.com/BMogetta/recess/issues/335)) ([074d9c4](https://github.com/BMogetta/recess/commit/074d9c4f2f5df458198c5675d4f0cec6a7c9f956))
+* refresh base images and Go dependencies so releases ship again ([#329](https://github.com/BMogetta/recess/issues/329)) ([3fa481a](https://github.com/BMogetta/recess/commit/3fa481a06ebe4ef46ef3766f7dbe7df01534c800))
+
 ## [0.4.3-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.4.2-alpha.1...rating-service-v0.4.3-alpha.1) (2026-07-27)
 
 
