@@ -50,11 +50,14 @@ const styles = {
     fontSize: 11,
     lineHeight: 1.4,
   },
+  // Longhands only: the global select rule draws the caret with
+  // background-image and reserves padding-right for it.
   control: {
-    padding: '5px 8px',
+    paddingBlock: '5px',
+    paddingLeft: '8px',
     fontSize: 11,
     fontFamily: 'inherit',
-    background: 'var(--color-bg-surface, rgba(0,0,0,0.2))',
+    backgroundColor: 'var(--color-bg-surface, rgba(0,0,0,0.2))',
     color: 'var(--color-text-primary, #e8e4d9)',
     border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
     borderRadius: 3,

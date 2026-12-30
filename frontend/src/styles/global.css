@@ -748,6 +748,34 @@ input {
   font-family: var(--font-body);
 }
 
+/* Native selects draw a token-coloured caret instead of the platform arrow,
+   inset from the right edge and with room reserved for it, so it never
+   touches the border and follows the theme and accent. Two gradient
+   triangles form the caret because a data-URI SVG cannot read tokens. The
+   (0,1,1) specificity beats the single-class rules (.input, module .select)
+   that reset the background shorthand or the padding. */
+select:not([multiple]) {
+  --select-caret: 5px;
+  appearance: none;
+  padding-right: calc(var(--space-3) * 2 + var(--select-caret) * 2);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-secondary) 50%),
+    linear-gradient(135deg, var(--color-text-secondary) 50%, transparent 50%);
+  background-position:
+    right calc(var(--space-3) + var(--select-caret)) center,
+    right var(--space-3) center;
+  background-size: var(--select-caret) var(--select-caret);
+  background-repeat: no-repeat;
+}
+
+/* Forced colours ignore token colours: give the platform arrow back. */
+@media (forced-colors: active) {
+  select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 4px;

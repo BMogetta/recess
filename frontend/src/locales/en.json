@@ -73,7 +73,6 @@
     "muteAllDescription": "Silence all audio",
     "notifySound": "Notification Sound",
     "notifySoundDescription": "Play sound on new notifications",
-    "social": "Social",
     "showOnlineStatus": "Show Online Status",
     "showOnlineStatusDescription": "Let others see when you're online",
     "allowDms": "Allow DMs",
@@ -139,7 +138,47 @@
     "allowGameInvitesFriendsOnly": "Friends only",
     "unmute": "Unmute {{label}}",
     "mute": "Mute {{label}}",
-    "volumeOf": "{{label}} volume"
+    "volumeOf": "{{label}} volume",
+    "accessibility": "Accessibility",
+    "privacy": "Privacy and safety",
+    "categoriesLabel": "Settings categories",
+    "back": "Back",
+    "categoryDescriptions": {
+      "appearance": "Theme, accent and how dense the screen feels.",
+      "accessibility": "Text, contrast, color and motion.",
+      "gameplay": "Help and safety nets during a match.",
+      "sound": "Overall volume and each audio channel.",
+      "notifications": "What notifies you, and when to stay quiet.",
+      "privacy": "Who sees you, who can reach you, who you blocked."
+    },
+    "groups": {
+      "theme": "Theme",
+      "layoutLanguage": "Layout and language",
+      "text": "Text",
+      "contrastColor": "Contrast and color",
+      "motion": "Motion",
+      "duringMatch": "During a match",
+      "output": "Output",
+      "channels": "Channels",
+      "notifyAbout": "Notify me about",
+      "alerts": "Alerts",
+      "visibility": "Visibility",
+      "reach": "Who can reach you",
+      "quietHours": "Quiet hours"
+    },
+    "summary": {
+      "on": "on",
+      "off": "off",
+      "textSize": "Text: {{size}}",
+      "highContrast": "high contrast",
+      "reducedMotion": "reduced motion",
+      "gameplay": "Hints {{hints}}, confirm {{confirm}}, timer {{timer}}",
+      "muted": "Muted",
+      "master": "Master {{volume}}%",
+      "quiet": "Quiet {{start}} to {{end}}",
+      "notifications": "{{on}} of {{total}} on, sound {{sound}}",
+      "privacy": "DMs: {{dms}}, blocked: {{blocked}}"
+    }
   },
   "lobby": {
     "openRooms": "Open Rooms",

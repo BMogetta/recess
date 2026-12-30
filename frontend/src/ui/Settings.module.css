@@ -23,32 +23,229 @@
   color: var(--color-interactive);
 }
 
-.sections {
+/* Body: category sidebar beside the selected category. Only the panel
+   scrolls, so the sidebar and header stay put. */
+.body {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr);
+}
+
+/* Phone: one column, the list or one category at a time. */
+.bodyPhone {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Sidebar (desktop) */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--space-2) 0 var(--space-6);
+  padding: var(--space-3) var(--space-2);
+  border-right: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg-base) 40%, var(--color-bg-surface));
 }
 
-/* Section */
-.section {
-  padding: var(--space-4) var(--space-6) var(--space-2);
+.category {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: left;
+  transition:
+    background var(--transition),
+    color var(--transition);
 }
 
-.section + .section {
+.category:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.category[aria-current="true"] {
+  background: var(--color-interactive-glow);
+  color: var(--color-interactive);
+}
+
+/* Bar on the sidebar's inner edge marking the current category. */
+.category[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-2));
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--color-interactive);
+}
+
+.categoryIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+.categoryText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Category list (phone) */
+.navList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-6);
+}
+
+.listItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-primary);
+  font-size: var(--text-base);
+  text-align: left;
+}
+
+.listItem:hover {
+  border-color: var(--color-border-bright);
+}
+
+.listItem .categoryIcon {
+  align-items: center;
+  justify-content: center;
+  width: 2.25em;
+  height: 2.25em;
+  border-radius: var(--radius-lg);
+  background: var(--color-interactive-glow);
+  color: var(--color-interactive);
+}
+
+.categorySummary {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.listChevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+/* Panel: the selected category */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+.panelHeader {
+  flex: none;
+  padding: var(--space-5) var(--space-6) var(--space-2);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-radius: var(--radius-md);
+  color: var(--color-interactive);
+  font-size: var(--text-sm);
+}
+
+.category:focus-visible,
+.listItem:focus-visible,
+.back:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+}
+
+.panelDesc {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.panelScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-6) var(--space-6);
+}
+
+/* Group: small label over a run of rows */
+.group {
+  padding: var(--space-4) 0 var(--space-1);
+}
+
+.group + .group {
   border-top: 1px solid var(--color-border);
-  margin-top: var(--space-2);
-  padding-top: var(--space-5);
 }
 
-.sectionTitle {
-  margin-bottom: var(--space-1);
+.groupTitle {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
 }
 
-.sectionNote {
+.groupNote {
   font-size: var(--text-xs);
   color: var(--color-interactive-muted);
   font-style: italic;
-  margin-bottom: var(--space-3);
+  margin: var(--space-1) 0 0;
   line-height: var(--line-height-base);
 }
 
@@ -408,12 +605,19 @@
 /* --- Responsive ------------------------------------------------------------ */
 
 @media (max-width: 640px) {
-  .section {
+  .panelHeader {
     padding: var(--space-3) var(--space-4) var(--space-2);
   }
 
+  .panelScroll {
+    padding: 0 var(--space-4) var(--space-6);
+  }
+
+  /* Long options (IANA zones) would push the row past the sheet's edge. */
   .select {
     min-width: 110px;
+    max-width: 60%;
+    text-overflow: ellipsis;
   }
 
   .skinPicker {
@@ -426,22 +630,21 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Dialog: slides down from the top-right, under the header's gear button
+   Dialog: centred, wide enough for the sidebar and a category side by side,
+   with a fixed height so switching categories never resizes it. A phone gets
+   a full-screen sheet.
    --------------------------------------------------------------------------- */
 
 .dialogOverlay {
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 60px var(--space-4) var(--space-4);
+  padding: var(--space-8) var(--space-4);
 }
 
 .dialog {
   position: relative;
   z-index: calc(var(--z-modal) + 1);
   width: 100%;
-  max-width: 480px;
-  height: calc(100vh - 80px);
-  max-height: calc(100vh - 80px);
+  max-width: 820px;
+  height: min(580px, 100%);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-bright);
   border-radius: var(--radius-lg);
@@ -465,11 +668,24 @@
 
 @media (max-width: 768px) {
   .dialogOverlay {
-    padding: 52px var(--space-3) var(--space-3);
+    padding: var(--space-6) var(--space-3);
+  }
+
+  .body {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .dialogOverlay {
+    padding: 0;
   }
 
   .dialog {
-    max-width: 100%;
+    max-width: none;
+    height: 100%;
+    border: none;
+    border-radius: 0;
   }
 }
 

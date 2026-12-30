@@ -73,7 +73,6 @@
     "muteAllDescription": "Desactivar todo el audio",
     "notifySound": "Sonido de notificación",
     "notifySoundDescription": "Reproducir sonido con nuevas notificaciones",
-    "social": "Social",
     "showOnlineStatus": "Mostrar estado en línea",
     "showOnlineStatusDescription": "Permitir que otros vean cuando estás conectado",
     "allowDms": "Permitir mensajes",
@@ -139,7 +138,47 @@
     "allowGameInvitesFriendsOnly": "Solo amigos",
     "unmute": "Activar sonido de {{label}}",
     "mute": "Silenciar {{label}}",
-    "volumeOf": "Volumen de {{label}}"
+    "volumeOf": "Volumen de {{label}}",
+    "accessibility": "Accesibilidad",
+    "privacy": "Privacidad y seguridad",
+    "categoriesLabel": "Categorías de configuración",
+    "back": "Volver",
+    "categoryDescriptions": {
+      "appearance": "Tema, acento y qué tan densa se ve la pantalla.",
+      "accessibility": "Texto, contraste, color y movimiento.",
+      "gameplay": "Ayudas y redes de seguridad durante una partida.",
+      "sound": "Volumen general y cada canal de audio.",
+      "notifications": "Qué te notifica y cuándo guardar silencio.",
+      "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste."
+    },
+    "groups": {
+      "theme": "Tema",
+      "layoutLanguage": "Diseño e idioma",
+      "text": "Texto",
+      "contrastColor": "Contraste y color",
+      "motion": "Movimiento",
+      "duringMatch": "Durante una partida",
+      "output": "Salida",
+      "channels": "Canales",
+      "notifyAbout": "Notificarme sobre",
+      "alerts": "Avisos",
+      "visibility": "Visibilidad",
+      "reach": "Quién puede contactarte",
+      "quietHours": "Horario de silencio"
+    },
+    "summary": {
+      "on": "sí",
+      "off": "no",
+      "textSize": "Texto: {{size}}",
+      "highContrast": "alto contraste",
+      "reducedMotion": "movimiento reducido",
+      "gameplay": "Pistas {{hints}}, confirmar {{confirm}}, alerta {{timer}}",
+      "muted": "Silenciado",
+      "master": "General {{volume}}%",
+      "quiet": "Silencio de {{start}} a {{end}}",
+      "notifications": "{{on}} de {{total}} activas, sonido {{sound}}",
+      "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}"
+    }
   },
   "lobby": {
     "openRooms": "Salas abiertas",
