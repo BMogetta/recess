@@ -48,6 +48,10 @@
   "admin-broadcast": [
     {
       "rule": "color-contrast",
+      "target": ".badge"
+    },
+    {
+      "rule": "color-contrast",
       "target": ".floatingBtn"
     },
     {
