@@ -7,12 +7,11 @@ RUN npm ci
 COPY . .
 ARG VITE_TEST_MODE=false
 ENV VITE_TEST_MODE=$VITE_TEST_MODE
-# Vite only inlines env vars prefixed with VITE_ at build time. The previous
-# ARG/ENV pair was named APP_VERSION (no prefix) → Vite ignored it → the
-# bundle contained `import.meta.env.VITE_APP_VERSION = undefined` and the
-# VersionBadge component fell back to "unknown" in every deployed image.
-# Renamed to match the prefix Vite recognises.
-ARG VITE_APP_VERSION=unknown
+# Version shown by VersionBadge. vite.config.ts reads VITE_APP_VERSION and
+# falls back to git, which the build context does not have, so pass it:
+# release.yml sends the release tag, the Makefile a git-derived version.
+# Empty means "not provided"; the bundle then shows "unknown".
+ARG VITE_APP_VERSION=
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npm run build
 

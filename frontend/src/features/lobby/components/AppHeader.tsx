@@ -2,16 +2,22 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
 import { notifications } from '@/features/notifications/api'
 import { NotificationsPanel } from '@/features/notifications/components/NotificationsPanel'
 import { dm } from '@/features/room/api'
+import { GAME_RULES } from '@/games/registry'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
-import { Dropdown } from '@/ui/Dropdown'
+import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
 import { RulesModal } from '@/ui/RulesModal'
+import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
 import { SettingsDialog } from '@/ui/Settings'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
+
+/** DOM id of the header bell (lets the dev page preview anchor the panel). */
+export const NOTIFICATIONS_ANCHOR_ID = 'header-notifications-btn'
 
 interface Props {
   onLogout: () => void
@@ -21,8 +27,12 @@ export function AppHeader({ onLogout }: Props) {
   const player = useAppStore(s => s.player)!
   const { t } = useTranslation()
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [notifsOpen, setNotifsOpen] = useState(false)
+  const notifPopover = usePopover()
+  const dmTarget = useAppStore(s => s.dmTarget)
   const [rulesOpen, setRulesOpen] = useState(false)
+  // Read when the rulebook opens: the game of the current page (game, replay
+  // or room) wins over the last one viewed this session.
+  const rulesContextGameId = useRulesContextGameId()
 
   const { data: notifData } = useQuery({
     queryKey: keys.notifications(player.id),
@@ -76,8 +86,9 @@ export function AppHeader({ onLogout }: Props) {
             type='button'
             className={styles.iconBtn}
             {...testId('notifications-btn')}
+            id={NOTIFICATIONS_ANCHOR_ID}
             title={t('header.notifications')}
-            onClick={() => setNotifsOpen(true)}
+            {...notifPopover.triggerProps}
           >
             <svg
               aria-hidden='true'
@@ -91,6 +102,9 @@ export function AppHeader({ onLogout }: Props) {
               <path d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' />
               <path d='M13.73 21a2 2 0 0 1-3.46 0' />
             </svg>
+            {/* Name from content (label + visible count), so the badge is part of the
+                accessible name and axe's label-content-name-mismatch holds. */}
+            <span className={styles.srOnly}>{t('header.notifications')}</span>
             {unreadNotifs > 0 && (
               <span className={styles.badge}>{unreadNotifs > 9 ? '9+' : unreadNotifs}</span>
             )}
@@ -101,8 +115,14 @@ export function AppHeader({ onLogout }: Props) {
             type='button'
             className={styles.iconBtn}
             {...testId('dm-envelope-btn')}
+            id={DM_INBOX_ANCHOR_ID}
             title={t('header.messages')}
-            onClick={() => useAppStore.getState().setDmTarget('__inbox__')}
+            aria-haspopup='dialog'
+            aria-expanded={dmTarget !== null}
+            onClick={() => {
+              const { dmTarget: current, setDmTarget } = useAppStore.getState()
+              setDmTarget(current === null ? '__inbox__' : null)
+            }}
           >
             <svg
               aria-hidden='true'
@@ -116,6 +136,9 @@ export function AppHeader({ onLogout }: Props) {
               <rect x='2' y='4' width='20' height='16' rx='2' />
               <path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7' />
             </svg>
+            {/* Name from content (label + visible count), so the badge is part of the
+                accessible name and axe's label-content-name-mismatch holds. */}
+            <span className={styles.srOnly}>{t('header.messages')}</span>
             {unreadDMCount > 0 && (
               <span className={styles.badge}>{unreadDMCount > 9 ? '9+' : unreadDMCount}</span>
             )}
@@ -145,13 +168,11 @@ export function AppHeader({ onLogout }: Props) {
 
           <div className={styles.divider} />
 
-          <Dropdown
-            align='end'
+          <Menu
+            label={player.username}
             testId='user-menu'
-            ariaLabel={player.username}
             triggerClassName={styles.avatarTrigger}
-            panelClassName={styles.userMenu}
-            hideCaret={true}
+            menuClassName={styles.userMenu}
             trigger={
               player.avatar_url ? (
                 <img src={player.avatar_url} alt='' className={styles.avatar} />
@@ -162,7 +183,7 @@ export function AppHeader({ onLogout }: Props) {
               )
             }
           >
-            <div className={styles.menuHeader}>
+            <div className={styles.menuHeader} role='presentation'>
               <span {...testId('player-username')} className={styles.menuUsername}>
                 {player.username}
               </span>
@@ -170,38 +191,51 @@ export function AppHeader({ onLogout }: Props) {
                 <span className={styles.menuRoleTag}>{player.role}</span>
               )}
             </div>
-            <div className={styles.menuSep} />
+            <MenuSeparator />
             <Link
               to='/profile/$playerId'
               params={{ playerId: player.id }}
-              className={styles.menuItem}
+              className={menuItemClassName}
               role='menuitem'
+              tabIndex={-1}
             >
               {t('header.profile')}
             </Link>
             {(player.role === 'manager' || player.role === 'owner') && (
-              <Link to='/admin' className={styles.menuItem} role='menuitem'>
+              <Link to='/admin' className={menuItemClassName} role='menuitem' tabIndex={-1}>
                 {t('header.admin')}
               </Link>
             )}
-            <div className={styles.menuSep} />
-            <button
-              type='button'
-              className={`${styles.menuItem} ${styles.menuItemDanger}`}
-              role='menuitem'
-              onClick={onLogout}
-            >
+            <MenuSeparator />
+            <MenuItem danger={true} onClick={onLogout}>
               {t('auth.logout')}
-            </button>
-          </Dropdown>
+            </MenuItem>
+          </Menu>
         </div>
       </header>
 
       {/* Notifications panel */}
-      {notifsOpen && <NotificationsPanel items={notifList} onClose={() => setNotifsOpen(false)} />}
+      {notifPopover.open && (
+        <NotificationsPanel
+          items={notifList}
+          onClose={notifPopover.close}
+          anchor={notifPopover.anchorRef}
+          id={notifPopover.id}
+        />
+      )}
 
       {/* Rules modal */}
-      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && (
+        <RulesModal
+          initialGameId={pickRulesGame({
+            available: GAME_RULES.map(e => e.id),
+            contextGameId: rulesContextGameId,
+            lastViewed: readLastRulesGame(),
+          })}
+          contextGameId={rulesContextGameId}
+          onClose={() => setRulesOpen(false)}
+        />
+      )}
 
       {/* Settings modal */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}

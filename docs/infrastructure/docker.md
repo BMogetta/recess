@@ -98,6 +98,29 @@ Cloudflare proxies WebSockets by default on the orange-cloud proxy — no tunnel
 
 GitHub OAuth callback for prod: set Homepage URL to `https://<domain>` and Callback URL to `https://<domain>/auth/github/callback` on the OAuth app at `github.com/settings/developers`.
 
+## Build Metadata
+
+The Makefile derives build metadata from git and exports it to every
+`docker compose` call it runs:
+
+| Variable | Value |
+|----------|-------|
+| `VITE_APP_VERSION` | frontend version: nearest `frontend-v*` tag + commits ahead + short sha, `-dirty` for uncommitted changes. Baked into the bundle and shown by VersionBadge (also passed to the dev container) |
+| `OCI_VERSION_<SERVICE>` | the same per Go service, from its `<service>-v*` tags |
+| `OCI_REVISION` | full commit sha |
+| `OCI_CREATED` | build time (UTC) |
+
+`make version` prints the frontend version. Compose turns these into the
+standard OCI labels on each locally built image (`x-oci-labels` in
+`docker-compose.yml` and `docker-compose.services.yml`); CI sets the same
+labels on published images (see RELEASING.md). Running `docker compose build`
+directly, without make, leaves them as `unknown`. Read them with:
+
+```bash
+docker image inspect recess-frontend \
+  --format '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ index .Config.Labels "org.opencontainers.image.revision" }}'
+```
+
 ## Resource Limits
 
 Every service has CPU and memory limits defined in `deploy.resources.limits`. Default allocations:

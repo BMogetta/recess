@@ -220,6 +220,12 @@ Game layout: every game renderer renders into `GameViewport` (`src/ui/layout/`),
 - Buttons: `.btn` + `.btn-{variant}` classes from global.css, never inline styles for buttons
 - Cards: `.card` class from global.css, overrides in `.module.css`
 - Do not create new utility classes without updating `global.css`
+- Dropdowns, popovers and menus overlay content in a z-layer anchored to their
+  trigger; they never displace layout. Build them with `src/ui/popover`
+  (`Popover` + `usePopover` for panels, `Menu` / `MenuItem` for action menus):
+  portaled at `--z-popover`, flip/shift inside the viewport, Escape,
+  outside-click and focus-out to close, `aria-expanded` / `aria-controls` on
+  the trigger. Full dialogs stay on `ModalOverlay`.
 
 ##### Conventions
 

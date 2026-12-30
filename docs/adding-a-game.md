@@ -262,6 +262,8 @@ mygame: MyGameRenderer,
 
 Both `GAME_RENDERERS` and `GAME_RULES` are consumed dynamically — `features/game/`, `features/game/Replay.tsx`, and `ui/RulesModal.tsx` only know the registry contract, not your specific game.
 
+The rulebook (`ui/RulesModal.tsx`) lists every `GAME_RULES` entry in a searchable index named from `lobby.gameNames.<id>` (falling back to `label`). Opened from a game, replay or room page it shows that game's rules; elsewhere it reopens the last game viewed in the browser session.
+
 ### 3. Lobby Preview
 
 The lobby features each game in a showcase: a stage with a vignette of the game's table, a one-line pitch, the player count, a typical duration and mode badges, above a row of game tiles. Every game provides that vignette.

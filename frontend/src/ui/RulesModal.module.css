@@ -1,46 +1,35 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  animation: fadeIn 150ms ease forwards;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
+/* Rulebook: an index of games beside the selected game's rules, sized to
+   the viewport so the index and the page scroll on their own. */
 .modal {
-  width: 100%;
-  max-width: 600px;
-  max-height: calc(100vh - var(--space-8));
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  --rules-index-width: 232px;
+
+  position: relative;
   display: flex;
   flex-direction: column;
+  width: min(1040px, calc(100vw - var(--space-12)));
+  height: min(780px, calc(100dvh - var(--space-12)));
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
   overflow: hidden;
-  animation: slideIn 150ms ease forwards;
+  animation: rulesIn 160ms ease-out;
 }
 
-@keyframes slideIn {
+@keyframes rulesIn {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(calc(var(--space-2) * -1));
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal {
+    animation: none;
   }
 }
 
@@ -48,7 +37,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -59,62 +49,255 @@
   color: var(--color-text-primary);
 }
 
-.tabs {
-  display: flex;
-  border-bottom: 1px solid var(--color-border);
-  padding: 0 var(--space-5);
-  gap: var(--space-1);
-}
-
-.tab {
-  padding: var(--space-3) var(--space-4);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all var(--transition);
-}
-
-.tab:hover {
-  color: var(--color-text-secondary);
-}
-
-.tabActive {
-  color: var(--color-interactive);
-  border-bottom-color: var(--color-interactive);
-}
-
-.content {
+.body {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--rules-index-width) minmax(0, 1fr);
+}
+
+/* ── Index ──────────────────────────────────────────────────────────────── */
+
+.index {
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--space-5);
+  border-right: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg-base) 60%, var(--color-bg-surface));
+}
+
+.indexInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
+}
+
+.search {
+  padding: var(--space-2) var(--space-3);
+  font-family: inherit;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* An entry is a line of the table of contents; the selected one carries a
+   bookmark ribbon on its left edge. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-left: 2px solid transparent;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    color var(--transition),
+    border-color var(--transition);
+}
+
+.entry:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.entry:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+.entryActive,
+.entryActive:hover {
+  border-left-color: var(--color-interactive);
+  background: color-mix(in srgb, var(--color-interactive) 10%, transparent);
+  color: var(--color-interactive);
+}
+
+.entryName {
+  overflow-wrap: anywhere;
+}
+
+.entryContext {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.entryActive .entryContext {
+  color: var(--color-interactive-dim);
+}
+
+.noMatch {
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* ── Page ───────────────────────────────────────────────────────────────── */
+
+.page {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+
+.page:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
+}
+
+/* Measure for running text; card grids inside a game's rules may use it all. */
+.pageInner {
+  max-width: 76ch;
+  line-height: var(--line-height-base);
+}
+
+.pageHead {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.gameName {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.06em;
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+}
+
+.playingTag {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.04em;
+  color: var(--color-interactive);
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 35%, transparent);
+  border-radius: var(--radius);
+  padding: 1px var(--space-2);
+}
+
+/* ── Compact picker (768px and below) ───────────────────────────────────── */
+
+.pickerRow {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg-base) 55%, var(--color-bg-surface));
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+
+.picker:hover,
+.picker[aria-expanded="true"] {
+  border-color: var(--color-interactive);
+}
+
+.picker:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.pickerName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerMeta {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.pickerCaret {
+  font-size: var(--text-2xs);
+  color: var(--color-text-secondary);
+  transition: transform var(--transition);
+}
+
+.picker[aria-expanded="true"] .pickerCaret {
+  transform: rotate(180deg);
+}
+
+.pickerPanel {
+  max-height: min(420px, var(--popover-max-height, 420px));
+}
+
+.pickerPanel .indexInner {
+  padding: var(--space-3) var(--space-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .modal {
+    width: calc(100vw - var(--space-6));
+    height: calc(100dvh - var(--space-6));
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page {
+    padding: var(--space-5) var(--space-5) var(--space-6);
+  }
 }
 
 @media (max-width: 640px) {
-  .overlay {
-    padding: var(--space-2);
-  }
-
   .modal {
-    max-width: 100%;
-    max-height: calc(100vh - var(--space-4));
+    width: calc(100vw - var(--space-4));
+    height: calc(100dvh - var(--space-4));
   }
 
   .header {
     padding: var(--space-3) var(--space-4);
   }
 
-  .tabs {
-    padding: 0 var(--space-3);
-  }
-
-  .tab {
-    padding: var(--space-2) var(--space-3);
-  }
-
-  .content {
+  .page {
     padding: var(--space-4);
+  }
+
+  .gameName {
+    font-size: var(--text-xl);
   }
 }

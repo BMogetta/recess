@@ -1,29 +1,8 @@
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: var(--color-bg-overlay);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 60px var(--space-4) var(--space-4);
-  animation: fadeIn 150ms ease forwards;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
+/* Anchored popover panel (ui/popover, unstyled): keeps its own surface. */
 .panel {
-  width: 100%;
-  max-width: 380px;
-  max-height: calc(100vh - 80px);
+  width: min(380px, calc(100vw - var(--space-4)));
+  /* Room the popover leaves on its side; the list below scrolls. */
+  max-height: min(560px, var(--popover-max-height, 560px));
   background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 120px);
   border: 1px solid var(--color-border-bright);
   border-radius: var(--radius-lg);
@@ -31,18 +10,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slideIn 150ms ease forwards;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .header {
@@ -93,20 +60,4 @@
   text-align: center;
   color: var(--color-text-muted);
   font-size: var(--text-sm);
-}
-
-/* --- Responsive ------------------------------------------------------------ */
-
-@media (max-width: 640px) {
-  .overlay {
-    padding: var(--space-2);
-    align-items: flex-start;
-    justify-content: center;
-    padding-top: 48px;
-  }
-
-  .panel {
-    max-width: 100%;
-    max-height: calc(100vh - 64px);
-  }
 }

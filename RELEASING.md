@@ -195,6 +195,32 @@ ghcr.io/<repo-owner>/recess-<component>:latest     # always latest
 ArgoCD values should pin to the exact `vX.Y.Z` tag (set by the bump step).
 Never use `:latest` in k8s manifests — it defeats the whole point of pinning.
 
+## Image labels
+
+Every image (8 services, frontend, `recess-db-migrate`) carries the standard
+OCI labels, set at build time by `scripts/oci-labels.sh`:
+
+| Label | Value |
+|---|---|
+| `org.opencontainers.image.version` | the image's primary tag: `vX.Y.Z` from `release.yml`, the commit sha from `cd.yml`, `sha-<short>` for `recess-db-migrate` |
+| `org.opencontainers.image.revision` | full commit sha the image was built from |
+| `org.opencontainers.image.source` | `https://github.com/BMogetta/recess` |
+| `org.opencontainers.image.created` | build time (UTC, RFC 3339) |
+| `org.opencontainers.image.title` | `recess-<component>` |
+| `org.opencontainers.image.description` | one line per component |
+
+To check which commit a running or published image came from:
+
+```bash
+docker pull ghcr.io/<repo-owner>/recess-<component>:v<X.Y.Z>
+docker image inspect ghcr.io/<repo-owner>/recess-<component>:v<X.Y.Z> \
+  --format '{{ index .Config.Labels "org.opencontainers.image.version" }} {{ index .Config.Labels "org.opencontainers.image.revision" }}'
+```
+
+GHCR shows the description and links the source repository on the package
+page. The frontend also shows the version in the app (VersionBadge, bottom
+corner).
+
 ## Throwaway-history note
 
 This repo is throwaway at the git level. When the clean repo is forked, the

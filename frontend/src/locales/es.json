@@ -371,7 +371,13 @@
     "profile": "Perfil"
   },
   "rules": {
-    "title": "Reglas del juego"
+    "title": "Reglas del juego",
+    "games": "Juegos",
+    "findGame": "Buscar un juego",
+    "noMatch": "Ningún juego coincide con \"{{query}}\".",
+    "chooseGame": "Elegir un juego",
+    "playingNow": "En juego",
+    "position": "{{current}} de {{total}}"
   },
   "ttt": {
     "objective": "Objetivo",

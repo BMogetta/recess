@@ -1,26 +1,48 @@
 import { devtools } from '@tanstack/devtools-vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
 
-function resolveAppVersion(): string {
-  if (process.env.APP_VERSION) return process.env.APP_VERSION
+function git(args: string[]): string | null {
   try {
-    return execSync('git describe --tags --dirty --always', { stdio: ['ignore', 'pipe', 'ignore'] })
+    const out = execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'] })
       .toString()
       .trim()
+    return out || null
   } catch {
-    return 'unknown'
+    return null
   }
 }
 
-const appVersion = resolveAppVersion()
+// An explicit VITE_APP_VERSION wins: release.yml passes the release tag and
+// the Makefile passes a git-derived version (the Docker build context and the
+// dev container have no .git). Without one, derive it from git: the dev
+// server shows `dev-<sha>`, a build shows the nearest frontend tag plus
+// commits ahead and sha. "unknown" only when git is unavailable too.
+function resolveAppVersion(command: 'serve' | 'build'): string {
+  const fromEnv = process.env.VITE_APP_VERSION?.trim()
+  if (fromEnv && fromEnv !== 'unknown') return fromEnv
+  if (command === 'serve') {
+    const sha = git(['rev-parse', '--short', 'HEAD'])
+    return sha ? `dev-${sha}` : 'dev'
+  }
+  const described = git([
+    'describe',
+    '--tags',
+    '--match',
+    'frontend-v*',
+    '--long',
+    '--dirty',
+    '--always',
+  ])
+  return described ? described.replace(/^frontend-/, '') : 'unknown'
+}
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   define: {
-    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(resolveAppVersion(command)),
   },
   plugins: [
     devtools(),
@@ -59,4 +81,4 @@ export default defineConfig({
       reportsDirectory: './coverage',
     },
   },
-})
+}))

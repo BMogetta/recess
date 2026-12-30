@@ -1,21 +1,33 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { type DMConversation as DMConversationType, dmConversations } from '@/features/friends/api'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
-import { ModalOverlay } from '@/ui/ModalOverlay'
+import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
 import { testId } from '@/utils/testId'
 import { DMConversation } from './DMConversation'
 import styles from './DMInboxPanel.module.css'
 
+/** DOM id of the header envelope button the inbox hangs from. */
+export const DM_INBOX_ANCHOR_ID = 'header-dm-inbox-btn'
+
+const defaultAnchor: PopoverAnchor = () => document.getElementById(DM_INBOX_ANCHOR_ID)
+
 interface DMInboxPanelProps {
   onClose: () => void
   initialTarget?: string | null
+  /**
+   * Element the inbox hangs from. Defaults to the header envelope, also when
+   * the inbox opens from elsewhere (a player menu, the friends list).
+   */
+  anchor?: PopoverAnchor
 }
 
-export function DMInboxPanel({ onClose, initialTarget }: DMInboxPanelProps) {
-  const trapRef = useFocusTrap<HTMLDivElement>()
+export function DMInboxPanel({
+  onClose,
+  initialTarget,
+  anchor = defaultAnchor,
+}: DMInboxPanelProps) {
   const player = useAppStore(s => s.player)!
   const [selectedId, setSelectedId] = useState<string | null>(initialTarget ?? null)
   const [selectedUsername, setSelectedUsername] = useState('')
@@ -34,81 +46,93 @@ export function DMInboxPanel({ onClose, initialTarget }: DMInboxPanelProps) {
       safeConversations.find(c => c.other_player_id === selectedId)?.other_username ||
       'Player'
     return (
-      <ModalOverlay onClose={onClose} className={styles.overlay}>
-        <ConversationDialog>
-          <DMConversation
-            otherPlayerId={selectedId}
-            otherUsername={name}
-            titleId='dm-conversation-title'
-            onBack={() => setSelectedId(null)}
-          />
-        </ConversationDialog>
-      </ModalOverlay>
+      <Popover
+        key='conversation'
+        open={true}
+        onClose={onClose}
+        anchor={anchor}
+        placement='bottom-end'
+        unstyled={true}
+        className={styles.panel}
+        testId='dm-conversation-panel'
+        aria-labelledby='dm-conversation-title'
+      >
+        <DMConversation
+          otherPlayerId={selectedId}
+          otherUsername={name}
+          titleId='dm-conversation-title'
+          onBack={() => setSelectedId(null)}
+        />
+      </Popover>
     )
   }
 
   return (
-    <ModalOverlay onClose={onClose} className={styles.overlay}>
-      <div
-        ref={trapRef}
-        className={styles.panel}
-        {...testId('dm-inbox-panel')}
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='dm-inbox-title'
-      >
-        <div className={styles.header}>
-          <h2 className={styles.title} id='dm-inbox-title'>
-            Messages
-          </h2>
-          <button
-            type='button'
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label='Close messages'
-          >
-            ×
-          </button>
-        </div>
-
-        <div className={styles.list}>
-          {safeConversations.length === 0 ? (
-            <p className={styles.empty}>No conversations yet.</p>
-          ) : (
-            safeConversations.map((conv: DMConversationType) => (
-              <button
-                type='button'
-                key={conv.other_player_id}
-                {...testId(`dm-conversation-${conv.other_player_id}`)}
-                className={styles.convRow}
-                onClick={() => {
-                  setSelectedId(conv.other_player_id)
-                  setSelectedUsername(conv.other_username)
-                }}
-              >
-                {conv.other_avatar_url && (
-                  <img src={conv.other_avatar_url} alt='' className={styles.avatar} />
-                )}
-                <div className={styles.convInfo}>
-                  <span className={styles.convName}>{conv.other_username}</span>
-                  <span className={styles.convPreview}>
-                    {conv.last_message.length > 40
-                      ? `${conv.last_message.slice(0, 40)}...`
-                      : conv.last_message}
-                  </span>
-                </div>
-                <div className={styles.convMeta}>
-                  <time className={styles.convTime}>{formatRelative(conv.last_message_at)}</time>
-                  {conv.unread_count > 0 && (
-                    <span className={styles.unreadBadge}>{conv.unread_count}</span>
-                  )}
-                </div>
-              </button>
-            ))
-          )}
-        </div>
+    <Popover
+      key='inbox'
+      open={true}
+      onClose={onClose}
+      anchor={anchor}
+      placement='bottom-end'
+      unstyled={true}
+      className={styles.panel}
+      testId='dm-inbox-panel'
+      aria-labelledby='dm-inbox-title'
+    >
+      <div className={styles.header}>
+        <h2 className={styles.title} id='dm-inbox-title'>
+          Messages
+        </h2>
+        <button
+          type='button'
+          className={styles.closeBtn}
+          onClick={() => {
+            focusAnchor(anchor)
+            onClose()
+          }}
+          aria-label='Close messages'
+        >
+          ×
+        </button>
       </div>
-    </ModalOverlay>
+
+      <div className={styles.list}>
+        {safeConversations.length === 0 ? (
+          <p className={styles.empty}>No conversations yet.</p>
+        ) : (
+          safeConversations.map((conv: DMConversationType) => (
+            <button
+              type='button'
+              key={conv.other_player_id}
+              {...testId(`dm-conversation-${conv.other_player_id}`)}
+              className={styles.convRow}
+              onClick={() => {
+                setSelectedId(conv.other_player_id)
+                setSelectedUsername(conv.other_username)
+              }}
+            >
+              {conv.other_avatar_url && (
+                <img src={conv.other_avatar_url} alt='' className={styles.avatar} />
+              )}
+              <div className={styles.convInfo}>
+                <span className={styles.convName}>{conv.other_username}</span>
+                <span className={styles.convPreview}>
+                  {conv.last_message.length > 40
+                    ? `${conv.last_message.slice(0, 40)}...`
+                    : conv.last_message}
+                </span>
+              </div>
+              <div className={styles.convMeta}>
+                <time className={styles.convTime}>{formatRelative(conv.last_message_at)}</time>
+                {conv.unread_count > 0 && (
+                  <span className={styles.unreadBadge}>{conv.unread_count}</span>
+                )}
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </Popover>
   )
 }
 
@@ -126,21 +150,4 @@ function formatRelative(iso: string): string {
     return `${hours}h`
   }
   return `${Math.floor(hours / 24)}d`
-}
-
-/** The open thread as a modal dialog, with its own focus trap (mounted per view). */
-function ConversationDialog({ children }: { children: React.ReactNode }) {
-  const trapRef = useFocusTrap<HTMLDivElement>()
-  return (
-    <div
-      ref={trapRef}
-      className={styles.panel}
-      {...testId('dm-conversation-panel')}
-      role='dialog'
-      aria-modal='true'
-      aria-labelledby='dm-conversation-title'
-    >
-      {children}
-    </div>
-  )
 }

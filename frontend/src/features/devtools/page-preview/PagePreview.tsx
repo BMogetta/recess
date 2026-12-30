@@ -4,6 +4,7 @@ import { Admin } from '@/features/admin/Admin'
 import { Login } from '@/features/auth/Login'
 import { DMInboxPanel } from '@/features/friends/components/DMInboxPanel'
 import { FriendsPanel } from '@/features/friends/components/FriendsPanel'
+import { NOTIFICATIONS_ANCHOR_ID } from '@/features/lobby/components/AppHeader'
 import { Lobby } from '@/features/lobby/Lobby'
 import { NotificationsPanel } from '@/features/notifications/components/NotificationsPanel'
 import { Profile } from '@/features/profile/Profile'
@@ -205,7 +206,11 @@ function PageBody({ page, room }: { page: PreviewPage; room: RoomScenario }) {
       return (
         <>
           <Lobby />
-          <NotificationsPanel items={NOTIFICATIONS.items} onClose={noop} />
+          <NotificationsPanel
+            items={NOTIFICATIONS.items}
+            onClose={noop}
+            anchor={() => document.getElementById(NOTIFICATIONS_ANCHOR_ID)}
+          />
         </>
       )
     case 'settings':
