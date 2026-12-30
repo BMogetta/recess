@@ -185,7 +185,7 @@ describe('category sidebar', () => {
     ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
     ['Gameplay', ['During a match']],
     ['Sound', ['Output', 'Channels']],
-    ['Notifications', ['Notify me about', 'Alerts', 'Do Not Disturb']],
+    ['Notifications', ['Notify me about', 'Alerts', 'Quiet hours']],
     ['Privacy and safety', ['Visibility', 'Who can reach you', 'Blocked Players']],
   ])('groups %s under its labels', (category, groups) => {
     renderSettings()
@@ -293,7 +293,7 @@ describe('categorySummaries', () => {
     }
     expect(categorySummaries(s, 2, t)).toEqual({
       appearance: 'Parchment, Compact, Español',
-      accessibility: 'Text: Large, high contrast, Tritanopia, reduced motion',
+      accessibility: 'Text: Large, high contrast, tritanopia, reduced motion',
       gameplay: 'Hints on, confirm on, timer on',
       sound: 'Muted',
       notifications: 'Quiet 23:00 to 07:30',
@@ -530,6 +530,7 @@ describe('preferences', () => {
 
   it('hides the game invites option while the flag is off', () => {
     renderAt('Privacy and safety')
+    expect(screen.getByRole('combobox', { name: 'Allow DMs' })).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Game Invites' })).toBeNull()
   })
 

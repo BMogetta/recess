@@ -101,11 +101,14 @@ export function categorySummaries(
     t('settings.summary.textSize', { size: t(FONT_SIZE_KEYS[s.font_size] ?? s.font_size) }),
     s.high_contrast && t('settings.summary.highContrast'),
     // The condition name alone ("Protanopia"), without its explanation.
-    s.color_vision !== ColorVision.Default && t(COLOR_VISION_KEYS[s.color_vision]).split(' ')[0],
+    s.color_vision !== ColorVision.Default &&
+      t(COLOR_VISION_KEYS[s.color_vision]).split(' ')[0].toLowerCase(),
     (s.reduce_motion || s.animation_speed === AnimationSpeed.None) &&
       t('settings.summary.reducedMotion'),
   ]
-  const notifyOn = [s.notify_dm, s.notify_game_invite, s.notify_friend_request].filter(Boolean)
+  // The same toggles the Notifications category shows.
+  const notifyToggles = [s.notify_dm, s.notify_game_invite, s.notify_friend_request]
+  const notifyOn = notifyToggles.filter(Boolean)
   return {
     appearance: [getSkin(s.theme as SkinId).name, t(DENSITY_KEYS[s.density]), language].join(', '),
     accessibility: accessibility.filter(Boolean).join(', '),
@@ -121,7 +124,7 @@ export function categorySummaries(
       ? t('settings.summary.quiet', { start: s.dnd_start, end: s.dnd_end })
       : t('settings.summary.notifications', {
           on: notifyOn.length,
-          total: 3,
+          total: notifyToggles.length,
           sound: onOff(s.notify_sound),
         }),
     privacy: t('settings.summary.privacy', {
@@ -192,6 +195,20 @@ export function Settings({ onClose }: Props) {
     if (target === 'back') backRef.current?.focus()
     else navRef.current?.querySelector<HTMLButtonElement>(`[data-category="${target}"]`)?.focus()
   })
+
+  // Crossing the phone breakpoint (rotation, resize) unmounts the focused
+  // element; put focus back on the matching control instead of <body>.
+  const layoutSeen = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on layout switches only
+  useEffect(() => {
+    if (!layoutSeen.current) {
+      layoutSeen.current = true
+      return
+    }
+    if (document.activeElement && document.activeElement !== document.body) return
+    if (isPhone && detail) backRef.current?.focus()
+    else navRef.current?.querySelector<HTMLButtonElement>(`[data-category="${category}"]`)?.focus()
+  }, [isPhone])
 
   const openCategory = (id: SettingsCategory) => {
     setCategory(id)
@@ -492,7 +509,7 @@ export function Settings({ onClose }: Props) {
                 tid='settings-notify-sound'
               />
             </Group>
-            <Group title={t('settings.dnd')}>
+            <Group title={t('settings.groups.quietHours')}>
               <ToggleRow
                 label={t('settings.dnd')}
                 description={t('settings.dndDescription')}

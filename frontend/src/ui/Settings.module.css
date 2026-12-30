@@ -234,7 +234,7 @@
 
 .groupTitle {
   margin: 0;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -613,8 +613,11 @@
     padding: 0 var(--space-4) var(--space-6);
   }
 
+  /* Long options (IANA zones) would push the row past the sheet's edge. */
   .select {
     min-width: 110px;
+    max-width: 60%;
+    text-overflow: ellipsis;
   }
 
   .skinPicker {

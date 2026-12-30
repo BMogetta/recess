@@ -218,9 +218,10 @@ Native `<select>` elements need no class for their arrow: `global.css` sets
 `--color-text-secondary`, inset `--space-3` from the right edge, with
 `padding-right` reserved for it. It works with `.input` and with module
 classes, in every theme and accent, and forced-colours mode gets the platform
-arrow back. Set background and padding on a select with longhands (or a
-class), not an inline `background` or `padding` shorthand, which would wipe
-the caret or its room.
+arrow back. Set background and padding on a select with longhands or a
+single-class rule. An inline style, a compound selector or a pseudo-class rule
+using the `background` or `padding` shorthand would wipe the caret or its
+room.
 
 ## Rules
 

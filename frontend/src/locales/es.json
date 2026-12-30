@@ -163,7 +163,8 @@
       "notifyAbout": "Notificarme sobre",
       "alerts": "Avisos",
       "visibility": "Visibilidad",
-      "reach": "Quién puede contactarte"
+      "reach": "Quién puede contactarte",
+      "quietHours": "Horario de silencio"
     },
     "summary": {
       "on": "sí",

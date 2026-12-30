@@ -163,7 +163,8 @@
       "notifyAbout": "Notify me about",
       "alerts": "Alerts",
       "visibility": "Visibility",
-      "reach": "Who can reach you"
+      "reach": "Who can reach you",
+      "quietHours": "Quiet hours"
     },
     "summary": {
       "on": "on",
