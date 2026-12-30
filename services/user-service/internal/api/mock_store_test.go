@@ -467,7 +467,7 @@ func (m *mockStore) GetPlayerRole(_ context.Context, playerID uuid.UUID) (store.
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, p := range m.players {
-		if p.ID == playerID {
+		if p.ID == playerID && p.DeletedAt == nil {
 			return p.Role, nil
 		}
 	}
@@ -481,6 +481,18 @@ func (m *mockStore) addPlayer(role store.PlayerRole) uuid.UUID {
 	id := uuid.New()
 	m.players = append(m.players, store.Player{ID: id, Username: "p-" + id.String()[:8], Role: role})
 	return id
+}
+
+// markDeleted soft-deletes a seeded player.
+func (m *mockStore) markDeleted(id uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	for i := range m.players {
+		if m.players[i].ID == id {
+			m.players[i].DeletedAt = &now
+		}
+	}
 }
 
 // markBot flags a seeded player as a bot account.

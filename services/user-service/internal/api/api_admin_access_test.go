@@ -78,7 +78,8 @@ func TestAdminRoutes_RoleMatrix(t *testing.T) {
 		{"owner", sharedmw.RoleOwner, store.RoleOwner, true, true},
 		{"manager demoted to player", sharedmw.RoleManager, store.RolePlayer, false, false},
 		{"owner demoted to manager", sharedmw.RoleOwner, store.RoleManager, true, false},
-		{"deleted manager", sharedmw.RoleManager, "", false, false},
+		{"manager without a row", sharedmw.RoleManager, "", false, false},
+		{"soft-deleted manager", sharedmw.RoleManager, store.RoleManager, false, false},
 	}
 
 	for _, c := range callers {
@@ -91,6 +92,9 @@ func TestAdminRoutes_RoleMatrix(t *testing.T) {
 		}
 		if c.name == "bot" {
 			st.markBot(callerID)
+		}
+		if c.name == "soft-deleted manager" {
+			st.markDeleted(callerID)
 		}
 		for _, rt := range adminRoutes(target) {
 			want := c.manager

@@ -110,10 +110,12 @@ func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role Pl
 	return ErrNotFound
 }
 
-// GetPlayerRole returns the current role of a player, or ErrNotFound.
+// GetPlayerRole returns the current role of a player, or ErrNotFound for a
+// missing or soft-deleted player: a deleted manager must not keep admin
+// access through requireRole.
 func (s *pgStore) GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) {
 	var role PlayerRole
-	err := s.db.QueryRow(ctx, `SELECT role FROM players WHERE id = $1`, playerID).Scan(&role)
+	err := s.db.QueryRow(ctx, `SELECT role FROM players WHERE id = $1 AND deleted_at IS NULL`, playerID).Scan(&role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}

@@ -33,11 +33,12 @@ carries the role at issue time, and a refresh re-reads it from the database.
 
 - user-service admin routes (`/api/v1/admin/*`) accept the JWT role only as a
   first filter: every request re-reads the caller's role from `players` and
-  refuses a caller whose current role is too low or whose row is gone. A
-  demotion takes effect on the next request there.
+  refuses a caller whose current role is too low or whose row is gone or
+  soft-deleted. A demotion takes effect on the next request there.
 - Elsewhere (game-server `/admin/stats` and session force-close, chat-service
-  message hiding, the owner-only DM read) the JWT role is trusted, so a
-  demoted manager keeps those for at most 15 min (the access token TTL).
+  message hiding, the owner-only DM read, the manager read of another
+  player's mute list) the JWT role is trusted, so a demoted manager keeps
+  those for at most 15 min (the access token TTL).
 
 What each role may do to others:
 

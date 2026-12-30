@@ -792,6 +792,18 @@ func TestSetPlayerRole_TypedErrors(t *testing.T) {
 	}
 }
 
+func TestGetPlayerRole_SoftDeletedIsNotFound(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	id := env.seedPlayer(t, "deletedmgr")
+	if _, err := env.pool.Exec(ctx, `UPDATE players SET role = 'manager', deleted_at = NOW() WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.GetPlayerRole(ctx, id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
 func TestAllowedEmailsCRUD(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
