@@ -12,6 +12,20 @@ name: CD
 # push (`workflow_run.event == 'push'`) to this repository
 # (`head_repository.full_name == github.repository`). workflow_dispatch needs
 # write access to start and builds a ref of this repository.
+#
+# Change detection: a push builds every component whose inputs differ
+# between the commit CI ran on and the commit the last successful automatic
+# CD run built (see the `changes` job). Diffing against the previous commit
+# instead would drop changes whenever CI on main is cancelled by a newer push
+# (ci.yml cancels in progress) or a build fails, because the next run would
+# not look back past them.
+
+# The title carries the commit an automatic run built, so the next run can
+# find it from the runs API without artifacts or extra state.
+run-name: >-
+  ${{ github.event_name == 'workflow_run'
+      && format('CD {0}', github.event.workflow_run.head_sha)
+      || format('CD manual: {0}', inputs.target) }}
 
 on:
   workflow_run:
@@ -21,6 +35,8 @@ on:
   # Manual rebuild escape hatch: useful for first-time bootstrap (before any
   # service code has changed), for re-publishing a tag after a GHCR delete,
   # or for forcing a rebuild when paths-filter would otherwise skip.
+  # `changed` runs the same detection as a push (against the last automatic
+  # build, or `base` when set); `dry_run` prints the result and builds nothing.
   workflow_dispatch:
     inputs:
       target:
@@ -29,6 +45,7 @@ on:
         default: auth-service
         type: choice
         options:
+          - changed
           - auth-service
           - chat-service
           - game-server
@@ -40,6 +57,16 @@ on:
           - frontend
           - all-services
           - all
+      base:
+        description: "With target=changed: full commit sha to diff against instead of the last automatic build"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Print the detected targets and build nothing"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: cd-main
@@ -63,6 +90,11 @@ jobs:
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    # actions: read lists earlier CD runs to find the last built commit. This
+    # job builds nothing, so it drops the packages and id-token grants.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       services: ${{ steps.resolve.outputs.services }}
       frontend: ${{ steps.resolve.outputs.frontend }}
@@ -71,17 +103,51 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      # Automatic path detection only fires on the workflow_run trigger.
+      # Picks the commit to diff against. paths-filter compares `base` with
+      # `ref` directly only when base is a commit sha. Given the branch name
+      # `main` it diffs from the merge-base of main and head_sha, which is
+      # head_sha itself on a push to main, so nothing was ever detected.
+      - name: Resolve change base
+        id: base
+        if: ${{ github.event_name == 'workflow_run' || inputs.target == 'changed' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_INPUT: ${{ inputs.base }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_INPUT" ]; then
+            base="$BASE_INPUT"
+            source="dispatch input"
+          else
+            # Newest successful automatic run on main. Its title is
+            # "CD <sha>" (run-name above); older runs titled "CD" do not
+            # match and are skipped.
+            base=$(gh api "repos/$REPO/actions/workflows/cd.yml/runs?event=workflow_run&status=success&branch=main&per_page=50" \
+              --jq '[.workflow_runs[].display_title | capture("^CD (?<sha>[0-9a-f]{40})$") | .sha] | first // empty')
+            source="last successful automatic CD run"
+          fi
+          if [ -n "$base" ] && ! [[ "$base" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::base must be a full 40-character commit sha"
+            exit 1
+          fi
+          if [ -z "$base" ]; then
+            echo "::notice::No earlier automatic CD build found: building every component"
+          else
+            echo "Diffing $base ($source) against $HEAD_SHA"
+          fi
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
-        if: ${{ github.event_name == 'workflow_run' }}
+        if: ${{ steps.base.outputs.sha != '' }}
         with:
-          base: ${{ github.event.workflow_run.head_branch }}
-          ref: ${{ github.event.workflow_run.head_sha }}
+          base: ${{ steps.base.outputs.sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           filters: .github/paths-filters.yml
-      # Single step that resolves (services, frontend, sha) regardless of
-      # whether the trigger was workflow_run (paths-filter output) or
-      # workflow_dispatch (inputs.target).
+      # Single step that resolves (services, frontend, sha) for every
+      # trigger: detected changes (push or target=changed), a full build when
+      # there is no base, or the fixed inputs.target of a manual run.
       - name: Resolve build targets
         id: resolve
         # Expressions go through env, not into the script text, so no value
@@ -90,7 +156,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           DISPATCH_SHA: ${{ github.sha }}
           TARGET: ${{ inputs.target }}
+          DRY_RUN: ${{ inputs.dry_run }}
           RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
           FILTER_CHANGES: ${{ steps.filter.outputs.changes }}
           FILTER_FRONTEND: ${{ steps.filter.outputs.frontend }}
         run: |
@@ -101,30 +169,45 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             sha="$DISPATCH_SHA"
             target="$TARGET"
-            case "$target" in
-              all|all-services)
-                services="$all_services"
-                ;;
-              frontend)
-                services='[]'
-                ;;
-              *)
-                services="[\"$target\"]"
-                ;;
-            esac
-            case "$target" in
-              frontend|all) frontend=true ;;
-              *)            frontend=false ;;
-            esac
           else
             sha="$RUN_HEAD_SHA"
-            raw="$FILTER_CHANGES"
-            services=$(echo "$raw" | jq -c --argjson all "$all_services" '[.[] | select(. as $n | $all | any(.[]; . == $n))]')
-            frontend="$FILTER_FRONTEND"
+            target=changed
           fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "services=$services" >> "$GITHUB_OUTPUT"
-          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          if [ "$target" = "changed" ] && [ -z "$BASE_SHA" ]; then
+            target=all
+          fi
+          case "$target" in
+            changed)
+              services=$(echo "$FILTER_CHANGES" | jq -c --argjson all "$all_services" '[.[] | select(. as $n | $all | any(.[]; . == $n))]')
+              frontend="$FILTER_FRONTEND"
+              ;;
+            all|all-services) services="$all_services" ;;
+            frontend)         services='[]' ;;
+            *)                services="[\"$target\"]" ;;
+          esac
+          case "$target" in
+            changed)      ;;
+            frontend|all) frontend=true ;;
+            *)            frontend=false ;;
+          esac
+          {
+            echo "### CD targets"
+            echo ""
+            echo "- commit: \`$sha\`"
+            echo "- base: \`${BASE_SHA:-none}\`"
+            echo "- services: \`$services\`"
+            echo "- frontend: \`$frontend\`"
+            if [ "$DRY_RUN" = "true" ]; then echo "- dry run: nothing is built"; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = "true" ]; then
+            services='[]'
+            frontend=false
+          fi
+          {
+            echo "sha=$sha"
+            echo "services=$services"
+            echo "frontend=$frontend"
+          } >> "$GITHUB_OUTPUT"
 
   build-services:
     name: "Build: ${{ matrix.service }}"
