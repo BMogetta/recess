@@ -1,0 +1,97 @@
+# area:* labels from the files a pull request changes, applied by
+# .github/workflows/pr-labels.yml (actions/labeler). A label is added when any
+# changed file matches; the labeler never removes a label (sync-labels is off).
+#
+# Matchers:
+#   any-glob-to-any-file: some changed file matches one of the globs.
+#   all-globs-to-any-file: some changed file matches every glob; a leading `!`
+#     excludes, so ['services/**', '!services/x/**'] means "a file under
+#     services/ outside services/x/".
+#
+# A path can carry several areas (auth-service is backend and security). Keep
+# this in line with the area list in scripts/github/labels.json. pull_request_target
+# reads this file from main, so a change here applies to PRs after it merges.
+
+area:frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'frontend/**'
+
+# Game engines (Go) and renderers (React). Backend game code is games only;
+# frontend renderers are games and frontend.
+area:games:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'services/game-server/games/**'
+          - 'frontend/src/games/**'
+
+area:bots:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'services/game-server/internal/bot/**'
+          - 'services/game-server/cmd/bot-runner/**'
+
+# Go services and the shared module, except paths owned by games and bots.
+area:backend:
+  - changed-files:
+      - all-globs-to-any-file:
+          - 'services/**'
+          - '!services/game-server/games/**'
+          - '!services/game-server/internal/bot/**'
+          - '!services/game-server/cmd/bot-runner/**'
+      - any-glob-to-any-file:
+          - 'shared/**'
+          - 'go.work'
+          - 'go.work.sum'
+
+area:security:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'services/auth-service/**'
+          - 'shared/middleware/**'
+          - 'SECURITY.md'
+          - '.github/workflows/codeql*.yml'
+          - 'scripts/github/security-settings.*'
+          - 'scripts/github/rulesets/**'
+
+# Workflows, repo tooling and release configuration.
+area:ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'scripts/**'
+          - 'tools/**'
+          - 'Makefile'
+          - '.golangci.yml'
+          - 'codecov.yml'
+          - 'release-please-config.json'
+          - '.release-please-manifest.json'
+
+area:docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '**/*.md'
+
+area:deploy:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'infra/**'
+          - 'docker-compose*.yml'
+          - '**/Dockerfile*'
+          - '**/*.Dockerfile'
+
+area:telemetry:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'shared/telemetry/**'
+          - 'shared/tracing/**'
+          - 'infra/prometheus-rules/**'
+          - 'infra/grafana/**'
+          - 'infra/alertmanager/**'
+          - 'infra/prometheus.yaml'
+          - 'infra/grafana-datasources.yaml'
+          - 'infra/collector-config.yaml'
+          - 'infra/loki-config.yaml'
+          - 'infra/tempo-config.yaml'
+          - 'docker-compose.monitoring.yml'

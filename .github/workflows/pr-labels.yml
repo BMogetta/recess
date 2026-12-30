@@ -1,0 +1,123 @@
+name: PR labels
+
+# Labels pull requests with the work-tracking taxonomy (scripts/github/labels.json):
+#   - area:* from the changed files, mapped in .github/labeler.yml.
+#   - type:* from the Conventional Commit type in the title, and
+#     breaking-change when the title has `!` before the colon.
+#
+# Trigger: pull_request_target, because under pull_request the GITHUB_TOKEN is
+# read-only for fork and Dependabot PRs and the labels could not be written.
+# pull_request_target runs the workflow and .github/labeler.yml from main, not
+# from the PR. That is safe here because no step checks out or runs PR code:
+# the labeler lists the changed files through the API, and the title and
+# branch name are read as data from the event payload inside github-script,
+# never interpolated into a shell command or a script. No secrets are used.
+#
+# Ownership rule for labels the workflow changes (type:* and breaking-change):
+# a label counts as automatic when its latest "labeled" event was by
+# github-actions[bot]; anything a person or another app added is never
+# removed. Every run recomputes from the current title and labels, so a
+# cancelled run loses nothing. On every run:
+#   - If a non-automatic type:* label exists, it wins: automatic type:* labels
+#     are removed and nothing is added. That cleanup waits for the next push
+#     or edit, so whoever overrides the type removes the automatic one in the
+#     same command (gh pr edit N --add-label type:security --remove-label type:bug).
+#   - Otherwise the type from the title replaces any automatic type:* label.
+#     An unmapped title type leaves labels as they are.
+#   - breaking-change is added when the title has `!` and removed only when it
+#     is automatic and the `!` is gone.
+# area:* labels are only ever added (labeler sync-labels is off).
+# release-please PRs skip the labeler (their CHANGELOG and version files would
+# add every area) and get area:ci instead; the title gives type:chore.
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+concurrency:
+  group: pr-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  label:
+    name: Label PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Area labels from changed files
+        if: ${{ !startsWith(github.event.pull_request.head.ref, 'release-please--') }}
+        uses: actions/labeler@b8dd2d9be0f68b860e7dae5dae7d772984eacd6d # v6.2.0
+        with:
+          sync-labels: false
+
+      - name: Type and breaking-change labels from title
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const issue = { owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number };
+            const BOT = 'github-actions[bot]';
+            const TYPE_LABELS = {
+              feat: 'type:feature',
+              fix: 'type:bug',
+              docs: 'type:docs',
+              ci: 'type:ci',
+              build: 'type:ci',
+              chore: 'type:chore',
+              refactor: 'type:chore',
+              test: 'type:chore',
+              perf: 'type:chore',
+              style: 'type:chore',
+            };
+
+            const match = /^(\w+)(?:\([^)]*\))?(!)?:\s/.exec(pr.title);
+            const desired = match ? TYPE_LABELS[match[1].toLowerCase()] : undefined;
+            const breaking = Boolean(match && match[2]);
+
+            // Who added each label last decides whether the workflow owns it.
+            const events = await github.paginate(github.rest.issues.listEvents, { ...issue, per_page: 100 });
+            const lastAdder = new Map();
+            for (const e of events) {
+              if (e.event === 'labeled' && e.label) lastAdder.set(e.label.name, e.actor && e.actor.login);
+            }
+            const isAuto = (name) => lastAdder.get(name) === BOT;
+
+            const { data: current } = await github.rest.issues.listLabelsOnIssue({ ...issue, per_page: 100 });
+            const names = new Set(current.map((l) => l.name));
+            const types = [...names].filter((n) => n.startsWith('type:'));
+            const manualTypes = types.filter((n) => !isAuto(n));
+
+            const toAdd = [];
+            const toRemove = [];
+            if (manualTypes.length > 0) {
+              toRemove.push(...types.filter(isAuto));
+            } else if (desired) {
+              toRemove.push(...types.filter((n) => n !== desired));
+              if (!names.has(desired)) toAdd.push(desired);
+            }
+
+            if (breaking && !names.has('breaking-change')) toAdd.push('breaking-change');
+            if (!breaking && names.has('breaking-change') && isAuto('breaking-change')) toRemove.push('breaking-change');
+
+            if (pr.head.ref.startsWith('release-please--') && !names.has('area:ci')) toAdd.push('area:ci');
+
+            for (const name of toRemove) {
+              core.info(`Removing ${name}`);
+              try {
+                await github.rest.issues.removeLabel({ ...issue, name });
+              } catch (err) {
+                // Already removed by someone else since the labels were read.
+                if (err.status !== 404) throw err;
+              }
+            }
+            if (toAdd.length > 0) {
+              core.info(`Adding ${toAdd.join(', ')}`);
+              await github.rest.issues.addLabels({ ...issue, labels: toAdd });
+            }
+            if (!desired && manualTypes.length === 0 && types.length === 0) {
+              core.notice('No type:* label: the title has no mapped Conventional Commit type. Add one by hand.');
+            }
