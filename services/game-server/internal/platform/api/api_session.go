@@ -581,10 +581,19 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			writeError(w, http.StatusNotFound, "session not found")
 			return
 		}
+		if errors.Is(err, runtime.ErrGameOver) {
+			writeError(w, http.StatusConflict, "session already finished")
+			return
+		}
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}
+		// game-server has no audit table (admin.audit_logs belongs to
+		// user-service), so the structured log is the record of who did it.
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		slog.InfoContext(r.Context(), "admin: session force-closed",
+			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID)
 
 		hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 			Type:    ws.EventRoomClosed,

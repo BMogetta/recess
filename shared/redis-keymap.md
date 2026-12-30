@@ -219,9 +219,9 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
   it still holds that session's ID
 - **Purpose:** Stops a player in an active ranked session from queueing.
 - **Known gaps:**
-  - An admin force-close (manager `DELETE /sessions/{id}`, suspended
-    sessions only) records no result and publishes no
-    `game.session.finished`, so its players stay blocked until the 2h TTL.
+  - An admin force-close (manager `DELETE /sessions/{id}`) records no
+    result and publishes no `game.session.finished`, so its players stay
+    blocked until the 2h TTL.
     Fixing it needs game-server to publish an event for that path (or an
     RPC that reports whether a session is still running); no current
     game-server contract tells match-service the session ended.

@@ -784,8 +784,8 @@ func (f *FakeStore) ForceCloseSession(_ context.Context, sessionID uuid.UUID) er
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	gs, ok := f.Sessions[sessionID]
-	if !ok {
-		return ErrNotFound
+	if !ok || gs.FinishedAt != nil {
+		return store.ErrSessionFinished
 	}
 	now := time.Now()
 	gs.FinishedAt = &now

@@ -921,8 +921,8 @@ func TestForceCloseSession_AlreadyFinished(t *testing.T) {
 	_ = s.FinishSession(ctx, session.ID)
 
 	err := s.ForceCloseSession(ctx, session.ID)
-	if err == nil {
-		t.Error("expected error force-closing already finished session")
+	if !errors.Is(err, store.ErrSessionFinished) {
+		t.Errorf("expected ErrSessionFinished, got %v", err)
 	}
 }
 

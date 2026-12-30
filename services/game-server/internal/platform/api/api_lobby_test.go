@@ -759,6 +759,40 @@ func TestForceCloseSession_SessionNotFound(t *testing.T) {
 	}
 }
 
+// A force-closed session must finish its room too: a room left in_progress
+// keeps every participant "in an active room", so they could not create or
+// join another one.
+func TestForceCloseSession_FinishesRoom(t *testing.T) {
+	router, s := newTestRouter(t)
+	owner, _, sessionID := setupSuspendedSession(t, router, s)
+	roomID := s.Sessions[uuid.MustParse(sessionID)].RoomID
+
+	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+	if got := s.Rooms[roomID].Status; got != store.RoomStatusFinished {
+		t.Fatalf("expected room finished, got %s", got)
+	}
+	busy, err := s.IsPlayerInActiveRoom(context.Background(), uuid.MustParse(owner.id))
+	if err != nil || busy {
+		t.Fatalf("expected owner free to join another room, busy=%v err=%v", busy, err)
+	}
+}
+
+func TestForceCloseSession_AlreadyFinished(t *testing.T) {
+	router, s := newTestRouter(t)
+	_, _, sessionID := setupSuspendedSession(t, router, s)
+
+	if w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager"); w.Code != http.StatusNoContent {
+		t.Fatalf("first close: expected 204, got %d", w.Code)
+	}
+	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	if w.Code != http.StatusConflict {
+		t.Fatalf("second close: expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 // --- GET /healthz ------------------------------------------------------------
 
 func TestHealthz(t *testing.T) {
@@ -799,5 +833,43 @@ func TestForceCloseSession_PersistsEventStream(t *testing.T) {
 	}
 	if n, _ := rdb.Exists(context.Background(), "events:session:"+sessionID).Result(); n != 0 {
 		t.Fatal("expected the session event stream to be persisted and deleted")
+	}
+}
+
+// TestAdminRoutes_RoleMatrix hits each game-server admin route as every kind
+// of caller. Bots sign in with their stored role (player); "bot" and ""
+// stand for a token role outside the hierarchy.
+func TestAdminRoutes_RoleMatrix(t *testing.T) {
+	roles := []struct {
+		role  string
+		admin bool
+	}{
+		{"player", false}, {"bot", false}, {"", false}, {"manager", true}, {"owner", true},
+	}
+	for _, rc := range roles {
+		t.Run("stats as "+rc.role, func(t *testing.T) {
+			router, _ := newTestRouter(t)
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/stats", nil)
+			req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), uuid.New(), "u", rc.role))
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			if rc.admin && w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+			}
+			if !rc.admin && w.Code != http.StatusForbidden {
+				t.Fatalf("expected 403, got %d", w.Code)
+			}
+		})
+		t.Run("force close as "+rc.role, func(t *testing.T) {
+			router, s := newTestRouter(t)
+			_, _, sessionID := setupSuspendedSession(t, router, s)
+			w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), rc.role)
+			if rc.admin && w.Code != http.StatusNoContent {
+				t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+			}
+			if !rc.admin && w.Code != http.StatusForbidden {
+				t.Fatalf("expected 403, got %d", w.Code)
+			}
+		})
 	}
 }

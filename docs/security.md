@@ -62,6 +62,10 @@ target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
 type). The row is written after the action; a failed write is logged and
 does not undo the action.
 
+game-server has no audit table: a session force-close
+(`DELETE /api/v1/sessions/{id}`) is recorded only as the structured log line
+`admin: session force-closed` with the actor, session and room.
+
 ## WebSocket Gateway
 
 `ws-gateway` authenticates the handshake with the `recess_session` cookie
