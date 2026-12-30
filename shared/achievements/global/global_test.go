@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/recess/shared/achievements"
+	"github.com/recess/shared/events"
 	_ "github.com/recess/shared/achievements/global"
 )
 
@@ -27,6 +28,32 @@ func TestInit_RegistersAllGlobals(t *testing.T) {
 	for _, key := range want {
 		if !got[key] {
 			t.Errorf("ForGame(\"\") missing %q", key)
+		}
+	}
+}
+
+// A cooperative session counts as played but is neither a win nor a loss:
+// it must not add to games_won and must not reset a win streak.
+func TestCooperativeOutcome_CountsAsPlayedOnly(t *testing.T) {
+	evt := events.GameSessionFinished{GameID: "containmentprotocol", Cooperative: true}
+	cur := achievements.Progress{Tier: 1, Progress: 4}
+	cases := map[string]struct {
+		progress int
+		changed  bool
+	}{
+		"games_played": {5, true},
+		"games_won":    {4, false},
+		"win_streak":   {4, false},
+		"first_draw":   {4, false},
+	}
+	for key, want := range cases {
+		def, ok := achievements.Get(key)
+		if !ok {
+			t.Fatalf("%s not registered", key)
+		}
+		got, changed := achievements.ComputeNewProgress(def, cur, evt, events.OutcomeCooperative)
+		if got != want.progress || changed != want.changed {
+			t.Errorf("%s: progress %d changed %v, want %d %v", key, got, changed, want.progress, want.changed)
 		}
 	}
 }
