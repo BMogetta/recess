@@ -102,7 +102,8 @@ itself: after every move, ready, resume or turn timeout it fires the bot whose
 turn it is, which runs IS-MCTS on the full state (the adapter's Determinize
 hides what the bot may not see) and moves after a fixed 1.2 to 1.8 s pause.
 The profile's `MinMoveDelay` / `MoveDelayJitter` pacing is used by bot-runner
-only. Bots never block ready, pause, resume or rematch votes.
+only. Bots never block ready, pause, resume or rematch votes. Like humans
+leaving, bots can be removed only while the room is waiting.
 
 The bot is a player row with `is_bot` and `bot_profile`. The in-memory
 registry is only a cache: a replica that never saw the add (a restart, or

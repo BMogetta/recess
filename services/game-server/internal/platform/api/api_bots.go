@@ -177,7 +177,8 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 // DELETE /api/v1/rooms/{roomID}/bots/{botID}
 //
 // Removes a fill bot from the room and unregisters it from the runtime.
-// Only the room owner (identified via JWT context) can call this endpoint.
+// Only the room owner (identified via JWT context) can call this endpoint,
+// and only while the room is waiting (409 once the game has started).
 // Returns 404 if botID is not a registered bot in this room.
 // No request body required.
 func handleRemoveBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFunc {
@@ -207,6 +208,12 @@ func handleRemoveBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 		}
 		if room.OwnerID != callerID {
 			writeError(w, http.StatusForbidden, "only the room owner can remove bots")
+			return
+		}
+		// Like a human leaving, only before the game: the session still
+		// counts the bot as a player and its turns would never be played.
+		if room.Status != store.RoomStatusWaiting {
+			writeError(w, http.StatusConflict, "room is not in waiting state")
 			return
 		}
 

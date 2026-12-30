@@ -312,6 +312,39 @@ func TestRemoveBot_Success(t *testing.T) {
 	}
 }
 
+// Once the game has started the bot is a player of the session; removing it
+// would leave its turns unplayed, so it is refused like a human leaving.
+func TestRemoveBot_RefusedDuringGame(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, _ := s.CreatePlayer(ctx, "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{
+		"game_id": "chess",
+	})
+	var view struct {
+		Room struct {
+			ID string `json:"id"`
+		} `json:"room"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+	roomID := mustParseUUID(t, view.Room.ID)
+	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:test9999", "easy")
+	_ = s.AddPlayerToRoom(ctx, roomID, botPlayer.ID, 1)
+	_ = s.UpdateRoomStatus(ctx, roomID, store.RoomStatusInProgress)
+
+	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
+		owner.ID, "player", map[string]any{},
+	)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	players, _ := s.ListRoomPlayers(ctx, roomID)
+	if len(players) != 2 {
+		t.Errorf("the bot was removed from a game in progress: %d players left", len(players))
+	}
+}
+
 func TestRemoveBot_NonOwnerForbidden(t *testing.T) {
 	router, s := newTestRouter(t)
 	ctx := context.Background()
