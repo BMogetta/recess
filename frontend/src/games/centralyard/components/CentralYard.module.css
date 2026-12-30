@@ -1,12 +1,14 @@
 /* CentralYard.module.css: board layout */
 
-.root {
+/* Size variables for the GameViewport this game renders into. */
+.viewport {
+  --gv-hand-share: 18cqh;
+}
+
+.actionsStack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  gap: var(--space-1);
 }
 
 .roundBadge {
@@ -41,8 +43,8 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -113,15 +115,17 @@
 
 .panelBody {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(160px, 220px);
+  grid-template-columns: minmax(0, 1fr) auto minmax(10rem, 14rem);
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .handArea {
   display: flex;
   justify-content: center;
   min-width: 0;
+  /* Fanned edge cards rotate below the hand box; keep them in the panel. */
+  padding-bottom: var(--space-2);
 }
 
 .handWrap {
@@ -138,6 +142,16 @@
 
 .earned {
   align-items: flex-start;
+}
+
+/* Opponent in the side rail: hand, favors and earned tokens stack. */
+.panel[data-position="top"] .panelBody {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.panel[data-position="top"] .earned {
+  grid-column: 1 / -1;
 }
 
 .tokenList {
@@ -194,14 +208,24 @@
   text-align: center;
 }
 
-/* Yard (center) */
+/* Yard (center). Market cards solve their width from the board region:
+   five cards plus gaps across, one card plus title and stall line down. */
 
 .yard {
+  --cy-market-w: clamp(
+    44px,
+    min(calc((100cqh - var(--space-12) * 2) / 1.4), calc((100cqw - var(--space-12) * 3) / 6.2)),
+    112px
+  );
+  --card-w-md: var(--cy-market-w);
+  --card-w-sm: clamp(36px, calc(var(--cy-market-w) * 0.55), 60px);
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-5);
-  padding: var(--space-4) var(--space-5);
+  gap: var(--space-4);
+  width: 100%;
+  max-height: 100%;
+  padding: var(--space-3) var(--space-4);
   background: radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 75%);
   border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
   border-radius: calc(var(--radius-lg) * 3);
@@ -211,7 +235,7 @@
 .piles {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-2);
   align-items: center;
 }
 
@@ -226,27 +250,22 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
 }
 
+/* Goods and bonus tokens: the side column on wide screens, the toggled
+   panel on narrow ones. */
 .tokens {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  grid-template-rows: auto auto;
-  column-gap: var(--space-4);
-  row-gap: var(--space-2);
-  align-items: start;
-}
-
-.tokens > .zoneTitle {
-  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1);
 }
 
 .stacks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -319,7 +338,7 @@
 
 .bonusRow {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -387,9 +406,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-3);
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -412,64 +431,67 @@
   flex-wrap: wrap;
 }
 
-/* Responsive */
-
-@media (max-width: 1024px) {
-  .tokens {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .stacks {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
+/* Narrow viewports: the opponent sits above the board in one compact row,
+   and the own panel stacks its favors and earned tokens under the hand. */
+@container game-viewport (max-width: 768px) {
   .panelBody {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .earned {
+  .panel[data-position="top"] {
+    --card-w-sm: 36px;
+    padding: var(--space-1) var(--space-2);
+  }
+  .panel[data-position="top"] .panelBody {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .panel[data-position="top"] .earned {
+    grid-column: auto;
+  }
+  .panel[data-position="top"] .slotLabel,
+  .panel[data-position="top"] .known {
+    display: none;
+  }
+  .panel[data-position="bottom"] .earned {
     grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
   }
   .stacks {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 640px) {
-  .root {
-    gap: var(--space-2);
+@container game-viewport (max-width: 640px) {
+  .panelBody {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1);
   }
-  .panel {
-    padding: var(--space-2) var(--space-3);
+  .favors > .slotLabel {
+    display: none;
   }
+  .buttons {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Narrow boards: the deck and discard sit in a row above the market. */
+@container gv-board (max-width: 640px) {
   .yard {
+    --cy-market-w: clamp(
+      40px,
+      min(calc((100cqh - var(--space-12) * 3.5) / 2.2), calc((100cqw - var(--space-10)) / 5.4)),
+      112px
+    );
     grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-3);
-    gap: var(--space-3);
+    padding: var(--space-2);
+    gap: var(--space-2);
   }
   .piles {
     flex-direction: row;
     justify-content: center;
     gap: var(--space-8);
-  }
-  .panelBody {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-  }
-  /* The hand fans to the width it gets; centred items shrink to their
-     content, which let a full hand spill past the panel. */
-  .handArea {
-    justify-self: stretch;
-  }
-  .earned {
-    align-items: center;
-  }
-  .actionBar {
-    padding: var(--space-2) var(--space-3);
-  }
-  .buttons {
-    width: 100%;
-    justify-content: flex-end;
   }
 }
 

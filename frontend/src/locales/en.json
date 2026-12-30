@@ -451,6 +451,7 @@
     "market": "Market",
     "marketLabel": "Market, select cards to take or exchange",
     "goodsTokens": "Goods tokens",
+    "sidePanel": "Tokens",
     "stackLabel": "{{good}} tokens: {{count}} left, top token worth {{top}}",
     "bonusLabel": "{{tier}} bonus pile, {{count}} face-down tokens",
     "tiers": {
