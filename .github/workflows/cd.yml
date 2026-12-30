@@ -143,7 +143,6 @@ jobs:
       contents: read
       packages: write
       id-token: write
-      security-events: write
     strategy:
       fail-fast: false
       matrix:
@@ -180,14 +179,10 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
           ignore-unfixed: true
-          format: sarif
-          output: trivy-${{ matrix.service }}.sarif
-      - name: Upload Trivy SARIF to GitHub Security
-        if: always()
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: trivy-${{ matrix.service }}.sarif
-          category: trivy-${{ matrix.service }}
+          # Gate only. Code scanning gets its Trivy results from
+          # trivy-images.yml; uploading here created default-branch
+          # configurations that went stale between builds.
+          format: table
       # Standard OCI labels (version, revision, source, ...), readable with
       # `docker image inspect` or on the GHCR package page.
       - name: OCI labels
@@ -246,7 +241,6 @@ jobs:
       contents: read
       packages: write
       id-token: write
-      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -287,14 +281,10 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
           ignore-unfixed: true
-          format: sarif
-          output: trivy-frontend.sarif
-      - name: Upload Trivy SARIF to GitHub Security
-        if: always()
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: trivy-frontend.sarif
-          category: trivy-frontend
+          # Gate only. Code scanning gets its Trivy results from
+          # trivy-images.yml; uploading here created default-branch
+          # configurations that went stale between builds.
+          format: table
       # Standard OCI labels (version, revision, source, ...), readable with
       # `docker image inspect` or on the GHCR package page.
       - name: OCI labels

@@ -93,6 +93,10 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '1'
           ignore-unfixed: true
+          # Without this, trivy-action drops the severity filter when it
+          # builds SARIF, so exit-code 1 failed releases on LOW and MEDIUM
+          # findings too. The documented policy is CRITICAL and HIGH only.
+          limit-severities-for-sarif: true
           format: sarif
           output: trivy-release.sarif
 
