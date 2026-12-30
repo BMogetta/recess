@@ -268,7 +268,7 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		h.events.Persist(ctx, sessionID)
 	}
 
-	h.hub.Broadcast(session.RoomID, ws.Event{
+	h.hub.Broadcast(ctx, session.RoomID, ws.Event{
 		Type: ws.EventGameOver,
 		Payload: map[string]any{
 			"session": session,
