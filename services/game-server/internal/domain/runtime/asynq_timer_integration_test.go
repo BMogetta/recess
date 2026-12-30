@@ -22,7 +22,7 @@ import (
 func startAsynqTimer(t *testing.T, st store.Store) (*runtime.Service, *runtime.AsynqTimer) {
 	t.Helper()
 	rdb := sharedtestutil.NewTestRedisContainer(t)
-	opt := asynq.RedisClientOpt{Addr: rdb.Options().Addr}
+	opt := asynq.RedisClientOpt{Addr: rdb.Options().Addr, DB: rdb.Options().DB}
 
 	client := asynq.NewClient(opt)
 	t.Cleanup(func() { _ = client.Close() })
