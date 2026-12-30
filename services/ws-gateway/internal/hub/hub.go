@@ -19,7 +19,12 @@
 //	s=false → deliver to all clients (players + spectators)
 //	s=true  → deliver to spectators only
 //
-// Player channel messages are raw event JSON (no envelope wrapper).
+// Player channel messages are raw event JSON (no envelope wrapper), optionally
+// led by a "_trace" key that the hub strips before delivery.
+//
+// Both channels may carry the publisher's W3C trace context (envelope field
+// "t" on room channels, "_trace" on player channels). When present, fan-out
+// runs inside a consumer span that continues the publisher's trace.
 package hub
 
 import (
@@ -33,8 +38,15 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/recess/shared/tracing"
 	sharedws "github.com/recess/shared/ws"
 )
+
+// messagingSystem is the messaging.system attribute on fan-out spans.
+const messagingSystem = "redis_pubsub"
 
 // EventType and Event are imported from shared/ws — the single source of truth
 // for client-facing WebSocket event contracts.
@@ -174,14 +186,9 @@ func (h *Hub) SpectatorCount(roomID uuid.UUID) int {
 // All connected clients (players + spectators) receive it unless
 // the event type is in spectatorBlocklist.
 func (h *Hub) Publish(ctx context.Context, roomID uuid.UUID, event Event) {
-	data, err := json.Marshal(event)
+	env, err := sharedws.NewRoomMessage(ctx, false, event)
 	if err != nil {
-		slog.Error("hub: marshal event", "error", err)
-		return
-	}
-	env, err := json.Marshal(sharedws.FilteredEnvelope{Data: data})
-	if err != nil {
-		slog.Error("hub: marshal envelope", "error", err)
+		slog.ErrorContext(ctx, "hub: marshal room message", "error", err)
 		return
 	}
 	if err := h.rdb.Publish(ctx, sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
@@ -191,7 +198,7 @@ func (h *Hub) Publish(ctx context.Context, roomID uuid.UUID, event Event) {
 
 // PublishToPlayer publishes an event to a player's personal channel via Redis.
 func (h *Hub) PublishToPlayer(ctx context.Context, playerID uuid.UUID, event Event) {
-	data, err := json.Marshal(event)
+	data, err := sharedws.NewPlayerMessage(ctx, event)
 	if err != nil {
 		slog.Error("hub: marshal player event", "error", err)
 		return
@@ -217,8 +224,8 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			if !ok {
 				return
 			}
-			var env sharedws.FilteredEnvelope
-			if err := json.Unmarshal([]byte(msg.Payload), &env); err != nil {
+			env, err := sharedws.DecodeRoomMessage([]byte(msg.Payload))
+			if err != nil {
 				slog.Error("hub: unmarshal room envelope", "error", err)
 				continue
 			}
@@ -228,11 +235,15 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			}
 			_ = json.Unmarshal(env.Data, &header)
 
+			span := startFanoutSpan(ctx, env.Trace, "ws:room",
+				attribute.String("room_id", roomID.String()),
+				attribute.String("event_type", string(header.Type)))
 			if env.Spectators {
 				h.fanoutSpectatorsOnly(roomID, header.Type, env.Data)
 			} else {
 				h.fanout(roomID, header.Type, env.Data)
 			}
+			span.End()
 		}
 	}
 }
@@ -252,7 +263,11 @@ func (h *Hub) listenPlayer(ctx context.Context, playerID uuid.UUID) {
 			if !ok {
 				return
 			}
-			h.fanoutPlayer(playerID, []byte(msg.Payload))
+			data, carrier := sharedws.DecodePlayerMessage([]byte(msg.Payload))
+			span := startFanoutSpan(ctx, carrier, "ws:player",
+				attribute.String("player_id", playerID.String()))
+			h.fanoutPlayer(playerID, data)
+			span.End()
 		}
 	}
 }
@@ -380,3 +395,14 @@ var wsMessagesDelivered = promauto.NewCounterVec(prometheus.CounterOpts{
 	Name: "recess_ws_messages_delivered_total",
 	Help: "Total WebSocket messages delivered to clients.",
 }, []string{"event_type"})
+
+// startFanoutSpan starts a consumer span around one fan-out when the
+// message carries trace context. Messages without it get a no-op span: they
+// would only add parentless root traces with nothing to follow.
+func startFanoutSpan(ctx context.Context, carrier map[string]string, destination string, attrs ...attribute.KeyValue) trace.Span {
+	if len(carrier) == 0 {
+		return trace.SpanFromContext(context.Background())
+	}
+	_, span := tracing.StartConsumer(ctx, carrier, messagingSystem, destination, attrs...)
+	return span
+}

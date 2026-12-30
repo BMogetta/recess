@@ -47,12 +47,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	sharedevents "github.com/recess/shared/events"
+	"github.com/recess/shared/tracing"
 	sharedws "github.com/recess/shared/ws"
 )
 
 const (
 	channelSessionRevoked = "player.session.revoked"
 	channelBroadcastSent  = "admin.broadcast.sent"
+
+	messagingSystem = "redis_pubsub"
 )
 
 // Disconnector is the interface used to close player WS connections.
@@ -111,11 +114,13 @@ func (c *Consumer) handle(ctx context.Context, msg *redis.Message) error {
 	}
 }
 
-func (c *Consumer) handleSessionRevoked(_ context.Context, payload string) error {
+func (c *Consumer) handleSessionRevoked(ctx context.Context, payload string) (err error) {
 	var evt sharedevents.PlayerSessionRevoked
 	if err := json.Unmarshal([]byte(payload), &evt); err != nil {
 		return fmt.Errorf("unmarshal PlayerSessionRevoked: %w", err)
 	}
+	ctx, span := tracing.StartConsumer(ctx, evt.Trace, messagingSystem, channelSessionRevoked)
+	defer func() { tracing.EndSpan(span, err) }()
 
 	playerID, err := uuid.Parse(evt.PlayerID)
 	if err != nil {
@@ -123,7 +128,7 @@ func (c *Consumer) handleSessionRevoked(_ context.Context, payload string) error
 	}
 
 	c.hub.DisconnectPlayer(playerID)
-	c.log.Info("ws: disconnected player on session revoked",
+	c.log.InfoContext(ctx, "ws: disconnected player on session revoked",
 		"player_id", playerID,
 		"reason", evt.Reason,
 		"event_id", evt.EventID,
@@ -131,11 +136,13 @@ func (c *Consumer) handleSessionRevoked(_ context.Context, payload string) error
 	return nil
 }
 
-func (c *Consumer) handleBroadcastSent(_ context.Context, payload string) error {
+func (c *Consumer) handleBroadcastSent(ctx context.Context, payload string) (err error) {
 	var evt sharedevents.AdminBroadcastSent
 	if err := json.Unmarshal([]byte(payload), &evt); err != nil {
 		return fmt.Errorf("unmarshal AdminBroadcastSent: %w", err)
 	}
+	ctx, span := tracing.StartConsumer(ctx, evt.Trace, messagingSystem, channelBroadcastSent)
+	defer func() { tracing.EndSpan(span, err) }()
 
 	wsEvent := sharedws.Event{
 		Type: sharedws.EventBroadcast,
@@ -150,7 +157,7 @@ func (c *Consumer) handleBroadcastSent(_ context.Context, payload string) error 
 	}
 
 	c.broadcaster.BroadcastAll(data)
-	c.log.Info("ws: broadcast sent to all clients",
+	c.log.InfoContext(ctx, "ws: broadcast sent to all clients",
 		"broadcast_type", evt.BroadcastType,
 		"sent_by", evt.SentBy,
 		"event_id", evt.EventID,
