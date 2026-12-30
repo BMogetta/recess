@@ -2,6 +2,15 @@
    size container, so the grid inside can query the space the game really
    has, and so can every region (container query units resolve against it). */
 
+/* Registered so the value computes once, on .grid, against the viewport
+   container. Unregistered, every card would resolve the cqh/cqw units
+   against its own nearest container (cards are inline-size containers). */
+@property --gv-card-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 112px;
+}
+
 .root {
   container: game-viewport / size;
   flex: 1 1 auto;
