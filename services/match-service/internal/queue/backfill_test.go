@@ -206,6 +206,8 @@ func TestBackfillScan_EmptyQueue_NoOp(t *testing.T) {
 	}
 }
 
+// Two humans within each other's allowed gap have an acceptable human
+// opponent: neither is backfilled (the matchmaker pairs them).
 func TestBackfillScan_TwoHumansQueued_NoOp(t *testing.T) {
 	svc, rdb, _ := newBackfillTestService(t, &ratingByPlayer{}, testBackfillCfg(1*time.Second, 3))
 
@@ -218,24 +220,28 @@ func TestBackfillScan_TwoHumansQueued_NoOp(t *testing.T) {
 
 	got := runScanWithSubscriber(t, svc, rdb, 200*time.Millisecond)
 	if got != "" {
-		t.Errorf("expected no activation with 2 humans, got %q", got)
+		t.Errorf("expected no activation with 2 humans in reach of each other, got %q", got)
 	}
 }
 
-func TestBackfillScan_HumanPlusBotAlreadyInQueue_NoOp(t *testing.T) {
+// A human who already holds a reservation gets no second bot.
+func TestBackfillScan_HumanWithReservedBot_NoOp(t *testing.T) {
 	svc, rdb, _ := newBackfillTestService(t, &ratingByPlayer{}, testBackfillCfg(1*time.Second, 3))
 
 	human := uuid.New()
-	activeBot := uuid.New()
+	reservedBot := uuid.New()
 	availableBot := uuid.New()
 
 	past := time.Now().Add(-10 * time.Minute)
 	enqueuePlayer(t, rdb, human, 1000, past)
 
-	// An already-queued bot: in the queue AND in bot:known, but NOT in available.
-	enqueuePlayer(t, rdb, activeBot, 1000, past)
+	// The reserved bot: queued, in bot:known, not in available.
+	enqueuePlayer(t, rdb, reservedBot, 1000, time.Now())
 	ctx := context.Background()
-	if err := rdb.SAdd(ctx, keyBotKnown, activeBot.String()).Err(); err != nil {
+	if err := rdb.SAdd(ctx, keyBotKnown, reservedBot.String()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if err := rdb.Set(ctx, keyBackfillPair+reservedBot.String(), human.String(), backfillPairTTL).Err(); err != nil {
 		t.Fatal(err)
 	}
 	// Another bot sitting idle in the pool.
@@ -243,7 +249,7 @@ func TestBackfillScan_HumanPlusBotAlreadyInQueue_NoOp(t *testing.T) {
 
 	got := runScanWithSubscriber(t, svc, rdb, 200*time.Millisecond)
 	if got != "" {
-		t.Errorf("expected no activation when bot already in queue, got %q", got)
+		t.Errorf("expected no second activation for a human with a reserved bot, got %q", got)
 	}
 
 	n, _ := rdb.SCard(ctx, keyBotAvailable).Result()

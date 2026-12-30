@@ -32,6 +32,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"sort"
 	"strconv"
 	"time"
 
@@ -176,6 +177,10 @@ type Service struct {
 	// afterSnapshot runs between the queue snapshot and the proposals in
 	// FindAndPropose. Tests use it to interleave concurrent queue changes.
 	afterSnapshot func()
+
+	// clock replaces time.Now for wait computations in the tick and the
+	// backfill scan. Tests use it to simulate time; nil means time.Now.
+	clock func() time.Time
 }
 
 // New creates a new queue Service. gameID is the game used for ranked
@@ -777,6 +782,12 @@ func (s *Service) proposeMatches(ctx context.Context) {
 	// No early return on a single member: a lone entry past the max wait
 	// must still be evicted.
 
+	// A bot reserved for a human by the backfill scan is kept out of the
+	// matchmaker: it is there for that human only, and is paired with them
+	// below. Left in, it could be paired with another human within the
+	// spread and leave its own human waiting on a reservation.
+	reservations := s.queuedReservations(ctx)
+
 	// Rebuild the in-memory matchmaker from the Redis snapshot.
 	mm := matchmaking.NewMatchmaker(s.queueCfg)
 	snapshot := make(map[string]float64, len(members))
@@ -792,20 +803,23 @@ func (s *Service) proposeMatches(ctx context.Context) {
 			s.evictExpired(ctx, playerIDStr)
 			continue
 		}
-		joinedAt := time.Now()
+		joinedAt := s.now()
 		if err == nil {
 			if t, err := time.Parse(time.RFC3339, joinedAtStr); err == nil {
 				joinedAt = t
 			}
 		}
 
+		snapshot[playerIDStr] = mmr
+		if _, ok := reservations[playerIDStr]; ok {
+			continue
+		}
 		p := rating.NewPlayer(playerIDStr)
 		p.MMR = mmr
 		mm.EnqueueAt(p, joinedAt)
-		snapshot[playerIDStr] = mmr
 	}
 
-	if mm.QueueSize() < 2 {
+	if len(snapshot) < 2 {
 		return
 	}
 
@@ -813,7 +827,7 @@ func (s *Service) proposeMatches(ctx context.Context) {
 		s.afterSnapshot()
 	}
 
-	matches := mm.FindMatches(time.Now())
+	matches := mm.FindMatches(s.now())
 	for _, match := range matches {
 		if len(match.Teams) != 2 || len(match.Teams[0]) != 1 || len(match.Teams[1]) != 1 {
 			slog.Warn("queue: unexpected match shape, skipping")
@@ -825,36 +839,53 @@ func (s *Service) proposeMatches(ctx context.Context) {
 		s.propose(ctx, a.ID, b.ID, a.MMR, b.MMR, match.Quality)
 	}
 
-	s.proposeBackfillPairs(ctx, snapshot)
+	s.proposeBackfillPairs(ctx, snapshot, reservations)
 }
 
-// proposeBackfillPairs pairs each backfill bot left unmatched with the human
-// it was activated for, when that human is unmatched too. This pair skips the
-// spread: the bot was picked as the closest MMR available, and a lone human
-// waiting past the backfill threshold should get that game even when the gap
-// is wider than the bot's zero-wait spread. Human-human pairs went through the
-// matchmaker first, so a human who fits another human is never given a bot.
-// left maps the unmatched player IDs to their MMR.
-func (s *Service) proposeBackfillPairs(ctx context.Context, left map[string]float64) {
-	if len(left) < 2 {
-		return
+// now is the service's clock.
+func (s *Service) now() time.Time {
+	if s.clock != nil {
+		return s.clock()
 	}
+	return time.Now()
+}
+
+// queuedReservations returns the backfill reservations (bot ID -> human ID)
+// of every known bot. A Redis error yields none: the bots then go through the
+// matchmaker like anyone else for this tick.
+func (s *Service) queuedReservations(ctx context.Context) map[string]string {
 	bots, err := s.rdb.SMembers(ctx, keyBotKnown).Result()
 	if err != nil {
-		slog.Error("queue: backfill pair bot lookup", "error", err)
-		return
+		slog.Error("queue: backfill reservation bot lookup", "error", err)
+		return nil
 	}
+	res, err := s.backfillReservations(ctx, bots)
+	if err != nil {
+		slog.Error("queue: backfill reservation lookup", "error", err)
+		return nil
+	}
+	return res
+}
+
+// proposeBackfillPairs pairs each queued reserved bot with the human it was
+// reserved for, when that human is unmatched too. This pair skips the
+// spread: the bot was picked as the closest MMR available, and a human
+// waiting past the backfill threshold with no human opponent in reach should
+// get that game even when the gap is wider than the spread. Human-human
+// pairs went through the matchmaker first, so a human who fits another human
+// is paired with them instead, and the backfill scan then releases the bot.
+// left maps the unmatched player IDs to their MMR; reservations maps bot ID
+// to human ID.
+func (s *Service) proposeBackfillPairs(ctx context.Context, left map[string]float64, reservations map[string]string) {
+	bots := make([]string, 0, len(reservations))
+	for botID := range reservations {
+		bots = append(bots, botID)
+	}
+	sort.Strings(bots)
 	for _, botID := range bots {
+		humanID := reservations[botID]
 		botMMR, ok := left[botID]
 		if !ok {
-			continue
-		}
-		humanID, err := s.rdb.Get(ctx, keyBackfillPair+botID).Result()
-		if errors.Is(err, redis.Nil) {
-			continue
-		}
-		if err != nil {
-			slog.Error("queue: backfill pair lookup", "bot", botID, "error", err)
 			continue
 		}
 		humanMMR, ok := left[humanID]

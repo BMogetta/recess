@@ -86,8 +86,10 @@ long enough to accept the gap: a player who just joined is never pulled
 into a wide match because their opponent waited a long time. Two players who
 both wait are paired once the newer one's allowed gap reaches theirs, and a
 fresh pair cannot take a neighbour that a longer waiter could already be
-matched with. A lone long waiter whose neighbours keep arriving fresh does
-not get a wider match from them; the bot backfill below covers that case.
+matched with. A long waiter whose neighbours are fresh, or whose only other
+waiters are far away in MMR (two humans 1000 MMR apart would only meet
+after about 12 minutes, past the queue limit), does not get a wider match
+from them; the bot backfill below covers every such human.
 Each proposal claims both players atomically and re-checks that they
 are still queued and not confirming another match, so a player who left,
 was banned or is still in a ranked session is never proposed.
@@ -130,25 +132,41 @@ sessions are never played this way; their bots are bot-runner clients.
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
-runs the backfill detector right after the pairing pass. When exactly one
-human is queued, no bot is queued, and that human has waited past
-`BACKFILL_THRESHOLD_SECS` (measured from `joined_at`, which a re-queue
-keeps), it picks the bot from `bot:available` (set populated by bot-runner)
-whose MMR is closest, claims it with `SREM`, and enqueues an Asynq task
-`bot:activate:<botID>` on that bot's own queue `bot-activate:<botID>`
-(payload `player_id`, `human_id`, `issued_at`). bot-runner, running with
-`--mode=backfill`, drops an activation older than 30s or whose human is no
-longer queued; otherwise the bot authenticates via `POST /auth/bot-login`
-(header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the ranked queue and
-accepts its proposal. match-service records the pairing in
-`queue:backfill:<botID>` (TTL 2 minutes), and the next tick proposes that
-human and that bot once both are queued and unmatched, without the spread
-check: the bot was already the closest MMR available. Human-human pairs go
-through the matchmaker first and keep the normal spread, so a human who fits
-another human in the same tick is paired with them and the bot is left to
-time out. The regular accept / session flow takes over from there. A bot is never re-queued by match-service: if its proposal falls
-through it gets `match_cancelled` and bot-runner returns it to
-`bot:available`.
+runs the backfill detector right after the pairing pass. It reserves a bot
+for every queued human who:
+
+- has waited past `BACKFILL_THRESHOLD_SECS` (measured from `joined_at`, which
+  a re-queue keeps),
+- has no acceptable human opponent in the queue: no other queued human within
+  the pair's allowed gap (the spread above, from the newer join), and
+- holds no reservation yet.
+
+Targets are served longest waiter first. Each gets the bot from
+`bot:available` (set populated by bot-runner) whose MMR is closest, one bot
+per human, while fewer than `BACKFILL_MAX_ACTIVE` bots are busy. The bot is
+claimed with `SREM`, so no bot goes to two humans. The detector records the
+reservation in `queue:backfill:<botID>` = human ID (TTL 2 minutes, the
+activation timeout) and enqueues an Asynq task `bot:activate:<botID>` on that
+bot's own queue `bot-activate:<botID>` (payload `player_id`, `human_id`,
+`issued_at`).
+
+bot-runner, running with `--mode=backfill`, drops an activation older than
+30s or whose human is no longer queued. Otherwise the bot authenticates via
+`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the
+ranked queue and accepts its proposal. A reserved bot is kept out of the
+matchmaker; after the matchmaker pass the tick proposes it with its human,
+without the spread check, since the bot was already the closest MMR
+available. Human-human pairs go through the matchmaker first and keep the
+normal spread.
+
+A reservation is released on the next scan when its human is no longer
+queued (paired with a human meanwhile, left, banned or evicted) or its bot is
+back in `bot:available` (its activation was dropped or failed). A released
+bot that already joined the queue is removed from it and gets `queue_left`
+with reason `backfill_released`, which ends its activation. The regular
+accept / session flow takes over once the pair is proposed. A bot is never
+re-queued by match-service: if its proposal falls through it gets
+`match_cancelled` and bot-runner returns it to `bot:available`.
 
 How bot-runner plays an activation:
 
@@ -181,7 +199,7 @@ Relevant env vars (see `.env.example`):
 | Variable | Consumer | Purpose |
 |----------|----------|---------|
 | `BACKFILL_ENABLED` | match-service | Toggle backfill detector (default off) |
-| `BACKFILL_THRESHOLD_SECS` | match-service | Wait time before backfill fires (default 15) |
+| `BACKFILL_THRESHOLD_SECS` | match-service | Wait after which a human with no human opponent in reach gets a bot (default 15) |
 | `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
 | `RANKED_GAME_ID` | match-service | Game id used for ranked rooms. Must be a competitive game: game-server refuses a cooperative one with `FailedPrecondition` |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |

@@ -105,8 +105,8 @@ func main() {
 	tickInterval, queueOpts := loadMatchmakerConfig()
 	queueSvc := queue.New(rdb, ratingClient, lobbyClient, gameClient, rankedGameID, asynqClient, asynqInspector, queueOpts...)
 
-	// Backfill detector — when enabled, injects idle bots into queue for
-	// lonely humans. See queue/backfill.go for the full design and the
+	// Backfill detector: when enabled, reserves an idle bot for each human
+	// with no human opponent in reach past the threshold. See queue/backfill.go for the full design and the
 	// note on the Asynq-based alternative we did not take.
 	queueSvc.SetBackfillConfig(loadBackfillConfig())
 

@@ -342,15 +342,21 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ### `queue:backfill:{bot_id}`
 - **Type:** STRING
-- **Value:** `{human_id}` the bot was activated for
+- **Value:** `{human_id}` the bot is reserved for
 - **TTL:** 2 minutes, the activation task's timeout (bot-runner itself drops
   an activation that waited more than 30s before it ran)
 - **Set by:** `BackfillScan`, right after claiming the bot and before
-  enqueueing its activation (deleted again if the enqueue fails)
-- **Deleted by:** the matchmaking tick once it proposes that pair
-- **Read by:** the matchmaking tick, for each player left unmatched by the
-  matchmaker: a bot with this key is proposed against its human, if the
-  human is unmatched too, without the spread check.
+  enqueueing its activation (deleted again if the enqueue fails). At most one
+  bot per human: a human who holds a reservation is not targeted again.
+- **Deleted by:** the matchmaking tick once it proposes that pair;
+  `BackfillScan` when the reservation is stale (its human is no longer
+  queued, or its bot is back in `bot:available`). A stale reservation whose
+  bot is queued also dequeues the bot and sends it `queue_left`
+  (`backfill_released`).
+- **Read by:** the matchmaking tick, which keeps a reserved bot out of the
+  matchmaker and proposes it against its human, without the spread check,
+  when both are unmatched; `BackfillScan`, for the reserved humans and for
+  release.
 
 ---
 

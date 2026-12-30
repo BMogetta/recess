@@ -109,6 +109,15 @@ func DefaultQueueConfig() QueueConfig {
 	}
 }
 
+// AllowedGap is the widest MMR gap a 1v1 pair passes the quality gate with,
+// given the shortest wait of the two (the newer join): a pair is accepted
+// when its gap is at most (1 - MinQuality) * MaxAcceptableSpread. A negative
+// wait counts as zero, as in FindMatches.
+func (c QueueConfig) AllowedGap(shortestWait time.Duration) float64 {
+	spread := c.BaseSpread + c.SpreadPerSecond*max(0, shortestWait.Seconds())
+	return (1 - c.MinQuality) * spread
+}
+
 // ---------------------------------------------------------------------------
 // Queue entry
 // ---------------------------------------------------------------------------

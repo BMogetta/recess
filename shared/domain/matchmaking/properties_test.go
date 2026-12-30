@@ -308,6 +308,33 @@ func TestFindMatches_FutureJoinTimeCountsAsZeroWait(t *testing.T) {
 	}
 }
 
+// TestAllowedGap_MatchesTheQualityGate: a 1v1 pair exactly at AllowedGap is
+// matched, and one just past it is not.
+func TestAllowedGap_MatchesTheQualityGate(t *testing.T) {
+	for _, cfg := range propertyConfigs {
+		if cfg.PlayersPerTeam != 1 || cfg.TeamsPerMatch != 2 {
+			continue
+		}
+		for _, wait := range []time.Duration{0, 37 * time.Second, 5 * time.Minute} {
+			gap := cfg.AllowedGap(wait)
+			if got, want := gap, allowedDiff(cfg, wait); math.Abs(got-want) > 1e-9 {
+				t.Fatalf("AllowedGap(%s) = %v, want %v", wait, got, want)
+			}
+			for _, tc := range []struct {
+				gap   float64
+				match bool
+			}{{gap - 0.5, true}, {gap + 0.5, false}} {
+				mm := matchmaking.NewMatchmaker(cfg)
+				mm.EnqueueAt(newPlayer("a", 1000), now.Add(-wait))
+				mm.EnqueueAt(newPlayer("b", 1000+tc.gap), now.Add(-wait))
+				if got := len(mm.FindMatches(now)) == 1; got != tc.match {
+					t.Errorf("cfg %+v wait %s gap %.1f: matched %v, want %v", cfg, wait, tc.gap, got, tc.match)
+				}
+			}
+		}
+	}
+}
+
 // TestFindMatches_ShortestWaiterDrivesSpread: the spread comes from the
 // player who joined last, so a long waiter is not paired with a fresh player
 // outside the fresh player's allowed gap. With the longest waiter driving it,
