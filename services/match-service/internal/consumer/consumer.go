@@ -7,7 +7,6 @@ package consumer
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -84,23 +83,36 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	if removed {
 		c.log.Info("match: dequeued banned player", "player_id", playerID, "event_id", evt.EventID)
 	}
+
+	// Mark only after the dequeue succeeded: marking first would make the
+	// Streams retry of a failed attempt look like a duplicate and drop it.
+	// Dequeue is idempotent, so two concurrent deliveries both running it
+	// is harmless.
+	if err := c.markEvent(ctx, evt.EventID); err != nil {
+		c.log.Warn("match: dedupe mark failed", "event_id", evt.EventID, "error", err)
+	}
 	return nil
 }
 
-// seenEvent returns true if the event was already processed within the 24h
-// dedupe window; otherwise records the event and returns false. Defense in
-// depth on top of Streams' at-least-once semantics.
+// seenEvent reports whether the event was already processed within the 24h
+// dedupe window. Defense in depth on top of Streams' at-least-once semantics:
+// it stops a late redelivery from dequeuing a player who was unbanned and
+// queued again since.
 func (c *Consumer) seenEvent(ctx context.Context, eventID string) (bool, error) {
 	if eventID == "" || c.rdb == nil {
 		return false, nil
 	}
-	ok, err := c.rdb.SetNX(ctx, dedupeKeyPrefix+eventID, "1", dedupeTTL).Result() //nolint:staticcheck // SetNX is the idiomatic atomic check-and-set; SET ... NX requires building SetArgs which adds noise without functional benefit
+	n, err := c.rdb.Exists(ctx, dedupeKeyPrefix+eventID).Result()
 	if err != nil {
-		// Defensive: redis.Nil shouldn't happen on SetNX but handle it just in case.
-		if errors.Is(err, redis.Nil) {
-			return true, nil
-		}
 		return false, err
 	}
-	return !ok, nil
+	return n > 0, nil
+}
+
+// markEvent records the event as processed for the dedupe window.
+func (c *Consumer) markEvent(ctx context.Context, eventID string) error {
+	if eventID == "" || c.rdb == nil {
+		return nil
+	}
+	return c.rdb.Set(ctx, dedupeKeyPrefix+eventID, "1", dedupeTTL).Err()
 }
