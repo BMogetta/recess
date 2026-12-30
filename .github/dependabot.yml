@@ -115,6 +115,19 @@ updates:
     commit-message:
       prefix: chore(shared)
 
+  # E2E seed tool (tools/seed-test): version updates, and the commit prefix
+  # that security updates for this module use.
+  - package-ecosystem: gomod
+    directory: /tools/seed-test
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      gomod:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(seed-test)
+
   # Frontend npm
   - package-ecosystem: npm
     directory: /frontend
@@ -205,3 +218,18 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore(frontend)
+
+  - package-ecosystem: docker
+    directory: /tools/seed-test
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(seed-test)
+
+  # Migration runner image (db-migrations Job).
+  - package-ecosystem: docker
+    directory: /shared/db
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(db)

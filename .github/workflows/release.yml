@@ -28,6 +28,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The `release tags` ruleset limits tag creation to the release App,
+      # but any workflow in this repo can mint that App's token. This check
+      # is what ties a release tag to a commit on main, which only gets
+      # there through a pull request.
+      - name: Check the tag commit is on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main"
+            exit 1
+          fi
+
       - name: Parse tag
         id: tag
         run: |

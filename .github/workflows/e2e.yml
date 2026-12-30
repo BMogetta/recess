@@ -45,8 +45,10 @@ name: E2E Tests
 # because the suite does not apply to that PR: it does not touch the stack,
 # or it is a draft, and it has no `run-e2e` label.
 #
-# Deliberately not part of the required "CI Success" aggregate in ci.yml: it
-# should first show a run history on main that is green and not flaky.
+# Not part of the "CI Success" aggregate in ci.yml: `Playwright E2E` is its
+# own required check in the `main protection` ruleset
+# (scripts/github/rulesets/main-protection.json). A skip counts as passing
+# there, which is why the triggers above avoid `labeled`.
 
 on:
   pull_request:

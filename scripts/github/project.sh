@@ -8,9 +8,14 @@
 # cannot enable built-in workflows: the script prints those as MANUAL lines
 # (they do not count as pending changes). See docs/github-setup.md.
 #
+# Single-select options that exist on the Project but not in project.json
+# (for example added in the web UI) are kept and reported, because replacing
+# the option list deletes them and clears that value on every item. Add them
+# to project.json, or pass --prune to delete them.
+#
 # The token needs the `project` scope: gh auth refresh -s project
 #
-# Usage: bash scripts/github/project.sh [--repo O/N] [--deploy-repo O/N] [--owner LOGIN] [--dry-run]
+# Usage: bash scripts/github/project.sh [--repo O/N] [--deploy-repo O/N] [--owner LOGIN] [--prune] [--dry-run]
 #   --owner defaults to the owner of --repo.
 
 # GraphQL documents use $variables inside single quotes on purpose.
@@ -21,10 +26,12 @@ parse_common_args "$@"
 require_tools
 
 OWNER="${REPO%%/*}"
+PRUNE=0
 set -- "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --owner) OWNER="$2"; shift 2 ;;
+    --prune) PRUNE=1; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -90,11 +97,22 @@ while IFS= read -r field; do
     continue
   fi
   have_opts="$(jq -c '[.options[] | {name, color, description}]' <<<"$cur")"
-  if json_eq "$have_opts" "$want_opts"; then
-    ok "field '$fname' ($(jq -r '[.[].name] | join(", ")' <<<"$want_opts"))"
-  elif change "set options of '$fname': $(jq -r '[.[].name] | join(", ")' <<<"$have_opts") -> $(jq -r '[.[].name] | join(", ")' <<<"$want_opts")"; then
+  # Options on the Project that project.json does not list.
+  extra_opts="$(jq -c --argjson w "$want_opts" '[.options[] | select(.name as $n | $w | map(.name) | index($n) | not)]' <<<"$cur")"
+  extra_names="$(jq -r '[.[].name] | join(", ")' <<<"$extra_opts")"
+  if [[ "$PRUNE" -eq 1 || -z "$extra_names" ]]; then
+    keep_opts='[]'
+  else
+    keep_opts="$extra_opts"
+    log "  WARN    field '$fname' has options not in project.json: $extra_names (kept after the listed ones, which can reorder them once; add them to project.json or run with --prune)"
+  fi
+  target_opts="$(jq -c --argjson k "$keep_opts" '. + ($k | map({name, color, description}))' <<<"$want_opts")"
+  if json_eq "$have_opts" "$target_opts"; then
+    ok "field '$fname' ($(jq -r '[.[].name] | join(", ")' <<<"$target_opts"))"
+  elif change "set options of '$fname': $(jq -r '[.[].name] | join(", ")' <<<"$have_opts") -> $(jq -r '[.[].name] | join(", ")' <<<"$target_opts")"; then
+    # Reuse option ids so items keep their values.
     merged="$(jq -c --argjson have "$(jq -c .options <<<"$cur")" \
-      'map(. as $w | ($have | map(select(.name == $w.name))[0].id) as $id | if $id then . + {id: $id} else . end)' <<<"$want_opts")"
+      'map(. as $w | ($have | map(select(.name == $w.name))[0].id) as $id | if $id then . + {id: $id} else . end)' <<<"$target_opts")"
     gql 'mutation($f: ID!, $o: [ProjectV2SingleSelectFieldOptionInput!]) {
            updateProjectV2Field(input: {fieldId: $f, singleSelectOptions: $o}) { clientMutationId } }' \
       "$(jq -nc --arg f "$(jq -r .id <<<"$cur")" --argjson o "$merged" '{f: $f, o: $o}')" >/dev/null
