@@ -1,13 +1,28 @@
 /* Borderwatch.module.css: page layout around the board */
 
-.root {
+/* Size variables for the GameViewport this game renders into. */
+.viewport {
+  --gv-hand-share: 18cqh;
+}
+
+.sideBody {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 1120px;
-  min-width: 0;
-  margin: 0 auto;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1);
+}
+
+.legend {
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-muted);
+}
+
+.actionsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .badge {
@@ -39,12 +54,29 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+}
+
+/* Own panel: name and stats in a narrow column left of the hand, so the
+   hand region is only as tall as the cards. */
+.panel[data-position="bottom"] {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.panel[data-position="bottom"] .panelHeader {
+  align-content: center;
+}
+
+.panel[data-position="bottom"] .stats {
+  margin-left: 0;
 }
 
 .panel[data-turn] {
@@ -102,31 +134,31 @@
 
 .oppBody {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-4);
+  gap: var(--space-1) var(--space-4);
 }
 
 .selfBody {
-  padding-top: var(--space-4);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
+  align-items: end;
+  gap: var(--space-3);
 }
 
 .handArea {
   display: flex;
   justify-content: center;
   min-width: 0;
-  /* Fanned edge cards rotate past the hand box; keep them inside the panel. */
-  padding-bottom: var(--space-5);
+  /* Fanned edge cards rotate below the hand box; keep them in the panel. */
+  padding-bottom: var(--space-3);
 }
 
 .supply {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .pileSlot {
@@ -156,6 +188,9 @@
 .announce {
   margin: 0;
   min-height: 1.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-sm);
   text-align: center;
   color: var(--color-text-secondary);
@@ -165,9 +200,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1) var(--space-3);
   flex-wrap: wrap;
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-3);
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -196,7 +231,7 @@
 
 .gameOver {
   margin: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   text-align: center;
   font-size: var(--text-lg);
   font-weight: 700;
@@ -206,36 +241,48 @@
   border-radius: var(--radius-lg);
 }
 
-/* Responsive */
-
-@media (max-width: 768px) {
-  .selfBody {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
+/* Narrow viewports: the opponent panel sits above the board, so it folds
+   into one row, and the supply moves under the hand. */
+@container game-viewport (max-width: 768px) {
+  .panel[data-position="bottom"] {
+    display: flex;
   }
-  .handArea {
-    width: 100%;
+  .panel[data-position="top"] {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-1) var(--space-2);
   }
-}
-
-@media (max-width: 640px) {
-  .root {
-    gap: var(--space-2);
-  }
-  .panel {
-    padding: var(--space-2) var(--space-3);
+  .panel[data-position="top"] .oppBody {
+    --card-w-sm: 36px;
   }
   .stats {
     margin-left: 0;
   }
   .actionBar {
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-2);
+  }
+}
+
+@container game-viewport (max-width: 640px) {
+  .selfBody {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: var(--space-1);
+  }
+  .handArea {
+    width: 100%;
+  }
+  .supply {
+    --card-w-sm: 44px;
+    gap: var(--space-4);
+  }
+  .supply .slotLabel {
+    display: none;
   }
   .buttons {
     width: 100%;
     justify-content: flex-end;
-  }
-  .supply {
-    gap: var(--space-6);
   }
 }

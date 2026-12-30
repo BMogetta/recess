@@ -804,6 +804,7 @@
     "yourHand": "Your hand, {{count}} of {{limit}} cards",
     "handEmpty": "No cards in hand",
     "supply": "Decks and discard pile",
+    "sidePanel": "Details",
     "discard": "Discard",
     "discardLabel": "Discard pile, {{count}} cards, top: {{top}}",
     "discardEmpty": "Empty",

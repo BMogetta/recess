@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
@@ -312,297 +313,320 @@ export function Borderwatch({
 
   return (
     <CardTable>
-      <div className={styles.root} {...testId('bw-root')}>
-        {topBarSlot && createPortal(topBarExtras, topBarSlot)}
-
-        <section
-          className={styles.panel}
-          data-position='top'
-          data-turn={(currentPlayerId === opponent && !matchOver) || undefined}
-          aria-label={t('borderwatch.playerArea', { name: getUsername(opponent) })}
-          {...testId('bw-panel-opp')}
-        >
-          <PlayerHeader
-            name={getUsername(opponent)}
-            info={players.find(p => p.id === opponent)}
-            isTurn={currentPlayerId === opponent && !matchOver}
-            orders={oppOrders}
-            ordersMode={ordersMode}
-            champion={state.champion_played[opponent] ?? false}
-            posts={state.posts.filter(p => p.owner === opponent).length}
-            tid='bw-opp'
-          />
-          <div className={styles.oppBody}>
-            <OpponentHand
-              count={state.hand_counts[opponent] ?? 0}
-              anchorName={handAnchor(opponent)}
-              label={t('borderwatch.opponentHand', {
-                name: getUsername(opponent),
-                count: state.hand_counts[opponent] ?? 0,
-              })}
+      {topBarSlot && createPortal(topBarExtras, topBarSlot)}
+      <GameViewport
+        tid='bw-root'
+        className={styles.viewport}
+        opponentsPlacement='side'
+        sideLabel={t('borderwatch.sidePanel')}
+        opponents={
+          <section
+            className={styles.panel}
+            data-position='top'
+            data-turn={(currentPlayerId === opponent && !matchOver) || undefined}
+            aria-label={t('borderwatch.playerArea', { name: getUsername(opponent) })}
+            {...testId('bw-panel-opp')}
+          >
+            <PlayerHeader
+              name={getUsername(opponent)}
+              info={players.find(p => p.id === opponent)}
+              isTurn={currentPlayerId === opponent && !matchOver}
+              orders={oppOrders}
+              ordersMode={ordersMode}
+              champion={state.champion_played[opponent] ?? false}
+              posts={state.posts.filter(p => p.owner === opponent).length}
+              tid='bw-opp'
             />
-            {ordersMode && (
-              <span className={styles.meta} {...testId('bw-opp-hand-orders')}>
-                {t('borderwatch.handOrders', { count: state.hand_orders[opponent] ?? 0 })}
-              </span>
-            )}
-          </div>
-        </section>
-
-        <Board
-          state={state}
-          self={self}
-          opponent={opponent}
-          selfName={
-            isSpectator
-              ? t('borderwatch.sideOf', { name: getUsername(self) })
-              : t('borderwatch.yourSide')
-          }
-          opponentName={t('borderwatch.sideOf', { name: getUsername(opponent) })}
-          selfIsViewer={!isSpectator}
-          getUsername={getUsername}
-          interaction={interaction}
-        />
-
-        <p className={styles.announce} role='status' aria-live='polite' {...testId('bw-announce')}>
-          {announce}
-        </p>
-
-        {matchOver && (
-          <div className={styles.gameOver} role='status' {...testId('bw-game-over')}>
-            {gameOverText(state, getUsername, t)}
-          </div>
-        )}
-
-        {!isSpectator && !matchOver && (
-          <div className={styles.actionBar} {...testId('bw-actions')}>
-            <p className={styles.hint} aria-live='polite' {...testId('bw-hint')}>
-              {hint}
-            </p>
-            {returning && state.scout_drawn.length > 0 && (
-              <p className={styles.returnOrder} {...testId('bw-scout-drawn')}>
-                {t('borderwatch.scout.drawnList', {
-                  cards: state.scout_drawn.map(cardName).join(', '),
+            <div className={styles.oppBody}>
+              <OpponentHand
+                count={state.hand_counts[opponent] ?? 0}
+                anchorName={handAnchor(opponent)}
+                label={t('borderwatch.opponentHand', {
+                  name: getUsername(opponent),
+                  count: state.hand_counts[opponent] ?? 0,
                 })}
+              />
+              {ordersMode && (
+                <span className={styles.meta} {...testId('bw-opp-hand-orders')}>
+                  {t('borderwatch.handOrders', { count: state.hand_orders[opponent] ?? 0 })}
+                </span>
+              )}
+            </div>
+          </section>
+        }
+        board={
+          <Board
+            state={state}
+            self={self}
+            opponent={opponent}
+            selfName={
+              isSpectator
+                ? t('borderwatch.sideOf', { name: getUsername(self) })
+                : t('borderwatch.yourSide')
+            }
+            opponentName={t('borderwatch.sideOf', { name: getUsername(opponent) })}
+            selfIsViewer={!isSpectator}
+            getUsername={getUsername}
+            interaction={interaction}
+          />
+        }
+        side={
+          <div className={styles.sideBody}>
+            {ordersMode && !isSpectator && !matchOver && (
+              <p
+                className={styles.orderHint}
+                data-blocked={myOrders > oppOrders || undefined}
+                {...testId('bw-order-limit')}
+              >
+                {myOrders > oppOrders
+                  ? t('borderwatch.orderLimit.blocked', { name: getUsername(opponent) })
+                  : t('borderwatch.orderLimit.open')}
               </p>
             )}
-            {returning && (
-              <p className={styles.returnOrder} {...testId('bw-scout-order')}>
-                {returnCards.length === 0
-                  ? t('borderwatch.scout.none')
-                  : returnCards
-                      .map((c, i) =>
-                        t(i === 0 ? 'borderwatch.scout.topItem' : 'borderwatch.scout.secondItem', {
-                          card: cardName(c),
-                          deck: t(`borderwatch.deckName.${deckOf(c)}`),
-                        }),
-                      )
-                      .join(' · ')}
+            {knownText.length > 0 && (
+              <p className={styles.meta} {...testId('bw-known-top')}>
+                {t('borderwatch.knownTop', { cards: knownText.join(', ') })}
               </p>
             )}
-            <div className={styles.buttons}>
-              {(flow.step !== 'idle' || returnIds.length > 0) && (
-                <button
-                  type='button'
-                  className='btn btn-ghost'
-                  onClick={cancel}
-                  {...testId('bw-cancel')}
-                >
-                  {t('borderwatch.action.cancel')}
-                </button>
-              )}
-              {canPlay && flow.step === 'card' && selectedKind === 'scout' && (
-                <button
-                  type='button'
-                  className='btn btn-primary'
-                  onClick={() => submit(scoutPayload())}
-                  {...testId('bw-play-scout')}
-                >
-                  {t('borderwatch.action.playScout')}
-                </button>
-              )}
-              {canPlay && flow.step === 'dest' && flow.card === 'ORD_REDEPLOY' && (
-                <button
-                  type='button'
-                  className='btn btn-primary'
-                  onClick={() => submit(redeployPayload(flow.post, flow.target, -1))}
-                  {...testId('bw-redeploy-discard')}
-                >
-                  {t('borderwatch.action.discardCard', { card: cardName(flow.target) })}
-                </button>
-              )}
-              {mustPass && (
-                <button
-                  type='button'
-                  className='btn btn-primary'
-                  onClick={() => submit(passPayload())}
-                  {...testId('bw-pass')}
-                >
-                  {t('borderwatch.action.pass')}
-                </button>
-              )}
-              {drawing &&
-                (['troop', 'order'] as const)
-                  .filter(d => d === 'troop' || ordersMode)
-                  .map(d => (
+            <p className={styles.legend}>{t('borderwatch.formationLegend')}</p>
+          </div>
+        }
+        actions={
+          <div className={styles.actionsStack}>
+            <p
+              className={styles.announce}
+              role='status'
+              aria-live='polite'
+              {...testId('bw-announce')}
+            >
+              {announce}
+            </p>
+            {matchOver && (
+              <div className={styles.gameOver} role='status' {...testId('bw-game-over')}>
+                {gameOverText(state, getUsername, t)}
+              </div>
+            )}
+            {!isSpectator && !matchOver && (
+              <div className={styles.actionBar} {...testId('bw-actions')}>
+                <p className={styles.hint} aria-live='polite' {...testId('bw-hint')}>
+                  {hint}
+                </p>
+                {returning && state.scout_drawn.length > 0 && (
+                  <p className={styles.returnOrder} {...testId('bw-scout-drawn')}>
+                    {t('borderwatch.scout.drawnList', {
+                      cards: state.scout_drawn.map(cardName).join(', '),
+                    })}
+                  </p>
+                )}
+                {returning && (
+                  <p className={styles.returnOrder} {...testId('bw-scout-order')}>
+                    {returnCards.length === 0
+                      ? t('borderwatch.scout.none')
+                      : returnCards
+                          .map((c, i) =>
+                            t(
+                              i === 0
+                                ? 'borderwatch.scout.topItem'
+                                : 'borderwatch.scout.secondItem',
+                              {
+                                card: cardName(c),
+                                deck: t(`borderwatch.deckName.${deckOf(c)}`),
+                              },
+                            ),
+                          )
+                          .join(' · ')}
+                  </p>
+                )}
+                <div className={styles.buttons}>
+                  {(flow.step !== 'idle' || returnIds.length > 0) && (
                     <button
-                      key={d}
+                      type='button'
+                      className='btn btn-ghost'
+                      onClick={cancel}
+                      {...testId('bw-cancel')}
+                    >
+                      {t('borderwatch.action.cancel')}
+                    </button>
+                  )}
+                  {canPlay && flow.step === 'card' && selectedKind === 'scout' && (
+                    <button
                       type='button'
                       className='btn btn-primary'
-                      disabled={!deckDraw(d)}
-                      onClick={deckDraw(d)}
-                      {...testId(`bw-draw-${d}`)}
+                      onClick={() => submit(scoutPayload())}
+                      {...testId('bw-play-scout')}
                     >
-                      {t(`borderwatch.action.draw.${d}`, {
-                        count: d === 'troop' ? state.troop_count : state.order_count,
-                      })}
+                      {t('borderwatch.action.playScout')}
                     </button>
-                  ))}
-              {returning && returnCards.length === 2 && (
-                <button
-                  type='button'
-                  className='btn btn-ghost'
-                  onClick={() => setReturnIds(([a, b]) => [b, a])}
-                  {...testId('bw-scout-swap')}
-                >
-                  {t('borderwatch.action.swap')}
-                </button>
-              )}
-              {returning && (
-                <button
-                  type='button'
-                  className='btn btn-primary'
-                  disabled={returnCards.length !== returnCount || pending}
-                  onClick={() => submit(scoutReturnPayload(returnCards))}
-                  {...testId('bw-scout-return')}
-                >
-                  {t('borderwatch.action.returnCards', { count: returnCount })}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        <section
-          className={styles.panel}
-          data-position='bottom'
-          data-turn={(currentPlayerId === self && !matchOver) || undefined}
-          aria-label={t('borderwatch.playerArea', { name: getUsername(self) })}
-          {...testId(isSpectator ? 'bw-panel-self' : 'bw-local-panel')}
-        >
-          <PlayerHeader
-            name={getUsername(self)}
-            info={players.find(p => p.id === self)}
-            isTurn={currentPlayerId === self && !matchOver}
-            orders={myOrders}
-            ordersMode={ordersMode}
-            champion={state.champion_played[self] ?? false}
-            posts={state.posts.filter(p => p.owner === self).length}
-            tid='bw-self'
-          />
-          {ordersMode && !isSpectator && !matchOver && (
-            <p
-              className={styles.orderHint}
-              data-blocked={myOrders > oppOrders || undefined}
-              {...testId('bw-order-limit')}
-            >
-              {myOrders > oppOrders
-                ? t('borderwatch.orderLimit.blocked', { name: getUsername(opponent) })
-                : t('borderwatch.orderLimit.open')}
-            </p>
-          )}
-          <div className={styles.selfBody}>
-            <div className={styles.handArea}>
-              {isSpectator ? (
-                <OpponentHand
-                  count={state.hand_counts[self] ?? 0}
-                  anchorName={handAnchor(self)}
-                  label={t('borderwatch.opponentHand', {
-                    name: getUsername(self),
-                    count: state.hand_counts[self] ?? 0,
-                  })}
-                />
-              ) : (
-                <CardHand
-                  cards={handEntries}
-                  renderCard={(c, entry) => (
-                    <CardFace
-                      card={c}
-                      selected={entry.id === selectedHandId || returnIds.includes(entry.id)}
-                      tid={`bw-hand-${ids.hand.findIndex(h => h.id === entry.id)}`}
-                    />
                   )}
-                  label={t('borderwatch.yourHand', {
-                    count: ids.hand.length,
-                    limit: state.hand_limit,
-                  })}
-                  selectedId={returning ? null : selectedHandId}
-                  selectedIds={returning ? returnIds : undefined}
-                  onSelect={onHandSelect}
-                  inactive={!(canPlay || (returning && !pending))}
-                  anchorName={handAnchor(localPlayerId)}
-                  renderCaption={caption}
-                  emptyLabel={t('borderwatch.handEmpty')}
-                />
-              )}
-            </div>
-            {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the piles */}
-            <div className={styles.supply} aria-label={t('borderwatch.supply')} role='group'>
-              <div className={styles.pileSlot} {...testId('bw-deck-troop')}>
-                <CardPile
-                  count={state.troop_count}
-                  faceDown={true}
-                  anchorName={TROOP_DECK_ANCHOR}
-                  label={t('borderwatch.deckLabel.troop', { count: state.troop_count })}
-                  size='sm'
-                  onDraw={deckDraw('troop')}
-                />
-                <span className={styles.slotLabel}>
-                  {t('borderwatch.deckName.troop')} · {state.troop_count}
-                </span>
+                  {canPlay && flow.step === 'dest' && flow.card === 'ORD_REDEPLOY' && (
+                    <button
+                      type='button'
+                      className='btn btn-primary'
+                      onClick={() => submit(redeployPayload(flow.post, flow.target, -1))}
+                      {...testId('bw-redeploy-discard')}
+                    >
+                      {t('borderwatch.action.discardCard', { card: cardName(flow.target) })}
+                    </button>
+                  )}
+                  {mustPass && (
+                    <button
+                      type='button'
+                      className='btn btn-primary'
+                      onClick={() => submit(passPayload())}
+                      {...testId('bw-pass')}
+                    >
+                      {t('borderwatch.action.pass')}
+                    </button>
+                  )}
+                  {drawing &&
+                    (['troop', 'order'] as const)
+                      .filter(d => d === 'troop' || ordersMode)
+                      .map(d => (
+                        <button
+                          key={d}
+                          type='button'
+                          className='btn btn-primary'
+                          disabled={!deckDraw(d)}
+                          onClick={deckDraw(d)}
+                          {...testId(`bw-draw-${d}`)}
+                        >
+                          {t(`borderwatch.action.draw.${d}`, {
+                            count: d === 'troop' ? state.troop_count : state.order_count,
+                          })}
+                        </button>
+                      ))}
+                  {returning && returnCards.length === 2 && (
+                    <button
+                      type='button'
+                      className='btn btn-ghost'
+                      onClick={() => setReturnIds(([a, b]) => [b, a])}
+                      {...testId('bw-scout-swap')}
+                    >
+                      {t('borderwatch.action.swap')}
+                    </button>
+                  )}
+                  {returning && (
+                    <button
+                      type='button'
+                      className='btn btn-primary'
+                      disabled={returnCards.length !== returnCount || pending}
+                      onClick={() => submit(scoutReturnPayload(returnCards))}
+                      {...testId('bw-scout-return')}
+                    >
+                      {t('borderwatch.action.returnCards', { count: returnCount })}
+                    </button>
+                  )}
+                </div>
               </div>
-              {ordersMode && (
-                <div className={styles.pileSlot} {...testId('bw-deck-order')}>
+            )}
+          </div>
+        }
+        hand={
+          <section
+            className={styles.panel}
+            data-position='bottom'
+            data-turn={(currentPlayerId === self && !matchOver) || undefined}
+            aria-label={t('borderwatch.playerArea', { name: getUsername(self) })}
+            {...testId(isSpectator ? 'bw-panel-self' : 'bw-local-panel')}
+          >
+            <PlayerHeader
+              name={getUsername(self)}
+              info={players.find(p => p.id === self)}
+              isTurn={currentPlayerId === self && !matchOver}
+              orders={myOrders}
+              ordersMode={ordersMode}
+              champion={state.champion_played[self] ?? false}
+              posts={state.posts.filter(p => p.owner === self).length}
+              tid='bw-self'
+            />
+            <div className={styles.selfBody}>
+              <div className={styles.handArea}>
+                {isSpectator ? (
+                  <OpponentHand
+                    count={state.hand_counts[self] ?? 0}
+                    anchorName={handAnchor(self)}
+                    label={t('borderwatch.opponentHand', {
+                      name: getUsername(self),
+                      count: state.hand_counts[self] ?? 0,
+                    })}
+                  />
+                ) : (
+                  <CardHand
+                    cards={handEntries}
+                    renderCard={(c, entry) => (
+                      <CardFace
+                        card={c}
+                        selected={entry.id === selectedHandId || returnIds.includes(entry.id)}
+                        tid={`bw-hand-${ids.hand.findIndex(h => h.id === entry.id)}`}
+                      />
+                    )}
+                    label={t('borderwatch.yourHand', {
+                      count: ids.hand.length,
+                      limit: state.hand_limit,
+                    })}
+                    selectedId={returning ? null : selectedHandId}
+                    selectedIds={returning ? returnIds : undefined}
+                    onSelect={onHandSelect}
+                    inactive={!(canPlay || (returning && !pending))}
+                    anchorName={handAnchor(localPlayerId)}
+                    renderCaption={caption}
+                    emptyLabel={t('borderwatch.handEmpty')}
+                  />
+                )}
+              </div>
+              {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the piles */}
+              <div className={styles.supply} aria-label={t('borderwatch.supply')} role='group'>
+                <div className={styles.pileSlot} {...testId('bw-deck-troop')}>
                   <CardPile
-                    count={state.order_count}
+                    count={state.troop_count}
                     faceDown={true}
-                    anchorName={ORDER_DECK_ANCHOR}
-                    label={t('borderwatch.deckLabel.order', { count: state.order_count })}
+                    anchorName={TROOP_DECK_ANCHOR}
+                    label={t('borderwatch.deckLabel.troop', { count: state.troop_count })}
                     size='sm'
-                    onDraw={deckDraw('order')}
+                    onDraw={deckDraw('troop')}
                   />
                   <span className={styles.slotLabel}>
-                    {t('borderwatch.deckName.order')} · {state.order_count}
+                    {t('borderwatch.deckName.troop')} · {state.troop_count}
                   </span>
                 </div>
-              )}
-              <div className={styles.pileSlot} {...testId('bw-discard')}>
-                <CardZone
-                  cards={ids.discard}
-                  renderCard={c => <CardFace card={c} />}
-                  layout='pile'
-                  size='sm'
-                  anchorName={DISCARD_ANCHOR}
-                  label={t('borderwatch.discardLabel', {
-                    count: state.discard.length,
-                    top: state.discard.length
-                      ? cardName(state.discard[state.discard.length - 1])
-                      : t('borderwatch.discardEmpty'),
-                  })}
-                  emptyLabel={t('borderwatch.discardEmpty')}
-                  showCount={true}
-                />
-                <span className={styles.slotLabel}>{t('borderwatch.discard')}</span>
+                {ordersMode && (
+                  <div className={styles.pileSlot} {...testId('bw-deck-order')}>
+                    <CardPile
+                      count={state.order_count}
+                      faceDown={true}
+                      anchorName={ORDER_DECK_ANCHOR}
+                      label={t('borderwatch.deckLabel.order', { count: state.order_count })}
+                      size='sm'
+                      onDraw={deckDraw('order')}
+                    />
+                    <span className={styles.slotLabel}>
+                      {t('borderwatch.deckName.order')} · {state.order_count}
+                    </span>
+                  </div>
+                )}
+                <div className={styles.pileSlot} {...testId('bw-discard')}>
+                  <CardZone
+                    cards={ids.discard}
+                    renderCard={c => <CardFace card={c} />}
+                    layout='pile'
+                    size='sm'
+                    anchorName={DISCARD_ANCHOR}
+                    label={t('borderwatch.discardLabel', {
+                      count: state.discard.length,
+                      top: state.discard.length
+                        ? cardName(state.discard[state.discard.length - 1])
+                        : t('borderwatch.discardEmpty'),
+                    })}
+                    emptyLabel={t('borderwatch.discardEmpty')}
+                    showCount={true}
+                  />
+                  <span className={styles.slotLabel}>{t('borderwatch.discard')}</span>
+                </div>
               </div>
             </div>
-          </div>
-          {knownText.length > 0 && (
-            <p className={styles.meta} {...testId('bw-known-top')}>
-              {t('borderwatch.knownTop', { cards: knownText.join(', ') })}
-            </p>
-          )}
-        </section>
-      </div>
+          </section>
+        }
+      />
     </CardTable>
   )
 }

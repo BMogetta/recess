@@ -804,6 +804,7 @@
     "yourHand": "Tu mano, {{count}} de {{limit}} cartas",
     "handEmpty": "No tenés cartas en la mano",
     "supply": "Mazos y pila de descarte",
+    "sidePanel": "Detalles",
     "discard": "Descarte",
     "discardLabel": "Pila de descarte, {{count}} cartas, arriba: {{top}}",
     "discardEmpty": "Vacía",

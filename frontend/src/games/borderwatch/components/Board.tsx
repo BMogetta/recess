@@ -118,7 +118,6 @@ export function Board({
           )
         })}
       </div>
-      <p className={styles.legend}>{t('borderwatch.formationLegend')}</p>
     </section>
   )
 }
