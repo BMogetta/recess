@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"errors"
 	"strconv"
 	"strings"
@@ -495,6 +496,14 @@ func TestBackfillScan_ActivationPayloadShape(t *testing.T) {
 	}
 	if !strings.Contains(raw, "player_id") {
 		t.Errorf("payload missing player_id field: %q", raw)
+	}
+	// bot-runner uses these to drop an activation that went stale.
+	if decoded["human_id"] != human.String() {
+		t.Errorf("human_id = %v, want %s", decoded["human_id"], human)
+	}
+	issued, err := time.Parse(time.RFC3339Nano, fmt.Sprint(decoded["issued_at"]))
+	if err != nil || time.Since(issued) > time.Minute {
+		t.Errorf("issued_at = %v (%v), want a recent timestamp", decoded["issued_at"], err)
 	}
 }
 

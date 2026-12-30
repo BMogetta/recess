@@ -206,7 +206,11 @@ that serves only its own queue. Routing must be by queue: a server dequeues
 every task in its queues whatever the type, so a shared queue let one bot
 take another bot's task and archive it as "handler not found".
 **Retention:** 2 minutes. **Retry:** 0 (one-shot).
-**Payload:** `{"player_id": "<bot-uuid>"}`
+**Payload:** `{"player_id": "<bot-uuid>", "human_id": "<human-uuid>", "issued_at": "<RFC3339>"}`
+
+bot-runner drops (acks without playing) an activation older than 30s or
+whose human is no longer in `queue:ranked`, and returns the bot to
+`bot:available`. `human_id` and `issued_at` are optional for older tasks.
 
 #### `notification:friendship-requested`
 **Publisher:** user-service (on friend request created).
