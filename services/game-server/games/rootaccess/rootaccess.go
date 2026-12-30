@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -207,14 +208,19 @@ func validateDebuggerResolve(state engine.GameState, move engine.Move) error {
 // validateTarget checks that target is a valid, non-protected, non-eliminated
 // opponent. If allowSelf is true, the acting player is also a valid target.
 func validateTarget(state engine.GameState, actorID engine.PlayerID, target string, allowSelf bool) error {
-	if target == "" {
-		// Check if there is any valid target available; if not, the card
-		// resolves with no effect and the move is still legal.
-		return nil
-	}
 	eliminated := getStringSlice(state.Data, "eliminated")
 	protected := getStringSlice(state.Data, "protected")
 	players := getStringSlice(state.Data, "players")
+	if target == "" {
+		// Playing without a target is legal only when no opponent can be
+		// targeted; the card then resolves with no effect.
+		for _, id := range players {
+			if id != string(actorID) && !slices.Contains(eliminated, id) && !slices.Contains(protected, id) {
+				return errors.New("this card must target an opponent who is not eliminated or protected")
+			}
+		}
+		return nil
+	}
 
 	found := false
 	for _, id := range players {

@@ -105,8 +105,9 @@ All moves are "play a card". The payload names the `card` and, where needed, `ta
    - While a Debugger is pending (section 6), the only legal move is the Debugger resolution.
 2. **Targeting rules** (Ping, Sniffer, Buffer Overflow, Swap)
    - The target must be another player, not eliminated and not protected by a Firewall. Targeting yourself is illegal.
-   - If no valid target exists, the card is played with **no effect** (the payload has no target).
-3. **Ping:** a target and a `guess` are required when a target is named. The guess can be any card except Ping.
+   - **A target is mandatory while one exists:** if at least one other player is neither eliminated nor protected, the card must name one of them; playing it without a target is rejected.
+   - Only when no valid target exists (every opponent is protected or eliminated) is the card played with **no target** and **no effect**. The game UI and the bots offer exactly these choices.
+3. **Ping:** a target and a `guess` are required whenever a valid target exists. The guess can be any card except Ping.
 4. **Reboot:** the target may be any non-eliminated player, **including yourself**. An empty target means yourself. Other players must not be protected (your own Firewall does not stop you from targeting yourself).
 5. **Backdoor, Firewall, Encrypted Key, Root, Debugger:** no target.
 6. **Debugger resolution:** see section 6.
@@ -173,7 +174,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 
 ## 10. Edge cases and FAQ
 1. **Can I play Ping when every opponent is protected or eliminated?** Yes, with no target; it has no effect.
-2. **Can I play a card that needs a target without naming one while a valid target exists?** The engine accepts it and the card does nothing (see Open questions).
+2. **Can I play a card that needs a target without naming one while a valid target exists?** No. The move is rejected; you must pick a valid opponent. Only when every opponent is protected or eliminated is the card played without a target, with no effect.
 3. **What if I hold Encrypted Key and Root?** No forced play; the Encrypted Key rule applies only to Swap or Reboot.
 4. **What if my Reboot targets a player holding Root?** They discard it and are eliminated.
 5. **What if Reboot hits a player and the deck is empty?** The target takes the face-down set-aside card.
@@ -199,14 +200,13 @@ The text leaves room for the readings below. Each is what the code does; please 
 4. **IS-MCTS adapter:** bots search with information-set MCTS. Before each search the hidden state is re-sampled (determinization) from public information only: the bot's own hand, all discard piles, the face-up set-aside cards and, for the active bot, its own Debugger choices. The unknown pool is the 21-card composition minus those cards. It refills each active opponent's hand to its public size, then the deck to its public length, and the card left over becomes the face-down set-aside card. The shuffle seed is replaced so rollouts into later rounds deal random cards. The bot reads the filtered state, the same one a player sees.
 5. **Profiles:** `easy`, `medium`, `hard` and `aggressive` differ in iterations, determinizations, exploration constant and personality weights; harder profiles beat easier ones in a tournament test. A personality with non-zero aggressiveness or risk aversion makes rollouts epsilon-greedy (30% random): aggressive prefers targeted cards, risk-averse prefers Firewall and avoids Encrypted Key. Zero personality gives uniform random rollouts.
 6. **Evaluation:** a terminal state scores 1 (win), 0 (loss) or 0.5 (draw). Otherwise the score combines token progress (up to 0.7), a survival bonus (0.1) and the value of the best card in hand (up to 0.2).
-7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. The bot never chooses to play a targeted card without a target when a target exists.
+7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. A targeted card is never offered without a target while a target exists, matching the engine rule (section 5).
 
 ### Rules readings and mismatches
-8. **Targeting optional:** the engine accepts Ping, Sniffer, Buffer Overflow or Swap with no target even when a valid opponent exists; the card then does nothing. The UI never offers this when targets exist.
-9. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
-10. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
-11. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
-12. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+8. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
+9. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
+10. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
+11. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
 
 ---
 
