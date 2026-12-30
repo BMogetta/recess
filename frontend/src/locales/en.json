@@ -124,6 +124,24 @@
       "centralyard": "Central Yard",
       "borderwatch": "Borderwatch",
       "containmentprotocol": "Containment Protocol"
+    },
+    "leaderboard": {
+      "title": "Leaderboard",
+      "showBots": "Show bots",
+      "empty": "No ranked games played yet.",
+      "rank": "Rank",
+      "player": "Player",
+      "rating": "Rating",
+      "gamesShort": "Games",
+      "games": "Games played",
+      "winsShort": "W",
+      "wins": "Wins",
+      "lossesShort": "L",
+      "losses": "Losses",
+      "drawsShort": "D",
+      "draws": "Draws",
+      "winRateShort": "Win %",
+      "winRate": "Win rate"
     }
   },
   "room": {

@@ -124,6 +124,24 @@
       "centralyard": "Patio Central",
       "borderwatch": "Borderwatch",
       "containmentprotocol": "Protocolo de Contención"
+    },
+    "leaderboard": {
+      "title": "Clasificación",
+      "showBots": "Mostrar bots",
+      "empty": "Todavía no se jugaron partidas clasificatorias.",
+      "rank": "Puesto",
+      "player": "Jugador",
+      "rating": "Rating",
+      "gamesShort": "Partidas",
+      "games": "Partidas jugadas",
+      "winsShort": "G",
+      "wins": "Ganadas",
+      "lossesShort": "P",
+      "losses": "Perdidas",
+      "drawsShort": "E",
+      "draws": "Empatadas",
+      "winRateShort": "% vic.",
+      "winRate": "Porcentaje de victorias"
     }
   },
   "room": {

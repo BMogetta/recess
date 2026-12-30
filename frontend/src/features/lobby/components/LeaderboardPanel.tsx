@@ -13,6 +13,31 @@ interface Props {
   gameId: string
 }
 
+/** Short column label shown on screen, with the full name for assistive tech. */
+function ColumnHeader({
+  short,
+  full,
+  numeric = true,
+}: {
+  short: string
+  full: string
+  numeric?: boolean
+}) {
+  return (
+    <th scope='col' className={numeric ? styles.num : undefined} title={full}>
+      <span aria-hidden='true'>{short}</span>
+      <span className={styles.srOnly}>{full}</span>
+    </th>
+  )
+}
+
+/** Wins over decided-or-drawn games (W + L + D), rounded to a whole percent. */
+function winRate(entry: Pick<LeaderboardEntry, 'wins' | 'losses' | 'draws'>): string {
+  const games = entry.wins + entry.losses + entry.draws
+  if (games <= 0) return '\u2013'
+  return `${Math.round((entry.wins / games) * 100)}%`
+}
+
 export function LeaderboardPanel({ gameId }: Props) {
   const { t } = useTranslation()
   const [includeBots, setIncludeBots] = useState(false)
@@ -31,30 +56,48 @@ export function LeaderboardPanel({ gameId }: Props) {
   return (
     <section className={styles.section}>
       <header className={styles.header}>
-        <h2 className={styles.title}>Leaderboard</h2>
+        <h2 className={styles.title}>{t('lobby.leaderboard.title')}</h2>
         <label className={styles.toggle} {...testId('leaderboard-include-bots')}>
           <input
             type='checkbox'
             checked={includeBots}
             onChange={e => setIncludeBots(e.target.checked)}
           />
-          <span>Show bots</span>
+          <span>{t('lobby.leaderboard.showBots')}</span>
         </label>
       </header>
 
       {isLoading ? (
         <LeaderboardSkeleton />
       ) : entries.length === 0 ? (
-        <p className={styles.empty}>No ranked games played yet.</p>
+        <p className={styles.empty}>{t('lobby.leaderboard.empty')}</p>
       ) : (
         <table {...testId('leaderboard-table')} className={styles.table}>
           <thead>
             <tr>
-              <th>#</th>
-              <th>Player</th>
-              <th>Rating</th>
-              <th>W</th>
-              <th>L</th>
+              <ColumnHeader short='#' full={t('lobby.leaderboard.rank')} numeric={false} />
+              <th scope='col'>{t('lobby.leaderboard.player')}</th>
+              <th scope='col'>{t('lobby.leaderboard.rating')}</th>
+              <ColumnHeader
+                short={t('lobby.leaderboard.gamesShort')}
+                full={t('lobby.leaderboard.games')}
+              />
+              <ColumnHeader
+                short={t('lobby.leaderboard.winsShort')}
+                full={t('lobby.leaderboard.wins')}
+              />
+              <ColumnHeader
+                short={t('lobby.leaderboard.lossesShort')}
+                full={t('lobby.leaderboard.losses')}
+              />
+              <ColumnHeader
+                short={t('lobby.leaderboard.drawsShort')}
+                full={t('lobby.leaderboard.draws')}
+              />
+              <ColumnHeader
+                short={t('lobby.leaderboard.winRateShort')}
+                full={t('lobby.leaderboard.winRate')}
+              />
             </tr>
           </thead>
           <tbody>
@@ -84,8 +127,27 @@ export function LeaderboardPanel({ gameId }: Props) {
                   </Link>
                 </td>
                 <td className={styles.rating}>{Math.round(e.display_rating)}</td>
-                <td className={styles.win}>{e.games_played}</td>
-                <td className={styles.loss}>—</td>
+                <td className={styles.num} {...testId(`leaderboard-games-${e.player_id}`)}>
+                  {e.games_played}
+                </td>
+                <td
+                  className={`${styles.num} ${styles.win}`}
+                  {...testId(`leaderboard-wins-${e.player_id}`)}
+                >
+                  {e.wins}
+                </td>
+                <td
+                  className={`${styles.num} ${styles.loss}`}
+                  {...testId(`leaderboard-losses-${e.player_id}`)}
+                >
+                  {e.losses}
+                </td>
+                <td className={styles.num} {...testId(`leaderboard-draws-${e.player_id}`)}>
+                  {e.draws}
+                </td>
+                <td className={styles.num} {...testId(`leaderboard-winrate-${e.player_id}`)}>
+                  {winRate(e)}
+                </td>
               </tr>
             ))}
           </tbody>

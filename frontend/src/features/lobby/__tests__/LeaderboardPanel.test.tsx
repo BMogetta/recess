@@ -21,7 +21,10 @@ const entry: LeaderboardEntry = {
   username: 'alice',
   is_bot: false,
   display_rating: 1512,
-  games_played: 5,
+  games_played: 7,
+  wins: 4,
+  losses: 2,
+  draws: 1,
 }
 
 // Same defaults as the app (30s staleTime), so a board fetched moments ago
@@ -42,6 +45,35 @@ describe('LeaderboardPanel', () => {
   beforeEach(() => {
     vi.mocked(leaderboard.get).mockReset()
     vi.mocked(leaderboard.get).mockResolvedValue([entry])
+  })
+
+  it('shows games, wins, losses, draws and win rate for each player', async () => {
+    render(panel(newClient(), 'tictactoe'))
+
+    expect(await screen.findByTestId('leaderboard-games-p1')).toHaveTextContent('7')
+    expect(screen.getByTestId('leaderboard-wins-p1')).toHaveTextContent('4')
+    expect(screen.getByTestId('leaderboard-losses-p1')).toHaveTextContent('2')
+    expect(screen.getByTestId('leaderboard-draws-p1')).toHaveTextContent('1')
+    // 4 of 7 games won.
+    expect(screen.getByTestId('leaderboard-winrate-p1')).toHaveTextContent('57%')
+  })
+
+  it('computes win rate over W + L + D, not games played', async () => {
+    // games_played can count rated games from before the counts existed.
+    vi.mocked(leaderboard.get).mockResolvedValue([
+      { ...entry, games_played: 100, wins: 1, losses: 1, draws: 0 },
+    ])
+    render(panel(newClient(), 'tictactoe'))
+    expect(await screen.findByTestId('leaderboard-winrate-p1')).toHaveTextContent('50%')
+  })
+
+  it('names the short column headers for screen readers', async () => {
+    render(panel(newClient(), 'tictactoe'))
+
+    await screen.findByTestId('leaderboard-table')
+    for (const name of ['Wins', 'Losses', 'Draws', 'Win rate', 'Games played']) {
+      expect(screen.getByRole('columnheader', { name })).toBeInTheDocument()
+    }
   })
 
   it('refetches a board cached moments ago when it is shown again', async () => {
