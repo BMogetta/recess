@@ -1,0 +1,333 @@
+/* Board.module.css: the nine Border Posts. Each column is the opponent's
+   side (top, growing up from the marker), the post marker, and the bottom
+   player's side (growing down). Sides always reserve four slots so markers
+   line up whatever each post's capacity. */
+
+.boardWrap {
+  --bw-slot-h: 36px;
+  --bw-slot-gap: var(--space-1);
+  --bw-side-h: calc(var(--bw-slot-h) * 4 + var(--bw-slot-gap) * 3 + var(--space-2));
+  --bw-col-min: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  background: radial-gradient(ellipse at 50% 50%, var(--color-table) 0%, transparent 80%);
+  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: inset 0 1px 24px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+}
+
+/* The row scrolls inside the board on narrow screens; the page never does. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(var(--bw-col-min), 1fr));
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: var(--space-1);
+}
+
+.post {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+  scroll-snap-align: start;
+  border-radius: var(--radius-md);
+}
+
+.sideWrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sideWrap[data-position="self"] {
+  flex-direction: column-reverse;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--bw-slot-gap);
+  height: var(--bw-side-h);
+  width: 100%;
+  margin: 0;
+  padding: var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.side[data-position="opp"] {
+  flex-direction: column-reverse;
+}
+
+button.side {
+  cursor: pointer;
+  border: 1px dashed var(--color-interactive);
+  background: var(--color-interactive-glow);
+}
+
+button.side:hover {
+  background: color-mix(in srgb, var(--color-interactive) 22%, transparent);
+}
+
+.slot,
+.slotButton {
+  display: block;
+  flex: none;
+  height: var(--bw-slot-h);
+  width: 100%;
+}
+
+.slot[data-empty] {
+  border: 1px dashed var(--color-border-bright);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-bg-base) 35%, transparent);
+}
+
+.slotButton {
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--color-interactive);
+  animation: bw-pulse 1.6s ease-in-out infinite;
+}
+
+.slotButton:hover {
+  transform: translateY(-1px);
+}
+
+@keyframes bw-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--color-interactive);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--color-interactive),
+      0 0 12px 2px var(--color-interactive-glow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slotButton {
+    animation: none;
+  }
+}
+
+/* Formation hint under (or above) each side. */
+.formation {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  align-content: center;
+  height: calc(var(--text-2xs) * 2.4 + 4px);
+  overflow: hidden;
+  padding: 1px var(--space-1);
+  font-size: var(--text-2xs);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border-bright);
+  border-radius: var(--radius-md);
+}
+
+.formation[data-complete] {
+  color: var(--color-text-primary);
+  border-style: solid;
+  border-color: var(--color-interactive);
+  background: var(--color-interactive-glow);
+}
+
+.formation[data-none] {
+  border-color: transparent;
+  color: var(--color-text-muted);
+}
+
+.tierName {
+  font-weight: 600;
+}
+
+.tierSum {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* Post marker */
+
+.markerWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  justify-content: center;
+}
+
+.marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 56px;
+  margin: 0;
+  padding: var(--space-1);
+  border: 2px solid var(--color-border-bright);
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.marker[data-owner="self"] {
+  border-color: var(--color-interactive);
+  background: color-mix(in srgb, var(--color-interactive) 22%, var(--color-bg-elevated));
+}
+
+.marker[data-owner="opp"] {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 18%, var(--color-bg-elevated));
+}
+
+button.marker {
+  cursor: pointer;
+  border-style: dashed;
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 0 3px var(--color-interactive-glow);
+}
+
+.post[data-claimable] .marker {
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 14px 2px var(--color-interactive-glow);
+}
+
+.number {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.terrain {
+  display: flex;
+  gap: 2px;
+  min-height: 0;
+}
+
+.terrainTag {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: var(--color-interactive);
+}
+
+.terrainTag svg {
+  width: 100%;
+  height: 100%;
+}
+
+.secured {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-3xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+button.marker[data-claim] {
+  border-style: solid;
+  border-color: var(--color-interactive);
+  background: var(--color-interactive);
+  color: var(--color-bg-base);
+  animation: bw-pulse 1.6s ease-in-out infinite;
+}
+
+button.marker[data-claim]:hover {
+  background: var(--color-interactive-hover);
+}
+
+button.marker[data-claim] .terrainTag {
+  color: inherit;
+}
+
+.claimLabel {
+  font-size: var(--text-3xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.marker[data-claim] {
+    animation: none;
+  }
+}
+
+.legend {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+@media (max-width: 1024px) {
+  .boardWrap {
+    --bw-col-min: 76px;
+    padding: var(--space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .boardWrap {
+    --bw-slot-h: 30px;
+    --bw-col-min: 60px;
+    padding: var(--space-2) var(--space-1);
+  }
+  .board {
+    gap: var(--space-1);
+  }
+  .number {
+    font-size: var(--text-base);
+  }
+  /* Narrow columns wrap tier names onto a third line. */
+  .formation {
+    height: calc(var(--text-2xs) * 3.6 + 4px);
+  }
+}
+
+/* State overrides, after the base rules they refine. */
+
+.slot[data-picked] {
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 0 0 2px var(--color-interactive),
+    0 0 12px 2px var(--color-interactive-glow);
+}
+
+.post[data-owner] .side {
+  opacity: 0.75;
+}
+
+button.side:focus-visible,
+.slotButton:focus-visible,
+button.marker:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}

@@ -120,7 +120,8 @@
     "gameNames": {
       "tictactoe": "TicTacToe",
       "rootaccess": "Root Access",
-      "centralyard": "Central Yard"
+      "centralyard": "Central Yard",
+      "borderwatch": "Borderwatch"
     }
   },
   "room": {
@@ -493,6 +494,249 @@
       "modeQuick": "Quick: a single round."
     },
     "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match."
+  },
+  "borderwatch": {
+    "troopName": "{{faction}} {{value}}",
+    "factions": {
+      "crimson": "Crimson",
+      "sapphire": "Sapphire",
+      "emerald": "Emerald",
+      "amber": "Amber",
+      "purple": "Purple",
+      "slate": "Slate"
+    },
+    "units": {
+      "crimson": "Heavy Infantry",
+      "sapphire": "Archers",
+      "emerald": "Rangers",
+      "amber": "Cavalry",
+      "purple": "Arcanists",
+      "slate": "Sappers"
+    },
+    "orders": {
+      "champion": "Guard Champion",
+      "vanguard": "Vanguard",
+      "squire": "Squire",
+      "blizzard": "Blizzard",
+      "trench": "Trench",
+      "scout": "Scout Report",
+      "redeploy": "Redeploy",
+      "ambush": "Ambush",
+      "defector": "Defector"
+    },
+    "orderShort": {
+      "champion": "Any faction, 1-9",
+      "vanguard": "Any faction, 7",
+      "squire": "Any faction, 1-3",
+      "blizzard": "Sum only",
+      "trench": "4 cards a side",
+      "scout": "Draw 3, return 2",
+      "redeploy": "Move or discard yours",
+      "ambush": "Discard a foe card",
+      "defector": "Steal a foe troop"
+    },
+    "wildValue": {
+      "champion": "1-9",
+      "vanguard": "7",
+      "squire": "1-3"
+    },
+    "kinds": {
+      "troop": "Troop",
+      "wild": "Wild",
+      "terrain": "Terrain",
+      "scout": "Maneuver",
+      "redeploy": "Maneuver",
+      "ambush": "Maneuver",
+      "defector": "Maneuver",
+      "unknown": "Order"
+    },
+    "board": "Border Posts",
+    "post": {
+      "label": "Post {{n}}, {{status}}.",
+      "contested": "contested",
+      "securedByYou": "secured by you",
+      "securedBy": "secured by {{name}}",
+      "terrain": "Terrain: {{list}}.",
+      "claimable": "You can claim it now."
+    },
+    "side": {
+      "empty": "empty, {{capacity}} slots"
+    },
+    "formation": {
+      "none": "no formation can be completed",
+      "noneShort": "Cannot complete",
+      "complete": "complete",
+      "potential": "potential"
+    },
+    "formationLabel": "{{tier}} {{state}} {{sum}}",
+    "formationLegend": "Formation hints: dashed is the best still reachable, solid is complete.",
+    "tiers": {
+      "color_run": "Royal Phalanx",
+      "same_value": "Veteran Trio",
+      "color": "Single Banner",
+      "run": "Mixed Squad",
+      "sum": "Brute Force"
+    },
+    "action": {
+      "claim": "Claim",
+      "claimPost": "Claim post {{n}}",
+      "cancel": "Cancel",
+      "playScout": "Play Scout Report",
+      "discardCard": "Discard {{card}}",
+      "pass": "Pass",
+      "draw": {
+        "troop": "Draw troop ({{count}})",
+        "order": "Draw order ({{count}})"
+      },
+      "swap": "Swap order",
+      "returnCards": "Put back ({{count}})"
+    },
+    "target": {
+      "place": "Place {{card}} on post {{n}}",
+      "terrain": "Put {{card}} on post {{n}}",
+      "redeploy": "Move {{card}} from post {{n}}",
+      "ambush": "Discard {{card}} from post {{n}}",
+      "defector": "Take {{card}} from post {{n}}",
+      "moveTo": "Move {{card}} to post {{n}}"
+    },
+    "blocked": {
+      "orderLimit": "Blocked by the order limit",
+      "championLimit": "Blocked: you already played a Guard Champion",
+      "noSlot": "Blocked: no open slot",
+      "noTarget": "Blocked: no valid target"
+    },
+    "blockedShort": {
+      "orderLimit": "Order limit",
+      "championLimit": "Champion used",
+      "noSlot": "No slot",
+      "noTarget": "No target"
+    },
+    "scout": {
+      "top": "On top",
+      "second": "Second",
+      "none": "No cards picked yet.",
+      "topItem": "Top: {{card}} ({{deck}})",
+      "secondItem": "Then: {{card}} ({{deck}})",
+      "drawnList": "Drawn this turn: {{cards}}"
+    },
+    "deckName": {
+      "troop": "Troop Deck",
+      "order": "Order Deck"
+    },
+    "deckLabel": {
+      "troop": "Troop Deck, {{count}} cards",
+      "order": "Order Deck, {{count}} cards"
+    },
+    "turnBadge": "Turn {{n}}",
+    "mode": {
+      "base": "Base",
+      "orders": "Orders"
+    },
+    "playerArea": "{{name}}'s area",
+    "opponentHand": "{{name}}'s hand, {{count}} cards",
+    "handOrders": "Order cards in hand: {{count}}",
+    "sideOf": "{{name}}'s side",
+    "yourSide": "Your side",
+    "yourHand": "Your hand, {{count}} of {{limit}} cards",
+    "handEmpty": "No cards in hand",
+    "supply": "Decks and discard pile",
+    "discard": "Discard",
+    "discardLabel": "Discard pile, {{count}} cards, top: {{top}}",
+    "discardEmpty": "Empty",
+    "orderLimit": {
+      "blocked": "Order limit: you have played more Order cards than {{name}}. You can play another once they play one.",
+      "open": "Order limit: you may play an Order card now, as long as you have not played more than your opponent."
+    },
+    "knownTop": "You put these on top of the decks: {{cards}}",
+    "bot": "Bot {{profile}}",
+    "turn": "Turn",
+    "postsSecured": "Posts: {{count}}",
+    "ordersPlayed": "Orders played: {{count}}",
+    "championUsed": "Champion used",
+    "hint": {
+      "waiting": "Waiting for {{name}}.",
+      "sending": "Sending...",
+      "draw": "Draw a card: pick the Troop Deck or the Order Deck.",
+      "scoutDraw": "Scout Report: {{count}} draws left. Pick a deck.",
+      "scoutReturn": "Scout Report: pick {{count}} cards to put back. The first one you pick goes on top.",
+      "redeployDest": "Choose a highlighted post to move {{card}} to, or discard it.",
+      "defectorDest": "Choose a highlighted post on your side for {{card}}.",
+      "place": "Choose a highlighted side for {{card}}.",
+      "terrain": "Choose a contested post for {{card}}.",
+      "scout": "Scout Report: draw 3 cards, then put 2 back. Confirm to play it.",
+      "redeploy": "Redeploy: choose one of your cards on a contested post.",
+      "ambush": "Ambush: choose an opponent card on a contested post to discard.",
+      "defector": "Defector: choose an opponent troop on a contested post to take.",
+      "mustPass": "No card in your hand can be played. Pass your turn.",
+      "claimOrPlay": "You can claim a post. Claim first, then play a card.",
+      "play": "Select a card from your hand to play."
+    },
+    "log": {
+      "claim": "{{name}} secured post {{n}}.",
+      "pass": "{{name}} passed.",
+      "draw": "{{name}} drew from the {{deck}}.",
+      "scoutDraw": "{{name}} drew from the {{deck}} with a Scout Report.",
+      "scoutReturn": "{{name}} put {{count}} cards back on top of the decks.",
+      "timeout": "{{name}} ran out of time.",
+      "terrain": "{{name}} put {{card}} on post {{n}}.",
+      "scout": "{{name}} played a Scout Report.",
+      "ambush": "{{name}} ambushed {{target}} on post {{n}}.",
+      "redeployDiscard": "{{name}} redeployed {{target}} from post {{n}} to the discard pile.",
+      "redeploy": "{{name}} redeployed {{target}} from post {{n}} to post {{to}}.",
+      "defector": "{{name}} took {{target}} from post {{n}} to their post {{to}}.",
+      "play": "{{name}} played {{card}} on post {{n}}."
+    },
+    "gameOver": {
+      "line": "{{name}} wins with 3 adjacent posts.",
+      "majority": "{{name}} wins with 5 posts.",
+      "stalemate": "Stalemate: the game is a draw.",
+      "stalemateWin": "Stalemate: {{name}} wins.",
+      "forfeit": "{{loser}} forfeited. {{name}} wins.",
+      "winner": "{{name}} wins.",
+      "draw": "The game is a draw."
+    },
+    "rules": {
+      "objective": "Objective",
+      "objectiveDesc": "Two players fight over 9 Border Posts in a row. Build formations of troop cards on your side of each post, claim the posts you win, and secure 3 adjacent posts or any 5 posts.",
+      "modes": "Modes",
+      "modeBase": "Base: 54 troop cards (factions Crimson, Sapphire, Emerald, Amber, Purple and Slate, values 1 to 9). Hand of 6.",
+      "modeOrders": "Orders: adds the 10-card Order Deck. Hand of 7. You draw from either deck.",
+      "turn": "Your turn",
+      "turnClaim": "Claim: secure any posts you have won. Only at the start of your turn, before playing.",
+      "turnPlay": "Play one card: a troop or wild card onto your side of a contested post with an open slot (3 slots, 4 with Trench), or an Order card. Pass only when no card in hand can be played.",
+      "turnDraw": "Draw one card from a deck of your choice (skipped after a Scout Report, or when both decks are empty). Your hand never exceeds its limit.",
+      "formations": "Formations, strongest first",
+      "tierColorRun": "Royal Phalanx: same faction, consecutive values.",
+      "tierSameValue": "Veteran Trio: all the same value.",
+      "tierColor": "Single Banner: same faction.",
+      "tierRun": "Mixed Squad: consecutive values, mixed factions.",
+      "tierSum": "Brute Force: anything else, ranked by sum.",
+      "ties": "Tie-breakers",
+      "tieTier": "The higher formation wins.",
+      "tieSum": "Same formation: the higher sum of values wins.",
+      "tieFirst": "Same formation and sum: whoever filled their side of the post first wins.",
+      "claiming": "Claiming",
+      "claimFull": "Both sides full: the stronger side may claim the post.",
+      "claimProvable": "Early claim: with your side full, you may claim when no completion of your opponent's side, using cards that are neither on the board nor in the discard pile, could beat or tie you.",
+      "claimPublic": "Only public information counts: cards in your own hand are not excluded, and unplayed wild Order cards are ignored.",
+      "claimLocked": "Cards on a secured post are locked for the rest of the game.",
+      "winning": "Winning",
+      "winLine": "Secure 3 adjacent posts.",
+      "winMajority": "Secure any 5 posts.",
+      "orders": "Order cards",
+      "ordersLimit": "You may play an Order card only if you have played no more Order cards than your opponent.",
+      "ordersChampionLimit": "Each player may play at most one Guard Champion per game.",
+      "orderCards": "The Order Deck",
+      "cardChampion": "Guard Champion (2): wild troop, counts as any faction and any value from 1 to 9.",
+      "cardVanguard": "Vanguard: wild troop, counts as a 7 of any faction.",
+      "cardSquire": "Squire: wild troop, counts as a 1, 2 or 3 of any faction.",
+      "cardBlizzard": "Blizzard: terrain on a contested post. Formations are ignored there; only the sum counts.",
+      "cardTrench": "Trench: terrain on a contested post. Both sides need 4 cards instead of 3.",
+      "cardScout": "Scout Report: draw 3 cards from any mix of decks, then put 2 cards from your hand back on top of their own decks. No normal draw that turn.",
+      "cardRedeploy": "Redeploy: move one of your cards on a contested post to another contested post with an open slot, or discard it.",
+      "cardAmbush": "Ambush: discard one opponent card from a contested post.",
+      "cardDefector": "Defector: take one opponent troop card (not a wild card) from a contested post onto your side of a different contested post with an open slot."
+    }
   },
   "errors": {
     "unauthorized": "You need to log in to do that.",

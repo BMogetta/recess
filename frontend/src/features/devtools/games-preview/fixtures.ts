@@ -1,4 +1,5 @@
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
+import { borderwatchFixture } from './borderwatchFixtures'
 import { centralYardFixture } from './centralYardFixtures'
 
 // ---------------------------------------------------------------------------
@@ -16,9 +17,16 @@ export const PREVIEW_SCENARIOS = [
   'spectator',
   'sellBonus',
   'roundEnd',
+  'claimable',
+  'ordersTargeting',
+  'drawPhase',
+  'scoutReturn',
 ] as const
 export type PreviewScenario = (typeof PREVIEW_SCENARIOS)[number]
-type CommonScenario = Exclude<PreviewScenario, 'sellBonus' | 'roundEnd'>
+type CommonScenario = Exclude<
+  PreviewScenario,
+  'sellBonus' | 'roundEnd' | 'claimable' | 'ordersTargeting' | 'drawPhase' | 'scoutReturn'
+>
 
 export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   start: 'Start',
@@ -29,6 +37,10 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   spectator: 'Spectator',
   sellBonus: 'Sell with bonus',
   roundEnd: 'Round end',
+  claimable: 'Claimable post',
+  ordersTargeting: 'Order targeting',
+  drawPhase: 'Draw phase',
+  scoutReturn: 'Scout return',
 }
 
 export interface PreviewPlayer {
@@ -355,7 +367,7 @@ function ticTacToeFixture(scenario: CommonScenario): PreviewFixture<TicTacToeSta
   }
 }
 
-export const PREVIEW_GAMES = ['rootaccess', 'tictactoe', 'centralyard'] as const
+export const PREVIEW_GAMES = ['rootaccess', 'tictactoe', 'centralyard', 'borderwatch'] as const
 export type PreviewGame = (typeof PREVIEW_GAMES)[number]
 
 const COMMON_SCENARIOS: readonly CommonScenario[] = [
@@ -372,10 +384,31 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
   rootaccess: COMMON_SCENARIOS,
   tictactoe: COMMON_SCENARIOS,
   centralyard: ['start', 'mid', 'sellBonus', 'roundEnd', 'gameOver', 'opponentTurn', 'spectator'],
+  borderwatch: [
+    'start',
+    'mid',
+    'claimable',
+    'ordersTargeting',
+    'drawPhase',
+    'scoutReturn',
+    'gameOver',
+    'opponentTurn',
+    'spectator',
+  ],
 }
 
+type CentralYardScenario = Parameters<typeof centralYardFixture>[0]
+type BorderwatchScenario = Parameters<typeof borderwatchFixture>[0]
+
 export function getFixture(game: PreviewGame, scenario: PreviewScenario): PreviewFixture<unknown> {
-  if (game === 'centralyard') return centralYardFixture(scenario)
+  // Scenarios a game does not offer (from a stale URL) fall back to mid-game.
+  const offered = GAME_SCENARIOS[game].includes(scenario) || scenario === 'myTurn'
+  if (game === 'centralyard') {
+    return centralYardFixture((offered ? scenario : 'mid') as CentralYardScenario)
+  }
+  if (game === 'borderwatch') {
+    return borderwatchFixture((offered ? scenario : 'mid') as BorderwatchScenario)
+  }
   // Games without a scenario fall back to their mid-game fixture.
   const s = (GAME_SCENARIOS[game].includes(scenario) ? scenario : 'mid') as CommonScenario
   return game === 'rootaccess' ? rootAccessFixture(s) : ticTacToeFixture(s)

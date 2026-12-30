@@ -31,5 +31,6 @@ export const Flags = {
   GameTicTacToeEnabled: 'game-tictactoe-enabled',
   GameRootAccessEnabled: 'game-rootaccess-enabled',
   GameCentralYardEnabled: 'game-centralyard-enabled',
+  GameBorderwatchEnabled: 'game-borderwatch-enabled',
   DevtoolsForAdmins: 'devtools-for-admins',
 } as const

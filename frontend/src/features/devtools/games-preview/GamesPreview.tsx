@@ -4,9 +4,15 @@ import { GameTopBar } from '@/features/game/components/GameTopBar'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
-import type { CentralYardState, RootAccessState, TicTacToeState } from '@/games/registry'
+import type {
+  BorderwatchState,
+  CentralYardState,
+  RootAccessState,
+  TicTacToeState,
+} from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import { testId } from '@/utils/testId'
+import { applyBorderwatchMove, borderwatchOpponentMove } from './borderwatchFixtures'
 import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
 import { DicePreview } from './DicePreview'
 import {
@@ -56,6 +62,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
   centralyard: 'Central Yard',
+  borderwatch: 'Borderwatch',
 }
 
 export interface GamesPreviewSelection {
@@ -287,6 +294,29 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
     return () => window.clearTimeout(t)
   }, [live, game, fixture])
 
+  // Borderwatch preview opponent: claims, then plays one troop, after a pause.
+  useEffect(() => {
+    if (!live || game !== 'borderwatch' || fixture.isOver || fixture.isSpectator) return
+    if (fixture.currentPlayerId === fixture.localPlayerId) return
+    const t = window.setTimeout(() => {
+      setFixture(f => {
+        const s = f.state as BorderwatchState
+        const bot = f.currentPlayerId
+        const res = applyBorderwatchMove(s, bot, borderwatchOpponentMove(s, bot))
+        const over = res.state.phase === 'game_over'
+        return {
+          ...f,
+          state: res.state,
+          currentPlayerId: res.currentPlayerId,
+          disabled: res.currentPlayerId !== f.localPlayerId || over,
+          isOver: over,
+          winnerId: over ? res.state.winner_id || null : null,
+        }
+      })
+    }, OPPONENT_THINK_MS)
+    return () => window.clearTimeout(t)
+  }, [live, game, fixture])
+
   function handleMove(payload: Record<string, unknown>): Promise<boolean> {
     if (rejectNext) {
       // Simulates the server refusing the move: nothing changes.
@@ -317,6 +347,22 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
           })
         }, OPPONENT_THINK_MS),
       )
+      return
+    }
+
+    if (game === 'borderwatch') {
+      setFixture(f => {
+        const res = applyBorderwatchMove(f.state as BorderwatchState, f.localPlayerId, payload)
+        const over = res.state.phase === 'game_over'
+        return {
+          ...f,
+          state: res.state,
+          currentPlayerId: res.currentPlayerId,
+          disabled: res.currentPlayerId !== f.localPlayerId || over,
+          isOver: over,
+          winnerId: over ? res.state.winner_id || null : null,
+        }
+      })
       return
     }
 

@@ -1,0 +1,352 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { borderwatchFixture } from '@/features/devtools/games-preview/borderwatchFixtures'
+import { Borderwatch } from '../Borderwatch'
+import type { BorderwatchState } from '../types'
+
+vi.mock('@/features/game/top-bar-slot', () => ({
+  useGameTopBarSlot: () => null,
+}))
+
+const ME = 'p-local'
+const BOT = 'p-bot'
+
+type Scenario = Parameters<typeof borderwatchFixture>[0]
+
+function renderState(
+  scenario: Scenario,
+  edit: (s: BorderwatchState) => BorderwatchState = s => s,
+  onMove = vi.fn(() => Promise.resolve(true)),
+) {
+  const f = borderwatchFixture(scenario)
+  const utils = render(
+    <Borderwatch
+      state={edit(f.state)}
+      currentPlayerId={f.currentPlayerId}
+      localPlayerId={f.localPlayerId}
+      onMove={onMove}
+      disabled={f.disabled}
+      isOver={f.isOver}
+      players={f.players}
+    />,
+  )
+  return { ...utils, onMove, fixture: f }
+}
+
+function hand() {
+  return within(screen.getByTestId('card-hand'))
+}
+
+/** Every contested side of mine full, so troops have nowhere to go. */
+function fillMySides(s: BorderwatchState): BorderwatchState {
+  return {
+    ...s,
+    posts: s.posts.map(p => {
+      if (p.owner) return p
+      const cards = [...p.sides[ME].cards]
+      while (cards.length < p.capacity) cards.push(`SLATE_${cards.length + 1}`)
+      return { ...p, sides: { ...p.sides, [ME]: { ...p.sides[ME], cards } } }
+    }),
+  }
+}
+
+describe('Borderwatch', () => {
+  it('renders nine posts with both sides and per-post slots', () => {
+    renderState('mid')
+    for (let i = 0; i < 9; i++) {
+      expect(screen.getByTestId(`bw-post-${i}`)).toBeInTheDocument()
+      expect(screen.getByTestId(`bw-side-${i}-me`)).toBeInTheDocument()
+      expect(screen.getByTestId(`bw-side-${i}-opp`)).toBeInTheDocument()
+    }
+    expect(screen.getByTestId('bw-post-2')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining(
+        'Your side: Crimson 9, Crimson 8, Crimson 7, Royal Phalanx complete 24.',
+      ),
+    )
+    expect(screen.getByTestId('bw-post-5')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Terrain: Trench.'),
+    )
+    expect(screen.getByTestId('bw-post-1')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('secured by marshal'),
+    )
+  })
+
+  it('plays a troop on a post', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('mid')
+    await user.click(hand().getByRole('button', { name: 'Crimson 6' }))
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent(
+      'Choose a highlighted side for Crimson 6.',
+    )
+    // Post 3 (index 2) is full on my side: not offered.
+    expect(screen.getByTestId('bw-side-2-me').tagName).toBe('DIV')
+    await user.click(screen.getByRole('button', { name: /^Place Crimson 6 on post 5\./ }))
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card: 'CRIMSON_6', post: 4 })
+  })
+
+  it('shows the claim button only on posts claimable by me', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('claimable')
+    expect(screen.getAllByTestId(/^bw-claim-/)).toHaveLength(1)
+    await user.click(screen.getByTestId('bw-claim-2'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'claim', post: 2 })
+  })
+
+  it('hides claims when the opponent may claim, or outside the claim phase', () => {
+    const { unmount } = renderState('claimable', s => ({
+      ...s,
+      posts: s.posts.map((p, i) => (i === 2 ? { ...p, claimable_by: BOT } : p)),
+    }))
+    expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
+    unmount()
+    renderState('claimable', s => ({ ...s, phase: 'draw' }))
+    expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
+  })
+
+  it('ambushes an opponent card', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Ambush' }))
+    // My own cards are not targets.
+    expect(screen.getByTestId('bw-side-2-me-card-0').tagName).toBe('SPAN')
+    await user.click(screen.getByRole('button', { name: 'Discard Slate 7 from post 8' }))
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'play',
+      card: 'ORD_AMBUSH',
+      post: 7,
+      target: 'SLATE_7',
+    })
+  })
+
+  it('redeploys one of my cards to the discard pile', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Redeploy' }))
+    await user.click(screen.getByRole('button', { name: 'Move Crimson 9 from post 3' }))
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('to move Crimson 9 to, or discard it')
+    await user.click(screen.getByTestId('bw-redeploy-discard'))
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'play',
+      card: 'ORD_REDEPLOY',
+      post: 2,
+      target: 'CRIMSON_9',
+      to_post: -1,
+    })
+  })
+
+  it('redeploys a card to another post', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Redeploy' }))
+    await user.click(screen.getByRole('button', { name: 'Move Crimson 9 from post 3' }))
+    // The source post is never a destination.
+    expect(screen.getByTestId('bw-side-2-me').tagName).toBe('DIV')
+    await user.click(screen.getByRole('button', { name: /^Move Crimson 9 to post 9\./ }))
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'play',
+      card: 'ORD_REDEPLOY',
+      post: 2,
+      target: 'CRIMSON_9',
+      to_post: 8,
+    })
+  })
+
+  it('takes an opponent troop with Defector, never a wild card', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Defector' }))
+    expect(screen.getByTestId('bw-side-0-opp-card-1').tagName).toBe('SPAN')
+    await user.click(screen.getByRole('button', { name: 'Take Amber 2 from post 1' }))
+    await user.click(screen.getByRole('button', { name: /^Move Amber 2 to post 5\./ }))
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'play',
+      card: 'ORD_DEFECTOR',
+      post: 0,
+      target: 'AMBER_2',
+      to_post: 4,
+    })
+  })
+
+  it('cancels a targeting flow with the button or Escape', async () => {
+    const user = userEvent.setup()
+    renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Ambush' }))
+    expect(screen.getAllByRole('button', { name: /^Discard .* from post/ }).length).toBeGreaterThan(
+      0,
+    )
+    await user.keyboard('{Escape}')
+    expect(screen.queryAllByRole('button', { name: /^Discard .* from post/ })).toHaveLength(0)
+    await user.click(hand().getByRole('button', { name: 'Ambush' }))
+    await user.click(screen.getByTestId('bw-cancel'))
+    expect(screen.queryByTestId('bw-cancel')).not.toBeInTheDocument()
+  })
+
+  it('plays a Scout Report after confirming', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Scout Report' }))
+    await user.click(screen.getByTestId('bw-play-scout'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card: 'ORD_SCOUT' })
+  })
+
+  it('puts a terrain card on a contested post marker', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('ordersTargeting', s => ({
+      ...s,
+      hands: { [ME]: ['ORD_BLIZZARD', 'CRIMSON_6'], [BOT]: [] },
+      posts: s.posts.map(p => ({ ...p, blizzard: false })),
+    }))
+    await user.click(hand().getByRole('button', { name: 'Blizzard' }))
+    // Secured posts are not offered.
+    expect(screen.getByTestId('bw-marker-1').tagName).toBe('DIV')
+    await user.click(screen.getByRole('button', { name: 'Put Blizzard on post 5' }))
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card: 'ORD_BLIZZARD', post: 4 })
+  })
+
+  it('blocks order cards past the order limit and says why', () => {
+    renderState('ordersTargeting', s => ({ ...s, orders_played: { [ME]: 3, [BOT]: 2 } }))
+    expect(
+      hand().getByRole('button', { name: 'Ambush Blocked by the order limit' }),
+    ).toHaveAttribute('data-disabled', 'true')
+    expect(screen.getByTestId('bw-order-limit')).toHaveTextContent(
+      'you have played more Order cards than marshal',
+    )
+  })
+
+  it('blocks a second Guard Champion', () => {
+    renderState('ordersTargeting', s => ({
+      ...s,
+      champion_played: { [ME]: true, [BOT]: false },
+    }))
+    expect(
+      hand().getByRole('button', {
+        name: 'Guard Champion Blocked: you already played a Guard Champion',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('chooses a deck in the draw phase', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('drawPhase')
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('Draw a card')
+    await user.click(screen.getByTestId('bw-draw-order'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'order' })
+  })
+
+  it('uses scout_draw while a Scout Report is drawing', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('drawPhase', s => ({ ...s, phase: 'scout_draw', scout_left: 2 }))
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('2 draws left')
+    await user.click(screen.getByTestId('bw-draw-troop'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'scout_draw', deck: 'troop' })
+  })
+
+  it('selects the Scout Report return cards and their order', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('scoutReturn')
+    const submit = screen.getByTestId('bw-scout-return')
+    expect(submit).toBeDisabled()
+    await user.click(hand().getByRole('button', { name: 'Crimson 5' }))
+    expect(submit).toBeDisabled()
+    await user.click(hand().getByRole('button', { name: 'Sapphire 6' }))
+    expect(screen.getByTestId('bw-scout-order')).toHaveTextContent(
+      'Top: Crimson 5 (Troop Deck) · Then: Sapphire 6 (Troop Deck)',
+    )
+    // A third pick is ignored: exactly two go back.
+    await user.click(hand().getByRole('button', { name: 'Amber 3' }))
+    await user.click(screen.getByTestId('bw-scout-swap'))
+    await user.click(submit)
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'scout_return',
+      cards: ['SAPPHIRE_6', 'CRIMSON_5'],
+    })
+  })
+
+  it('shows Pass only when no card can be played', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderState('mid')
+    expect(screen.queryByTestId('bw-pass')).not.toBeInTheDocument()
+    unmount()
+    const { onMove } = renderState('mid', s =>
+      fillMySides({ ...s, hands: { [ME]: ['CRIMSON_6', 'ORD_DEFECTOR'], [BOT]: [] } }),
+    )
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('No card in your hand can be played')
+    await user.click(screen.getByTestId('bw-pass'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'pass' })
+  })
+
+  it('shows the opponent hand as a count only', () => {
+    renderState('mid')
+    const opp = screen.getByRole('group', { name: "marshal's hand, 7 cards" })
+    expect(within(opp).queryAllByRole('button')).toHaveLength(0)
+    expect(opp).not.toHaveTextContent(/Crimson|Sapphire|Emerald|Amber|Purple|Slate/)
+    expect(screen.getByTestId('bw-opp-hand-orders')).toHaveTextContent('Order cards in hand: 1')
+  })
+
+  it('shows both decks in Orders mode and only the Troop Deck in Base mode', () => {
+    const { unmount } = renderState('mid')
+    expect(screen.getByTestId('bw-deck-troop')).toHaveTextContent('Troop Deck · 13')
+    expect(screen.getByTestId('bw-deck-order')).toHaveTextContent('Order Deck · 4')
+    unmount()
+    renderState('start')
+    expect(screen.getByTestId('bw-deck-troop')).toBeInTheDocument()
+    expect(screen.queryByTestId('bw-deck-order')).not.toBeInTheDocument()
+  })
+
+  it('announces the last action politely', () => {
+    renderState('mid')
+    const live = screen.getByTestId('bw-announce')
+    expect(live).toHaveAttribute('aria-live', 'polite')
+    expect(live).toHaveTextContent('marshal played Slate 7 on post 8.')
+  })
+
+  it('shows the winner and reason at game over, without the action bar', () => {
+    renderState('gameOver')
+    expect(screen.getByTestId('bw-game-over')).toHaveTextContent('you wins with 3 adjacent posts.')
+    expect(screen.queryByTestId('bw-actions')).not.toBeInTheDocument()
+  })
+
+  it('shows a stalemate draw and a forfeit', () => {
+    const { unmount } = renderState('gameOver', s => ({
+      ...s,
+      winner_id: '',
+      win_reason: 'stalemate',
+    }))
+    expect(screen.getByTestId('bw-game-over')).toHaveTextContent('Stalemate: the game is a draw.')
+    unmount()
+    renderState('gameOver', s => ({ ...s, winner_id: ME, win_reason: 'forfeit' }))
+    expect(screen.getByTestId('bw-game-over')).toHaveTextContent('marshal forfeited. you wins.')
+  })
+
+  it('does not accept input on the opponent turn', () => {
+    const { onMove } = renderState('opponentTurn')
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('Waiting for marshal.')
+    expect(hand().queryAllByRole('button')).toHaveLength(0)
+    expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('renders spectators without a local hand or actions', () => {
+    renderState('spectator')
+    expect(screen.queryByTestId('card-hand')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('bw-actions')).not.toBeInTheDocument()
+    expect(screen.getByTestId('bw-post-2')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining("you's side: Crimson 9"),
+    )
+  })
+
+  it('re-enables input when the server rejects a move', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn(() => Promise.resolve(false))
+    renderState('drawPhase', s => s, onMove)
+    await act(async () => {
+      await user.click(screen.getByTestId('bw-draw-troop'))
+    })
+    expect(screen.getByTestId('bw-draw-troop')).not.toBeDisabled()
+  })
+})

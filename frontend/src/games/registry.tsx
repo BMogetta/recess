@@ -1,3 +1,4 @@
+import { Borderwatch, BorderwatchRules, type BorderwatchState } from './borderwatch'
 import { CentralYard, CentralYardRules, type CentralYardState } from './centralyard'
 import {
   RootAccess,
@@ -39,7 +40,7 @@ interface RendererProps {
 type RendererComponent = React.FC<RendererProps>
 
 /** Game state shapes, re-exported for tooling outside src/games (dev preview fixtures). */
-export type { CentralYardState, RootAccessState, TicTacToeState }
+export type { BorderwatchState, CentralYardState, RootAccessState, TicTacToeState }
 
 const TicTacToeRenderer: RendererComponent = ({
   gameData,
@@ -96,10 +97,30 @@ const CentralYardRenderer: RendererComponent = ({
   />
 )
 
+const BorderwatchRenderer: RendererComponent = ({
+  gameData,
+  localPlayerId,
+  onMove,
+  disabled,
+  isOver,
+  players,
+}) => (
+  <Borderwatch
+    state={gameData.data as BorderwatchState}
+    currentPlayerId={gameData.current_player_id}
+    localPlayerId={localPlayerId}
+    onMove={onMove}
+    disabled={disabled}
+    isOver={isOver}
+    players={players}
+  />
+)
+
 export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   tictactoe: TicTacToeRenderer,
   rootaccess: RootAccessRenderer,
   centralyard: CentralYardRenderer,
+  borderwatch: BorderwatchRenderer,
 }
 
 // ---------------------------------------------------------------------------
@@ -126,4 +147,5 @@ export const GAME_RULES: RulesEntry[] = [
   { id: 'tictactoe', label: 'TicTacToe', component: TicTacToeRules },
   { id: 'rootaccess', label: 'Root Access', component: RootAccessRules },
   { id: 'centralyard', label: 'Central Yard', component: CentralYardRules },
+  { id: 'borderwatch', label: 'Borderwatch', component: BorderwatchRules },
 ]
