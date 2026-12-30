@@ -3,11 +3,13 @@ package audit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/audit"
@@ -87,5 +89,18 @@ func TestHandleAuditRecord_StoreErrorIsRetried(t *testing.T) {
 	err := h.HandleAuditRecord(context.Background(), asynq.NewTask(events.TaskAuditRecord, task.Payload))
 	if err == nil || errors.Is(err, asynq.SkipRetry) {
 		t.Fatalf("expected a retryable error, got %v", err)
+	}
+}
+
+// An actor that is not a player is permanent: archive without retrying.
+func TestHandleAuditRecord_UnknownActorIsNotRetried(t *testing.T) {
+	h := NewHandler(&fakeRecorder{err: fmt.Errorf("RecordRemoteAudit: %w", &pgconn.PgError{Code: "23503"})}, slog.Default())
+	task, _ := audit.NewTask(audit.Entry{
+		Service: "game-server", ActorID: uuid.New(), Action: audit.ActionSessionForceClosed,
+		TargetType: "session", TargetID: uuid.NewString(),
+	})
+	err := h.HandleAuditRecord(context.Background(), asynq.NewTask(events.TaskAuditRecord, task.Payload))
+	if !errors.Is(err, asynq.SkipRetry) {
+		t.Fatalf("expected SkipRetry, got %v", err)
 	}
 }

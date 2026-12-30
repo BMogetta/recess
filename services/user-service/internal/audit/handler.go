@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/events"
@@ -49,6 +50,12 @@ func (h *Handler) HandleAuditRecord(ctx context.Context, t *asynq.Task) error {
 		return fmt.Errorf("%w: %w", err, asynq.SkipRetry)
 	}
 	inserted, err := h.store.RecordRemoteAudit(ctx, entry)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		// The actor is not a player: retrying cannot fix it.
+		h.log.ErrorContext(ctx, "audit: audit:record actor is not a player", "event_id", entry.EventID, "actor_id", entry.ActorID)
+		return fmt.Errorf("%w: %w", err, asynq.SkipRetry)
+	}
 	if err != nil {
 		return err
 	}
@@ -59,6 +66,9 @@ func (h *Handler) HandleAuditRecord(ctx context.Context, t *asynq.Task) error {
 }
 
 var errMalformed = errors.New("malformed audit record")
+
+// foreignKeyViolation is Postgres SQLSTATE 23503 (actor_id not in players).
+const foreignKeyViolation = "23503"
 
 func parse(payload []byte) (store.RemoteAuditEntry, error) {
 	var rec events.AuditRecord
