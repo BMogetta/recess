@@ -120,3 +120,48 @@ func TestReviewReport(t *testing.T) {
 		t.Fatalf("expected 0 pending reports after review, got %d", len(pending))
 	}
 }
+
+// A review can only link a ban of the reported player; anything else is a
+// client error and leaves the report pending.
+func TestReviewReport_BanMustBelongToReportedPlayer(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+	reported := st.addPlayer(store.RolePlayer)
+	other := st.addPlayer(store.RolePlayer)
+
+	rpt, _ := st.CreateReport(context.Background(), store.CreateReportParams{
+		ReporterID: uuid.New(),
+		ReportedID: reported,
+		Reason:     "cheating",
+		Context:    []byte(`{}`),
+	})
+	otherBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: other, BannedBy: manager})
+	if err != nil {
+		t.Fatalf("IssueBan: %v", err)
+	}
+	ownBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: reported, BannedBy: manager})
+	if err != nil {
+		t.Fatalf("IssueBan: %v", err)
+	}
+
+	path := fmt.Sprintf("/api/v1/admin/reports/%s/review", rpt.ID)
+	rec := putJSONAs(t, router, path, manager, sharedmw.RoleManager, map[string]any{
+		"resolution": "banned",
+		"ban_id":     otherBan.ID.String(),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("ban of another player: expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if pending, _ := st.ListPendingReports(context.Background(), 50, 0); len(pending) != 1 {
+		t.Fatalf("report must stay pending after a refused review, got %d pending", len(pending))
+	}
+
+	rec = putJSONAs(t, router, path, manager, sharedmw.RoleManager, map[string]any{
+		"resolution": "banned",
+		"ban_id":     ownBan.ID.String(),
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("ban of the reported player: expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}

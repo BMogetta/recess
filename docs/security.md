@@ -109,6 +109,10 @@ What each role may do to others:
 - Bans: the caller's role must be strictly above the target's, owners can
   never be banned and nobody can ban themselves. The ban SQL enforces this
   against the stored roles too.
+- Report reviews: a `ban_id` given with a review must be a ban of the
+  reported player. The store query checks it (`WHERE id = $1 AND
+  player_id = $2`) and the API answers 400 otherwise, so a review cannot
+  point at somebody else's ban.
 - Allowed emails (the GitHub login allow-list, checked on every login):
   managers can add, rewrite and remove `player` entries only; owners can
   manage any entry. A manager cannot remove an owner's entry and so lock

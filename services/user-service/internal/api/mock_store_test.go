@@ -343,6 +343,11 @@ func (m *mockStore) ReviewReport(_ context.Context, params store.ReviewReportPar
 	if !ok || rpt.Status != store.ReportStatusPending {
 		return store.ErrNotFound
 	}
+	if params.BanID != nil {
+		if ban, ok := m.bans[*params.BanID]; !ok || ban.PlayerID != rpt.ReportedID {
+			return store.ErrBanNotOfReportedPlayer
+		}
+	}
 	now := time.Now()
 	rpt.Status = store.ReportStatusReviewed
 	rpt.ReviewedBy = &params.ReviewedBy

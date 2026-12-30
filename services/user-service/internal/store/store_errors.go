@@ -8,6 +8,9 @@ var (
 	// ErrForbidden means the actor's role does not allow the operation on
 	// the target (for example a manager banning another manager).
 	ErrForbidden = errors.New("forbidden")
+	// ErrBanNotOfReportedPlayer means a report review named a ban that does
+	// not belong to the reported player.
+	ErrBanNotOfReportedPlayer = errors.New("ban does not belong to the reported player")
 
 	// Friend request outcomes that create nothing.
 	ErrAlreadyFriends       = errors.New("already friends")
