@@ -104,6 +104,12 @@ type ActorLimiter struct {
 
 // NewActorLimiter returns a limiter for service (the metric's service label).
 func NewActorLimiter(rdb redis.Scripter, service string) *ActorLimiter {
+	// Start every series at zero: increase() cannot see a series whose first
+	// scraped sample is already non-zero, so a single burst of refusals would
+	// never fire AdminActionRateLimited.
+	for action := range DefaultAdminRateLimits {
+		adminActionRateLimited.WithLabelValues(service, action).Add(0)
+	}
 	return &ActorLimiter{rdb: rdb, service: service, now: time.Now}
 }
 

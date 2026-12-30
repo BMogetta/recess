@@ -9,6 +9,7 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/redis/go-redis/v9"
 )
@@ -99,6 +100,32 @@ func TestActorLimiter_Middleware(t *testing.T) {
 	mr.Close()
 	if rec := serve(); rec.Code != http.StatusOK {
 		t.Fatalf("limiter unavailable: got %d, want 200", rec.Code)
+	}
+}
+
+// Series exist at zero from the start, so the first burst of refusals is an
+// increase the alert can see.
+func TestNewActorLimiter_InitializesSeries(t *testing.T) {
+	_ = NewActorLimiter(nil, "init-service")
+	var m dto.Metric
+	if err := adminActionRateLimited.WithLabelValues("init-service", AdminActionBan).Write(&m); err != nil {
+		t.Fatal(err)
+	}
+	ch := make(chan prometheus.Metric, 64)
+	adminActionRateLimited.Collect(ch)
+	close(ch)
+	found := 0
+	for metric := range ch {
+		var d dto.Metric
+		_ = metric.Write(&d)
+		for _, l := range d.GetLabel() {
+			if l.GetName() == "service" && l.GetValue() == "init-service" {
+				found++
+			}
+		}
+	}
+	if found != len(DefaultAdminRateLimits) {
+		t.Fatalf("expected %d pre-initialized series, got %d", len(DefaultAdminRateLimits), found)
 	}
 }
 
