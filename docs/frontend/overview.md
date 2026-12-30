@@ -85,7 +85,10 @@ which mirrors the visual preferences onto `<html>` attributes that
 stored, and while the window is on the SFX engine plays no notification sound.
 Any future toast for an incoming notification must check it too. The "game
 invites from non-friends" preference is enforced by user-service
-(`CanInviteToGame` gRPC, see `shared/contracts.md`), not by the client.
+(`CanInviteToGame` gRPC, see `shared/contracts.md`), not by the client. Its
+control in Settings is hidden behind the `game-invites-enabled` flag (default
+off) until a service creates game invites, so it never offers a choice that
+blocks nothing.
 
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 

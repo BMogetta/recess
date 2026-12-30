@@ -34,4 +34,5 @@ export const Flags = {
   GameBorderwatchEnabled: 'game-borderwatch-enabled',
   GameContainmentProtocolEnabled: 'game-containmentprotocol-enabled',
   DevtoolsForAdmins: 'devtools-for-admins',
+  GameInvitesEnabled: 'game-invites-enabled',
 } as const

@@ -120,7 +120,8 @@ Request: `inviter_id`, `invitee_id` (invalid or equal IDs return
 `InvalidArgument`). Response: `allowed`, and `reason` when refused:
 `blocked` (a block in either direction, whatever the setting) or
 `friends_only` (the invitee only takes invites from accepted friends; a
-pending request does not count). No service creates game invites yet:
+pending request does not count). No service creates game invites yet (the Settings control stays hidden
+behind the `game-invites-enabled` flag until one does):
 the first one that does must call this RPC before it stores or delivers
 the invite and drop the invite when `allowed` is false, never read
 `player_settings` or `users.friendships` itself.

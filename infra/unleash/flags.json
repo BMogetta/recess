@@ -48,5 +48,10 @@
     "name": "devtools-for-admins",
     "description": "Expose TanStack router/query devtools + WsDevtools + ScenarioPicker in production builds, but only to users with the owner role. Requires BOTH this flag and an owner role to render.",
     "type": "experiment"
+  },
+  {
+    "name": "game-invites-enabled",
+    "description": "Gate for game invites between players. Off until an invite flow exists; while off, the Settings screen hides the 'game invites from' privacy option, whose server-side check (user-service CanInviteToGame) has no caller yet.",
+    "type": "release"
   }
 ]

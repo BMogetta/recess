@@ -15,6 +15,13 @@ import { ToastProvider } from '../Toast'
 
 // Mock @tanstack/react-pacer so useDebouncedCallback executes synchronously
 // in tests — we don't want to deal with timers for the debounce itself.
+// Feature flags: off unless a test turns one on.
+const flagState = vi.hoisted(() => ({ on: new Set<string>() }))
+vi.mock('@unleash/proxy-client-react', () => ({
+  useFlag: (name: string) => flagState.on.has(name),
+  useFlagsStatus: () => ({ flagsReady: true }),
+}))
+
 vi.mock('@tanstack/react-pacer', () => ({
   useDebouncedCallback: (fn: (...args: unknown[]) => unknown) => fn,
 }))
@@ -76,6 +83,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  flagState.on.clear()
   vi.clearAllMocks()
 })
 
@@ -326,11 +334,25 @@ describe('preferences', () => {
     expect(useSettingsStore.getState().settings.dnd_start).toBe('23:15')
   })
 
+  it('hides the game invites option while the flag is off', () => {
+    renderSettings()
+    expect(screen.queryByRole('combobox', { name: 'Game Invites' })).toBeNull()
+  })
+
   it('game invites can be limited to friends', () => {
+    flagState.on.add('game-invites-enabled')
     renderSettings()
     fireEvent.change(screen.getByRole('combobox', { name: 'Game Invites' }), {
       target: { value: 'friends_only' },
     })
     expect(useSettingsStore.getState().settings.allow_game_invites).toBe('friends_only')
+  })
+
+  it('says there is no quiet window when start and end match', () => {
+    renderSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'Do Not Disturb' }))
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } })
+    fireEvent.change(screen.getByLabelText('Until'), { target: { value: '22:00' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Start and end are the same time')
   })
 })

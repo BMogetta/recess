@@ -129,6 +129,7 @@
     "dndDescription": "Cada día, en esta franja, las notificaciones siguen llegando pero sin sonido",
     "dndStart": "Desde",
     "dndEnd": "Hasta",
+    "dndSameTime": "El inicio y el fin son la misma hora, así que no hay ventana de silencio.",
     "timeZone": "Zona horaria",
     "timeZoneDescription": "Se usa para la franja de no molestar",
     "timeZoneDevice": "Este dispositivo ({{zone}})",

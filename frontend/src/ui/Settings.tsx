@@ -1,8 +1,10 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer'
+import { useFlag } from '@unleash/proxy-client-react'
 import { useCallback, useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { DEFAULT_SETTINGS, Language, type PlayerSettingMap, playerSettings } from '@/lib/api'
+import { Flags } from '@/lib/flags'
 import {
   Accent,
   AllowGameInvites,
@@ -67,6 +69,8 @@ export function Settings({ onClose }: Props) {
   const toast = useToast()
   const { blockedPlayers, unblock, unblockPending } = useBlockPlayer()
   const { t } = useTranslation()
+  // Default off: until an invite flow exists the option has nothing to block.
+  const gameInvitesEnabled = useFlag(Flags.GameInvitesEnabled)
   // Animation speed none implies reduce motion.
   const motionOff = settings.animation_speed === AnimationSpeed.None
   const zoneOptions = useMemo(
@@ -376,20 +380,24 @@ export function Settings({ onClose }: Props) {
             onChange={v => change('allow_dms', v as PlayerSettingMap['allow_dms'])}
             tid='settings-allow-dms'
           />
-          <SelectRow
-            label={t('settings.allowGameInvites')}
-            description={t('settings.allowGameInvitesDescription')}
-            value={settings.allow_game_invites}
-            options={[
-              { value: AllowGameInvites.Anyone, label: t('settings.allowGameInvitesAnyone') },
-              {
-                value: AllowGameInvites.FriendsOnly,
-                label: t('settings.allowGameInvitesFriendsOnly'),
-              },
-            ]}
-            onChange={v => change('allow_game_invites', v as AllowGameInvites)}
-            tid='settings-allow-game-invites'
-          />
+          {/* Hidden until game invites exist: nothing creates invites yet, so
+              the option would have nothing to block. */}
+          {gameInvitesEnabled && (
+            <SelectRow
+              label={t('settings.allowGameInvites')}
+              description={t('settings.allowGameInvitesDescription')}
+              value={settings.allow_game_invites}
+              options={[
+                { value: AllowGameInvites.Anyone, label: t('settings.allowGameInvitesAnyone') },
+                {
+                  value: AllowGameInvites.FriendsOnly,
+                  label: t('settings.allowGameInvitesFriendsOnly'),
+                },
+              ]}
+              onChange={v => change('allow_game_invites', v as AllowGameInvites)}
+              tid='settings-allow-game-invites'
+            />
+          )}
         </Section>
 
         {/* ── Blocked Players ── */}
@@ -665,7 +673,7 @@ function QuietHoursRow({
   const startId = useId()
   const endId = useId()
   return (
-    <div className={`${styles.row} ${disabled ? styles.rowDisabled : ''}`}>
+    <div className={`${styles.row} ${styles.quietRow} ${disabled ? styles.rowDisabled : ''}`}>
       <div className={styles.quietHours}>
         <label htmlFor={startId} className={styles.timeField}>
           <span>{t('settings.dndStart')}</span>
@@ -693,6 +701,11 @@ function QuietHoursRow({
           />
         </label>
       </div>
+      {!disabled && start === end && (
+        <p className={styles.hint} role='status' {...testId('settings-dnd-same-time')}>
+          {t('settings.dndSameTime')}
+        </p>
+      )}
     </div>
   )
 }

@@ -129,6 +129,7 @@
     "dndDescription": "Each day in this window, notifications still arrive but play no sound",
     "dndStart": "From",
     "dndEnd": "Until",
+    "dndSameTime": "Start and end are the same time, so there is no quiet window.",
     "timeZone": "Time Zone",
     "timeZoneDescription": "Used for the do-not-disturb window",
     "timeZoneDevice": "This device ({{zone}})",

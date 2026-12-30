@@ -1,12 +1,57 @@
 [
-  { "feature": "maintenance-mode",            "environment": "development", "enabled": false },
-  { "feature": "ranked-matchmaking-enabled",  "environment": "development", "enabled": true  },
-  { "feature": "chat-enabled",                "environment": "development", "enabled": true  },
-  { "feature": "achievements-enabled",        "environment": "development", "enabled": true  },
-  { "feature": "game-tictactoe-enabled",      "environment": "development", "enabled": true  },
-  { "feature": "game-rootaccess-enabled",     "environment": "development", "enabled": true  },
-  { "feature": "game-centralyard-enabled",   "environment": "development", "enabled": true  },
-  { "feature": "game-borderwatch-enabled",   "environment": "development", "enabled": true  },
-  { "feature": "game-containmentprotocol-enabled", "environment": "development", "enabled": true  },
-  { "feature": "devtools-for-admins",         "environment": "development", "enabled": false }
+  {
+    "feature": "maintenance-mode",
+    "environment": "development",
+    "enabled": false
+  },
+  {
+    "feature": "ranked-matchmaking-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "chat-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "achievements-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "game-tictactoe-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "game-rootaccess-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "game-centralyard-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "game-borderwatch-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "game-containmentprotocol-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
+    "feature": "devtools-for-admins",
+    "environment": "development",
+    "enabled": false
+  },
+  {
+    "feature": "game-invites-enabled",
+    "environment": "development",
+    "enabled": false
+  }
 ]
