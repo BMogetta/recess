@@ -957,7 +957,7 @@ func estimatedWait(position int) int {
 // publishToPlayer sends a WS event to a player via Redis pub/sub.
 // The ws-gateway is the sole subscriber and fans out to connected clients.
 func (s *Service) publishToPlayer(ctx context.Context, playerID uuid.UUID, event sharedws.Event) {
-	data, err := json.Marshal(event)
+	data, err := sharedws.NewPlayerMessage(ctx, event)
 	if err != nil {
 		slog.Error("queue: marshal event", "player_id", playerID, "error", err)
 		return

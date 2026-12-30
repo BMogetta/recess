@@ -20,6 +20,7 @@ import (
 	"github.com/recess/match-service/internal/api"
 	"github.com/recess/match-service/internal/consumer"
 	"github.com/recess/match-service/internal/queue"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
@@ -96,6 +97,7 @@ func main() {
 	defer func() { _ = asynqClient.Close() }()
 	asynqInspector := asynq.NewInspector(asynqRedis)
 	defer func() { _ = asynqInspector.Close() }()
+	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, "match"))
 
 	// --- Queue service -------------------------------------------------------
 	rankedGameID := config.Env("RANKED_GAME_ID", queue.DefaultRankedGameID)
@@ -118,6 +120,7 @@ func main() {
 		Queues:      map[string]int{"match": 1},
 	})
 	mux := asynq.NewServeMux()
+	mux.Use(asynqx.Middleware())
 	mux.HandleFunc(queue.TypeMatchExpiry, queueSvc.HandleMatchExpiry)
 	go func() {
 		if err := asynqSrv.Run(mux); err != nil {
