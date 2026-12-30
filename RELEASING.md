@@ -202,15 +202,30 @@ build, not the previous commit, keeps changes from being lost when CI on
 build is found (the first run after this scheme landed), every component is
 built.
 
+Consequences of diffing against the last build:
+
+- Release PR merges skip CI (`paths-ignore` in `ci.yml`), so their
+  `CHANGELOG.md` and `frontend/package.json` changes land in the next push's
+  diff and rebuild every released component once. Build time only.
+- While one component keeps failing (for example a new fixable CVE in the
+  Trivy gate), every automatic run is red, the base does not move, and each
+  push rebuilds everything changed since the last green run. Fix the failure
+  and push, or re-run the failed jobs once fixed. A manual `target=all` run
+  does not move the base: only automatic runs count.
+
 Manual runs (Actions > CD > Run workflow):
 
 - `target`: one component, `all-services`, `all`, or `changed` (the same
   detection as a push).
-- `base`: with `changed`, a full commit sha to diff against instead of the
-  last automatic build.
+- `base`: only with `changed`, a full commit sha to diff against instead of
+  the last automatic build.
 - `dry_run`: print the detected targets in the run summary and build
-  nothing. Safe on any branch, for example to check what a push would build:
-  `gh workflow run cd.yml --ref <branch> -f target=changed -f dry_run=true`.
+  nothing. Dry runs use their own concurrency group, so they never delay an
+  automatic run. On a branch, pass the branch's merge-base with main as
+  `base` to see what merging it would build:
+  `gh workflow run cd.yml --ref <branch> -f target=changed -f dry_run=true -f base=$(git merge-base origin/main <branch>)`.
+  Without `base`, the diff runs from the last main build, so main commits
+  the branch lacks show up as changes too.
 
 ## Image vulnerability scanning
 

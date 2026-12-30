@@ -58,7 +58,7 @@ on:
           - all-services
           - all
       base:
-        description: "With target=changed: full commit sha to diff against instead of the last automatic build"
+        description: "Only with target=changed (ignored otherwise): full commit sha to diff against instead of the last automatic build"
         required: false
         default: ""
         type: string
@@ -68,8 +68,10 @@ on:
         default: false
         type: boolean
 
+# Dry runs get their own group: joining cd-main would let one replace a
+# pending automatic run, delaying that commit's images until the next push.
 concurrency:
-  group: cd-main
+  group: ${{ inputs.dry_run && format('cd-dry-{0}', github.run_id) || 'cd-main' }}
   cancel-in-progress: false
 
 permissions:
