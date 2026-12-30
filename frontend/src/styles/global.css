@@ -135,7 +135,9 @@
   /* Interactive accent */
   --color-interactive: var(--primitive-amber-500);
   --color-interactive-hover: var(--primitive-amber-400);
-  --color-interactive-dim: var(--primitive-amber-600);
+  --color-interactive-dim: var(--primitive-amber-700);
+  /* Text-safe dim accent; -dim itself is for borders and fills. */
+  --color-interactive-muted: var(--primitive-amber-600);
   --color-interactive-glow: var(--primitive-amber-glow);
 
   /* Semantic states */
@@ -223,7 +225,8 @@
   /* Interactive accent */
   --color-interactive: var(--primitive-ink-600);
   --color-interactive-hover: var(--primitive-ink-700);
-  --color-interactive-dim: var(--primitive-ink-550);
+  --color-interactive-dim: var(--primitive-ink-500);
+  --color-interactive-muted: var(--primitive-ink-550);
   --color-interactive-glow: var(--primitive-ink-glow);
 
   /* Semantic states */
@@ -310,7 +313,8 @@
   /* Interactive accent — indigo */
   --color-interactive: var(--primitive-indigo-500);
   --color-interactive-hover: var(--primitive-indigo-400);
-  --color-interactive-dim: var(--primitive-indigo-600);
+  --color-interactive-dim: var(--primitive-indigo-700);
+  --color-interactive-muted: var(--primitive-indigo-600);
   --color-interactive-glow: var(--primitive-indigo-glow);
 
   /* Semantic states */
@@ -397,7 +401,8 @@
   /* Interactive accent — moss green */
   --color-interactive: var(--primitive-moss-600);
   --color-interactive-hover: var(--primitive-moss-700);
-  --color-interactive-dim: var(--primitive-moss-550);
+  --color-interactive-dim: var(--primitive-moss-500);
+  --color-interactive-muted: var(--primitive-moss-550);
   --color-interactive-glow: var(--primitive-moss-glow);
 
   /* Semantic states */

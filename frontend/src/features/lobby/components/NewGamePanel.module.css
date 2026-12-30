@@ -75,7 +75,7 @@
 }
 
 .gameOptionActive .playerCount {
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
 }
 
 /* Tabs — toggle between Casual and Ranked */

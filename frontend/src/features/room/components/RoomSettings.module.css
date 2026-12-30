@@ -178,7 +178,7 @@
 .senderName {
   font-size: var(--text-xs);
   font-weight: var(--font-weight-medium);
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
   letter-spacing: 0.03em;
 }
 

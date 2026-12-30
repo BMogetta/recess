@@ -10,7 +10,7 @@ const TEXT_TOKENS = [
   '--color-text-secondary',
   '--color-text-muted',
   '--color-interactive',
-  '--color-interactive-dim',
+  '--color-interactive-muted',
   '--color-danger',
   '--color-success',
   '--color-warning',

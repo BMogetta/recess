@@ -114,7 +114,7 @@
 }
 .table tr:nth-child(3) .rank {
   --podium: color-mix(in srgb, var(--color-interactive-dim) 20%, transparent);
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
 }
 
 .player {

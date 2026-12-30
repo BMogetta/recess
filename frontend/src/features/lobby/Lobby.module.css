@@ -139,7 +139,7 @@
 }
 
 .gameOptionActive .gamePlayerCount {
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
 }
 
 .joinRow {
@@ -273,7 +273,7 @@
   color: var(--color-text-secondary);
 }
 .table tr:nth-child(3) .rank {
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
 }
 
 /* --- Responsive ------------------------------------------------------------ */
