@@ -24,7 +24,7 @@ func newBroadcastRouter(t *testing.T, st *mockStore) http.Handler {
 	t.Helper()
 	pub, _, _ := newTestPublisher(t)
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil)
+	return NewRouter(st, pub, noopAuth, nil, nil)
 }
 
 func TestBroadcast(t *testing.T) {
@@ -416,7 +416,7 @@ func TestSetPlayerRole_RevokesTargetSessions(t *testing.T) {
 	}
 
 	st := newMockStore()
-	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil)
+	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil, nil)
 	target := uuid.New()
 	st.players = []store.Player{{ID: target, Username: "alice", Role: store.RoleManager}}
 	fam1, fam2 := uuid.New(), uuid.New()
@@ -570,5 +570,45 @@ func TestListAuditLogs_FilterByService(t *testing.T) {
 	}
 	if len(logs) != 1 || logs[0].Service != "chat-service" || logs[0].Action != "message_hidden" {
 		t.Fatalf("unexpected rows: %+v", logs)
+	}
+}
+
+// Each admin has a per-action budget: past it, the action answers 429 and
+// nothing happens.
+func TestAdminRateLimits(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_BAN_PER_HOUR", "2")
+	t.Setenv("ADMIN_RATE_LIMIT_BROADCAST_PER_HOUR", "1")
+	st := newMockStore()
+	pub, rdb, _ := newTestPublisher(t)
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, pub, noopAuth, nil, sharedmw.NewActorLimiter(rdb, "user-service"))
+	manager := st.addPlayer(store.RoleManager)
+
+	for i := range 3 {
+		target := st.addPlayer(store.RolePlayer)
+		rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", manager, sharedmw.RoleManager, map[string]any{"reason": "spam"})
+		want := http.StatusCreated
+		if i == 2 {
+			want = http.StatusTooManyRequests
+		}
+		if rec.Code != want {
+			t.Fatalf("ban %d: got %d, want %d: %s", i+1, rec.Code, want, rec.Body.String())
+		}
+	}
+	if n := len(st.bans); n != 2 {
+		t.Fatalf("expected 2 bans, the third was rate limited; got %d", n)
+	}
+
+	// Another admin has their own budget; another action has its own too.
+	other := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
+	if rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", other, sharedmw.RoleManager, map[string]any{}); rec.Code != http.StatusCreated {
+		t.Fatalf("other admin: got %d, want 201", rec.Code)
+	}
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("first broadcast: got %d, want 204", rec.Code)
+	}
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second broadcast: got %d, want 429", rec.Code)
 	}
 }

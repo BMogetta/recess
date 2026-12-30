@@ -139,7 +139,7 @@ func main() {
 	// --- HTTP server ---------------------------------------------------------
 	denylist := sharedmw.NewRedisDenylist(rdb)
 	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
-	router := api.NewRouter(st, pub, authMW, schemaReg)
+	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName))
 	handler := sharedmw.Maintenance(flags,
 		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsAdminRoute))(router)
 

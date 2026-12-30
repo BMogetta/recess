@@ -298,7 +298,23 @@ Two layers:
    directly, and auth-service answers 404 to a bot-login request carrying
    proxy headers.
 2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
-   and for game moves. The `rl:auth:` namespace in `shared/redis-keymap.md` is
+   and for game moves.
+3. **Per-admin budgets** -- a Redis token bucket per actor and action
+   (`sharedmw.ActorLimiter`, key `rl:admin:{action}:{actor_id}`), mounted
+   after the role check so a refused non-admin spends nothing. Past the
+   budget the action answers 429 `rate_limited` with `Retry-After` and
+   `recess_admin_action_rate_limited_total{service,action}` grows (alert
+   `AdminActionRateLimited` in `infra/prometheus-rules/admin.yml`). A Redis
+   error lets the request through: the role check already gates these
+   routes. Hourly defaults, each overridable with
+   `ADMIN_RATE_LIMIT_<ACTION>_PER_HOUR` (0 disables it):
+
+   | Action | Route | Default per hour |
+   |---|---|---|
+   | `ban` | user-service `POST /api/v1/admin/players/{id}/ban` | 30 |
+   | `unban` | user-service `DELETE /api/v1/admin/bans/{id}` | 30 |
+   | `role_change` | user-service `PUT /api/v1/admin/players/{id}/role` | 10 |
+   | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
    not implemented.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

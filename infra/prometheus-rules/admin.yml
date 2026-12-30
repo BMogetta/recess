@@ -1,0 +1,16 @@
+# Local alert rules for admin actions. The metric is documented in
+# docs/security.md ("Rate Limiting"). Check with:
+# promtool check rules infra/prometheus-rules/*.yml
+groups:
+  - name: recess-admin
+    rules:
+      # Any refusal is worth a look: the budgets are far above normal
+      # moderation, so hitting one means a runaway script, a compromised
+      # admin account, or a budget that needs raising.
+      - alert: AdminActionRateLimited
+        expr: sum by (service, action) (increase(recess_admin_action_rate_limited_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} refused {{ $labels.action }} admin actions over the per-admin rate limit"
+          description: "{{ $value }} refusals in the last 15m. Check the admin audit log for the actor and whether the burst was legitimate."
