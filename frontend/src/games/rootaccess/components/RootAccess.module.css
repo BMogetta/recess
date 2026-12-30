@@ -290,6 +290,8 @@
 }
 
 /* --- Responsive ------------------------------------------------------------ */
+/* Thresholds on the game-viewport container (the space the game has, not
+   the page), at the same values as the page breakpoints. */
 
 @container game-viewport (max-width: 768px) {
   .opponents {

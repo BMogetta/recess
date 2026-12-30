@@ -345,8 +345,9 @@ button.marker[data-claim] .icon {
   opacity: 1;
 }
 
-/* Narrower boards: columns are too thin for "Royal Phalanx 24" on one
-   line, so the hint wraps onto two. */
+/* Board-width thresholds on the gv-board container (the board region, not
+   the page). Narrower boards: columns are too thin for "Royal Phalanx 24"
+   on one line, so the hint wraps onto two. */
 @container gv-board (max-width: 1024px) {
   .boardWrap {
     --bw-formation-h: calc(var(--text-2xs) * 2.6 + 6px);

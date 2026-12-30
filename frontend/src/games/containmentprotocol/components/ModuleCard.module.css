@@ -214,8 +214,9 @@ button.slot:focus-visible {
   text-decoration: line-through;
 }
 
-/* Narrow cards: pips and digits shrink so the knowledge rows never get
-   wider than the card. */
+/* Narrow cards (cp-slot is the card slot width, a component threshold):
+   under 52px the five pips and digits would get wider than the card, so
+   they shrink. */
 @container cp-slot (max-width: 52px) {
   .knowRow {
     gap: calc(var(--space-1) / 4);
@@ -229,7 +230,9 @@ button.slot:focus-visible {
   }
 }
 
-/* Small cards: smaller numerals. */
+/* Small cards: smaller numerals. Thresholds are card widths (cp-card), not
+   page breakpoints: under 48px the display numeral crowds the corner, under
+   34px it needs the base size. */
 @container cp-card (max-width: 48px) {
   .value,
   .backValue {

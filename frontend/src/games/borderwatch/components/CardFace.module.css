@@ -151,7 +151,9 @@
   display: none;
 }
 
-/* Cards scale with the viewport; faces drop detail as they shrink. */
+/* Component thresholds on the kit's `card` container (the rendered card
+   width), not page breakpoints. Below 84px the kind and meta lines no longer
+   fit beside the value; below 56px the name does not either. */
 @container card (max-width: 84px) {
   .meta,
   .kind {
