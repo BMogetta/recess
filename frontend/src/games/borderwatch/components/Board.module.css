@@ -180,27 +180,30 @@ button.side:hover {
   font-weight: 700;
 }
 
-/* Post marker */
+/* Post marker: number, state icons and, when secured, a notch pointing to
+   the owner's side. Names never print inside it (they live in the tooltip
+   and the post's accessible label), so it fits the narrowest column. */
 
 .markerWrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--space-1);
   justify-content: center;
 }
 
 .marker {
+  --bw-marker-accent: var(--color-border-bright);
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: clamp(2px, calc(var(--bw-slot-h) * 0.15), var(--space-1));
   height: var(--bw-marker-h);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-1);
-  border: 2px solid var(--color-border-bright);
+  padding: 0 var(--space-1);
+  border: 2px solid var(--bw-marker-accent);
   border-radius: 999px;
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
@@ -208,66 +211,81 @@ button.side:hover {
 }
 
 .marker[data-owner="self"] {
-  border-color: var(--color-interactive);
-  background: color-mix(in srgb, var(--color-interactive) 22%, var(--color-bg-elevated));
+  --bw-marker-accent: var(--color-interactive);
+  background: color-mix(in srgb, var(--color-interactive) 20%, var(--color-bg-elevated));
 }
 
 .marker[data-owner="opp"] {
-  border-color: var(--color-danger);
-  background: color-mix(in srgb, var(--color-danger) 18%, var(--color-bg-elevated));
+  --bw-marker-accent: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-bg-elevated));
+}
+
+/* Side indicator: a notch on the edge facing the side that secured it. */
+.marker[data-owner]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: var(--space-1) solid transparent;
+  border-right: var(--space-1) solid transparent;
+  transform: translateX(-50%);
+}
+
+.marker[data-owner="self"]::after {
+  bottom: calc(var(--space-1) * -1.75);
+  border-top: var(--space-1) solid var(--bw-marker-accent);
+}
+
+.marker[data-owner="opp"]::after {
+  top: calc(var(--space-1) * -1.75);
+  border-bottom: var(--space-1) solid var(--bw-marker-accent);
 }
 
 button.marker {
   cursor: pointer;
   border-style: dashed;
-  border-color: var(--color-interactive);
+  --bw-marker-accent: var(--color-interactive);
   box-shadow: 0 0 0 3px var(--color-interactive-glow);
 }
 
 .post[data-claimable] .marker {
-  border-color: var(--color-interactive);
   box-shadow: 0 0 14px 2px var(--color-interactive-glow);
 }
 
 .number {
-  font-size: var(--text-lg);
+  font-size: clamp(var(--text-sm), calc(var(--bw-slot-h) * 0.5), var(--text-lg));
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
-.terrain {
-  display: flex;
-  gap: 2px;
-  min-height: 0;
+.icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
 }
 
-.terrainTag {
+.icon {
   display: inline-flex;
-  width: 16px;
-  height: 16px;
+  flex: none;
+  width: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
+  height: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
   color: var(--color-interactive);
 }
 
-.terrainTag svg {
+.icon[data-kind="secured"] {
+  color: var(--bw-marker-accent);
+}
+
+.icon svg {
   width: 100%;
   height: 100%;
 }
 
-.secured {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-3xs);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
 button.marker[data-claim] {
   border-style: solid;
-  border-color: var(--color-interactive);
   background: var(--color-interactive);
   color: var(--color-bg-base);
   animation: bw-pulse 1.6s ease-in-out infinite;
@@ -277,21 +295,54 @@ button.marker[data-claim]:hover {
   background: var(--color-interactive-hover);
 }
 
-button.marker[data-claim] .terrainTag {
+button.marker[data-claim] .icon {
   color: inherit;
-}
-
-.claimLabel {
-  font-size: var(--text-3xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
 }
 
 @media (prefers-reduced-motion: reduce) {
   button.marker[data-claim] {
     animation: none;
   }
+}
+
+/* Tooltip with the owner and terrain, on hover or keyboard focus. */
+.tip {
+  position: absolute;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  z-index: var(--z-dropdown);
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  transform: translateX(-50%);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.markerWrap[data-edge="start"] .tip {
+  left: 0;
+  transform: none;
+}
+
+.markerWrap[data-edge="end"] .tip {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.markerWrap:hover .tip,
+.marker:focus-visible + .tip:not([data-dismissed]) {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* Narrower boards: columns are too thin for "Royal Phalanx 24" on one
