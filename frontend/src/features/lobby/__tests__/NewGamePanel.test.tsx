@@ -74,3 +74,33 @@ describe('NewGamePanel queue errors', () => {
     await waitFor(() => expect(screen.getByText(/too many matches/)).toBeTruthy())
   })
 })
+
+describe('NewGamePanel queue status', () => {
+  beforeEach(() => {
+    vi.mocked(queue.join).mockReset()
+    useQueueStore.getState().clearQueue()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('shows the elapsed time and the estimated wait when the server has one', async () => {
+    vi.mocked(queue.join).mockResolvedValue({ estimated_wait_secs: 83 })
+    renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    expect(await screen.findByTestId('queue-estimate')).toHaveTextContent('01:23')
+    expect(screen.getByTestId('queue-elapsed')).toHaveTextContent('00:00')
+  })
+
+  it('shows only the elapsed time when the estimate is unknown', async () => {
+    vi.mocked(queue.join).mockResolvedValue({ estimated_wait_secs: null })
+    renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    expect(await screen.findByTestId('queue-elapsed')).toBeInTheDocument()
+    expect(screen.queryByTestId('queue-estimate')).toBeNull()
+  })
+})

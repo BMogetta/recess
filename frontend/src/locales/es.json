@@ -110,6 +110,7 @@
     "findMatch": "Buscar partida",
     "joiningMatch": "Buscando...",
     "searchingForOpponent": "Buscando oponente",
+    "estimatedWait": "Espera estimada {{time}}",
     "matchFound": "⚔ ¡Partida encontrada!",
     "matchFoundHint": "Aceptá para iniciar la partida.",
     "acceptMatch": "Aceptar",
