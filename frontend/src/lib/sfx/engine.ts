@@ -6,6 +6,9 @@
  * 2. The engine checks the browser Cache API (`tf-sfx-v1`) for the audio.
  *    - Cache hit  → decode + play instantly (no network).
  *    - Cache miss → fetch from CDN, store in cache, decode + play.
+ *    - No Cache API (insecure context such as plain http on a LAN IP, or a
+ *      browser that refuses storage) → plain fetch; the decoded buffer still
+ *      lives in the in-session cache below.
  * 3. Volume is resolved from the Zustand store settings:
  *    `volume_master * category_volume` (e.g. volume_sfx for game sounds).
  *    If `mute_all` is true or `notify_sound` is false, playback is skipped.
@@ -134,15 +137,27 @@ function allUrls(id: SfxId): string[] {
 
 // -- Core --------------------------------------------------------------------
 
+/** The persistent cache, or null where the Cache API is missing or refused. */
+async function openCache(): Promise<Cache | null> {
+  // `caches` only exists in secure contexts (https, localhost).
+  if (typeof caches === 'undefined') return null
+  try {
+    return await caches.open(CACHE_NAME)
+  } catch {
+    return null
+  }
+}
+
 async function fetchAndCache(url: string): Promise<Response> {
-  const cache = await caches.open(CACHE_NAME)
-  const cached = await cache.match(url)
+  const cache = await openCache()
+  const cached = await cache?.match(url)
   if (cached) return cached
 
   const res = await fetch(url, { mode: 'cors' })
-  if (res.ok) {
-    // Clone before consuming — one copy for cache, one for caller.
-    await cache.put(url, res.clone())
+  if (res.ok && cache) {
+    // Clone before consuming — one copy for cache, one for caller. A failed
+    // write (quota) must not stop this playback.
+    await cache.put(url, res.clone()).catch(() => {})
   }
   return res
 }
@@ -227,8 +242,8 @@ function preloadAll(): void {
  * or exposing a "clear cache" option in settings.
  */
 async function clearCache(): Promise<void> {
-  await caches.delete(CACHE_NAME)
   bufferCache.clear()
+  if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME)
 }
 
 export const sfx = { play, preload, preloadAll, clearCache } as const
