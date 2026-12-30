@@ -26,6 +26,7 @@ commit to main (feat/fix with component scope)
      - mints a GitHub App install token (recess-deploy-bot)
      - bumps infra/k8s/charts/go-service/values/<component>.yaml
        in BMogetta/recess-deploy and pushes directly to its main
+       (rebase and retry with backoff if a parallel release won the push)
            │
            ▼
    ArgoCD (k3s cluster, watching recess-deploy)
@@ -112,6 +113,16 @@ That merges every currently-pending release PR. Each merge fires its own
 `release.yml` run in parallel, so GHCR sees 9 simultaneous image pushes
 and 9 values.yaml bumps land on `recess-deploy/main` (all with
 `[skip ci]` so they don't retrigger CI).
+
+Releases are safe to run in parallel. `release.yml` serializes runs only
+per tag; runs for different components race on the push to
+`recess-deploy/main`, and the bump step handles that: when the push is
+rejected it runs `git pull --rebase` and retries with capped exponential
+backoff plus jitter (8 attempts over two to three minutes). Each
+release edits only its own values file, so the rebase cannot conflict. If
+every attempt fails, the job fails with a `Deploy bump failed` error and
+the image is already published and signed: re-run the failed job, or bump
+the values file by hand.
 
 For selective merges, list first and pass explicit numbers:
 
