@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { useId } from 'react'
 import { testId } from '@/utils/testId'
 import { flipTransition, flipVariants, liftWhileHover } from './animations'
 import styles from './Card.module.css'
@@ -9,6 +10,10 @@ import type { CardProps } from './types'
  * A single two-sided card. Interactive (a <button>) when it has a click or
  * flip handler, otherwise a static element so display-only cards are not
  * announced as dimmed, disabled buttons.
+ *
+ * A face-up button is named by the text on its face, followed by `label`, so
+ * the name always contains what is printed on the card (WCAG 2.5.3, label in
+ * name) and speech users can say what they see.
  */
 export function Card({
   front,
@@ -34,7 +39,8 @@ export function Card({
     onFlip?.(!faceDown)
   }
 
-  const ariaLabel = faceDown ? 'Face-down card' : (label ?? 'Face-up card')
+  const frontId = useId()
+  const labelId = useId()
   const startFace = initialFaceDown ?? faceDown
   const shared = {
     className: styles.card,
@@ -50,7 +56,7 @@ export function Card({
 
   const faces = (
     <>
-      <div className={styles.front} aria-hidden={faceDown}>
+      <div id={frontId} className={styles.front} aria-hidden={faceDown}>
         {front}
       </div>
       <div className={styles.back} aria-hidden={!faceDown}>
@@ -59,13 +65,23 @@ export function Card({
     </>
   )
 
+  // Static face-down cards and labelled static cards are images; an unlabelled
+  // face-up static card is plain content so its face text is read as is.
+  let staticA11y = {}
+  if (faceDown) staticA11y = { role: 'img', 'aria-label': 'Face-down card' }
+  else if (label) staticA11y = { role: 'img', 'aria-label': label }
+
+  const buttonName = faceDown
+    ? { 'aria-label': 'Face-down card' }
+    : { 'aria-labelledby': label ? `${frontId} ${labelId}` : frontId }
+
   return (
     <div className={styles.perspective} data-size={size}>
       {interactive ? (
         <motion.button
           {...shared}
           type='button'
-          aria-label={ariaLabel}
+          {...buttonName}
           aria-disabled={disabled || undefined}
           aria-pressed={selected || undefined}
           whileHover={disabled || !hoverLift || reduced ? undefined : liftWhileHover}
@@ -74,9 +90,14 @@ export function Card({
           {...motionProps}
         >
           {faces}
+          {label && !faceDown && (
+            <span id={labelId} hidden={true}>
+              {label}
+            </span>
+          )}
         </motion.button>
       ) : (
-        <motion.div {...shared} role='img' aria-label={ariaLabel} {...motionProps}>
+        <motion.div {...shared} {...staticA11y} {...motionProps}>
           {faces}
         </motion.div>
       )}

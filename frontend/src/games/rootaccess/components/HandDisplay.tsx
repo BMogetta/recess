@@ -48,7 +48,8 @@ export function HandDisplay({
   const entries: CardEntry<CardName>[] = cards.map((card, i) => ({
     id: ids?.[i] ?? `${card}-${i}`,
     data: card,
-    label: `${CARD_META[card].label} (${CARD_META[card].value})`,
+    // No label: the face already prints the value, name and effect, and the
+    // button is named by that text.
     disabled: blockedCards.includes(card),
   }))
 

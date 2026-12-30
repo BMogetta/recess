@@ -83,17 +83,22 @@
   position: relative;
   width: 112px;
   height: 156px;
-  /* Button reset */
+}
+
+/* Transparent button over the fanned cards. */
+.setAsideButton {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
   appearance: none;
   border: none;
   background: transparent;
   padding: 0;
-  color: inherit;
   cursor: pointer;
   border-radius: var(--radius-lg);
 }
 
-.setAsideStack:focus-visible {
+.setAsideButton:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }

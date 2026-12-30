@@ -17,7 +17,11 @@ export interface CardProps {
   disabled?: boolean
   selected?: boolean
   size?: CardSize
-  /** Accessible name when face-up. Face-down cards are always "Face-down card". */
+  /**
+   * Extra accessible text when face-up: read after the face text on a button,
+   * or the image name of a static card. Face-down cards are always
+   * "Face-down card".
+   */
   label?: string
   /** Built-in hover lift. Containers that animate their own pose turn it off. */
   hoverLift?: boolean
@@ -42,7 +46,7 @@ export interface CardEntry<T> {
   faceDown?: boolean
   /** Rule-blocked (dimmed, not playable). */
   disabled?: boolean
-  /** Accessible name when face-up. */
+  /** Extra accessible text when face-up (see `CardProps.label`). */
   label?: string
   /** Anchor to fly in from when this card has no previous position. */
   enterFrom?: string

@@ -440,12 +440,9 @@ export function RootAccess({
           <div className={styles.setAsideSlot}>
             {state.set_aside_visible.length > 0 ? (
               <>
-                <button
-                  type='button'
-                  className={styles.setAsideStack}
-                  onClick={() => setShowSetAside(true)}
-                  aria-label={t('rootaccess.setAsideLabel')}
-                >
+                {/* The button overlays the cards instead of wrapping them, so
+                    their printed text is not part of its name. */}
+                <div className={styles.setAsideStack}>
                   {state.set_aside_visible.slice(0, 3).map((card, i, arr) => {
                     const t = i - (arr.length - 1) / 2
                     return (
@@ -468,7 +465,13 @@ export function RootAccess({
                       </div>
                     )
                   })}
-                </button>
+                  <button
+                    type='button'
+                    className={styles.setAsideButton}
+                    onClick={() => setShowSetAside(true)}
+                    aria-label={t('rootaccess.setAsideLabel')}
+                  />
+                </div>
                 <span className={styles.setAsideLabel}>{t('rootaccess.setAsideLabel')}</span>
               </>
             ) : (
