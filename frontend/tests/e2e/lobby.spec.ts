@@ -68,7 +68,9 @@ test.describe('Lobby', () => {
     await expect(p1).toHaveURL('/', { timeout: 10_000 })
 
     await expect(p2.getByTestId('start-game-btn')).toBeVisible({ timeout: 10_000 })
-    await expect(p2.locator('span', { hasText: 'Host' })).toBeVisible({ timeout: 10_000 })
+    await expect(
+      p2.getByTestId(/^player-row-/).getByText('Host', { exact: true }),
+    ).toBeVisible({ timeout: 10_000 })
   })
 
   test('last player leaving closes the room', async ({ players }) => {
@@ -100,6 +102,8 @@ test.describe('Lobby', () => {
     await expect(p2).toHaveURL('/', { timeout: 10_000 })
 
     await expect(p1.getByTestId('start-game-btn')).toBeDisabled({ timeout: 10_000 })
-    await expect(p1.locator('span', { hasText: 'Host' })).toBeVisible({ timeout: 10_000 })
+    await expect(
+      p1.getByTestId(/^player-row-/).getByText('Host', { exact: true }),
+    ).toBeVisible({ timeout: 10_000 })
   })
 })

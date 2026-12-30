@@ -10,10 +10,9 @@ async function openChat(page: Page) {
   await expect(page.locator(chatInput)).toBeVisible({ timeout: 5000 })
 }
 
-/** Close the chat popover by clicking outside it. */
+/** Close the chat panel with Escape (every room panel closes on Escape). */
 async function closeChat(page: Page) {
-  // Click far from the popover area (top-left corner) to hit the backdrop.
-  await page.locator('[class*="popoverBackdrop"]').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Escape')
   await expect(page.locator(chatInput)).not.toBeVisible({ timeout: 5000 })
 }
 
