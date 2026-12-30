@@ -1,10 +1,12 @@
-import { useId, useState } from 'react'
+import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { type CardEntry, TableCard } from '@/ui/cards'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
-import { MiniCard, useCardName } from './CardFace'
+import { CardFace, useCardName } from './CardFace'
 import { isContested, sideOf } from './legality'
 import type { BorderwatchState, Post, Side } from './types'
+import { sideKey } from './useCardIds'
 
 /** A clickable affordance offered by the current targeting step. @package */
 export interface Affordance {
@@ -38,9 +40,18 @@ interface Props {
   selfIsViewer: boolean
   getUsername: (id: string) => string
   interaction: BoardInteraction
+  /** Stable card ids per post side (`sideKey`), so played cards fly in. */
+  cardIds: Record<string, CardEntry<string>[]>
 }
 
-/** The nine Border Posts with both players' sides. @package */
+/**
+ * The nine Border Posts with both players' sides, at a fixed natural size
+ * (the BoardStage around it scales it to fit and zooms it). Cards on a side
+ * cascade: the newest fully visible, each older one showing its corner
+ * index. Hovering or focusing a side fans its cards open over the marker.
+ *
+ * @package
+ */
 export function Board({
   state,
   self,
@@ -50,9 +61,13 @@ export function Board({
   selfIsViewer,
   getUsername,
   interaction,
+  cardIds,
 }: Props) {
   const { t } = useTranslation()
   const describeSide = useSideDescription()
+  // Sides reserve room for the largest capacity on the board (4 with a
+  // Trench), so every marker stays on one line.
+  const slots = Math.max(3, ...state.posts.map(p => p.capacity))
 
   function statusText(post: Post): string {
     if (isContested(post)) return t('borderwatch.post.contested')
@@ -61,8 +76,13 @@ export function Board({
   }
 
   return (
-    <section className={styles.boardWrap} aria-label={t('borderwatch.board')}>
-      <div className={styles.board} {...testId('bw-board')}>
+    // The BoardStage around the board names it; no second landmark here.
+    <div className={styles.boardWrap}>
+      <div
+        className={styles.board}
+        style={{ '--bw-slots': slots } as CSSProperties}
+        {...testId('bw-board')}
+      >
         {state.posts.map((post, i) => {
           const terrain = [
             post.blizzard ? t('borderwatch.orders.blizzard') : null,
@@ -95,6 +115,7 @@ export function Board({
                 post={post}
                 index={i}
                 side={sideOf(post, opponent)}
+                entries={cardIds[sideKey(i, opponent)] ?? []}
                 position='opp'
                 name={opponentName}
                 interaction={interaction}
@@ -111,6 +132,7 @@ export function Board({
                 post={post}
                 index={i}
                 side={sideOf(post, self)}
+                entries={cardIds[sideKey(i, self)] ?? []}
                 position='self'
                 name={selfName}
                 interaction={interaction}
@@ -119,7 +141,7 @@ export function Board({
           )
         })}
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -149,21 +171,22 @@ interface SideProps {
   post: Post
   index: number
   side: Side
+  /** The side's cards with stable ids, oldest first (same order as side.cards). */
+  entries: CardEntry<string>[]
   position: 'self' | 'opp'
   name: string
   interaction: BoardInteraction
 }
 
-function SideView({ post, index, side, position, name, interaction }: SideProps) {
+function SideView({ post, index, side, entries, position, name, interaction }: SideProps) {
   const { t } = useTranslation()
-  const cardName = useCardName()
   const describeSide = useSideDescription()
   const sideTarget = position === 'self' ? (interaction.sideTarget?.(index) ?? null) : null
   const tid = `bw-side-${index}-${position === 'self' ? 'me' : 'opp'}`
-  const slots = Array.from({ length: post.capacity }, (_, i) => side.cards[i] ?? null)
+  const count = side.cards.length
 
   const hint =
-    side.cards.length > 0 ? (
+    count > 0 ? (
       <span
         className={styles.formation}
         data-complete={side.complete || undefined}
@@ -191,42 +214,60 @@ function SideView({ post, index, side, position, name, interaction }: SideProps)
     picked.owner === position &&
     picked.card === card
 
-  const slotNodes = slots.map((card, i) => {
-    if (!card) {
-      // biome-ignore lint/suspicious/noArrayIndexKey: slots are positional
-      return <span key={i} className={styles.slot} data-empty={true} aria-hidden='true' />
-    }
+  const stackItems = side.cards.map((card, i) => {
+    // Ids come from the tracker; fall back to position if it lags a render.
+    const entry = entries[i]?.data === card ? entries[i] : undefined
+    const id = entry?.id ?? `${tid}:${i}:${card}`
+    const face = (
+      <TableCard
+        id={id}
+        size='sm'
+        front={<CardFace card={card} />}
+        enterFrom={entry?.enterFrom}
+        className={styles.card}
+      />
+    )
+    const style = { '--i': i } as CSSProperties
     const target = sideTarget ? null : (interaction.cardTarget?.(index, position, card) ?? null)
     if (target) {
       return (
         <button
-          // biome-ignore lint/suspicious/noArrayIndexKey: slots are positional
-          key={i}
+          key={id}
           type='button'
-          className={styles.slotButton}
+          className={styles.item}
+          data-target={true}
+          style={style}
           aria-label={target.label}
           onClick={target.onClick}
           {...testId(`${tid}-card-${i}`)}
         >
-          <MiniCard card={card} />
+          {face}
         </button>
       )
     }
     return (
       <span
-        // biome-ignore lint/suspicious/noArrayIndexKey: slots are positional
-        key={i}
-        className={styles.slot}
-        title={cardName(card)}
+        key={id}
+        className={styles.item}
+        style={style}
         data-picked={isPicked(card) || undefined}
         {...testId(`${tid}-card-${i}`)}
       >
-        <MiniCard card={card} />
+        {face}
       </span>
     )
   })
 
+  const stack = (
+    <>
+      {/* Footprint of this post's capacity: where the cards will lie. */}
+      <span className={styles.well} aria-hidden='true' />
+      {stackItems}
+    </>
+  )
+
   const sideLabel = `${name}: ${describeSide(post, side)}`
+  const vars = { '--n': count, '--cap': post.capacity } as CSSProperties
 
   if (sideTarget) {
     return (
@@ -236,11 +277,13 @@ function SideView({ post, index, side, position, name, interaction }: SideProps)
           className={styles.side}
           data-position={position}
           data-target={true}
+          data-count={count}
+          style={vars}
           aria-label={`${sideTarget.label}. ${sideLabel}`}
           onClick={sideTarget.onClick}
           {...testId(tid)}
         >
-          {slotNodes}
+          {stack}
         </button>
         {hint}
       </div>
@@ -253,11 +296,13 @@ function SideView({ post, index, side, position, name, interaction }: SideProps)
       <div
         className={styles.side}
         data-position={position}
+        data-count={count}
+        style={vars}
         role='group'
         aria-label={sideLabel}
         {...testId(tid)}
       >
-        {slotNodes}
+        {stack}
       </div>
       {hint}
     </div>

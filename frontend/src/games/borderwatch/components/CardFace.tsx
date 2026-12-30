@@ -174,26 +174,42 @@ interface Props {
   tid?: string
 }
 
-/** Full card face, for the hand and the discard pile. @package */
+/**
+ * Full card face, used everywhere a card shows: hand, post sides, discard.
+ * Troops and wild cards carry a corner index (value and faction or order
+ * glyph) in the top-left, the part that stays visible when cards cascade on
+ * a post.
+ *
+ * @package
+ */
 export function CardFace({ card, selected = false, tid }: Props) {
   const { t } = useTranslation()
   const cardName = useCardName()
   const troop = parseTroop(card)
   const kind = cardKind(card)
+  const index = troop
+    ? String(troop.value)
+    : kind === 'wild'
+      ? t(`borderwatch.wildValue.${orderKey(card)}`)
+      : null
   return (
     <div
       className={styles.face}
       {...faceData(card)}
       data-selected={selected || undefined}
+      data-indexed={index !== null || undefined}
       {...(tid ? testId(tid) : {})}
     >
       <span className={styles.band} aria-hidden='true' />
+      {index !== null && (
+        <span className={styles.index} data-long={index.length > 1 || undefined} aria-hidden='true'>
+          <span className={styles.value}>{index}</span>
+          <Glyph card={card} className={styles.indexGlyph} />
+        </span>
+      )}
       {troop ? (
         <>
           <span className={styles.srOnly}>{cardName(card)}</span>
-          <span className={styles.value} aria-hidden='true'>
-            {troop.value}
-          </span>
           <Glyph card={card} className={styles.glyph} />
           <span className={styles.name} aria-hidden='true'>
             {t(`borderwatch.factions.${factionKey(troop.faction)}`)}
@@ -204,9 +220,11 @@ export function CardFace({ card, selected = false, tid }: Props) {
         </>
       ) : (
         <>
-          <span className={styles.kind} aria-hidden='true'>
-            {t(`borderwatch.kinds.${kind}`)}
-          </span>
+          {index === null && (
+            <span className={styles.kind} aria-hidden='true'>
+              {t(`borderwatch.kinds.${kind}`)}
+            </span>
+          )}
           <Glyph card={card} className={styles.glyph} />
           <span className={styles.name}>{t(`borderwatch.orders.${orderKey(card)}`)}</span>
           <span className={styles.meta} aria-hidden='true'>
@@ -215,19 +233,5 @@ export function CardFace({ card, selected = false, tid }: Props) {
         </>
       )}
     </div>
-  )
-}
-
-/** Compact face for cards deployed on a post side. @package */
-export function MiniCard({ card }: { card: string }) {
-  const { t } = useTranslation()
-  const troop = parseTroop(card)
-  return (
-    <span className={styles.mini} {...faceData(card)}>
-      <span className={styles.miniValue} aria-hidden='true'>
-        {troop ? troop.value : t(`borderwatch.wildValue.${orderKey(card)}`)}
-      </span>
-      <Glyph card={card} className={styles.miniGlyph} />
-    </span>
   )
 }
