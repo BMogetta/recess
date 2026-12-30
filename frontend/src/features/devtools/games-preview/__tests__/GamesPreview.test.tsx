@@ -24,6 +24,8 @@ describe('GamesPreview', () => {
           expect(screen.getByTestId('cy-board')).toBeInTheDocument()
         } else if (game === 'borderwatch') {
           expect(screen.getByTestId('bw-board')).toBeInTheDocument()
+        } else if (game === 'containmentprotocol') {
+          expect(screen.getByTestId('cp-board')).toBeInTheDocument()
         } else {
           expect(screen.getByTestId('central-discard')).toBeInTheDocument()
         }

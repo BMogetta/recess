@@ -1,6 +1,7 @@
 import type { GameAsset } from '@/lib/assets'
 import { borderwatchAssets } from './borderwatch'
 import { centralYardAssets } from './centralyard'
+import { containmentProtocolAssets } from './containmentprotocol'
 import { rootAccessAssets } from './rootaccess'
 import { tictactoeAssets } from './tictactoe'
 
@@ -9,6 +10,7 @@ const GAME_ASSETS: Record<string, GameAsset[]> = {
   rootaccess: rootAccessAssets,
   centralyard: centralYardAssets,
   borderwatch: borderwatchAssets,
+  containmentprotocol: containmentProtocolAssets,
 }
 
 export function getGameAssets(gameId: string): GameAsset[] {

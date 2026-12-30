@@ -1,6 +1,12 @@
 import { Borderwatch, BorderwatchRules, type BorderwatchState } from './borderwatch'
 import { CentralYard, CentralYardRules, type CentralYardState } from './centralyard'
 import {
+  ContainmentProtocol,
+  ContainmentProtocolRules,
+  type ContainmentProtocolState,
+  teamRatingKey,
+} from './containmentprotocol'
+import {
   RootAccess,
   RootAccessCardGallery,
   RootAccessRules,
@@ -40,7 +46,13 @@ interface RendererProps {
 type RendererComponent = React.FC<RendererProps>
 
 /** Game state shapes, re-exported for tooling outside src/games (dev preview fixtures). */
-export type { BorderwatchState, CentralYardState, RootAccessState, TicTacToeState }
+export type {
+  BorderwatchState,
+  CentralYardState,
+  ContainmentProtocolState,
+  RootAccessState,
+  TicTacToeState,
+}
 
 const TicTacToeRenderer: RendererComponent = ({
   gameData,
@@ -116,11 +128,31 @@ const BorderwatchRenderer: RendererComponent = ({
   />
 )
 
+const ContainmentProtocolRenderer: RendererComponent = ({
+  gameData,
+  localPlayerId,
+  onMove,
+  disabled,
+  isOver,
+  players,
+}) => (
+  <ContainmentProtocol
+    state={gameData.data as ContainmentProtocolState}
+    currentPlayerId={gameData.current_player_id}
+    localPlayerId={localPlayerId}
+    onMove={onMove}
+    disabled={disabled}
+    isOver={isOver}
+    players={players}
+  />
+)
+
 export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   tictactoe: TicTacToeRenderer,
   rootaccess: RootAccessRenderer,
   centralyard: CentralYardRenderer,
   borderwatch: BorderwatchRenderer,
+  containmentprotocol: ContainmentProtocolRenderer,
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +162,9 @@ export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
 
 export const GAME_TEAM_RATINGS: Partial<
   Record<string, (score: number, maxScore: number) => string>
-> = {}
+> = {
+  containmentprotocol: teamRatingKey,
+}
 
 // ---------------------------------------------------------------------------
 // Card galleries: every card face of a card game, for the dev preview.
@@ -157,4 +191,9 @@ export const GAME_RULES: RulesEntry[] = [
   { id: 'rootaccess', label: 'Root Access', component: RootAccessRules },
   { id: 'centralyard', label: 'Central Yard', component: CentralYardRules },
   { id: 'borderwatch', label: 'Borderwatch', component: BorderwatchRules },
+  {
+    id: 'containmentprotocol',
+    label: 'Containment Protocol',
+    component: ContainmentProtocolRules,
+  },
 ]
