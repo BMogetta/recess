@@ -1,0 +1,325 @@
+# GitHub setup and work flow
+
+How the GitHub side of Recess is configured, why, and how to recreate it on a
+fresh repository. The configuration lives as code in `scripts/github/`; this
+page explains it and lists what only the web UI can do.
+
+Repositories:
+
+- `BMogetta/recess`: public, source code. All settings below apply here.
+- `BMogetta/recess-deploy`: private, GitOps manifests (Free plan, so no
+  rulesets and no GitHub secret or code scanning). It only gets the labels
+  and the project link.
+
+## Recreating the setup on a new repository
+
+Requirements: `gh` authenticated as the repository owner with scopes `repo`
+and `project` (`gh auth refresh -s project`), and `jq`. Run from any shell,
+zsh included, with `bash`:
+
+```bash
+# 1. Preview everything against the new repo (changes nothing).
+bash scripts/github/apply-all.sh --repo OWNER/NEW --deploy-repo OWNER/NEW-deploy --dry-run
+
+# 2. Apply.
+bash scripts/github/apply-all.sh --repo OWNER/NEW --deploy-repo OWNER/NEW-deploy
+
+# 3. Check: a second dry-run must print "No pending changes." for every script.
+bash scripts/github/apply-all.sh --repo OWNER/NEW --deploy-repo OWNER/NEW-deploy --dry-run
+```
+
+Then do the [manual steps](#manual-steps-the-api-cannot-do), create the
+[secrets](#secrets), and update the hardcoded repository URL in
+`.github/ISSUE_TEMPLATE/config.yml`.
+
+Order matters for two settings on a new repo:
+
+- **SHA pinning**: every `uses:` in `.github/workflows` must be pinned to a
+  full commit SHA before `actions-settings.sh` turns pinning on, or those
+  workflows stop running. Check with
+  `grep -rnE 'uses:\s*[^ #]+' .github/workflows | grep -vE '@[0-9a-f]{40}|uses:\s*\./'`
+  (must print nothing; local reusable workflows are exempt).
+- **Required checks**: the `main protection` ruleset requires `CI Success`,
+  `CodeQL: go` and `CodeQL: javascript-typescript`. Push the workflows first,
+  or the first PR waits on checks that never report.
+
+### Scripts
+
+Every script accepts `--repo OWNER/NAME`, `--deploy-repo OWNER/NAME` (where it
+applies) and `--dry-run`, and is idempotent: it reads the live state, changes
+only what differs from the JSON next to it and prints `No pending changes.`
+when in sync.
+
+| Script | Config | What it manages |
+|---|---|---|
+| `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges, auto-merge, delete branch on merge |
+| `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning on, push protection off, Dependabot security updates off |
+| `actions-settings.sh` | `actions-settings.json` | Allowed actions, required SHA pinning, read-only `GITHUB_TOKEN` that cannot create or approve PRs, fork PR approval policy |
+| `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. `--export` rewrites the JSON from the live config after a UI change |
+| `labels.sh` | `labels.json` | Work-tracking labels on both repos. Never deletes or edits other labels |
+| `project.sh` | `project.json` | The user-level Project: fields, repo links, views (name, layout, filter) |
+| `issue-status.sh` | `project.json` | Day-to-day helper: set an issue's or PR's Status (adds it to the project if needed) |
+| `apply-all.sh` | | Runs the first six in order |
+
+Changing a setting: edit the JSON (or change it in the UI and run
+`rulesets.sh --export` for rulesets), run the script with `--dry-run`, then
+without, and commit the JSON.
+
+## What each setting is and why
+
+### Merge methods: squash only
+
+`allow_merge_commit` and `allow_rebase_merge` are off, `allow_squash_merge`
+on, and the `main protection` ruleset allows only `squash`. Releases are
+driven by Conventional Commit subjects (release-please), and with squash the
+PR title becomes the single commit on `main`, so one PR is one changelog
+entry. Linear history already rejected merge commits; this removes the
+options that would be rejected or would skip the PR title. Auto-merge stays
+on and merged branches are deleted.
+
+### Wiki and discussions: off
+
+`has_wiki` and `has_discussions` are false (`repo-settings.json`). Docs live
+in `docs/` and change through reviewed PRs next to the code they describe; a
+wiki would be an unreviewed second copy that drifts.
+
+### Ruleset `main protection` (branch, default branch)
+
+No bypass actors. Blocks deletion and force pushes, requires linear history
+and a PR (0 approvals: a single owner cannot approve their own PRs), and
+requires the checks `CI Success`, `CodeQL: go`, `CodeQL: javascript-typescript`
+(non-strict, so branches need not be up to date). `Playwright E2E` is not
+required yet: a `labeled` event can post a skipped run over a failed one, and
+GitHub counts skipped as success and only evaluates the latest suite per
+workflow
+([troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)).
+Fix that trigger before adding it to `required_status_checks`.
+
+Emergency direct push: set the ruleset to disabled
+(`gh api repos/OWNER/NAME/rulesets/ID -X PUT -f enforcement=disabled`), push,
+re-enable, then run `rulesets.sh --dry-run` to confirm it is back in sync.
+
+### Ruleset `release tags` (tag, `refs/tags/*-v*`)
+
+Blocks updates, deletions and force pushes of release tags
+(`<component>-v<version>`). A tag triggers `release.yml`, which publishes
+`:vX.Y.Z` images and bumps `recess-deploy`; moving or recreating a tag would
+publish different code under the same version. Once its GitHub release is
+published, immutable releases lock the tag as well (see below), so a bad
+release is replaced by a new version, not re-cut.
+([available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets))
+
+Tag creation is not restricted. Restricting it needs the `recess-deploy-bot`
+GitHub App (which release-please uses to push tags) as a bypass actor, and
+that needs the App's numeric ID, which the owner's CLI token cannot read
+(the App is private; the installation endpoints need an App token). To add
+it, see [manual steps](#manual-steps-the-api-cannot-do).
+
+### Immutable releases: on
+
+Release-please publishes one GitHub release per `<component>-v<version>`
+tag. With immutable releases on, once a release is published its tag is
+locked to its commit and cannot be moved or deleted while the release
+exists, its assets cannot be added, replaced or removed, and GitHub
+generates a release attestation (tag, commit SHA, assets) that anyone can
+check with `gh release verify <tag>` (and `gh release verify-asset <tag>
+<file>` for an asset). Title, notes and the pre-release / latest flags stay
+editable. It applies only to releases published after it was turned on.
+([docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases))
+
+It fits the release flow because nothing touches a release after it is
+published: release-please creates it (no assets, notes only) and
+`release.yml` pushes images to GHCR, not release assets. If a workflow ever
+needs to attach assets, it must create the release as a draft, attach
+everything, then publish.
+
+A bad release is fixed by a new version (a `fix:` commit, the next
+release-please PR), never by editing or re-cutting it. Even if an immutable
+release is deleted, its tag name can never be reused in this repository, nor
+in a new repository with the same name.
+
+### Actions
+
+- **Allowed actions: all, SHA pinning required.** Every action is already
+  pinned to a full SHA and Dependabot keeps the pins updated; enforcing it
+  means a new unpinned action fails instead of silently running a mutable
+  tag.
+- **`GITHUB_TOKEN`: read by default, cannot create or approve PRs.** No
+  workflow needs it to open or approve PRs (release-please uses the App
+  token). Removing the ability closes a path for a compromised workflow to
+  approve PRs if approvals are ever required.
+- **Fork PR approval: first-time contributors.** Workflows from a first-time
+  contributor's fork wait for approval. "All external contributors" is
+  stricter (anyone with one merged PR otherwise skips approval); worth it if
+  outside contributors appear.
+([Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository))
+
+### Security
+
+- **Private vulnerability reporting: on**, with `SECURITY.md`. Without it a
+  reporter of a problem in a public app with OAuth and JWT auth has no
+  private channel. Reports open a private draft advisory.
+  ([docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository))
+- **Secret scanning: on. Push protection: off** (owner decision; gitleaks in
+  CI catches leaks after the push).
+- **Validity checks and non-provider patterns: not available.** On this free
+  personal public repo the API accepts the change and keeps both disabled;
+  they need a Secret Protection license. Not managed by the scripts.
+- **Dependabot alerts: on. Dependabot security updates: off.** Security
+  update PRs default to a `Bump ...` subject unless a matching
+  `dependabot.yml` entry sets the commit prefix, which would break
+  Conventional Commits; version updates are configured per directory in
+  `.github/dependabot.yml` instead.
+- **Code scanning** is the advanced CodeQL setup in
+  `.github/workflows/codeql.yml` (`security-extended`). Do not switch to
+  default setup: it disables the workflow and the required `CodeQL: *`
+  checks come from it.
+- Commit signatures are not required (owner decision).
+
+### Secrets
+
+Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
+(it prompts for the value, or pipe a file in for the key).
+
+| Secret | Used by | How to create |
+|---|---|---|
+| `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
+| `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
+| `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Without it, uploads from `main` fail silently (`fail_ci_if_error: false`) |
+
+## Labels
+
+Created on both repos by `labels.sh` from `labels.json`:
+
+- `type:bug`, `type:feature`, `type:docs`, `type:ci`, `type:security`,
+  `type:chore`: exactly one per issue. `type:security` is for hardening, not
+  for open weaknesses (those never become public issues).
+- `area:backend`, `area:frontend`, `area:games`, `area:bots`,
+  `area:security`, `area:ci`, `area:deploy`, `area:docs`, `area:telemetry`:
+  one or more, same set as the project's Area field.
+- `needs-decision`, `blocked`, `parked`, `good-first-task`.
+
+Labels used by automation are left alone: release-please's
+`autorelease: pending` / `autorelease: tagged`, and Dependabot's
+`dependencies`, `go`, `javascript`, `docker`, `github_actions`. `e2e.yml`
+reacts to a `run-e2e` label added to a PR; it does not need to exist in the
+label list to work.
+
+## Project "Recess"
+
+A user-level Project (v2) owned by the repository owner, linked to both
+repositories: https://github.com/users/BMogetta/projects/1 (private by
+default; visibility is under the project's Settings).
+
+Fields:
+
+| Field | Type | Values |
+|---|---|---|
+| Status | single select (built in) | Needs owner, Ready, In progress, In review, Done, Parked |
+| Priority | single select | P0 (drop everything), P1, P2, P3, P4 (nice to have) |
+| Area | single select | backend, frontend, games, bots, security, ci, deploy, docs, telemetry |
+| Repository | built in | Filled automatically; use it instead of a custom Repo field |
+| Phase | text | Free text, for example a roadmap phase |
+
+Views (created by `project.sh` with layout and filter): **Board** (board by
+Status), **Needs owner** (`is:open label:needs-decision`), **By priority**,
+**By area** (both `is:open`), **In progress** (`status:"In progress","In review"`).
+
+Built-in workflows already enabled on a new project: *Item closed* and
+*Pull request merged* (set Status to Done), *Auto-close issue*, *Auto-add
+sub-issues to project*.
+
+## Manual steps the API cannot do
+
+The GraphQL API creates views and sets their filter, but cannot set group-by,
+sort or the board column field, and it can only list or delete built-in
+workflows, not enable or configure them. `project.sh` prints a `MANUAL` line
+for each of these that is still missing.
+
+Open the project (Your profile > Projects > Recess) and:
+
+1. **View "By priority": sort by Priority.** Click the view tab > the view's
+   dropdown arrow > Sort by > Priority (ascending) > Save changes.
+2. **View "By area": group by Area.** Click the view tab > dropdown arrow >
+   Group by > Area > Save changes.
+3. **Workflow "Item added to project".** Top-right `...` menu > Workflows >
+   *Item added to project* > Edit > When: Issue (leave pull requests
+   unticked) > Set value: Status = Ready > Save and turn on workflow.
+   Issues that need an owner decision are then moved to Needs owner (the
+   `/new-issue` command does it with `issue-status.sh`).
+4. **Workflow "Pull request linked to issue".** Workflows > *Pull request
+   linked to issue* > Edit > Set value: Status = In review > Save and turn
+   on workflow.
+5. **Check the defaults.** Workflows > *Item closed* and *Pull request
+   merged*: Status = Done, both on.
+6. **Auto-add from both repositories.** Workflows > *Auto-add to project* >
+   Edit > Repository: `recess` > Filter: `is:issue,pr is:open` > Save and
+   turn on workflow. Then `...` next to the workflow > Duplicate workflow >
+   Repository: `recess-deploy`, same filter > Save and turn on. If the plan
+   limit refuses a second auto-add workflow, keep it on `recess` and add
+   `recess-deploy` items with
+   `bash scripts/github/issue-status.sh N "Ready" --repo BMogetta/recess-deploy`.
+   Auto-add only picks up items created or updated after it is turned on.
+7. **Optional: restrict creation of release tags.** Settings > Developer
+   settings > GitHub Apps > `recess-deploy-bot` > note the **App ID**. Edit
+   `scripts/github/rulesets/release-tags.json`: add
+   `{"type": "creation"}` to `rules` and
+   `{"actor_id": APP_ID, "actor_type": "Integration", "bypass_mode": "always"}`
+   to `bypass_actors`, run `bash scripts/github/rulesets.sh --dry-run`, then
+   without `--dry-run`, and confirm the next release-please merge still
+   creates its tags. Undo the edit if tags stop appearing.
+8. **Optional**: Settings > Actions > General > Fork pull request workflows
+   > "Require approval for all external contributors", then set
+   `approval_policy` to `all_external_contributors` in
+   `actions-settings.json`.
+
+## Work flow
+
+1. **Intake.** Every change starts as an issue (forms in
+   `.github/ISSUE_TEMPLATE/`: bug, feature, decision, play-test feedback
+   round), with Context, Scope and Acceptance criteria, one `type:*` and
+   one or more `area:*` labels. Code issues go to `recess`; cluster,
+   manifests, Helm, ArgoCD and sealed secrets to `recess-deploy`. Blank
+   issues are disabled.
+2. **Needs decision.** If an owner choice is needed, label `needs-decision`
+   and set Status to Needs owner. The owner answers in a comment, removes
+   the label and moves it to Ready (or Parked, or closes it). Nobody starts
+   work on `needs-decision`, `blocked` or `parked` items.
+3. **In progress.** Whoever starts an issue (human or agent) sets Status to
+   In progress (`bash scripts/github/issue-status.sh N "In progress"`) and
+   branches from `origin/main` as `<type>/<N>-<slug>`.
+4. **Pull request.** The body starts with `Closes #N`
+   (`Closes BMogetta/recess-deploy#N` across repos) and follows the PR
+   template: summary, scope, test plan, contract changes, rollback. The
+   title is a Conventional Commit with a component scope. Status moves to
+   In review; once `CI Success` and CodeQL pass, auto-merge squashes it and
+   the project moves the issue to Done.
+5. **Release.** release-please keeps one combined release PR
+   (`chore: release main`). Merging it creates one `<component>-v<version>`
+   tag per released component, protected by the `release tags` ruleset;
+   each tag runs `release.yml`, which publishes images and bumps
+   `recess-deploy`.
+6. **Security.** An open, exploitable weakness is never a public issue, PR
+   description or commit message. It goes to a private security advisory
+   (Security tab > Report a vulnerability, or Advisories > New draft for the
+   owner). The fix PR describes the change neutrally; the advisory is
+   published after the release. Hardening that is not an open weakness is a
+   normal issue with `type:security`.
+7. **Infra.** Work on the cluster lives in `recess-deploy` issues and PRs,
+   tracked in the same project.
+
+### Claude Code commands
+
+`.claude/commands/` holds three project slash commands that walk an agent
+through this flow; each asks before creating anything on GitHub:
+
+- `/new-issue <description>`: picks the target repo (or stops and points to
+  a private advisory), drafts title, Context / Scope / Acceptance criteria
+  and labels, then creates the issue and sets its Status.
+- `/start-issue <N>`: refuses blocked items, sets In progress, assigns,
+  creates the `<type>/<N>-<slug>` branch.
+- `/pr-for-issue <N>`: drafts the PR with `Closes #N` and the template
+  sections, opens it after a yes and sets In review.
+
+Personal Claude Code settings (`.claude/settings.local.json`) are ignored by
+git; only shared project config is committed.

@@ -1,0 +1,49 @@
+{
+  "title": "Recess",
+  "short_description": "Work tracking for recess and recess-deploy",
+  "single_select_fields": [
+    {
+      "name": "Status",
+      "options": [
+        { "name": "Needs owner", "color": "YELLOW", "description": "Waiting on an owner decision or input" },
+        { "name": "Ready", "color": "BLUE", "description": "Scoped and ready to start" },
+        { "name": "In progress", "color": "ORANGE", "description": "Someone (or an agent) is working on it" },
+        { "name": "In review", "color": "PURPLE", "description": "PR open, waiting on checks or review" },
+        { "name": "Done", "color": "GREEN", "description": "Merged or closed as completed" },
+        { "name": "Parked", "color": "GRAY", "description": "Deliberately postponed" }
+      ]
+    },
+    {
+      "name": "Priority",
+      "options": [
+        { "name": "P0", "color": "RED", "description": "Drop everything" },
+        { "name": "P1", "color": "ORANGE", "description": "Next up" },
+        { "name": "P2", "color": "YELLOW", "description": "Soon" },
+        { "name": "P3", "color": "BLUE", "description": "When there is time" },
+        { "name": "P4", "color": "GRAY", "description": "Nice to have" }
+      ]
+    },
+    {
+      "name": "Area",
+      "options": [
+        { "name": "backend", "color": "BLUE", "description": "Go services and shared module" },
+        { "name": "frontend", "color": "PINK", "description": "React app" },
+        { "name": "games", "color": "PURPLE", "description": "Game engines and renderers" },
+        { "name": "bots", "color": "GREEN", "description": "Bot players and bot runner" },
+        { "name": "security", "color": "RED", "description": "Auth, access control, secrets" },
+        { "name": "ci", "color": "GRAY", "description": "GitHub Actions and release flow" },
+        { "name": "deploy", "color": "ORANGE", "description": "Cluster, manifests, GitOps" },
+        { "name": "docs", "color": "YELLOW", "description": "Docs and READMEs" },
+        { "name": "telemetry", "color": "BLUE", "description": "Traces, logs, metrics, alerts" }
+      ]
+    }
+  ],
+  "text_fields": ["Phase"],
+  "views": [
+    { "name": "Board", "layout": "BOARD_LAYOUT", "filter": "" },
+    { "name": "Needs owner", "layout": "TABLE_LAYOUT", "filter": "is:open label:needs-decision" },
+    { "name": "By priority", "layout": "TABLE_LAYOUT", "filter": "is:open" },
+    { "name": "By area", "layout": "TABLE_LAYOUT", "filter": "is:open" },
+    { "name": "In progress", "layout": "TABLE_LAYOUT", "filter": "status:\"In progress\",\"In review\"" }
+  ]
+}

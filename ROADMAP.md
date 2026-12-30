@@ -23,7 +23,8 @@ These items close loops left dangling by recent work. Nothing below them
 makes sense until this layer is stable.
 
 ### P0.1 — Apply the main-branch ruleset
-- [ ] Run `bash scripts/setup-branch-protection.sh` on `BMogetta/recess`.
+- [x] Run `bash scripts/github/rulesets.sh` on `BMogetta/recess` (see
+      `docs/github-setup.md`).
 - [ ] Verify `gh api repos/BMogetta/recess/rulesets` lists `main protection`
       as `active`.
 - [ ] Verify a direct `git push origin main` from a local feature-branch

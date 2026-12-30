@@ -48,6 +48,7 @@ Open `http://localhost`. See [docs/getting-started.md](docs/getting-started.md) 
 | Unleash setup, SDK integration | [Feature Flags](docs/infrastructure/feature-flags.md) |
 | Auth, ownership checks, injection prevention | [Security](docs/security.md) |
 | Unit tests, Playwright e2e, scripts | [Testing](docs/testing.md) |
+| Issues, project board, repo settings as code, reporting vulnerabilities | [GitHub Setup](docs/github-setup.md), [Security policy](SECURITY.md) |
 
 <!-- routing:start -->
 ## Routing

@@ -392,6 +392,35 @@ check. Example: `WHERE id = $1 AND receiver_id = $2` instead of `WHERE id = $1`.
 - Errors: return generic messages ("forbidden", "not found"). Never reflect
   user input or internal details (query text, stack traces) in responses.
 
+## Work tracking
+
+Work is tracked in GitHub issues on the user-level Project "Recess"
+(Status: Needs owner, Ready, In progress, In review, Done, Parked). Setup,
+labels and the scripts that recreate them: `docs/github-setup.md` and
+`scripts/github/`.
+
+- Every change is tracked by an issue. Code lives in `BMogetta/recess`;
+  cluster, manifests, Helm, ArgoCD and sealed secrets in
+  `BMogetta/recess-deploy`. Issues carry one `type:*` label and one or more
+  `area:*` labels.
+- Do not start an issue labeled `needs-decision`, `blocked` or `parked`.
+- When starting an issue, set it to In progress
+  (`bash scripts/github/issue-status.sh <N> "In progress"`) and name the
+  branch `<type>/<N>-<slug>`.
+- PR bodies start with `Closes #N` (`Closes BMogetta/recess-deploy#N` across
+  repos), then summary, scope, test plan and contract changes, following
+  `.github/pull_request_template.md`. Set the issue to In review once the PR
+  is open; merging moves it to Done.
+- Decisions are recorded as a comment on the issue, then `needs-decision`
+  is removed.
+- Out-of-scope findings become new issues, not extra commits on the branch.
+- Security findings that describe an open, exploitable weakness are never
+  public issues, PR text or commit messages. They go to a private security
+  advisory (Security tab > Report a vulnerability); the fix PR describes the
+  change neutrally.
+- Slash commands in `.claude/commands/`: `/new-issue`, `/start-issue`,
+  `/pr-for-issue`.
+
 ## Authorship attribution (mandatory)
 
 **Never add Claude/Anthropic attribution to anything.** This is a hard rule with
