@@ -12,7 +12,8 @@ import (
 // RelayOutboxTasks claims pending tasks with FOR UPDATE SKIP LOCKED, so
 // concurrent relays (other replicas, or the post-commit fast path) never pick
 // the same row, and hands each to enqueue while the row lock is held. With
-// ids set only those tasks are claimed; otherwise up to limit, oldest first.
+// ids set only those tasks are claimed; otherwise up to limit, fewest attempts
+// first so one task that keeps failing cannot hold back the rest.
 // Enqueued tasks are marked published; a failure bumps attempts, stays
 // pending, and stops the batch.
 func (s *pgStore) RelayOutboxTasks(ctx context.Context, ids []uuid.UUID, limit int, enqueue func(OutboxTask) error) (int, error) {
@@ -38,7 +39,7 @@ func (s *pgStore) RelayOutboxTasks(ctx context.Context, ids []uuid.UUID, limit i
 		rows, err = tx.Query(ctx, `
 			SELECT event_id, task_type, queue, payload FROM users.task_outbox
 			WHERE published_at IS NULL
-			ORDER BY created_at
+			ORDER BY attempts, created_at
 			LIMIT $1
 			FOR UPDATE SKIP LOCKED
 		`, limit)

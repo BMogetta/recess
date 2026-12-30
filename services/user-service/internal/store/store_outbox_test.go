@@ -110,3 +110,37 @@ func TestOutboxTask_RolledBackWithComputeError(t *testing.T) {
 		t.Errorf("retry after rollback: applied=%v err=%v", applied, err)
 	}
 }
+
+// A task that keeps failing must not block newer tasks behind it.
+func TestRelayOutboxTasks_FailingTaskDoesNotBlockOthers(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	ob := env.store.(outboxStore)
+
+	player := env.seedPlayer(t, "dave")
+	poison, good := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{poison, good} {
+		task := store.OutboxTask{EventID: id, TaskType: "t", Queue: "q", Payload: []byte(`{}`)}
+		if _, err := env.store.ApplySessionAchievements(ctx, uuid.New(), player, func([]store.PlayerAchievement) (store.SessionAchievementWrites, error) {
+			return store.SessionAchievementWrites{Tasks: []store.OutboxTask{task}}, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enqueue := func(tk store.OutboxTask) error {
+		if tk.EventID == poison {
+			return errors.New("rejected")
+		}
+		return nil
+	}
+
+	// First run: the older poison task fails and stops the batch.
+	if _, err := ob.RelayOutboxTasks(ctx, nil, 10, enqueue); err != nil {
+		t.Fatal(err)
+	}
+	// Second run: the good task, with fewer attempts, goes first.
+	n, err := ob.RelayOutboxTasks(ctx, nil, 10, enqueue)
+	if err != nil || n != 1 {
+		t.Fatalf("second relay: n=%d err=%v, want the good task published", n, err)
+	}
+}
