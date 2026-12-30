@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -27,7 +28,7 @@ import (
 )
 
 // allowedOrigins is parsed once from the ALLOWED_ORIGINS env var (comma-separated).
-// When empty, all origins are accepted (dev mode).
+// When empty, only same-origin handshakes are accepted (see checkOrigin).
 var allowedOrigins = parseAllowedOrigins()
 
 func parseAllowedOrigins() map[string]struct{} {
@@ -45,11 +46,21 @@ func parseAllowedOrigins() map[string]struct{} {
 	return m
 }
 
+// checkOrigin rejects cross-site WebSocket hijacking: a page on another
+// origin opening a socket that rides the player's session cookie. With
+// ALLOWED_ORIGINS set, the Origin must be listed. Without it, the Origin host
+// must match the Host the request was sent to, which still covers local
+// setups (Traefik on localhost, the Vite proxy, which keeps the Host). A
+// missing Origin is accepted there, since browsers always send one.
 func checkOrigin(r *http.Request) bool {
-	if len(allowedOrigins) == 0 {
-		return true // dev mode — no restrictions
-	}
 	origin := r.Header.Get("Origin")
+	if len(allowedOrigins) == 0 {
+		if origin == "" {
+			return true
+		}
+		u, err := url.Parse(origin)
+		return err == nil && strings.EqualFold(u.Host, r.Host)
+	}
 	_, ok := allowedOrigins[origin]
 	return ok
 }
@@ -107,8 +118,13 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 			return
 		}
 
+		if !h.AcquireConn(playerID) {
+			http.Error(w, "too many connections", http.StatusTooManyRequests)
+			return
+		}
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
+			h.ReleaseConn(playerID)
 			return
 		}
 
@@ -154,6 +170,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 
 		go func() {
 			c.ReadPump()
+			h.ReleaseConn(playerID)
 			publishRoomLeave(h, ps, roomID, playerID, spectator)
 		}()
 		go c.WritePump()
@@ -188,8 +205,13 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			}
 		}
 
+		if !h.AcquireConn(playerID) {
+			http.Error(w, "too many connections", http.StatusTooManyRequests)
+			return
+		}
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
+			h.ReleaseConn(playerID)
 			return
 		}
 
@@ -281,12 +303,12 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 		go func() {
 			c.ReadPump()
+			h.ReleaseConn(playerID)
 			// ReadPump already left the room and cleared the presence key, but
 			// the rest of the room still has to learn that this player (or
-			// spectator) is gone. RoomID is only written from this goroutine
-			// (control messages run inside ReadPump).
-			if c.RoomID != uuid.Nil {
-				publishRoomLeave(h, ps, c.RoomID, c.PlayerID, c.IsSpectator())
+			// spectator) is gone.
+			if roomID := c.CurrentRoom(); roomID != uuid.Nil {
+				publishRoomLeave(h, ps, roomID, c.PlayerID, c.IsSpectator())
 			}
 		}()
 		go c.WritePump()
@@ -364,6 +386,13 @@ func PresenceHandler(ps *presence.Store) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
+	}
+}
+
+// RoomAuthorizer adapts game.v1.IsParticipant for hub revalidation.
+func RoomAuthorizer(gc gamev1.GameServiceClient) hub.RoomAuthorizer {
+	return func(ctx context.Context, roomID, playerID uuid.UUID) (bool, bool, error) {
+		return checkParticipant(ctx, gc, roomID, playerID)
 	}
 }
 

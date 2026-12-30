@@ -70,8 +70,33 @@ type Hub struct {
 	players       map[uuid.UUID]map[*Client]struct{}
 	playerCancels map[uuid.UUID]context.CancelFunc
 
+	// authorize re-checks room access after membership events; nil
+	// disables revalidation (tests, or no game-server client).
+	authorize RoomAuthorizer
+
+	// conns counts sockets per player, reserved before the upgrade so the
+	// cap in AcquireConn holds under concurrent handshakes.
+	cmu   sync.Mutex
+	conns map[uuid.UUID]int
+
 	rdb *redis.Client
 }
+
+// RoomAuthorizer reports whether playerID is a participant of roomID and
+// whether the room admits spectators (game.v1.IsParticipant).
+type RoomAuthorizer func(ctx context.Context, roomID, playerID uuid.UUID) (participant, spectatorsAllowed bool, err error)
+
+// SetRoomAuthorizer installs the access check used to revalidate room
+// subscriptions. Call it before the hub serves any client.
+func (h *Hub) SetRoomAuthorizer(a RoomAuthorizer) {
+	h.authorize = a
+}
+
+// MaxConnsPerPlayer caps the sockets one player can hold on one replica.
+// A tab holds one player socket (plus a room socket on older clients), so
+// this leaves room for many tabs while stopping one account from pinning
+// unbounded goroutines, send buffers and Redis subscriptions.
+const MaxConnsPerPlayer = 16
 
 func New(rdb *redis.Client) *Hub {
 	return &Hub{
@@ -79,8 +104,33 @@ func New(rdb *redis.Client) *Hub {
 		roomCancels:   make(map[uuid.UUID]context.CancelFunc),
 		players:       make(map[uuid.UUID]map[*Client]struct{}),
 		playerCancels: make(map[uuid.UUID]context.CancelFunc),
+		conns:         make(map[uuid.UUID]int),
 		rdb:           rdb,
 	}
+}
+
+// AcquireConn reserves a socket slot for playerID. It returns false when the
+// player already holds MaxConnsPerPlayer sockets on this replica. Every
+// successful call must be paired with ReleaseConn.
+func (h *Hub) AcquireConn(playerID uuid.UUID) bool {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	if h.conns[playerID] >= MaxConnsPerPlayer {
+		return false
+	}
+	h.conns[playerID]++
+	return true
+}
+
+// ReleaseConn frees a slot taken by AcquireConn.
+func (h *Hub) ReleaseConn(playerID uuid.UUID) {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	if h.conns[playerID] <= 1 {
+		delete(h.conns, playerID)
+		return
+	}
+	h.conns[playerID]--
 }
 
 
@@ -237,7 +287,8 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			}
 
 			var header struct {
-				Type EventType `json:"type"`
+				Type    EventType       `json:"type"`
+				Payload json.RawMessage `json:"payload"`
 			}
 			_ = json.Unmarshal(env.Data, &header)
 
@@ -250,6 +301,9 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 				h.fanout(roomID, header.Type, env.Data)
 			}
 			span.End()
+			if targets := h.revalidationTargets(roomID, header.Type, header.Payload); len(targets) > 0 {
+				go h.revalidate(roomID, targets)
+			}
 		}
 	}
 }
@@ -274,6 +328,88 @@ func (h *Hub) listenPlayer(ctx context.Context, playerID uuid.UUID) {
 				attribute.String("player_id", playerID.String()))
 			h.fanoutPlayer(playerID, data)
 			span.End()
+		}
+	}
+}
+
+// revalidationTarget is a client whose room access must be re-checked,
+// with the subscription generation seen when the event arrived.
+type revalidationTarget struct {
+	c           *Client
+	gen         uint64
+	participant bool // subscribed as a participant
+}
+
+// revalidationTargets picks the local clients whose access to roomID may
+// have changed with this event. Access is checked once, at subscribe time;
+// without this, a player who left a room (or a spectator after spectators
+// were switched off) kept receiving its events and chat until they closed
+// the socket themselves.
+func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload json.RawMessage) []revalidationTarget {
+	if h.authorize == nil {
+		return nil
+	}
+	var match func(c *Client) bool
+	switch eventType {
+	case sharedws.EventPlayerLeft:
+		var p struct {
+			PlayerID uuid.UUID `json:"player_id"`
+		}
+		if json.Unmarshal(payload, &p) != nil {
+			return nil
+		}
+		match = func(c *Client) bool { return c.PlayerID == p.PlayerID && !c.IsSpectator() }
+	case sharedws.EventOwnerChanged:
+		// Published instead of player_left when the owner leaves, without
+		// saying who left: re-check every participant.
+		match = func(c *Client) bool { return !c.IsSpectator() }
+	case sharedws.EventSettingUpdated:
+		var p struct {
+			Key string `json:"key"`
+		}
+		if json.Unmarshal(payload, &p) != nil || p.Key != "allow_spectators" {
+			return nil
+		}
+		match = (*Client).IsSpectator
+	default:
+		return nil
+	}
+	var out []revalidationTarget
+	for _, c := range h.roomClients(roomID) {
+		if !match(c) {
+			continue
+		}
+		room, gen := c.roomSnapshot()
+		if room != roomID {
+			continue
+		}
+		out = append(out, revalidationTarget{c: c, gen: gen, participant: !c.IsSpectator()})
+	}
+	return out
+}
+
+// revalidate re-checks room access and drops the clients that lost it: a
+// participant that is no longer one (it may subscribe again as a spectator,
+// which re-runs the subscribe-time checks), or a spectator once spectators
+// are switched off. On a failed check the client is left as is.
+func (h *Hub) revalidate(roomID uuid.UUID, targets []revalidationTarget) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	type verdict struct{ participant, allowed bool }
+	seen := make(map[uuid.UUID]verdict)
+	for _, t := range targets {
+		v, ok := seen[t.c.PlayerID]
+		if !ok {
+			participant, allowed, err := h.authorize(ctx, roomID, t.c.PlayerID)
+			if err != nil {
+				slog.WarnContext(ctx, "hub: revalidate room access", "room_id", roomID, "player_id", t.c.PlayerID, "error", err)
+				continue
+			}
+			v = verdict{participant, allowed}
+			seen[t.c.PlayerID] = v
+		}
+		if !v.participant && (t.participant || !v.allowed) {
+			t.c.leaveRoom(roomID, t.gen)
 		}
 	}
 }

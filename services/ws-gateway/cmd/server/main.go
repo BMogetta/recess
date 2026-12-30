@@ -84,6 +84,7 @@ func main() {
 
 	// --- Hub + presence ------------------------------------------------------
 	h := hub.New(rdb)
+	h.SetRoomAuthorizer(handler.RoomAuthorizer(gameClient))
 	ps := presence.New(rdb)
 
 	// --- Event consumer (player.session.revoked) ------------------------------

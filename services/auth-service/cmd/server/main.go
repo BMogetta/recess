@@ -92,22 +92,7 @@ func main() {
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
 
-	r.Route("/auth", func(r chi.Router) {
-		r.Get("/github", h.HandleGitHubLogin)
-		r.Get("/github/callback", h.HandleGitHubCallback)
-		r.Post("/refresh", h.HandleRefresh) // No auth middleware — access token may be expired
-		r.With(authMW).Post("/logout", h.HandleLogout)
-		r.With(authMW).Get("/me", h.HandleMe)
-		r.With(authMW).Get("/me/capabilities", h.HandleCapabilities)
-
-		if handler.TestModeEnabled() {
-			r.Get("/test-login", h.HandleTestLogin)
-		}
-		// Bot login is always mounted. The handler itself returns 401 when
-		// BOT_SERVICE_SECRET is unset, so forgetting to configure the secret
-		// is a safe default (endpoint refuses everything).
-		r.Post("/bot-login", h.HandleBotLogin)
-	})
+	h.Mount(r, authMW)
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{

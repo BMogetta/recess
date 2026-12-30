@@ -33,6 +33,11 @@ type Claims struct {
 	PlayerID uuid.UUID `json:"pid"`
 	Username string    `json:"usr"`
 	Role     string    `json:"role"`
+	// SessionID is the player_sessions row (the refresh session) the token
+	// was issued with. Logout revokes that row even though the refresh
+	// cookie is path-scoped to /auth/refresh and never reaches /auth/logout.
+	// Empty on tokens minted before the claim existed.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -70,13 +75,13 @@ var ErrTokenExpired = errors.New("token expired")
 
 // VerifyToken parses and validates a JWT string, returning the claims.
 // Returns ErrTokenExpired when the token is well-formed but expired.
+//
+// Only HS256 is accepted (auth-service signs nothing else) and exp is
+// mandatory: a token without it would otherwise never expire.
 func VerifyToken(secret []byte, raw string) (*Claims, error) {
 	tok, err := jwt.ParseWithClaims(raw, &Claims{}, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected signing method")
-		}
 		return secret, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, ErrTokenExpired

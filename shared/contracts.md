@@ -293,11 +293,14 @@ Pub/Sub consumers in this repo MUST be naturally idempotent or fan-out-safe.
 A global SETNX dedupe across replicas would break the fan-out semantic.
 
 #### `player.session.revoked`
-**Publisher:** auth-service (on session revoke — logout, superseded login,
-or downstream of `player.banned`).
-**Consumer:** ws-gateway service consumer → close the WebSocket connection
-for that session. Every ws-gateway replica subscribes; only the pod hosting
-the player's connection has anything to disconnect.
+**Publisher:** auth-service, downstream of `player.banned` (reason "banned",
+empty session_id). Logout does not publish it: the browser closes its own
+socket, and ws-gateway would close every socket of the player, including other
+devices. "superseded" belongs to the single-session design, which is not
+implemented.
+**Consumer:** ws-gateway service consumer → close every WebSocket connection
+of the player (session_id is ignored). Every ws-gateway replica subscribes;
+only the pod hosting the player's connection has anything to disconnect.
 **Payload:** player_id, session_id, reason ("logout" | "superseded" | "banned")
 
 #### `admin.broadcast.sent`

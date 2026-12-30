@@ -138,3 +138,21 @@ func TestHandleBotLogin_Success(t *testing.T) {
 		t.Error("expected session cookie to be set")
 	}
 }
+
+func TestHandleBotLogin_BannedBot_Rejects(t *testing.T) {
+	t.Setenv("BOT_SERVICE_SECRET", "correct-horse")
+	st := newMockStore()
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "bot_hard_1", Role: "player", IsBot: true}
+	st.bannedPlayers[playerID] = true
+
+	w := postBotLogin(t, newHandler(st), "correct-horse", `{"player_id":"`+playerID.String()+`"}`)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", w.Code)
+	}
+	for _, c := range w.Result().Cookies() {
+		if c.Name == middleware.CookieName {
+			t.Fatal("banned bot received a session cookie")
+		}
+	}
+}

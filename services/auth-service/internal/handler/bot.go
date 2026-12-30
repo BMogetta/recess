@@ -70,10 +70,14 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a bot", http.StatusForbidden)
 		return
 	}
-
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
+	banned, err := h.store.CheckActiveBan(r.Context(), player.ID)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "auth: check ban on bot-login", "player_id", player.ID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if banned {
+		http.Error(w, "account banned", http.StatusForbidden)
 		return
 	}
 
@@ -86,6 +90,12 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "auth: create bot session", "player_id", player.ID, "error", err)
+	}
+
+	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)

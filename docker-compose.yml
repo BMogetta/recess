@@ -190,10 +190,14 @@ services:
       - --providers.file.watch=true
       - --entrypoints.web.address=:80
       - --entrypoints.websecure.address=:443
+      # Prometheus metrics get their own entrypoint, reachable only inside
+      # the Docker networks. On `web` they were public: cloudflared forwards
+      # traefik:80, so /metrics answered on the public hostname.
+      - --entrypoints.metrics.address=:8082
       - --accesslog=true
       - --accesslog.format=json
       - --metrics.prometheus=true
-      - --metrics.prometheus.entrypoint=web
+      - --metrics.prometheus.entrypoint=metrics
       - --tracing.otlp=true
       - --tracing.otlp.grpc.endpoint=otel-collector:4317
       - --tracing.otlp.grpc.insecure=true

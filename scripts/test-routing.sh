@@ -168,6 +168,21 @@ else
 fi
 echo ""
 
+# -- internal endpoints must not be reachable through the public entrypoint ---
+# Traefik's own metrics live on the internal `metrics` entrypoint. Any 200 on
+# :80 must be the frontend's SPA fallback, never a Prometheus exposition.
+echo "internal endpoints (not public):"
+if curl -s "$BASE/metrics" 2>/dev/null | grep -q '^# HELP traefik_'; then
+  echo -e "  ${RED}✗${NC} GET /metrics serves Traefik metrics on the public entrypoint"
+  FAIL=$((FAIL + 1))
+  record "GET /metrics" "none (internal)" "fail"
+else
+  echo -e "  ${GREEN}✓${NC} GET /metrics does not expose Traefik metrics"
+  PASS=$((PASS + 1))
+  record "GET /metrics" "none (internal)" "pass"
+fi
+echo ""
+
 # -- frontend (priority 1) ----------------------------------------------------
 echo "frontend (catchall /):"
 check     "GET / (serves index.html)"     200 GET  "/"                        "GET /"                        "frontend"

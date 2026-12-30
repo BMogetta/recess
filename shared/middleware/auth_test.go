@@ -113,6 +113,29 @@ func TestVerifyToken_WrongSigningMethod(t *testing.T) {
 	}
 }
 
+// Without WithExpirationRequired, golang-jwt accepts a token that has no exp
+// at all, and it never expires.
+func TestVerifyToken_MissingExpRejected(t *testing.T) {
+	c := validClaims(uuid.New())
+	c.ExpiresAt = nil
+	if _, err := VerifyToken(testSecret, signToken(t, c, testSecret)); err == nil {
+		t.Fatal("token without exp was accepted")
+	}
+}
+
+// Only HS256 is issued; other HMAC variants must not verify.
+func TestVerifyToken_OtherHMACAlgRejected(t *testing.T) {
+	for _, m := range []jwt.SigningMethod{jwt.SigningMethodHS384, jwt.SigningMethodHS512} {
+		raw, err := jwt.NewWithClaims(m, validClaims(uuid.New())).SignedString(testSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := VerifyToken(testSecret, raw); err == nil {
+			t.Fatalf("%s token was accepted", m.Alg())
+		}
+	}
+}
+
 // --- Require middleware tests ------------------------------------------------
 
 func TestRequire_ValidCookie(t *testing.T) {

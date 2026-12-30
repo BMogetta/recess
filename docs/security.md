@@ -2,12 +2,50 @@
 
 ## Authentication
 
-GitHub OAuth via `auth-service`. JWT tokens stored in HTTP-only cookies:
+GitHub OAuth via `auth-service`. Tokens are stored in HTTP-only cookies:
 
-- `recess_session` -- access token (15 min TTL)
-- `recess_refresh` -- refresh token (7 day TTL)
+- `recess_session` -- access token: HS256 JWT, 15 min TTL, `Path=/`, `SameSite=Lax`.
+  Its `sid` claim names the refresh session it was issued with.
+- `recess_refresh` -- refresh token: the `player_sessions` row ID, 7 day TTL,
+  `Path=/auth/refresh`, `SameSite=Strict`. Each refresh revokes the row and
+  issues a new one.
 
-Single active session enforced via Redis key `session:active:{player_id}`.
+Logout (`POST /auth/logout`) revokes the session named by the access token's
+`sid` claim. The refresh cookie never reaches that path, so the claim is the
+only way to find the session. The access token only needs a valid signature:
+an expired one still logs out.
+
+A ban revokes every refresh session of the player and disconnects their
+WebSockets (`player.banned` -> auth-service -> `player.session.revoked`).
+While the ban lasts, GitHub login, bot login, refresh and the WebSocket
+handshake all refuse the player.
+Access tokens are not checked against the database, so one issued before
+the ban keeps working on REST endpoints until it expires (at most 15 min).
+
+There is no single-active-session rule: the `session:active:{player_id}` key in
+`shared/redis-keymap.md` is a design that is not implemented.
+
+## WebSocket Gateway
+
+`ws-gateway` authenticates the handshake with the `recess_session` cookie
+(never a query token) and checks the `Origin` header against
+`ALLOWED_ORIGINS`. When that variable is unset it accepts only same-origin
+handshakes (Origin host equal to the request Host), so a page on another site
+cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
+every deployed environment.
+
+Room access (participant, or spectator when the room allows it) is checked
+when a socket subscribes to a room, and again when the room publishes
+`player_left`, `owner_changed` or a change of `allow_spectators`. A
+participant socket whose player left the room, or a spectator socket once
+spectators are switched off, is dropped from the room: a player socket gets a
+`room_unsubscribed` event and stays open for its player channel (watching
+again means a new `subscribe_room`), a dedicated room socket is closed.
+
+One player can hold at most 16 sockets per gateway replica
+(`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
+capped at 512 bytes and a client whose 64-message send buffer fills is
+disconnected.
 
 ## Ownership Checks (Broken Access Control prevention)
 
@@ -70,7 +108,11 @@ Defined in `infra/traefik/config/security.yml`:
 ## Rate Limiting
 
 Two layers:
-1. **Traefik** -- per-service rate limits (configured via labels in docker-compose)
-2. **Redis** -- sliding window rate limiter (Lua script) for game moves and auth endpoints
+1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
+   docker-compose). This is the only limit on `/auth/*`, including
+   `/auth/bot-login`.
+2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
+   and for game moves. The `rl:auth:` namespace in `shared/redis-keymap.md` is
+   not implemented.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

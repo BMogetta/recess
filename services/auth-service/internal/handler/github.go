@@ -7,7 +7,8 @@ import (
 	"net/http"
 )
 
-const (
+// Variables rather than constants so tests can point them at a fake GitHub.
+var (
 	githubAuthURL  = "https://github.com/login/oauth/authorize"
 	githubTokenURL = "https://github.com/login/oauth/access_token"
 	githubUserURL  = "https://api.github.com/user"
