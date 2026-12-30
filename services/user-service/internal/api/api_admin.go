@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -75,7 +76,8 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			req.Role = store.RolePlayer
 		}
 
-		if callerRole(r.Context()) == sharedmw.RoleManager && string(req.Role) != sharedmw.RolePlayer {
+		maxRole := manageableRole(callerRole(r.Context()))
+		if !hasRole(string(maxRole), string(req.Role)) {
 			writeError(w, http.StatusForbidden, "managers can only invite players")
 			return
 		}
@@ -85,7 +87,12 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			Email:     req.Email,
 			Role:      req.Role,
 			InvitedBy: &callerID,
+			MaxRole:   maxRole,
 		})
+		if errors.Is(err, store.ErrForbidden) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to add email")
 			return
@@ -97,6 +104,15 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 	}
 }
 
+// manageableRole is the highest allowed-email role a caller may create,
+// rewrite or remove: managers handle player invites only, owners any.
+func manageableRole(role string) store.PlayerRole {
+	if role == sharedmw.RoleOwner {
+		return store.RoleOwner
+	}
+	return store.RolePlayer
+}
+
 // DELETE /api/v1/admin/allowed-emails/{email}
 func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -105,8 +121,17 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "email is required")
 			return
 		}
-		if err := st.RemoveAllowedEmail(r.Context(), email); err != nil {
+		err := st.RemoveAllowedEmail(r.Context(), email, manageableRole(callerRole(r.Context())))
+		if errors.Is(err, store.ErrForbidden) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "email not found")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to remove email")
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())

@@ -39,6 +39,18 @@ carries the role at issue time, and a refresh re-reads it from the database.
   message hiding, the owner-only DM read) the JWT role is trusted, so a
   demoted manager keeps those for at most 15 min (the access token TTL).
 
+What each role may do to others:
+
+- Role changes are owner-only. Nobody can demote an owner through the API
+  (only directly in the database), so owners cannot demote themselves either.
+- Bans: the caller's role must be strictly above the target's, owners can
+  never be banned and nobody can ban themselves. The ban SQL enforces this
+  against the stored roles too.
+- Allowed emails (the GitHub login allow-list, checked on every login):
+  managers can add, rewrite and remove `player` entries only; owners can
+  manage any entry. A manager cannot remove an owner's entry and so lock
+  them out.
+
 ## WebSocket Gateway
 
 `ws-gateway` authenticates the handshake with the `recess_session` cookie

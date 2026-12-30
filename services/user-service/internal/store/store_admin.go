@@ -42,10 +42,14 @@ type AllowedEmail struct {
 }
 
 // AddAllowedEmailParams holds the fields for adding an allowed email.
+// MaxRole is the highest role the caller may manage: an existing entry above
+// it is left alone (ErrForbidden), so a manager cannot rewrite the invite of
+// a manager or owner.
 type AddAllowedEmailParams struct {
 	Email     string
 	Role      PlayerRole
 	InvitedBy *uuid.UUID
+	MaxRole   PlayerRole
 }
 
 func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player, error) {
@@ -140,32 +144,54 @@ func (s *pgStore) ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
 }
 
 func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams) (AllowedEmail, error) {
+	if params.MaxRole == "" {
+		params.MaxRole = RolePlayer
+	}
 	row := s.db.QueryRow(ctx,
 		`INSERT INTO allowed_emails (email, role, invited_by)
 		 VALUES ($1, $2, $3)
 		 ON CONFLICT (email) DO UPDATE
 		   SET role       = EXCLUDED.role,
 		       invited_by = EXCLUDED.invited_by
+		   WHERE allowed_emails.role <= $4::player_role
 		 RETURNING email, role, note, invited_by, expires_at, created_at`,
-		params.Email, params.Role, params.InvitedBy,
+		params.Email, params.Role, params.InvitedBy, params.MaxRole,
 	)
 	var e AllowedEmail
-	if err := row.Scan(&e.Email, &e.Role, &e.Note, &e.InvitedBy, &e.ExpiresAt, &e.CreatedAt); err != nil {
+	err := row.Scan(&e.Email, &e.Role, &e.Note, &e.InvitedBy, &e.ExpiresAt, &e.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// The conflicting entry outranks the caller.
+		return AllowedEmail{}, ErrForbidden
+	}
+	if err != nil {
 		return AllowedEmail{}, fmt.Errorf("AddAllowedEmail: %w", err)
 	}
 	return e, nil
 }
 
-func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string) error {
+// RemoveAllowedEmail deletes an entry whose role is at most maxRole. It
+// returns ErrNotFound when there is no such email and ErrForbidden when the
+// entry outranks maxRole: removing an owner's entry would lock them out of
+// GitHub login.
+func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole) error {
 	tag, err := s.db.Exec(ctx,
-		`DELETE FROM allowed_emails WHERE email = $1`,
-		email,
+		`DELETE FROM allowed_emails WHERE email = $1 AND role <= $2::player_role`,
+		email, maxRole,
 	)
 	if err != nil {
 		return fmt.Errorf("RemoveAllowedEmail: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("RemoveAllowedEmail: email not found")
+	if tag.RowsAffected() > 0 {
+		return nil
 	}
-	return nil
+	var exists bool
+	if err := s.db.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = $1)`, email,
+	).Scan(&exists); err != nil {
+		return fmt.Errorf("RemoveAllowedEmail: %w", err)
+	}
+	if exists {
+		return ErrForbidden
+	}
+	return ErrNotFound
 }

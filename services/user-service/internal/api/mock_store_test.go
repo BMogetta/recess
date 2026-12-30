@@ -527,6 +527,9 @@ func (m *mockStore) ListAllowedEmails(_ context.Context) ([]store.AllowedEmail, 
 func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEmailParams) (store.AllowedEmail, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if prev, ok := m.allowedEmails[params.Email]; ok && params.MaxRole != "" && roleRank(prev.Role) > roleRank(params.MaxRole) {
+		return store.AllowedEmail{}, store.ErrForbidden
+	}
 	e := store.AllowedEmail{
 		Email:     params.Email,
 		Role:      params.Role,
@@ -537,14 +540,31 @@ func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEm
 	return e, nil
 }
 
-func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string) error {
+func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.allowedEmails[email]; !ok {
+	e, ok := m.allowedEmails[email]
+	if !ok {
 		return store.ErrNotFound
+	}
+	if roleRank(e.Role) > roleRank(maxRole) {
+		return store.ErrForbidden
 	}
 	delete(m.allowedEmails, email)
 	return nil
+}
+
+// roleRank mirrors the order of the player_role enum.
+func roleRank(r store.PlayerRole) int {
+	switch r {
+	case store.RolePlayer:
+		return 1
+	case store.RoleManager:
+		return 2
+	case store.RoleOwner:
+		return 3
+	}
+	return 0
 }
 
 // --- Player settings ---------------------------------------------------------

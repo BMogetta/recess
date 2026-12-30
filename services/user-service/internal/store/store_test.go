@@ -798,7 +798,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 		t.Errorf("expected 1 email, got %d", len(emails))
 	}
 
-	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com"); err != nil {
+	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer); err != nil {
 		t.Fatalf("RemoveAllowedEmail: %v", err)
 	}
 
@@ -810,9 +810,39 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 
 func TestRemoveAllowedEmailNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com")
-	if err == nil {
-		t.Error("expected error for non-existent email")
+	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+// An entry above the caller's MaxRole is neither rewritten nor removed.
+func TestAllowedEmails_RoleCeiling(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	inviter := env.seedPlayer(t, "ceilingowner")
+
+	if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "owner@example.com", Role: store.RoleOwner, InvitedBy: &inviter, MaxRole: store.RoleOwner,
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	_, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "owner@example.com", Role: store.RolePlayer, InvitedBy: &inviter, MaxRole: store.RolePlayer,
+	})
+	if !errors.Is(err, store.ErrForbidden) {
+		t.Fatalf("rewrite: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer); !errors.Is(err, store.ErrForbidden) {
+		t.Fatalf("remove: expected ErrForbidden, got %v", err)
+	}
+	emails, _ := env.store.ListAllowedEmails(ctx)
+	if len(emails) != 1 || emails[0].Role != store.RoleOwner {
+		t.Fatalf("entry changed: %+v", emails)
+	}
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner); err != nil {
+		t.Fatalf("owner remove: %v", err)
 	}
 }
 

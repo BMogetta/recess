@@ -218,6 +218,50 @@ func TestRemoveAllowedEmail_NotFound(t *testing.T) {
 	}
 }
 
+// A manager must not remove or rewrite the invite of a manager or owner:
+// GitHub login checks allowed_emails every time, so removing an owner's
+// entry locks them out.
+func TestAllowedEmails_ManagerCannotTouchHigherInvites(t *testing.T) {
+	for _, role := range []store.PlayerRole{store.RoleManager, store.RoleOwner} {
+		t.Run(string(role), func(t *testing.T) {
+			st := newMockStore()
+			router := newTestRouter(st)
+			manager := st.addPlayer(store.RoleManager)
+			email := "boss@test.com"
+			if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: email, Role: role}); err != nil {
+				t.Fatal(err)
+			}
+
+			rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/"+email, manager, sharedmw.RoleManager)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("remove: expected 403, got %d: %s", rec.Code, rec.Body.String())
+			}
+			rec = postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
+				"email": email, "role": "player",
+			})
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("rewrite: expected 403, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if got := st.allowedEmails[email].Role; got != role {
+				t.Fatalf("entry role changed to %s", got)
+			}
+		})
+	}
+}
+
+func TestAllowedEmails_OwnerCanRemoveManagerInvite(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	owner := st.addPlayer(store.RoleOwner)
+	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: "m@test.com", Role: store.RoleManager}); err != nil {
+		t.Fatal(err)
+	}
+	rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/m@test.com", owner, sharedmw.RoleOwner)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 // --- List players ------------------------------------------------------------
 
 func TestListPlayers(t *testing.T) {
