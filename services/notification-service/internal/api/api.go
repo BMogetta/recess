@@ -105,7 +105,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	notifications, err := h.store.List(r.Context(), playerID, includeRead, cutoff, limit, offset)
 	if err != nil {
-		h.log.Error("list notifications", "player_id", playerID, "error", err)
+		h.log.ErrorContext(r.Context(), "list notifications", "player_id", playerID, "error", err)
 		writeError(w, http.StatusInternalServerError, apierrors.InternalError)
 		return
 	}
@@ -115,7 +115,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 	total, err := h.store.CountNotifications(r.Context(), playerID, includeRead, cutoff)
 	if err != nil {
-		h.log.Error("count notifications", "player_id", playerID, "error", err)
+		h.log.ErrorContext(r.Context(), "count notifications", "player_id", playerID, "error", err)
 		writeError(w, http.StatusInternalServerError, apierrors.InternalError)
 		return
 	}
@@ -142,7 +142,7 @@ func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.store.MarkRead(r.Context(), notificationID); err != nil {
-		h.log.Error("mark read", "notification_id", notificationID, "error", err)
+		h.log.ErrorContext(r.Context(), "mark read", "notification_id", notificationID, "error", err)
 		writeError(w, http.StatusInternalServerError, apierrors.InternalError)
 		return
 	}
@@ -185,7 +185,7 @@ func (h *Handler) takeAction(w http.ResponseWriter, r *http.Request, action stri
 			writeError(w, http.StatusConflict, errActionUnavailable.Error())
 			return
 		}
-		h.log.Error("set notification action", "notification_id", notificationID, "error", err)
+		h.log.ErrorContext(r.Context(), "set notification action", "notification_id", notificationID, "error", err)
 		writeError(w, http.StatusInternalServerError, apierrors.InternalError)
 		return
 	}
@@ -194,7 +194,7 @@ func (h *Handler) takeAction(w http.ResponseWriter, r *http.Request, action stri
 	// Execute domain side effects for the action.
 	if action == "accepted" {
 		if err := h.executeAcceptSideEffect(r.Context(), n); err != nil {
-			h.log.Error("execute accept side effect", "notification_id", notificationID, "type", n.Type, "error", err)
+			h.log.ErrorContext(r.Context(), "execute accept side effect", "notification_id", notificationID, "type", n.Type, "error", err)
 			// Side effect failed but the action was already recorded.
 			// Don't fail the request — the friendship can be created manually.
 		}

@@ -23,9 +23,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/recess/notification-service/internal/store"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
 	sharedws "github.com/recess/shared/ws"
@@ -93,7 +95,16 @@ func (c *Consumer) Run(ctx context.Context) error {
 		return nil
 	}
 
+	inspector := asynq.NewInspector(c.asynqOpts)
+	collector := asynqx.NewQueueCollector(inspector, queueNotification)
+	registerQueueCollector(c.log, collector)
+	defer func() {
+		prometheus.Unregister(collector)
+		_ = inspector.Close()
+	}()
+
 	mux := asynq.NewServeMux()
+	mux.Use(asynqx.Middleware())
 	mux.HandleFunc(taskFriendshipRequested, c.handleFriendshipRequested)
 	mux.HandleFunc(taskFriendshipAccepted, c.handleFriendshipAccepted)
 	mux.HandleFunc(taskAchievementUnlocked, c.handleAchievementUnlocked)
@@ -104,7 +115,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		Logger:      asynqSlogAdapter{log: c.log},
 	})
 
-	c.log.Info("notification consumer starting",
+	c.log.InfoContext(ctx, "notification consumer starting",
 		"stream", streamPlayerBanned,
 		"group", consumerGroup,
 		"queue", queueNotification,
@@ -171,7 +182,7 @@ func (c *Consumer) handleFriendshipRequested(ctx context.Context, task *asynq.Ta
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrDuplicateNotification) {
-			c.log.Info("friend_request notification already exists, skipping", "event_id", evt.EventID)
+			c.log.InfoContext(ctx, "friend_request notification already exists, skipping", "event_id", evt.EventID)
 			return nil
 		}
 		return fmt.Errorf("create friend_request notification: %w", err)
@@ -182,7 +193,7 @@ func (c *Consumer) handleFriendshipRequested(ctx context.Context, task *asynq.Ta
 		Payload: n,
 	})
 
-	c.log.Debug("sent friend_request notification",
+	c.log.DebugContext(ctx, "sent friend_request notification",
 		"event_id", evt.EventID,
 		"requester_id", evt.RequesterID,
 		"addressee_id", addresseeID,
@@ -222,7 +233,7 @@ func (c *Consumer) handleFriendshipAccepted(ctx context.Context, task *asynq.Tas
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrDuplicateNotification) {
-			c.log.Info("friend_request_accepted notification already exists, skipping", "event_id", evt.EventID)
+			c.log.InfoContext(ctx, "friend_request_accepted notification already exists, skipping", "event_id", evt.EventID)
 			return nil
 		}
 		return fmt.Errorf("create friend_request_accepted notification: %w", err)
@@ -233,7 +244,7 @@ func (c *Consumer) handleFriendshipAccepted(ctx context.Context, task *asynq.Tas
 		Payload: n,
 	})
 
-	c.log.Debug("sent friend_request_accepted notification",
+	c.log.DebugContext(ctx, "sent friend_request_accepted notification",
 		"event_id", evt.EventID,
 		"requester_id", requesterID,
 		"addressee_id", addresseeID,
@@ -280,7 +291,7 @@ func (c *Consumer) handlePlayerBanned(ctx context.Context, payload []byte) error
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrDuplicateNotification) {
-			c.log.Info("ban_issued notification already exists, skipping", "event_id", evt.EventID)
+			c.log.InfoContext(ctx, "ban_issued notification already exists, skipping", "event_id", evt.EventID)
 			return nil
 		}
 		return fmt.Errorf("create ban_issued notification: %w", err)
@@ -291,7 +302,7 @@ func (c *Consumer) handlePlayerBanned(ctx context.Context, payload []byte) error
 		Payload: n,
 	})
 
-	c.log.Debug("sent ban_issued notification",
+	c.log.DebugContext(ctx, "sent ban_issued notification",
 		"event_id", evt.EventID,
 		"player_id", playerID,
 		"reason", evt.Reason,
@@ -328,7 +339,7 @@ func (c *Consumer) handleAchievementUnlocked(ctx context.Context, task *asynq.Ta
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrDuplicateNotification) {
-			c.log.Info("achievement_unlocked notification already exists, skipping", "event_id", evt.EventID)
+			c.log.InfoContext(ctx, "achievement_unlocked notification already exists, skipping", "event_id", evt.EventID)
 			return nil
 		}
 		return fmt.Errorf("create achievement_unlocked notification: %w", err)
@@ -339,7 +350,7 @@ func (c *Consumer) handleAchievementUnlocked(ctx context.Context, task *asynq.Ta
 		Payload: n,
 	})
 
-	c.log.Debug("sent achievement_unlocked notification",
+	c.log.DebugContext(ctx, "sent achievement_unlocked notification",
 		"event_id", evt.EventID,
 		"player_id", playerID,
 		"achievement_key", evt.AchievementKey,
@@ -370,3 +381,14 @@ func (a asynqSlogAdapter) Info(args ...any)  { a.log.Info(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Warn(args ...any)  { a.log.Warn(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Error(args ...any) { a.log.Error(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Fatal(args ...any) { a.log.Error(fmt.Sprint(args...)) }
+
+// registerQueueCollector exposes the notification queue depth on /metrics
+// while Run is active.
+func registerQueueCollector(log *slog.Logger, c prometheus.Collector) {
+	if err := prometheus.Register(c); err != nil {
+		var are prometheus.AlreadyRegisteredError
+		if !errors.As(err, &are) {
+			log.Warn("register asynq queue collector", "error", err)
+		}
+	}
+}

@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/recess/shared/pgpool"
 )
 
 // ErrActionUnavailable is returned by SetAction when the notification cannot
@@ -108,7 +110,7 @@ type Store struct {
 }
 
 func New(ctx context.Context, dsn string) (*Store, error) {
-	db, err := pgxpool.New(ctx, dsn)
+	db, err := pgpool.New(ctx, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("notification store: connect: %w", err)
 	}
