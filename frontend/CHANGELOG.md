@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.1-alpha.1...frontend-v0.5.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **auth-service:** refresh token families, immediate revocation, socket lifecycle and PKCE ([#390](https://github.com/BMogetta/recess/issues/390)) ([175a841](https://github.com/BMogetta/recess/commit/175a841af01541c9d0e9f1427f42862b45049e45))
+* **frontend:** fit every game to the screen and redesign the room controls ([#399](https://github.com/BMogetta/recess/issues/399)) ([c7278b8](https://github.com/BMogetta/recess/commit/c7278b88f9ff53cb32883847c1d3e775668a724b))
+* **game-server:** faster bot search, per-profile think caps and the Central Yard no-progress rule ([#389](https://github.com/BMogetta/recess/issues/389)) ([eefca0c](https://github.com/BMogetta/recess/commit/eefca0c5e72dc87f403b37d8466ab5d6334312b7))
+* **match-service:** shortest-waiter spread, backfill for stranded humans and real queue estimates ([#386](https://github.com/BMogetta/recess/issues/386)) ([f1a5d36](https://github.com/BMogetta/recess/commit/f1a5d361a40bb2840f99b033f52a81972587f3ee))
+* **user-service:** presence privacy, audited admin aborts, unified audit trail and per-admin rate limits ([#392](https://github.com/BMogetta/recess/issues/392)) ([026d377](https://github.com/BMogetta/recess/commit/026d3775503756c9ae9d2bc1a5b982575e4006bc))
+* **user-service:** refund admin rate limits only before side effects and fold DM-read audits ([#393](https://github.com/BMogetta/recess/issues/393)) ([0ba45d2](https://github.com/BMogetta/recess/commit/0ba45d2993cb68dc43c18eb6567ff6e03ace4a22))
+
+
+### Bug Fixes
+
+* **game-server:** Root Access timeout, penalty, target and token-goal rules ([#397](https://github.com/BMogetta/recess/issues/397)) ([b0938df](https://github.com/BMogetta/recess/commit/b0938dfdd248ae685fdeae1440c673e4483df1cc))
+* **user-service:** harden admin routes, role checks and moderation side effects ([#382](https://github.com/BMogetta/recess/issues/382)) ([41d416b](https://github.com/BMogetta/recess/commit/41d416b72ce59ece5ffde7f9c9aa30ef2ce17efc))
+
 ## [0.4.1-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.0-alpha.1...frontend-v0.4.1-alpha.1) (2026-12-30)
 
 
