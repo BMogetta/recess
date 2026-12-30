@@ -2,8 +2,9 @@ package middleware
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,12 +14,34 @@ import (
 	"github.com/google/uuid"
 )
 
-var testSecret = []byte("test-secret-key-for-unit-tests")
+// testKey signs the tokens the shared tests verify. It is generated per test
+// binary run: no private key is committed.
+var testKey = mustGenerateKey()
 
-func signToken(t *testing.T, claims Claims, secret []byte) string {
+var testVerifier = mustVerifier(testKey.Public().(ed25519.PublicKey))
+
+func mustGenerateKey() ed25519.PrivateKey {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	return priv
+}
+
+func mustVerifier(keys ...ed25519.PublicKey) *TokenVerifier {
+	v, err := NewTokenVerifier(keys)
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
+// signToken signs claims the way auth-service does: EdDSA with the key's kid.
+func signToken(t *testing.T, claims Claims, key ed25519.PrivateKey) string {
 	t.Helper()
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	raw, err := tok.SignedString(secret)
+	tok := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	tok.Header["kid"] = KeyID(key.Public().(ed25519.PublicKey))
+	raw, err := tok.SignedString(key)
 	if err != nil {
 		t.Fatalf("signToken: %v", err)
 	}
@@ -38,114 +61,15 @@ func validClaims(playerID uuid.UUID) Claims {
 	}
 }
 
-// --- VerifyToken tests -------------------------------------------------------
-
-func TestVerifyToken_Valid(t *testing.T) {
-	pid := uuid.New()
-	raw := signToken(t, validClaims(pid), testSecret)
-
-	c, err := VerifyToken(testSecret, raw)
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
-	}
-	if c.PlayerID != pid {
-		t.Errorf("expected player ID %s, got %s", pid, c.PlayerID)
-	}
-	if c.Username != "testuser" {
-		t.Errorf("expected username testuser, got %s", c.Username)
-	}
-	if c.Role != RolePlayer {
-		t.Errorf("expected role player, got %s", c.Role)
-	}
-}
-
-func TestVerifyToken_Expired(t *testing.T) {
-	claims := validClaims(uuid.New())
-	claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-1 * time.Hour))
-	raw := signToken(t, claims, testSecret)
-
-	_, err := VerifyToken(testSecret, raw)
-	if !errors.Is(err, ErrTokenExpired) {
-		t.Errorf("expected ErrTokenExpired, got %v", err)
-	}
-}
-
-func TestVerifyToken_WrongSecret(t *testing.T) {
-	raw := signToken(t, validClaims(uuid.New()), testSecret)
-
-	_, err := VerifyToken([]byte("wrong-secret"), raw)
-	if err == nil {
-		t.Fatal("expected error for wrong secret")
-	}
-	if errors.Is(err, ErrTokenExpired) {
-		t.Error("should not be ErrTokenExpired for wrong secret")
-	}
-}
-
-func TestVerifyToken_MalformedToken(t *testing.T) {
-	_, err := VerifyToken(testSecret, "not.a.jwt")
-	if err == nil {
-		t.Fatal("expected error for malformed token")
-	}
-}
-
-func TestVerifyToken_EmptyString(t *testing.T) {
-	_, err := VerifyToken(testSecret, "")
-	if err == nil {
-		t.Fatal("expected error for empty token")
-	}
-}
-
-func TestVerifyToken_WrongSigningMethod(t *testing.T) {
-	// Sign with RSA method — VerifyToken only accepts HMAC.
-	key, err := jwt.ParseRSAPrivateKeyFromPEM([]byte(testRSAKey))
-	if err != nil {
-		t.Fatalf("parse RSA key: %v", err)
-	}
-	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, validClaims(uuid.New()))
-	raw, err := tok.SignedString(key)
-	if err != nil {
-		t.Fatalf("sign RSA token: %v", err)
-	}
-
-	_, err = VerifyToken(testSecret, raw)
-	if err == nil {
-		t.Fatal("expected error for non-HMAC signing method")
-	}
-}
-
-// Without WithExpirationRequired, golang-jwt accepts a token that has no exp
-// at all, and it never expires.
-func TestVerifyToken_MissingExpRejected(t *testing.T) {
-	c := validClaims(uuid.New())
-	c.ExpiresAt = nil
-	if _, err := VerifyToken(testSecret, signToken(t, c, testSecret)); err == nil {
-		t.Fatal("token without exp was accepted")
-	}
-}
-
-// Only HS256 is issued; other HMAC variants must not verify.
-func TestVerifyToken_OtherHMACAlgRejected(t *testing.T) {
-	for _, m := range []jwt.SigningMethod{jwt.SigningMethodHS384, jwt.SigningMethodHS512} {
-		raw, err := jwt.NewWithClaims(m, validClaims(uuid.New())).SignedString(testSecret)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := VerifyToken(testSecret, raw); err == nil {
-			t.Fatalf("%s token was accepted", m.Alg())
-		}
-	}
-}
-
 // --- Require middleware tests ------------------------------------------------
 
 func TestRequire_ValidCookie(t *testing.T) {
 	pid := uuid.New()
-	raw := signToken(t, validClaims(pid), testSecret)
+	raw := signToken(t, validClaims(pid), testKey)
 
 	var gotPID uuid.UUID
 	var gotUsername, gotRole string
-	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testVerifier, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPID, _ = PlayerIDFromContext(r.Context())
 		gotUsername, _ = UsernameFromContext(r.Context())
 		gotRole, _ = RoleFromContext(r.Context())
@@ -172,7 +96,7 @@ func TestRequire_ValidCookie(t *testing.T) {
 }
 
 func TestRequire_MissingCookie(t *testing.T) {
-	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testVerifier, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called without cookie")
 	}))
 
@@ -188,9 +112,9 @@ func TestRequire_MissingCookie(t *testing.T) {
 func TestRequire_ExpiredToken_ReturnsJSON(t *testing.T) {
 	claims := validClaims(uuid.New())
 	claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-1 * time.Hour))
-	raw := signToken(t, claims, testSecret)
+	raw := signToken(t, claims, testKey)
 
-	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testVerifier, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called with expired token")
 	}))
 
@@ -213,7 +137,7 @@ func TestRequire_ExpiredToken_ReturnsJSON(t *testing.T) {
 }
 
 func TestRequire_InvalidToken(t *testing.T) {
-	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testVerifier, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called with invalid token")
 	}))
 
@@ -338,34 +262,3 @@ func TestContextHelpers_EmptyContext(t *testing.T) {
 		t.Error("expected ok=false for empty context")
 	}
 }
-
-// --- Test RSA key for wrong-signing-method test ------------------------------
-
-const testRSAKey = `-----BEGIN PRIVATE KEY-----
-MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDCMBnRuNPEZ4hR
-5lrEnDMCKlccNvMaZu4tyUzVpEgqik8kt+I0pVRnlseMZKGFDdDlyY6ZKhf0mBAm
-fwFZ7ljEefTAHf5q3Wi2HXAFeFepwwpQwmGGqxPrBxCZjgkAzkAjNJcNvexj3VVs
-JnDWGMx2cpI6K6oysv++A8RP68Zz3RSNxvY4mLlXAmbFsoZEAyqgOHSue/Wncxoi
-bNOAL1jtuEdxLQW9kkdyTNIGxLlDTlih+jcKI0XMPAXLvlqjR1Np9q2jd2WYSWcc
-NZQETVfJzHGdcUzBjfEg3eKp46yhopmURnZ8Q0KYleS2dRx9z4x1quo8J46+cky/
-k9k2GGQrAgMBAAECggEAYEWOl13lhyq497mXaH/z/e/VzgQkFAPRs1toP0a6DHUT
-daXAfM82gEDNX3oIZbmKxlFd4+ttgvLclulCVz6GPaokwBZeqsZoAlmnzt5xv5UV
-iSJFTYmFT3DqNuam6gJW491Pwh1Vk9EIZ5zLNimHPHXirvo03/vENIUTj3fZpFip
-nlGZjbbADx9ef8RGxdkpEvVurLVStqTlbJD1pt5IW753gtlfVpHSjqjizGcpa+jV
-JvK2MfBmB04Mp5UCB3iofBlMXbVyQVTqJC1OPtytrQu9Sv9FBOZ/kMsH13rKSf2e
-Yj1xxz0Z1cUkL5ZPCv98WleZwQk1h6GeXX/tjioxkQKBgQD1bAzl6Fz1EmGeAxyg
-rXdhkpjoSz/NTHVhr9tYnWXxmhCXFYwOGhmpEmFR03m7+kln5nX4WDxxnmmg+26A
-6K7MuEOHtX+x67Lhrg2f1DOZQ8GTblZ/BSkDlHePReQEktE7fiZDZJ+NzGceIRAl
-4/soYtVnU7nIa+22TNgDZUN2owKBgQDKjr2KFyOablg0c1znK7i+gI0/hJpfZiyz
-+/wXKVIs2xET6nJEM0V9ecKIoPRiN0wUj309P3gAaCBpu7Hotg9V5JOu6GH9w115
-ByIcs3AeXgFlAWTBvhmVkWwAZ2O7FnAKt/7W3K5bs6GxXAHItegYApJpgjCYzFHg
-tzdzN0Uc2QKBgQDkYxTtrvsypVRqc4LklAkQqBfbtIs/RfPGYJzDLlZ8K19c+hRH
-20od6JjgSOh0YkqFghYucg5tvXmW8eS32dExehh95g1bSXhCRHMxVYxfCIrP5FJi
-Ci9MwZExp1y2VNqZfp+k/7Lrhlg/1Yztded4geEOMwAk3ytsBr7PCiFp+QKBgQCp
-aAYXZtDNCLpWa6FoaYWiNetsEx/054Q9p2KnkFR81V6MFIkqhuL4VQwgrtSVDABi
-NbudrOZVGMD7DRJ3OUTMJlZpc0r5LBqR7ShXbq83hpGOA0NcUfwdvjjggZfEUbi1
-DjthQcHFSg/SQMvxLEoHQqdm/I5eTIux8Cm8/52ayQKBgQC/zXSIIlKwUrzj1tJx
-qk3tbKPnXHree2GjrXnGCBGEqkkDsloV6+7zyzRV/4BwuaYat/9KRNv9heahctZv
-p5grjfgTXk3nVPiCsXDsDtSuFsHPVzSneqY6Ln38ghmTfMAL9hm69rZcAAfEJDhE
-zYfk/TUEf0VYT30glP6Z+w8mLg==
------END PRIVATE KEY-----`

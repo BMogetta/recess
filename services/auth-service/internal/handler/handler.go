@@ -81,20 +81,36 @@ type Handler struct {
 	revoker      SessionRevoker
 	clientID     string
 	clientSecret string
-	jwtSecret    []byte
+	keys         Keys
 	secure       bool
 	flags        featureflags.Checker
 }
 
+// Keys is the key material the handler works with. Each field has one
+// purpose; none is reused for another.
+type Keys struct {
+	// Signer signs access tokens (JWT_SIGNING_KEY).
+	Signer *authjwt.Signer
+	// Verifier checks access tokens on logout and behind authMW
+	// (JWT_PUBLIC_KEYS, which must include the signer's public key).
+	Verifier *middleware.TokenVerifier
+	// Refresh keys the refresh token successor HMAC (derived from
+	// AUTH_KEY_SEED).
+	Refresh []byte
+	// OAuthState keys the oauth_state cookie MAC (derived from
+	// AUTH_KEY_SEED).
+	OAuthState []byte
+}
+
 // New constructs a Handler. flags may be nil — capability lookups fall back
 // to a conservative zero state where every capability is false.
-func New(st Store, revoker SessionRevoker, clientID, clientSecret, jwtSecret string, secure bool, flags featureflags.Checker) *Handler {
+func New(st Store, revoker SessionRevoker, clientID, clientSecret string, keys Keys, secure bool, flags featureflags.Checker) *Handler {
 	return &Handler{
 		store:        st,
 		revoker:      revoker,
 		clientID:     clientID,
 		clientSecret: clientSecret,
-		jwtSecret:    []byte(jwtSecret),
+		keys:         keys,
 		secure:       secure,
 		flags:        flags,
 	}
@@ -118,7 +134,7 @@ func (h *Handler) HandleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 
 	http.SetCookie(w, &http.Cookie{
 		Name:     oauthStateCookie,
-		Value:    encodeOAuthState(h.jwtSecret, state, verifier, time.Now()),
+		Value:    encodeOAuthState(h.keys.OAuthState, state, verifier, time.Now()),
 		Path:     "/auth",
 		HttpOnly: true,
 		Secure:   h.secure,
@@ -142,7 +158,7 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid oauth state", http.StatusBadRequest)
 		return
 	}
-	state, verifier, err := decodeOAuthState(h.jwtSecret, stateCookie.Value, time.Now())
+	state, verifier, err := decodeOAuthState(h.keys.OAuthState, stateCookie.Value, time.Now())
 	if err != nil || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
 		http.Error(w, "invalid oauth state", http.StatusBadRequest)
 		return
@@ -255,7 +271,7 @@ func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Pla
 	if err != nil {
 		return fmt.Errorf("create family: %w", err)
 	}
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
+	token, err := h.keys.Signer.Sign(player.ID, player.Username, player.Role, sessionID)
 	if err != nil {
 		return fmt.Errorf("sign token: %w", err)
 	}
@@ -318,7 +334,7 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	claims, err := authjwt.ParseIgnoringExpiry(h.jwtSecret, c.Value)
+	claims, err := h.keys.Verifier.VerifyIgnoringExpiry(c.Value)
 	if err != nil {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -353,7 +369,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	successor := successorToken(h.jwtSecret, cookie.Value)
+	successor := successorToken(h.keys.Refresh, cookie.Value)
 	res, err := h.store.RotateRefreshToken(ctx, RotateParams{
 		OldHash:   hashRefreshToken(cookie.Value),
 		NewHash:   hashRefreshToken(successor),
@@ -407,7 +423,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, res.SessionID)
+	token, err := h.keys.Signer.Sign(player.ID, player.Username, player.Role, res.SessionID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})

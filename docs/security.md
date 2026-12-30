@@ -4,7 +4,8 @@
 
 GitHub OAuth via `auth-service`. Tokens are stored in HTTP-only cookies:
 
-- `recess_session` -- access token: HS256 JWT, 15 min TTL, `Path=/`, `SameSite=Lax`.
+- `recess_session` -- access token: EdDSA (Ed25519) JWT with a `kid` header,
+  15 min TTL, `Path=/`, `SameSite=Lax`. See "Token keys".
   Its `sid` claim names the refresh token family it belongs to. The shared
   auth middleware refuses a token without `sid`.
 - `recess_refresh` -- refresh token: 32 random bytes (base64url), 7 day
@@ -15,11 +16,99 @@ The GitHub authorization code flow uses PKCE with S256 (RFC 7636; GitHub
 documents `code_challenge` / `code_verifier` for OAuth Apps and accepts only
 S256). `/auth/github` generates the state and a 43-character verifier and
 keeps both in the `oauth_state` cookie (HttpOnly, `Path=/auth`, 5 min) with
-the time it was issued, under an HMAC keyed by the server secret: the value
+the time it was issued, under an HMAC keyed by the OAuth state key: the value
 cannot be tampered with, and the server refuses one older than 5 min whatever
 the browser keeps. The callback checks the signature, the age and the state,
 then sends the verifier with the code exchange: an intercepted code is
 useless without it.
+
+### Token keys
+
+Only auth-service can mint access tokens. Key material and who holds it:
+
+| Secret | Holder | Use |
+|---|---|---|
+| `JWT_SIGNING_KEY` | auth-service | Ed25519 private key that signs access tokens. PEM (PKCS#8) or base64 PKCS#8 DER. Not derived from anything, so it rotates on its own. |
+| `JWT_PUBLIC_KEYS` | every service (auth-service included) | Ed25519 public keys that verify access tokens. PEM or base64 SPKI DER, comma separated. One key normally, two during a rotation. Not secret. |
+| `AUTH_KEY_SEED` | auth-service | At least 32 bytes. The refresh key and the OAuth state key are derived from it with HKDF-SHA256, one versioned info label per purpose: `recess/refresh/v1`, `recess/oauth-state/v1` (`services/auth-service/internal/keys`). |
+
+Verification (`sharedmw.TokenVerifier`, used by `Require` and the maintenance
+admin exemption) accepts only `alg: EdDSA`: an HS256 token keyed by the public
+key, `alg: none` and every other algorithm are refused before any key is
+chosen. The token must carry a `kid` naming one of the configured keys; there
+is no fallback to trying every key. `exp` and `sid` are required and the
+session denylist is checked, as before. The `kid` is the RFC 7638 JWK
+thumbprint of the public key, computed from the key itself, so the
+configuration only lists keys and a kid can never point at the wrong one.
+auth-service refuses to start when its signing key's public half is not in
+its own `JWT_PUBLIC_KEYS`.
+
+Services read their keys from the environment through `shared/config` at
+startup and never fetch them. For tooling, auth-service serves the
+verification keys as a JWK Set at `GET /.well-known/jwks.json` on its
+internal port: the path is outside the `/auth` prefix Traefik routes, and the
+handler answers 404 to anything carrying proxy headers (like
+`/auth/bot-login`). `make test-routing` checks it is not public.
+
+`make gen-keys` writes a local keypair and seed into the gitignored `.env`
+(it keeps keys already set unless `FORCE=1`). Deployed environments generate
+theirs the same way (`openssl genpkey -algorithm ed25519`, `openssl rand -hex
+32`) and store them as secrets. Tests generate keys at run time; no private key
+is committed.
+
+Moving from the former shared HS256 `JWT_SECRET` to these keys has no
+compatibility window: old and new images reject each other's tokens and a
+new image exits at startup without its keys. Create the secrets first, roll
+all services together, and expect every player to sign in again once.
+
+#### Rotating the signing key
+
+No downtime, no forced sign-out:
+
+1. Generate a new keypair. Set `JWT_PUBLIC_KEYS` to `old,new` on every
+   service, auth-service included, and roll them all out. Both keys now
+   verify.
+2. Set auth-service's `JWT_SIGNING_KEY` to the new private key and roll it
+   out. New tokens carry the new `kid`; tokens signed with the old key keep
+   verifying.
+3. Wait at least the access token TTL (15 min) plus the time the rollout took,
+   then set `JWT_PUBLIC_KEYS` to `new` everywhere and roll out. Delete the old
+   private key.
+
+Skipping step 1 makes services refuse new tokens until they get the new
+public key; auth-service itself refuses to start. After step 3 a token whose
+`kid` names no configured key is answered 401 `{"error":"token_expired"}`,
+not a bare 401: an idle browser still holding a token of the old key refreshes
+(the refresh cookie authenticates that, not the access token) and gets one
+signed with the new key instead of being signed out. A token with a known
+`kid` and a bad signature stays a bare 401.
+
+For a compromised signing key, do steps 1 to 3 back to back without the wait:
+every token signed with the leaked key stops verifying once step 3 is out, and
+players refresh into tokens signed with the new key (refresh tokens are not
+signed with it). Revoke families as well if the leaked key may have minted
+tokens for them: a forged token with a new `sid` is not on any denylist, but
+it stops working at step 3.
+
+#### Rotating a derived key
+
+Bump the purpose's label in `services/auth-service/internal/keys` (for
+example `recess/oauth-state/v1` to `v2`) and deploy auth-service. The seed and
+the other purpose are untouched.
+
+- OAuth state (`recess/oauth-state/v*`): a sign-in started before the deploy
+  (at most 5 min old) fails at the callback with `invalid oauth state`; the
+  player clicks sign in again.
+- Refresh (`recess/refresh/v*`): stored hashes stay valid, since only the
+  next successor is derived with the new key. During the rollout and for
+  10 s after it, a refresh that races another one of the same family within
+  the grace window can be served by a replica of the other version, derive a
+  different successor and be taken for reuse, revoking that family (the
+  player signs in again). Keep the rollout short.
+
+Rotating `AUTH_KEY_SEED` itself rotates both purposes at once, with both
+effects above. Rotate the seed when it may have leaked; bump a label when only
+one purpose needs a new key.
 
 ### Refresh token families
 
@@ -37,7 +126,7 @@ within 10 s of its rotation while its successor is still unused, gets the
 same new refresh token again (with a freshly signed access token). That
 covers a request that was in flight when another one rotated the cookie. The
 successor token is derived from the presented one with an HMAC keyed by the
-server secret, so no refresh token is ever stored in clear. Concurrent
+refresh key, so no refresh token is ever stored in clear. Concurrent
 refreshes of one family are serialized on the family row.
 
 auth-service prunes hourly (every replica, idempotent): families revoked or
@@ -273,7 +362,7 @@ All requests go through shared middleware (`shared/middleware/`):
 
 | Middleware | Purpose |
 |-----------|---------|
-| `auth.go` | JWT verification, session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Redis is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
+| `auth.go`, `token.go` | JWT verification (EdDSA only, `kid` selects one of `JWT_PUBLIC_KEYS`), session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Redis is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
 | `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |

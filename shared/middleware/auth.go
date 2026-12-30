@@ -84,43 +84,17 @@ func TokenExpiryFromContext(ctx context.Context) (time.Time, bool) {
 	return t, ok
 }
 
-// ErrTokenExpired is returned when the JWT signature is valid but the token
-// has passed its expiration time. Callers can check for this to trigger a
-// refresh flow instead of a hard logout.
-var ErrTokenExpired = errors.New("token expired")
-
-// VerifyToken parses and validates a JWT string, returning the claims.
-// Returns ErrTokenExpired when the token is well-formed but expired.
-//
-// Only HS256 is accepted (auth-service signs nothing else) and exp is
-// mandatory: a token without it would otherwise never expire.
-func VerifyToken(secret []byte, raw string) (*Claims, error) {
-	tok, err := jwt.ParseWithClaims(raw, &Claims{}, func(t *jwt.Token) (any, error) {
-		return secret, nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
-	if err != nil {
-		if errors.Is(err, jwt.ErrTokenExpired) {
-			return nil, ErrTokenExpired
-		}
-		return nil, errors.New("invalid token")
-	}
-	if !tok.Valid {
-		return nil, errors.New("invalid token")
-	}
-	c, ok := tok.Claims.(*Claims)
-	if !ok {
-		return nil, errors.New("invalid claims")
-	}
-	return c, nil
-}
-
 // Require returns a chi-compatible middleware that validates the session
 // cookie and injects player data into the context. Role comes from the JWT;
 // the only lookup is the session denylist, so a revoked family (logout, ban,
 // role change, refresh token reuse) is refused on the next request instead
 // of when its access tokens expire. A denylist that cannot be read fails
-// closed with 503. denylist may be nil only in tests.
-func Require(jwtSecret []byte, denylist SessionDenylist) func(http.Handler) http.Handler {
+// closed with 503. denylist may be nil only in tests. verifier must not be
+// nil: Require panics at construction rather than serve without checks.
+func Require(verifier *TokenVerifier, denylist SessionDenylist) func(http.Handler) http.Handler {
+	if verifier == nil {
+		panic("middleware: Require needs a token verifier")
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie(CookieName)
@@ -130,9 +104,16 @@ func Require(jwtSecret []byte, denylist SessionDenylist) func(http.Handler) http
 				return
 			}
 
-			c, err := VerifyToken(jwtSecret, cookie.Value)
+			c, err := verifier.Verify(cookie.Value)
 			if err != nil {
 				if errors.Is(err, ErrTokenExpired) {
+					writeAuthError(w, http.StatusUnauthorized, "token_expired")
+					return
+				}
+				if errors.Is(err, ErrUnknownKey) {
+					// A key retired by a rotation: refreshing gets a token
+					// signed with the current key.
+					slog.Info("auth: token signed with an unknown key", "method", r.Method, "path", r.URL.Path)
 					writeAuthError(w, http.StatusUnauthorized, "token_expired")
 					return
 				}

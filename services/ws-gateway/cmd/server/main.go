@@ -48,7 +48,7 @@ func main() {
 		}
 	}()
 
-	jwtSecret := config.MustEnv("JWT_SECRET")
+	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
 	// --- Redis ---------------------------------------------------------------
 	rdb := sharedredis.MustConnect(ctx, config.MustEnv("REDIS_URL"))
@@ -103,7 +103,7 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// --- Router --------------------------------------------------------------
-	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
+	authMW := sharedmw.Require(verifier, sharedmw.NewRedisDenylist(rdb))
 
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)

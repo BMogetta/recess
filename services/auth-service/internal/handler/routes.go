@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -27,6 +28,22 @@ func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler) {
 		// went through a proxy anyway.
 		r.With(internalOnly).Post("/bot-login", h.HandleBotLogin)
 	})
+
+	// The public keys that verify access tokens, as a JWK Set, for tooling.
+	// Services read their keys from JWT_PUBLIC_KEYS and never fetch this.
+	// It is internal like bot-login: outside the /auth prefix Traefik routes,
+	// and refused when it arrives through a proxy.
+	r.With(internalOnly).Get(JWKSPath, h.HandleJWKS)
+}
+
+// JWKSPath serves the JWK Set.
+const JWKSPath = "/.well-known/jwks.json"
+
+// HandleJWKS answers the verification key set (public keys only).
+func (h *Handler) HandleJWKS(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "max-age=300")
+	w.Header().Set("Content-Type", "application/jwk-set+json")
+	_ = json.NewEncoder(w).Encode(h.keys.Verifier.JWKS())
 }
 
 // internalOnly answers 404 to a request that went through a reverse proxy.

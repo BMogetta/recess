@@ -72,7 +72,7 @@ func isMutation(method string) bool {
 type MaintenanceOption func(*maintenanceConfig)
 
 type maintenanceConfig struct {
-	jwtSecret    []byte
+	verifier     *TokenVerifier
 	denylist     SessionDenylist
 	isAdminRoute func(*http.Request) bool
 }
@@ -84,24 +84,25 @@ type maintenanceConfig struct {
 // denylist is honored: a revoked family, or a denylist that cannot be read,
 // is not exempt. The handler's own role checks still run (user-service
 // re-reads the role from the database). Gameplay and every other mutation
-// stay blocked for everyone, admins included.
-func WithAdminExemption(jwtSecret []byte, denylist SessionDenylist, isAdminRoute func(*http.Request) bool) MaintenanceOption {
+// stay blocked for everyone, admins included. A nil verifier disables the
+// exemption.
+func WithAdminExemption(verifier *TokenVerifier, denylist SessionDenylist, isAdminRoute func(*http.Request) bool) MaintenanceOption {
 	return func(c *maintenanceConfig) {
-		c.jwtSecret = jwtSecret
+		c.verifier = verifier
 		c.denylist = denylist
 		c.isAdminRoute = isAdminRoute
 	}
 }
 
 func (c maintenanceConfig) exempt(r *http.Request) bool {
-	if c.isAdminRoute == nil || c.jwtSecret == nil || !c.isAdminRoute(r) {
+	if c.isAdminRoute == nil || c.verifier == nil || !c.isAdminRoute(r) {
 		return false
 	}
 	cookie, err := r.Cookie(CookieName)
 	if err != nil {
 		return false
 	}
-	claims, err := VerifyToken(c.jwtSecret, cookie.Value)
+	claims, err := c.verifier.Verify(cookie.Value)
 	if err != nil || claims.SessionID == "" {
 		return false
 	}

@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"crypto/ed25519"
 	"errors"
 	"net/http"
 	"time"
@@ -10,11 +11,34 @@ import (
 	"github.com/recess/shared/middleware"
 )
 
-// SignToken issues a signed JWT for the given player.
+// Signer issues access tokens. It holds auth-service's Ed25519 private key,
+// the only key in the system that can mint tokens; every other service
+// verifies with the public key.
+type Signer struct {
+	key ed25519.PrivateKey
+	kid string
+}
+
+// NewSigner returns a Signer for key. The tokens' kid header is the key's
+// RFC 7638 thumbprint, the same one verifiers compute from their public keys.
+func NewSigner(key ed25519.PrivateKey) (*Signer, error) {
+	if len(key) != ed25519.PrivateKeySize {
+		return nil, errors.New("signer: not an Ed25519 private key")
+	}
+	return &Signer{key: key, kid: middleware.KeyID(key.Public().(ed25519.PublicKey))}, nil
+}
+
+// KID is the kid header of the tokens the signer issues.
+func (s *Signer) KID() string { return s.kid }
+
+// PublicKey is the public half of the signing key.
+func (s *Signer) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.PublicKey) }
+
+// Sign issues an EdDSA-signed access token for the given player.
 // Role is embedded so downstream services don't need a DB call to authorize.
 // Each token gets a unique jti (JWT ID) for traceability. sessionID is the
 // refresh session the token belongs to (sid claim); uuid.Nil omits it.
-func SignToken(secret []byte, playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error) {
+func (s *Signer) Sign(playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error) {
 	now := time.Now()
 	sid := ""
 	if sessionID != uuid.Nil {
@@ -31,22 +55,9 @@ func SignToken(secret []byte, playerID uuid.UUID, username, role string, session
 			ExpiresAt: gojwt.NewNumericDate(now.Add(middleware.JWTTTL)),
 		},
 	}
-	return gojwt.NewWithClaims(gojwt.SigningMethodHS256, c).SignedString(secret)
-}
-
-// ParseIgnoringExpiry verifies the signature of a token this service issued
-// and returns its claims even when it has expired. Logout uses it: a player
-// idle past the 15 min access TTL must still be able to revoke their session.
-// Only HS256 is accepted, as SignToken never issues anything else.
-func ParseIgnoringExpiry(secret []byte, raw string) (*middleware.Claims, error) {
-	c := &middleware.Claims{}
-	tok, err := gojwt.ParseWithClaims(raw, c, func(*gojwt.Token) (any, error) {
-		return secret, nil
-	}, gojwt.WithValidMethods([]string{gojwt.SigningMethodHS256.Alg()}), gojwt.WithoutClaimsValidation())
-	if err != nil || !tok.Valid {
-		return nil, errors.New("invalid token")
-	}
-	return c, nil
+	tok := gojwt.NewWithClaims(gojwt.SigningMethodEdDSA, c)
+	tok.Header["kid"] = s.kid
+	return tok.SignedString(s.key)
 }
 
 // SetSessionCookie writes the JWT as an HttpOnly session cookie.

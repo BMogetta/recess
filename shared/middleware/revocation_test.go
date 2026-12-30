@@ -25,7 +25,7 @@ func newDenylist(t *testing.T) (*RedisDenylist, *miniredis.Miniredis) {
 func serveWithToken(t *testing.T, denylist SessionDenylist, claims Claims) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
 	reached := false
-	h := Require(testSecret, denylist)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	h := Require(testVerifier, denylist)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = true
 		if sid, _ := SessionIDFromContext(r.Context()); sid != claims.SessionID {
 			t.Errorf("sid in context = %q, want %q", sid, claims.SessionID)
@@ -36,7 +36,7 @@ func serveWithToken(t *testing.T, denylist SessionDenylist, claims Claims) (*htt
 		w.WriteHeader(http.StatusOK)
 	}))
 	req := httptest.NewRequest(http.MethodGet, "/x", nil)
-	req.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, claims, testSecret)})
+	req.AddCookie(&http.Cookie{Name: CookieName, Value: signToken(t, claims, testKey)})
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	return w, reached

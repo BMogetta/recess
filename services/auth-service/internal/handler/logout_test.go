@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/shared/middleware"
+	"github.com/recess/shared/middleware/tokentest"
 	"github.com/recess/shared/testutil"
 	"github.com/redis/go-redis/v9"
 )
@@ -35,7 +36,7 @@ func newAuthServerWithDenylist(t *testing.T, st *mockStore) (*httptest.Server, *
 	h := newHandler(st)
 	h.revoker = revocation.New(rdb)
 	r := chi.NewRouter()
-	h.Mount(r, middleware.Require(h.jwtSecret, middleware.NewRedisDenylist(rdb)))
+	h.Mount(r, middleware.Require(h.keys.Verifier, middleware.NewRedisDenylist(rdb)))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	jar, err := cookiejar.New(nil)
@@ -102,7 +103,7 @@ func TestLogout_RevokesRefreshSessionTheBrowserDoesNotSend(t *testing.T) {
 	}
 }
 
-func expiredToken(t *testing.T, secret []byte, playerID, sessionID uuid.UUID) string {
+func expiredToken(t *testing.T, playerID, sessionID uuid.UUID) string {
 	t.Helper()
 	past := time.Now().Add(-time.Hour)
 	c := middleware.Claims{
@@ -115,11 +116,7 @@ func expiredToken(t *testing.T, secret []byte, playerID, sessionID uuid.UUID) st
 			ExpiresAt: gojwt.NewNumericDate(past),
 		},
 	}
-	raw, err := gojwt.NewWithClaims(gojwt.SigningMethodHS256, c).SignedString(secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
+	return testIssuer.Sign(t, c)
 }
 
 // A player idle past the 15 min access TTL clicks logout. Before, the auth
@@ -131,10 +128,9 @@ func TestLogout_WithExpiredAccessToken(t *testing.T) {
 	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
 	sessID, _ := st.newFamily(t, playerID)
 	srv, client := newAuthServer(t, st)
-	h := newHandler(st)
 
 	resp := post(t, client, srv.URL+"/auth/logout",
-		&http.Cookie{Name: middleware.CookieName, Value: expiredToken(t, h.jwtSecret, playerID, sessID)})
+		&http.Cookie{Name: middleware.CookieName, Value: expiredToken(t, playerID, sessID)})
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("logout with expired token: got %d, want 204", resp.StatusCode)
 	}
@@ -161,10 +157,20 @@ func TestLogout_RejectsMissingOrForgedToken(t *testing.T) {
 		t.Fatalf("no cookie: status %d, %d Set-Cookie", resp.StatusCode, len(resp.Cookies()))
 	}
 
-	forged := expiredToken(t, []byte("not-the-server-secret"), uuid.New(), uuid.New())
-	resp = post(t, client, srv.URL+"/auth/logout", &http.Cookie{Name: middleware.CookieName, Value: forged})
-	if resp.StatusCode != http.StatusUnauthorized || len(resp.Cookies()) != 0 {
-		t.Fatalf("forged token: status %d, %d Set-Cookie", resp.StatusCode, len(resp.Cookies()))
+	claims := tokentest.Claims(uuid.New(), "player")
+	foreignKey := tokentest.New(t).Sign(t, claims)
+	// Algorithm confusion: HS256 keyed by the public key, under its kid.
+	hs := gojwt.NewWithClaims(gojwt.SigningMethodHS256, claims)
+	hs.Header["kid"] = testIssuer.KID
+	hs256, err := hs.SignedString([]byte(testIssuer.PublicKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, forged := range map[string]string{"foreign key": foreignKey, "hs256": hs256} {
+		resp = post(t, client, srv.URL+"/auth/logout", &http.Cookie{Name: middleware.CookieName, Value: forged})
+		if resp.StatusCode != http.StatusUnauthorized || len(resp.Cookies()) != 0 {
+			t.Fatalf("%s token: status %d, %d Set-Cookie", name, resp.StatusCode, len(resp.Cookies()))
+		}
 	}
 }
 
@@ -174,9 +180,8 @@ func TestLogout_CannotRevokeAnotherPlayersSession(t *testing.T) {
 	alice, bob := uuid.New(), uuid.New()
 	bobSess, _ := st.newFamily(t, bob)
 	srv, client := newAuthServer(t, st)
-	h := newHandler(st)
 
-	tok := expiredToken(t, h.jwtSecret, alice, bobSess)
+	tok := expiredToken(t, alice, bobSess)
 	resp := post(t, client, srv.URL+"/auth/logout",
 		&http.Cookie{Name: middleware.CookieName, Value: tok})
 	if resp.StatusCode != http.StatusNoContent {
@@ -204,7 +209,7 @@ func TestLoginTokens_CarrySessionID(t *testing.T) {
 			access = c.Value
 		}
 	}
-	claims, err := middleware.VerifyToken(newHandler(st).jwtSecret, access)
+	claims, err := newHandler(st).keys.Verifier.Verify(access)
 	if err != nil {
 		t.Fatal(err)
 	}

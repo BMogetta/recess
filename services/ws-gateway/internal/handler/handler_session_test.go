@@ -17,6 +17,7 @@ import (
 	"github.com/recess/services/ws-gateway/internal/hub"
 	"github.com/recess/services/ws-gateway/internal/presence"
 	"github.com/recess/shared/middleware"
+	"github.com/recess/shared/middleware/tokentest"
 	"github.com/recess/shared/testutil"
 	sharedws "github.com/recess/shared/ws"
 )
@@ -154,25 +155,21 @@ func (d setDenylist) IsRevoked(_ context.Context, sid string) (bool, error) { re
 // A handshake whose token belongs to a revoked family is refused by the
 // shared auth middleware before the upgrade.
 func TestHandshake_RevokedSessionRefused(t *testing.T) {
-	secret := []byte("test-secret")
+	issuer := tokentest.New(t)
 	revoked := uuid.NewString()
 	h := hub.New(nil)
 	rdb, _ := testutil.NewTestRedis(t)
 	r := chi.NewRouter()
-	r.With(middleware.Require(secret, setDenylist{revoked: true})).
+	r.With(middleware.Require(issuer.Verifier, setDenylist{revoked: true})).
 		Get("/ws/players/{playerID}", PlayerHandler(h, presence.New(rdb), allVisible{}, nil, &fakeGameClient{}))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 
 	sign := func(sid string) string {
-		tok, err := gojwt.NewWithClaims(gojwt.SigningMethodHS256, middleware.Claims{
+		return issuer.Sign(t, middleware.Claims{
 			PlayerID: uuid.New(), Role: "player", SessionID: sid,
 			RegisteredClaims: gojwt.RegisteredClaims{ExpiresAt: gojwt.NewNumericDate(time.Now().Add(time.Minute))},
-		}).SignedString(secret)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return tok
+		})
 	}
 	dial := func(sid string) (*websocket.Conn, *http.Response, error) {
 		hdr := http.Header{}
