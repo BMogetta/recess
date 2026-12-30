@@ -12,7 +12,14 @@ import {
   Density,
   FontFamily,
 } from './preferences'
-import type { Player, PlayerSettingMap, Room, RoomPlayer } from './schema-generated.zod'
+import type {
+  AvatarSpec,
+  Player,
+  PlayerSettingMap,
+  Room,
+  RoomPlayer,
+  UpsertProfileRequest,
+} from './schema-generated.zod'
 import {
   gameSessionSchema,
   getPlayerStatsResponseSchema,
@@ -407,6 +414,17 @@ export const players = {
       `/players/${id}/matches?limit=${limit}&offset=${offset}`,
     ),
   profile: (id: string) => validatedRequest(playerProfileSchema, `/players/${id}/profile`),
+  /** Replaces every editable profile field; omitted fields are cleared. */
+  updateProfile: (id: string, body: UpsertProfileRequest) =>
+    validatedRequest(playerProfileSchema, `/players/${id}/profile`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  updateAvatar: (id: string, spec: AvatarSpec) =>
+    validatedRequest(playerProfileSchema, `/players/${id}/profile/avatar`, {
+      method: 'PUT',
+      body: JSON.stringify(spec),
+    }),
   achievements: (id: string) =>
     validatedRequest(listAchievementsResponseSchema, `/players/${id}/achievements`),
 }

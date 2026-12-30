@@ -19,8 +19,14 @@ export type AllowedEmail = z.infer<typeof allowedEmailSchema>
 export const auditLogSchema = z.object({ "id": z.string(), "actor_id": z.string(), "action": z.string(), "target_type": z.string(), "target_id": z.string(), "details": z.record(z.string(), z.any()).optional(), "service": z.enum(["user-service","game-server","chat-service"]), "created_at": z.string().datetime({ offset: true }), "last_page_read_at": z.string().datetime({ offset: true }).describe("dm_read only: the latest page the owner read in this access, when more than one page was read. created_at is the first page.").optional() })
 export type AuditLog = z.infer<typeof auditLogSchema>
 
+export const avatarSpecSchema = z.object({ "version": z.literal(1), "style": z.literal("lorelei"), "options": z.object({ "head": z.enum(["variant01","variant02","variant03","variant04"]), "hair": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13","variant14","variant15","variant16","variant17","variant18","variant19","variant20","variant21","variant22","variant23","variant24","variant25","variant26","variant27","variant28","variant29","variant30","variant31","variant32","variant33","variant34","variant35","variant36","variant37","variant38","variant39","variant40","variant41","variant42","variant43","variant44","variant45","variant46","variant47","variant48"]), "hairColor": z.enum(["000000","2c1b18","4a312c","724133","a55728","b58143","d6b370","e8e1e1","c93305","ec6a8f","5b7fd6","5aa36b"]), "eyes": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13","variant14","variant15","variant16","variant17","variant18","variant19","variant20","variant21","variant22","variant23","variant24"]), "eyebrows": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13"]), "mouth": z.enum(["happy01","happy02","happy03","happy04","happy05","happy06","happy07","happy08","happy09","happy10","happy11","happy12","happy13","happy14","happy15","happy16","happy17","happy18","sad01","sad02","sad03","sad04","sad05","sad06","sad07","sad08","sad09"]), "nose": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06"]), "skinColor": z.enum(["ffffff","fde7d6","f8d2b4","efbf98","d9a066","b5794a","8d5524","5f3920"]), "freckles": z.enum(["none","variant01"]), "beard": z.enum(["none","variant01","variant02"]), "glasses": z.enum(["none","variant01","variant02","variant03","variant04","variant05"]), "glassesColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "earrings": z.enum(["none","variant01","variant02","variant03"]), "earringsColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "hairAccessories": z.enum(["none","flowers"]), "hairAccessoriesColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "backgroundColor": z.enum(["transparent","f3e3c3","f6d3c5","dfe8d0","d3e2f2","e6daf2","f2e6a8","d9d9d9"]) }).strict() }).strict().describe("Versioned avatar spec, rendered client-side as SVG with the DiceBear Lorelei style. Every option is an enum, so no free-form string reaches the renderer. Optional parts use \"none\". Colors are 6-digit hex without \"#\".")
+export type AvatarSpec = z.infer<typeof avatarSpecSchema>
+
 export const banSchema = z.object({ "id": z.string(), "player_id": z.string(), "banned_by": z.string(), "reason": z.string().optional(), "expires_at": z.string().datetime({ offset: true }).optional(), "lifted_at": z.string().datetime({ offset: true }).optional(), "lifted_by": z.string().optional(), "created_at": z.string().datetime({ offset: true }) })
 export type Ban = z.infer<typeof banSchema>
+
+export const bannerColorSchema = z.enum(["interactive","interactive-dim","success","danger","warning","card-back","sheet-tint-blue","sheet-tint-green"]).describe("Profile banner color, named after a theme palette token (--color-<value>) so it follows the active theme.")
+export type BannerColor = z.infer<typeof bannerColorSchema>
 
 export const borderwatchStateSchema = z.object({ "players": z.array(z.string()), "mode": z.enum(["base","orders"]), "hand_limit": z.number().int().gte(6).lte(7), "phase": z.enum(["claim","draw","scout_draw","scout_return","game_over"]).describe("Step of the current player's turn: claim (start of turn: claim, then play or pass), draw (pick a deck), scout_draw, scout_return."), "turn": z.number().int().gte(1), "seq": z.number().int().gte(0).optional(), "posts": z.array(z.object({ "owner": z.string().describe("Player who secured the post; empty while contested."), "blizzard": z.boolean(), "trench": z.boolean(), "capacity": z.number().int().gte(3).lte(4), "sides": z.record(z.string(), z.object({ "cards": z.array(z.string()).describe("Cards on this side in play order: troop ids like CRIMSON_5 or wild order ids."), "filled_at": z.number().int().gte(0).describe("Play sequence number when the side became full; 0 while not full. Lower wins full ties."), "complete": z.boolean(), "formation": z.object({ "tier": z.enum(["","sum","run","color","same_value","color_run"]).describe("Best formation tier the side can still reach from public cards (its actual tier once complete). Empty when no completion exists."), "sum": z.number().int().gte(0) }) })).describe("Each player's side, keyed by player id."), "claimable_by": z.string().describe("Player who may claim this post right now (server-computed from public information); empty if nobody.") })).min(9).max(9).describe("Border Posts 1 to 9 in order; payloads use 0-based indices."), "hands": z.record(z.string(), z.array(z.string())).describe("Card ids per player. Only the viewer's own hand is filled; other hands are empty arrays."), "hand_counts": z.record(z.string(), z.number().int().gte(0)), "hand_orders": z.record(z.string(), z.number().int().gte(0)).describe("Order cards in each hand. Public: every draw names its deck."), "decks": z.object({ "troop": z.array(z.string()), "order": z.array(z.string()) }).describe("Always empty for clients; use troop_count and order_count.").optional(), "troop_count": z.number().int().gte(0), "order_count": z.number().int().gte(0), "discard": z.array(z.string()).describe("Face-up discard pile, oldest first."), "orders_played": z.record(z.string(), z.number().int().gte(0)), "champion_played": z.record(z.string(), z.boolean()), "scout_left": z.number().int().gte(0).describe("Scout Report draws still to take."), "scout_drawn": z.array(z.string()).describe("Cards the current player drew with a Scout Report this turn; empty for everyone else."), "known_top": z.record(z.string(), z.object({ "troop": z.array(z.string()), "order": z.array(z.string()) })).describe("Deck tops the viewer put back with a Scout Report, top first. Empty for other players."), "passes": z.number().int().gte(0).optional(), "last_action": z.union([z.null(), z.object({ "player_id": z.string(), "action": z.enum(["claim","play","pass","draw","scout_draw","scout_return","timeout"]), "card": z.string().optional(), "post": z.number().int().optional(), "target": z.string().optional(), "to_post": z.number().int().describe("-1 when Redeploy discarded the card.").optional(), "deck": z.enum(["troop","order"]).optional(), "decks": z.array(z.enum(["troop","order"])).describe("Decks that received the cards a Scout Report put back.").optional(), "penalty": z.string().optional() })]).optional(), "winner_id": z.string().describe("Empty while playing, and after a drawn stalemate."), "win_reason": z.enum(["","line","majority","stalemate","forfeit"]) }).describe("Filtered view of Borderwatch engine state sent to clients. The opponent's hand, both deck orders, the opponent's Scout Report draws and deck knowledge are server-filtered; counts stay visible.")
 export type BorderwatchState = z.infer<typeof borderwatchStateSchema>
@@ -78,6 +84,9 @@ export type Friendship = z.infer<typeof friendshipSchema>
 export const friendshipViewSchema = z.object({ "friend_id": z.string(), "friend_username": z.string(), "friend_avatar_url": z.string().optional(), "status": z.enum(["pending","accepted","blocked"]), "created_at": z.string().datetime({ offset: true }) })
 export type FriendshipView = z.infer<typeof friendshipViewSchema>
 
+export const gameIdSchema = z.enum(["borderwatch","centralyard","containmentprotocol","rootaccess","tictactoe"]).describe("A registered game. Must match the game-server registry (a game-server test checks it).")
+export type GameId = z.infer<typeof gameIdSchema>
+
 export const gameResultSchema = z.object({ "status": z.enum(["win","draw","cooperative"]), "winner_id": z.string().optional(), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type GameResult = z.infer<typeof gameResultSchema>
 
@@ -113,9 +122,6 @@ export type PlayerAchievement = z.infer<typeof playerAchievementSchema>
 
 export const playerMuteSchema = z.object({ "muter_id": z.string(), "muted_id": z.string(), "created_at": z.string().datetime({ offset: true }) })
 export type PlayerMute = z.infer<typeof playerMuteSchema>
-
-export const playerProfileSchema = z.object({ "player_id": z.string(), "username": z.string(), "avatar_url": z.string().optional(), "is_bot": z.boolean(), "bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "bio": z.string().optional(), "country": z.string().optional(), "updated_at": z.string().datetime({ offset: true }) })
-export type PlayerProfile = z.infer<typeof playerProfileSchema>
 
 export const playerReportSchema = z.object({ "id": z.string(), "reporter_id": z.string(), "reported_id": z.string(), "reason": z.string(), "context": z.any(), "status": z.enum(["pending","reviewed"]), "reviewed_by": z.string().optional(), "reviewed_at": z.string().datetime({ offset: true }).optional(), "resolution": z.string().optional(), "ban_id": z.string().optional(), "created_at": z.string().datetime({ offset: true }) })
 export type PlayerReport = z.infer<typeof playerReportSchema>
@@ -159,6 +165,24 @@ export const gameInfoSchema = z.object({
   "cooperative": z.boolean().optional()
 })
 export type GameInfo = z.infer<typeof gameInfoSchema>
+
+export const playerProfileSchema = z.object({
+  "player_id": z.string(),
+  "username": z.string(),
+  "avatar_url": z.string().optional(),
+  "avatar": avatarSpecSchema,
+  "is_bot": z.boolean(),
+  "bot_profile": z.enum(["easy", "medium", "hard", "aggressive"]).optional(),
+  "display_name": z.string().optional(),
+  "pronouns": z.string().optional(),
+  "bio": z.string().optional(),
+  "country": z.string().optional(),
+  "favorite_game": gameIdSchema.nullish(),
+  "title": z.string().optional(),
+  "banner_color": bannerColorSchema.nullish(),
+  "updated_at": z.string().datetime({ offset: true })
+})
+export type PlayerProfile = z.infer<typeof playerProfileSchema>
 
 export const playerSettingsSchema = z.object({
   "player_id": z.string(),
@@ -341,13 +365,24 @@ export type StartGameRequest = z.infer<typeof startGameRequestSchema>
 export const surrenderRequestSchema = z.object({})
 export type SurrenderRequest = z.infer<typeof surrenderRequestSchema>
 
+export const updateAvatarRequestSchema = avatarSpecSchema
+export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>
+
 export const updateRoomSettingRequestSchema = z.object({ "value": z.string() })
 export type UpdateRoomSettingRequest = z.infer<typeof updateRoomSettingRequestSchema>
 
 export const upsertPlayerSettingsRequestSchema = playerSettingMapSchema
 export type UpsertPlayerSettingsRequest = z.infer<typeof upsertPlayerSettingsRequestSchema>
 
-export const upsertProfileRequestSchema = z.object({ "bio": z.string().optional(), "country": z.string().optional() })
+export const upsertProfileRequestSchema = z.object({
+  "display_name": z.string().optional(),
+  "pronouns": z.string().optional(),
+  "bio": z.string().optional(),
+  "country": z.string().optional(),
+  "favorite_game": gameIdSchema.nullish(),
+  "title": z.string().optional(),
+  "banner_color": bannerColorSchema.nullish()
+})
 export type UpsertProfileRequest = z.infer<typeof upsertProfileRequestSchema>
 
 export const votePauseRequestSchema = z.object({})

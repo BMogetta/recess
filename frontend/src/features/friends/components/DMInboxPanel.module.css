@@ -95,13 +95,6 @@
   border-bottom: none;
 }
 
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 .convInfo {
   flex: 1;
   min-width: 0;

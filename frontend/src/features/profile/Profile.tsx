@@ -1,16 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { players } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
+import { AvatarBuilder, defaultAvatarSpec } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import { AchievementGrid } from './AchievementGrid'
+import { bannerToken } from './banner'
 import { MatchHistory } from './components/MatchHistory'
+import { ProfileEditor } from './components/ProfileEditor'
 import { ProfileHeader } from './components/ProfileHeader'
 import styles from './Profile.module.css'
+import { useProfileMutations } from './useProfileMutations'
 
 const PAGE_SIZE = 20
 
@@ -18,6 +22,15 @@ export function Profile({ playerId }: { playerId: string }) {
   const navigate = useNavigate()
   const currentPlayer = useAppStore(s => s.player)
   const [page, setPage] = useState(0)
+  const [editing, setEditing] = useState<'avatar' | 'profile' | null>(null)
+  const { avatar: saveAvatar } = useProfileMutations(playerId)
+  // Bumped each time the builder opens, so a save that finishes after the
+  // builder was closed and reopened does not close the new one.
+  const builderSession = useRef(0)
+  const openEditor = (which: 'avatar' | 'profile') => {
+    if (which === 'avatar') builderSession.current += 1
+    setEditing(which)
+  }
 
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: keys.playerStats(playerId),
@@ -52,18 +65,30 @@ export function Profile({ playerId }: { playerId: string }) {
   return (
     <div className={`${styles.root} page-enter`}>
       <div className={styles.container}>
-        <header className={styles.header}>
+        <header
+          className={styles.header}
+          data-banner={profile?.banner_color ?? undefined}
+          style={
+            profile?.banner_color
+              ? ({ '--profile-banner': bannerToken(profile.banner_color) } as CSSProperties)
+              : undefined
+          }
+        >
           <ProfileHeader
             playerId={playerId}
             username={profile?.username ?? (isOwnProfile ? currentPlayer?.username : undefined)}
-            avatarUrl={
-              profile?.avatar_url ?? (isOwnProfile ? currentPlayer?.avatar_url : undefined)
-            }
+            displayName={profile?.display_name}
+            pronouns={profile?.pronouns}
+            avatar={profile?.avatar}
             bio={profile?.bio}
             country={profile?.country}
+            favoriteGame={profile?.favorite_game}
+            title={profile?.title}
             isBot={profile?.is_bot}
             botProfile={profile?.bot_profile}
             isLoading={isLoading}
+            onEditAvatar={isOwnProfile && profile ? () => openEditor('avatar') : undefined}
+            onEditProfile={isOwnProfile && profile ? () => openEditor('profile') : undefined}
           />
           {!isOwnProfile && currentPlayer && (
             <div className={styles.profileActions}>
@@ -96,6 +121,30 @@ export function Profile({ playerId }: { playerId: string }) {
             </div>
           )}
         </header>
+
+        {editing === 'avatar' && (
+          <AvatarBuilder
+            playerId={playerId}
+            initial={profile?.avatar ?? defaultAvatarSpec(playerId)}
+            saving={saveAvatar.isPending}
+            error={saveAvatar.isError ? t('avatar.saveFailed') : null}
+            onSave={spec => {
+              const session = builderSession.current
+              saveAvatar.mutate(spec, {
+                onSuccess: () => {
+                  if (builderSession.current === session) setEditing(null)
+                },
+              })
+            }}
+            onClose={() => {
+              saveAvatar.reset()
+              setEditing(null)
+            }}
+          />
+        )}
+        {editing === 'profile' && profile && (
+          <ProfileEditor profile={profile} onClose={() => setEditing(null)} />
+        )}
 
         {stats && (
           <div className={styles.statsBar} {...testId('stats-bar')}>

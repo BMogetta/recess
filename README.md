@@ -88,6 +88,10 @@ Details: [GitHub setup and work flow](docs/github-setup.md),
 - Card, chip and dice sound effects from
   [Kenney's Casino Audio](https://kenney.nl/assets/casino-audio), under
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- Player avatars use the
+  [Lorelei](https://www.figma.com/community/file/1198749693280469639) style by
+  Lisa Wischofsky, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
+  rendered with [DiceBear](https://www.dicebear.com) (MIT).
 
 ## License
 

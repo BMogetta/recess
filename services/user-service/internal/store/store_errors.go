@@ -16,4 +16,8 @@ var (
 	ErrAlreadyFriends       = errors.New("already friends")
 	ErrFriendRequestPending = errors.New("friend request already pending")
 	ErrFriendshipBlocked    = errors.New("friendship blocked")
+
+	// ErrTitleNotUnlocked means a profile title named an achievement the
+	// player has not unlocked (or one that does not exist).
+	ErrTitleNotUnlocked = errors.New("title achievement not unlocked")
 )

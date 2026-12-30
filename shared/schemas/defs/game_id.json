@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/game_id.json",
+  "title": "GameId",
+  "description": "A registered game. Must match the game-server registry (a game-server test checks it).",
+  "type": "string",
+  "enum": ["borderwatch", "centralyard", "containmentprotocol", "rootaccess", "tictactoe"]
+}

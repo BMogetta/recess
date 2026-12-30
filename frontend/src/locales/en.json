@@ -368,7 +368,34 @@
     "pageInfo": "{{current}} / {{total}}",
     "vs": "vs",
     "with": "with",
-    "unknownOpponent": "Unknown"
+    "unknownOpponent": "Unknown",
+    "favoriteGame": "Favorite game: {{game}}",
+    "edit": {
+      "open": "Edit profile",
+      "title": "Edit profile",
+      "displayName": "Display name",
+      "pronouns": "Pronouns",
+      "bio": "Bio",
+      "charsLeft_one": "{{count}} character left",
+      "charsLeft_other": "{{count}} characters left",
+      "favoriteGame": "Favorite game",
+      "playerTitle": "Title",
+      "titleHint": "Pick one of your unlocked achievements.",
+      "noneOption": "None",
+      "banner": "Banner color",
+      "bannerColors": {
+        "interactive": "Accent",
+        "interactive-dim": "Deep accent",
+        "success": "Green",
+        "danger": "Red",
+        "warning": "Amber",
+        "card-back": "Card back",
+        "sheet-tint-blue": "Blue",
+        "sheet-tint-green": "Teal"
+      },
+      "titleLocked": "That title is not unlocked yet.",
+      "saveFailed": "Could not save the profile. Check the fields and try again."
+    }
   },
   "notifications": {
     "title": "Notifications",
@@ -1141,6 +1168,47 @@
       "medium": "Medium",
       "hard": "Hard",
       "aggressive": "Aggressive"
+    }
+  },
+  "avatar": {
+    "builderTitle": "Edit avatar",
+    "edit": "Edit avatar",
+    "of": "Avatar of {{name}}",
+    "preview": "Avatar preview",
+    "randomize": "Randomize",
+    "saving": "Saving...",
+    "saveFailed": "Could not save. Try again.",
+    "none": "None",
+    "variantOf": "{{index}} / {{count}}",
+    "previous": "Previous {{part}}",
+    "next": "Next {{part}}",
+    "browse": "Choose {{part}}",
+    "browseShort": "Choose",
+    "swatch": "{{part}} {{index}} of {{count}}",
+    "sections": {
+      "face": "Face",
+      "hair": "Hair",
+      "accessories": "Accessories",
+      "background": "Background"
+    },
+    "parts": {
+      "head": "Head",
+      "hair": "Hair",
+      "hairColor": "Hair color",
+      "eyes": "Eyes",
+      "eyebrows": "Eyebrows",
+      "mouth": "Mouth",
+      "nose": "Nose",
+      "skinColor": "Skin tone",
+      "freckles": "Freckles",
+      "beard": "Beard",
+      "glasses": "Glasses",
+      "glassesColor": "Glasses color",
+      "earrings": "Earrings",
+      "earringsColor": "Earrings color",
+      "hairAccessories": "Hair accessory",
+      "hairAccessoriesColor": "Hair accessory color",
+      "backgroundColor": "Background"
     }
   }
 }

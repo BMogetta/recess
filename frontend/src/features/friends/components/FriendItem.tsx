@@ -1,3 +1,4 @@
+import { Avatar } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import styles from './FriendsPanel.module.css'
 
@@ -32,7 +33,7 @@ export function FriendItem({
         role='img'
         aria-label={online ? 'Online' : 'Offline'}
       />
-      {avatarUrl && <img src={avatarUrl} alt='' className={styles.avatar} />}
+      <Avatar playerId={friendId} size='sm' />
       <span className={styles.friendName}>{username}</span>
       <div className={styles.friendActions}>
         <button

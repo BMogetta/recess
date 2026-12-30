@@ -2,6 +2,7 @@ import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { useRoomStore } from '@/stores/roomStore'
+import { Avatar } from '@/ui/avatar'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import styles from './TicTacToe.module.css'
@@ -125,6 +126,7 @@ export function TicTacToeBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
+            <Avatar playerId={opponent.id} size='sm' />
             <span className={styles.opponentName}>{opponent.username}</span>
             {opponentIsBot && (
               <span className={styles.botBadge}>

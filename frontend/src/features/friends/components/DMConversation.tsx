@@ -7,6 +7,7 @@ import type { DirectMessage } from '@/lib/schema-generated.zod'
 import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
+import { Avatar } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -112,6 +113,7 @@ export function DMConversation({
         >
           &#8592;
         </button>
+        <Avatar playerId={otherPlayerId} size='sm' />
         <span className={styles.username} id={titleId}>
           {otherUsername}
         </span>

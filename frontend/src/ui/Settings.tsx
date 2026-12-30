@@ -19,6 +19,7 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
+import { Avatar } from './avatar'
 import { ModalOverlay } from './ModalOverlay'
 import styles from './Settings.module.css'
 import { useToast } from './Toast'
@@ -410,9 +411,7 @@ export function Settings({ onClose }: Props) {
           ) : (
             blockedPlayers.map(bp => (
               <div key={bp.id} className={styles.blockedRow} {...testId(`blocked-player-${bp.id}`)}>
-                {bp.avatar_url && (
-                  <img src={bp.avatar_url} alt='' className={styles.blockedAvatar} />
-                )}
+                <Avatar playerId={bp.id} size='sm' />
                 <span className={styles.blockedName}>{bp.username}</span>
                 <button
                   type='button'

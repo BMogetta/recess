@@ -87,6 +87,7 @@ echo ""
 # -- user-service (priority 50) -----------------------------------------------
 echo "user-service (profiles, friends, settings, admin):"
 check     "GET /api/v1/players/{id}/profile"        401 GET  "/api/v1/players/$FAKE_UUID/profile"
+check     "PUT /api/v1/players/{id}/profile/avatar" 401 PUT  "/api/v1/players/$FAKE_UUID/profile/avatar"
 check     "GET /api/v1/players/{id}/friends"        401 GET  "/api/v1/players/$FAKE_UUID/friends"
 check     "GET /api/v1/players/{id}/settings"       401 GET  "/api/v1/players/$FAKE_UUID/settings"
 check     "GET /api/v1/players/search"              401 GET  "/api/v1/players/search?q=test"

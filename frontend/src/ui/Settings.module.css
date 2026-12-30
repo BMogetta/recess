@@ -396,13 +396,6 @@
   border-bottom: none;
 }
 
-.blockedAvatar {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
 .blockedName {
   flex: 1;
   font-size: var(--text-sm);

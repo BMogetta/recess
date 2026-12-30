@@ -5,6 +5,7 @@ import { mutes } from '@/features/room/api'
 import type { RoomPlayer } from '@/lib/schema-generated.zod'
 import { useRoomStore } from '@/stores/roomStore'
 import { useAppStore } from '@/stores/store'
+import { Avatar } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError, error, ok } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -36,15 +37,6 @@ function seatColumns(seats: number): number {
   if (seats === 4) return 2
   if (seats <= 6) return 3
   return 4
-}
-
-function initials(name: string): string {
-  return (
-    name
-      .replace(/[^\p{L}\p{N}]/gu, '')
-      .slice(0, 2)
-      .toUpperCase() || '?'
-  )
 }
 
 export function PlayerList({
@@ -143,18 +135,12 @@ export function PlayerList({
                 </span>
 
                 <span className={styles.avatarWrap}>
+                  <Avatar playerId={p.id} size='fill' className={styles.avatar} />
                   {p.is_bot ? (
-                    <span className={styles.avatar} role='img' aria-label={t('room.bot')}>
+                    <span className={styles.botMark} role='img' aria-label={t('room.bot')}>
                       {BotGlyph}
                     </span>
-                  ) : p.avatar_url ? (
-                    <img src={p.avatar_url} alt='' className={styles.avatar} />
                   ) : (
-                    <span className={styles.avatar} aria-hidden='true'>
-                      {initials(p.username)}
-                    </span>
-                  )}
-                  {!p.is_bot && (
                     <span
                       className={styles.presenceDot}
                       data-online={String(online)}

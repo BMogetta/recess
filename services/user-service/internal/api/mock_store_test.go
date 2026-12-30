@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/avatar"
 )
 
 // mockStore is an in-memory implementation of store.Store for testing.
@@ -409,13 +410,48 @@ func (m *mockStore) GetProfile(_ context.Context, playerID uuid.UUID) (store.Pla
 func (m *mockStore) UpsertProfile(_ context.Context, params store.UpsertProfileParams) (store.PlayerProfile, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Same title rule as the SQL: the achievement must be unlocked (tier >= 1).
+	if params.Title != nil {
+		unlocked := false
+		for _, a := range m.achievements[params.PlayerID] {
+			if a.AchievementKey == *params.Title && a.Tier >= 1 {
+				unlocked = true
+			}
+		}
+		if !unlocked {
+			return store.PlayerProfile{}, store.ErrTitleNotUnlocked
+		}
+	}
+	spec := avatar.Default(params.PlayerID.String())
+	if existing, ok := m.profiles[params.PlayerID]; ok {
+		spec = existing.Avatar
+	}
 	p := store.PlayerProfile{
-		PlayerID:  params.PlayerID,
-		Bio:       params.Bio,
-		Country:   params.Country,
-		UpdatedAt: time.Now(),
+		PlayerID:     params.PlayerID,
+		Avatar:       spec,
+		DisplayName:  params.DisplayName,
+		Pronouns:     params.Pronouns,
+		Bio:          params.Bio,
+		Country:      params.Country,
+		FavoriteGame: params.FavoriteGame,
+		Title:        params.Title,
+		BannerColor:  params.BannerColor,
+		UpdatedAt:    time.Now(),
 	}
 	m.profiles[params.PlayerID] = p
+	return p, nil
+}
+
+func (m *mockStore) UpdateAvatar(_ context.Context, playerID uuid.UUID, spec avatar.Spec) (store.PlayerProfile, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p, ok := m.profiles[playerID]
+	if !ok {
+		p = store.PlayerProfile{PlayerID: playerID}
+	}
+	p.Avatar = spec
+	p.UpdatedAt = time.Now()
+	m.profiles[playerID] = p
 	return p, nil
 }
 

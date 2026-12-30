@@ -9,6 +9,7 @@ import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/sch
 import { sfx } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
+import { Avatar } from '@/ui/avatar'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import styles from './ChatPopover.module.css'
@@ -378,6 +379,7 @@ function ChatMessage({
   return (
     <div className={`${styles.message} ${isSelf ? styles.self : ''}`}>
       <div className={styles.messageMeta}>
+        {!isSelf && <Avatar playerId={msg.player_id} size='xs' />}
         {!isSelf && senderUsername && <span className={styles.senderName}>{senderUsername}</span>}
         <span className={styles.messageTime}>{time}</span>
       </div>

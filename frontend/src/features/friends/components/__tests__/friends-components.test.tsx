@@ -58,11 +58,11 @@ describe('FriendItem', () => {
     expect(screen.getByTestId('block-btn')).toHaveTextContent('...')
   })
 
-  it('renders avatar when provided', () => {
+  it('renders the built avatar of the friend, not the GitHub picture', () => {
     const { container } = render(<FriendItem {...defaults} avatarUrl='https://example.com/a.png' />)
     const img = container.querySelector('img')
     expect(img).toBeInTheDocument()
-    expect(img?.src).toBe('https://example.com/a.png')
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
   })
 
   it('shows online presence dot', () => {
@@ -117,11 +117,9 @@ describe('PendingRequestItem', () => {
     expect(screen.getByTestId('decline-btn')).toBeDisabled()
   })
 
-  it('renders avatar when provided', () => {
-    const { container } = render(
-      <PendingRequestItem {...defaults} avatarUrl='https://example.com/b.png' />,
-    )
+  it('renders the requester avatar', () => {
+    const { container } = render(<PendingRequestItem {...defaults} />)
     const img = container.querySelector('img')
-    expect(img).toBeInTheDocument()
+    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
   })
 })

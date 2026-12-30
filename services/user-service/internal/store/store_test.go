@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/avatar"
 	"github.com/recess/shared/testutil"
 )
 
@@ -22,7 +23,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies, testutil.MigrationProfileIdentity)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -654,6 +655,142 @@ func TestProfileUpsertAndGet(t *testing.T) {
 	})
 	if *updated2.Bio != newBio {
 		t.Errorf("expected updated bio")
+	}
+}
+
+func TestProfile_DefaultAvatar(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "nobody")
+
+	// No profile row: the API still returns the generated default.
+	profile, err := env.store.GetProfile(ctx, player)
+	if err != nil {
+		t.Fatalf("GetProfile: %v", err)
+	}
+	want := avatar.Default(player.String())
+	if fmt.Sprint(profile.Avatar) != fmt.Sprint(want) {
+		t.Fatalf("expected the default avatar without a profile row")
+	}
+
+	// Creating the profile row stores that default.
+	if _, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player}); err != nil {
+		t.Fatalf("UpsertProfile: %v", err)
+	}
+	var stored []byte
+	if err := env.pool.QueryRow(ctx, `SELECT avatar FROM users.player_profiles WHERE player_id = $1`, player).Scan(&stored); err != nil {
+		t.Fatalf("read stored avatar: %v", err)
+	}
+	var got avatar.Spec
+	if err := json.Unmarshal(stored, &got); err != nil {
+		t.Fatalf("decode stored avatar: %v", err)
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("profile creation should store the default avatar")
+	}
+}
+
+func TestProfile_UpdateAvatarSurvivesProfileUpsert(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "painter")
+
+	custom := avatar.Default("another-seed")
+	if _, err := env.store.UpdateAvatar(ctx, player, custom); err != nil {
+		t.Fatalf("UpdateAvatar: %v", err)
+	}
+	name := "Painter"
+	profile, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, DisplayName: &name})
+	if err != nil {
+		t.Fatalf("UpsertProfile: %v", err)
+	}
+	if fmt.Sprint(profile.Avatar) != fmt.Sprint(custom) {
+		t.Fatalf("a profile upsert must keep the saved avatar")
+	}
+	if profile.DisplayName == nil || *profile.DisplayName != name {
+		t.Fatalf("display name not stored")
+	}
+}
+
+func TestProfile_InvalidStoredAvatarFallsBack(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "legacy")
+
+	if _, err := env.pool.Exec(ctx,
+		`INSERT INTO users.player_profiles (player_id, avatar) VALUES ($1, '{"version":1,"style":"lorelei","options":{"hair":"retired"}}')`,
+		player); err != nil {
+		t.Fatalf("seed invalid avatar: %v", err)
+	}
+	profile, err := env.store.GetProfile(ctx, player)
+	if err != nil {
+		t.Fatalf("GetProfile: %v", err)
+	}
+	if err := avatar.Validate(profile.Avatar); err != nil {
+		t.Fatalf("an invalid stored spec must fall back to a valid default: %v", err)
+	}
+}
+
+func TestProfile_TitleMustBeUnlocked(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "titled")
+	other := env.seedPlayer(t, "other")
+
+	// In progress only: tier 0 is not unlocked.
+	if _, err := env.store.UpsertAchievement(ctx, player, "games_played", 0, 2); err != nil {
+		t.Fatal(err)
+	}
+	// Unlocked by someone else.
+	if _, err := env.store.UpsertAchievement(ctx, other, "first_win", 1, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, title := range []string{"games_played", "first_win", "does_not_exist"} {
+		title := title
+		_, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, Title: &title})
+		if !errors.Is(err, store.ErrTitleNotUnlocked) {
+			t.Fatalf("title %q: expected ErrTitleNotUnlocked, got %v", title, err)
+		}
+	}
+
+	// A rejected title on an existing row leaves the row untouched.
+	bio := "kept"
+	if _, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, Bio: &bio}); err != nil {
+		t.Fatalf("UpsertProfile: %v", err)
+	}
+	locked := "first_win"
+	if _, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, Title: &locked}); !errors.Is(err, store.ErrTitleNotUnlocked) {
+		t.Fatalf("expected ErrTitleNotUnlocked, got %v", err)
+	}
+	profile, err := env.store.GetProfile(ctx, player)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if profile.Bio == nil || *profile.Bio != bio {
+		t.Fatalf("rejected upsert must not change the row")
+	}
+
+	if _, err := env.store.UpsertAchievement(ctx, player, "first_win", 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	profile, err = env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, Title: &locked})
+	if err != nil {
+		t.Fatalf("unlocked title rejected: %v", err)
+	}
+	if profile.Title == nil || *profile.Title != locked {
+		t.Fatalf("title not stored")
+	}
+}
+
+func TestProfile_LengthChecks(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "long")
+
+	tooLong := fmt.Sprintf("%0161d", 0)
+	if _, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player, Bio: &tooLong}); err == nil {
+		t.Fatal("the database must reject a bio over 160 characters")
 	}
 }
 

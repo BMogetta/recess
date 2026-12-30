@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/recess/shared/avatar"
 	"github.com/recess/shared/pgpool"
 )
 
@@ -77,16 +78,25 @@ type PlayerReport struct {
 }
 
 type PlayerProfile struct {
-	PlayerID  uuid.UUID `json:"player_id"`
+	PlayerID uuid.UUID `json:"player_id"`
 	// Username + AvatarURL + IsBot + BotProfile are denormalised from players
 	// so the profile page can render identity + badges without a second fetch.
-	Username   string    `json:"username"`
-	AvatarURL  *string   `json:"avatar_url,omitempty"`
-	IsBot      bool      `json:"is_bot"`
-	BotProfile *string   `json:"bot_profile,omitempty"`
-	Bio        *string   `json:"bio,omitempty"`
-	Country    *string   `json:"country,omitempty"` // ISO 3166-1 alpha-2
-	UpdatedAt  time.Time `json:"updated_at"`
+	Username   string  `json:"username"`
+	AvatarURL  *string `json:"avatar_url,omitempty"`
+	IsBot      bool    `json:"is_bot"`
+	BotProfile *string `json:"bot_profile,omitempty"`
+	// Avatar is the stored spec, or avatar.Default(player id) when the player
+	// never saved one, so every account has an avatar.
+	Avatar       avatar.Spec `json:"avatar"`
+	DisplayName  *string     `json:"display_name,omitempty"`
+	Pronouns     *string     `json:"pronouns,omitempty"`
+	Bio          *string     `json:"bio,omitempty"`
+	Country      *string     `json:"country,omitempty"` // ISO 3166-1 alpha-2
+	FavoriteGame *string     `json:"favorite_game,omitempty"`
+	// Title is the key of an achievement the player has unlocked.
+	Title       *string   `json:"title,omitempty"`
+	BannerColor *string   `json:"banner_color,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type PlayerAchievement struct {
@@ -144,10 +154,17 @@ type ReviewReportParams struct {
 	BanID      *uuid.UUID
 }
 
+// UpsertProfileParams replaces every editable profile field; nil clears one.
+// The avatar is written separately by UpdateAvatar.
 type UpsertProfileParams struct {
-	PlayerID uuid.UUID
-	Bio      *string
-	Country  *string
+	PlayerID     uuid.UUID
+	DisplayName  *string
+	Pronouns     *string
+	Bio          *string
+	Country      *string
+	FavoriteGame *string
+	Title        *string
+	BannerColor  *string
 }
 
 // --- Store interface ---------------------------------------------------------
@@ -189,7 +206,12 @@ type Store interface {
 
 	// Profiles
 	GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerProfile, error)
+	// UpsertProfile returns ErrTitleNotUnlocked when Title names an
+	// achievement the player has not unlocked. A new profile row starts with
+	// the player's default avatar.
 	UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error)
+	// UpdateAvatar stores a spec the caller already validated.
+	UpdateAvatar(ctx context.Context, playerID uuid.UUID, spec avatar.Spec) (PlayerProfile, error)
 
 	// Achievements
 	// UpsertAchievement writes one row directly. Session-driven progress must

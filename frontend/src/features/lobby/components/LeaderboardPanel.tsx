@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { leaderboard } from '@/features/lobby/api'
 import { keys } from '@/lib/queryClient'
 import type { LeaderboardEntry } from '@/lib/schema-generated.zod'
+import { Avatar } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import styles from './LeaderboardPanel.module.css'
 import { LeaderboardSkeleton } from './LeaderboardSkeleton'
@@ -111,6 +112,7 @@ export function LeaderboardPanel({ gameId }: Props) {
                       params={{ playerId: e.player_id }}
                       className={styles.player}
                     >
+                      <Avatar playerId={e.player_id} size='xs' />
                       <span className={styles.playerName}>{e.username}</span>
                       {e.is_bot && (
                         <span className={styles.botBadge}>

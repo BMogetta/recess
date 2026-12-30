@@ -1,0 +1,158 @@
+[
+  {
+    "player_id": "00000000-0000-0000-0000-000000000000",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "f2e6a8",
+        "beard": "none",
+        "earrings": "none",
+        "earringsColor": "5a3e2b",
+        "eyebrows": "variant07",
+        "eyes": "variant16",
+        "freckles": "none",
+        "glasses": "none",
+        "glassesColor": "c0c0c0",
+        "hair": "variant22",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "000000",
+        "hairColor": "c93305",
+        "head": "variant04",
+        "mouth": "sad09",
+        "nose": "variant03",
+        "skinColor": "d9a066"
+      }
+    }
+  },
+  {
+    "player_id": "11111111-1111-1111-1111-111111111111",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "f2e6a8",
+        "beard": "none",
+        "earrings": "none",
+        "earringsColor": "5a3e2b",
+        "eyebrows": "variant07",
+        "eyes": "variant24",
+        "freckles": "none",
+        "glasses": "none",
+        "glassesColor": "c0c0c0",
+        "hair": "variant22",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "000000",
+        "hairColor": "000000",
+        "head": "variant04",
+        "mouth": "sad08",
+        "nose": "variant03",
+        "skinColor": "d9a066"
+      }
+    }
+  },
+  {
+    "player_id": "3f2b8c1e-5d4a-4e7b-9c6d-2a1f0e9b8c7d",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "d3e2f2",
+        "beard": "none",
+        "earrings": "none",
+        "earringsColor": "b58143",
+        "eyebrows": "variant07",
+        "eyes": "variant04",
+        "freckles": "none",
+        "glasses": "variant05",
+        "glassesColor": "5aa36b",
+        "hair": "variant02",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "8e5bd6",
+        "hairColor": "000000",
+        "head": "variant04",
+        "mouth": "sad02",
+        "nose": "variant03",
+        "skinColor": "ffffff"
+      }
+    }
+  },
+  {
+    "player_id": "9b2e4d6f-8a1c-4b3e-a5d7-c9e1f3a5b7d9",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "transparent",
+        "beard": "none",
+        "earrings": "none",
+        "earringsColor": "c0c0c0",
+        "eyebrows": "variant03",
+        "eyes": "variant07",
+        "freckles": "none",
+        "glasses": "variant01",
+        "glassesColor": "5b7fd6",
+        "hair": "variant09",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "b58143",
+        "hairColor": "ec6a8f",
+        "head": "variant03",
+        "mouth": "sad02",
+        "nose": "variant06",
+        "skinColor": "5f3920"
+      }
+    }
+  },
+  {
+    "player_id": "c0ffee00-dead-4bee-8f00-123456789abc",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "d3e2f2",
+        "beard": "none",
+        "earrings": "none",
+        "earringsColor": "b58143",
+        "eyebrows": "variant12",
+        "eyes": "variant12",
+        "freckles": "none",
+        "glasses": "none",
+        "glassesColor": "5aa36b",
+        "hair": "variant34",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "8e5bd6",
+        "hairColor": "c93305",
+        "head": "variant04",
+        "mouth": "happy17",
+        "nose": "variant05",
+        "skinColor": "ffffff"
+      }
+    }
+  },
+  {
+    "player_id": "e8a1b2c3-d4e5-4f60-8172-839405162738",
+    "spec": {
+      "version": 1,
+      "style": "lorelei",
+      "options": {
+        "backgroundColor": "d9d9d9",
+        "beard": "none",
+        "earrings": "variant01",
+        "earringsColor": "000000",
+        "eyebrows": "variant08",
+        "eyes": "variant21",
+        "freckles": "none",
+        "glasses": "none",
+        "glassesColor": "b58143",
+        "hair": "variant47",
+        "hairAccessories": "none",
+        "hairAccessoriesColor": "c93305",
+        "hairColor": "724133",
+        "head": "variant01",
+        "mouth": "sad02",
+        "nose": "variant02",
+        "skinColor": "b5794a"
+      }
+    }
+  }
+]

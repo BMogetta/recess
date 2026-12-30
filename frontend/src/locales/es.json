@@ -368,7 +368,34 @@
     "pageInfo": "{{current}} / {{total}}",
     "vs": "vs",
     "with": "con",
-    "unknownOpponent": "Desconocido"
+    "unknownOpponent": "Desconocido",
+    "favoriteGame": "Juego favorito: {{game}}",
+    "edit": {
+      "open": "Editar perfil",
+      "title": "Editar perfil",
+      "displayName": "Nombre visible",
+      "pronouns": "Pronombres",
+      "bio": "Bio",
+      "charsLeft_one": "Queda {{count}} carácter",
+      "charsLeft_other": "Quedan {{count}} caracteres",
+      "favoriteGame": "Juego favorito",
+      "playerTitle": "Título",
+      "titleHint": "Elegí uno de tus logros desbloqueados.",
+      "noneOption": "Ninguno",
+      "banner": "Color del banner",
+      "bannerColors": {
+        "interactive": "Acento",
+        "interactive-dim": "Acento oscuro",
+        "success": "Verde",
+        "danger": "Rojo",
+        "warning": "Ámbar",
+        "card-back": "Dorso de carta",
+        "sheet-tint-blue": "Azul",
+        "sheet-tint-green": "Verde azulado"
+      },
+      "titleLocked": "Ese título todavía no está desbloqueado.",
+      "saveFailed": "No se pudo guardar el perfil. Revisá los campos y probá de nuevo."
+    }
   },
   "notifications": {
     "title": "Notificaciones",
@@ -1141,6 +1168,47 @@
       "medium": "Medio",
       "hard": "Difícil",
       "aggressive": "Agresivo"
+    }
+  },
+  "avatar": {
+    "builderTitle": "Editar avatar",
+    "edit": "Editar avatar",
+    "of": "Avatar de {{name}}",
+    "preview": "Vista previa del avatar",
+    "randomize": "Aleatorio",
+    "saving": "Guardando...",
+    "saveFailed": "No se pudo guardar. Probá de nuevo.",
+    "none": "Ninguno",
+    "variantOf": "{{index}} / {{count}}",
+    "previous": "{{part}}: anterior",
+    "next": "{{part}}: siguiente",
+    "browse": "Elegir {{part}}",
+    "browseShort": "Elegir",
+    "swatch": "{{part}} {{index}} de {{count}}",
+    "sections": {
+      "face": "Cara",
+      "hair": "Pelo",
+      "accessories": "Accesorios",
+      "background": "Fondo"
+    },
+    "parts": {
+      "head": "Cabeza",
+      "hair": "Pelo",
+      "hairColor": "Color de pelo",
+      "eyes": "Ojos",
+      "eyebrows": "Cejas",
+      "mouth": "Boca",
+      "nose": "Nariz",
+      "skinColor": "Tono de piel",
+      "freckles": "Pecas",
+      "beard": "Barba",
+      "glasses": "Anteojos",
+      "glassesColor": "Color de anteojos",
+      "earrings": "Aros",
+      "earringsColor": "Color de aros",
+      "hairAccessories": "Accesorio de pelo",
+      "hairAccessoriesColor": "Color del accesorio",
+      "backgroundColor": "Fondo"
     }
   }
 }

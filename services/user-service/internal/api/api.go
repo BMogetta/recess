@@ -58,6 +58,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Profiles ------------------------------------------------------------
 	r.Get("/api/v1/players/{playerID}/profile", handleGetProfile(st))
 	r.With(validate("upsert_profile.request")).Put("/api/v1/players/{playerID}/profile", handleUpsertProfile(st))
+	r.With(validate("update_avatar.request")).Put("/api/v1/players/{playerID}/profile/avatar", handleUpdateAvatar(st))
 
 	// --- Player search -------------------------------------------------------
 	r.Get("/api/v1/players/search", handleSearchPlayer(st))

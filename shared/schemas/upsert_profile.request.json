@@ -2,9 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "upsert_profile.request.json",
   "title": "UpsertProfileRequest",
+  "description": "Replaces every editable profile field. An omitted field is cleared; free-text fields also clear when empty. The avatar has its own endpoint.",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
-    "bio": { "type": "string" },
-    "country": { "type": "string" }
+    "display_name": { "type": "string", "maxLength": 32 },
+    "pronouns": { "type": "string", "maxLength": 24 },
+    "bio": { "type": "string", "maxLength": 160 },
+    "country": { "type": "string", "pattern": "^([A-Z]{2})?$" },
+    "favorite_game": { "$ref": "defs/game_id.json" },
+    "title": {
+      "type": "string",
+      "description": "Key of an achievement the player has unlocked. The server rejects a locked or unknown one.",
+      "pattern": "^[a-z0-9_]{1,64}$"
+    },
+    "banner_color": { "$ref": "defs/banner_color.json" }
   }
 }

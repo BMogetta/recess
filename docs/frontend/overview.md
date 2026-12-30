@@ -26,7 +26,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -56,7 +56,7 @@ Each feature is a directory under `src/features/` with components, hooks, and AP
 | `lobby` | Room browsing, creation, matchmaking queue UI |
 | `room` | Room management, player list, chat, settings |
 | `game` | Game board, turn timer, pause/surrender, replay |
-| `profile` | Player stats, achievements, match history |
+| `profile` | Public profile (avatar, display name, pronouns, bio, title, favorite game, banner), stats, achievements, match history; avatar builder and profile editor on your own profile |
 | `friends` | Friends list, friend requests, DM conversations |
 | `notifications` | Toast notifications, notification center |
 | `admin` | Admin tools |
