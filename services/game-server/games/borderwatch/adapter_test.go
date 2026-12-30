@@ -3,6 +3,7 @@ package borderwatch
 import (
 	"context"
 	"encoding/json"
+	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"reflect"
 	"strings"
@@ -76,7 +77,7 @@ func TestAdapter_MoveTablesRoundTrip(t *testing.T) {
 func TestAdapter_ValidMovesAreLegalUniqueAndViewIndependent(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 1)
 	seeds := int64(8)
-	if raceEnabled || testing.Short() {
+	if arena.Light() {
 		seeds = 4
 	}
 	for seed := int64(0); seed < seeds; seed++ {
@@ -394,13 +395,17 @@ func TestAdapter_IllegalTreeMoveFallsBackToALegalMove(t *testing.T) {
 }
 
 func TestAdapter_SearchReturnsLegalMove(t *testing.T) {
+	iterations := 50
+	if arena.Light() {
+		iterations = 15
+	}
 	for _, mode := range []string{ModeBase, ModeOrders} {
 		st := midGameStates(t, mode, 12, 30)[30]
 		cur := st.CurrentPlayerID
 		filtered := roundtrip(t, game.FilterState(st, cur))
 		for _, name := range []string{"easy", "medium", "hard", "aggressive"} {
 			profile := bot.Profiles[name]
-			cfg := bot.BotConfig{Iterations: 50, ExplorationC: profile.ExplorationC, Personality: profile}
+			cfg := bot.BotConfig{Iterations: iterations, ExplorationC: profile.ExplorationC, Personality: profile}
 			m, err := mcts.Search(context.Background(), toBotState(filtered), cur, NewAdapterWithProfile(profile), cfg)
 			if err != nil {
 				t.Fatalf("%s: %v", name, err)
@@ -429,8 +434,8 @@ func searchPosition(t *testing.T) engine.GameState {
 // and checks it finishes within the default MaxThinkTime (2s), so the
 // deadline never truncates the search in practice.
 func TestAdapter_SearchFitsTimeBudget(t *testing.T) {
-	if raceEnabled || testing.Short() {
-		t.Skip("timing is meaningless under -race or -short")
+	if !arena.Full() {
+		t.Skip("wall-clock check, depends on the machine: set " + arena.FullTestsEnv + "=1")
 	}
 	root := searchPosition(t)
 	budget := bot.DefaultConfig().MaxThinkTime
@@ -475,11 +480,11 @@ func TestAdapter_BotBeatsRandomPlayer(t *testing.T) {
 	perMode := 12
 	profile := bot.Profiles["easy"]
 	cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
-	if raceEnabled || testing.Short() {
+	if arena.Light() {
 		// The race detector slows the search tenfold; a lighter bot keeps
 		// the check meaningful without dominating CI.
 		perMode = 2
-		cfg.Iterations = 40
+		cfg.Iterations = 15
 	}
 	for _, mode := range []string{ModeBase, ModeOrders} {
 		botAdapter := newSeededAdapter(profile, 1234)

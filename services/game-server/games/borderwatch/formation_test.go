@@ -1,6 +1,7 @@
 package borderwatch
 
 import (
+	"github.com/recess/game-server/internal/bot/arena"
 	"math/bits"
 	"math/rand"
 	"sort"
@@ -247,7 +248,7 @@ func TestFormation_MatchesBruteForce(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
 	wildKinds := []Card{OrdChampion, OrdVanguard, OrdSquire}
 	cases := 4000
-	if testing.Short() || raceEnabled {
+	if arena.Light() {
 		cases = 600
 	}
 	for i := 0; i < cases; i++ {
@@ -310,7 +311,7 @@ func TestFormation_MatchesBruteForce(t *testing.T) {
 // TestFormation_FullPoolMatchesBruteForce checks completions drawn from the
 // whole deck, including empty 4-slot Trench sides.
 func TestFormation_FullPoolMatchesBruteForce(t *testing.T) {
-	if testing.Short() || raceEnabled {
+	if arena.Light() {
 		t.Skip("slow under -race or -short")
 	}
 	rng := rand.New(rand.NewSource(11))

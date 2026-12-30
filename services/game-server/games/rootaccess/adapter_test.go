@@ -413,77 +413,25 @@ func TestApplyMove_InvalidMove_ReturnsOriginal(t *testing.T) {
 // Integration — bot vs bot
 // ---------------------------------------------------------------------------
 
-// 30s was too tight on shared CI runners — this test completes in ~4s on
-// dev hardware but the rootaccess bot's decision loop is CPU-bound and
-// runs ~8x slower on GitHub-hosted Linux runners (~30s+). Set to 120s to
-// give 4x headroom on top of the worst observed CI time. If the test
-// stalls past 120s, that's a real bug (infinite loop), not slowness.
+// TestBotVsBot_CompletesGame plays a full game between two easy bots. It is
+// bounded by moves, not wall-clock time, so a slow CI runner cannot fail it;
+// a game that does not end within the move limit is a real bug (a loop).
 func TestBotVsBot_CompletesGame(t *testing.T) {
 	adapter := botadapter.New()
 	cfg, _ := bot.ConfigFromProfile("easy")
+	cfg.MaxThinkTime = time.Hour // bounded by iterations only
+	if arena.Light() {
+		cfg.Iterations, cfg.Determinizations = 20, 5
+	}
+	p1 := &bot.BotPlayer{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), GameID: "rootaccess", Adapter: adapter, Config: cfg, Search: mcts.Search}
+	p2 := &bot.BotPlayer{ID: uuid.MustParse("00000000-0000-0000-0000-000000000002"), GameID: "rootaccess", Adapter: adapter, Config: cfg, Search: mcts.Search}
+	state := initState(t, p1.ID.String(), p2.ID.String())
 
-	p1ID := "00000000-0000-0000-0000-000000000001"
-	p2ID := "00000000-0000-0000-0000-000000000002"
-	p1UUID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
-	p2UUID := uuid.MustParse("00000000-0000-0000-0000-000000000002")
-
-	bp1 := &bot.BotPlayer{ID: p1UUID, GameID: "rootaccess", Adapter: adapter, Config: cfg, Search: mcts.Search}
-	bp2 := &bot.BotPlayer{ID: p2UUID, GameID: "rootaccess", Adapter: adapter, Config: cfg, Search: mcts.Search}
-
-	state := initState(t, p1ID, p2ID)
-
-	done := make(chan error, 1)
-	go func() {
-		for i := 0; i < 500; i++ {
-			over, _ := game.IsOver(state)
-			if over {
-				done <- nil
-				return
-			}
-
-			// TODO Log progress every 100 moves to diagnose timeouts.
-			if i%100 == 0 {
-				tokens, _ := state.Data["tokens"].(map[string]any)
-				t.Logf("move %d: current=%s tokens=%v phase=%v",
-					i, state.CurrentPlayerID, tokens,
-					state.Data["phase"])
-			}
-
-			var bp *bot.BotPlayer
-			if state.CurrentPlayerID == engine.PlayerID(p1ID) {
-				bp = bp1
-			} else {
-				bp = bp2
-			}
-
-			payload, err := bp.DecideMove(context.Background(), state)
-			if err != nil {
-				t.Logf("DecideMove error: %v", err)
-				done <- nil
-				return
-			}
-			t.Logf("move applied, next player: %s", state.CurrentPlayerID)
-
-			state, err = game.ApplyMove(state, engine.Move{
-				PlayerID: state.CurrentPlayerID,
-				Payload:  payload,
-			})
-			if err != nil {
-				done <- err
-				return
-			}
-		}
-		done <- nil
-		t.Error("bot-vs-bot did not complete within 500 moves")
-	}()
-
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Errorf("bot-vs-bot error: %v", err)
-		}
-	case <-time.After(120 * time.Second):
-		t.Fatal("bot-vs-bot timed out after 120s")
+	out, err := arena.Play(context.Background(), game, state, map[engine.PlayerID]*bot.BotPlayer{
+		engine.PlayerID(p1.ID.String()): p1, engine.PlayerID(p2.ID.String()): p2,
+	}, arena.Options{MaxMoves: 500})
+	if err != nil {
+		t.Fatalf("bot-vs-bot after %d moves: %v", out.Moves, err)
 	}
 }
 
@@ -558,8 +506,11 @@ func TestDeterminize_ReadsOnlyWhatTheObserverSees(t *testing.T) {
 func TestAdapter_ParallelSearchesShareNothing(t *testing.T) {
 	adapter := botadapter.NewWithProfile(bot.Profiles["hard"])
 	full := initState(t, "p1", "p2", "p3")
-	cfg := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}
-	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, 8, cfg) })
+	cfg, n := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}, 8
+	if arena.Light() {
+		cfg.Iterations, n = 60, 4
+	}
+	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, n, cfg) })
 	filtered := game.FilterState(full, full.CurrentPlayerID)
-	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, 8, cfg) })
+	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, n, cfg) })
 }

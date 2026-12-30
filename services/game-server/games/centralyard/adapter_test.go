@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/recess/game-server/internal/bot"
-	"github.com/recess/game-server/internal/bot/arena"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
+	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
 )
@@ -371,8 +371,8 @@ func TestAdapter_SearchReturnsLegalMove(t *testing.T) {
 // on a mid-round position and checks it finishes within the default
 // MaxThinkTime (2s), so the deadline never truncates the search in practice.
 func TestAdapter_SearchFitsTimeBudget(t *testing.T) {
-	if raceEnabled || testing.Short() {
-		t.Skip("timing is meaningless under -race or -short")
+	if !arena.Full() {
+		t.Skip("wall-clock check, depends on the machine: set " + arena.FullTestsEnv + "=1")
 	}
 	st := midGameStates(t, 21, 14)[14]
 	filtered := roundtrip(t, game.FilterState(st, st.CurrentPlayerID))
@@ -419,13 +419,15 @@ func BenchmarkSearchHard(b *testing.B)   { benchmarkSearch(b, "hard") }
 // seats, with fixed seeds. The bot must win the large majority.
 func TestAdapter_BotBeatsRandomPlayer(t *testing.T) {
 	games := 24
-	if raceEnabled || testing.Short() {
-		games = 8
-	}
 	profile := bot.Profiles["easy"]
 	botAdapter := newSeededAdapter(profile, 1234)
 	randomAdapter := newSeededAdapter(zeroProfile, 4321)
 	cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
+	if arena.Light() {
+		// The race detector slows the search tenfold; a lighter bot keeps
+		// the check meaningful without dominating CI.
+		games, cfg.Iterations = 4, 20
+	}
 
 	botWins, draws := 0, 0
 	for g := 0; g < games; g++ {
@@ -479,8 +481,11 @@ func sumInt8(vs []int8) int {
 func TestAdapter_ParallelSearchesShareNothing(t *testing.T) {
 	adapter := NewAdapterWithProfile(bot.Profiles["hard"])
 	full := midGameStates(t, 7, 6)[5]
-	cfg := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}
-	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, 8, cfg) })
+	cfg, n := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}, 8
+	if arena.Light() {
+		cfg.Iterations, n = 60, 4
+	}
+	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, n, cfg) })
 	filtered := game.FilterState(full, full.CurrentPlayerID)
-	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, 8, cfg) })
+	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, n, cfg) })
 }

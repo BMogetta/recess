@@ -1,5 +1,5 @@
 //go:build race
 
-package borderwatch
+package arena
 
 const raceEnabled = true
