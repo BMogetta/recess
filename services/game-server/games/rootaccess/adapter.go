@@ -21,7 +21,10 @@
 package rootaccess
 
 import (
+	"encoding/json"
 	"math/rand"
+	"sync"
+	"sync/atomic"
 
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
@@ -45,6 +48,9 @@ func init() {
 // default) preserves legacy behaviour.
 type Adapter struct {
 	personality bot.PersonalityProfile
+
+	payloads sync.Map // bot.BotMove -> map[string]any, read-only
+	cached   atomic.Int64
 }
 
 // New returns a Root Access BotAdapter with no personality (random rollouts).
@@ -342,26 +348,55 @@ func debuggerResolveMoves(s engine.GameState) []bot.BotMove {
 	return moves
 }
 
+// The move builders write the JSON by hand, byte for byte what
+// bot.MoveFromPayload would produce (keys sorted, strings escaped by
+// encoding/json), because ValidMoves runs on every ply of every rollout.
+
 func makeMoveNoTarget(card CardName) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{"card": string(card)})
-	return m
+	return bot.BotMove(`{"card":` + jsonQuote(string(card)) + `}`)
 }
 
 func makeMoveWithTarget(card CardName, target string) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{
-		"card":             string(card),
-		"target_player_id": target,
-	})
-	return m
+	return bot.BotMove(`{"card":` + jsonQuote(string(card)) + `,"target_player_id":` + jsonQuote(target) + `}`)
 }
 
 func makeGuardMove(target string, guess CardName) bot.BotMove {
-	m, _ := bot.MoveFromPayload(map[string]any{
-		"card":             string(CardPing),
-		"target_player_id": target,
-		"guess":            string(guess),
-	})
-	return m
+	return bot.BotMove(`{"card":"` + string(CardPing) + `","guess":` + jsonQuote(string(guess)) + `,"target_player_id":` + jsonQuote(target) + `}`)
+}
+
+// jsonQuote returns s as encoding/json encodes it. Card names and player
+// IDs need no escaping; anything else goes through encoding/json.
+func jsonQuote(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x20 || c >= 0x80 || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' {
+			raw, _ := json.Marshal(s)
+			return string(raw)
+		}
+	}
+	return `"` + s + `"`
+}
+
+// maxCachedPayloads bounds the parsed-move cache. Moves name player IDs, so
+// an adapter that outlives many games would otherwise keep growing it.
+const maxCachedPayloads = 4096
+
+// payload decodes m, from the cache when it was decoded before. Cached
+// payloads are shared between searches, which is safe because the engine
+// only reads move payloads.
+func (a *Adapter) payload(m bot.BotMove) (map[string]any, error) {
+	if p, ok := a.payloads.Load(m); ok {
+		return p.(map[string]any), nil
+	}
+	p, err := m.Payload()
+	if err != nil {
+		return nil, err
+	}
+	if a.cached.Load() < maxCachedPayloads {
+		if _, loaded := a.payloads.LoadOrStore(m, p); !loaded {
+			a.cached.Add(1)
+		}
+	}
+	return p, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -371,7 +406,7 @@ func makeGuardMove(target string, guess CardName) bot.BotMove {
 // ApplyMove applies a bot move using the Root Access game engine.
 func (a *Adapter) ApplyMove(state bot.BotGameState, move bot.BotMove) bot.BotGameState {
 	s := state.EngineState()
-	payload, err := move.Payload()
+	payload, err := a.payload(move)
 	if err != nil {
 		return state
 	}
@@ -490,7 +525,7 @@ func (a *Adapter) RolloutPolicy(state bot.BotGameState, moves []bot.BotMove) bot
 // Scores are unbounded in principle but kept in roughly [0, 1] for the built-in
 // profiles. Callers only consume relative ordering.
 func (a *Adapter) scoreMove(m bot.BotMove) float64 {
-	payload, err := m.Payload()
+	payload, err := a.payload(m)
 	if err != nil {
 		return 0
 	}
