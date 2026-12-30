@@ -187,7 +187,11 @@ in a new repository with the same name.
 - **Code scanning** is the advanced CodeQL setup in
   `.github/workflows/codeql.yml` (`security-extended`). Do not switch to
   default setup: it disables the workflow and the required `CodeQL: *`
-  checks come from it. Trivy (`trivy-images.yml`) and govulncheck
+  checks come from it. Go uses manual build mode: the job compiles the
+  tests of every module in `go.work` without running them
+  (`GOFLAGS=-exec=true`), because CodeQL extracts Go test files only from
+  a traced `go test`, and builds `tools/seed-test` with the workspace off.
+  A new Go module outside `go.work` needs its own build line there. Trivy (`trivy-images.yml`) and govulncheck
   (`govulncheck.yml`) also upload SARIF from scheduled runs on `main`; see
   the image scanning section of `RELEASING.md` for why Trivy must keep
   uploading on the default branch.
