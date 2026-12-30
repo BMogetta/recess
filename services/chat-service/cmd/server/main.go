@@ -92,7 +92,7 @@ func main() {
 	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
-	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags)
+	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName))
 	handler := sharedmw.Maintenance(flags,
 		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsModerationRoute))(router)
 

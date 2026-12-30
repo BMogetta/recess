@@ -221,7 +221,7 @@ func newTestRouterWithUC(st store.Store, uc UserChecker) http.Handler {
 	// Stub publisher with nil redis — events logged but not published.
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil)
 }
 
 // stubFlags implements featureflags.Checker without a real Unleash client.
@@ -237,7 +237,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 func newTestRouterWithFlags(st store.Store, uc UserChecker, flags map[string]bool) http.Handler {
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags})
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -689,7 +689,7 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 	pub := NewPublisher(rdb)
 
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil)
+	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil)
 
 	ctx := context.Background()
 	senderSub := rdb.Subscribe(ctx, "ws:player:"+sender.String())
@@ -942,5 +942,32 @@ func TestIsModerationRoute(t *testing.T) {
 		if got := IsModerationRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
 			t.Errorf("%s %s: got %v, want %v", tc.method, tc.path, got, tc.want)
 		}
+	}
+}
+
+// Hides are budgeted per admin: past the limit the hide answers 429 and the
+// message stays visible.
+func TestHideRoomMessage_RateLimited(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_MESSAGE_HIDE_PER_HOUR", "1")
+	st := newMockStore()
+	roomID := uuid.New()
+	first, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad")
+	second, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "worse")
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"))
+	admin := uuid.New()
+
+	if rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+first.ID.String(), admin, sharedmw.RoleManager); rec.Code != http.StatusNoContent {
+		t.Fatalf("first hide: got %d", rec.Code)
+	}
+	rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+second.ID.String(), admin, sharedmw.RoleManager)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second hide: got %d, want 429", rec.Code)
+	}
+	if st.hidden[second.ID] {
+		t.Fatal("a rate-limited hide must not hide the message")
 	}
 }

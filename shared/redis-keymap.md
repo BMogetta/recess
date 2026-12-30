@@ -36,7 +36,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
 | `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
-| `rl:admin:`       | HASH          | the action's window (1h) | shared/middleware (user-service, game-server) |
+| `rl:admin:`       | HASH          | the action's window (1h) | shared/middleware (user, game, chat) |
 
 ---
 
@@ -405,8 +405,8 @@ see `shared/contracts.md`.
 - **Type:** HASH, `t` = tokens left (float), `ts` = last refill (Unix ms)
 - **TTL:** the action's window (1h by default), reset on every use
 - **Written and read by:** `sharedmw.ActorLimiter` (Lua token bucket), in
-  user-service (`ban`, `unban`, `role_change`, `broadcast`) and game-server
-  (`force_close`)
+  user-service (`ban`, `unban`, `role_change`, `broadcast`), game-server
+  (`force_close`) and chat-service (`message_hide`)
 - **Purpose:** Per-admin budget for moderation actions; see "Rate Limiting"
   in `docs/security.md`.
 - **Example:** `rl:admin:ban:8026de9e-1a40-4396-ab00-0a8dca6e130d` →
