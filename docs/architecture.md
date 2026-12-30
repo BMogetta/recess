@@ -114,6 +114,8 @@ through it gets `match_cancelled` and bot-runner returns it to
 
 How bot-runner plays an activation:
 
+- It logs in again for every activation, and again on any 401 mid-game: the
+  access token lives 15 minutes and a resident bot idles far longer.
 - It waits at most 45s from joining the queue to `match_ready`, then leaves
   the queue. That wait does not bound the game; the activation task's
   timeout (Asynq default, 30 minutes) does.

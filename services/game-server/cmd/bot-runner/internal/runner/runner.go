@@ -356,6 +356,16 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 	r.log.Info("activated — joining queue")
 	gameLog := r.log.With("trigger", "backfill")
 
+	// Log in again for every activation: the access token lives 15 minutes
+	// and a resident bot may have idled far longer since the last one.
+	if err := r.client.Login(ctx); err != nil {
+		gameLog.Error("login before backfill game failed", "error", err)
+		if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
+			r.log.Error("re-add bot:available", "error", err)
+		}
+		return nil
+	}
+
 	// Dial player WS per activation — keeping it open between activations
 	// lets intermediaries close it on idle, which then surfaces as
 	// match_found: unexpected EOF right after join.
