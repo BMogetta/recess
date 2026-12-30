@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -118,6 +119,14 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	}) // end auth group
 
 	return r
+}
+
+// IsAdminRoute reports whether r targets an admin route (/api/v1/admin/...):
+// bans, report reviews, broadcasts, roles and allowed emails. Managers and
+// owners may use them during maintenance mode; requireRole still re-reads the
+// caller's role from the database.
+func IsAdminRoute(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/api/v1/admin/")
 }
 
 // --- helpers -----------------------------------------------------------------

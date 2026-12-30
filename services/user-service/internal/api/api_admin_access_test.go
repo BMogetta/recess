@@ -114,3 +114,19 @@ func TestAdminRoutes_RoleMatrix(t *testing.T) {
 		}
 	}
 }
+
+// Maintenance mode lets admins through on admin routes only.
+func TestIsAdminRoute(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/api/v1/admin/players/x/ban":    true,
+		"/api/v1/admin/broadcast":        true,
+		"/api/v1/admin/reports/x/review": true,
+		"/api/v1/players/x/settings":     false,
+		"/api/v1/players/x/report":       false,
+		"/api/v1/administrator":          false,
+	} {
+		if got := IsAdminRoute(httptest.NewRequest(http.MethodPost, path, nil)); got != want {
+			t.Errorf("%s: got %v, want %v", path, got, want)
+		}
+	}
+}

@@ -137,9 +137,11 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// --- HTTP server ---------------------------------------------------------
-	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
+	denylist := sharedmw.NewRedisDenylist(rdb)
+	authMW := sharedmw.Require([]byte(jwtSecret), denylist)
 	router := api.NewRouter(st, pub, authMW, schemaReg)
-	handler := sharedmw.Maintenance(flags)(router)
+	handler := sharedmw.Maintenance(flags,
+		sharedmw.WithAdminExemption([]byte(jwtSecret), denylist, api.IsAdminRoute))(router)
 
 	httpAddr := config.Env("HTTP_ADDR", ":8082")
 	srv := &http.Server{

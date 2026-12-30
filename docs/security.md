@@ -118,6 +118,27 @@ What each role may do to others:
   manage any entry. A manager cannot remove an owner's entry and so lock
   them out.
 
+### Maintenance mode
+
+With the `maintenance-mode` flag on, every service except auth-service
+answers 503 `{"error":"maintenance"}` to mutations (POST, PUT, PATCH,
+DELETE); reads, health checks and metrics pass. auth-service does not run
+the middleware, so login, refresh and logout keep working and players can
+see the maintenance banner.
+
+Managers and owners are exempt only on admin and moderation routes. The
+exemption needs a valid session cookie whose role is manager or owner,
+verified like `sharedmw.Require` does, and a family that is not on the
+session denylist (a denylist that cannot be read means no exemption). The
+route's own role checks still run, so user-service re-reads the role from
+`players` as usual. Exempt routes:
+
+- user-service: everything under `/api/v1/admin/` (bans and unbans, report
+  reviews, broadcasts, role changes, allowed emails)
+
+Gameplay and every other mutation stay blocked for everyone, admins
+included.
+
 ### Audit trail
 
 `admin.audit_logs`, owned by user-service, is the single audit trail for
