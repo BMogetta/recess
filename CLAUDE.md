@@ -12,6 +12,7 @@ make up-app      # Add traefik + frontend
 make up-all      # Add full observability stack (OTel, Tempo, Loki, Prometheus, Grafana)
 make up-prod     # Start with production profile (adds PgBouncer + pg-backup)
 make up-test     # Start with TEST_MODE=true for e2e tests
+make up-test SERVICES="frontend user-service"  # Rebuild and restart only these (keeps build metadata)
 make down        # Stop all services
 make reset       # Hard reset — wipes volumes, images, and networks
 ```
