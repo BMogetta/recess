@@ -69,6 +69,11 @@ make test-ui           # Interactive Playwright UI
 make clean-test        # Remove auth state and player fixtures
 ```
 
+`PREBUILT=1` on `make up-test` / `make seed-test` skips every image build and
+uses the `recess-*` images already loaded; the E2E workflow builds them in
+parallel jobs first. Specs share one stack across workers: use the player pool
+fixtures and find rooms by id or code (see docs/testing.md).
+
 ### Setup
 
 ```bash

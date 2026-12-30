@@ -38,10 +38,15 @@ up-prod: networks
 	echo "Using env file: $$ENV_FILE"; \
 	docker compose --env-file $$ENV_FILE -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.monitoring.yml --profile production --profile app --profile monitoring up -d --build
 
+# PREBUILT=1 skips every image build in up-test and seed-test: the images
+# (recess-<service>:latest, recess-seed-test) must already be loaded. The E2E
+# workflow builds them in parallel jobs and loads them before booting.
+UP_TEST_BUILD = $(if $(PREBUILT),--no-build,--build)
+
 # RANKED_GAME_ID is pinned because the ranked e2e specs play TicTacToe, while
 # .env.example sets it to rootaccess for normal dev.
 up-test: networks
-	TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up --build -d
+	TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up $(UP_TEST_BUILD) -d
 
 # Compose flags shared by all targets that touch prod / multi-file configs.
 # Must match up-prod so that down/reset see the same project config hash and
@@ -77,11 +82,11 @@ reset:
 # Create test players for Playwright and save their IDs.
 # Runs seed-test binary inside a temporary container on data_network
 # so it can reach postgres without exposing any ports.
-# Requires: make up-test first.
+# Requires: make up-test first. PREBUILT=1 reuses a loaded recess-seed-test.
 # Output: frontend/tests/e2e/.players.json
 seed-test:
 	@mkdir -p frontend/tests/e2e
-	docker build -t recess-seed-test tools/seed-test
+	$(if $(PREBUILT),,docker build -t recess-seed-test tools/seed-test)
 	docker run --rm \
 		--network data_network \
 		-e DATABASE_URL=postgres://recess:$${RECESS_DB_PASSWORD:-recess}@postgres:5432/recess?sslmode=disable \
