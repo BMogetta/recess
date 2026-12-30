@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/recess/shared/pgpool"
 )
 
 // --- Models ------------------------------------------------------------------
@@ -87,9 +89,9 @@ type pgStore struct {
 
 // New connects to Postgres and returns a Store.
 func New(ctx context.Context, connStr string) (*pgStore, error) {
-	pool, err := pgxpool.New(ctx, connStr)
+	pool, err := pgpool.New(ctx, connStr)
 	if err != nil {
-		return nil, fmt.Errorf("pgxpool.New: %w", err)
+		return nil, fmt.Errorf("pgpool.New: %w", err)
 	}
 	if err := pool.Ping(ctx); err != nil {
 		return nil, fmt.Errorf("ping: %w", err)

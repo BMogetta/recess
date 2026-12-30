@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/recess/shared/tracing"
 )
 
 // eventType mirrors the ws.EventType constants in the monolith.
@@ -40,41 +42,49 @@ func NewPublisher(rdb *redis.Client) *Publisher {
 
 // PublishRoomEvent publishes an event to ws:room:{roomID}.
 func (p *Publisher) PublishRoomEvent(ctx context.Context, roomID uuid.UUID, typ eventType, payload any) {
-	p.publish(ctx, fmt.Sprintf("ws:room:%s", roomID), typ, payload)
+	p.publish(ctx, fmt.Sprintf("ws:room:%s", roomID), typ, payload, true)
 }
 
 // PublishPlayerEvent publishes an event to ws:player:{playerID}.
 func (p *Publisher) PublishPlayerEvent(ctx context.Context, playerID uuid.UUID, typ eventType, payload any) {
-	p.publish(ctx, fmt.Sprintf("ws:player:%s", playerID), typ, payload)
+	p.publish(ctx, fmt.Sprintf("ws:player:%s", playerID), typ, payload, false)
 }
 
-func (p *Publisher) publish(ctx context.Context, channel string, typ eventType, payload any) {
+// publish wraps the event and PUBLISHes it. withTrace adds the caller's
+// trace context to the envelope. Only room channels set it: ws-gateway
+// unwraps the envelope on room channels, but forwards player-channel
+// payloads as published, so a "t" field there would reach clients.
+func (p *Publisher) publish(ctx context.Context, channel string, typ eventType, payload any, withTrace bool) {
 	if p.rdb == nil {
 		return
 	}
 	ev := event{Type: typ, Payload: payload}
 	data, err := json.Marshal(ev)
 	if err != nil {
-		slog.Error("chat: failed to marshal event", "type", typ, "error", err)
+		slog.ErrorContext(ctx, "chat: failed to marshal event", "type", typ, "error", err)
 		return
 	}
 
 	// Wrap in filteredEnvelope — required by the hub's listenRoom consumer.
 	// S=false means deliver to all clients (players + spectators).
 	env := filteredEnvelope{S: false, Data: data}
+	if withTrace {
+		env.Trace = tracing.Inject(ctx)
+	}
 	wrapped, err := json.Marshal(env)
 	if err != nil {
-		slog.Error("chat: failed to marshal envelope", "type", typ, "error", err)
+		slog.ErrorContext(ctx, "chat: failed to marshal envelope", "type", typ, "error", err)
 		return
 	}
 
 	if err := p.rdb.Publish(ctx, channel, wrapped).Err(); err != nil {
-		slog.Error("chat: failed to publish event", "channel", channel, "error", err)
+		slog.ErrorContext(ctx, "chat: failed to publish event", "channel", channel, "error", err)
 	}
 }
 
 // filteredEnvelope mirrors the hub's internal envelope.
 type filteredEnvelope struct {
-	S    bool            `json:"s,omitempty"`
-	Data json.RawMessage `json:"d"`
+	S     bool              `json:"s,omitempty"`
+	Data  json.RawMessage   `json:"d"`
+	Trace map[string]string `json:"t,omitempty"`
 }
