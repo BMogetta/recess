@@ -62,9 +62,14 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 **Callers:** match-service (queue, before enqueue to fetch MMR)
 
 ```protobuf
-rpc GetRating(GetRatingRequest)   returns (GetRatingResponse)
-rpc GetRatings(GetRatingsRequest) returns (GetRatingsResponse)
+rpc GetRating(GetRatingRequest)           returns (GetRatingResponse)
+rpc GetRatings(GetRatingsRequest)         returns (GetRatingsResponse)
+rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse)
 ```
+
+A player with no rated games in that game gets the default rating (MMR
+1500, 0 games), not an error. Database failures return `Internal`.
+`GetLeaderboard` has no caller today and always excludes bots.
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
@@ -159,15 +164,19 @@ Producer + Worker helpers live in `shared/streams/`.
 | `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
-**Payload:** session_id, room_id, game_id, mode, ended_by, winner_id,
-is_draw, duration_secs, move_count, players[]
+**Payload:** session_id, result_id, room_id, game_id, mode, ended_by,
+winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
+outcome)
 
 Published exactly once for every session that ends with a `game_results`
 row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
 (`timeout`) and ready-handshake timeout (`ready_timeout`), in every mode.
-A ranked ready timeout is rated by outcome like any other match (the
-no-show takes a loss). An admin force-close records no result and
-publishes nothing.
+A `ready_timeout` session never started, so rating-service and
+user-service skip it (`GameSessionFinished.Aborted()`): it is not rated
+and earns no achievement progress, whoever failed to ready up.
+match-service still clears its queue guard for it. An admin force-close
+records no result and publishes nothing. See "Ratings" in
+`docs/architecture.md` for which sessions rating-service rates and how.
 
 Delivery goes through a transactional outbox (`event_outbox` table, owned
 by game-server): the event row commits with the session finish, is

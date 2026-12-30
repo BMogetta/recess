@@ -37,12 +37,12 @@ type Meta struct {
 
 // ─── game-service events ─────────────────────────────────────────────────────
 
-// Channel: game.session.finished
-// Published by: game-service when a session ends (any reason).
+// Stream: game.session.finished
+// Published by: game-server when a session ends with a result.
 // Consumers:
-//   user-service   → update ratings (ranked only), update win/loss streaks
-//   replay-service → close the replay record, mark as complete
-//   match-service  → unblock the room for potential rematch queue re-entry
+//   rating-service → update ratings + rating_history (ranked, not aborted)
+//   user-service   → achievement progress (not aborted)
+//   match-service  → clear the players' queue:in_session guard
 type GameSessionFinished struct {
 	Meta
 	SessionID    string         `json:"session_id"`
