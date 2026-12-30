@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.3.2-alpha.1...match-service-v0.4.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* propagate traces across async hops, correlate logs and add queue metrics ([#351](https://github.com/BMogetta/recess/issues/351)) ([4355944](https://github.com/BMogetta/recess/commit/4355944f7316b2f9e02e552b29c3e2ebe1dedb7f))
+
+
+### Bug Fixes
+
+* **match-service:** make the ranked queue atomic, ban-aware and fully notified ([#365](https://github.com/BMogetta/recess/issues/365)) ([a73a5ec](https://github.com/BMogetta/recess/commit/a73a5ecc6cec6fe86bca4bed29aaa62619e111d5))
+* **match-service:** serve the longest waiter first and refresh the leaderboard ([#366](https://github.com/BMogetta/recess/issues/366)) ([1adbbe8](https://github.com/BMogetta/recess/commit/1adbbe8c531970f9ddfeb93ffa7be543683cb170))
+* presence, queue, chat, achievements, friends and game-server races ([#352](https://github.com/BMogetta/recess/issues/352)) ([8a8cd62](https://github.com/BMogetta/recess/commit/8a8cd62c64d3bf5e5cb50f35163dd3164bc2d36f))
+
 ## [0.3.2-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.3.1-alpha.1...match-service-v0.3.2-alpha.1) (2026-12-30)
 
 
