@@ -84,6 +84,14 @@ game-server is split into three shards (`games`, `containers`, `rest`) that
 upload coverage under the same Codecov flag. `CI Success` is the required
 check and aggregates all of them.
 
+Codecov uploads use the `CODECOV_TOKEN` repository secret. A failed upload
+fails the `Test:` job only on pushes to `main`, so coverage cannot silently
+stop arriving there; on `main` that also fails CI and CD does not run for
+that commit (rebuild with the CD workflow dispatch once Codecov recovers).
+Pull requests never fail on an upload: fork PRs have no access to the secret,
+and a Codecov outage must not block merges. Codecov's own commit statuses are
+informational (`informational: true` in `codecov.yml`) and never block.
+
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
 full size. Bot game tests are bounded by move counts, never by wall-clock

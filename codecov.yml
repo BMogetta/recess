@@ -1,3 +1,5 @@
+# Codecov statuses are informational: they report coverage but never fail,
+# so they cannot block a merge. The required gate is `CI Success`.
 coverage:
   precision: 2
   round: down
@@ -7,15 +9,18 @@ coverage:
       default:
         target: 60%
         threshold: 1%
+        informational: true
         if_no_uploads: error
         if_not_found: success
       go-services:
         target: 60%
+        informational: true
         flags: [game-server, auth-service, user-service, chat-service, rating-service, match-service, notification-service, ws-gateway]
     patch:
       default:
         target: auto
         threshold: 1%
+        informational: true
 
 flags:
   game-server:
