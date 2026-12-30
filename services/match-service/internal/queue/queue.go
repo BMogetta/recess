@@ -8,9 +8,13 @@
 // both players are removed from the queue and a pending-confirmation record
 // is written with a 30 s TTL.
 //
-// Each player must explicitly accept via Accept(). If either player declines
-// or the TTL expires before both accept, the accepting player is re-queued
-// and the non-accepting player receives a penalty ban.
+// Each player must explicitly accept via Accept(). If a player declines or
+// lets the window expire, a human opponent who had accepted goes back to the
+// queue with its original MMR and wait time, and the non-accepting player
+// gets a decline strike (DeclinePenaltyThreshold strikes within
+// DeclinePenaltyWindow trigger a queue ban). Every resolution path (accept,
+// decline, expiry) claims the proposal in one Lua script, so exactly one of
+// them acts on it.
 //
 // # Multi-instance safety
 //
@@ -100,9 +104,15 @@ const (
 	TypeMatchExpiry = "queue:match_expiry"
 	asynqQueue      = "match"
 
-	// shadowTTL is the TTL for shadow keys. Must be longer than
-	// ConfirmationWindowSecs so the shadow outlives the pending record.
-	shadowTTL = 60 * time.Second
+	// shadowTTL is the TTL for shadow keys. It is far longer than
+	// ConfirmationWindowSecs so an expiry task that runs late (worker
+	// restart, deploy, backlog) still finds who accepted and can notify
+	// both players. The expiry task deletes the shadow when it runs.
+	shadowTTL = 10 * time.Minute
+
+	// playerMatchTTL bounds the per-player match key if no resolution path
+	// ever runs, so a player is not blocked from queueing for long.
+	playerMatchTTL = 60 * time.Second
 )
 
 // keyPlayerMatch maps a player to the match they are confirming. It is set
@@ -255,7 +265,6 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 	if pending > 0 {
 		return QueuePosition{}, ErrMatchPending
 	}
-
 	// rating-service already answers DefaultMMR for a player with no rated
 	// games, so an error means it is down. Queueing at a guessed MMR would
 	// pair the player against the wrong bracket; refuse instead.
@@ -347,73 +356,133 @@ func (s *Service) Dequeue(ctx context.Context, playerID uuid.UUID) (bool, error)
 // Returns ErrMatchStartFailed if the match could not be started; both players
 // are then back in the queue with their original wait time.
 func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) error {
-	key := pendingKey(matchID)
-
-	fields, err := s.rdb.HGetAll(ctx, key).Result()
-	if err != nil || len(fields) == 0 {
-		return ErrMatchNotFound
-	}
-
-	playerA, _ := uuid.Parse(fields["player_a"])
-	playerB, _ := uuid.Parse(fields["player_b"])
-
-	var acceptField string
-	switch playerID {
-	case playerA:
-		acceptField = "accepted_a"
-	case playerB:
-		acceptField = "accepted_b"
-	default:
-		return ErrNotMatchParticipant
-	}
-
-	pipe := s.rdb.Pipeline()
-	pipe.HSet(ctx, key, acceptField, "1")
-	pipe.HSet(ctx, shadowKey(matchID), acceptField, "1")
-	if _, err := pipe.Exec(ctx); err != nil {
-		return fmt.Errorf("Accept: hset: %w", err)
-	}
-
-	// Reload to check if both have now accepted.
-	fields, err = s.rdb.HGetAll(ctx, key).Result()
+	raw, err := acceptScript.Run(ctx, s.rdb,
+		[]string{pendingKey(matchID), shadowKey(matchID)}, playerID.String()).Slice()
 	if err != nil {
-		return fmt.Errorf("Accept: reload: %w", err)
+		return fmt.Errorf("Accept: script: %w", err)
 	}
-
-	if fields["accepted_a"] != "1" || fields["accepted_b"] != "1" {
+	code, fields := scriptResult(raw)
+	switch code {
+	case 0:
+		return ErrMatchNotFound
+	case -1:
+		return ErrNotMatchParticipant
+	case 1:
 		// Still waiting on the other player.
 		return nil
 	}
 
-	// Extract MMRs and join times before deleting the pending record.
-	mmrA, _ := strconv.ParseFloat(fields["mmr_a"], 64)
-	mmrB, _ := strconv.ParseFloat(fields["mmr_b"], 64)
-	joinedA, joinedB := fields["joined_a"], fields["joined_b"]
-
-	// Both accepted — delete pending + shadow and cancel expiry task
-	// before starting the match to prevent double-processing.
-	deleted, err := s.rdb.Del(ctx, key, shadowKey(matchID)).Result()
-	if err != nil || deleted == 0 {
-		// Another instance already processed this — no-op.
-		return nil
-	}
+	// Both accepted. The script already deleted the pending and shadow
+	// records, so this call alone owns the match.
 	s.cancelExpiry(matchID)
+	pA, pB := proposalPlayers(fields)
 
 	// The pending record is already gone, so a client disconnect must not
 	// abort the start halfway; bound it with its own timeout instead.
 	startCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), matchStartTimeout)
 	defer cancel()
-	if err := s.startMatch(startCtx, playerA, playerB, mmrA, mmrB); err != nil {
+	if err := s.startMatch(startCtx, pA.playerID, pB.playerID, pA.mmr, pB.mmr); err != nil {
 		// The pending record and expiry task are gone, so nothing else will
 		// resolve this match. Put both players back where they were.
-		s.recoverFailedMatch(context.WithoutCancel(ctx), matchID, []requeueEntry{
-			{playerID: playerA, mmr: mmrA, joinedAt: joinedA},
-			{playerID: playerB, mmr: mmrB, joinedAt: joinedB},
-		}, err)
+		s.recoverFailedMatch(context.WithoutCancel(ctx), matchID, []requeueEntry{pA, pB}, err)
 		return fmt.Errorf("%w: %w", ErrMatchStartFailed, err)
 	}
-	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
+	s.clearPlayerMatch(ctx, matchID, pA.playerID, pB.playerID)
 	return nil
+}
+
+// acceptScript records an acceptance and, when it completes the pair, claims
+// the match by deleting the pending and shadow records in the same step. A
+// write after another path resolved the match would recreate those hashes
+// without a TTL, so nothing is written unless the pending record exists.
+//
+// KEYS: 1 pending, 2 shadow. ARGV: 1 player ID.
+// Returns {0} if the match is gone, {-1} if the player is not in it, {1} if
+// the other player has not accepted yet, {2, fields} if both accepted (the
+// pending record's fields as a flat list).
+var acceptScript = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 0 then return {0} end
+local field
+if redis.call('HGET', KEYS[1], 'player_a') == ARGV[1] then
+  field = 'accepted_a'
+elseif redis.call('HGET', KEYS[1], 'player_b') == ARGV[1] then
+  field = 'accepted_b'
+else
+  return {-1}
+end
+redis.call('HSET', KEYS[1], field, '1')
+if redis.call('EXISTS', KEYS[2]) == 1 then redis.call('HSET', KEYS[2], field, '1') end
+if redis.call('HGET', KEYS[1], 'accepted_a') ~= '1' or redis.call('HGET', KEYS[1], 'accepted_b') ~= '1' then
+  return {1}
+end
+local fields = redis.call('HGETALL', KEYS[1])
+redis.call('DEL', KEYS[1], KEYS[2])
+return {2, fields}
+`)
+
+// declineScript claims a pending match for a participant who walks away
+// (decline): it deletes the pending and shadow records and
+// returns the pending fields, so a concurrent accept either landed before
+// (and is visible in the fields) or finds the match gone.
+//
+// KEYS: 1 pending, 2 shadow. ARGV: 1 player ID.
+// Returns {0} if the match is gone, {-1} if the player is not in it,
+// {1, fields} once claimed.
+var declineScript = redis.NewScript(`
+if redis.call('EXISTS', KEYS[1]) == 0 then return {0} end
+if redis.call('HGET', KEYS[1], 'player_a') ~= ARGV[1] and redis.call('HGET', KEYS[1], 'player_b') ~= ARGV[1] then
+  return {-1}
+end
+local fields = redis.call('HGETALL', KEYS[1])
+redis.call('DEL', KEYS[1], KEYS[2])
+return {1, fields}
+`)
+
+// claimExpiredScript claims a match for the expiry task: it returns the
+// shadow fields and deletes both records. Deleting the pending record too
+// matters if the task fires before the record's own TTL: an accept after
+// that must not start a match the task already resolved.
+//
+// KEYS: 1 pending, 2 shadow. Returns the shadow fields (empty if resolved).
+var claimExpiredScript = redis.NewScript(`
+local fields = redis.call('HGETALL', KEYS[2])
+redis.call('DEL', KEYS[1], KEYS[2])
+return fields
+`)
+
+// scriptResult splits a {code, fields?} script reply.
+func scriptResult(raw []any) (int64, map[string]string) {
+	if len(raw) == 0 {
+		return 0, nil
+	}
+	code, _ := raw[0].(int64)
+	if len(raw) < 2 {
+		return code, nil
+	}
+	flat, _ := raw[1].([]any)
+	return code, flatToMap(flat)
+}
+
+// flatToMap turns an HGETALL reply from a script into a map.
+func flatToMap(flat []any) map[string]string {
+	out := make(map[string]string, len(flat)/2)
+	for i := 0; i+1 < len(flat); i += 2 {
+		k, _ := flat[i].(string)
+		v, _ := flat[i+1].(string)
+		out[k] = v
+	}
+	return out
+}
+
+// proposalPlayers reads both players of a pending or shadow record. MMR is 0
+// when the record predates the mmr_* shadow fields.
+func proposalPlayers(fields map[string]string) (a, b requeueEntry) {
+	a.playerID, _ = uuid.Parse(fields["player_a"])
+	b.playerID, _ = uuid.Parse(fields["player_b"])
+	a.mmr, _ = strconv.ParseFloat(fields["mmr_a"], 64)
+	b.mmr, _ = strconv.ParseFloat(fields["mmr_b"], 64)
+	a.joinedAt, b.joinedAt = fields["joined_a"], fields["joined_b"]
+	return a, b
 }
 
 // matchStartTimeout bounds CreateRankedRoom plus StartSession.
@@ -435,99 +504,84 @@ func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, pla
 
 	for _, p := range players {
 		s.clearPlayerMatch(ctx, matchID, p.playerID)
+		s.requeue(ctx, matchID, p, "match_start_failed", "server_error")
+	}
+}
 
-		// A backfill bot is driven by bot-runner, which only queues on an
-		// activation. Re-queueing it here would leave a bot in the queue that
-		// nobody answers for; cancel instead and let bot-runner recycle it.
-		isBot, err := s.rdb.SIsMember(ctx, keyBotKnown, p.playerID.String()).Result()
-		if err != nil {
-			slog.Error("queue: bot lookup after failed match start", "player_id", p.playerID, "error", err)
-		}
-		if isBot {
-			s.publishToPlayer(ctx, p.playerID, sharedws.Event{
-				Type:    sharedws.EventMatchCancelled,
-				Payload: map[string]any{"match_id": matchID, "reason": "server_error"},
-			})
-			continue
-		}
+// requeue puts a player whose proposal fell through without their fault back
+// in the queue with their original MMR and join time, and sends queue_joined
+// with reason. A player who cannot go back gets match_cancelled with
+// cancelReason instead, so no client is left on the "Match found" prompt:
+//
+//   - A backfill bot: bot-runner only queues on an activation and does not
+//     answer a second match_found, so a re-queued bot would sit in the queue
+//     and time out the next human it is paired with.
+//   - A player in a session in the meantime.
+//
+// A player who already queued again on their own gets no event.
+func (s *Service) requeue(ctx context.Context, matchID uuid.UUID, p requeueEntry, reason, cancelReason string) {
+	cancel := func() {
+		s.publishToPlayer(ctx, p.playerID, sharedws.Event{
+			Type:    sharedws.EventMatchCancelled,
+			Payload: map[string]any{"match_id": matchID, "reason": cancelReason},
+		})
+	}
 
-		joinedAt := p.joinedAt
-		if _, err := time.Parse(time.RFC3339, joinedAt); err != nil {
-			joinedAt = time.Now().UTC().Format(time.RFC3339)
+	isBot, err := s.rdb.SIsMember(ctx, keyBotKnown, p.playerID.String()).Result()
+	if err != nil {
+		// Fail closed: a human told the match is cancelled just queues
+		// again, a re-queued bot times out the next human it meets.
+		slog.Error("queue: bot lookup before re-queue", "player_id", p.playerID, "error", err)
+		cancel()
+		return
+	}
+	if isBot {
+		cancel()
+		return
+	}
+
+	mmr := p.mmr
+	if mmr == 0 {
+		// Shadow record written before it carried the MMR.
+		if mmr, err = s.lookupMMR(ctx, p.playerID); err != nil {
+			slog.Error("queue: rating lookup for re-queue", "player_id", p.playerID, "error", err)
+			cancel()
+			return
 		}
-		res, err := enqueueScript.Run(ctx, s.rdb,
-			[]string{keyQueueSortedSet, metaKey(p.playerID), playerMatchKey(p.playerID), inSessionKey(p.playerID)},
-			p.playerID.String(),
-			strconv.FormatFloat(p.mmr, 'f', -1, 64),
-			joinedAt,
-			int(QueueMetaTTL.Seconds()),
-		).Int()
-		if err != nil {
-			slog.Error("queue: re-queue after failed match start",
-				"match_id", matchID, "player_id", p.playerID, "error", err)
-			s.publishToPlayer(ctx, p.playerID, sharedws.Event{
-				Type:    sharedws.EventMatchCancelled,
-				Payload: map[string]any{"match_id": matchID, "reason": "server_error"},
-			})
-			continue
-		}
-		if res != 1 {
-			// Already queued again or in another match: nothing to restore.
-			continue
-		}
+	}
+	joinedAt := p.joinedAt
+	if _, err := time.Parse(time.RFC3339, joinedAt); err != nil {
+		joinedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	res, err := s.runEnqueue(ctx, p.playerID, mmr, joinedAt)
+	if err != nil {
+		slog.Error("queue: re-queue", "match_id", matchID, "player_id", p.playerID, "error", err)
+		cancel()
+		return
+	}
+	switch res {
+	case 1:
 		s.publishToPlayer(ctx, p.playerID, sharedws.Event{
 			Type:    sharedws.EventQueueJoined,
-			Payload: map[string]any{"match_id": matchID, "reason": "match_start_failed"},
+			Payload: map[string]any{"match_id": matchID, "reason": reason},
 		})
+	case 0:
+		// Already queued again on their own: nothing to restore.
+	default:
+		cancel()
 	}
 }
 
 // Decline records that playerID has declined the proposed match.
-// The other player (if they accepted) is re-queued.
+// The other player is re-queued if they had accepted, or told the match is
+// cancelled if they had not answered yet.
 // The declining player receives a penalty and may be banned.
 func (s *Service) Decline(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) error {
-	key := pendingKey(matchID)
-
-	fields, err := s.rdb.HGetAll(ctx, key).Result()
-	if err != nil || len(fields) == 0 {
-		return ErrMatchNotFound
+	fields, err := s.claimForLeaver(ctx, playerID, matchID)
+	if err != nil {
+		return err
 	}
-
-	playerA, _ := uuid.Parse(fields["player_a"])
-	playerB, _ := uuid.Parse(fields["player_b"])
-
-	switch playerID {
-	case playerA, playerB:
-		// valid participant
-	default:
-		return ErrNotMatchParticipant
-	}
-
-	// Delete the pending + shadow records and cancel expiry task.
-	deleted, err := s.rdb.Del(ctx, key, shadowKey(matchID)).Result()
-	if err != nil || deleted == 0 {
-		return nil // already resolved
-	}
-	s.cancelExpiry(matchID)
-	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
-
-	// Re-queue the other player if they had already accepted.
-	other := playerB
-	otherAcceptField := "accepted_b"
-	if playerID == playerB {
-		other = playerA
-		otherAcceptField = "accepted_a"
-	}
-	if fields[otherAcceptField] == "1" {
-		if _, err := s.Enqueue(ctx, other); err != nil {
-			slog.Error("queue: re-enqueue player after partner decline", "player_id", other, "error", err)
-		} else {
-			s.publishToPlayer(ctx, other, sharedws.Event{
-				Type:    sharedws.EventQueueJoined,
-				Payload: map[string]any{"reason": "opponent_declined"},
-			})
-		}
-	}
+	s.releaseOpponent(ctx, matchID, playerID, fields, "opponent_declined")
 
 	// Apply penalty to the declining player.
 	if err := s.recordDecline(ctx, playerID); err != nil {
@@ -536,10 +590,50 @@ func (s *Service) Decline(ctx context.Context, playerID uuid.UUID, matchID uuid.
 
 	s.publishToPlayer(ctx, playerID, sharedws.Event{
 		Type:    sharedws.EventQueueLeft,
-		Payload: map[string]any{"reason": "declined"},
+		Payload: map[string]any{"match_id": matchID, "reason": "declined"},
 	})
 
 	return nil
+}
+
+// claimForLeaver claims matchID on behalf of a participant who walks away
+// from it, cancels its expiry task and releases both players' match keys.
+func (s *Service) claimForLeaver(ctx context.Context, playerID, matchID uuid.UUID) (map[string]string, error) {
+	raw, err := declineScript.Run(ctx, s.rdb,
+		[]string{pendingKey(matchID), shadowKey(matchID)}, playerID.String()).Slice()
+	if err != nil {
+		return nil, fmt.Errorf("claim match: %w", err)
+	}
+	code, fields := scriptResult(raw)
+	switch code {
+	case 0:
+		return nil, ErrMatchNotFound
+	case -1:
+		return nil, ErrNotMatchParticipant
+	}
+	s.cancelExpiry(matchID)
+	a, b := proposalPlayers(fields)
+	s.clearPlayerMatch(ctx, matchID, a.playerID, b.playerID)
+	return fields, nil
+}
+
+// releaseOpponent handles the player left behind when leaver walks away
+// from a claimed match: re-queued if they had accepted, otherwise told the
+// match is cancelled.
+func (s *Service) releaseOpponent(ctx context.Context, matchID, leaver uuid.UUID, fields map[string]string, reason string) {
+	a, b := proposalPlayers(fields)
+	other, accepted := b, fields["accepted_b"] == "1"
+	if leaver == b.playerID {
+		other, accepted = a, fields["accepted_a"] == "1"
+	}
+	if accepted {
+		s.requeue(ctx, matchID, other, reason, reason)
+		return
+	}
+	s.publishToPlayer(ctx, other.playerID, sharedws.Event{
+		Type:    sharedws.EventMatchCancelled,
+		Payload: map[string]any{"match_id": matchID, "reason": reason},
+	})
 }
 
 // ---------------------------------------------------------------------------
@@ -632,7 +726,7 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 			pAStr, pBStr, matchID.String(),
 			strconv.FormatFloat(mmrA, 'f', -1, 64),
 			strconv.FormatFloat(mmrB, 'f', -1, 64),
-			ConfirmationWindowSecs, int(shadowTTL.Seconds()),
+			ConfirmationWindowSecs, int(shadowTTL.Seconds()), int(playerMatchTTL.Seconds()),
 		).Int()
 		if err != nil {
 			slog.Error("queue: propose match", "match_id", matchID, "error", err)
@@ -668,13 +762,14 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 // proposeScript claims both players for a match in one atomic step: it
 // re-validates that both are still queued and not confirming another match,
 // removes them from the queue, and writes the pending, shadow and per-player
-// match keys. The pending record keeps each player's joined_at so a failed
-// match start can restore their wait time. Returns 1 if the match was created, 0 if either player was gone.
+// match keys. The pending and shadow records keep each player's MMR and
+// joined_at so whoever goes back to the queue keeps their wait time. Returns 1 if the match was created, 0 if either player was gone.
 //
 // KEYS: 1 queue, 2 meta A, 3 meta B, 4 pending, 5 shadow, 6 player match A,
 // 7 player match B.
 // ARGV: 1 player A, 2 player B, 3 match ID, 4 MMR A, 5 MMR B,
-// 6 confirmation TTL seconds, 7 shadow TTL seconds.
+// 6 confirmation TTL seconds, 7 shadow TTL seconds, 8 player match TTL
+// seconds.
 var proposeScript = redis.NewScript(`
 if not redis.call('ZSCORE', KEYS[1], ARGV[1]) or not redis.call('ZSCORE', KEYS[1], ARGV[2]) then
   return 0
@@ -691,10 +786,11 @@ redis.call('HSET', KEYS[4], 'player_a', ARGV[1], 'player_b', ARGV[2],
   'joined_a', joined_a, 'joined_b', joined_b)
 redis.call('EXPIRE', KEYS[4], ARGV[6])
 redis.call('HSET', KEYS[5], 'player_a', ARGV[1], 'player_b', ARGV[2],
-  'accepted_a', '0', 'accepted_b', '0')
+  'accepted_a', '0', 'accepted_b', '0', 'mmr_a', ARGV[4], 'mmr_b', ARGV[5],
+  'joined_a', joined_a, 'joined_b', joined_b)
 redis.call('EXPIRE', KEYS[5], ARGV[7])
-redis.call('SET', KEYS[6], ARGV[3], 'EX', ARGV[7])
-redis.call('SET', KEYS[7], ARGV[3], 'EX', ARGV[7])
+redis.call('SET', KEYS[6], ARGV[3], 'EX', ARGV[8])
+redis.call('SET', KEYS[7], ARGV[3], 'EX', ARGV[8])
 return 1
 `)
 
@@ -771,76 +867,67 @@ func (s *Service) HandleMatchExpiry(_ context.Context, task *asynq.Task) error {
 	if err != nil {
 		return fmt.Errorf("invalid match_id: %w", err)
 	}
-	s.handleMatchExpiry(context.Background(), matchID)
-	return nil
+	// A Redis error leaves the proposal unresolved; returning it lets Asynq
+	// retry. The claim is atomic, so a retry cannot act twice.
+	return s.handleMatchExpiry(context.Background(), matchID)
 }
 
-// handleMatchExpiry is called when a queue:pending:* key expires.
-// Reads the shadow key to determine who accepted and applies targeted penalties.
-func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) {
-	sKey := shadowKey(matchID)
-	fields, err := s.rdb.HGetAll(ctx, sKey).Result()
-	if err != nil || len(fields) == 0 {
-		slog.Warn("queue: pending match expired (no shadow data)", "match_id", matchID)
-		return
+// handleMatchExpiry resolves a proposal whose confirmation window passed.
+// It claims the shadow record to see who accepted and applies targeted
+// penalties.
+func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) error {
+	flat, err := claimExpiredScript.Run(ctx, s.rdb,
+		[]string{pendingKey(matchID), shadowKey(matchID)}).Slice()
+	if err != nil {
+		return fmt.Errorf("claim expired match %s: %w", matchID, err)
 	}
-	// Clean up shadow key now that we've read it.
-	s.rdb.Del(ctx, sKey)
+	fields := flatToMap(flat)
+	if len(fields) == 0 {
+		// Already resolved by accept or decline.
+		slog.Debug("queue: expired match already resolved", "match_id", matchID)
+		return nil
+	}
 
-	playerA, _ := uuid.Parse(fields["player_a"])
-	playerB, _ := uuid.Parse(fields["player_b"])
-	s.clearPlayerMatch(ctx, matchID, playerA, playerB)
+	a, b := proposalPlayers(fields)
+	s.clearPlayerMatch(ctx, matchID, a.playerID, b.playerID)
 	acceptedA := fields["accepted_a"] == "1"
 	acceptedB := fields["accepted_b"] == "1"
 
 	switch {
 	case acceptedA && !acceptedB:
-		// A accepted, B timed out → re-queue A, penalize B
-		s.requeueAfterTimeout(ctx, playerA, "opponent_timeout")
-		s.penalizeTimeout(ctx, playerB)
-		slog.Info("queue: match expired", "match_id", matchID, "acceptor", playerA, "timed_out", playerB)
+		s.requeue(ctx, matchID, a, "opponent_timeout", "opponent_timeout")
+		s.penalizeTimeout(ctx, matchID, b.playerID)
+		slog.Info("queue: match expired", "match_id", matchID, "acceptor", a.playerID, "timed_out", b.playerID)
 
 	case !acceptedA && acceptedB:
-		// B accepted, A timed out → re-queue B, penalize A
-		s.requeueAfterTimeout(ctx, playerB, "opponent_timeout")
-		s.penalizeTimeout(ctx, playerA)
-		slog.Info("queue: match expired", "match_id", matchID, "acceptor", playerB, "timed_out", playerA)
+		s.requeue(ctx, matchID, b, "opponent_timeout", "opponent_timeout")
+		s.penalizeTimeout(ctx, matchID, a.playerID)
+		slog.Info("queue: match expired", "match_id", matchID, "acceptor", b.playerID, "timed_out", a.playerID)
 
 	default:
-		// Neither accepted or both somehow — no penalty, notify both
-		s.publishToPlayer(ctx, playerA, sharedws.Event{
-			Type:    sharedws.EventMatchCancelled,
-			Payload: map[string]any{"reason": "timeout"},
-		})
-		s.publishToPlayer(ctx, playerB, sharedws.Event{
-			Type:    sharedws.EventMatchCancelled,
-			Payload: map[string]any{"reason": "timeout"},
-		})
+		// Neither accepted (accept deletes the shadow in the same step that
+		// completes the pair, so both-accepted never reaches here): no
+		// penalty, notify both.
+		for _, p := range []uuid.UUID{a.playerID, b.playerID} {
+			s.publishToPlayer(ctx, p, sharedws.Event{
+				Type:    sharedws.EventMatchCancelled,
+				Payload: map[string]any{"match_id": matchID, "reason": "timeout"},
+			})
+		}
 		slog.Info("queue: match expired (no acceptor)", "match_id", matchID)
 	}
-}
-
-// requeueAfterTimeout re-enqueues a player who accepted but whose opponent timed out.
-func (s *Service) requeueAfterTimeout(ctx context.Context, playerID uuid.UUID, reason string) {
-	if _, err := s.Enqueue(ctx, playerID); err != nil {
-		slog.Error("queue: re-enqueue after timeout", "player_id", playerID, "error", err)
-		return
-	}
-	s.publishToPlayer(ctx, playerID, sharedws.Event{
-		Type:    sharedws.EventQueueJoined,
-		Payload: map[string]any{"reason": reason},
-	})
+	return nil
 }
 
 // penalizeTimeout records a decline-equivalent penalty for a player who
 // let a match confirmation expire without responding.
-func (s *Service) penalizeTimeout(ctx context.Context, playerID uuid.UUID) {
+func (s *Service) penalizeTimeout(ctx context.Context, matchID, playerID uuid.UUID) {
 	if err := s.recordDecline(ctx, playerID); err != nil {
 		slog.Error("queue: penalize timeout", "player_id", playerID, "error", err)
 	}
 	s.publishToPlayer(ctx, playerID, sharedws.Event{
 		Type:    sharedws.EventMatchCancelled,
-		Payload: map[string]any{"reason": "timeout_penalty"},
+		Payload: map[string]any{"match_id": matchID, "reason": "timeout_penalty"},
 	})
 }
 
