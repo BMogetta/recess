@@ -575,6 +575,13 @@ body,
   height: 100%;
 }
 
+/* viewport-fit=cover lets the app draw under the notch and home indicator;
+   keep content inside the safe area (zero on devices without insets). */
+#root {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
 body {
   background: var(--color-bg-base);
   color: var(--color-text-primary);

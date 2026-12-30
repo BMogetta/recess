@@ -258,8 +258,8 @@
 /* Floating button */
 .floatingBtn {
   position: fixed;
-  bottom: 28px;
-  left: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  left: calc(28px + env(safe-area-inset-left));
   z-index: var(--z-dropdown);
   display: flex;
   align-items: center;
@@ -298,8 +298,8 @@
 
 @media (max-width: 768px) {
   .floatingBtn {
-    bottom: 16px;
-    left: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    left: calc(16px + env(safe-area-inset-left));
   }
 }
 
