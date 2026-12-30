@@ -41,6 +41,14 @@ export const flipVariants: Variants = {
   faceDown: { rotateY: 180 },
 }
 
+/** Softer flight for cards drawn from a deck, so the pickup is visible. */
+export const drawSpring: Transition = {
+  type: 'spring',
+  stiffness: 120,
+  damping: 20,
+  mass: 1,
+}
+
 export const flipTransition: Transition = {
   type: 'spring',
   stiffness: 170,

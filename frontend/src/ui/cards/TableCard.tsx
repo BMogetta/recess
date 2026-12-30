@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { centerDelta, flightSpring, poseSpring, reflowSpring } from './animations'
+import { centerDelta, drawSpring, flightSpring, poseSpring, reflowSpring } from './animations'
 import { Card } from './Card'
 import styles from './TableCard.module.css'
 import {
@@ -197,10 +197,18 @@ export function TableCard({
     }
   })
 
+  // A card drawn from a face-down anchor (a deck) travels face-down and only
+  // turns over once it lands, so the draw reads as "picked up, then looked
+  // at" instead of a face flashing mid-flight.
+  const [holdFaceDown, setHoldFaceDown] = useState(
+    () => origin.enter === 'anchor' && origin.face && !faceDown && !reduced,
+  )
+  const shownFaceDown = faceDown || holdFaceDown
+
   // Keep the registry current so the next instance of this card starts from
   // exactly how this one looks.
   useLayoutEffect(() => {
-    registry.faces.set(id, faceDown)
+    registry.faces.set(id, shownFaceDown)
     registry.rotations.set(id, target.rotate)
   })
 
@@ -251,13 +259,18 @@ export function TableCard({
       fx.set(d.x)
       fy.set(d.y)
       fs.set(Math.min(3, Math.max(0.3, scale)))
-      if (Math.abs(d.x) > 1 || Math.abs(d.y) > 1) setFlying(true)
-      controls.push(
-        animate(fx, 0, flightSpring),
-        animate(fy, 0, flightSpring),
-        animate(fs, 1, flightSpring),
-      )
-      Promise.all(controls).then(() => setFlying(false))
+      const travels = Math.abs(d.x) > 1 || Math.abs(d.y) > 1
+      if (travels) setFlying(true)
+      // Nothing to watch travel: show the face right away.
+      else setHoldFaceDown(false)
+      const spring = origin.enter === 'anchor' ? drawSpring : flightSpring
+      controls.push(animate(fx, 0, spring), animate(fy, 0, spring), animate(fs, 1, spring))
+      Promise.all(controls).then(() => {
+        setFlying(false)
+        setHoldFaceDown(false)
+      })
+    } else {
+      setHoldFaceDown(false)
     }
 
     return () => {
@@ -334,7 +347,7 @@ export function TableCard({
     <Card
       front={front}
       back={back}
-      faceDown={faceDown}
+      faceDown={shownFaceDown}
       initialFaceDown={origin.face}
       disabled={disabled}
       selected={selected}
