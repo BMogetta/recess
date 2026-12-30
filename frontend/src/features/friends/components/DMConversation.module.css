@@ -114,7 +114,8 @@
 .time {
   display: block;
   font-size: var(--text-2xs);
-  opacity: 0.6;
+  /* Dimmed, but not below AA on either bubble color. */
+  opacity: 0.8;
   margin-top: 2px;
 }
 

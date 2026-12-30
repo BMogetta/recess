@@ -43,7 +43,8 @@
 
 .time {
   font-size: var(--text-xs);
-  color: var(--color-text-muted);
+  /* Secondary, not muted: unread rows sit on an accent tint. */
+  color: var(--color-text-secondary);
 }
 
 .body {

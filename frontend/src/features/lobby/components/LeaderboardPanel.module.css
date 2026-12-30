@@ -138,7 +138,8 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
+  /* Secondary, not muted: the chip's own tint lowers the contrast. */
+  color: var(--color-text-secondary);
   background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -150,7 +151,8 @@
 }
 
 .botBadgeProfile {
-  color: var(--color-interactive-dim);
+  /* Hover accent: moves away from the surface, so it holds AA on the chip tint. */
+  color: var(--color-interactive-hover);
 }
 
 .avatar {

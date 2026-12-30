@@ -652,8 +652,8 @@ export function DesignPage() {
               ['--color-bg-surface', 'primitive-obsidian-800', 'primitive-parchment-100'],
               ['--color-bg-elevated', 'primitive-obsidian-700', 'primitive-parchment-200'],
               ['--color-text-primary', 'primitive-sand-100', 'primitive-ink-800'],
-              ['--color-text-secondary', 'primitive-sand-400', 'primitive-ink-600'],
-              ['--color-text-muted', 'primitive-sand-700', 'primitive-parchment-600'],
+              ['--color-text-secondary', 'primitive-sand-400', 'primitive-ink-650'],
+              ['--color-text-muted', 'primitive-sand-700', 'primitive-parchment-800'],
               ['--color-border', 'amber 0.12α', 'ink 0.12α'],
               ['--noise-opacity', '0.4', '0.15'],
             ].map(([token, dark, light]) => (

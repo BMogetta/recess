@@ -153,6 +153,11 @@
   border-bottom: none;
 }
 
+/* Lifted bans: muted text instead of opacity, which would drop below AA. */
+.table tbody tr.mutedRow td {
+  color: var(--color-text-muted);
+}
+
 .clickableRow {
   cursor: pointer;
   transition: background var(--transition);
@@ -165,10 +170,6 @@
 .clickableRow:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--color-focus-ring);
-}
-
-.mutedRow {
-  opacity: 0.6;
 }
 
 /* Player cell */
@@ -257,7 +258,8 @@
   font-weight: var(--font-weight-bold);
   border-radius: 9px;
   background: var(--color-danger);
-  color: var(--color-text-primary);
+  /* Page background reads on the danger fill in every theme (light on dark red, dark on bright red). */
+  color: var(--color-bg-base);
   margin-left: var(--space-1);
 }
 
