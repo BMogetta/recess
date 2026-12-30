@@ -40,6 +40,7 @@ import (
 	// (games.Register) and the bot adapter (adapter.Register).
 	_ "github.com/recess/game-server/games/borderwatch"
 	_ "github.com/recess/game-server/games/centralyard"
+	_ "github.com/recess/game-server/games/containmentprotocol"
 	_ "github.com/recess/game-server/games/rootaccess"
 	_ "github.com/recess/game-server/games/tictactoe"
 )
