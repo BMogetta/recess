@@ -7,17 +7,18 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/shared/taskoutbox"
+	"github.com/redis/go-redis/v9"
 )
 
 // --- mock store --------------------------------------------------------------
@@ -34,6 +35,7 @@ type mockStore struct {
 	allowDMs      map[uuid.UUID]string // playerID → "anyone" | "friends_only" | "nobody"
 	tasks         []taskoutbox.Task    // task_outbox rows (audit:record)
 	taskErr       error
+	dmReadWindows map[string]uuid.UUID // "actor|conversation" → open record ID
 }
 
 func newMockStore() *mockStore {
@@ -91,12 +93,27 @@ func (m *mockStore) HideRoomMessage(_ context.Context, roomID, messageID uuid.UU
 	return store.ErrNotFound
 }
 
-func (m *mockStore) InsertOutboxTask(_ context.Context, t taskoutbox.Task) error {
+// RecordDMRead keeps one open window per (actor, conversation); tests that
+// need a window to expire delete it from dmReadWindows.
+func (m *mockStore) RecordDMRead(_ context.Context, actorID uuid.UUID, conversation string, newTask func(uuid.UUID, time.Time) (taskoutbox.Task, error)) (taskoutbox.Task, error) {
 	if m.taskErr != nil {
-		return m.taskErr
+		return taskoutbox.Task{}, m.taskErr
+	}
+	if m.dmReadWindows == nil {
+		m.dmReadWindows = map[string]uuid.UUID{}
+	}
+	key := actorID.String() + "|" + conversation
+	recordID, ok := m.dmReadWindows[key]
+	if !ok {
+		recordID = uuid.New()
+		m.dmReadWindows[key] = recordID
+	}
+	t, err := newTask(recordID, time.Now())
+	if err != nil {
+		return taskoutbox.Task{}, err
 	}
 	m.tasks = append(m.tasks, t)
-	return nil
+	return t, nil
 }
 
 // auditRecord decodes the i-th outbox task.
@@ -561,6 +578,53 @@ func TestGetDMHistory_OwnerCanView(t *testing.T) {
 	if got.Action != "dm_read" || got.ActorID != owner.String() || got.TargetType != "dm_conversation" ||
 		got.TargetID != first+":"+second {
 		t.Fatalf("unexpected audit record: %+v", got)
+	}
+}
+
+// Every page of one owner access carries the same record ID (one audit row,
+// folded by user-service); each page is still its own outbox task, and a
+// different conversation or a new window gets a new record ID.
+func TestGetDMHistory_OwnerPagesShareOneRecord(t *testing.T) {
+	st := newMockStore()
+	playerA, playerB, playerC := uuid.New(), uuid.New(), uuid.New()
+	owner := uuid.New()
+	router := newTestRouter(st)
+	read := func(a, b uuid.UUID, offset int) {
+		t.Helper()
+		path := "/api/v1/players/" + a.String() + "/dm/" + b.String() + "?limit=50&offset=" + strconv.Itoa(offset)
+		if rec := getJSONAs(t, router, path, owner, sharedmw.RoleOwner); rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+	}
+
+	read(playerA, playerB, 0)
+	read(playerA, playerB, 50)
+	read(playerB, playerA, 100) // same conversation from the other side
+	read(playerA, playerC, 0)
+	if len(st.tasks) != 4 {
+		t.Fatalf("want one outbox task per page, got %d", len(st.tasks))
+	}
+	ids := map[uuid.UUID]bool{}
+	for _, task := range st.tasks {
+		ids[task.EventID] = true
+	}
+	if len(ids) != 4 {
+		t.Fatalf("outbox task IDs must be unique, got %d distinct", len(ids))
+	}
+	conv := st.auditRecord(t, 0).EventID
+	for i := 1; i < 3; i++ {
+		if got := st.auditRecord(t, i).EventID; got != conv {
+			t.Fatalf("page %d event_id %s, want the access's %s", i+1, got, conv)
+		}
+	}
+	if st.auditRecord(t, 3).EventID == conv {
+		t.Fatal("another conversation must get its own record")
+	}
+
+	clear(st.dmReadWindows) // window expired
+	read(playerA, playerB, 0)
+	if st.auditRecord(t, 4).EventID == conv {
+		t.Fatal("a read after the window must start a new record")
 	}
 }
 

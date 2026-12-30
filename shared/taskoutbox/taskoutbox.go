@@ -9,6 +9,8 @@
 // crash between commit and enqueue). Each task is enqueued with its event_id
 // as the Asynq task ID, so a task enqueued but not marked published is not
 // enqueued twice while Asynq retains it, and consumers dedupe on event_id.
+// The outbox event_id is per task; a payload may carry a different, shared
+// idempotency key (audit:record for dm_read, see shared/audit).
 //
 // user-service keeps its own users.task_outbox with the same semantics.
 package taskoutbox

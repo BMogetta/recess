@@ -170,7 +170,10 @@ chat-service records a hidden room message
 as `message_hidden`, in the same transaction as the hide, and an owner
 reading a conversation they are not part of as `dm_read`. The DM read is
 recorded before any message is returned: when the task cannot be written
-the read answers 500.
+the read answers 500. Every page writes a task, but pages read within 10
+minutes of the first page of that conversation by the same owner fold into
+one audit row, whose `last_page_read_at` is the latest page; a page after
+the 10 minutes starts a new row.
 
 ## WebSocket Gateway
 

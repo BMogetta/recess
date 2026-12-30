@@ -293,6 +293,11 @@ type PlayerSessionRevoked struct {
 // outbox (shared/taskoutbox).
 // Consumer:
 //   user-service → one admin.audit_logs row, deduplicated on event_id
+//
+// event_id identifies the audit row, not the task: dm_read tasks for the
+// pages of one owner access share it and fold into one row, while each task
+// keeps its own outbox/Asynq ID. Consumers must not drop a task just because
+// its event_id was seen before (see shared/contracts.md, audit:record).
 type AuditRecord struct {
 	Meta
 	Service    string         `json:"service"`  // producing service, e.g. "game-server"
