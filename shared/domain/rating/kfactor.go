@@ -53,7 +53,9 @@ import (
 // rating change, helping correct under-/over-rated players quickly.
 
 // DynamicK computes the per-player K-factor for a single game.
-// surpriseFactor is |S - E| from the Elo calculation (0 ≤ x ≤ 1).
+// surpriseFactor is |S - E| from the Elo calculation (0 ≤ x ≤ 1). The
+// engine passes the largest |Δ_A| of the match, so every player in one
+// match gets the same upset multiplier.
 func DynamicK(cfg Config, p *Player, surpriseFactor float64) float64 {
 	// --- base K from experience curve ---
 	kBase := cfg.KMax
