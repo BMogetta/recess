@@ -517,3 +517,65 @@ func TestVoteResume_WakesBotOnItsTurn(t *testing.T) {
 	}
 	t.Fatal("the bot did not move after the session was resumed on its turn")
 }
+
+// A rematch where the bot moves first must wait for the ready phase like the
+// first game does: a move during it lands while the human is still on the
+// ready screen, and their client then shows a stale board.
+func TestRematch_BotFirstWaitsForReady(t *testing.T) {
+	s := newFakeStore()
+	reg := newFakeRegistry(&tictactoe.TicTacToe{})
+	rt := runtime.New(s, reg, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil, nil)
+	ctx := context.Background()
+	owner, _ := s.CreatePlayer(ctx, "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "tictactoe"})
+	requireStatus(t, createResp, http.StatusCreated, "create room")
+	var view struct {
+		Room struct {
+			ID string `json:"id"`
+		} `json:"room"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+	roomID := uuid.MustParse(view.Room.ID)
+	addResp := postJSONAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots", owner.ID, "player", map[string]string{"profile": "easy"})
+	requireStatus(t, addResp, http.StatusCreated, "add bot")
+
+	// The bot (seat 1) opens the rematch.
+	_ = s.SetRoomSetting(ctx, roomID, "rematch_first_mover_policy", "fixed")
+	_ = s.SetRoomSetting(ctx, roomID, "first_mover_seat", "1")
+
+	// A finished first game.
+	first, err := s.CreateGameSession(ctx, roomID, "tictactoe", []byte(`{"current_player_id":"","data":{}}`), nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.FinishSession(ctx, first.ID)
+	if _, err := s.CreateGameResult(ctx, store.CreateGameResultParams{SessionID: first.ID, GameID: "tictactoe", IsDraw: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	w := postJSONAs(t, router, "/api/v1/sessions/"+first.ID.String()+"/rematch", owner.ID, "player", map[string]any{})
+	requireStatus(t, w, http.StatusOK, "rematch")
+	next, err := s.GetActiveSessionByRoom(ctx, roomID)
+	if err != nil {
+		t.Fatalf("no rematch session: %v", err)
+	}
+
+	// The bot's pacing is 1.2 to 1.8 s; a premature move would land by now.
+	time.Sleep(2500 * time.Millisecond)
+	if got, _ := s.GetGameSession(ctx, next.ID); got.MoveCount != 0 {
+		t.Fatalf("the bot moved %d times before the human was ready", got.MoveCount)
+	}
+
+	ready := postJSONAs(t, router, "/api/v1/sessions/"+next.ID.String()+"/ready", owner.ID, "player", map[string]any{})
+	requireStatus(t, ready, http.StatusOK, "ready")
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _ := s.GetGameSession(ctx, next.ID); got.MoveCount > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("the bot did not open the rematch once the human was ready")
+}

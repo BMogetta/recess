@@ -329,16 +329,8 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 			} else {
 				rt.StartSession(r.Context(), newSession, hub, runtime.DefaultReadyTimeout)
 				rt.BroadcastSessionStarted(r.Context(), hub, newSession)
-
-				// If the first player to move is a bot, fire immediately.
-				var initialState struct {
-					CurrentPlayerID string `json:"current_player_id"`
-				}
-				if err := json.Unmarshal(newSession.State, &initialState); err == nil {
-					if firstPlayer, err := uuid.Parse(initialState.CurrentPlayerID); err == nil {
-						rt.MaybeFireBot(r.Context(), hub, newSession.ID, firstPlayer)
-					}
-				}
+				// A bot that moves first is fired by OnAllReady, as for the
+				// first game: firing here would move during the ready phase.
 
 				slog.Info("rematch: new session started", "room_id", roomID, "session_id", newSession.ID)
 			}
