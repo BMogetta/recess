@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import { GAME_RENDERERS, type GameData } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
@@ -8,6 +9,7 @@ import type { Move, RoomPlayer, SessionEvent } from '@/lib/schema-generated.zod'
 import { useAppStore } from '@/stores/store'
 import { testId } from '@/utils/testId'
 import styles from './Replay.module.css'
+import { asTeamResult, type TeamResult, teamOutcomeLabel } from './team-result'
 
 // Renderer shape for the `players` prop — a strict subset of RoomPlayer.
 type ReplayPlayer = {
@@ -250,6 +252,7 @@ export function ReplayView({
 type Tab = 'events' | 'replay'
 
 export function Replay({ sessionId }: { sessionId: string }) {
+  const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
   const [tab, setTab] = useState<Tab>('events')
 
@@ -294,6 +297,13 @@ export function Replay({ sessionId }: { sessionId: string }) {
   // Resolve winner name from player list
   const isWinner = result?.winner_id === player.id
   const isDraw = result?.is_draw ?? false
+  // Cooperative games share one team result instead of a winner.
+  const team = asTeamResult(result?.team)
+  const teamBadge: Record<TeamResult['outcome'], string> = {
+    victory: 'win',
+    defeat: 'loss',
+    completed: 'draw',
+  }
 
   return (
     <div className={`${styles.root} page-enter`}>
@@ -304,7 +314,18 @@ export function Replay({ sessionId }: { sessionId: string }) {
             <span className={styles.gameLabel}>{session?.game_id ?? '—'}</span>
             <span className={styles.sessionId}>{sessionId?.slice(0, 8).toUpperCase()}</span>
           </div>
-          {session?.finished_at && (
+          {session?.finished_at && team && (
+            <div
+              className={styles.resultBadge}
+              {...testId('result-badge')}
+              data-result={teamBadge[team.outcome]}
+            >
+              {t('game.team.score', { score: team.score, max: team.max_score })}
+              {' · '}
+              {teamOutcomeLabel(t, team)}
+            </div>
+          )}
+          {session?.finished_at && !team && (
             <div
               className={styles.resultBadge}
               {...testId('result-badge')}

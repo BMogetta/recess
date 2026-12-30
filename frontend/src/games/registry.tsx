@@ -124,6 +124,15 @@ export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
 }
 
 // ---------------------------------------------------------------------------
+// Cooperative games: rating label (an i18n key) for a final team score. The
+// game-over banner shows it next to the team result.
+// ---------------------------------------------------------------------------
+
+export const GAME_TEAM_RATINGS: Partial<
+  Record<string, (score: number, maxScore: number) => string>
+> = {}
+
+// ---------------------------------------------------------------------------
 // Card galleries: every card face of a card game, for the dev preview.
 // ---------------------------------------------------------------------------
 

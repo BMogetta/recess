@@ -49,6 +49,31 @@ describe('MatchHistory', () => {
     expect(screen.getByText('loss')).toBeInTheDocument()
   })
 
+  it('shows a cooperative result as the team outcome and score', () => {
+    render(
+      <MatchHistory
+        matches={[
+          makeMatch({
+            game_id: 'containmentprotocol',
+            outcome: 'cooperative',
+            team: { outcome: 'victory', score: 25, max_score: 25 },
+            opponent_username: 'teammate',
+          }),
+        ]}
+        total={1}
+        page={0}
+        pageSize={20}
+        isLoading={false}
+        onPageChange={vi.fn()}
+        onViewReplay={vi.fn()}
+      />,
+    )
+    expect(screen.getByTestId('match-team-0')).toHaveTextContent('Team victory 25/25')
+    expect(screen.getByTestId('match-team-0')).toHaveAttribute('data-outcome', 'win')
+    expect(screen.getByTestId('match-opponent-0')).toHaveTextContent('with')
+    expect(screen.queryByText('cooperative')).not.toBeInTheDocument()
+  })
+
   it('shows loading state', () => {
     render(
       <MatchHistory

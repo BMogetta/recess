@@ -20,11 +20,13 @@ import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
 import { SurrenderModal } from './components/SurrenderModal'
 import { SuspendedScreen } from './components/SuspendedScreen'
+import { TeamResultBanner } from './components/TeamResultBanner'
 import styles from './Game.module.css'
 import { useGameSession } from './hooks/useGameSession'
 import { useGameSocket } from './hooks/useGameSocket'
 import { usePauseResume } from './hooks/usePauseResume'
 import { useRematch } from './hooks/useRematch'
+import { type TeamResult, teamSummary } from './team-result'
 import { GameTopBarSlotContext } from './top-bar-slot'
 
 export function Game({ sessionId }: { sessionId: string }) {
@@ -43,7 +45,9 @@ export function Game({ sessionId }: { sessionId: string }) {
     isOver: boolean
     winnerId: string | null
     isDraw: boolean
-  }>({ isOver: false, winnerId: null, isDraw: false })
+    /** Set only for cooperative games. */
+    team: TeamResult | null
+  }>({ isOver: false, winnerId: null, isDraw: false, team: null })
 
   const [showSurrenderModal, setShowSurrenderModal] = useState(false)
   const [moveError, setMoveError] = useState<AppError | null>(null)
@@ -60,7 +64,7 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   // Reset all local state when sessionId changes (rematch creates a new session).
   useEffect(() => {
-    setGameOver({ isOver: false, winnerId: null, isDraw: false })
+    setGameOver({ isOver: false, winnerId: null, isDraw: false, team: null })
     setShowSurrenderModal(false)
     setMoveError(null)
   }, [])
@@ -89,9 +93,10 @@ export function Game({ sessionId }: { sessionId: string }) {
     }
   }, [isSpectator])
 
-  function handleGameOver(winnerId: string | null, isDraw: boolean) {
-    setGameOver({ isOver: true, winnerId, isDraw })
-    if (isDraw) sfx.play('game.draw')
+  function handleGameOver(winnerId: string | null, isDraw: boolean, team: TeamResult | null) {
+    setGameOver({ isOver: true, winnerId, isDraw, team })
+    if (team) sfx.play(team.outcome === 'defeat' ? 'game.lose' : 'game.win')
+    else if (isDraw) sfx.play('game.draw')
     else if (winnerId === player.id) sfx.play('game.win')
     else sfx.play('game.lose')
   }
@@ -206,7 +211,10 @@ export function Game({ sessionId }: { sessionId: string }) {
     !isSpectator && pauseResume.isSuspended && !pauseResume.votedResume && !gameOver.isOver
 
   let statusText = ''
-  if (isSpectator) {
+  if (gameOver.team) {
+    // Cooperative: the whole table won or lost together.
+    statusText = teamSummary(t, session.game_id, gameOver.team)
+  } else if (isSpectator) {
     if (pauseResume.isSuspended) statusText = 'Game paused'
     else if (gameOver.winnerId) statusText = 'Game over'
     else if (gameOver.isDraw) statusText = 'Draw!'
@@ -298,6 +306,10 @@ export function Game({ sessionId }: { sessionId: string }) {
         )}
 
         {moveError && <ErrorMessage error={moveError} />}
+
+        {gameOver.isOver && gameOver.team && (
+          <TeamResultBanner gameId={session.game_id} team={gameOver.team} />
+        )}
 
         {gameOver.isOver && (
           <GameOverActions

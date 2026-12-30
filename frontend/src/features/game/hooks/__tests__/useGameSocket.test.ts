@@ -92,7 +92,7 @@ interface CacheWithIsOver {
   session: GameSession
   state: unknown
   is_over?: boolean
-  result?: { winner_id?: string; is_draw?: boolean } | null
+  result?: { winner_id?: string; is_draw?: boolean; team?: unknown } | null
 }
 
 // --- Tests -------------------------------------------------------------------
@@ -180,14 +180,27 @@ describe('useGameSocket', () => {
     gateway.emit({ type: 'game_over', payload: makeGameOverPayload('winner-1', false) })
 
     expect(getCache()?.is_over).toBe(true)
-    expect(cbs.onGameOver).toHaveBeenCalledWith('winner-1', false)
+    expect(cbs.onGameOver).toHaveBeenCalledWith('winner-1', false, null)
   })
 
   it('handles game_over draw', () => {
     render()
     gateway.emit({ type: 'game_over', payload: makeGameOverPayload(undefined, true) })
 
-    expect(cbs.onGameOver).toHaveBeenCalledWith(null, true)
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, true, null)
+  })
+
+  it('passes the team result of a cooperative game_over', () => {
+    render()
+    const team = { outcome: 'completed' as const, score: 18, max_score: 25 }
+    const payload = {
+      ...makeGameOverPayload(undefined, false),
+      result: { status: 'cooperative' as const, team },
+    }
+    gateway.emit({ type: 'game_over', payload })
+
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, false, team)
+    expect(getCache()?.result?.team).toEqual(team)
   })
 
   // --- Event delegation ------------------------------------------------------

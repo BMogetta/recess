@@ -7,6 +7,7 @@ import { notifyTurn } from '@/lib/turn-notifier'
 import type { GatewaySocket, WsPayloadMoveResult } from '@/lib/ws'
 import { useAppStore } from '@/stores/store'
 import type { SessionCache } from '../api/session-cache'
+import { asTeamResult, type TeamResult } from '../team-result'
 import type { PauseResumeState } from './usePauseResume'
 import type { RematchState } from './useRematch'
 
@@ -18,7 +19,7 @@ interface UseGameSocketOptions {
     'setPauseVoteUpdate' | 'setResumeVoteUpdate' | 'onSessionSuspended' | 'onSessionResumed'
   >
   rematch: Pick<RematchState, 'onRematchVote' | 'onRematchReady' | 'onRematchGameStarted'>
-  onGameOver: (winnerId: string | null, isDraw: boolean) => void
+  onGameOver: (winnerId: string | null, isDraw: boolean, team: TeamResult | null) => void
 }
 
 /**
@@ -87,10 +88,15 @@ export function useGameSocket({
             ? {
                 winner_id: payload.result.winner_id,
                 is_draw: payload.result.status === ResultStatus.Draw,
+                team: asTeamResult(payload.result.team),
               }
             : null,
         })
-        onGameOver(payload.result?.winner_id ?? null, payload.result?.status === ResultStatus.Draw)
+        onGameOver(
+          payload.result?.winner_id ?? null,
+          payload.result?.status === ResultStatus.Draw,
+          asTeamResult(payload.result?.team),
+        )
       }
     },
     [sessionId, qc, onGameOver],

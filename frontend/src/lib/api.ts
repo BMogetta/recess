@@ -46,6 +46,7 @@ export const ResultStatus = {
   Win: 'win',
   Draw: 'draw',
   Loss: 'loss',
+  Cooperative: 'cooperative',
 } as const
 export type ResultStatus = (typeof ResultStatus)[keyof typeof ResultStatus]
 
