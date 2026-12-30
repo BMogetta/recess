@@ -166,28 +166,39 @@ jobs:
           esac
           # shellcheck disable=SC2086 # one package path per word
           go test -race -count=1 -coverprofile=coverage.out $pkgs
+      # The artifact carries the Codecov flag next to the profile: on main,
+      # coverage.yml uploads it from a separate workflow run (see below).
+      # Without a profile (the test step died first) the artifact is empty
+      # and if-no-files-found: ignore drops it.
+      - name: Write Codecov flag
+        if: always() && hashFiles('coverage.out') != ''
+        env:
+          FLAG: ${{ matrix.module.name }}
+        run: echo "$FLAG" > codecov-flag
       - name: Upload coverage (artifact)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.module.name }}${{ matrix.module.shard && format('-{0}', matrix.module.shard) || '' }}
-          path: coverage.out
+          path: |
+            coverage.out
+            codecov-flag
           retention-days: 7
-      # The game-server shards share the game-server flag; Codecov merges
-      # uploads per flag. A failed upload fails the job only on pushes to
-      # main, where CODECOV_TOKEN is always available and a silent failure
-      # would leave main without coverage. Pull requests never fail on it:
-      # fork PRs get no secrets (the action falls back to a tokenless upload,
-      # which Codecov may reject), and a Codecov outage must not block a
-      # merge. Codecov's own statuses are informational (codecov.yml).
+          if-no-files-found: ignore
+      # Pull requests only. The game-server shards share the game-server
+      # flag; Codecov merges uploads per flag. Never fails the job: fork PRs
+      # get no secrets (the action falls back to a tokenless upload, which
+      # Codecov may reject), and a Codecov outage must not block a merge.
+      # Pushes to main upload from coverage.yml instead, so a Codecov failure
+      # there cannot change this workflow's conclusion, which CD depends on.
       - name: Upload coverage to Codecov
-        if: always()
+        if: always() && github.event_name == 'pull_request'
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: coverage.out
           flags: ${{ matrix.module.name }}
           token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          fail_ci_if_error: false
 
   frontend-ci:
     name: Frontend

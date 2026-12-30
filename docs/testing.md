@@ -84,13 +84,25 @@ game-server is split into three shards (`games`, `containers`, `rest`) that
 upload coverage under the same Codecov flag. `CI Success` is the required
 check and aggregates all of them.
 
-Codecov uploads use the `CODECOV_TOKEN` repository secret. A failed upload
-fails the `Test:` job only on pushes to `main`, so coverage cannot silently
-stop arriving there; on `main` that also fails CI and CD does not run for
-that commit (rebuild with the CD workflow dispatch once Codecov recovers).
-Pull requests never fail on an upload: fork PRs have no access to the secret,
-and a Codecov outage must not block merges. Codecov's own commit statuses are
-informational (`informational: true` in `codecov.yml`) and never block.
+Coverage never gates a merge or a deploy. Each `Test:` job saves its
+profile as a `coverage-*` artifact (7-day retention). Uploads to Codecov:
+
+- Pull requests upload straight from the `Test:` job with
+  `fail_ci_if_error: false`. Fork PRs have no access to the `CODECOV_TOKEN`
+  secret, and a Codecov outage must not block merges.
+- Pushes to `main` upload from a separate workflow,
+  `.github/workflows/coverage.yml`, which runs after CI and uploads each
+  artifact with `fail_ci_if_error: true`. A failed upload turns that run red
+  in the Actions tab instead of failing silently. It is a separate workflow,
+  not a job in `ci.yml`, because CD starts only when the whole CI run
+  succeeds, and any failed job in it would stop the deploy. Only green CI
+  runs upload, so a failed or cancelled run leaves that commit without
+  coverage rather than with a partial profile.
+- After a Codecov outage, re-run the failed `Codecov:` jobs of that Coverage
+  run within 7 days. Later re-runs find no artifacts and upload nothing.
+
+Codecov's own commit statuses are informational (`informational: true` in
+`codecov.yml`) and never block.
 
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
