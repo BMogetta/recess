@@ -557,6 +557,8 @@ func handleVoteResume(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 				Type:    ws.EventSessionResumed,
 				Payload: map[string]any{"resumed_at": session.LastMoveAt},
 			})
+			// A bot paused mid-turn had its move refused; resume it.
+			rt.WakeBot(r.Context(), hub, sessionID)
 		} else {
 			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type: ws.EventResumeVoteUpdate,

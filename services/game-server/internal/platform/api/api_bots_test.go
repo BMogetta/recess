@@ -7,13 +7,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/recess/game-server/games/tictactoe"
+	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/lobby"
+	"github.com/recess/game-server/internal/domain/runtime"
+	"github.com/recess/game-server/internal/platform/api"
 	"github.com/recess/game-server/internal/platform/store"
 	sharedmw "github.com/recess/shared/middleware"
 
 	_ "github.com/recess/game-server/games/rootaccess"
-	_ "github.com/recess/game-server/games/tictactoe"
 )
 
 // deleteJSONWithBody sends a DELETE request with a JSON body and returns the response.
@@ -448,4 +453,60 @@ func TestAddBot_FullRoomRejected(t *testing.T) {
 	if len(players) != 2 {
 		t.Errorf("room holds %d players, want 2", len(players))
 	}
+}
+
+// A pause on the bot's turn refuses its move (or stops it before it starts).
+// Resuming must wake the bot; otherwise nothing moves until the turn timer,
+// and a casual room without one stays stuck.
+func TestVoteResume_WakesBotOnItsTurn(t *testing.T) {
+	s := newFakeStore()
+	reg := newFakeRegistry(&tictactoe.TicTacToe{})
+	rt := runtime.New(s, reg, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil, nil)
+	ctx := context.Background()
+	owner, _ := s.CreatePlayer(ctx, "alice")
+
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "tictactoe"})
+	requireStatus(t, createResp, http.StatusCreated, "create room")
+	var view struct {
+		Room struct {
+			ID string `json:"id"`
+		} `json:"room"`
+	}
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+	roomID := uuid.MustParse(view.Room.ID)
+
+	addResp := postJSONAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots", owner.ID, "player", map[string]string{"profile": "easy"})
+	requireStatus(t, addResp, http.StatusCreated, "add bot")
+	var botPlayer store.Player
+	_ = json.NewDecoder(addResp.Body).Decode(&botPlayer)
+
+	// The bot is to move, and the session is paused.
+	state, err := (&tictactoe.TicTacToe{}).Init([]engine.Player{
+		{ID: engine.PlayerID(owner.ID.String())}, {ID: engine.PlayerID(botPlayer.ID.String())},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.CurrentPlayerID = engine.PlayerID(botPlayer.ID.String())
+	raw, _ := json.Marshal(state)
+	session, err := s.CreateGameSession(ctx, roomID, "tictactoe", raw, nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SuspendSession(ctx, session.ID, "pause_vote"); err != nil {
+		t.Fatal(err)
+	}
+
+	w := postJSONAs(t, router, "/api/v1/sessions/"+session.ID.String()+"/resume", owner.ID, "player", map[string]any{})
+	requireStatus(t, w, http.StatusOK, "resume")
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if got, _ := s.GetGameSession(ctx, session.ID); got.MoveCount > 0 {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatal("the bot did not move after the session was resumed on its turn")
 }

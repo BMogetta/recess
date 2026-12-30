@@ -81,6 +81,25 @@ func (svc *Service) UnregisterBot(playerID uuid.UUID) {
 	svc.bots.unregister(playerID)
 }
 
+// WakeBot fires the bot whose turn it is in sessionID, if any. Call it after
+// anything that lets a stalled session move again, such as a resume: a bot
+// whose turn was interrupted by a pause has nothing else to wake it.
+func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUID) {
+	session, err := svc.store.GetGameSession(ctx, sessionID)
+	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
+		return
+	}
+	var state engine.GameState
+	if err := json.Unmarshal(session.State, &state); err != nil {
+		return
+	}
+	current, err := uuid.Parse(string(state.CurrentPlayerID))
+	if err != nil {
+		return
+	}
+	svc.MaybeFireBot(ctx, hub, sessionID, current)
+}
+
 // MaybeFireBot checks whether currentPlayerID is a registered bot and, if so,
 // launches a goroutine to decide and apply its move.
 //
