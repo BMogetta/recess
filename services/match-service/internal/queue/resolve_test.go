@@ -284,6 +284,55 @@ return 0`)
 	}
 }
 
+// An entry whose metadata expired (QueueMetaTTL) is evicted and told so,
+// instead of staying in queue:ranked forever with no join time.
+func TestFindAndPropose_EvictsEntryPastMaxWait(t *testing.T) {
+	svc, mr := newQueueTestService(t, &stubRatingClient{})
+	ctx := context.Background()
+	stale, fresh := uuid.New(), uuid.New()
+	if _, err := svc.Enqueue(ctx, stale); err != nil {
+		t.Fatal(err)
+	}
+	mr.FastForward(QueueMetaTTL + time.Second)
+	if _, err := svc.Enqueue(ctx, fresh); err != nil {
+		t.Fatal(err)
+	}
+	drain := collectEvents(t, svc, stale)
+
+	svc.FindAndPropose(ctx)
+
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, stale.String()).Result(); err == nil {
+		t.Error("entry past the max wait still queued")
+	}
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, fresh.String()).Result(); err != nil {
+		t.Errorf("fresh entry evicted: %v", err)
+	}
+	if !hasEvent(drain()[stale], sharedws.EventQueueLeft, "queue_timeout") {
+		t.Error("evicted player not notified")
+	}
+	if _, err := svc.Enqueue(ctx, stale); err != nil {
+		t.Errorf("evicted player cannot queue again: %v", err)
+	}
+}
+
+// The common stale case is a lone player who closed the app: one queued
+// entry must still be evicted.
+func TestFindAndPropose_EvictsLoneEntryPastMaxWait(t *testing.T) {
+	svc, mr := newQueueTestService(t, &stubRatingClient{})
+	ctx := context.Background()
+	p := uuid.New()
+	if _, err := svc.Enqueue(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	mr.FastForward(QueueMetaTTL + time.Second)
+
+	svc.FindAndPropose(ctx)
+
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, p.String()).Result(); err == nil {
+		t.Error("lone entry past the max wait still queued")
+	}
+}
+
 // An expiry task that runs well after the confirmation window (worker
 // restart, backlog) must still re-queue the acceptor and tell both players.
 func TestHandleMatchExpiry_LateTaskStillResolves(t *testing.T) {

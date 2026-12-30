@@ -73,9 +73,12 @@ const (
 	// BanMaxMinutes caps the ban duration regardless of offense count.
 	BanMaxMinutes = 1440 // 24 hours
 
-	// QueueMetaTTL is the TTL for per-player queue metadata.
-	// Acts as a safety net to evict stuck entries if the server crashes
-	// before a player is dequeued.
+	// QueueMetaTTL is the TTL of per-player queue metadata and so the
+	// longest a player stays queued since their last (re)enqueue (a re-queue
+	// keeps joined_at but restarts the TTL): once the metadata expires, the next
+	// matchmaking tick evicts the entry and sends queue_left
+	// (reason "queue_timeout"). It bounds entries left by players who closed
+	// the app without leaving the queue.
 	QueueMetaTTL = 10 * time.Minute
 
 	// lockTTL is the duration of the distributed matchmaking lock.
@@ -666,9 +669,8 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 		slog.Error("queue: FindAndPropose: zrange", "error", err)
 		return
 	}
-	if len(members) < 2 {
-		return
-	}
+	// No early return on a single member: a lone entry past the max wait
+	// must still be evicted.
 
 	// Rebuild the in-memory matchmaker from the Redis snapshot.
 	mm := matchmaking.NewMatchmaker(s.queueCfg)
@@ -679,6 +681,11 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 
 		// Fetch join time from metadata hash.
 		joinedAtStr, err := s.rdb.HGet(ctx, keyQueueMeta+playerIDStr, "joined_at").Result()
+		if errors.Is(err, redis.Nil) {
+			// The metadata expired: the player waited past QueueMetaTTL.
+			s.evictExpired(ctx, playerIDStr)
+			continue
+		}
 		joinedAt := time.Now()
 		if err == nil {
 			if t, err := time.Parse(time.RFC3339, joinedAtStr); err == nil {
@@ -689,6 +696,10 @@ func (s *Service) FindAndPropose(ctx context.Context) {
 		p := rating.NewPlayer(playerIDStr)
 		p.MMR = mmr
 		mm.EnqueueAt(p, joinedAt)
+	}
+
+	if mm.QueueSize() < 2 {
+		return
 	}
 
 	if s.afterSnapshot != nil {
@@ -793,6 +804,38 @@ redis.call('SET', KEYS[6], ARGV[3], 'EX', ARGV[8])
 redis.call('SET', KEYS[7], ARGV[3], 'EX', ARGV[8])
 return 1
 `)
+
+// evictScript removes a queue entry only if its metadata is still missing,
+// so a player who re-queued since the snapshot is left alone.
+//
+// KEYS: 1 queue sorted set, 2 player meta hash. ARGV: 1 player ID.
+var evictScript = redis.NewScript(`
+if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+return redis.call('ZREM', KEYS[1], ARGV[1])
+`)
+
+// evictExpired drops a queue entry whose metadata expired and tells the
+// player, whose client otherwise keeps showing the search.
+func (s *Service) evictExpired(ctx context.Context, playerIDStr string) {
+	playerID, err := uuid.Parse(playerIDStr)
+	if err != nil {
+		return
+	}
+	removed, err := evictScript.Run(ctx, s.rdb,
+		[]string{keyQueueSortedSet, metaKey(playerID)}, playerIDStr).Int()
+	if err != nil {
+		slog.Error("queue: evict expired entry", "player_id", playerIDStr, "error", err)
+		return
+	}
+	if removed == 0 {
+		return
+	}
+	slog.Info("queue: evicted entry past max wait", "player_id", playerIDStr)
+	s.publishToPlayer(ctx, playerID, sharedws.Event{
+		Type:    sharedws.EventQueueLeft,
+		Payload: map[string]any{"reason": "queue_timeout"},
+	})
+}
 
 // delIfEqualsScript deletes KEYS[1] only if its value is ARGV[1].
 var delIfEqualsScript = redis.NewScript(`
