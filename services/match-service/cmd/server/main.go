@@ -134,9 +134,14 @@ func main() {
 		hostname = "match-service"
 	}
 	cons := consumer.New(rdb, queueSvc, slog.Default(), hostname)
-	consErr := make(chan error, 1)
+	consErr := make(chan error, 2)
 	go func() {
 		consErr <- cons.Run(ctx)
+	}()
+	// Releases the in-session queue guard when a ranked session finishes.
+	sessionCons := consumer.NewSessionFinished(rdb, queueSvc, slog.Default(), hostname)
+	go func() {
+		consErr <- sessionCons.Run(ctx)
 	}()
 
 	tickInterval := 5 * time.Second

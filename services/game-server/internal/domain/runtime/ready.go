@@ -2,9 +2,12 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+
+	"github.com/recess/game-server/internal/platform/store"
 )
 
 // ReadyVoteResult carries the outcome of a VoteReady call.
@@ -41,6 +44,10 @@ func (svc *Service) VoteReady(ctx context.Context, sessionID, playerID uuid.UUID
 		return ReadyVoteResult{}, ErrNotParticipant
 	}
 	allReady, err := svc.store.VoteReady(ctx, sessionID, playerID)
+	if errors.Is(err, store.ErrSessionFinished) {
+		// The ready timeout ended the session first.
+		return ReadyVoteResult{}, ErrGameOver
+	}
 	if err != nil {
 		return ReadyVoteResult{}, fmt.Errorf("VoteReady: store vote: %w", err)
 	}

@@ -133,6 +133,29 @@ func TestHandlePlayerBanned_DedupeByEventID(t *testing.T) {
 	}
 }
 
+func TestHandlePlayerBanned_RetriesAfterFailedDequeue(t *testing.T) {
+	mock := &mockDequeuer{err: errors.New("redis down")}
+	c := newTestConsumerWithRedis(t, mock)
+
+	playerID := uuid.New()
+	payload := []byte(`{"event_id":"` + uuid.NewString() + `","player_id":"` + playerID.String() + `","reason":"cheating"}`)
+
+	if err := c.handle(context.Background(), payload); err == nil {
+		t.Fatal("expected first attempt to fail")
+	}
+
+	// The Streams retry of the same event must run the dequeue again, not be
+	// skipped as a duplicate.
+	mock.err = nil
+	mock.removed = true
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	if mock.calls != 2 {
+		t.Errorf("expected Dequeue to run on the retry (2 calls), got %d", mock.calls)
+	}
+}
+
 func TestNew(t *testing.T) {
 	c := New(nil, &mockDequeuer{}, slog.Default(), "test")
 	if c == nil {
@@ -140,5 +163,33 @@ func TestNew(t *testing.T) {
 	}
 	if c.queue == nil {
 		t.Error("queue should not be nil")
+	}
+}
+
+type recordingClearer struct {
+	sessionID string
+	players   []uuid.UUID
+}
+
+func (r *recordingClearer) ClearSession(_ context.Context, sessionID string, players []uuid.UUID) error {
+	r.sessionID, r.players = sessionID, players
+	return nil
+}
+
+func TestSessionFinished_ClearsSessionGuard(t *testing.T) {
+	clr := &recordingClearer{}
+	c := &SessionFinishedConsumer{clearer: clr, log: slog.Default()}
+	session, p1, p2 := uuid.NewString(), uuid.New(), uuid.New()
+	payload, _ := json.Marshal(sharedevents.GameSessionFinished{
+		SessionID: session,
+		Mode:      "ranked",
+		Players:   []sharedevents.SessionPlayer{{PlayerID: p1.String()}, {PlayerID: p2.String()}},
+	})
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if clr.sessionID != session || len(clr.players) != 2 || clr.players[0] != p1 || clr.players[1] != p2 {
+		t.Errorf("ClearSession(%s, %v), want (%s, [%s %s])", clr.sessionID, clr.players, session, p1, p2)
 	}
 }

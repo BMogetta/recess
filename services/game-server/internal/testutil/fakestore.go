@@ -366,7 +366,7 @@ func (f *FakeStore) GetActiveSessionByRoom(_ context.Context, roomID uuid.UUID) 
 	return store.GameSession{}, ErrNotFound
 }
 
-func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte) error {
+func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
@@ -375,6 +375,9 @@ func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []
 	}
 	if gs.FinishedAt != nil {
 		return store.ErrSessionFinished
+	}
+	if gs.MoveCount != expectedMoveCount {
+		return store.ErrStaleMoveCount
 	}
 	gs.State = state
 	gs.MoveCount++
@@ -735,10 +738,14 @@ func (f *FakeStore) VoteReady(_ context.Context, sessionID uuid.UUID, playerID u
 	if !ok {
 		return false, ErrNotFound
 	}
+	if gs.FinishedAt != nil {
+		return false, store.ErrSessionFinished
+	}
 	playerStr := playerID.String()
 	for _, v := range gs.ReadyPlayers {
 		if v == playerStr {
-			return f.checkAllVoted(sessionID, gs.ReadyPlayers), nil
+			// Matches PGStore: only the completing vote reports allVoted.
+			return false, nil
 		}
 	}
 	gs.ReadyPlayers = append(gs.ReadyPlayers, playerStr)

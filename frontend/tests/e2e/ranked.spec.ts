@@ -185,11 +185,6 @@ test.describe('Ranked matchmaking', () => {
   })
 
   test('five ranked games unlock leaderboard', async ({ rankedPlayers }) => {
-    // Known product bug: after a ranked game, one player returns to the lobby
-    // still showing the previous "Match found!" panel, so the second queue
-    // attempt cannot start. Expected to fail until fixed; an unexpected pass
-    // means this marker can go.
-    test.fail(true, 'stale "match found" panel after returning to the lobby from a ranked game')
     test.setTimeout(180_000)
 
     const { p1, p2, p1Id, p2Id } = rankedPlayers

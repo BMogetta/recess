@@ -195,3 +195,61 @@ func TestUnblockPlayer(t *testing.T) {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestSendFriendRequest_AlreadyFriendsEitherDirection(t *testing.T) {
+	for _, reverse := range []bool{false, true} {
+		st := newMockStore()
+		router := newTestRouter(st)
+		alice, bob := uuid.New(), uuid.New()
+		from, to := alice, bob
+		if reverse {
+			from, to = bob, alice
+		}
+		_, _ = st.SendFriendRequest(context.Background(), alice, bob)
+		_, _ = st.AcceptFriendRequest(context.Background(), alice, bob)
+
+		rec := postJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/friends/%s", from, to), from, sharedmw.RolePlayer, nil)
+
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("reverse=%v: expected 409, got %d: %s", reverse, rec.Code, rec.Body.String())
+		}
+		if _, ok := st.friendships[friendKey(bob, alice)]; ok {
+			t.Fatalf("reverse=%v: a second row was stored for an existing friendship", reverse)
+		}
+	}
+}
+
+func TestSendFriendRequest_DuplicateSameDirection(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	alice, bob := uuid.New(), uuid.New()
+	path := fmt.Sprintf("/api/v1/players/%s/friends/%s", alice, bob)
+
+	if rec := postJSONAs(t, router, path, alice, sharedmw.RolePlayer, nil); rec.Code != http.StatusCreated {
+		t.Fatalf("first request: expected 201, got %d", rec.Code)
+	}
+	if rec := postJSONAs(t, router, path, alice, sharedmw.RolePlayer, nil); rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate request: expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// When the target already asked the caller, the caller's request accepts
+// theirs instead of opening a second pending request the other way.
+func TestSendFriendRequest_ReversePendingIsAccepted(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	alice, bob := uuid.New(), uuid.New()
+	_, _ = st.SendFriendRequest(context.Background(), alice, bob)
+
+	rec := postJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/friends/%s", bob, alice), bob, sharedmw.RolePlayer, nil)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if f := st.friendships[friendKey(alice, bob)]; f.Status != store.FriendshipStatusAccepted {
+		t.Errorf("alice's request status = %q, want accepted", f.Status)
+	}
+	if _, ok := st.friendships[friendKey(bob, alice)]; ok {
+		t.Error("a reverse pending row was stored")
+	}
+}

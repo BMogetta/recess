@@ -93,6 +93,7 @@ chat-service:
   - 'shared/proto/user/**'
   - 'shared/pgpool/**'
   - 'shared/tracing/**'
+  - 'shared/ws/**'
 
 rating-service:
   - 'services/rating-service/**'

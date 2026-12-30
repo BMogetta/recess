@@ -14,6 +14,10 @@ import (
 // FinishSession call succeeds.
 var ErrSessionFinished = errors.New("session already finished")
 
+// ErrStaleMoveCount is returned by UpdateSessionState when the session is no
+// longer on the expected turn: another move or a timeout got there first.
+var ErrStaleMoveCount = errors.New("session moved past the expected turn")
+
 // Errors returned by AddPlayerToRoomNextSeat.
 var (
 	ErrSeatRoomNotFound   = errors.New("room not found")
@@ -253,9 +257,10 @@ type Store interface {
 	CountPauseVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	CountResumeVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
 	GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) (GameSession, error)
-	// UpdateSessionState writes state and bumps move_count. Returns
-	// ErrSessionFinished if the session is no longer active.
-	UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte) error
+	// UpdateSessionState writes state and bumps move_count, only if the
+	// session is still at expectedMoveCount. Returns ErrSessionFinished if the
+	// session is no longer active, ErrStaleMoveCount if it moved on.
+	UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error
 	// FinishSession marks the session finished. Returns ErrSessionFinished if
 	// it was already finished, so only one finish path can win.
 	FinishSession(ctx context.Context, id uuid.UUID) error

@@ -32,9 +32,15 @@ const (
 // updates. Existing rows in the DB stay visible.
 const FlagAchievementsEnabled = "achievements-enabled"
 
-// AchievementPublisher publishes achievement unlock events.
+// AchievementPublisher builds achievement unlock tasks for the outbox.
 type AchievementPublisher interface {
-	PublishAchievementUnlocked(ctx context.Context, playerID, achievementKey string, tier int, tierName string)
+	AchievementUnlockedTask(playerID, achievementKey string, tier int, tierName string) (store.OutboxTask, error)
+}
+
+// TaskRelay enqueues committed outbox tasks right away. Optional: the
+// periodic relay picks up anything not relayed here.
+type TaskRelay interface {
+	Relay(ctx context.Context, ids []uuid.UUID)
 }
 
 // Consumer reads game.session.finished and evaluates achievements.
@@ -42,6 +48,7 @@ type Consumer struct {
 	worker *streams.Worker
 	store  store.Store
 	pub    AchievementPublisher
+	relay  TaskRelay
 	log    *slog.Logger
 	flags  featureflags.Checker
 }
@@ -50,8 +57,8 @@ type Consumer struct {
 // client as "flag unknown" and uses the default-on behavior. consumerName
 // is the per-instance identity (typically the pod hostname) so XAUTOCLAIM
 // can tell replicas apart.
-func New(rdb *redis.Client, st store.Store, pub AchievementPublisher, log *slog.Logger, flags featureflags.Checker, consumerName string) *Consumer {
-	c := &Consumer{store: st, pub: pub, log: log, flags: flags}
+func New(rdb *redis.Client, st store.Store, pub AchievementPublisher, relay TaskRelay, log *slog.Logger, flags featureflags.Checker, consumerName string) *Consumer {
+	c := &Consumer{store: st, pub: pub, relay: relay, log: log, flags: flags}
 	c.worker = streams.NewWorker(
 		rdb,
 		streamGameSessionFinished,
@@ -116,7 +123,8 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 	}
 
 	var unlocks []achievements.Unlock
-	applied, err := c.store.ApplySessionAchievements(ctx, sessionID, playerID, func(existing []store.PlayerAchievement) []store.AchievementUpdate {
+	var taskIDs []uuid.UUID
+	applied, err := c.store.ApplySessionAchievements(ctx, sessionID, playerID, func(existing []store.PlayerAchievement) (store.SessionAchievementWrites, error) {
 		currentState := make(map[string]achievements.Progress, len(existing))
 		for _, a := range existing {
 			currentState[a.AchievementKey] = achievements.Progress{
@@ -147,7 +155,20 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 			}
 			updates = append(updates, store.AchievementUpdate{Key: def.Key, Tier: newTier, Progress: newProgress})
 		}
-		return updates
+
+		// The unlock notifications commit with the progress, so they are
+		// neither lost nor announced by an attempt that rolled back.
+		tasks := make([]store.OutboxTask, 0, len(unlocks))
+		taskIDs = taskIDs[:0]
+		for _, u := range unlocks {
+			task, err := c.pub.AchievementUnlockedTask(sp.PlayerID, u.Key, u.NewTier, u.TierName)
+			if err != nil {
+				return store.SessionAchievementWrites{}, err
+			}
+			tasks = append(tasks, task)
+			taskIDs = append(taskIDs, task.EventID)
+		}
+		return store.SessionAchievementWrites{Updates: updates, Tasks: tasks}, nil
 	})
 	if err != nil {
 		return fmt.Errorf("apply session achievements: %w", err)
@@ -160,10 +181,10 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 		return nil
 	}
 
-	// Publish only after the progress is committed, and only on the attempt
-	// that committed it, so a redelivery cannot announce the same unlock twice.
+	if c.relay != nil {
+		c.relay.Relay(ctx, taskIDs)
+	}
 	for _, u := range unlocks {
-		c.pub.PublishAchievementUnlocked(ctx, sp.PlayerID, u.Key, u.NewTier, u.TierName)
 		c.log.InfoContext(ctx, "achievement unlocked",
 			"player_id", sp.PlayerID,
 			"key", u.Key,

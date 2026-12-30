@@ -339,6 +339,28 @@ func TestRemovePlayerFromRoom(t *testing.T) {
 
 // --- Session lifecycle -------------------------------------------------------
 
+// UpdateSessionState only writes when the session is still on the expected
+// turn, so a stale move or timeout cannot overwrite the next turn's state.
+func TestUpdateSessionState_StaleMoveCount(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	_, _, room := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+
+	if err := s.UpdateSessionState(ctx, session.ID, []byte(`{"data":{"turn":1}}`), session.MoveCount); err != nil {
+		t.Fatalf("first write: %v", err)
+	}
+	err := s.UpdateSessionState(ctx, session.ID, []byte(`{"data":{"turn":"stale"}}`), session.MoveCount)
+	if !errors.Is(err, store.ErrStaleMoveCount) {
+		t.Fatalf("stale write: expected ErrStaleMoveCount, got %v", err)
+	}
+	fetched, _ := s.GetGameSession(ctx, session.ID)
+	if fetched.MoveCount != session.MoveCount+1 || string(fetched.State) == `{"data":{"turn":"stale"}}` {
+		t.Errorf("stale write changed the session: move_count=%d state=%s", fetched.MoveCount, fetched.State)
+	}
+}
+
 func TestFinishSession(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
@@ -359,7 +381,7 @@ func TestFinishSession(t *testing.T) {
 	if err := s.FinishSession(ctx, session.ID); !errors.Is(err, store.ErrSessionFinished) {
 		t.Errorf("second FinishSession: expected ErrSessionFinished, got %v", err)
 	}
-	if err := s.UpdateSessionState(ctx, session.ID, []byte(`{}`)); !errors.Is(err, store.ErrSessionFinished) {
+	if err := s.UpdateSessionState(ctx, session.ID, []byte(`{}`), fetched.MoveCount); !errors.Is(err, store.ErrSessionFinished) {
 		t.Errorf("UpdateSessionState after finish: expected ErrSessionFinished, got %v", err)
 	}
 	again, _ := s.GetGameSession(ctx, session.ID)

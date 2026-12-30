@@ -139,9 +139,13 @@ func (s *Service) SetBackfillConfig(cfg BackfillConfig) {
 // Scan
 // ---------------------------------------------------------------------------
 
-// activatePayload is the body published on ChannelBotActivate.
+// activatePayload is the body of a bot activation task. HumanID and IssuedAt
+// let bot-runner drop an activation that outlived its reason (for example
+// one left pending while the runner was down).
 type activatePayload struct {
-	PlayerID string `json:"player_id"`
+	PlayerID string    `json:"player_id"`
+	HumanID  string    `json:"human_id"`
+	IssuedAt time.Time `json:"issued_at"`
 }
 
 // BackfillScan looks for a lone human who has been waiting longer than the
@@ -239,7 +243,11 @@ func (s *Service) BackfillScan(ctx context.Context) {
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return
 	}
-	payload, _ := json.Marshal(activatePayload{PlayerID: botID.String()})
+	payload, _ := json.Marshal(activatePayload{
+		PlayerID: botID.String(),
+		HumanID:  humanID.String(),
+		IssuedAt: time.Now().UTC(),
+	})
 	task := asynq.NewTask(BotActivateTaskType(botID), payload)
 	if _, err := s.asynqClient.Enqueue(task,
 		asynq.Queue(BotActivateQueue(botID)),

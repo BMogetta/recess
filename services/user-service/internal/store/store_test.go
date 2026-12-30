@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,7 +22,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -48,6 +50,98 @@ func (e testEnv) seedPlayer(t *testing.T, username string) uuid.UUID {
 }
 
 // --- Friendships -------------------------------------------------------------
+
+func friendshipRows(t *testing.T, env testEnv, a, b uuid.UUID) []store.Friendship {
+	t.Helper()
+	rows, err := env.pool.Query(context.Background(), `
+		SELECT requester_id, addressee_id, status FROM users.friendships
+		WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)
+	`, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []store.Friendship
+	for rows.Next() {
+		var f store.Friendship
+		if err := rows.Scan(&f.RequesterID, &f.AddresseeID, &f.Status); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func TestSendFriendRequest_ReverseDirection(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); err != nil {
+		t.Fatalf("alice -> bob: %v", err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); !errors.Is(err, store.ErrFriendRequestPending) {
+		t.Errorf("duplicate alice -> bob: got %v, want ErrFriendRequestPending", err)
+	}
+
+	f, err := env.store.SendFriendRequest(ctx, bob, alice)
+	if err != nil {
+		t.Fatalf("bob -> alice: %v", err)
+	}
+	if f.Status != store.FriendshipStatusAccepted || f.RequesterID != alice || f.AddresseeID != bob {
+		t.Errorf("bob -> alice returned %+v, want alice's request accepted", f)
+	}
+	if rows := friendshipRows(t, env, alice, bob); len(rows) != 1 {
+		t.Errorf("expected one friendship row, got %+v", rows)
+	}
+
+	for _, pair := range [][2]uuid.UUID{{alice, bob}, {bob, alice}} {
+		if _, err := env.store.SendFriendRequest(ctx, pair[0], pair[1]); !errors.Is(err, store.ErrAlreadyFriends) {
+			t.Errorf("request between friends %v: got %v, want ErrAlreadyFriends", pair, err)
+		}
+	}
+
+	carol := env.seedPlayer(t, "carol")
+	if _, err := env.store.BlockPlayer(ctx, carol, alice); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, alice, carol); !errors.Is(err, store.ErrFriendshipBlocked) {
+		t.Errorf("request to a blocker: got %v, want ErrFriendshipBlocked", err)
+	}
+}
+
+// Two players asking each other at the same moment end up as one accepted
+// friendship, not two pending rows.
+func TestSendFriendRequest_ConcurrentReverseRequests(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	for i := 0; i < 10; i++ {
+		a := env.seedPlayer(t, fmt.Sprintf("a%d", i))
+		b := env.seedPlayer(t, fmt.Sprintf("b%d", i))
+
+		var wg sync.WaitGroup
+		errs := make([]error, 2)
+		for j, pair := range [][2]uuid.UUID{{a, b}, {b, a}} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				_, errs[j] = env.store.SendFriendRequest(ctx, pair[0], pair[1])
+			}()
+		}
+		wg.Wait()
+		for _, err := range errs {
+			if err != nil {
+				t.Fatalf("round %d: %v", i, err)
+			}
+		}
+		rows := friendshipRows(t, env, a, b)
+		if len(rows) != 1 || rows[0].Status != store.FriendshipStatusAccepted {
+			t.Fatalf("round %d: expected one accepted row, got %+v", i, rows)
+		}
+	}
+}
 
 func TestFriendRequestFlow(t *testing.T) {
 	env := newTestEnv(t)
@@ -292,6 +386,8 @@ func TestGetFriendship_BlockWinsOverReverseRow(t *testing.T) {
 }
 
 // A reverse pending request must not hide an accepted friendship.
+// SendFriendRequest no longer creates such a row, but rows written before it
+// started rejecting them can still exist.
 func TestGetFriendship_AcceptedWinsOverReversePending(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
@@ -305,8 +401,10 @@ func TestGetFriendship_AcceptedWinsOverReversePending(t *testing.T) {
 	if _, err := env.store.AcceptFriendRequest(ctx, alice, bob); err != nil {
 		t.Fatalf("AcceptFriendRequest: %v", err)
 	}
-	if _, err := env.store.SendFriendRequest(ctx, bob, alice); err != nil {
-		t.Fatalf("reverse SendFriendRequest: %v", err)
+	if _, err := env.pool.Exec(ctx,
+		`INSERT INTO users.friendships (requester_id, addressee_id, status) VALUES ($1, $2, 'pending')`,
+		bob, alice); err != nil {
+		t.Fatalf("insert legacy reverse pending row: %v", err)
 	}
 
 	f, err := env.store.GetFriendship(ctx, alice, bob)
@@ -559,14 +657,16 @@ func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
 	player := env.seedPlayer(t, "alice")
 	session := uuid.New()
 
-	increment := func(current []store.PlayerAchievement) []store.AchievementUpdate {
+	increment := func(current []store.PlayerAchievement) (store.SessionAchievementWrites, error) {
 		progress := 0
 		for _, a := range current {
 			if a.AchievementKey == "games_played" {
 				progress = a.Progress
 			}
 		}
-		return []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}}
+		return store.SessionAchievementWrites{
+			Updates: []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}},
+		}, nil
 	}
 
 	applied, err := env.store.ApplySessionAchievements(ctx, session, player, increment)
@@ -575,7 +675,7 @@ func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
 	}
 
 	called := false
-	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) []store.AchievementUpdate {
+	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) (store.SessionAchievementWrites, error) {
 		called = true
 		return increment(c)
 	})

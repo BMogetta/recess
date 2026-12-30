@@ -8,15 +8,21 @@ import (
 )
 
 // VoteReady appends playerID to the ready_players array for the session.
-// Returns allVoted=true when every participant in the room has confirmed.
-// Idempotent — safe to call multiple times for the same player.
+// Returns allVoted=true only for the vote that completes the set; a repeated
+// vote changes nothing and returns false, so a late or duplicate vote cannot
+// start the game a second time. ready_players is kept after the game starts:
+// the ready timeout reads it under the session row lock to tell a started
+// game from a no-show.
 func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
 	playerStr := playerID.String()
 
-	_, err := s.pool.Exec(ctx,
+	// finished_at IS NULL: a vote racing the ready timeout blocks on the row
+	// lock the timeout's finish holds, then matches nothing once it commits.
+	tag, err := s.pool.Exec(ctx,
 		`UPDATE game_sessions
 		 SET ready_players = array_append(ready_players, $1::TEXT)
 		 WHERE id = $2
+		   AND finished_at IS NULL
 		   AND NOT ($1::TEXT = ANY(ready_players))`,
 		playerStr, sessionID,
 	)
@@ -25,7 +31,7 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 	}
 
 	// Compare ready_players array length against human player count.
-	var allReady bool
+	var allReady, finished bool
 	err = s.pool.QueryRow(ctx,
 		`SELECT
 		     COALESCE(array_length(gs.ready_players, 1), 0)
@@ -33,15 +39,19 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 		     (SELECT COUNT(*)
 		      FROM room_players rp
 		      JOIN players p ON p.id = rp.player_id
-		      WHERE rp.room_id = gs.room_id AND p.is_bot = FALSE)
+		      WHERE rp.room_id = gs.room_id AND p.is_bot = FALSE),
+		     gs.finished_at IS NOT NULL
 		 FROM game_sessions gs
 		 WHERE gs.id = $1`,
 		sessionID,
-	).Scan(&allReady)
+	).Scan(&allReady, &finished)
 	if err != nil {
 		return false, fmt.Errorf("VoteReady: check all ready: %w", err)
 	}
-	return allReady, nil
+	if finished {
+		return false, fmt.Errorf("VoteReady: %w", ErrSessionFinished)
+	}
+	return allReady && tag.RowsAffected() > 0, nil
 }
 
 // ClearReadyVotes resets the ready_players array to empty for the session.

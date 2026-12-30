@@ -629,12 +629,9 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 	// Sender's channel must receive the dm_read event.
 	select {
 	case msg := <-senderSub.Channel():
-		var env filteredEnvelope
-		if err := json.Unmarshal([]byte(msg.Payload), &env); err != nil {
-			t.Fatalf("unmarshal envelope: %v", err)
-		}
+		// Player channels carry the raw event (ws-gateway forwards it as is).
 		var evt event
-		if err := json.Unmarshal(env.Data, &evt); err != nil {
+		if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
 			t.Fatalf("unmarshal event: %v", err)
 		}
 		if evt.Type != eventDMRead {

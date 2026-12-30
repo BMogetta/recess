@@ -106,8 +106,26 @@ func (m *mockStore) SendFriendRequest(_ context.Context, requesterID, addresseeI
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	key := friendKey(requesterID, addresseeID)
-	if _, ok := m.friendships[key]; ok {
-		return store.Friendship{}, store.ErrConflict
+	revKey := friendKey(addresseeID, requesterID)
+	for _, k := range []string{key, revKey} {
+		f, ok := m.friendships[k]
+		if !ok {
+			continue
+		}
+		switch {
+		case f.Status == store.FriendshipStatusBlocked:
+			return store.Friendship{}, store.ErrFriendshipBlocked
+		case f.Status == store.FriendshipStatusAccepted:
+			return store.Friendship{}, store.ErrAlreadyFriends
+		case k == key:
+			return store.Friendship{}, store.ErrFriendRequestPending
+		}
+	}
+	if rev, ok := m.friendships[revKey]; ok {
+		rev.Status = store.FriendshipStatusAccepted
+		rev.UpdatedAt = time.Now()
+		m.friendships[revKey] = rev
+		return rev, nil
 	}
 	f := store.Friendship{
 		RequesterID: requesterID,
@@ -426,9 +444,13 @@ func (m *mockStore) ListAchievements(_ context.Context, playerID uuid.UUID) ([]s
 	return out, nil
 }
 
-func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) []store.AchievementUpdate) (bool, error) {
+func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) (store.SessionAchievementWrites, error)) (bool, error) {
 	current, _ := m.ListAchievements(ctx, playerID)
-	for _, u := range compute(current) {
+	writes, err := compute(current)
+	if err != nil {
+		return false, err
+	}
+	for _, u := range writes.Updates {
 		if _, err := m.UpsertAchievement(ctx, playerID, u.Key, u.Tier, u.Progress); err != nil {
 			return false, err
 		}

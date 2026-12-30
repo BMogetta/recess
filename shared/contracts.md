@@ -157,6 +157,7 @@ Producer + Worker helpers live in `shared/streams/`.
 |---|---|
 | `rating-service` | Update `ratings` + `rating_history` (ranked only) |
 | `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
+| `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
 **Payload:** session_id, room_id, game_id, mode, ended_by, winner_id,
 is_draw, duration_secs, move_count, players[]
@@ -205,7 +206,11 @@ that serves only its own queue. Routing must be by queue: a server dequeues
 every task in its queues whatever the type, so a shared queue let one bot
 take another bot's task and archive it as "handler not found".
 **Retention:** 2 minutes. **Retry:** 0 (one-shot).
-**Payload:** `{"player_id": "<bot-uuid>"}`
+**Payload:** `{"player_id": "<bot-uuid>", "human_id": "<human-uuid>", "issued_at": "<RFC3339>"}`
+
+bot-runner drops (acks without playing) an activation older than 30s or
+whose human is no longer in `queue:ranked`, and returns the bot to
+`bot:available`. `human_id` and `issued_at` are optional for older tasks.
 
 #### `notification:friendship-requested`
 **Publisher:** user-service (on friend request created).
@@ -227,6 +232,13 @@ take another bot's task and archive it as "handler not found".
 **Queue:** `notification`. **Consumer:** notification-service.
 **Action:** create `achievement_unlocked` notification + WS push to player.
 **Payload:** player_id, achievement_key, tier, tier_name
+
+Delivery goes through a transactional outbox (`users.task_outbox`, owned by
+user-service): the task row commits with the achievement progress, is
+enqueued right after commit, and a relay loop retries anything left
+pending. The Asynq task ID is the `event_id`, so a replay within the 24h
+retention is rejected as a duplicate; notification-service also dedupes on
+`event_id`.
 
 #### Other Asynq tasks
 - `match:expiry` — match-service internal: expires unconfirmed matches

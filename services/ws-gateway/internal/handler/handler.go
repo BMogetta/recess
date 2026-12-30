@@ -154,23 +154,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 
 		go func() {
 			c.ReadPump()
-			if spectator {
-				h.Publish(context.Background(), roomID, hub.Event{
-					Type:    sharedws.EventSpectatorLeft,
-					Payload: map[string]any{"spectator_count": h.SpectatorCount(roomID)},
-				})
-			}
-			if !spectator && ps != nil {
-				// Use background context — the HTTP request context is already
-				// cancelled by the time the WS connection closes.
-				h.Publish(context.Background(), roomID, hub.Event{
-					Type: sharedws.EventPresenceUpdate,
-					Payload: map[string]any{
-						"player_id": playerID.String(),
-						"online":    false,
-					},
-				})
-			}
+			publishRoomLeave(h, ps, roomID, playerID, spectator)
 		}()
 		go c.WritePump()
 	}
@@ -228,7 +212,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 			spectator := !isParticipant
 			c.RoomID = roomID
-			c.Spectator = spectator
+			c.SetSpectator(spectator)
 
 			if !spectator {
 				c.SetPresence(ps)
@@ -280,37 +264,61 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 		c.OnRoomUnsubscribe = func(c *hub.Client) {
 			roomID := c.RoomID
-			spectator := c.Spectator
+			spectator := c.IsSpectator()
 
 			h.UnsubscribeRoom(roomID, c)
-
-			if spectator {
-				h.Publish(context.Background(), roomID, hub.Event{
-					Type:    sharedws.EventSpectatorLeft,
-					Payload: map[string]any{"spectator_count": h.SpectatorCount(roomID)},
-				})
-			}
-			if !spectator && ps != nil {
+			if !spectator && ps != nil && !h.HasParticipant(roomID, c.PlayerID) {
 				_ = ps.Del(context.Background(), c.PlayerID)
-				h.Publish(context.Background(), roomID, hub.Event{
-					Type: sharedws.EventPresenceUpdate,
-					Payload: map[string]any{
-						"player_id": c.PlayerID.String(),
-						"online":    false,
-					},
-				})
 			}
+			publishRoomLeave(h, ps, roomID, c.PlayerID, spectator)
 
 			c.RoomID = uuid.Nil
-			c.Spectator = false
+			c.SetSpectator(false)
 			c.SetPresence(nil)
 		}
 
 		h.SubscribePlayer(playerID, c)
 
-		go c.ReadPump()
+		go func() {
+			c.ReadPump()
+			// ReadPump already left the room and cleared the presence key, but
+			// the rest of the room still has to learn that this player (or
+			// spectator) is gone. RoomID is only written from this goroutine
+			// (control messages run inside ReadPump).
+			if c.RoomID != uuid.Nil {
+				publishRoomLeave(h, ps, c.RoomID, c.PlayerID, c.IsSpectator())
+			}
+		}()
 		go c.WritePump()
 	}
+}
+
+// publishRoomLeave tells the rest of a room that a client left it: the new
+// spectator count for spectators, presence offline for participants. It must
+// run after the client is removed from the room index so the count is right.
+// It uses a background context because the HTTP request context is gone by
+// the time a socket closes.
+func publishRoomLeave(h *hub.Hub, ps *presence.Store, roomID, playerID uuid.UUID, spectator bool) {
+	ctx := context.Background()
+	if spectator {
+		h.Publish(ctx, roomID, hub.Event{
+			Type:    sharedws.EventSpectatorLeft,
+			Payload: map[string]any{"spectator_count": h.SpectatorCount(roomID)},
+		})
+		return
+	}
+	// Another socket of the same player is still in the room (second tab, or
+	// a reconnect that overlapped this socket's close): they are not gone.
+	if ps == nil || h.HasParticipant(roomID, playerID) {
+		return
+	}
+	h.Publish(ctx, roomID, hub.Event{
+		Type: sharedws.EventPresenceUpdate,
+		Payload: map[string]any{
+			"player_id": playerID.String(),
+			"online":    false,
+		},
+	})
 }
 
 // PresenceHandler returns the online/offline status for a list of player IDs.

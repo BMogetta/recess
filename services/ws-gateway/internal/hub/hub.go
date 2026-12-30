@@ -154,19 +154,25 @@ func (h *Hub) UnsubscribePlayer(playerID uuid.UUID, c *Client) {
 // their send channels. ReadPump detects the close and cleans up.
 // Used by the session-revoked consumer to force-disconnect banned players.
 func (h *Hub) DisconnectPlayer(playerID uuid.UUID) {
-	h.pmu.RLock()
-	clients := make([]*Client, 0, len(h.players[playerID]))
-	for c := range h.players[playerID] {
-		clients = append(clients, c)
-	}
-	h.pmu.RUnlock()
-
-	for _, c := range clients {
+	for _, c := range h.playerClients(playerID) {
 		// nil signals WritePump to close; if the buffer is full, close directly.
 		if !c.trySend(nil) {
 			c.closeSend()
 		}
 	}
+}
+
+// HasParticipant reports whether playerID still has a participant (non
+// spectator) connection in the room on this instance. A player can hold
+// several sockets (tabs, or a reconnect that overlaps the old socket's
+// close), and closing one must not mark them offline.
+func (h *Hub) HasParticipant(roomID, playerID uuid.UUID) bool {
+	for _, c := range h.roomClients(roomID) {
+		if c.PlayerID == playerID && !c.IsSpectator() {
+			return true
+		}
+	}
+	return false
 }
 
 // SpectatorCount returns the number of spectators in a room.
@@ -175,7 +181,7 @@ func (h *Hub) SpectatorCount(roomID uuid.UUID) int {
 	defer h.mu.RUnlock()
 	count := 0
 	for c := range h.rooms[roomID] {
-		if c.Spectator {
+		if c.IsSpectator() {
 			count++
 		}
 	}
@@ -272,14 +278,35 @@ func (h *Hub) listenPlayer(ctx context.Context, playerID uuid.UUID) {
 	}
 }
 
-func (h *Hub) fanout(roomID uuid.UUID, eventType EventType, data []byte) {
+// roomClients snapshots a room's clients under the lock. Iterating the live
+// inner map after releasing the lock races with Subscribe/UnsubscribeRoom.
+func (h *Hub) roomClients(roomID uuid.UUID) []*Client {
 	h.mu.RLock()
-	clients := h.rooms[roomID]
-	h.mu.RUnlock()
+	defer h.mu.RUnlock()
+	clients := make([]*Client, 0, len(h.rooms[roomID]))
+	for c := range h.rooms[roomID] {
+		clients = append(clients, c)
+	}
+	return clients
+}
+
+// playerClients is roomClients for the player index.
+func (h *Hub) playerClients(playerID uuid.UUID) []*Client {
+	h.pmu.RLock()
+	defer h.pmu.RUnlock()
+	clients := make([]*Client, 0, len(h.players[playerID]))
+	for c := range h.players[playerID] {
+		clients = append(clients, c)
+	}
+	return clients
+}
+
+func (h *Hub) fanout(roomID uuid.UUID, eventType EventType, data []byte) {
+	clients := h.roomClients(roomID)
 
 	blocked := sharedws.SpectatorBlocklist[eventType]
-	for c := range clients {
-		if blocked && c.Spectator {
+	for _, c := range clients {
+		if blocked && c.IsSpectator() {
 			continue
 		}
 		if c.trySend(data) {
@@ -291,15 +318,11 @@ func (h *Hub) fanout(roomID uuid.UUID, eventType EventType, data []byte) {
 }
 
 func (h *Hub) fanoutSpectatorsOnly(roomID uuid.UUID, eventType EventType, data []byte) {
-	h.mu.RLock()
-	clients := h.rooms[roomID]
-	h.mu.RUnlock()
-
 	if sharedws.SpectatorBlocklist[eventType] {
 		return
 	}
-	for c := range clients {
-		if !c.Spectator {
+	for _, c := range h.roomClients(roomID) {
+		if !c.IsSpectator() {
 			continue
 		}
 		if c.trySend(data) {
@@ -311,11 +334,7 @@ func (h *Hub) fanoutSpectatorsOnly(roomID uuid.UUID, eventType EventType, data [
 }
 
 func (h *Hub) fanoutPlayer(playerID uuid.UUID, data []byte) {
-	h.pmu.RLock()
-	clients := h.players[playerID]
-	h.pmu.RUnlock()
-
-	for c := range clients {
+	for _, c := range h.playerClients(playerID) {
 		if c.trySend(data) {
 			wsMessagesDelivered.WithLabelValues("player_event").Inc()
 		} else {

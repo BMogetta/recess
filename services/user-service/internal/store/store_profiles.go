@@ -101,7 +101,7 @@ func (s *pgStore) ListAchievements(ctx context.Context, playerID uuid.UUID) ([]P
 	return out, rows.Err()
 }
 
-func (s *pgStore) ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) []AchievementUpdate) (bool, error) {
+func (s *pgStore) ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) (SessionAchievementWrites, error)) (bool, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return false, fmt.Errorf("begin: %w", err)
@@ -143,7 +143,11 @@ func (s *pgStore) ApplySessionAchievements(ctx context.Context, sessionID, playe
 		return false, fmt.Errorf("scan achievements: %w", err)
 	}
 
-	for _, u := range compute(current) {
+	writes, err := compute(current)
+	if err != nil {
+		return false, fmt.Errorf("compute achievements: %w", err)
+	}
+	for _, u := range writes.Updates {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO users.player_achievements (player_id, achievement_key, tier, progress)
 			VALUES ($1, $2, $3, $4)
@@ -152,6 +156,14 @@ func (s *pgStore) ApplySessionAchievements(ctx context.Context, sessionID, playe
 			    progress = EXCLUDED.progress
 		`, playerID, u.Key, u.Tier, u.Progress); err != nil {
 			return false, fmt.Errorf("upsert achievement %s: %w", u.Key, err)
+		}
+	}
+	for _, t := range writes.Tasks {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO users.task_outbox (event_id, task_type, queue, payload)
+			VALUES ($1, $2, $3, $4)
+		`, t.EventID, t.TaskType, t.Queue, t.Payload); err != nil {
+			return false, fmt.Errorf("insert outbox task %s: %w", t.TaskType, err)
 		}
 	}
 
