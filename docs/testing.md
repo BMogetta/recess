@@ -306,11 +306,27 @@ It runs
 on pull requests that touch `services/`, `shared/`, `frontend/`, compose
 files, `.env.example`, `infra/`, the seed tool, the smoke test, the
 readiness script or the Makefile, and on pushes to `main` (draft PRs only
-with the label). Add the `run-e2e` label to force a run on any pull request, or
-start it by hand with workflow dispatch. On failure it uploads the merged
-HTML report (`playwright-report`) and each shard's traces
-(`playwright-test-results-N`).
+with the label). On failure it uploads the merged HTML report
+(`playwright-report`) and each shard's traces (`playwright-test-results-N`).
 It is not part of the required `CI Success` check yet.
+
+To force a run on a pull request the filter skips:
+
+- Run it now on the PR's head commit with workflow dispatch:
+  `gh workflow run e2e.yml --ref <branch>` (or "Run workflow" on the Actions
+  tab). Pick the PR's branch, not `main`.
+- Or add the `run-e2e` label: it takes effect on the next push, reopen or
+  ready-for-review, not when the label is added.
+
+Adding a label does not start a run on purpose. GitHub cannot filter label
+events by label name, so a `labeled` trigger would create a new run for
+every label (Dependabot and release-please add labels right after opening a
+PR). Required checks only evaluate the latest run of a workflow on a commit,
+and a skipped `Playwright E2E` counts as passing, so such a run could hide a
+failed one. Without it, the check on a commit is either a real result or a
+skip because the suite does not apply to that PR, which keeps it safe to
+make `Playwright E2E` a required check later. Dispatch runs on a branch
+other than `main` read the image cache but never write it.
 
 Specs that fail because of a known product bug are marked with
 `test.fail(true, '<reason>')`. They still run; when the bug is fixed
