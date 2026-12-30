@@ -225,13 +225,25 @@ and only the owner applies the setup scripts.
 - **Repository work**: a fine-grained personal access token limited to
   `recess` and `recess-deploy`, with Contents, Pull requests, Issues,
   Workflows and Actions read/write, and Metadata, Checks, Commit statuses,
-  Code scanning alerts and Dependabot alerts read. No Administration. Give
-  it to the session as `GH_TOKEN`.
-- **Project**: the Project belongs to the user account. If the fine-grained
-  token cannot update it (`issue-status.sh` fails), use a classic token with
-  only the `project` scope for that script:
+  Deployments, Code scanning alerts, Dependabot alerts and Secret scanning
+  alerts read. No Administration, Secrets, Variables or Webhooks. Give it to
+  the session as `GH_TOKEN`. Checks read matters on `recess-deploy`: the
+  repository is private, so without it `gh pr checks` and the PR check
+  rollup cannot see its CI.
+- **Project**: the Project belongs to the user account, and a fine-grained
+  token cannot reach a user-level Project (GraphQL answers "Resource not
+  accessible by personal access token"). `issue-status.sh` and `project.sh`
+  need a classic token with only the `project` scope:
   `GH_TOKEN=... bash scripts/github/issue-status.sh N "In review"`. That scope
   grants nothing on the repositories.
+- **Checking a token without changing anything**: every REST response
+  carries `X-Accepted-Github-Permissions`. A read that returns 403 with
+  "Resource not accessible by personal access token" means the permission is
+  missing; a 403 that says the feature is disabled means the permission is
+  there. For writes, send an empty body (`gh api -i -X POST
+  repos/OWNER/NAME/issues --input - <<<'{}'`): 422 means the permission is
+  granted, 403 means it is not. Expect `actions/permissions` and
+  `branches/main/protection` to return 403 (no Administration).
 - **Setup scripts**: `apply-all.sh` and the scripts that change settings run
   with the owner's own `gh` login (admin), started by the owner. With a token
   that has no admin rights, `--dry-run` still compares everything except the
