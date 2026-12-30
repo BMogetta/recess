@@ -1,8 +1,11 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -387,6 +390,59 @@ func TestLeaderboardPagination(t *testing.T) {
 	page2, _ := env.store.GetLeaderboard(ctx, "tictactoe", 1, 1, 0, false)
 	if len(page2) != 1 || page2[0].PlayerID != p2 {
 		t.Error("page 2 should have bob")
+	}
+}
+
+// Players with the same display rating must come back in a fixed order,
+// or paging with limit/offset can show one player twice and skip another.
+// Ties break by player_id ascending.
+func TestLeaderboardTiesHaveStableOrder(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	ids := make([]uuid.UUID, 5)
+	for i := range ids {
+		ids[i] = env.seedPlayer(t, fmt.Sprintf("tied%d", i))
+	}
+	// Insert in descending id order so the physical row order disagrees
+	// with the expected tie order.
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(b[:], a[:]) })
+	for _, id := range ids {
+		if err := env.store.UpsertRatings(ctx, []*store.PlayerRating{
+			{PlayerID: id, GameID: "tictactoe", MMR: 1500, DisplayRating: 1520, GamesPlayed: 10},
+		}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var paged []uuid.UUID
+	for offset := 0; offset < len(ids); offset++ {
+		page, err := env.store.GetLeaderboard(ctx, "tictactoe", 1, offset, 0, false)
+		if err != nil {
+			t.Fatalf("GetLeaderboard offset %d: %v", offset, err)
+		}
+		if len(page) != 1 {
+			t.Fatalf("offset %d: got %d rows, want 1", offset, len(page))
+		}
+		paged = append(paged, page[0].PlayerID)
+	}
+
+	want := slices.Clone(ids)
+	slices.SortFunc(want, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	if !slices.Equal(paged, want) {
+		t.Errorf("paged tied rows out of order:\n got  %v\n want %v", paged, want)
+	}
+
+	full, err := env.store.GetLeaderboard(ctx, "tictactoe", len(ids), 0, 0, false)
+	if err != nil {
+		t.Fatalf("GetLeaderboard: %v", err)
+	}
+	got := make([]uuid.UUID, len(full))
+	for i, row := range full {
+		got[i] = row.PlayerID
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("tied rows out of order:\n got  %v\n want %v", got, want)
 	}
 }
 

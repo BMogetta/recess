@@ -68,7 +68,8 @@ type Store interface {
 	// Missing rows are returned with default values — never an error.
 	GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*PlayerRating, error)
 
-	// GetLeaderboard returns up to limit rows ordered by display_rating DESC.
+	// GetLeaderboard returns up to limit rows ordered by display_rating DESC,
+	// ties broken by player_id ASC so limit/offset pages never overlap.
 	// Only players with at least minGames games are included. When includeBots
 	// is false, rows for bot accounts are filtered out so human rankings are
 	// not distorted by the always-on backfill pool.
@@ -201,7 +202,7 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 		  AND r.games_played >= $2
 		  AND p.deleted_at IS NULL
 		  AND ($5::bool OR p.is_bot = FALSE)
-		ORDER BY r.display_rating DESC
+		ORDER BY r.display_rating DESC, r.player_id ASC
 		LIMIT $3 OFFSET $4`
 
 	rows, err := s.db.Query(ctx, q, gameID, minGames, limit, offset, includeBots)
