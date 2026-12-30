@@ -30,6 +30,7 @@ func handleListBotProfiles() http.HandlerFunc {
 		ExplorationC     float64 `json:"exploration_c"`
 		Aggressiveness   float64 `json:"aggressiveness"`
 		RiskAversion     float64 `json:"risk_aversion"`
+		MaxThinkMS       int64   `json:"max_think_ms"`
 	}
 
 	// Build and sort once at construction time — response never changes.
@@ -42,6 +43,7 @@ func handleListBotProfiles() http.HandlerFunc {
 			ExplorationC:     p.ExplorationC,
 			Aggressiveness:   p.Aggressiveness,
 			RiskAversion:     p.RiskAversion,
+			MaxThinkMS:       p.MaxThinkTime.Milliseconds(),
 		})
 	}
 	order := map[string]int{"easy": 0, "medium": 1, "hard": 2, "aggressive": 3}

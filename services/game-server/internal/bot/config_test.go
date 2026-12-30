@@ -129,3 +129,35 @@ func TestProfiles_AllHaveValidParameters(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigFromProfile_ThinkCapIsPerProfile(t *testing.T) {
+	_ = os.Unsetenv("BOT_MAX_THINK_TIME")
+	want := map[string]time.Duration{
+		"easy":       time.Second,
+		"medium":     2 * time.Second,
+		"hard":       3 * time.Second,
+		"aggressive": 2 * time.Second,
+	}
+	for name, limit := range want {
+		cfg, err := bot.ConfigFromProfile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MaxThinkTime != limit {
+			t.Errorf("%s: MaxThinkTime = %v, want %v", name, cfg.MaxThinkTime, limit)
+		}
+	}
+}
+
+func TestConfigFromProfile_EnvOverridesEveryThinkCap(t *testing.T) {
+	t.Setenv("BOT_MAX_THINK_TIME", "750ms")
+	for name := range bot.Profiles {
+		cfg, err := bot.ConfigFromProfile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MaxThinkTime != 750*time.Millisecond {
+			t.Errorf("%s: MaxThinkTime = %v, want the 750ms override", name, cfg.MaxThinkTime)
+		}
+	}
+}

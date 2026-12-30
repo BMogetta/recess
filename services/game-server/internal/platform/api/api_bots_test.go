@@ -125,6 +125,25 @@ func TestListBotProfiles_OrderedEasyFirst(t *testing.T) {
 	}
 }
 
+func TestListBotProfiles_ListsEachThinkCap(t *testing.T) {
+	router, _ := newTestRouter(t)
+
+	w := getJSON(t, router, "/api/v1/bots/profiles")
+	var profiles []map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&profiles)
+
+	want := map[string]float64{"easy": 1000, "medium": 2000, "hard": 3000, "aggressive": 2000}
+	if len(profiles) != len(want) {
+		t.Fatalf("expected %d profiles, got %d", len(want), len(profiles))
+	}
+	for _, p := range profiles {
+		name, _ := p["name"].(string)
+		if got := p["max_think_ms"]; got != want[name] {
+			t.Errorf("%s: max_think_ms = %v, want %v", name, got, want[name])
+		}
+	}
+}
+
 // --- handleAddBot ------------------------------------------------------------
 
 func TestAddBot_Success(t *testing.T) {

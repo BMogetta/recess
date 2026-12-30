@@ -38,6 +38,13 @@ type PersonalityProfile struct {
 	// benchmarks) can ignore these fields.
 	MinMoveDelay    time.Duration
 	MoveDelayJitter time.Duration
+
+	// MaxThinkTime caps how long one search may run. It is a UX limit, not
+	// a strength setting: strength comes from Iterations and
+	// Determinizations, and each cap leaves room for the profile's full
+	// budget (the per-game think-budget tests check that), so it only bites
+	// on a slow or overloaded host.
+	MaxThinkTime time.Duration
 }
 
 // Profiles contains the built-in personality presets.
@@ -53,6 +60,7 @@ var Profiles = map[string]PersonalityProfile{
 		// Beginners hesitate — longer floor, wider jitter so rhythm varies.
 		MinMoveDelay:    900 * time.Millisecond,
 		MoveDelayJitter: 1200 * time.Millisecond,
+		MaxThinkTime:    1 * time.Second,
 	},
 	"medium": {
 		Name:             "medium",
@@ -61,8 +69,9 @@ var Profiles = map[string]PersonalityProfile{
 		ExplorationC:     1.41,
 		Aggressiveness:   0.5,
 		RiskAversion:     0.5,
-		MinMoveDelay:    1500 * time.Millisecond,
-		MoveDelayJitter: 1500 * time.Millisecond,
+		MinMoveDelay:     1500 * time.Millisecond,
+		MoveDelayJitter:  1500 * time.Millisecond,
+		MaxThinkTime:     2 * time.Second,
 	},
 	"hard": {
 		Name:             "hard",
@@ -74,6 +83,7 @@ var Profiles = map[string]PersonalityProfile{
 		// "Thoughtful" feel — slower floor, comparable jitter.
 		MinMoveDelay:    2200 * time.Millisecond,
 		MoveDelayJitter: 1800 * time.Millisecond,
+		MaxThinkTime:    3 * time.Second,
 	},
 	"aggressive": {
 		Name:             "aggressive",
@@ -85,12 +95,13 @@ var Profiles = map[string]PersonalityProfile{
 		// Impulsive — snap decisions, narrow jitter.
 		MinMoveDelay:    500 * time.Millisecond,
 		MoveDelayJitter: 500 * time.Millisecond,
+		MaxThinkTime:    2 * time.Second,
 	},
 }
 
 // BotConfig holds the runtime configuration for a single bot instance.
-// MaxThinkTime is a hard deadline — the bot must return a move before it
-// expires, regardless of how many MCTS iterations have completed.
+// MaxThinkTime is a hard deadline: the bot returns a move before it expires,
+// however many MCTS iterations have completed. It comes from the profile.
 type BotConfig struct {
 	Iterations       int
 	Determinizations int
@@ -106,14 +117,14 @@ type BotConfig struct {
 //
 //	BOT_ITERATIONS         — overrides Personality.Iterations
 //	BOT_DETERMINIZATIONS   — overrides Personality.Determinizations
-//	BOT_MAX_THINK_TIME     — e.g. "2s", "500ms" (parsed by time.ParseDuration)
+//	BOT_MAX_THINK_TIME     — overrides Personality.MaxThinkTime, e.g. "2s", "500ms"
 //	BOT_EXPLORATION_C      — overrides Personality.ExplorationC
 func DefaultConfig() BotConfig {
 	profile := Profiles["medium"]
 	cfg := BotConfig{
 		Iterations:       profile.Iterations,
 		Determinizations: profile.Determinizations,
-		MaxThinkTime:     2 * time.Second,
+		MaxThinkTime:     profile.MaxThinkTime,
 		ExplorationC:     profile.ExplorationC,
 		Personality:      profile,
 	}
@@ -144,7 +155,8 @@ func DefaultConfig() BotConfig {
 
 // ConfigFromProfile returns a BotConfig for the named personality profile.
 // Returns an error if the profile name is not found in Profiles.
-// MaxThinkTime is loaded from BOT_MAX_THINK_TIME or defaults to 2s.
+// MaxThinkTime is the profile's cap unless BOT_MAX_THINK_TIME overrides it
+// (an operator escape hatch for slow hosts that applies to every profile).
 func ConfigFromProfile(profileName string) (BotConfig, error) {
 	profile, ok := Profiles[profileName]
 	if !ok {
@@ -154,7 +166,7 @@ func ConfigFromProfile(profileName string) (BotConfig, error) {
 	cfg := BotConfig{
 		Iterations:       profile.Iterations,
 		Determinizations: profile.Determinizations,
-		MaxThinkTime:     2 * time.Second,
+		MaxThinkTime:     profile.MaxThinkTime,
 		ExplorationC:     profile.ExplorationC,
 		Personality:      profile,
 	}

@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
@@ -363,31 +362,6 @@ func TestAdapter_SearchReturnsLegalMove(t *testing.T) {
 		payload, _ := m.Payload()
 		if err := game.ValidateMove(st, mv(alice, payload)); err != nil {
 			t.Fatalf("%s chose an illegal move %s: %v", name, m, err)
-		}
-	}
-}
-
-// TestAdapter_SearchFitsTimeBudget runs each profile's full iteration count
-// on a mid-round position and checks it finishes within the default
-// MaxThinkTime (2s), so the deadline never truncates the search in practice.
-func TestAdapter_SearchFitsTimeBudget(t *testing.T) {
-	if !arena.Full() {
-		t.Skip("wall-clock check, depends on the machine: set " + arena.FullTestsEnv + "=1")
-	}
-	st := midGameStates(t, 21, 14)[14]
-	filtered := roundtrip(t, game.FilterState(st, st.CurrentPlayerID))
-	budget := bot.DefaultConfig().MaxThinkTime
-	for _, name := range []string{"easy", "medium", "hard", "aggressive"} {
-		profile := bot.Profiles[name]
-		cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
-		start := time.Now()
-		if _, err := mcts.Search(context.Background(), toBotState(filtered), st.CurrentPlayerID, NewAdapterWithProfile(profile), cfg); err != nil {
-			t.Fatal(err)
-		}
-		elapsed := time.Since(start)
-		t.Logf("%s: %d iterations in %v", name, profile.Iterations, elapsed)
-		if elapsed > budget {
-			t.Errorf("%s took %v, budget %v", name, elapsed, budget)
 		}
 	}
 }

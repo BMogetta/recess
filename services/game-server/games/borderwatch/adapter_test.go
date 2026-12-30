@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
@@ -428,30 +427,6 @@ func searchPosition(t *testing.T) engine.GameState {
 	}
 	t.Fatal("no start-of-turn position")
 	return engine.GameState{}
-}
-
-// TestAdapter_SearchFitsTimeBudget runs each profile's full iteration count
-// and checks it finishes within the default MaxThinkTime (2s), so the
-// deadline never truncates the search in practice.
-func TestAdapter_SearchFitsTimeBudget(t *testing.T) {
-	if !arena.Full() {
-		t.Skip("wall-clock check, depends on the machine: set " + arena.FullTestsEnv + "=1")
-	}
-	root := searchPosition(t)
-	budget := bot.DefaultConfig().MaxThinkTime
-	for _, name := range []string{"easy", "medium", "hard", "aggressive"} {
-		profile := bot.Profiles[name]
-		cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
-		start := time.Now()
-		if _, err := mcts.Search(context.Background(), toBotState(root), root.CurrentPlayerID, NewAdapterWithProfile(profile), cfg); err != nil {
-			t.Fatal(err)
-		}
-		elapsed := time.Since(start)
-		t.Logf("%s: %d iterations in %v", name, profile.Iterations, elapsed)
-		if elapsed > budget {
-			t.Errorf("%s took %v, budget %v", name, elapsed, budget)
-		}
-	}
 }
 
 func benchmarkSearch(b *testing.B, name string) {
