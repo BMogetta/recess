@@ -21,7 +21,6 @@
 package rootaccess
 
 import (
-	"encoding/json"
 	"math/rand"
 	"sync"
 	"sync/atomic"
@@ -348,54 +347,63 @@ func debuggerResolveMoves(s engine.GameState) []bot.BotMove {
 	return moves
 }
 
-// The move builders write the JSON by hand, byte for byte what
-// bot.MoveFromPayload would produce (keys sorted, strings escaped by
-// encoding/json), because ValidMoves runs on every ply of every rollout.
+// The move builders return bot.MoveFromPayload's canonical encoding,
+// memoized per (card, target, guess): ValidMoves runs on every ply of every
+// rollout, and a game only ever produces a small set of distinct moves.
 
 func makeMoveNoTarget(card CardName) bot.BotMove {
-	return bot.BotMove(`{"card":` + jsonQuote(string(card)) + `}`)
+	return cachedMove(moveKey{card: card})
 }
 
 func makeMoveWithTarget(card CardName, target string) bot.BotMove {
-	return bot.BotMove(`{"card":` + jsonQuote(string(card)) + `,"target_player_id":` + jsonQuote(target) + `}`)
+	return cachedMove(moveKey{card: card, target: target})
 }
 
 func makeGuardMove(target string, guess CardName) bot.BotMove {
-	return bot.BotMove(`{"card":` + jsonQuote(string(CardPing)) + `,"guess":` + jsonQuote(string(guess)) + `,"target_player_id":` + jsonQuote(target) + `}`)
+	return cachedMove(moveKey{card: CardPing, target: target, guess: guess})
 }
 
-// jsonQuote returns s quoted exactly as encoding/json encodes it. The
-// inputs are card names and the player IDs of a game, a small set, so the
-// result is memoized: rollouts call this on every ply.
-func jsonQuote(s string) string {
-	quoteMu.RLock()
-	q, ok := quoteCache[s]
-	quoteMu.RUnlock()
+type moveKey struct {
+	card   CardName
+	target string
+	guess  CardName
+}
+
+func cachedMove(k moveKey) bot.BotMove {
+	moveMu.RLock()
+	m, ok := moveCache[k]
+	moveMu.RUnlock()
 	if ok {
-		return q
+		return m
 	}
-	raw, err := json.Marshal(s)
+	payload := map[string]any{"card": string(k.card)}
+	if k.target != "" {
+		payload["target_player_id"] = k.target
+	}
+	if k.guess != "" {
+		payload["guess"] = string(k.guess)
+	}
+	m, err := bot.MoveFromPayload(payload)
 	if err != nil {
-		// Marshalling a string never fails; keep a valid JSON string anyway.
-		raw = []byte(`""`)
+		// A map of strings always encodes; never cache a failure.
+		return m
 	}
-	q = string(raw)
-	quoteMu.Lock()
-	if len(quoteCache) >= maxCachedQuotes {
+	moveMu.Lock()
+	if len(moveCache) >= maxCachedMoves {
 		// Player IDs change across games in a long-lived bot-runner.
-		quoteCache = make(map[string]string)
+		moveCache = make(map[moveKey]bot.BotMove)
 	}
-	quoteCache[s] = q
-	quoteMu.Unlock()
-	return q
+	moveCache[k] = m
+	moveMu.Unlock()
+	return m
 }
 
-// maxCachedQuotes bounds the quote memo; card names refill it at once.
-const maxCachedQuotes = 4096
+// maxCachedMoves bounds the move memo; a game refills it within a few plies.
+const maxCachedMoves = 4096
 
 var (
-	quoteMu    sync.RWMutex
-	quoteCache = map[string]string{}
+	moveMu    sync.RWMutex
+	moveCache = map[moveKey]bot.BotMove{}
 )
 
 // maxCachedPayloads bounds the parsed-move cache. Moves name player IDs, so
