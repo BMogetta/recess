@@ -10,20 +10,41 @@ import (
 	"github.com/google/uuid"
 )
 
+// ServiceUserService is the service column of rows user-service writes for
+// its own admin actions.
+const ServiceUserService = "user-service"
+
 // AuditLog represents a single admin audit log entry.
 type AuditLog struct {
-	ID         uuid.UUID        `json:"id"`
-	ActorID    uuid.UUID        `json:"actor_id"`
-	Action     string           `json:"action"`
-	TargetType string           `json:"target_type"`
-	TargetID   string           `json:"target_id"`
-	Details    json.RawMessage  `json:"details,omitempty"`
-	CreatedAt  time.Time        `json:"created_at"`
+	ID         uuid.UUID       `json:"id"`
+	ActorID    uuid.UUID       `json:"actor_id"`
+	Action     string          `json:"action"`
+	TargetType string          `json:"target_type"`
+	TargetID   string          `json:"target_id"`
+	Details    json.RawMessage `json:"details,omitempty"`
+	// Service is where the action happened: user-service, or the service
+	// that sent the audit:record task.
+	Service   string    `json:"service"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// RemoteAuditEntry is an audit:record task from another service. EventID is
+// the task's idempotency key.
+type RemoteAuditEntry struct {
+	EventID    uuid.UUID
+	Service    string
+	ActorID    uuid.UUID
+	Action     string
+	TargetType string
+	TargetID   string
+	Details    map[string]any
+	OccurredAt time.Time
 }
 
 // AuditFilter holds optional filters for listing audit logs.
 type AuditFilter struct {
 	ActorID    *uuid.UUID
+	Service    *string
 	Action     *string
 	TargetType *string
 	From       *time.Time
@@ -43,14 +64,42 @@ func (s *pgStore) LogAction(ctx context.Context, actorID uuid.UUID, action, targ
 	}
 
 	_, err := s.db.Exec(ctx,
-		`INSERT INTO admin.audit_logs (actor_id, action, target_type, target_id, details)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		actorID, action, targetType, targetID, detailsJSON,
+		`INSERT INTO admin.audit_logs (actor_id, action, target_type, target_id, details, service)
+		 VALUES ($1, $2, $3, $4, $5, $6)`,
+		actorID, action, targetType, targetID, detailsJSON, ServiceUserService,
 	)
 	if err != nil {
 		return fmt.Errorf("LogAction: %w", err)
 	}
 	return nil
+}
+
+// RecordRemoteAudit writes an audit:record task once: a redelivered task
+// (same event_id) is ignored. created_at is when the action happened, not
+// when the task arrived. Reports whether a row was inserted.
+func (s *pgStore) RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error) {
+	var detailsJSON []byte
+	if e.Details != nil {
+		var err error
+		detailsJSON, err = json.Marshal(e.Details)
+		if err != nil {
+			return false, fmt.Errorf("RecordRemoteAudit marshal details: %w", err)
+		}
+	}
+	occurred := e.OccurredAt
+	if occurred.IsZero() {
+		occurred = time.Now()
+	}
+	tag, err := s.db.Exec(ctx,
+		`INSERT INTO admin.audit_logs (actor_id, action, target_type, target_id, details, service, event_id, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		 ON CONFLICT (event_id) DO NOTHING`,
+		e.ActorID, e.Action, e.TargetType, e.TargetID, detailsJSON, e.Service, e.EventID, occurred,
+	)
+	if err != nil {
+		return false, fmt.Errorf("RecordRemoteAudit: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]AuditLog, error) {
@@ -63,6 +112,11 @@ func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]Audi
 	if filter.ActorID != nil {
 		clauses = append(clauses, fmt.Sprintf("actor_id = $%d", idx))
 		args = append(args, *filter.ActorID)
+		idx++
+	}
+	if filter.Service != nil {
+		clauses = append(clauses, fmt.Sprintf("service = $%d", idx))
+		args = append(args, *filter.Service)
 		idx++
 	}
 	if filter.Action != nil {
@@ -86,7 +140,7 @@ func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]Audi
 		idx++
 	}
 
-	query := "SELECT id, actor_id, action, target_type, target_id, details, created_at FROM admin.audit_logs"
+	query := "SELECT id, actor_id, action, target_type, target_id, details, service, created_at FROM admin.audit_logs"
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
@@ -108,7 +162,7 @@ func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]Audi
 	logs := []AuditLog{}
 	for rows.Next() {
 		var l AuditLog
-		if err := rows.Scan(&l.ID, &l.ActorID, &l.Action, &l.TargetType, &l.TargetID, &l.Details, &l.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.ActorID, &l.Action, &l.TargetType, &l.TargetID, &l.Details, &l.Service, &l.CreatedAt); err != nil {
 			return nil, fmt.Errorf("ListAuditLogs scan: %w", err)
 		}
 		logs = append(logs, l)

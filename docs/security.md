@@ -120,8 +120,15 @@ What each role may do to others:
 
 ### Audit trail
 
-user-service appends its admin actions to `admin.audit_logs` (actor, action,
-target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
+`admin.audit_logs`, owned by user-service, is the single audit trail for
+admin actions in every service. Each row has the actor, action, target,
+details, time and `service` (where the action happened). Managers read it at
+`GET /api/v1/admin/audit-logs`, filterable by `service`, `action`,
+`target_type`, `actor` and time. Other services send their rows as
+`audit:record` Asynq tasks from a transactional outbox (see
+`shared/contracts.md`); user-service writes them once per `event_id`.
+
+user-service appends its own admin actions directly:
 `ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
 `role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
 type, and `delivery`: `delivered` when Redis accepted the publish, `failed`

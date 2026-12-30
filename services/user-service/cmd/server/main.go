@@ -11,13 +11,17 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/recess/services/user-service/internal/api"
+	"github.com/recess/services/user-service/internal/audit"
 	"github.com/recess/services/user-service/internal/consumer"
 	"github.com/recess/services/user-service/internal/outbox"
 	usgrpc "github.com/recess/services/user-service/internal/grpc"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/events"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
@@ -74,6 +78,28 @@ func main() {
 	defer func() { _ = asynqClient.Close() }()
 
 	pub := api.NewPublisher(rdb, asynqClient)
+
+	// --- Asynq server (queue "user": audit:record from other services) ------
+	asynqRedis := asynq.RedisClientOpt{
+		Addr:     rdb.Options().Addr,
+		Password: rdb.Options().Password,
+		DB:       rdb.Options().DB,
+	}
+	asynqInspector := asynq.NewInspector(asynqRedis)
+	defer func() { _ = asynqInspector.Close() }()
+	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, events.QueueUser))
+	asynqSrv := asynq.NewServer(asynqRedis, asynq.Config{
+		Concurrency: 4,
+		Queues:      map[string]int{events.QueueUser: 1},
+	})
+	asynqMux := asynq.NewServeMux()
+	asynqMux.Use(asynqx.Middleware())
+	asynqMux.HandleFunc(events.TaskAuditRecord, audit.NewHandler(st, slog.Default()).HandleAuditRecord)
+	go func() {
+		if err := asynqSrv.Run(asynqMux); err != nil {
+			slog.Error("asynq server error", "error", err)
+		}
+	}()
 
 	// --- JSON Schema validation ----------------------------------------------
 	schemaReg, err := sharedmw.NewSchemaRegistry()
@@ -157,5 +183,6 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("HTTP shutdown error", "error", err)
 	}
+	asynqSrv.Shutdown()
 	grpcServer.GracefulStop()
 }

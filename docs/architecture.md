@@ -49,6 +49,7 @@ events carry an `event_id` UUID for idempotency. Event structs live in
 | `bot:activate:<botID>` | Asynq (queue `bot-activate:<botID>`) | match-service | bot-runner |
 | `queue:match_expiry` | Asynq (queue `match`) | match-service | match-service |
 | `notification:*` | Asynq (queue `notification`) | user-service | notification-service |
+| `audit:record` | Asynq (queue `user`) | game-server, chat-service | user-service |
 | `player.session.revoked` | Pub/Sub | auth-service | ws-gateway |
 | `admin.broadcast.sent` | Pub/Sub | user-service | ws-gateway |
 | Queue events (`match_found`, `match_ready`, `match_cancelled`, `queue_joined`, `queue_left`) | Pub/Sub `player.{playerID}` | match-service | ws-gateway → frontend, bot-runner |

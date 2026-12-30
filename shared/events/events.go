@@ -284,3 +284,27 @@ type PlayerSessionRevoked struct {
 	SessionID string `json:"session_id"` // revoked family (sid); empty = every family of the player
 	Reason    string `json:"reason"`     // "logout" | "refresh_reuse" | "banned" | "role_changed"
 }
+
+// ─── audit tasks ─────────────────────────────────────────────────────────────
+
+// Asynq task: audit:record (queue "user")
+// Published by: game-server (session force-close) and chat-service (room
+// message hidden, owner reading another player's DMs), from their task
+// outbox (shared/taskoutbox).
+// Consumer:
+//   user-service → one admin.audit_logs row, deduplicated on event_id
+type AuditRecord struct {
+	Meta
+	Service    string         `json:"service"`  // producing service, e.g. "game-server"
+	ActorID    string         `json:"actor_id"` // UUID of the admin who acted
+	Action     string         `json:"action"`   // e.g. "session_force_closed"
+	TargetType string         `json:"target_type"`
+	TargetID   string         `json:"target_id"`
+	Details    map[string]any `json:"details,omitempty"`
+}
+
+// TaskAuditRecord is the Asynq task type of AuditRecord.
+const TaskAuditRecord = "audit:record"
+
+// QueueUser is the Asynq queue user-service serves.
+const QueueUser = "user"

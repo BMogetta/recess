@@ -10,7 +10,8 @@
     "target_type": { "type": "string" },
     "target_id": { "type": "string" },
     "details": { "type": "object" },
+    "service": { "type": "string", "enum": ["user-service", "game-server", "chat-service"] },
     "created_at": { "type": "string", "format": "date-time" }
   },
-  "required": ["id", "actor_id", "action", "target_type", "target_id", "created_at"]
+  "required": ["id", "actor_id", "action", "target_type", "target_id", "service", "created_at"]
 }

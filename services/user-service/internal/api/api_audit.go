@@ -26,6 +26,9 @@ func handleListAuditLogs(st store.Store) http.HandlerFunc {
 			}
 			filter.ActorID = &id
 		}
+		if v := q.Get("service"); v != "" {
+			filter.Service = &v
+		}
 		if v := q.Get("action"); v != "" {
 			filter.Action = &v
 		}

@@ -22,9 +22,9 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
          ─────────────────────────────────────────────
                        Async transports
          ─────────────────────────────────────────────
-   Streams (fan-out)   Asynq (point-to-point)   Pub/Sub (replica fan-out + per-connection)
-        │                       │                            │
-   rating, user           bot-runner, notification     ws-gateway (service + per-conn)
+   Streams (fan-out)   Asynq (point-to-point)        Pub/Sub (replica fan-out + per-connection)
+        │                       │                                 │
+   rating, user      bot-runner, notification, user     ws-gateway (service + per-conn)
 ```
 
 **Communication layers:**
@@ -297,6 +297,32 @@ pending. The Asynq task ID is the `event_id`, so a replay within the 24h
 retention is rejected as a duplicate; notification-service also dedupes on
 `event_id`.
 
+#### `audit:record`
+**Publisher:** game-server (session force-close) and chat-service (room
+message hidden, an owner reading another player's DMs).
+**Queue:** `user`. **Consumer:** user-service.
+**Action:** append one row to `admin.audit_logs` with the producer in
+`service`, so the admin panel shows a single trail for every admin action.
+**Payload:** event_id, occurred_at, version, service (`game-server` |
+`chat-service`), actor_id, action, target_type, target_id, details (object,
+optional)
+
+| Producer | action | target_type / target_id | details |
+|---|---|---|---|
+| game-server | `session_force_closed` | `session` / session ID | reason, room_id, game_id, mode |
+| chat-service | `message_hidden` | `room_message` / message ID | room_id |
+| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | player_a, player_b |
+
+Delivery goes through a transactional outbox: the `task_outbox` table
+(default schema, one `producer` column; `shared/taskoutbox`). The task row
+commits with the admin action (or, for a DM read, before the messages are
+returned), is enqueued right after commit, and a relay loop in each
+producer retries its own pending rows. The Asynq task ID is the `event_id`
+and `admin.audit_logs.event_id` is unique, so a replay never writes a
+second row. user-service drops a malformed task without retry
+(`asynq.SkipRetry`, archived) and retries store failures (MaxRetry 5). The
+row's `created_at` is the payload's `occurred_at`.
+
 #### Other Asynq tasks
 - `queue:match_expiry` (queue `match`): match-service internal, resolves a
   proposal whose 30s confirmation window passed. Payload `{"match_id"}`,
@@ -420,7 +446,7 @@ rules depend on them.
 
 **Asynq** (label `queue`; read from Redis at scrape time by the service that
 runs the queue's server: game-server `game`, match-service `match`,
-notification-service `notification`):
+notification-service `notification`, user-service `user`):
 
 | Metric | Type | Meaning |
 |---|---|---|
@@ -481,6 +507,10 @@ recess/
                             Asynq task payloads, and Pub/Sub messages)
     streams/
       *.go               ← Redis Streams Producer + Worker (fan-out events)
+    taskoutbox/
+      taskoutbox.go      ← transactional outbox for Asynq tasks (task_outbox)
+    audit/
+      audit.go           ← audit:record task builder
     ws/
       ws.go              ← client-facing WS event types
     middleware/

@@ -547,3 +547,28 @@ func TestSetPlayerRole_GenericErrors(t *testing.T) {
 		})
 	}
 }
+
+// The audit view can be narrowed to the service where the action happened.
+func TestListAuditLogs_FilterByService(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	_ = st.LogAction(context.Background(), manager, "ban_issued", "player", uuid.NewString(), nil)
+	_, _ = st.RecordRemoteAudit(context.Background(), store.RemoteAuditEntry{
+		EventID: uuid.New(), Service: "chat-service", ActorID: manager,
+		Action: "message_hidden", TargetType: "room_message", TargetID: uuid.NewString(),
+	})
+
+	rec := getJSONAs(t, router, "/api/v1/admin/audit-logs?service=chat-service", manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var logs []store.AuditLog
+	if err := json.NewDecoder(rec.Body).Decode(&logs); err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Service != "chat-service" || logs[0].Action != "message_hidden" {
+		t.Fatalf("unexpected rows: %+v", logs)
+	}
+}

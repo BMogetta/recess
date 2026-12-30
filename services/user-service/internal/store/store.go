@@ -222,6 +222,9 @@ type Store interface {
 	// Admin — audit logs
 	LogAction(ctx context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error
 	ListAuditLogs(ctx context.Context, filter AuditFilter) ([]AuditLog, error)
+	// RecordRemoteAudit writes an audit:record task from another service,
+	// once per event_id.
+	RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error)
 
 	// Player settings
 	GetPlayerSettings(ctx context.Context, playerID uuid.UUID) (PlayerSettings, error)

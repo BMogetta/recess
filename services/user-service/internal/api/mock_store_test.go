@@ -648,9 +648,21 @@ func (m *mockStore) LogAction(_ context.Context, actorID uuid.UUID, action, targ
 		TargetType: targetType,
 		TargetID:  targetID,
 		Details:   detailsJSON,
+		Service:   store.ServiceUserService,
 		CreatedAt: time.Now(),
 	})
 	return nil
+}
+
+func (m *mockStore) RecordRemoteAudit(_ context.Context, e store.RemoteAuditEntry) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	details, _ := json.Marshal(e.Details)
+	m.auditLogs = append(m.auditLogs, store.AuditLog{
+		ID: uuid.New(), ActorID: e.ActorID, Action: e.Action, TargetType: e.TargetType,
+		TargetID: e.TargetID, Details: details, Service: e.Service, CreatedAt: e.OccurredAt,
+	})
+	return true, nil
 }
 
 func (m *mockStore) ListAuditLogs(_ context.Context, filter store.AuditFilter) ([]store.AuditLog, error) {
@@ -659,6 +671,9 @@ func (m *mockStore) ListAuditLogs(_ context.Context, filter store.AuditFilter) (
 	var out []store.AuditLog
 	for _, l := range m.auditLogs {
 		if filter.ActorID != nil && l.ActorID != *filter.ActorID {
+			continue
+		}
+		if filter.Service != nil && l.Service != *filter.Service {
 			continue
 		}
 		if filter.Action != nil && l.Action != *filter.Action {
