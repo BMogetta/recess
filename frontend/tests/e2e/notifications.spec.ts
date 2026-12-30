@@ -13,6 +13,17 @@ interface Notification {
   id: string
   type: string
   action_taken: string | null
+  payload: { from_player_id?: string } | null
+}
+
+/**
+ * True for a pending friend request from `fromId`. Pool players are reused by
+ * other tests, so the addressee may hold pending requests from other senders.
+ */
+function isPendingRequestFrom(n: Notification, fromId: string): boolean {
+  return (
+    n.type === 'friend_request' && n.action_taken == null && n.payload?.from_player_id === fromId
+  )
 }
 
 test.describe('Notifications', () => {
@@ -35,9 +46,7 @@ test.describe('Notifications', () => {
           )
           if (!r.ok()) return false
           const data = await r.json()
-          return data.items.some(
-            (n: Notification) => n.type === 'friend_request' && n.action_taken == null,
-          )
+          return data.items.some((n: Notification) => isPendingRequestFrom(n, p1Id))
         },
         { timeout: 10_000, message: 'P2 should have a friend_request notification' },
       )
@@ -63,9 +72,7 @@ test.describe('Notifications', () => {
           )
           if (!r.ok()) return false
           const d = await r.json()
-          friendReqNotif = d.items.find(
-            (n: Notification) => n.type === 'friend_request' && n.action_taken == null,
-          )
+          friendReqNotif = d.items.find((n: Notification) => isPendingRequestFrom(n, p1Id))
           return !!friendReqNotif
         },
         { timeout: 10_000, message: 'P2 should have a friend_request notification' },

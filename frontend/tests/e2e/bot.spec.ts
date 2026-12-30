@@ -28,11 +28,8 @@ async function setupAndStartGameWithBot(p1: Page, p1Id: string): Promise<string>
   // Wait for the bot to appear in the player list.
   await expect(p1.getByTestId('player-count')).toContainText('2/2', { timeout: 5000 })
 
-  // Close bot popover if still open (room is now full so the button gets disabled).
-  const backdrop = p1.locator('[class*="popoverBackdrop"]')
-  if (await backdrop.isVisible().catch(() => false)) {
-    await backdrop.click({ position: { x: 5, y: 5 } })
-  }
+  // Close the bot panel if it is still open (Escape closes every room panel).
+  await p1.keyboard.press('Escape')
 
   // Start the game.
   await expect(p1.getByTestId('start-game-btn')).toBeEnabled({ timeout: 5000 })

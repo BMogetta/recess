@@ -19,7 +19,7 @@ import {
   ADMIN_RESERVED_INDEX,
   acquirePlayers,
   acquireSpecificPlayers,
-  type PoolPlayer,
+  BAN_TARGET_RESERVED_INDEX,
   RANKED_RESERVED_INDICES,
   releasePlayers,
 } from './player-pool'
@@ -45,20 +45,33 @@ export async function cleanupPlayer(page: Page, playerId: string) {
       })
     }
   }
-  // Leave any waiting rooms (no session yet — not covered above)
-  const roomsRes = await page.request.get('/api/v1/rooms')
-  if (roomsRes.ok()) {
-    const body = await roomsRes.json()
-    const items: { room: { id: string; status: string }; players: { id: string }[] }[] =
-      body.items ?? []
+  // Leave any waiting rooms (no session yet, so not covered above). The list is
+  // paginated and earlier tests leave many rooms behind, so a single page can
+  // miss the player's room; the lobby then redirects the player into it.
+  for (const roomId of await waitingRoomsOf(page, playerId)) {
+    await page.request.post(`/api/v1/rooms/${roomId}/leave`, { data: {} })
+  }
+}
+
+type WaitingRoomItem = { room: { id: string; status: string }; players: { id: string }[] }
+
+// Collects every page before leaving anything: leaving shifts the offsets.
+async function waitingRoomsOf(page: Page, playerId: string): Promise<string[]> {
+  const pageSize = 100
+  const roomIds: string[] = []
+  for (let offset = 0; ; offset += pageSize) {
+    const res = await page.request.get(`/api/v1/rooms?limit=${pageSize}&offset=${offset}`)
+    if (!res.ok()) break
+    const body: { items?: WaitingRoomItem[]; total?: number } = await res.json()
+    const items = body.items ?? []
     for (const item of items) {
-      if (item.players.some(p => p.id === playerId) && item.room.status === 'waiting') {
-        await page.request.post(`/api/v1/rooms/${item.room.id}/leave`, {
-          data: {},
-        })
+      if (item.room.status === 'waiting' && item.players.some(p => p.id === playerId)) {
+        roomIds.push(item.room.id)
       }
     }
+    if (items.length < pageSize || offset + pageSize >= (body.total ?? 0)) break
   }
+  return roomIds
 }
 
 // --- Types ------------------------------------------------------------------
@@ -78,6 +91,10 @@ export interface Players3 extends Players2 {
   p3Id: string
 }
 
+export interface BanTarget {
+  id: string
+}
+
 export interface Players1 {
   p1: Page
   p1Ctx: BrowserContext
@@ -92,6 +109,7 @@ export const test = base.extend<{
   singlePlayer: Players1
   rankedPlayers: Players2
   adminPlayer: Players1
+  banTarget: BanTarget
 }>({
   players: async ({ browser }, use, testInfo) => {
     const testId = `${testInfo.workerIndex}-${testInfo.testId}`
@@ -234,6 +252,18 @@ export const test = base.extend<{
     })
 
     await p1Ctx.close().catch(() => {})
+    releasePlayers(pool, testId)
+  },
+
+  /**
+   * Reserved player for the admin ban test. No page is opened: the ban
+   * revokes the player's sessions, so the slot is never logged in again.
+   */
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructuring pattern
+  banTarget: async ({}, use, testInfo) => {
+    const testId = `${testInfo.workerIndex}-${testInfo.testId}`
+    const pool = acquireSpecificPlayers([BAN_TARGET_RESERVED_INDEX], testId)
+    await use({ id: pool[0].id })
     releasePlayers(pool, testId)
   },
 

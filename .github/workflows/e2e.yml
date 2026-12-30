@@ -4,6 +4,24 @@ name: E2E Tests
 # full test stack, booted the documented way: make up-test, make seed-test,
 # make smoke-test, then Playwright.
 #
+# Layout:
+#   changes   decides whether the suite runs at all.
+#   images    one job per image (9 compose services + seed-test), in
+#             parallel. Each reads its own GitHub Actions cache scope, so an
+#             image whose inputs did not change is a cache hit and only
+#             exported; only the changed images compile. The image is handed
+#             to the test jobs as a `docker save` tarball artifact. Nothing is
+#             pushed to a registry, so pull requests need no write token.
+#   e2e       two shards, each loading the images and booting its own stack
+#             (make up-test PREBUILT=1), then `playwright test --shard=N/2`.
+#   report    merges the shard blob reports into one HTML report on failure.
+#   Playwright E2E  aggregates the jobs above into one stable check name.
+#
+# Why not reuse the CD images from GHCR: CD publishes linux/arm64 only (for
+# the cluster), and its frontend is built without VITE_TEST_MODE, so it has no
+# test IDs. Rebuilding from the cache is correct by construction (a changed
+# input always rebuilds) and costs about as much as pulling.
+#
 # When it runs:
 #   - pull_request to main that touches anything the stack is built from
 #     (see the `e2e` filter in the changes job);
@@ -15,8 +33,8 @@ name: E2E Tests
 # Deliberately not part of the required "CI Success" aggregate in ci.yml: it
 # should first show a run history on main that is green and not flaky.
 # Before making it required, note that an unrelated `labeled` event creates a
-# run where this job is skipped, and a skipped required check counts as
-# passing; gate it through an always-running job first.
+# run where the aggregate job is skipped, and a skipped required check counts
+# as passing; gate it through an always-running job first.
 
 on:
   pull_request:
@@ -33,7 +51,8 @@ concurrency:
     e2e-${{ github.event.pull_request.number || github.ref }}${{
     github.event.action == 'labeled' && github.event.label.name != 'run-e2e'
     && format('-label-{0}', github.run_id) || '' }}
-  # Never cancel main runs: they are the flakiness record and refresh the cache.
+  # Never cancel a running main run: they are the flakiness record and refresh
+  # the cache. GitHub still replaces a queued main run with a newer one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -46,9 +65,19 @@ jobs:
     if: github.event.action != 'labeled' || github.event.label.name == 'run-e2e'
     runs-on: ubuntu-latest
     outputs:
-      e2e: ${{ steps.filter.outputs.e2e }}
+      # Draft PRs run only with the run-e2e label (ready_for_review triggers it).
+      run: >-
+        ${{
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'pull_request' &&
+         contains(github.event.pull_request.labels.*.name, 'run-e2e')) ||
+        (steps.filter.outputs.e2e == 'true' &&
+         (github.event_name != 'pull_request' || !github.event.pull_request.draft))
+        }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -67,27 +96,119 @@ jobs:
               - 'Makefile'
               - '.github/workflows/e2e.yml'
 
-  e2e:
-    name: Playwright E2E
+  images:
+    name: "Build image: ${{ matrix.image }}"
     needs: changes
-    # Draft PRs run only with the run-e2e label (ready_for_review triggers it).
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'run-e2e')) ||
-      (needs.changes.outputs.e2e == 'true' &&
-       (github.event_name != 'pull_request' || !github.event.pull_request.draft))
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # The suite takes about 4 minutes with 2 workers; image builds dominate a
-    # cold run. One job keeps a single stack to debug. If it grows, shard with
-    # a matrix and `npx playwright test --shard=N/M` (each shard boots its own
-    # stack).
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      # The suite needs every image; one failed build makes the others moot.
+      fail-fast: true
+      matrix:
+        image:
+          - auth-service
+          - chat-service
+          - frontend
+          - game-server
+          - match-service
+          - notification-service
+          - rating-service
+          - user-service
+          - ws-gateway
+          - seed-test
+    env:
+      # Read by docker-compose.yml: the frontend build arg VITE_TEST_MODE
+      # follows it, which keeps the test IDs in the bundle.
+      TEST_MODE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        id: buildx
+
+      # One cache scope per image, and the tarball path. Pull requests only read the cache that
+      # main runs write: PR-scoped entries would evict main's within the
+      # 10 GB repo limit, and a PR can never write what main reads.
+      - name: Build cache settings
+        id: cache
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          from="type=gha,scope=e2e-$IMAGE"
+          to=""
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            # A failed cache export (rate limit, timeout) only costs the next
+            # run time; it must not fail the build.
+            to="type=gha,mode=max,scope=e2e-$IMAGE,ignore-error=true"
+          fi
+          {
+            echo "from=$from"
+            echo "to=$to"
+          } >> "$GITHUB_OUTPUT"
+          echo "IMAGE_TAR=$RUNNER_TEMP/recess-$IMAGE.tar" >> "$GITHUB_ENV"
+
+      # Compose services build from docker-compose.yml so the context,
+      # Dockerfile and build args have one source of truth. The tag is the
+      # name compose gives the image, so `up --no-build` finds it.
+      - name: Build compose service image
+        if: matrix.image != 'seed-test'
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: docker-compose.yml
+          targets: ${{ matrix.image }}
+          builder: ${{ steps.buildx.outputs.name }}
+          set: |
+            ${{ matrix.image }}.tags=recess-${{ matrix.image }}:latest
+            ${{ matrix.image }}.output=type=docker,dest=${{ env.IMAGE_TAR }}
+            ${{ matrix.image }}.cache-from=${{ steps.cache.outputs.from }}
+            ${{ steps.cache.outputs.to && format('{0}.cache-to={1}', matrix.image, steps.cache.outputs.to) || '' }}
+
+      # seed-test is not a compose service; make seed-test builds it from
+      # tools/seed-test with this tag.
+      - name: Build seed-test image
+        if: matrix.image == 'seed-test'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: tools/seed-test
+          builder: ${{ steps.buildx.outputs.name }}
+          tags: recess-seed-test:latest
+          outputs: type=docker,dest=${{ env.IMAGE_TAR }}
+          cache-from: ${{ steps.cache.outputs.from }}
+          cache-to: ${{ steps.cache.outputs.to }}
+
+      # Layers are already gzip-compressed, so the artifact is stored as is.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-image-${{ matrix.image }}
+          path: ${{ env.IMAGE_TAR }}
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  e2e:
+    name: "Playwright E2E (${{ matrix.shard }}/${{ strategy.job-total }})"
+    needs: [changes, images]
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    # Each shard boots its own stack from the prebuilt images, so shards
+    # share no state. Workers per shard are set in playwright.config.ts.
+    timeout-minutes: 25
+    strategy:
+      # Let the other shard finish so the merged report is complete.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     env:
       CI: "true"
       TEST_MODE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # auth-service refuses to start without GitHub OAuth credentials, even
       # in test mode where only /auth/test-login is used. Dummy values suffice.
@@ -103,55 +224,38 @@ jobs:
           # A throwaway token keypair and seed per run; nothing is committed.
           bash scripts/gen-auth-keys.sh .env
 
-      # use: false keeps the default builder current, so plain `docker build`
-      # in make seed-test still loads its image into the daemon.
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3.9.0
-        id: buildx
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          use: false
+          pattern: e2e-image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
 
-      # Pull requests read the cache that main runs write; only main writes it,
-      # so PR-scoped entries do not evict main's within the 10 GB repo limit.
-      - name: Build cache settings
-        id: cache
+      - name: Load images
         run: |
-          {
-            echo "set<<EOF"
-            for t in auth-service chat-service frontend game-server match-service \
-                     notification-service rating-service user-service ws-gateway; do
-              echo "$t.cache-from=type=gha,scope=e2e-$t"
-              if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
-                echo "$t.cache-to=type=gha,mode=max,scope=e2e-$t"
-              fi
-            done
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      # Builds every image in the compose file through the buildx builder with
-      # the GitHub Actions cache, so `make up-test` below finds all layers in
-      # the builder's local cache. A cache failure only costs time: make up-test
-      # builds whatever is missing.
-      - name: Warm image build cache
-        continue-on-error: true
-        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
-        with:
-          source: .
-          files: docker-compose.yml
-          builder: ${{ steps.buildx.outputs.name }}
-          set: ${{ steps.cache.outputs.set }}
+          pids=()
+          for tar in "$RUNNER_TEMP"/images/*.tar; do
+            docker load --input "$tar" &
+            pids+=($!)
+          done
+          # A bare `wait` returns 0 whatever the loads returned; a bad tarball
+          # would only surface later as a confusing pull error.
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          [ "$failed" -eq 0 ]
+          docker image ls 'recess-*'
 
       - name: Start test stack
-        run: make up-test
-        env:
-          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
-        timeout-minutes: 15
+        run: make up-test PREBUILT=1
+        timeout-minutes: 10
 
       - name: Wait for the stack to be healthy
         run: bash scripts/wait-for-stack.sh
         timeout-minutes: 4
 
       - name: Seed test players
-        run: make seed-test
+        run: make seed-test PREBUILT=1
 
       - name: Smoke test
         run: make smoke-test
@@ -190,21 +294,25 @@ jobs:
 
       - name: Run Playwright
         working-directory: frontend
-        run: npx playwright test
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: npx playwright test --shard="$SHARD"
 
-      - name: Upload HTML report
-        if: failure()
+      # The report job merges these into one HTML report.
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
-          path: frontend/playwright-report/
-          retention-days: 14
+          name: blob-report-${{ matrix.shard }}
+          path: frontend/blob-report/
+          retention-days: 1
+          if-no-files-found: ignore
 
       - name: Upload traces and screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: frontend/test-results/
           retention-days: 14
           if-no-files-found: ignore
@@ -212,3 +320,79 @@ jobs:
       - name: Docker logs on failure
         if: failure()
         run: docker compose -f docker-compose.yml --profile app logs --tail=300 --no-color
+
+  report:
+    name: Merge Playwright reports
+    needs: e2e
+    if: ${{ always() && needs.e2e.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install deps
+        working-directory: frontend
+        run: npm ci
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: blob-report-*
+          path: frontend/all-blob-reports
+          merge-multiple: true
+
+      # No blob means both shards failed before Playwright ran (stack boot,
+      # seed or smoke test): their logs are the report.
+      - name: Merge into one HTML report
+        id: merge
+        working-directory: frontend
+        run: |
+          if [ ! -d all-blob-reports ]; then
+            echo "No blob reports: the shards failed before Playwright ran."
+            exit 0
+          fi
+          npx playwright merge-reports --reporter html ./all-blob-reports
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload HTML report
+        if: steps.merge.outputs.merged == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 14
+
+  # One check name for the whole suite, whatever the job graph above. It runs
+  # exactly when the suite should, and fails unless every image built and
+  # every shard passed. Skipped (like the jobs above) when the suite does not
+  # run, so an unrelated label event cannot post a green result.
+  result:
+    name: Playwright E2E
+    needs: [changes, images, e2e]
+    if: >-
+      always() &&
+      needs.changes.result != 'skipped' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.run == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check job results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          IMAGES: ${{ needs.images.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "changes=$CHANGES images=$IMAGES e2e=$E2E"
+          for r in "$CHANGES" "$IMAGES" "$E2E"; do
+            if [ "$r" != "success" ]; then
+              echo "::error::E2E suite did not pass (changes=$CHANGES images=$IMAGES e2e=$E2E)"
+              exit 1
+            fi
+          done

@@ -44,9 +44,9 @@ test.describe('Admin panel', () => {
     expect(rowCount).toBeGreaterThan(5)
   })
 
-  test('ban flow: issue, appears in active bans, lift', async ({ adminPlayer, players }) => {
+  test('ban flow: issue, appears in active bans, lift', async ({ adminPlayer, banTarget }) => {
     const { p1: admin } = adminPlayer
-    const { p2Id: targetId } = players
+    const { id: targetId } = banTarget
 
     await admin.goto('/admin')
     await admin.getByTestId('tab-bans').click()

@@ -205,9 +205,9 @@ make clean-test                    # remove auth state + fixtures
 ### Configuration
 
 `frontend/playwright.config.ts`:
-- Fully parallel, 4 workers locally, 2 in CI
+- Fully parallel, 4 workers locally, 3 per shard in CI (two shards)
 - Base URL: `http://localhost`
-- 60s timeout per test
+- 30s timeout per test
 - Retries: 0 locally, 1 in CI
 - Trace on first retry, screenshots only on failure
 - Projects: `setup` (auth) then `tests` (Chrome Desktop)
@@ -223,6 +223,24 @@ locking to coordinate access across parallel Playwright workers:
 
 The pool lives in `frontend/tests/e2e/player-pool.ts`. Lock files are in
 `.player-pool.lock` / `.player-pool.json`. Run `make clean-test` to reset.
+
+Some slots are reserved and never handed out by `acquirePlayers`: the ranked
+pair, the admin (manager role), the bot accounts and the ban target. The ban
+target exists because a ban revokes every session of the player, so its saved
+browser state is dead for the rest of the run.
+
+Workers share one stack, so a test must not depend on global state another
+worker can change at the same time:
+
+- Acquire players from the pool; never hardcode a pool index outside a
+  reserved fixture.
+- Find your own room by id or code, not by position in the lobby list
+  (`.first()` may be another worker's room).
+- Filter notifications, friend requests and DMs by the other player's id: pool
+  players carry leftovers from earlier tests.
+- `cleanupPlayer` (run by every fixture) leaves the player's waiting rooms
+  across all pages of `GET /api/v1/rooms`; with only the first page, the
+  lobby redirected players into rooms left behind by earlier tests.
 
 **Fixtures** (`frontend/tests/e2e/fixtures.ts`):
 - `players` — 2 players with cleanup and navigation to `/`
@@ -271,13 +289,27 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 ### CI
 
 `.github/workflows/e2e.yml` boots the stack the same way (`make up-test`,
-`make seed-test`, `make smoke-test`) and runs Playwright. It runs
+`make seed-test`, `make smoke-test`) and runs Playwright:
+
+1. One job per image (the 8 services, the frontend and `seed-test`) builds
+   in parallel with its own GitHub Actions cache scope and hands the image to
+   the test jobs as a `docker save` artifact. An image whose inputs did not
+   change is a cache hit, so only changed images compile. Only `main` writes
+   the cache; pull requests read it.
+2. Two shards each load the images, boot their own stack with
+   `make up-test PREBUILT=1` (no builds) and run
+   `npx playwright test --shard=N/2`.
+3. On failure the shard blob reports are merged into one HTML report.
+4. The `Playwright E2E` job aggregates the result under one check name.
+
+It runs
 on pull requests that touch `services/`, `shared/`, `frontend/`, compose
 files, `.env.example`, `infra/`, the seed tool, the smoke test, the
 readiness script or the Makefile, and on pushes to `main` (draft PRs only
 with the label). Add the `run-e2e` label to force a run on any pull request, or
-start it by hand with workflow dispatch. On failure it uploads the HTML
-report and the traces (`playwright-report`, `playwright-test-results`).
+start it by hand with workflow dispatch. On failure it uploads the merged
+HTML report (`playwright-report`) and each shard's traces
+(`playwright-test-results-N`).
 It is not part of the required `CI Success` check yet.
 
 Specs that fail because of a known product bug are marked with
