@@ -240,7 +240,7 @@ describe('CentralYard', () => {
   it('warns politely when the no-progress rule is about to end the round', () => {
     renderScenario('stalled')
     const warning = screen.getByTestId('cy-stall')
-    expect(warning).toHaveAttribute('role', 'status')
+    expect(warning.closest('[role="status"]')).not.toBeNull()
     expect(warning).toHaveTextContent(
       '3 turns left: the round ends unless someone draws from the deck or sells.',
     )

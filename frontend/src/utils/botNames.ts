@@ -24,7 +24,7 @@ export function botNumbers(players: readonly NamedPlayer[]): Map<string, number>
 }
 
 /**
- * Display name for a bot, e.g. "Bot Hard #2" / "Bot Difícil #2". The
+ * Display name for a bot in the current language, e.g. "Bot Hard #2". The
  * technical username (bot:hard:ab12cd34) stays the bot's identity; only
  * what the UI shows changes.
  */

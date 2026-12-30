@@ -271,11 +271,15 @@ export function CentralYard({
                 onCardClick={isMyTurn && !pending ? e => toggleMarket(slotOf(e.id)) : undefined}
               />
             </div>
-            {stallLeft !== null && (
-              <p className={styles.stall} role='status' {...testId('cy-stall')}>
-                {t('centralyard.stall', { count: stallLeft })}
-              </p>
-            )}
+            {/* The live region stays mounted so screen readers announce the
+                warning when its text appears. */}
+            <div role='status'>
+              {stallLeft !== null && (
+                <p className={styles.stall} {...testId('cy-stall')}>
+                  {t('centralyard.stall', { count: stallLeft })}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className={styles.tokens}>
