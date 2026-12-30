@@ -32,9 +32,9 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	// up below we fan-out to both — the OTel handler alone would swallow
 	// logs whenever the collector is down, which masks real errors on the
 	// os.Exit paths (config.MustEnv, shared/redis.Connect).
-	textHandler := slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+	textHandler := NewTraceHandler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
-	})
+	}))
 	slog.SetDefault(slog.New(textHandler))
 
 	res, err := resource.New(ctx,
