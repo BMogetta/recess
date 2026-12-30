@@ -32,7 +32,8 @@ name: E2E Tests
 #     draft state aside;
 #   - workflow_dispatch on the PR branch runs it now, on the branch head
 #     commit, which is the PR's head commit (`gh workflow run e2e.yml --ref
-#     <branch>`).
+#     <branch>`). It tests the branch without main merged in, unlike
+#     pull_request runs (docs/testing.md).
 #
 # Why `labeled` is not a trigger: GitHub cannot filter label events by label
 # name, so every label (Dependabot and release-please add them right after
@@ -135,8 +136,8 @@ jobs:
         id: buildx
 
       # One cache scope per image, and the tarball path. Only runs on main
-      # write the cache; pull requests and dispatches on other branches only
-      # read it: branch-scoped entries would evict main's within the 10 GB
+      # write the image build cache; pull requests and dispatches on other
+      # branches only read it: branch-scoped entries would evict main's within the 10 GB
       # repo limit, and another branch can never write what main reads.
       - name: Build cache settings
         id: cache

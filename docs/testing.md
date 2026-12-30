@@ -322,9 +322,14 @@ To force a run on a pull request the filter skips:
 
 - Run it now on the PR's head commit with workflow dispatch:
   `gh workflow run e2e.yml --ref <branch>` (or "Run workflow" on the Actions
-  tab). Pick the PR's branch, not `main`.
+  tab). Pick the PR's branch, not `main`. This only works for branches in
+  this repository. It tests the branch as is, while pull request runs test
+  the branch merged with `main`, so a dispatch can pass where the PR run
+  failed on a conflict with newer `main` code; rebase first if the PR run
+  failed.
 - Or add the `run-e2e` label: it takes effect on the next push, reopen or
-  ready-for-review, not when the label is added.
+  ready-for-review, not when the label is added. This is the only option for
+  fork PRs.
 
 Adding a label does not start a run on purpose. GitHub cannot filter label
 events by label name, so a `labeled` trigger would create a new run for
@@ -333,8 +338,11 @@ PR). Required checks only evaluate the latest run of a workflow on a commit,
 and a skipped `Playwright E2E` counts as passing, so such a run could hide a
 failed one. Without it, the check on a commit is either a real result or a
 skip because the suite does not apply to that PR, which keeps it safe to
-make `Playwright E2E` a required check later. Dispatch runs on a branch
-other than `main` read the image cache but never write it.
+make `Playwright E2E` a required check later. Two deliberate actions can
+still replace a result on the same commit: a dispatch (see above), and
+removing `run-e2e` from a PR that does not touch the stack and then
+reopening it, which posts a skip. Dispatch runs on a branch other than
+`main` read the image build cache but never write it.
 
 Specs that fail because of a known product bug are marked with
 `test.fail(true, '<reason>')`. They still run; when the bug is fixed
