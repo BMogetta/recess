@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.1-alpha.1...frontend-v0.5.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* add appearance, accessibility and notification preferences ([#506](https://github.com/BMogetta/recess/issues/506)) ([d493677](https://github.com/BMogetta/recess/commit/d4936774281a34fd3f18a431de90f7791532fa53))
+* **auth-service:** refresh token families, immediate revocation, socket lifecycle and PKCE ([#390](https://github.com/BMogetta/recess/issues/390)) ([175a841](https://github.com/BMogetta/recess/commit/175a841af01541c9d0e9f1427f42862b45049e45))
+* **frontend:** anchored popovers, a rulebook for many games and real versions in every build ([#405](https://github.com/BMogetta/recess/issues/405)) ([676d81a](https://github.com/BMogetta/recess/commit/676d81a9ba6e3f958ab000be40e44c7dd946c972))
+* **frontend:** fit every game to the screen and redesign the room controls ([#399](https://github.com/BMogetta/recess/issues/399)) ([c7278b8](https://github.com/BMogetta/recess/commit/c7278b88f9ff53cb32883847c1d3e775668a724b))
+* **frontend:** give Borderwatch, Central Yard and Containment Protocol cards their own art ([#525](https://github.com/BMogetta/recess/issues/525)) ([9fffa97](https://github.com/BMogetta/recess/commit/9fffa977a210295c5902e34e2cbcbfaa75e1ed18))
+* **frontend:** give the lobby leaderboard full width and grid the open rooms ([#553](https://github.com/BMogetta/recess/issues/553)) ([7621519](https://github.com/BMogetta/recess/commit/7621519a0d7129214730b3d8807e723b65bbabf8))
+* **frontend:** group settings into categories with a sidebar ([#527](https://github.com/BMogetta/recess/issues/527)) ([df20dfb](https://github.com/BMogetta/recess/commit/df20dfb21837ecb0411cd577d4e1d820125c3c54))
+* **frontend:** let players show the friends entry in the header ([#561](https://github.com/BMogetta/recess/issues/561)) ([578b0de](https://github.com/BMogetta/recess/commit/578b0de7cad860cf732988467b36023b8f4ee54e))
+* **frontend:** redesign the room as a full-width table with docked chat ([#404](https://github.com/BMogetta/recess/issues/404)) ([ff37988](https://github.com/BMogetta/recess/commit/ff379885375f491b21e9e46c07de6f2067e74649))
+* **frontend:** seat Borderwatch at a game table with a pan-and-zoom board ([#407](https://github.com/BMogetta/recess/issues/407)) ([ffcecdd](https://github.com/BMogetta/recess/commit/ffcecdd485d822b23fe7b45aa1398ac61e7d5b85))
+* **frontend:** showcase the lobby games with a featured stage and table vignettes ([#403](https://github.com/BMogetta/recess/issues/403)) ([aa22003](https://github.com/BMogetta/recess/commit/aa22003a423b5309351108fc9f7b29ec3f2f2664))
+* **game-server:** faster bot search, per-profile think caps and the Central Yard no-progress rule ([#389](https://github.com/BMogetta/recess/issues/389)) ([eefca0c](https://github.com/BMogetta/recess/commit/eefca0c5e72dc87f403b37d8466ab5d6334312b7))
+* **match-service:** shortest-waiter spread, backfill for stranded humans and real queue estimates ([#386](https://github.com/BMogetta/recess/issues/386)) ([f1a5d36](https://github.com/BMogetta/recess/commit/f1a5d361a40bb2840f99b033f52a81972587f3ee))
+* **user-service:** add avatar builder and profile identity fields ([#508](https://github.com/BMogetta/recess/issues/508)) ([4619e88](https://github.com/BMogetta/recess/commit/4619e88a57ce0b515da5e78f1869d0c62c4e00bc))
+* **user-service:** presence privacy, audited admin aborts, unified audit trail and per-admin rate limits ([#392](https://github.com/BMogetta/recess/issues/392)) ([026d377](https://github.com/BMogetta/recess/commit/026d3775503756c9ae9d2bc1a5b982575e4006bc))
+* **user-service:** refund admin rate limits only before side effects and fold DM-read audits ([#393](https://github.com/BMogetta/recess/issues/393)) ([0ba45d2](https://github.com/BMogetta/recess/commit/0ba45d2993cb68dc43c18eb6567ff6e03ace4a22))
+* **user-service:** ship avatars inside player lists, generate defaults on read ([#526](https://github.com/BMogetta/recess/issues/526)) ([b39ae2c](https://github.com/BMogetta/recess/commit/b39ae2c496820700b53f2fcad0eeff5b8c1914c6))
+
+
+### Bug Fixes
+
+* **frontend:** restore the right level when unmuting a volume channel ([#542](https://github.com/BMogetta/recess/issues/542)) ([55f7fe3](https://github.com/BMogetta/recess/commit/55f7fe3a49178c57eb496b747a16a6339d8fb9e5))
+* **frontend:** trap keyboard focus inside ModalOverlay dialogs ([#544](https://github.com/BMogetta/recess/issues/544)) ([fd735bd](https://github.com/BMogetta/recess/commit/fd735bd41cb52f696c6e5eb71e2818c4094701a2))
+* **game-server:** Root Access timeout, penalty, target and token-goal rules ([#397](https://github.com/BMogetta/recess/issues/397)) ([b0938df](https://github.com/BMogetta/recess/commit/b0938dfdd248ae685fdeae1440c673e4483df1cc))
+* **user-service:** harden admin routes, role checks and moderation side effects ([#382](https://github.com/BMogetta/recess/issues/382)) ([41d416b](https://github.com/BMogetta/recess/commit/41d416b72ce59ece5ffde7f9c9aa30ef2ce17efc))
+
 ## [0.4.1-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.0-alpha.1...frontend-v0.4.1-alpha.1) (2026-12-30)
 
 
