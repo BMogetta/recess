@@ -5,10 +5,11 @@ on:
     branches: [main]
   push:
     branches: [main]
-    # Skip CI on release-please merges — the only files that change are
-    # CHANGELOGs and version manifests, none of which any unit test or
-    # lint exercises. Saves ~3-5 min of GHA minutes per cut (× 9
-    # components per release wave). Image.tag bumps go to recess-deploy,
+    # Skip CI on release-please merges that only change CHANGELOGs and
+    # version manifests, none of which any unit test or lint exercises.
+    # A release that includes the frontend also bumps
+    # frontend/package.json and package-lock.json, which are not ignored,
+    # so CI still runs for those. Image.tag bumps go to recess-deploy,
     # not this repo, so no path filter is needed for them.
     paths-ignore:
       - '**/CHANGELOG.md'

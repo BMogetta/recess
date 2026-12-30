@@ -9,23 +9,14 @@ permissions:
   pull-requests: write
 
 jobs:
+  # One run for every component: release-please-config.json lists all 9
+  # packages with separate-pull-requests disabled, so it maintains a single
+  # combined release PR. Merging it creates one <component>-v<version> tag
+  # per released component, and each tag fires its own release.yml run.
   release-please:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        component:
-          - { dir: services/game-server,         name: game-server }
-          - { dir: services/auth-service,        name: auth-service }
-          - { dir: services/user-service,        name: user-service }
-          - { dir: services/chat-service,        name: chat-service }
-          - { dir: services/rating-service,      name: rating-service }
-          - { dir: services/match-service,       name: match-service }
-          - { dir: services/notification-service, name: notification-service }
-          - { dir: services/ws-gateway,          name: ws-gateway }
-          - { dir: frontend,                     name: frontend }
     concurrency:
-      group: release-please-${{ matrix.component.name }}
+      group: release-please
       cancel-in-progress: false
     steps:
       # Tags pushed via the default GITHUB_TOKEN do not fire downstream
@@ -44,5 +35,5 @@ jobs:
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
-          config-file: ${{ matrix.component.dir }}/release-please-config.json
-          manifest-file: ${{ matrix.component.dir }}/.release-please-manifest.json
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
