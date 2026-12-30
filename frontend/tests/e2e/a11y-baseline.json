@@ -251,6 +251,46 @@
   ],
   "game-rootaccess": [
     {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"BACKDOOR (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"PING (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"SNIFFER (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"BUFFER_OVERFLOW (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"FIREWALL (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"REBOOT (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"DEBUGGER (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"SWAP (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"ENCRYPTED_KEY (#)\"]"
+    },
+    {
+      "rule": "label-content-name-mismatch",
+      "target": "button[aria-label=\"ROOT (#)\"]"
+    },
+    {
       "rule": "color-contrast",
       "target": ".badge"
     },
