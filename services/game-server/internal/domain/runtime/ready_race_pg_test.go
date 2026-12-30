@@ -26,7 +26,7 @@ type lateVoteStore struct {
 func (s *lateVoteStore) ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]store.RoomPlayer, error) {
 	if !s.voted {
 		s.voted = true
-		if _, err := s.PGStore.VoteReady(ctx, s.sessionID, s.voter); err != nil {
+		if _, err := s.VoteReady(ctx, s.sessionID, s.voter); err != nil {
 			return nil, err
 		}
 		if s.onAllReady != nil {
