@@ -53,7 +53,7 @@ func New(rdb *redis.Client, svc Processor, log *slog.Logger, consumerName string
 // Run blocks until ctx is cancelled. The underlying worker bootstraps the
 // consumer group idempotently and runs both consume + claim loops.
 func (c *Consumer) Run(ctx context.Context) error {
-	c.log.Info("rating consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
+	c.log.InfoContext(ctx, "rating consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
 	return c.worker.Run(ctx)
 }
 
@@ -63,14 +63,14 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return fmt.Errorf("unmarshal GameSessionFinished: %w", err)
 	}
 
-	c.log.Debug("received event",
+	c.log.DebugContext(ctx, "received event",
 		"event_id", evt.EventID,
 		"session_id", evt.SessionID,
 		"mode", evt.Mode,
 	)
 
 	if evt.Aborted() {
-		c.log.Debug("aborted session; not rated", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
+		c.log.DebugContext(ctx, "aborted session; not rated", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
 		return nil
 	}
 

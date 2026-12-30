@@ -62,7 +62,7 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.store.GetLeaderboard(r.Context(), gameID, limit, offset, leaderboardMinGames, includeBots)
 	if err != nil {
-		h.log.Error("handler: get leaderboard", "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: get leaderboard", "game_id", gameID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -92,7 +92,7 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 	total, err := h.store.CountLeaderboard(r.Context(), gameID, leaderboardMinGames, includeBots)
 	if err != nil {
-		h.log.Error("handler: count leaderboard", "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: count leaderboard", "game_id", gameID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -123,7 +123,7 @@ func (h *Handler) handlePlayerRating(w http.ResponseWriter, r *http.Request) {
 
 	pr, err := h.store.GetRating(r.Context(), playerID, gameID)
 	if err != nil {
-		h.log.Error("handler: get rating", "player_id", rawID, "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: get rating", "player_id", rawID, "game_id", gameID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

@@ -36,11 +36,11 @@ func New(st store.Store, engine *rating.Engine, log *slog.Logger) *Service {
 // Rank field to SessionPlayer and use it directly instead of outcomeToRank.
 func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessionFinished) error {
 	if evt.Mode != "ranked" {
-		s.log.Debug("skipping non-ranked session", "session_id", evt.SessionID)
+		s.log.DebugContext(ctx, "skipping non-ranked session", "session_id", evt.SessionID)
 		return nil
 	}
 	if len(evt.Players) < 2 {
-		s.log.Warn("session has fewer than 2 players, skipping", "session_id", evt.SessionID)
+		s.log.WarnContext(ctx, "session has fewer than 2 players, skipping", "session_id", evt.SessionID)
 		return nil
 	}
 
@@ -73,7 +73,7 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 
 	if err := s.store.ApplyRatings(ctx, evt.GameID, playerIDs, compute); err != nil {
 		if errors.Is(err, store.ErrSessionAlreadyProcessed) {
-			s.log.Info("skipping already-processed session",
+			s.log.InfoContext(ctx, "skipping already-processed session",
 				"session_id", evt.SessionID,
 				"event_id", evt.EventID,
 			)
@@ -82,7 +82,7 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 		return fmt.Errorf("persist ratings: %w", err)
 	}
 
-	s.log.Info("ratings updated",
+	s.log.InfoContext(ctx, "ratings updated",
 		"session_id", evt.SessionID,
 		"game_id", evt.GameID,
 		"players", len(evt.Players),

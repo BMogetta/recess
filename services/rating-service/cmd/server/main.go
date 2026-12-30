@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
@@ -79,7 +80,9 @@ func main() {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		panic(err)
 	}
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+	)
 	ratingv1.RegisterRatingServiceServer(grpcServer, grpcH)
 	if config.Env("ENV", "development") != "production" {
 		reflection.Register(grpcServer)
