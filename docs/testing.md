@@ -62,6 +62,12 @@ cd services/game-server
 BOT_FULL_TESTS=1 go test ./games/...
 ```
 
+Each game with a bot also has a `TestClone_MatchesJSONAndSharesNothing`
+that checks, on random reachable states, that the bot's state clones equal
+the JSON round-trip and share no memory with their source (run it under
+`-race`). `go test -bench 'Clone|Search'` in a game package reports the
+clone and per-search cost.
+
 Bot strength ladder: each game with a bot adapter has a
 `TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
 and easy vs hard at full search budget (fixed deals, seats swapped) and fails

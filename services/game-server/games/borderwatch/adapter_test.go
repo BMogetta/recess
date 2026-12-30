@@ -457,7 +457,7 @@ func TestAdapter_SearchFitsTimeBudget(t *testing.T) {
 func benchmarkSearch(b *testing.B, name string) {
 	root := searchPosition(&testing.T{})
 	profile := bot.Profiles[name]
-	cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
+	cfg := bot.BotConfig{Iterations: profile.Iterations, Determinizations: profile.Determinizations, ExplorationC: profile.ExplorationC, Personality: profile}
 	a := NewAdapterWithProfile(profile)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

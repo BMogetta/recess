@@ -145,6 +145,7 @@ See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tic
 - `Determinize` reads only what the observer may see. The room bot passes the full server state and bot-runner the filtered one; both must sample worlds of the same shape (hand sizes, deck length), and no real hidden value (opponent cards, deck order, shuffle seed) may survive.
 - One search tree is shared by every sampled world. The engine only walks into children whose move is in `ValidMoves` for the current world, so `ApplyMove` is never handed a move illegal in its state.
 - `ApplyMove` and `Determinize` must not mutate their input, and `Clone` must share nothing: concurrent searches share one adapter and one root state.
+- `Clone` runs thousands of times per decision, so never JSON round-trip in it. An engine-backed state gets `engine.DeepCopyData` (a hand-written copy that returns exactly what the JSON round-trip would) through `bot.NewBotState`; a simulation state copies its own fields. Prove it with `arena.CheckEngineClone` / `arena.CheckSimClone` on random reachable states.
 - Add a `TestTournament_HarderProfilesWin` (see `docs/testing.md`) and an `arena.CheckParallelSearch` test run under `-race`.
 
 A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:

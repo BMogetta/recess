@@ -400,7 +400,7 @@ func benchmarkSearch(b *testing.B, name string) {
 	var root engine.GameState
 	_ = json.Unmarshal(raw, &root)
 	profile := bot.Profiles[name]
-	cfg := bot.BotConfig{Iterations: profile.Iterations, ExplorationC: profile.ExplorationC, Personality: profile}
+	cfg := bot.BotConfig{Iterations: profile.Iterations, Determinizations: profile.Determinizations, ExplorationC: profile.ExplorationC, Personality: profile}
 	a := NewAdapterWithProfile(profile)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
