@@ -2,14 +2,16 @@
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
-# Resolved from the nearest git tag + commits ahead + short SHA, with -dirty
-# suffix when the working tree has uncommitted changes. Injected into the
-# frontend build as APP_VERSION and shown in the VersionBadge component.
-APP_VERSION ?= $(shell git describe --tags --dirty --always 2>/dev/null || echo unknown)
-export APP_VERSION
+# Frontend build version: nearest frontend-v* tag + commits ahead + short SHA,
+# with a -dirty suffix for uncommitted changes (e.g. v0.4.1-3-gabc1234-dirty).
+# Passed to the frontend image build and the dev container as VITE_APP_VERSION,
+# the name vite.config.ts reads, and shown in the VersionBadge component.
+# Release images get the release tag from release.yml instead.
+VITE_APP_VERSION ?= $(shell git describe --tags --match 'frontend-v*' --long --dirty --always 2>/dev/null | sed 's/^frontend-//')
+export VITE_APP_VERSION
 
 version:
-	@echo $(APP_VERSION)
+	@echo $(VITE_APP_VERSION)
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 

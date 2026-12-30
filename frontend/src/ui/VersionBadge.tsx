@@ -2,10 +2,16 @@ import { useClipboard } from '@/hooks/useClipboard'
 import { testId } from '@/utils/testId'
 import styles from './VersionBadge.module.css'
 
-// Fallback to 'dev' when VITE_APP_VERSION is unset (vite dev server, npm
-// test, locally-built images without the --build-arg). The Dockerfile +
-// release.yml inject the real release tag for production images.
-const VERSION = import.meta.env.VITE_APP_VERSION ?? 'dev'
+/**
+ * Text shown in the badge. vite.config.ts always defines VITE_APP_VERSION,
+ * so the fallback only covers an empty or missing define.
+ */
+export function displayVersion(raw: string | undefined): string {
+  const v = raw?.trim()
+  return v ? v : 'dev'
+}
+
+const VERSION = displayVersion(import.meta.env.VITE_APP_VERSION)
 
 export function VersionBadge() {
   const { copy, copied } = useClipboard(1200)

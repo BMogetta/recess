@@ -10,7 +10,7 @@ interface ImportMetaEnv {
   readonly MODE: string
   /** Set to "true" in Docker test builds for Playwright (enables testIds). */
   readonly VITE_TEST_MODE?: string
-  /** Build version injected by vite.config.ts from `git describe --tags --dirty`. */
+  /** Build version injected by vite.config.ts (release tag, git describe, or dev-<sha>). */
   readonly VITE_APP_VERSION: string
 }
 
