@@ -73,6 +73,10 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		c.log.DebugContext(ctx, "aborted session; not rated", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
 		return nil
 	}
+	if evt.IsCooperative() {
+		c.log.DebugContext(ctx, "cooperative session; not rated", "session_id", evt.SessionID)
+		return nil
+	}
 
 	return c.svc.ProcessGameFinished(ctx, evt)
 }

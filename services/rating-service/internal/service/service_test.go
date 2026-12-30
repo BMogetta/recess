@@ -178,6 +178,40 @@ func TestProcessGameFinished_SkipsNonRanked(t *testing.T) {
 	}
 }
 
+func TestProcessGameFinished_SkipsCooperative(t *testing.T) {
+	for name, evt := range map[string]events.GameSessionFinished{
+		"marked": {
+			Cooperative: true,
+			Team:        &events.TeamResult{Outcome: "victory", Score: 25, MaxScore: 25},
+			Players: []events.SessionPlayer{
+				{PlayerID: uuid.NewString(), Outcome: events.OutcomeCooperative},
+				{PlayerID: uuid.NewString(), Outcome: events.OutcomeCooperative},
+			},
+		},
+		"outcomes only": {
+			Players: []events.SessionPlayer{
+				{PlayerID: uuid.NewString(), Outcome: events.OutcomeCooperative},
+				{PlayerID: uuid.NewString(), Outcome: events.OutcomeForfeit},
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := newMockStore()
+			svc := New(st, rating.NewDefaultEngine(), slog.Default())
+			evt.SessionID = uuid.NewString()
+			evt.ResultID = uuid.NewString()
+			evt.GameID = "containmentprotocol"
+			evt.Mode = "ranked"
+			if err := svc.ProcessGameFinished(context.Background(), evt); err != nil {
+				t.Fatalf("ProcessGameFinished: %v", err)
+			}
+			if len(st.upserts) != 0 {
+				t.Errorf("expected no upserts for a cooperative session, got %d", len(st.upserts))
+			}
+		})
+	}
+}
+
 func TestProcessGameFinished_Draw(t *testing.T) {
 	st := newMockStore()
 	engine := rating.NewDefaultEngine()
