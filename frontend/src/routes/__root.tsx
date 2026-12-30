@@ -20,6 +20,7 @@ import { emitErrorLog } from '@/lib/telemetry'
 import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
+import { GatewayNotices } from '../ui/GatewayNotices'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
 
@@ -132,6 +133,7 @@ function RootComponent() {
 
   return (
     <ToastProvider>
+      <GatewayNotices />
       <ErrorBoundary>
         <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
           <div className={alertsStyles.topAlerts}>

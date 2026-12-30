@@ -185,6 +185,13 @@ describe('ToastProvider / useToast', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('keeps the aria-live region mounted while empty', () => {
+    renderToast()
+    const region = screen.getByTestId('toast-live-region')
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toBeEmptyDOMElement()
+  })
+
   it('container disappears after all toasts are dismissed', () => {
     renderToast()
     fireEvent.click(screen.getByTestId('show-error'))

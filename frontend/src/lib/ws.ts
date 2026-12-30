@@ -1,24 +1,14 @@
 import type { Notification, RoomView } from './api'
+import { refreshSession } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
 import type { GameSession } from './schema-generated.zod'
 import { emitErrorLog } from './telemetry'
 
-/**
- * Attempts to refresh the access token. Used by GatewaySocket
- * when the server closes the connection due to auth failure.
- */
-async function tryWsRefresh(): Promise<boolean> {
-  try {
-    const res = await fetch('/auth/refresh', { method: 'POST', credentials: 'include' })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
 export type WsEventType =
   // Control acks (server → client)
   | 'room_subscribed'
+  // Sent when the socket lost access to its room (left, or spectators off)
+  | 'room_unsubscribed'
   // Game flow
   | 'game_started'
   | 'game_over'
@@ -61,6 +51,7 @@ export type WsEventType =
   | 'ws_connected'
   | 'ws_reconnecting'
   | 'ws_disconnected'
+  | 'ws_too_many_tabs'
 
 // --- Payload types -----------------------------------------------------------
 
@@ -222,10 +213,15 @@ export interface WsPayloadRoomSubscribed {
   spectator: boolean
 }
 
+export interface WsPayloadRoomUnsubscribed {
+  room_id: string
+}
+
 // --- Discriminated union -----------------------------------------------------
 
 export type WsEvent =
   | { type: 'room_subscribed'; payload: WsPayloadRoomSubscribed }
+  | { type: 'room_unsubscribed'; payload: WsPayloadRoomUnsubscribed }
   | { type: 'game_started'; payload: WsPayloadGameStarted }
   | { type: 'game_over'; payload: WsPayloadMoveResult }
   | { type: 'player_ready'; payload: WsPayloadPlayerReady }
@@ -259,8 +255,29 @@ export type WsEvent =
   | { type: 'ws_connected'; payload: null }
   | { type: 'ws_reconnecting'; payload: null }
   | { type: 'ws_disconnected'; payload: null }
+  | { type: 'ws_too_many_tabs'; payload: null }
 
 type Handler = (event: WsEvent) => void
+
+type SyntheticEventType =
+  'ws_connected' | 'ws_reconnecting' | 'ws_disconnected' | 'ws_too_many_tabs'
+
+/**
+ * Close codes the client acts on. 4001 and 4003 must match ws-gateway's
+ * constants in shared/ws (table in docs/security.md, "WebSocket Gateway").
+ */
+export const WsCloseCode = {
+  /** The socket's access token reached its exp: refresh and reconnect. */
+  TokenExpired: 4001,
+  /** The session family was revoked (logout, refresh reuse, role change, ban). */
+  SessionRevoked: 4003,
+  /**
+   * RFC 6455 policy violation. ws-gateway does not send it today; a proxy
+   * might, so it is handled like an expired token (bounded by
+   * MAX_AUTH_RETRIES).
+   */
+  PolicyViolation: 1008,
+} as const
 
 // --- GatewaySocket -----------------------------------------------------------
 
@@ -271,6 +288,15 @@ type Handler = (event: WsEvent) => void
  * channels via control messages sent to the ws-gateway.
  *
  * All events (player-scoped and room-scoped) arrive on this single connection.
+ *
+ * Lifecycle:
+ * - 4001 / 1008 close: shared token refresh, then an immediate reconnect with
+ *   no "reconnecting" event (the user should not notice a token rotation).
+ * - 4003 close: the session is gone, so no reconnect; go to /login.
+ * - Close before open (failed handshake): browsers hide the HTTP status, so
+ *   a plain GET to the same path reveals it. 401 refreshes, 403 (banned)
+ *   stops, 429 (too many sockets for this player) backs off longer without
+ *   counting toward MAX_ATTEMPTS, anything else is a normal retry.
  */
 export class GatewaySocket {
   private ws: WebSocket | null = null
@@ -278,8 +304,15 @@ export class GatewaySocket {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private closed = false
   private attemptCount = 0
+  private tooManyCount = 0
+  private authRetries = 0
   private static readonly MAX_ATTEMPTS = 10
   private static readonly MAX_BACKOFF_MS = 30_000
+  private static readonly TOO_MANY_BASE_MS = 10_000
+  private static readonly TOO_MANY_MAX_MS = 60_000
+  private static readonly TOO_MANY_JITTER_MS = 2000
+  /** Refresh-and-reconnect rounds allowed without a successful open. */
+  private static readonly MAX_AUTH_RETRIES = 2
 
   /** The room ID the gateway is currently subscribed to, if any. */
   private activeRoomId: string | null = null
@@ -291,11 +324,16 @@ export class GatewaySocket {
   }
 
   connect() {
-    if (this.ws) return
-    this.ws = new WebSocket(this.url)
+    if (this.ws || this.closed) return
+    let opened = false
+    const ws = new WebSocket(this.url)
+    this.ws = ws
 
-    this.ws.onopen = () => {
+    ws.onopen = () => {
+      opened = true
       this.attemptCount = 0
+      this.tooManyCount = 0
+      this.authRetries = 0
       this.emitSynthetic('ws_connected')
       // Re-subscribe to the room that was active before reconnect.
       if (this.activeRoomId) {
@@ -303,51 +341,124 @@ export class GatewaySocket {
       }
     }
 
-    this.ws.onmessage = e => {
+    ws.onmessage = e => {
+      let event: WsEvent
       try {
-        const event: WsEvent = JSON.parse(e.data)
-        this.handlers.forEach(h => {
-          h(event)
-        })
+        event = JSON.parse(e.data)
       } catch {
-        // ignore malformed messages
+        return // ignore malformed messages
       }
+      // The gateway dropped this socket from the room: never re-subscribe it.
+      if (event.type === 'room_unsubscribed' && event.payload?.room_id === this.activeRoomId) {
+        this.activeRoomId = null
+      }
+      this.handlers.forEach(h => {
+        h(event)
+      })
     }
 
-    this.ws.onclose = e => {
-      this.ws = null
+    ws.onclose = e => {
+      if (this.ws === ws) this.ws = null
       if (this.closed) return
-      if (e.code === 4001 || e.code === 1008) {
-        this.handleAuthClose()
+      if (e.code === WsCloseCode.SessionRevoked) {
+        this.endSession()
         return
       }
-      this.attemptCount++
-      if (this.attemptCount >= GatewaySocket.MAX_ATTEMPTS) {
-        emitErrorLog('WebSocket connection lost after max retries', {
-          'error.type': 'ws.disconnect',
-          'ws.url': this.url,
-          'ws.attempts': String(this.attemptCount),
-          'ws.socket_type': 'gateway',
-          ...getDeviceContextAttrs(),
-        })
-        this.emitSynthetic('ws_disconnected')
+      if (e.code === WsCloseCode.TokenExpired || e.code === WsCloseCode.PolicyViolation) {
+        void this.refreshAndReconnect()
         return
       }
-      this.emitSynthetic('ws_reconnecting')
-      const delay = Math.min(500 * 2 ** (this.attemptCount - 1), GatewaySocket.MAX_BACKOFF_MS)
-      this.reconnectTimer = setTimeout(() => this.connect(), delay)
+      if (!opened) {
+        void this.probeHandshake()
+        return
+      }
+      this.scheduleReconnect()
     }
   }
 
-  private async handleAuthClose() {
-    const refreshed = await tryWsRefresh()
-    if (refreshed) {
-      this.emitSynthetic('ws_reconnecting')
-      this.connect()
-    } else {
+  /** Counted exponential backoff; gives up after MAX_ATTEMPTS. */
+  private scheduleReconnect() {
+    this.attemptCount++
+    if (this.attemptCount >= GatewaySocket.MAX_ATTEMPTS) {
+      emitErrorLog('WebSocket connection lost after max retries', {
+        'error.type': 'ws.disconnect',
+        'ws.url': this.url,
+        'ws.attempts': String(this.attemptCount),
+        'ws.socket_type': 'gateway',
+        ...getDeviceContextAttrs(),
+      })
       this.emitSynthetic('ws_disconnected')
-      window.location.href = '/login'
+      return
     }
+    this.emitSynthetic('ws_reconnecting')
+    const delay = Math.min(500 * 2 ** (this.attemptCount - 1), GatewaySocket.MAX_BACKOFF_MS)
+    this.reconnectTimer = setTimeout(() => this.connect(), delay)
+  }
+
+  /**
+   * The player already holds as many sockets as the gateway allows (usually
+   * many open tabs). Waiting longer is the only fix, so this never gives up
+   * and never counts toward MAX_ATTEMPTS.
+   */
+  private scheduleTooManyTabs() {
+    this.tooManyCount++
+    this.emitSynthetic('ws_too_many_tabs')
+    const base = Math.min(
+      GatewaySocket.TOO_MANY_BASE_MS * 2 ** (this.tooManyCount - 1),
+      GatewaySocket.TOO_MANY_MAX_MS,
+    )
+    const delay = base + Math.floor(Math.random() * GatewaySocket.TOO_MANY_JITTER_MS)
+    this.reconnectTimer = setTimeout(() => this.connect(), delay)
+  }
+
+  private async probeHandshake() {
+    let status = 0
+    try {
+      const res = await fetch(this.probeUrl(), { credentials: 'include' })
+      status = res?.status ?? 0
+    } catch {
+      status = 0
+    }
+    if (this.closed) return
+    if (status === 401) {
+      await this.refreshAndReconnect()
+      return
+    }
+    if (status === 403) {
+      // Banned: reconnecting cannot succeed while the ban lasts.
+      this.emitSynthetic('ws_disconnected')
+      return
+    }
+    if (status === 429) {
+      this.scheduleTooManyTabs()
+      return
+    }
+    this.scheduleReconnect()
+  }
+
+  private async refreshAndReconnect() {
+    this.authRetries++
+    if (this.authRetries > GatewaySocket.MAX_AUTH_RETRIES) {
+      this.endSession()
+      return
+    }
+    const refreshed = await refreshSession()
+    if (this.closed) return
+    if (!refreshed) {
+      this.endSession()
+      return
+    }
+    this.connect()
+  }
+
+  private endSession() {
+    this.emitSynthetic('ws_disconnected')
+    window.location.href = '/login'
+  }
+
+  /** The handshake URL over http(s), for reading the status a browser hides. */
+  private probeUrl(): string {
+    return this.url.replace(/^ws(s?):/, 'http$1:')
   }
 
   /** Subscribe to a room channel. Sends a control message to the server. */
@@ -384,7 +495,7 @@ export class GatewaySocket {
     }
   }
 
-  private emitSynthetic(type: 'ws_connected' | 'ws_reconnecting' | 'ws_disconnected') {
+  private emitSynthetic(type: SyntheticEventType) {
     this.handlers.forEach(h => {
       h({ type, payload: null })
     })

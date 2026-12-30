@@ -4,7 +4,7 @@ import { useSocketStore } from './socketStore'
 
 interface RoomState {
   activeRoomId: string | null
-  roomSocketStatus: 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
+  roomSocketStatus: 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'too_many_tabs'
 
   view: RoomView | null
   setView: (view: RoomView) => void
@@ -105,6 +105,8 @@ useSocketStore.subscribe((state, prev) => {
       useRoomStore.setState({ roomSocketStatus: 'reconnecting' })
     if (event.type === 'ws_disconnected')
       useRoomStore.setState({ roomSocketStatus: 'disconnected' })
+    if (event.type === 'ws_too_many_tabs')
+      useRoomStore.setState({ roomSocketStatus: 'too_many_tabs' })
     if (event.type === 'room_subscribed') useRoomStore.setState({ roomSocketStatus: 'connected' })
     if (event.type === 'presence_update') {
       store.setPlayerPresence(event.payload.player_id, event.payload.online)

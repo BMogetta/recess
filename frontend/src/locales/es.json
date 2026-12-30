@@ -18,7 +18,8 @@
     "connectionLost": "Conexión perdida — reconectando...",
     "disconnected": "Desconectado. Recargá la página.",
     "copy": "Copiar",
-    "you": "vos"
+    "you": "vos",
+    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cierra algunas para reconectar; reintentando en breve."
   },
   "maintenance": {
     "title": "Recess está en mantenimiento",

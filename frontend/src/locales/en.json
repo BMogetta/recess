@@ -18,7 +18,8 @@
     "connectionLost": "Connection lost — reconnecting...",
     "disconnected": "Disconnected. Please refresh the page.",
     "copy": "Copy",
-    "you": "you"
+    "you": "you",
+    "tooManyTabs": "Too many tabs are open. Close some to reconnect; retrying shortly."
   },
   "maintenance": {
     "title": "Recess is in maintenance mode",
