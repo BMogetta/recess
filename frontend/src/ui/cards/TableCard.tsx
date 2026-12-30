@@ -387,6 +387,10 @@ export function TableCard({
         onDragStart={() => {
           draggedRef.current = true
           setDragging(true)
+          // Grabbing a card mid-flight stops its flight animation, whose
+          // promise then never settles: end the flight state here instead.
+          setFlying(false)
+          setHoldFaceDown(false)
         }}
         onDrag={(event: PointerEvent) => {
           const over = findDropTarget(registry, { x: event.clientX, y: event.clientY })
