@@ -566,7 +566,7 @@ func handleVoteResume(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 }
 
 // DELETE /api/v1/sessions/{sessionID}
-// Force-closes a suspended session. Manager-only.
+// Force-closes an unfinished session. Manager-only; 409 if already finished.
 // Broadcasts room_closed so all clients can navigate away.
 func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
