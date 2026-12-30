@@ -45,6 +45,19 @@ const PAN_THRESHOLD: Record<string, number> = { mouse: 5, pen: 6, touch: 10 }
 const ZOOM_STEP = 1.25
 const KEY_PAN = 48
 
+/**
+ * Capture a pointer on the stage. A finger lifted between the event and the
+ * capture leaves no active pointer, and the browser throws NotFoundError;
+ * that pointer is already gone, so there is nothing to capture.
+ */
+function capturePointer(el: HTMLElement | null, id: number) {
+  try {
+    el?.setPointerCapture?.(id)
+  } catch (err) {
+    if (!(err instanceof DOMException && err.name === 'NotFoundError')) throw err
+  }
+}
+
 export type BoardStageCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
 
 /** Read-only snapshot of the view, for games that react to zoom. */
@@ -440,7 +453,7 @@ export function BoardStage({
       suppressClick.current = true
       setPanning(true)
       for (const id of pointers.current.keys()) {
-        viewportRef.current?.setPointerCapture?.(id)
+        capturePointer(viewportRef.current, id)
       }
     } else if (pointers.current.size === 1) {
       startPending(p, e.pointerType)
@@ -480,7 +493,7 @@ export function BoardStage({
       g.kind = 'pan'
       suppressClick.current = true
       setPanning(true)
-      viewportRef.current?.setPointerCapture?.(e.pointerId)
+      capturePointer(viewportRef.current, e.pointerId)
     }
     if (g.kind === 'pan') {
       update((_, b) => panBy(g.startView, dx, dy, b), false)
