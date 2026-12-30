@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -181,10 +182,13 @@ func handleHideRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 
-		if err := st.HideRoomMessage(r.Context(), messageID); err != nil {
+		if err := st.HideRoomMessage(r.Context(), roomID, messageID); err != nil {
 			writeError(w, http.StatusNotFound, "message not found")
 			return
 		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		slog.InfoContext(r.Context(), "admin: room message hidden",
+			"actor_id", callerID, "room_id", roomID, "message_id", messageID)
 
 		pub.PublishRoomEvent(r.Context(), roomID, eventChatMessageHidden, map[string]any{
 			"message_id": messageID,

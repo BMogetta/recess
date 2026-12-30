@@ -54,7 +54,7 @@ type Store interface {
 	SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string) (RoomMessage, error)
 	GetRoomMessages(ctx context.Context, roomID uuid.UUID, limit, offset int) ([]RoomMessage, error)
 	CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int, error)
-	HideRoomMessage(ctx context.Context, messageID uuid.UUID) error
+	HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error
 	ReportRoomMessage(ctx context.Context, messageID uuid.UUID) error
 
 	// Direct messages

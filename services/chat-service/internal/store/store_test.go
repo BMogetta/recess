@@ -108,7 +108,15 @@ func TestHideRoomMessage(t *testing.T) {
 
 	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "bad message")
 
-	if err := env.store.HideRoomMessage(ctx, msg.ID); err != nil {
+	other := env.seedRoom(t, owner)
+	if err := env.store.HideRoomMessage(ctx, other, msg.ID); err == nil {
+		t.Fatal("expected error hiding a message through another room")
+	}
+	if messages, _ := env.store.GetRoomMessages(ctx, roomID, 100, 0); messages[0].Hidden {
+		t.Fatal("message hidden through another room")
+	}
+
+	if err := env.store.HideRoomMessage(ctx, roomID, msg.ID); err != nil {
 		t.Fatalf("HideRoomMessage: %v", err)
 	}
 
@@ -120,7 +128,7 @@ func TestHideRoomMessage(t *testing.T) {
 
 func TestHideRoomMessageNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.HideRoomMessage(context.Background(), uuid.New())
+	err := env.store.HideRoomMessage(context.Background(), uuid.New(), uuid.New())
 	if err == nil {
 		t.Error("expected error for non-existent message")
 	}

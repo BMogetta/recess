@@ -62,9 +62,12 @@ target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
 type). The row is written after the action; a failed write is logged and
 does not undo the action.
 
-game-server has no audit table: a session force-close
-(`DELETE /api/v1/sessions/{id}`) is recorded only as the structured log line
-`admin: session force-closed` with the actor, session and room.
+game-server and chat-service have no audit table. A session force-close
+(`DELETE /api/v1/sessions/{id}`) and a hidden room message
+(`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
+are recorded only as structured log lines (`admin: session force-closed`,
+`admin: room message hidden`) with the actor and target. An owner reading
+another player's DMs is not recorded.
 
 ## WebSocket Gateway
 
