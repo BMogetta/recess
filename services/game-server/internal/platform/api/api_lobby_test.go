@@ -101,6 +101,24 @@ func TestListGames_AllFlagsDisabled_ReturnsEmpty(t *testing.T) {
 	}
 }
 
+func TestCreateRoom_FlagDisabled_Refused(t *testing.T) {
+	flags := stubFlags{m: map[string]bool{"game-tictactoe-enabled": false}}
+	router, s := newTestRouterWithFlags(t, flags)
+	owner, _ := s.CreatePlayer(context.Background(), "alice")
+
+	w := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "tictactoe"})
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("disabled game: expected 404, got %d", w.Code)
+	}
+
+	router, s = newTestRouterWithFlags(t, stubFlags{m: map[string]bool{"game-tictactoe-enabled": true}})
+	owner, _ = s.CreatePlayer(context.Background(), "bob")
+	w = postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "tictactoe"})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("enabled game: expected 201, got %d", w.Code)
+	}
+}
+
 // --- GET /api/v1/rooms/{roomID} ----------------------------------------------
 
 func TestGetRoom_Success(t *testing.T) {
