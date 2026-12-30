@@ -279,8 +279,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 
 	move := engine.Move{
 		PlayerID:  engine.PlayerID(playerID.String()),
-		Payload:   payload,
-		Timestamp: time.Now(),
+		Payload:       payload,
+		Timestamp:     time.Now(),
+		FromTurnTimer: opts.fromTurnTimer,
 	}
 
 	// Turn enforcement at the runtime level — plugins no longer need to check

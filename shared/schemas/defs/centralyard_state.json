@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/centralyard_state.json",
+  "title": "CentralyardState",
+  "description": "Filtered view of Central Yard engine state sent to clients. The opponent's hand, the deck order and unrevealed Bonus Token values are server-filtered; counts stay visible.",
+  "type": "object",
+  "properties": {
+    "players": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "quick"
+      ]
+    },
+    "seals_to_win": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seals": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "playing",
+        "game_over"
+      ]
+    },
+    "round_starter": {
+      "type": "string"
+    },
+    "round_turns": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Turns played in the current round; 0 right after a round is dealt."
+    },
+    "hands": {
+      "type": "object",
+      "description": "Card names per player. Only the viewer's own hand is filled; other hands are empty arrays.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "hand_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "favors": {
+      "type": "object",
+      "description": "UTIL_GUARD cards in each player's face-up bribed guards zone.",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "market": {
+      "type": "array",
+      "description": "The 5 market slots in order. An empty string marks a slot the deck could not refill.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deck": {
+      "type": "array",
+      "description": "Always empty for clients; use deck_count.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deck_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "discard": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "goods_tokens": {
+      "type": "object",
+      "description": "Remaining Goods Token values per goods type, top of the stack first.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "bonus_stacks": {
+      "type": "object",
+      "description": "Always empty arrays for clients; use bonus_counts.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "bonus_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "earned": {
+      "type": "object",
+      "description": "Tokens each player earned this round. Bonus values are null until the match is over; finished rounds are revealed in last_round.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "goods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "good": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "good",
+                "value"
+              ]
+            }
+          },
+          "bonus": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tier": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "tier",
+                "value"
+              ]
+            }
+          }
+        },
+        "required": [
+          "goods",
+          "bonus"
+        ]
+      }
+    },
+    "known_cards": {
+      "type": "object",
+      "description": "Cards each player is publicly known to hold: taken from the Market and not yet sold or given back.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "last_action": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "player_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "take_good",
+                "exchange",
+                "take_guards",
+                "sell",
+                "timeout"
+              ]
+            },
+            "slots": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "taken": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "given": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "good": {
+              "type": "string"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "tokens": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "bonus_tier": {
+              "type": "string"
+            },
+            "refilled": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "penalty": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "player_id",
+            "action"
+          ]
+        }
+      ]
+    },
+    "last_round": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "Summary of the most recently finished round, with every Bonus Token revealed.",
+          "properties": {
+            "round": {
+              "type": "integer"
+            },
+            "winner_id": {
+              "type": "string",
+              "description": "Empty when the round stayed tied after both tie-breakers."
+            },
+            "decided_by": {
+              "type": "string",
+              "enum": [
+                "points",
+                "bonus_tokens",
+                "goods_tokens",
+                "tie"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "stacks_empty",
+                "deck_exhausted"
+              ]
+            },
+            "yard_control_holder": {
+              "type": "string"
+            },
+            "scores": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "goods": {
+                    "type": "integer"
+                  },
+                  "bonus": {
+                    "type": "integer"
+                  },
+                  "yard_control": {
+                    "type": "integer"
+                  },
+                  "total": {
+                    "type": "integer"
+                  },
+                  "goods_tokens": {
+                    "type": "integer"
+                  },
+                  "bonus_tokens": {
+                    "type": "integer"
+                  },
+                  "favors": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "goods",
+                  "bonus",
+                  "yard_control",
+                  "total",
+                  "goods_tokens",
+                  "bonus_tokens",
+                  "favors"
+                ]
+              }
+            },
+            "earned": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "goods": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "good": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "good",
+                        "value"
+                      ]
+                    }
+                  },
+                  "bonus": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "tier": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "tier",
+                        "value"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "goods",
+                  "bonus"
+                ]
+              }
+            },
+            "seals": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            }
+          },
+          "required": [
+            "round",
+            "winner_id",
+            "decided_by",
+            "reason",
+            "yard_control_holder",
+            "scores",
+            "seals",
+            "earned"
+          ]
+        }
+      ]
+    },
+    "rounds": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "winner_id": {
+      "type": "string"
+    },
+    "forfeit": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "players",
+    "mode",
+    "seals_to_win",
+    "seals",
+    "round",
+    "phase",
+    "round_starter",
+    "hands",
+    "hand_counts",
+    "favors",
+    "market",
+    "deck_count",
+    "discard",
+    "goods_tokens",
+    "bonus_counts",
+    "earned",
+    "known_cards",
+    "last_round",
+    "winner_id"
+  ]
+}

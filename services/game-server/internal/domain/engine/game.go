@@ -19,6 +19,10 @@ type Move struct {
 	PlayerID  PlayerID       `json:"player_id"`
 	Payload   map[string]any `json:"payload"`
 	Timestamp time.Time      `json:"timestamp"`
+	// FromTurnTimer is set by the runtime only for the move a turn timeout
+	// applies (TurnTimeoutHandler.TimeoutMove). Games use it to refuse the
+	// same payload when a client sends it. Never serialized.
+	FromTurnTimer bool `json:"-"`
 }
 
 // GameState holds the full state of an in-progress game.
