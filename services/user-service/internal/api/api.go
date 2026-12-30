@@ -1,7 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -78,7 +81,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Admin: bans ---------------------------------------------------------
 	r.Group(func(r chi.Router) {
-		r.Use(requireRole(sharedmw.RoleManager))
+		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.With(validate("issue_ban.request")).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
 		r.Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
 		r.Get("/api/v1/admin/players/{playerID}/bans", handleListBans(st))
@@ -86,7 +89,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Admin: reports ------------------------------------------------------
 	r.Group(func(r chi.Router) {
-		r.Use(requireRole(sharedmw.RoleManager))
+		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/reports", handleListPendingReports(st))
 		r.Get("/api/v1/admin/players/{playerID}/reports", handleListReportsByPlayer(st))
 		r.With(validate("review_report.request")).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
@@ -94,18 +97,18 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Admin: broadcast ----------------------------------------------------
 	r.Group(func(r chi.Router) {
-		r.Use(requireRole(sharedmw.RoleManager))
+		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.With(validate("admin_broadcast.request")).Post("/api/v1/admin/broadcast", handleBroadcast(pub))
 	})
 
 	// --- Admin: players & allowed emails -------------------------------------
 	r.Group(func(r chi.Router) {
-		r.Use(requireRole(sharedmw.RoleManager))
+		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/allowed-emails", handleListAllowedEmails(st))
 		r.With(validate("add_allowed_email.request")).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
 		r.Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
-		r.With(requireRole(sharedmw.RoleOwner), validate("set_player_role.request")).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st))
+		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request")).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
 	})
 
@@ -132,30 +135,68 @@ func decodeJSON(r *http.Request, v any) error {
 	return json.NewDecoder(r.Body).Decode(v)
 }
 
-func requireRole(role string) func(http.Handler) http.Handler {
+// requireRole gates the admin routes. The JWT role is only a first filter:
+// a token keeps its role for up to its 15-minute lifetime, so a demoted or
+// deleted manager would keep admin access until it expires. The caller's
+// current role is re-read from players on every admin request and handlers
+// see that role through callerRole.
+func requireRole(st store.Store, role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			callerRole, ok := sharedmw.RoleFromContext(r.Context())
+			tokenRole, ok := sharedmw.RoleFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			if !hasRole(string(callerRole), role) {
+			if !hasRole(tokenRole, role) {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}
-			next.ServeHTTP(w, r)
+			callerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+			if !ok {
+				writeError(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
+			current, err := st.GetPlayerRole(r.Context(), callerID)
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			if err != nil {
+				slog.ErrorContext(r.Context(), "admin: load caller role", "player_id", callerID, "error", err)
+				writeError(w, http.StatusInternalServerError, "internal error")
+				return
+			}
+			if !hasRole(string(current), role) {
+				slog.WarnContext(r.Context(), "admin: token role is stale", "player_id", callerID, "token_role", tokenRole, "current_role", current)
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			ctx := context.WithValue(r.Context(), currentRoleKey{}, string(current))
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }
 
+type currentRoleKey struct{}
+
+// callerRole returns the caller's role as re-read by requireRole, falling
+// back to the JWT role on routes that requireRole does not guard.
+func callerRole(ctx context.Context) string {
+	if role, ok := ctx.Value(currentRoleKey{}).(string); ok {
+		return role
+	}
+	role, _ := sharedmw.RoleFromContext(ctx)
+	return role
+}
+
 // hasRole returns true if the caller's role meets or exceeds the required role.
 // Role hierarchy: player < manager < owner.
-func hasRole(callerRole, required string) bool {
+func hasRole(role, required string) bool {
 	rank := map[string]int{
-		sharedmw.RolePlayer:  0,
-		sharedmw.RoleManager: 1,
-		sharedmw.RoleOwner:   2,
+		sharedmw.RolePlayer:  1,
+		sharedmw.RoleManager: 2,
+		sharedmw.RoleOwner:   3,
 	}
-	return rank[callerRole] >= rank[required]
+	return rank[role] >= rank[required]
 }

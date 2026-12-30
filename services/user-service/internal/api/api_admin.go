@@ -75,8 +75,7 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			req.Role = store.RolePlayer
 		}
 
-		callerRole, _ := sharedmw.RoleFromContext(r.Context())
-		if callerRole == sharedmw.RoleManager && string(req.Role) != sharedmw.RolePlayer {
+		if callerRole(r.Context()) == sharedmw.RoleManager && string(req.Role) != sharedmw.RolePlayer {
 			writeError(w, http.StatusForbidden, "managers can only invite players")
 			return
 		}
@@ -164,8 +163,7 @@ func handleSetPlayerRole(st store.Store) http.HandlerFunc {
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		if callerID == playerID {
-			callerRole, _ := sharedmw.RoleFromContext(r.Context())
-			if callerRole == sharedmw.RoleOwner && string(req.Role) != sharedmw.RoleOwner {
+			if callerRole(r.Context()) == sharedmw.RoleOwner && string(req.Role) != sharedmw.RoleOwner {
 				writeError(w, http.StatusForbidden, "cannot demote yourself")
 				return
 			}

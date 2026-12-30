@@ -486,6 +486,17 @@ func (m *mockStore) addPlayer(role store.PlayerRole) uuid.UUID {
 	return id
 }
 
+// markBot flags a seeded player as a bot account.
+func (m *mockStore) markBot(id uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.players {
+		if m.players[i].ID == id {
+			m.players[i].IsBot = true
+		}
+	}
+}
+
 func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

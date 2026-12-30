@@ -58,7 +58,7 @@ func TestListPendingReports(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 
 	// Seed two reports directly.
 	if _, err := st.CreateReport(context.Background(), store.CreateReportParams{
@@ -94,7 +94,7 @@ func TestReviewReport(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 
 	// Seed a report.
 	rpt, _ := st.CreateReport(context.Background(), store.CreateReportParams{

@@ -93,7 +93,7 @@ func TestLiftBan_NotFound(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	fakeBanID := uuid.New()
 
 	liftPath := fmt.Sprintf("/api/v1/admin/bans/%s", fakeBanID)

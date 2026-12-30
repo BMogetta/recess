@@ -121,8 +121,7 @@ func authorizeBanTarget(w http.ResponseWriter, r *http.Request, st store.Store, 
 		writeError(w, http.StatusInternalServerError, "failed to load player")
 		return false
 	}
-	callerRole, _ := sharedmw.RoleFromContext(r.Context())
-	if targetRole == store.RoleOwner || hasRole(string(targetRole), callerRole) {
+	if targetRole == store.RoleOwner || hasRole(string(targetRole), callerRole(r.Context())) {
 		writeError(w, http.StatusForbidden, "forbidden")
 		return false
 	}

@@ -25,6 +25,20 @@ the ban keeps working on REST endpoints until it expires (at most 15 min).
 There is no single-active-session rule: the `session:active:{player_id}` key in
 `shared/redis-keymap.md` is a design that is not implemented.
 
+## Roles and Admin Access
+
+`players.role` is an ordered enum: `player < manager < owner`. Bots are
+players with `is_bot = true` and sign in with their stored role. The JWT
+carries the role at issue time, and a refresh re-reads it from the database.
+
+- user-service admin routes (`/api/v1/admin/*`) accept the JWT role only as a
+  first filter: every request re-reads the caller's role from `players` and
+  refuses a caller whose current role is too low or whose row is gone. A
+  demotion takes effect on the next request there.
+- Elsewhere (game-server `/admin/stats` and session force-close, chat-service
+  message hiding, the owner-only DM read) the JWT role is trusted, so a
+  demoted manager keeps those for at most 15 min (the access token TTL).
+
 ## WebSocket Gateway
 
 `ws-gateway` authenticates the handshake with the `recess_session` cookie
