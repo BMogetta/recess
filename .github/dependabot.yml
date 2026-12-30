@@ -129,6 +129,19 @@ updates:
     commit-message:
       prefix: chore(frontend)
 
+  # Local MCP server (tools/mcp-game) npm deps.
+  - package-ecosystem: npm
+    directory: /tools/mcp-game
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: chore
+      include: scope
+
   # Docker base images — one per Dockerfile location.
   - package-ecosystem: docker
     directory: /services/game-server
