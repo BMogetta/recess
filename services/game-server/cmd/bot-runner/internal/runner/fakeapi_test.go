@@ -44,6 +44,10 @@ type fakeAPI struct {
 	lateReady bool
 	// dropHumanMoves: this many human move_applied broadcasts are lost.
 	dropHumanMoves int
+	// closeRoomAfter: the server closes the room socket after this many
+	// human moves (a gateway restart). Zero keeps it open.
+	closeRoomAfter int
+	humanMoves     int
 
 	mu        sync.Mutex
 	ready     []string
@@ -233,6 +237,13 @@ func (f *fakeAPI) apply(player string, payload map[string]any) error {
 		evt = evtGameOver
 		body["result"] = res
 		close(f.gameOver)
+	}
+	if player == f.humanID {
+		f.humanMoves++
+		if f.closeRoomAfter > 0 && f.humanMoves == f.closeRoomAfter && f.room != nil {
+			_ = f.room.c.Close()
+			return nil
+		}
 	}
 	if player == f.humanID && f.dropHumanMoves > 0 && !over {
 		f.dropHumanMoves--
@@ -436,6 +447,25 @@ func TestBackfill_PlaysOnAfterAMissedMoveEvent(t *testing.T) {
 	shortPoll(t)
 	f := newFakeAPI(t)
 	f.dropHumanMoves = 2
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+		t.Fatalf("backfill game failed: %v", err)
+	}
+	select {
+	case <-f.gameOver:
+	default:
+		t.Fatal("the game did not reach game_over")
+	}
+}
+
+// A dropped room socket (gateway restart, idle proxy) must not make the bot
+// abandon the game: it plays on by polling.
+func TestBackfill_PlaysOnAfterTheRoomSocketDrops(t *testing.T) {
+	shortPoll(t)
+	f := newFakeAPI(t)
+	f.closeRoomAfter = 1
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 

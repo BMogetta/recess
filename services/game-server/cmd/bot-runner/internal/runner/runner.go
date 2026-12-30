@@ -384,10 +384,14 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 		gameLog.Error("backfill game failed", "error", err)
 	}
 
-	// Back into the available pool regardless of outcome — a failed game
+	// Back into the available pool regardless of outcome: a failed game
 	// should not evict the bot permanently. The detector's SREM-on-claim
 	// already guarantees we won't be re-selected mid-game.
-	if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
+	// The task ctx may have expired (a game past the Asynq task timeout),
+	// and the re-add must still land.
+	addCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := rdb.SAdd(addCtx, keyBotAvailable, botID).Err(); err != nil {
 		r.log.Error("re-add bot:available", "error", err)
 	}
 
@@ -550,7 +554,14 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID
 			return ctx.Err()
 
 		case err := <-readErr:
-			return fmt.Errorf("read room ws: %w", err)
+			// A dropped socket (gateway restart, idle proxy) must not end
+			// the game: the poll alone can play it. A nil channel never
+			// fires again; events already buffered are still read.
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			log.Warn("room socket lost, playing on by polling", "error", err)
+			readErr = nil
 
 		case <-poll.C:
 			state, result, err := r.fetchState(ctx, sessionID)
@@ -605,7 +616,12 @@ func (r *Runner) awaitGameReady(ctx context.Context, events <-chan wsEvent, read
 		case <-ctx.Done():
 			return false, ctx.Err()
 		case err := <-readErr:
-			return false, err
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			// Keep polling; see playGame.
+			_ = err
+			readErr = nil
 		case evt := <-events:
 			switch evt.Type {
 			case evtGameReady:
