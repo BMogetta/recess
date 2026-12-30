@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { testId } from '@/utils/testId'
 import styles from '../Room.module.css'
 
 type PopoverId = 'settings' | 'bot' | 'invite' | 'chat'
+
+/** 'room' tools are for everyone; 'host' tools only change things for the host. */
+export type ToolbarGroup = 'room' | 'host'
 
 interface ToolbarItem {
   id: PopoverId
@@ -11,38 +14,91 @@ interface ToolbarItem {
   badge?: number
   visible: boolean
   disabled?: boolean
+  /** Why the item is disabled, shown as its tooltip and read with its name. */
+  disabledReason?: string
+  group?: ToolbarGroup
 }
 
 interface Props {
   items: ToolbarItem[]
   activePopover: PopoverId | null
   onToggle: (id: PopoverId) => void
+  /** Group headings, e.g. { room: 'Room', host: 'Host controls' }. */
+  groupLabels?: Partial<Record<ToolbarGroup, string>>
   children?: ReactNode
 }
 
-export function RoomToolbar({ items, activePopover, onToggle, children }: Props) {
+export function RoomToolbar({ items, activePopover, onToggle, groupLabels, children }: Props) {
   const visibleItems = items.filter(i => i.visible)
+  const groups = (['room', 'host'] as const)
+    .map(group => ({ group, items: visibleItems.filter(i => (i.group ?? 'room') === group) }))
+    .filter(g => g.items.length > 0)
+  const popoverId = useId()
+  const toolbarRef = useRef<HTMLDivElement>(null)
+
+  // Escape closes the open panel wherever focus is, and focus goes back to
+  // the tool button that opened it.
+  useEffect(() => {
+    if (!activePopover) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      onToggle(activePopover)
+      toolbarRef.current
+        ?.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(popoverId)}"]`)
+        ?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [activePopover, onToggle, popoverId])
 
   return (
     <div className={styles.popoverWrap}>
-      <div className={styles.toolbar}>
-        {visibleItems.map(item => (
-          <button
-            type='button'
-            key={item.id}
-            className={`${styles.toolbarBtn} ${activePopover === item.id ? styles.toolbarBtnActive : ''}`}
-            onClick={() => onToggle(item.id)}
-            title={item.label}
-            aria-label={item.label}
-            aria-expanded={activePopover === item.id}
-            disabled={item.disabled}
-            {...testId(`toolbar-${item.id}`)}
+      <div className={styles.toolbar} ref={toolbarRef}>
+        {groups.map(({ group, items: groupItems }) => (
+          // biome-ignore lint/a11y/useSemanticElements: fieldset adds form chrome to a toolbar group
+          <div
+            key={group}
+            className={styles.toolbarGroup}
+            data-group={group}
+            role='group'
+            aria-label={groupLabels?.[group]}
           >
-            {item.icon}
-            {item.badge != null && item.badge > 0 && (
-              <span className={styles.toolbarBadge}>{item.badge > 9 ? '9+' : item.badge}</span>
+            {groupLabels?.[group] && (
+              <span className={styles.toolbarGroupLabel} aria-hidden='true'>
+                {groupLabels[group]}
+              </span>
             )}
-          </button>
+            <div className={styles.toolbarButtons}>
+              {groupItems.map(item => (
+                <button
+                  type='button'
+                  key={item.id}
+                  className={`${styles.toolbarBtn} ${activePopover === item.id ? styles.toolbarBtnActive : ''}`}
+                  onClick={() => onToggle(item.id)}
+                  title={item.disabled && item.disabledReason ? item.disabledReason : item.label}
+                  aria-label={
+                    item.disabled && item.disabledReason
+                      ? `${item.label}. ${item.disabledReason}`
+                      : item.label
+                  }
+                  aria-expanded={activePopover === item.id}
+                  aria-controls={activePopover === item.id ? popoverId : undefined}
+                  disabled={item.disabled}
+                  {...testId(`toolbar-${item.id}`)}
+                >
+                  {item.icon}
+                  <span className={styles.toolbarBtnText} aria-hidden='true'>
+                    {item.label}
+                  </span>
+                  {item.badge != null && item.badge > 0 && (
+                    <span className={styles.toolbarBadge}>
+                      {item.badge > 9 ? '9+' : item.badge}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 
@@ -56,10 +112,10 @@ export function RoomToolbar({ items, activePopover, onToggle, children }: Props)
             onClick={() => onToggle(activePopover)}
           />
           <div
+            id={popoverId}
             className={styles.popover}
             role='dialog'
             aria-label={visibleItems.find(i => i.id === activePopover)?.label}
-            onKeyDown={e => e.key === 'Escape' && onToggle(activePopover)}
           >
             {children}
           </div>

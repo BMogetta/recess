@@ -74,3 +74,13 @@ describe('BotSection', () => {
     expect(onSelectProfile).toHaveBeenCalledWith('hard')
   })
 })
+
+describe('BotSection difficulty help', () => {
+  it('describes the selected profile and previews the bot name', () => {
+    render(<BotSection {...base} selectedProfile='hard' nextBotNumber={2} />)
+    const hint = screen.getByTestId('add-bot-hint')
+    expect(hint).toHaveTextContent('Searches deeply and punishes mistakes.')
+    expect(hint).toHaveTextContent('Joins as Bot Hard #2')
+    expect(screen.getByLabelText('Difficulty')).toHaveAttribute('aria-describedby', hint.id)
+  })
+})

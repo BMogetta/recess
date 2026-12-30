@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import type { LobbySetting } from '@/lib/schema-generated.zod'
@@ -42,7 +42,12 @@ export function RoomSettings({ roomId, isOwner, descriptors, values, onSettingCh
 
   return (
     <section className={styles.root} {...testId('lobby-settings')}>
-      <p className='label'>{t('room.gameSettings')}</p>
+      <h2 className={styles.title}>{t('room.gameSettings')}</h2>
+      {!isOwner && (
+        <p className={styles.hostOnly} {...testId('settings-host-only')}>
+          {t('room.settingsHostOnly')}
+        </p>
+      )}
       <div className={styles.list}>
         {descriptors.map(setting => (
           <SettingRow
@@ -72,16 +77,38 @@ interface RowProps {
 }
 
 function SettingRow({ setting, value, isOwner, isPending, error, onChange }: RowProps) {
+  const { t } = useTranslation()
+  const controlId = useId()
+  const descId = useId()
+  const errorId = useId()
+  const describedBy =
+    [setting.description ? descId : '', error ? errorId : ''].filter(Boolean).join(' ') || undefined
   return (
-    <div className={styles.row} {...testId(`setting-row-${setting.key}`)}>
+    <div
+      className={styles.row}
+      data-pending={isPending || undefined}
+      {...testId(`setting-row-${setting.key}`)}
+    >
       <div className={styles.labelGroup}>
-        <span className={styles.settingLabel}>{setting.label}</span>
-        {setting.description && <span className={styles.settingDesc}>{setting.description}</span>}
+        {isOwner ? (
+          <label className={styles.settingLabel} htmlFor={controlId}>
+            {setting.label}
+          </label>
+        ) : (
+          <span className={styles.settingLabel}>{setting.label}</span>
+        )}
+        {setting.description && (
+          <span id={descId} className={styles.settingDesc}>
+            {setting.description}
+          </span>
+        )}
       </div>
 
       <div className={styles.control}>
         {isOwner ? (
           <SettingControl
+            id={controlId}
+            describedBy={describedBy}
             setting={setting}
             value={value}
             isPending={isPending}
@@ -90,7 +117,16 @@ function SettingRow({ setting, value, isOwner, isPending, error, onChange }: Row
         ) : (
           <ReadonlyValue setting={setting} value={value} />
         )}
-        {error && <span className={styles.error}>{error}</span>}
+        {isPending && (
+          <span className={styles.pending} role='status'>
+            {t('room.saving')}
+          </span>
+        )}
+        {error && (
+          <span id={errorId} className={styles.error} role='alert'>
+            {error}
+          </span>
+        )}
       </div>
     </div>
   )
@@ -99,18 +135,21 @@ function SettingRow({ setting, value, isOwner, isPending, error, onChange }: Row
 // --- SettingControl (owner only) ---------------------------------------------
 
 interface ControlProps {
+  id: string
+  describedBy?: string
   setting: LobbySetting
   value: string
   isPending: boolean
   onChange: (value: string) => void
 }
 
-function SettingControl({ setting, value, isPending, onChange }: ControlProps) {
+function SettingControl({ id, describedBy, setting, value, isPending, onChange }: ControlProps) {
   if (setting.type === 'select' && setting.options) {
     return (
       <select
-        className={styles.select}
-        aria-label={setting.label}
+        id={id}
+        aria-describedby={describedBy}
+        className={`input ${styles.select}`}
         value={value}
         disabled={isPending}
         {...testId(`setting-select-${setting.key}`)}
@@ -128,9 +167,10 @@ function SettingControl({ setting, value, isPending, onChange }: ControlProps) {
   if (setting.type === 'int') {
     return (
       <input
+        id={id}
+        aria-describedby={describedBy}
         type='number'
-        className={styles.input}
-        aria-label={setting.label}
+        className={`input ${styles.number}`}
         value={value}
         disabled={isPending}
         min={setting.min}

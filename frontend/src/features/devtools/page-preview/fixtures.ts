@@ -1,6 +1,7 @@
 import type {
   AllowedEmail,
   AuditLog,
+  BotProfile,
   DirectMessage,
   DmConversation,
   FriendshipView,
@@ -87,6 +88,17 @@ function roomPlayer(
     ...extra,
   }
 }
+
+export const BOT_PROFILES: BotProfile[] = (['easy', 'medium', 'hard', 'aggressive'] as const).map(
+  (name, i) => ({
+    name,
+    iterations: 200 * (i + 1),
+    determinizations: 8,
+    exploration_c: 1.4,
+    aggressiveness: name === 'aggressive' ? 0.9 : 0.5,
+    risk_aversion: 0.5,
+  }),
+)
 
 export const ROOM_ID = 'room-preview'
 
