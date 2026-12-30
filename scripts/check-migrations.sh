@@ -74,7 +74,13 @@ latest=$(find "$DB_DIR/migrations" -name '*.up.sql' -exec basename {} \; | sort 
 expected_version=$((10#${latest%%_*}))
 
 echo "==> Building migrator image from shared/db"
-docker build -q -t "$MIGRATOR_IMAGE" "$DB_DIR" >/dev/null
+# Same OCI labels as the CI-built image (version = its sha-<short> tag).
+revision="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+label_args=()
+while IFS= read -r label; do
+  label_args+=(--label "$label")
+done < <("$ROOT/scripts/oci-labels.sh" db-migrate "sha-${revision:0:7}" "$revision")
+docker build -q "${label_args[@]}" -t "$MIGRATOR_IMAGE" "$DB_DIR" >/dev/null
 
 docker network create "$NET" >/dev/null
 

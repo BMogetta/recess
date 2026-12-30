@@ -4,6 +4,14 @@ include:
 
 name: recess
 
+# Standard OCI image labels for local builds. The Makefile exports the
+# values (git-derived version per component, commit sha, build time); CI sets
+# the same labels through scripts/oci-labels.sh, which holds the descriptions.
+x-oci-labels: &oci-labels
+  org.opencontainers.image.source: https://github.com/BMogetta/recess
+  org.opencontainers.image.revision: ${OCI_REVISION:-unknown}
+  org.opencontainers.image.created: ${OCI_CREATED:-unknown}
+
 # ── Profile guide ──────────────────────────────────────────────────────────────
 #
 #   (no profile)                          postgres + redis + game-server
@@ -123,6 +131,11 @@ services:
     build:
       context: .
       dockerfile: services/game-server/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-game-server
+        org.opencontainers.image.description: "Recess game engine, lobby, sessions and bots"
+        org.opencontainers.image.version: ${OCI_VERSION_GAME_SERVER:-unknown}
     container_name: game-server
     networks:
       - data_network
@@ -239,6 +252,11 @@ services:
       args:
         - VITE_TEST_MODE=${TEST_MODE:-false}
         - VITE_APP_VERSION=${VITE_APP_VERSION:-}
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-frontend
+        org.opencontainers.image.description: "Recess web client (React, served by nginx)"
+        org.opencontainers.image.version: ${VITE_APP_VERSION:-unknown}
     container_name: frontend
     profiles: [app]
     networks:

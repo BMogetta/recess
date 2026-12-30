@@ -47,6 +47,22 @@ jobs:
         id: sha
         run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
+      # Standard OCI labels (version, revision, source, ...), readable with
+      # `docker image inspect` or on the GHCR package page.
+      - name: OCI labels
+        id: oci
+        env:
+          COMPONENT: db-migrate
+          VERSION: sha-${{ steps.sha.outputs.short }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "labels<<OCI_LABELS_EOF"
+            scripts/oci-labels.sh "$COMPONENT" "$VERSION" "$REVISION"
+            echo "OCI_LABELS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6.9.0
@@ -60,6 +76,7 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-db-migrate:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-db-migrate:sha-${{ steps.sha.outputs.short }}
+          labels: ${{ steps.oci.outputs.labels }}
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v3.9.2
 

@@ -10,6 +10,28 @@
 VITE_APP_VERSION ?= $(shell git describe --tags --match 'frontend-v*' --long --dirty --always 2>/dev/null | sed 's/^frontend-//')
 export VITE_APP_VERSION
 
+# OCI image labels for local compose builds (see the x-oci-labels block in
+# docker-compose*.yml): one git-derived version per component, the commit
+# and the build time. Override any of them on the command line.
+component_version = $(shell git describe --tags --match '$(1)-v*' --long --dirty --always 2>/dev/null | sed 's/^$(1)-//')
+OCI_REVISION ?= $(shell git rev-parse HEAD 2>/dev/null)
+OCI_CREATED ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+OCI_VERSION_GAME_SERVER ?= $(call component_version,game-server)
+OCI_VERSION_AUTH_SERVICE ?= $(call component_version,auth-service)
+OCI_VERSION_USER_SERVICE ?= $(call component_version,user-service)
+OCI_VERSION_CHAT_SERVICE ?= $(call component_version,chat-service)
+OCI_VERSION_WS_GATEWAY ?= $(call component_version,ws-gateway)
+OCI_VERSION_RATING_SERVICE ?= $(call component_version,rating-service)
+OCI_VERSION_MATCH_SERVICE ?= $(call component_version,match-service)
+OCI_VERSION_NOTIFICATION_SERVICE ?= $(call component_version,notification-service)
+BUILD_METADATA_VARS = VITE_APP_VERSION OCI_REVISION OCI_CREATED \
+	OCI_VERSION_GAME_SERVER OCI_VERSION_AUTH_SERVICE OCI_VERSION_USER_SERVICE \
+	OCI_VERSION_CHAT_SERVICE OCI_VERSION_WS_GATEWAY OCI_VERSION_RATING_SERVICE \
+	OCI_VERSION_MATCH_SERVICE OCI_VERSION_NOTIFICATION_SERVICE
+# Expand once: exported recursive variables would rerun git for every recipe line.
+$(foreach v,$(BUILD_METADATA_VARS),$(eval $(v) := $($(v))))
+export $(BUILD_METADATA_VARS)
+
 version:
 	@echo $(VITE_APP_VERSION)
 

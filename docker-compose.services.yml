@@ -1,9 +1,22 @@
+# Standard OCI image labels for local builds. The Makefile exports the
+# values (git-derived version per component, commit sha, build time); CI sets
+# the same labels through scripts/oci-labels.sh, which holds the descriptions.
+x-oci-labels: &oci-labels
+  org.opencontainers.image.source: https://github.com/BMogetta/recess
+  org.opencontainers.image.revision: ${OCI_REVISION:-unknown}
+  org.opencontainers.image.created: ${OCI_CREATED:-unknown}
+
 services:
 
   auth-service:
     build:
       context: .
       dockerfile: services/auth-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-auth-service
+        org.opencontainers.image.description: "Recess GitHub OAuth login and JWT issuance"
+        org.opencontainers.image.version: ${OCI_VERSION_AUTH_SERVICE:-unknown}
     container_name: auth-service
     networks:
       - app_network
@@ -64,6 +77,11 @@ services:
     build:
       context: .
       dockerfile: services/user-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-user-service
+        org.opencontainers.image.description: "Recess profiles, friends, moderation and settings"
+        org.opencontainers.image.version: ${OCI_VERSION_USER_SERVICE:-unknown}
     container_name: user-service
     networks:
       - app_network
@@ -128,6 +146,11 @@ services:
     build:
       context: .
       dockerfile: services/chat-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-chat-service
+        org.opencontainers.image.description: "Recess room chat and direct messages"
+        org.opencontainers.image.version: ${OCI_VERSION_CHAT_SERVICE:-unknown}
     container_name: chat-service
     networks:
       - app_network
@@ -178,6 +201,11 @@ services:
     build:
       context: .
       dockerfile: services/ws-gateway/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-ws-gateway
+        org.opencontainers.image.description: "Recess WebSocket hub for real-time fan-out"
+        org.opencontainers.image.version: ${OCI_VERSION_WS_GATEWAY:-unknown}
     container_name: ws-gateway
     networks:
       - app_network
@@ -242,6 +270,11 @@ services:
     build:
       context: .
       dockerfile: services/rating-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-rating-service
+        org.opencontainers.image.description: "Recess ELO/MMR ratings and leaderboards"
+        org.opencontainers.image.version: ${OCI_VERSION_RATING_SERVICE:-unknown}
     container_name: rating-service
     networks:
       - app_network
@@ -297,6 +330,11 @@ services:
     build:
       context: .
       dockerfile: services/match-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-match-service
+        org.opencontainers.image.description: "Recess ranked matchmaking queue"
+        org.opencontainers.image.version: ${OCI_VERSION_MATCH_SERVICE:-unknown}
     container_name: match-service
     networks:
       - app_network
@@ -357,6 +395,11 @@ services:
     build:
       context: .
       dockerfile: services/notification-service/Dockerfile
+      labels:
+        <<: *oci-labels
+        org.opencontainers.image.title: recess-notification-service
+        org.opencontainers.image.description: "Recess in-app notifications"
+        org.opencontainers.image.version: ${OCI_VERSION_NOTIFICATION_SERVICE:-unknown}
     container_name: notification-service
     networks:
       - app_network

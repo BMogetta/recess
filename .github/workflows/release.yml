@@ -103,6 +103,22 @@ jobs:
           sarif_file: trivy-release.sarif
           category: trivy-release-${{ steps.tag.outputs.component }}
 
+      # Standard OCI labels (version, revision, source, ...), readable with
+      # `docker image inspect` or on the GHCR package page.
+      - name: OCI labels
+        id: oci
+        env:
+          COMPONENT: ${{ steps.tag.outputs.component }}
+          VERSION: v${{ steps.tag.outputs.version }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo "labels<<OCI_LABELS_EOF"
+            scripts/oci-labels.sh "$COMPONENT" "$VERSION" "$REVISION"
+            echo "OCI_LABELS_EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and push (arm64, release tags)
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6.9.0
@@ -119,6 +135,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-${{ steps.tag.outputs.component }}:latest
           build-args: |
             VITE_APP_VERSION=v${{ steps.tag.outputs.version }}
+          labels: ${{ steps.oci.outputs.labels }}
           cache-from: type=gha,scope=${{ steps.tag.outputs.component }}
           cache-to: type=gha,mode=max,scope=${{ steps.tag.outputs.component }}
 
