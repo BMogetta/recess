@@ -201,6 +201,12 @@ make up-test       # starts all services with TEST_MODE=true (HTTPS on 127.0.0.1
 make seed-test     # creates 30 test players -> frontend/tests/e2e/.players.json
 ```
 
+To rebuild only what changed while the stack keeps running, name the
+services: `make up-test SERVICES="frontend user-service"`. It recreates just
+those containers with the same test-mode environment and the build metadata
+(frontend version badge, OCI labels). A raw `docker compose up --build
+<service>` skips that metadata and the badge reads "unknown".
+
 `seed-test` does more than create players:
 - Inserts 30 test players with allowed emails
 - Cleans up stale rooms/sessions from previous runs
