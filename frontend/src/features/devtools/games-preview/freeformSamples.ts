@@ -56,7 +56,7 @@ export const FLOWER_CELLS: FlowerCellBase[] = HEX.map(h => {
     y: h.y + FLOWER_MARGIN,
     hex: { q: h.q, r: h.r },
     position: `Row ${h.row + 1}, cell ${h.index + 1}`,
-    groups: token.replaceAll('*', '').split(''),
+    groups: token.replace(/\*/g, '').split(''),
     centerOf,
   }
 })
