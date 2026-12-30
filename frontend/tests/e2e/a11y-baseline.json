@@ -1,12 +1,1 @@
-{
-  "settings-dialog": [
-    {
-      "rule": "select-name",
-      "target": ".row:nth-child(n) > select"
-    },
-    {
-      "rule": "select-name",
-      "target": ".section:nth-child(n) > .rows > .row:nth-child(n) > select"
-    }
-  ]
-}
+{}

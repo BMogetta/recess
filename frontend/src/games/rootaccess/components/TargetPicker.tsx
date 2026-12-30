@@ -93,6 +93,7 @@ export function TargetPicker({
           <span className={styles.label}>{t('rootaccess.guessCard')}</span>
           <select
             className={styles.guessSelect}
+            aria-label={t('rootaccess.guessCard')}
             value={selectedGuess ?? ''}
             onChange={e => onSelectGuess(e.target.value as CardName)}
           >

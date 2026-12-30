@@ -55,6 +55,7 @@ export function AuditLogTab() {
         <div className={styles.filterGroup}>
           <select
             className='input input-sm'
+            aria-label='Filter by action'
             value={action}
             onChange={e => handleFilterChange(e.target.value, targetType)}
             {...testId('audit-filter-action')}
@@ -68,6 +69,7 @@ export function AuditLogTab() {
           </select>
           <select
             className='input input-sm'
+            aria-label='Filter by target type'
             value={targetType}
             onChange={e => handleFilterChange(action, e.target.value)}
             {...testId('audit-filter-target')}
