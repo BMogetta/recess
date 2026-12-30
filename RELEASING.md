@@ -184,6 +184,49 @@ need an alpha track. Release-please's handling of prereleases is limited — for
 most homelab iterations the implicit bump (`feat` → minor, `fix` → patch) is
 enough.
 
+## Main builds (cd.yml)
+
+Separate from releases, `cd.yml` runs after every successful CI run on a
+push to `main` and publishes `:latest` and `:<sha>` images for the
+components that changed (Trivy gate, SBOM, provenance, cosign signature).
+Nothing deploys them: the cluster runs only the `vX.Y.Z` tags from
+`release.yml`. They give a signed image per main commit and keep the
+GitHub Actions build cache warm for `release.yml`.
+
+A component is built when a file in its `.github/paths-filters.yml` group
+differs between the commit CI ran on and the commit the last successful
+automatic CD run built. Each automatic run is titled `CD <sha>` so the next
+one can find that commit through the runs API. Comparing against the last
+build, not the previous commit, keeps changes from being lost when CI on
+`main` is cancelled by a newer push or a CD build fails. When no earlier
+build is found (the first run after this scheme landed), every component is
+built.
+
+Consequences of diffing against the last build:
+
+- Release PR merges skip CI (`paths-ignore` in `ci.yml`), so their
+  `CHANGELOG.md` and `frontend/package.json` changes land in the next push's
+  diff and rebuild every released component once. Build time only.
+- While one component keeps failing (for example a new fixable CVE in the
+  Trivy gate), every automatic run is red, the base does not move, and each
+  push rebuilds everything changed since the last green run. Fix the failure
+  and push, or re-run the failed jobs once fixed. A manual `target=all` run
+  does not move the base: only automatic runs count.
+
+Manual runs (Actions > CD > Run workflow):
+
+- `target`: one component, `all-services`, `all`, or `changed` (the same
+  detection as a push).
+- `base`: only with `changed`, a full commit sha to diff against instead of
+  the last automatic build.
+- `dry_run`: print the detected targets in the run summary and build
+  nothing. Dry runs use their own concurrency group, so they never delay an
+  automatic run. On a branch, pass the branch's merge-base with main as
+  `base` to see what merging it would build:
+  `gh workflow run cd.yml --ref <branch> -f target=changed -f dry_run=true -f base=$(git merge-base origin/main <branch>)`.
+  Without `base`, the diff runs from the last main build, so main commits
+  the branch lacks show up as changes too.
+
 ## Image vulnerability scanning
 
 Trivy runs in three places, with different jobs:
