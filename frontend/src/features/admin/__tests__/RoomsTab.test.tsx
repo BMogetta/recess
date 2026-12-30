@@ -94,6 +94,7 @@ describe('RoomsTab', () => {
       room: ROOMS[1],
       players: [],
       settings: {},
+      active_session_id: 'session2',
     })
     render(<RoomsTab callerRole='manager' />)
     await waitFor(() => expect(screen.getByTestId('room-row-room2')).toBeInTheDocument())
@@ -101,18 +102,40 @@ describe('RoomsTab', () => {
     await waitFor(() => expect(screen.getByTestId('force-end-btn')).toBeInTheDocument())
   })
 
-  it('calls forceEndSession on confirm', async () => {
-    mockAdmin.forceEndSession.mockResolvedValue(undefined)
+  it('requires a reason before force-ending', async () => {
     mockAdmin.getRoom.mockResolvedValue({
       room: ROOMS[1],
       players: [],
       settings: {},
+      active_session_id: 'session2',
     })
     render(<RoomsTab callerRole='manager' />)
     await waitFor(() => expect(screen.getByTestId('room-row-room2')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('room-row-room2'))
     await waitFor(() => expect(screen.getByTestId('force-end-btn')).toBeInTheDocument())
+    expect(screen.getByTestId('force-end-btn')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('force-end-reason'), { target: { value: '   ' } })
+    expect(screen.getByTestId('force-end-btn')).toBeDisabled()
+  })
+
+  it('force-ends the active session with the reason', async () => {
+    mockAdmin.forceEndSession.mockResolvedValue(undefined)
+    mockAdmin.getRoom.mockResolvedValue({
+      room: ROOMS[1],
+      players: [],
+      settings: {},
+      active_session_id: 'session2',
+    })
+    render(<RoomsTab callerRole='manager' />)
+    await waitFor(() => expect(screen.getByTestId('room-row-room2')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('room-row-room2'))
+    await waitFor(() => expect(screen.getByTestId('force-end-btn')).toBeInTheDocument())
+    fireEvent.change(screen.getByTestId('force-end-reason'), {
+      target: { value: ' stuck game ' },
+    })
     fireEvent.click(screen.getByTestId('force-end-btn'))
-    await waitFor(() => expect(mockAdmin.forceEndSession).toHaveBeenCalledWith('room2'))
+    await waitFor(() =>
+      expect(mockAdmin.forceEndSession).toHaveBeenCalledWith('session2', 'stuck game'),
+    )
   })
 })

@@ -20,6 +20,8 @@ export function RoomsTab({ callerRole }: Props) {
   const [filter, setFilter] = useState<RoomFilter>('all')
   const [selectedRoom, setSelectedRoom] = useState<RoomView | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
+  const [closeReason, setCloseReason] = useState('')
+  const [closing, setClosing] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined)
 
   const fetchRooms = useCallback(() => {
@@ -37,6 +39,7 @@ export function RoomsTab({ callerRole }: Props) {
   }, [fetchRooms])
 
   async function handleSelectRoom(roomId: string) {
+    setCloseReason('')
     setLoadingDetail(true)
     try {
       const detail = await admin.getRoom(roomId)
@@ -48,15 +51,23 @@ export function RoomsTab({ callerRole }: Props) {
     }
   }
 
+  // The server records the close as an aborted, unrated result and keeps
+  // the reason in the audit trail, so a reason is required.
   async function handleForceEnd(sessionId: string) {
-    if (!confirm('Force-end this session?')) return
+    const reason = closeReason.trim()
+    if (!reason) return
+    if (!confirm('Force-end this session? It will count for nobody.')) return
+    setClosing(true)
     try {
-      await admin.forceEndSession(sessionId)
+      await admin.forceEndSession(sessionId, reason)
       toast.showInfo('Session ended.')
+      setCloseReason('')
       setSelectedRoom(null)
       fetchRooms()
     } catch (e) {
       toast.showError(catchToAppError(e))
+    } finally {
+      setClosing(false)
     }
   }
 
@@ -121,18 +132,36 @@ export function RoomsTab({ callerRole }: Props) {
               </li>
             ))}
           </ul>
-          {selectedRoom.room.status === 'in_progress' && canForceEnd && (
-            <div className={styles.actionRow}>
-              <button
-                type='button'
-                className='btn btn-danger btn-sm'
-                onClick={() => handleForceEnd(selectedRoom.room.id)}
-                {...testId('force-end-btn')}
-              >
-                Force End Session
-              </button>
-            </div>
-          )}
+          {selectedRoom.room.status === 'in_progress' &&
+            canForceEnd &&
+            selectedRoom.active_session_id && (
+              <div className={styles.actionRow}>
+                <label htmlFor='force-end-reason' className={styles.muted}>
+                  Reason
+                </label>
+                <input
+                  id='force-end-reason'
+                  className='input input-sm'
+                  maxLength={500}
+                  value={closeReason}
+                  onChange={e => setCloseReason(e.target.value)}
+                  {...testId('force-end-reason')}
+                />
+                <button
+                  type='button'
+                  className='btn btn-danger btn-sm'
+                  disabled={closing || closeReason.trim() === ''}
+                  onClick={() => {
+                    if (selectedRoom.active_session_id) {
+                      handleForceEnd(selectedRoom.active_session_id)
+                    }
+                  }}
+                  {...testId('force-end-btn')}
+                >
+                  Force End Session
+                </button>
+              </div>
+            )}
         </div>
       ) : loading ? (
         <p className={styles.empty}>Loading...</p>

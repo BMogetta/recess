@@ -20,6 +20,8 @@ interface UseGameSocketOptions {
   >
   rematch: Pick<RematchState, 'onRematchVote' | 'onRematchReady' | 'onRematchGameStarted'>
   onGameOver: (winnerId: string | null, isDraw: boolean, team: TeamResult | null) => void
+  /** The room was closed under the session (admin force-close). */
+  onRoomClosed?: (endedBy: string | null) => void
 }
 
 /**
@@ -50,6 +52,7 @@ export function useGameSocket({
   pauseResume,
   rematch,
   onGameOver,
+  onRoomClosed,
 }: UseGameSocketOptions): void {
   const qc = useQueryClient()
 
@@ -137,6 +140,9 @@ export function useGameSocket({
       if (event.type === 'session_resumed') {
         pauseResume.onSessionResumed()
       }
+      if (event.type === 'room_closed') {
+        onRoomClosed?.(event.payload?.ended_by ?? null)
+      }
     })
 
     return () => off()
@@ -144,6 +150,7 @@ export function useGameSocket({
     gateway,
     sessionId,
     handleMovePayload,
+    onRoomClosed,
     pauseResume.onSessionResumed,
     pauseResume.onSessionSuspended,
     pauseResume.setPauseVoteUpdate,

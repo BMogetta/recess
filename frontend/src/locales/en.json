@@ -201,6 +201,7 @@
     "accessLost": "You no longer have access to that room, so you are back in the lobby."
   },
   "game": {
+    "closedByAdmin": "An administrator closed this game. It does not count for anyone.",
     "loading": "Loading game...",
     "yourTurn": "Your turn",
     "opponentTurn": "Opponent's turn",

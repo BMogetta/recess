@@ -130,15 +130,16 @@ describe('sessions API client', () => {
     expect(result.all_voted).toBe(true)
   })
 
-  it('forceClose sends DELETE', async () => {
+  it('forceClose sends DELETE with the reason', async () => {
     mockFetch.mockResolvedValue(
       new Response(null, { status: 204, headers: { 'content-length': '0' } }),
     )
 
-    await sessions.forceClose('s1')
+    await sessions.forceClose('s1', 'stuck game')
     const call = lastFetchCall()
     expect(call.url).toContain('/sessions/s1')
     expect(call.method).toBe('DELETE')
+    expect(JSON.parse(call.body as string)).toEqual({ reason: 'stuck game' })
   })
 
   it('events fetches GET', async () => {
