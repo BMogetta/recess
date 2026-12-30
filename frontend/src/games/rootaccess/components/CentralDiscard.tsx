@@ -42,18 +42,21 @@ export function CentralDiscard({
           printed text is not part of its name and the zone is not nested in
           a control. */}
       <div className={styles.pile}>
-        <CardZone
-          cards={entries}
-          renderCard={renderFace}
-          layout='pile'
-          label={t('rootaccess.discards')}
-          anchorName={anchorName}
-          acceptDrop={acceptDrop}
-          exitTo={DECK_ANCHOR}
-          maxVisible={4}
-          showCount={true}
-          emptyLabel={t('rootaccess.discards')}
-        />
+        {/* Decorative here: the button opens the full history. */}
+        <div aria-hidden='true'>
+          <CardZone
+            cards={entries}
+            renderCard={renderFace}
+            layout='pile'
+            label={t('rootaccess.discards')}
+            anchorName={anchorName}
+            acceptDrop={acceptDrop}
+            exitTo={DECK_ANCHOR}
+            maxVisible={4}
+            showCount={true}
+            emptyLabel={t('rootaccess.discards')}
+          />
+        </div>
         <button
           type='button'
           disabled={isEmpty}

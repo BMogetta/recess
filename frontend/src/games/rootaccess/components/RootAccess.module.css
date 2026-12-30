@@ -85,10 +85,10 @@
   height: 156px;
 }
 
-/* Transparent button over the fanned cards. */
+/* Transparent button over the fanned cards, widened to cover the fan. */
 .setAsideButton {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--space-3));
   z-index: var(--z-raised);
   appearance: none;
   border: none;

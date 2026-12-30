@@ -73,7 +73,11 @@ export function Card({
 
   const buttonName = faceDown
     ? { 'aria-label': 'Face-down card' }
-    : { 'aria-labelledby': label ? `${frontId} ${labelId}` : frontId }
+    : {
+        'aria-labelledby': label ? `${frontId} ${labelId}` : frontId,
+        // Only used when the face has no text (labelledby wins otherwise).
+        'aria-label': label ?? 'Card',
+      }
 
   return (
     <div className={styles.perspective} data-size={size}>

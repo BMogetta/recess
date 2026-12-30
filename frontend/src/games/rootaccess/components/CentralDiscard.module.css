@@ -14,10 +14,10 @@
   display: block;
 }
 
-/* Transparent button over the pile. */
+/* Transparent button over the pile, widened to cover the tilted cards. */
 .pileButton {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--space-2));
   z-index: var(--z-raised);
   appearance: none;
   border: none;

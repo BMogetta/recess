@@ -450,6 +450,8 @@ export function RootAccess({
                         // biome-ignore lint/suspicious/noArrayIndexKey: set-aside cards are fixed for the round
                         key={`${card}-${i}`}
                         className={styles.setAsideLayer}
+                        // Decorative: the button and the reveal modal expose these cards.
+                        aria-hidden='true'
                         style={{
                           transform: `rotate(calc(${t} * var(--aside-fan))) translateX(calc(${t} * var(--aside-shift)))`,
                           zIndex: i,
