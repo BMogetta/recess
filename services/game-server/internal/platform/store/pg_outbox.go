@@ -6,7 +6,24 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/recess/shared/taskoutbox"
 )
+
+// TaskProducer is game-server's producer name in task_outbox and the service
+// name its audit:record tasks carry.
+const TaskProducer = "game-server"
+
+// InsertOutboxTask records an Asynq task in task_outbox. Call it inside
+// WithTx so the task commits with the change it describes.
+func (s *PGStore) InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error {
+	return taskoutbox.Insert(ctx, s.db(), TaskProducer, t)
+}
+
+// TaskOutbox returns the relay store for game-server's task_outbox rows.
+func (s *PGStore) TaskOutbox() *taskoutbox.PG {
+	return taskoutbox.NewPG(s.pool, TaskProducer)
+}
 
 // InsertOutboxEvent records an event to relay. Call it inside WithTx so the
 // event commits atomically with the state change it describes.

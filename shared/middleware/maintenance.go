@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/recess/shared/featureflags"
@@ -25,7 +26,14 @@ var MaintenancePaths = map[string]struct{}{
 // Accepts a Checker (nil-safe) so tests can pass a stub. When client is nil
 // the flag defaults to false (never block) to keep services functional if
 // Unleash is unreachable at boot.
-func Maintenance(flags featureflags.Checker) func(http.Handler) http.Handler {
+//
+// WithAdminExemption lets managers and owners through on admin and
+// moderation routes; every other mutation stays blocked for everyone.
+func Maintenance(flags featureflags.Checker, opts ...MaintenanceOption) func(http.Handler) http.Handler {
+	var cfg maintenanceConfig
+	for _, o := range opts {
+		o(&cfg)
+	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !isMutation(r.Method) {
@@ -37,6 +45,10 @@ func Maintenance(flags featureflags.Checker) func(http.Handler) http.Handler {
 				return
 			}
 			if flags != nil && flags.IsEnabled("maintenance-mode", false) {
+				if cfg.exempt(r) {
+					next.ServeHTTP(w, r)
+					return
+				}
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusServiceUnavailable)
 				_, _ = w.Write([]byte(`{"error":"maintenance"}`))
@@ -54,4 +66,62 @@ func isMutation(method string) bool {
 	default:
 		return false
 	}
+}
+
+// MaintenanceOption configures Maintenance.
+type MaintenanceOption func(*maintenanceConfig)
+
+type maintenanceConfig struct {
+	jwtSecret    []byte
+	denylist     SessionDenylist
+	isAdminRoute func(*http.Request) bool
+}
+
+// WithAdminExemption lets a manager or owner through maintenance mode on the
+// routes isAdminRoute accepts (admin and moderation endpoints: bans, message
+// hides, session force-close, broadcasts, report reviews). The role comes
+// from the session cookie, verified like Require does, and the session
+// denylist is honored: a revoked family, or a denylist that cannot be read,
+// is not exempt. The handler's own role checks still run (user-service
+// re-reads the role from the database). Gameplay and every other mutation
+// stay blocked for everyone, admins included.
+func WithAdminExemption(jwtSecret []byte, denylist SessionDenylist, isAdminRoute func(*http.Request) bool) MaintenanceOption {
+	return func(c *maintenanceConfig) {
+		c.jwtSecret = jwtSecret
+		c.denylist = denylist
+		c.isAdminRoute = isAdminRoute
+	}
+}
+
+func (c maintenanceConfig) exempt(r *http.Request) bool {
+	if c.isAdminRoute == nil || c.jwtSecret == nil || !c.isAdminRoute(r) {
+		return false
+	}
+	cookie, err := r.Cookie(CookieName)
+	if err != nil {
+		return false
+	}
+	claims, err := VerifyToken(c.jwtSecret, cookie.Value)
+	if err != nil || claims.SessionID == "" {
+		return false
+	}
+	if roleRank[claims.Role] < roleRank[RoleManager] {
+		return false
+	}
+	if c.denylist == nil {
+		return false
+	}
+	revoked, err := c.denylist.IsRevoked(r.Context(), claims.SessionID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "maintenance: session denylist unavailable, no admin exemption", "path", r.URL.Path, "error", err)
+		return false
+	}
+	return !revoked
+}
+
+// roleRank orders roles: player < manager < owner.
+var roleRank = map[string]int{
+	RolePlayer:  1,
+	RoleManager: 2,
+	RoleOwner:   3,
 }

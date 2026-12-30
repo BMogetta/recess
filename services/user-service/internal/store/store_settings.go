@@ -137,6 +137,36 @@ func (s *pgStore) UpsertPlayerSettings(ctx context.Context, playerID uuid.UUID, 
 	}, nil
 }
 
+// GetPresenceVisibility returns show_online_status for each player: true
+// unless the player stored false. Players without a settings row (or without
+// the key) get the default, visible.
+func (s *pgStore) GetPresenceVisibility(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := make(map[uuid.UUID]bool, len(playerIDs))
+	for _, id := range playerIDs {
+		out[id] = true
+	}
+	if len(playerIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx,
+		`SELECT player_id FROM player_settings
+		 WHERE player_id = ANY($1) AND settings->>'show_online_status' = 'false'`,
+		playerIDs,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("GetPresenceVisibility: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("GetPresenceVisibility scan: %w", err)
+		}
+		out[id] = false
+	}
+	return out, rows.Err()
+}
+
 func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	m := defaults
 	if stored.Theme != nil {

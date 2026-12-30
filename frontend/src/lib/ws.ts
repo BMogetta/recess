@@ -92,6 +92,13 @@ export interface WsPayloadRematchReady {
   room_id: string
 }
 
+// room_closed: ended_by is "admin" when a manager force-closed the session.
+// Older servers sent no payload.
+export interface WsPayloadRoomClosed {
+  session_id?: string
+  ended_by?: string
+}
+
 export interface WsPayloadOwnerChanged {
   owner_id: string
 }
@@ -230,7 +237,7 @@ export type WsEvent =
   | { type: 'rematch_vote'; payload: WsPayloadRematchVote }
   | { type: 'rematch_ready'; payload: WsPayloadRematchReady }
   | { type: 'owner_changed'; payload: WsPayloadOwnerChanged }
-  | { type: 'room_closed'; payload: null }
+  | { type: 'room_closed'; payload: WsPayloadRoomClosed | null }
   | { type: 'player_joined'; payload: WsPayloadPlayerJoined }
   | { type: 'player_left'; payload: WsPayloadPlayerLeft }
   | { type: 'setting_updated'; payload: WsPayloadSettingUpdated }

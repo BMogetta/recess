@@ -20,6 +20,7 @@ const LOGS: AuditLog[] = [
     action: 'ban_issued',
     target_type: 'player',
     target_id: 'target-ccc-ddd',
+    service: 'user-service',
     created_at: '2025-01-15T10:00:00Z',
   },
   {
@@ -28,6 +29,7 @@ const LOGS: AuditLog[] = [
     action: 'email_added',
     target_type: 'allowed_email',
     target_id: 'target-ggg-hhh',
+    service: 'user-service',
     created_at: '2025-01-14T09:00:00Z',
   },
 ]
@@ -64,6 +66,31 @@ describe('AuditLogTab', () => {
         expect.objectContaining({ action: 'ban_issued', offset: 0 }),
       ),
     )
+  })
+
+  it('filters by service', async () => {
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+
+    fireEvent.change(screen.getByTestId('audit-filter-service'), {
+      target: { value: 'game-server' },
+    })
+
+    await waitFor(() =>
+      expect(mockAdmin.listAuditLogs).toHaveBeenCalledWith(
+        expect.objectContaining({ service: 'game-server', offset: 0 }),
+      ),
+    )
+  })
+
+  it('shows the service of each row', async () => {
+    mockAdmin.listAuditLogs.mockResolvedValue([
+      { ...LOGS[0], id: 'log3', service: 'chat-service', action: 'message_hidden' },
+    ])
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-row-log3')).toBeInTheDocument())
+    expect(screen.getByTestId('audit-row-log3')).toHaveTextContent('chat-service')
+    expect(screen.getByTestId('audit-row-log3')).toHaveTextContent('message hidden')
   })
 
   it('filters by target type', async () => {

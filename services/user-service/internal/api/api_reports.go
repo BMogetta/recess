@@ -161,6 +161,10 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 				writeError(w, http.StatusNotFound, "report not found or already reviewed")
 				return
 			}
+			if errors.Is(err, store.ErrBanNotOfReportedPlayer) {
+				writeError(w, http.StatusBadRequest, "ban does not belong to the reported player")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to review report")
 			return
 		}

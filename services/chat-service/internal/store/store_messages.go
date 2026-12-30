@@ -7,6 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/recess/shared/taskoutbox"
 )
 
 // --- Room chat ---------------------------------------------------------------
@@ -64,9 +66,16 @@ func (s *pgStore) CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int,
 
 // HideRoomMessage hides a message of the given room. Scoping to the room
 // keeps the chat_message_hidden event, which is published to that room, in
-// step with the row that was actually hidden.
-func (s *pgStore) HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error {
-	tag, err := s.db.Exec(ctx,
+// step with the row that was actually hidden. The audit task commits with
+// the hide, so a hidden message always has its audit row on the way.
+func (s *pgStore) HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID, audit taskoutbox.Task) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("HideRoomMessage begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx,
 		`UPDATE room_messages SET hidden = true WHERE id = $1 AND room_id = $2`,
 		messageID, roomID,
 	)
@@ -74,7 +83,13 @@ func (s *pgStore) HideRoomMessage(ctx context.Context, roomID, messageID uuid.UU
 		return fmt.Errorf("HideRoomMessage: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("HideRoomMessage: message not found")
+		return ErrNotFound
+	}
+	if err := taskoutbox.Insert(ctx, tx, TaskProducer, audit); err != nil {
+		return fmt.Errorf("HideRoomMessage: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("HideRoomMessage commit: %w", err)
 	}
 	return nil
 }

@@ -49,6 +49,7 @@ events carry an `event_id` UUID for idempotency. Event structs live in
 | `bot:activate:<botID>` | Asynq (queue `bot-activate:<botID>`) | match-service | bot-runner |
 | `queue:match_expiry` | Asynq (queue `match`) | match-service | match-service |
 | `notification:*` | Asynq (queue `notification`) | user-service | notification-service |
+| `audit:record` | Asynq (queue `user`) | game-server, chat-service | user-service |
 | `player.session.revoked` | Pub/Sub | auth-service | ws-gateway |
 | `admin.broadcast.sent` | Pub/Sub | user-service | ws-gateway |
 | Queue events (`match_found`, `match_ready`, `match_cancelled`, `queue_joined`, `queue_left`) | Pub/Sub `player.{playerID}` | match-service | ws-gateway → frontend, bot-runner |
@@ -235,7 +236,9 @@ Which sessions are rated:
 
 - Only `mode = "ranked"`. Ranked rooms are created by match-service, which
   pairs two players, so ranked games are 1v1 today.
-- `ended_by = "ready_timeout"` is an aborted session and is skipped.
+- `ended_by = "ready_timeout"` (nobody, or not everybody, readied up) and
+  `ended_by = "admin"` (a manager force-closed the session) are aborted
+  sessions and are skipped.
 - Cooperative sessions (`cooperative: true`) are skipped: the team wins or
   loses together against the game, so there is no opponent to rate against.
   game-server never starts a cooperative game in ranked mode anyway.

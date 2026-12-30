@@ -9,11 +9,11 @@
     "game_id": { "type": "string" },
     "outcome": {
       "type": "string",
-      "enum": ["win", "loss", "draw", "forfeit", "cooperative"]
+      "enum": ["win", "loss", "draw", "forfeit", "cooperative", "aborted"]
     },
     "ended_by": {
       "type": "string",
-      "enum": ["win", "draw", "forfeit", "timeout", "ready_timeout", "suspended"]
+      "enum": ["win", "draw", "forfeit", "timeout", "ready_timeout", "suspended", "admin"]
     },
     "duration_secs": { "type": "integer" },
     "created_at": { "type": "string", "format": "date-time" },

@@ -86,6 +86,7 @@ func main() {
 	h := hub.New(rdb)
 	h.SetRoomAuthorizer(handler.RoomAuthorizer(gameClient))
 	ps := presence.New(rdb)
+	vis := presence.NewVisibilityCache(userClient, presence.DefaultVisibilityTTL, presence.DefaultVisibilityMaxEntries, slog.Default())
 
 	// --- Event consumer (player.session.revoked) ------------------------------
 	cons := consumer.New(rdb, h, h, slog.Default())
@@ -117,10 +118,10 @@ func main() {
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
 
-	r.With(authMW).Get("/api/v1/presence", handler.PresenceHandler(ps))
+	r.With(authMW).Get("/api/v1/presence", handler.PresenceHandler(ps, vis))
 
-	r.With(authMW).Get("/ws/rooms/{roomID}", handler.RoomHandler(h, ps, userClient, gameClient))
-	r.With(authMW).Get("/ws/players/{playerID}", handler.PlayerHandler(h, ps, userClient, gameClient))
+	r.With(authMW).Get("/ws/rooms/{roomID}", handler.RoomHandler(h, ps, vis, userClient, gameClient))
+	r.With(authMW).Get("/ws/players/{playerID}", handler.PlayerHandler(h, ps, vis, userClient, gameClient))
 
 	// --- HTTP server ---------------------------------------------------------
 	addr := config.Env("HTTP_ADDR", ":8084")

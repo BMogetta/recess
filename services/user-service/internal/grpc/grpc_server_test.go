@@ -21,6 +21,15 @@ type mockStore struct {
 	mutes       []store.PlayerMute
 	acceptErr   error
 	username    string
+	hidden      map[uuid.UUID]bool
+}
+
+func (m *mockStore) GetPresenceVisibility(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = !m.hidden[id]
+	}
+	return out, nil
 }
 
 func (m *mockStore) CheckActiveBan(_ context.Context, _ uuid.UUID) (*store.Ban, error) {
@@ -338,5 +347,38 @@ func TestAcceptFriendRequest_StoreError(t *testing.T) {
 	}
 	if status.Code(err) != codes.Internal {
 		t.Errorf("expected Internal, got %s", status.Code(err))
+	}
+}
+
+// --- GetPresenceVisibility ---------------------------------------------------
+
+func TestGetPresenceVisibility(t *testing.T) {
+	shy, open := uuid.New(), uuid.New()
+	s := NewServer(&mockStore{hidden: map[uuid.UUID]bool{shy: true}}, &mockPublisher{})
+
+	resp, err := s.GetPresenceVisibility(context.Background(), &userv1.GetPresenceVisibilityRequest{
+		PlayerIds: []string{shy.String(), open.String()},
+	})
+	if err != nil {
+		t.Fatalf("GetPresenceVisibility: %v", err)
+	}
+	if resp.Visible[shy.String()] || !resp.Visible[open.String()] || len(resp.Visible) != 2 {
+		t.Fatalf("unexpected visibility: %v", resp.Visible)
+	}
+}
+
+func TestGetPresenceVisibility_InvalidInput(t *testing.T) {
+	s := NewServer(&mockStore{}, &mockPublisher{})
+	_, err := s.GetPresenceVisibility(context.Background(), &userv1.GetPresenceVisibilityRequest{PlayerIds: []string{"nope"}})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("invalid id: got %v, want InvalidArgument", err)
+	}
+	ids := make([]string, MaxPresenceVisibilityIDs+1)
+	for i := range ids {
+		ids[i] = uuid.NewString()
+	}
+	_, err = s.GetPresenceVisibility(context.Background(), &userv1.GetPresenceVisibilityRequest{PlayerIds: ids})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("too many ids: got %v, want InvalidArgument", err)
 	}
 }

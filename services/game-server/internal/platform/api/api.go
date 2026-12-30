@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -87,6 +88,13 @@ func NewRouter(
 	}
 	validate := schemas.ValidateBody
 
+	// Per-admin budget for force-closes; no limiter without Redis (tests).
+	var adminLimiter *sharedmw.ActorLimiter
+	if rdb != nil {
+		adminLimiter = sharedmw.NewActorLimiter(rdb, "game-server")
+	}
+	forceCloseLimit := adminLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
+
 	// API routes — protected in production, open when jwtSecret is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMW)
@@ -115,7 +123,7 @@ func NewRouter(
 		r.With(validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
 		r.With(validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
-		r.With(requireRole(sharedmw.RoleManager)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
+		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
 		r.With(moveLimiter, validate("apply_move.request")).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
@@ -130,6 +138,18 @@ func NewRouter(
 	})
 
 	return r
+}
+
+// IsModerationRoute reports whether r is an admin or moderation request that
+// managers and owners may still make during maintenance mode: anything under
+// /api/v1/admin/ and a session force-close (DELETE /api/v1/sessions/{id}).
+// Gameplay stays blocked for everyone.
+func IsModerationRoute(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/api/v1/admin/") {
+		return true
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/sessions/")
+	return ok && r.Method == http.MethodDelete && rest != "" && !strings.Contains(rest, "/")
 }
 
 // --- Health ------------------------------------------------------------------

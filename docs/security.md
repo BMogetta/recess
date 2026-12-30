@@ -109,26 +109,68 @@ What each role may do to others:
 - Bans: the caller's role must be strictly above the target's, owners can
   never be banned and nobody can ban themselves. The ban SQL enforces this
   against the stored roles too.
+- Report reviews: a `ban_id` given with a review must be a ban of the
+  reported player. The store query checks it (`WHERE id = $1 AND
+  player_id = $2`) and the API answers 400 otherwise, so a review cannot
+  point at somebody else's ban.
 - Allowed emails (the GitHub login allow-list, checked on every login):
   managers can add, rewrite and remove `player` entries only; owners can
   manage any entry. A manager cannot remove an owner's entry and so lock
   them out.
 
+### Maintenance mode
+
+With the `maintenance-mode` flag on, every service except auth-service
+answers 503 `{"error":"maintenance"}` to mutations (POST, PUT, PATCH,
+DELETE); reads, health checks and metrics pass. auth-service does not run
+the middleware, so login, refresh and logout keep working and players can
+see the maintenance banner.
+
+Managers and owners are exempt only on admin and moderation routes. The
+exemption needs a valid session cookie whose role is manager or owner,
+verified like `sharedmw.Require` does, and a family that is not on the
+session denylist (a denylist that cannot be read means no exemption). The
+route's own role checks still run, so user-service re-reads the role from
+`players` as usual. Exempt routes:
+
+- user-service: everything under `/api/v1/admin/` (bans and unbans, report
+  reviews, broadcasts, role changes, allowed emails)
+- game-server: `/api/v1/admin/` and session force-close
+  (`DELETE /api/v1/sessions/{id}`)
+- chat-service: room message hide
+  (`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`)
+
+Gameplay and every other mutation stay blocked for everyone, admins
+included.
+
 ### Audit trail
 
-user-service appends its admin actions to `admin.audit_logs` (actor, action,
-target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
+`admin.audit_logs`, owned by user-service, is the single audit trail for
+admin actions in every service. Each row has the actor, action, target,
+details, time and `service` (where the action happened). Managers read it at
+`GET /api/v1/admin/audit-logs`, filterable by `service`, `action`,
+`target_type`, `actor` and time. Other services send their rows as
+`audit:record` Asynq tasks from a transactional outbox (see
+`shared/contracts.md`); user-service writes them once per `event_id`.
+
+user-service appends its own admin actions directly:
 `ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
 `role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
-type). The row is written after the action; a failed write is logged and
+type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
+when it did not and the API answered 503). The row is written after the action; a failed write is logged and
 does not undo the action.
 
-game-server and chat-service have no audit table. A session force-close
-(`DELETE /api/v1/sessions/{id}`) and a hidden room message
+game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
+body `{"reason": "..."}`, reason required and at most 500 characters) as
+`session_force_closed` with the reason, through its task outbox in the same
+transaction as the close.
+
+chat-service records a hidden room message
 (`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
-are recorded only as structured log lines (`admin: session force-closed`,
-`admin: room message hidden`) with the actor and target. An owner reading
-another player's DMs is not recorded.
+as `message_hidden`, in the same transaction as the hide, and an owner
+reading a conversation they are not part of as `dm_read`. The DM read is
+recorded before any message is returned: when the task cannot be written
+the read answers 500.
 
 ## WebSocket Gateway
 
@@ -164,6 +206,30 @@ One player can hold at most 16 sockets per gateway replica
 (`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
 capped at 512 bytes and a client whose 64-message send buffer fills is
 disconnected.
+
+### Presence privacy
+
+A player who turns "show online status" off (`show_online_status: false`
+in their settings) is shown offline to everyone, with one exception: the
+players seated in the same room still see their room presence, because
+presence is part of play there.
+
+- `GET /api/v1/presence` reports such a player offline to every viewer but
+  themselves.
+- Room `presence_update` events about them are published participants-only
+  (envelope flag `p`), so spectators never receive them. The snapshot a
+  participant gets on joining a room lists only that room's players and
+  ignores the setting.
+
+ws-gateway reads the setting from user-service
+(`user.v1.UserService/GetPresenceVisibility`) through a per-replica cache
+(5s TTL, at most 10,000 entries), so a change applies within a few seconds.
+When the setting cannot be read (RPC error or timeout, or a player missing
+from the answer) the player is treated as hidden: failing closed costs a
+grey dot, failing open would expose someone who asked not to be seen.
+Failed lookups are not cached and are counted in
+`recess_ws_presence_visibility_failures_total`. The `presence:{player_id}`
+key itself is written regardless of the setting.
 
 ## Ownership Checks (Broken Access Control prevention)
 
@@ -232,7 +298,25 @@ Two layers:
    directly, and auth-service answers 404 to a bot-login request carrying
    proxy headers.
 2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
-   and for game moves. The `rl:auth:` namespace in `shared/redis-keymap.md` is
+   and for game moves.
+3. **Per-admin budgets** -- a Redis token bucket per actor and action
+   (`sharedmw.ActorLimiter`, key `rl:admin:{action}:{actor_id}`), mounted
+   after the role check so a refused non-admin spends nothing. Past the
+   budget the action answers 429 `rate_limited` with `Retry-After` and
+   `recess_admin_action_rate_limited_total{service,action}` grows (alert
+   `AdminActionRateLimited` in `infra/prometheus-rules/admin.yml`). A Redis
+   error lets the request through: the role check already gates these
+   routes. Hourly defaults, each overridable with
+   `ADMIN_RATE_LIMIT_<ACTION>_PER_HOUR` (0 disables it):
+
+   | Action | Route | Default per hour |
+   |---|---|---|
+   | `ban` | user-service `POST /api/v1/admin/players/{id}/ban` | 30 |
+   | `unban` | user-service `DELETE /api/v1/admin/bans/{id}` | 30 |
+   | `role_change` | user-service `PUT /api/v1/admin/players/{id}/role` | 10 |
+   | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
+   | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 |
+   | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
    not implemented.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

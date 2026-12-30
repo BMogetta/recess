@@ -27,6 +27,20 @@ func NewRoomMessage(ctx context.Context, spectators bool, event any) ([]byte, er
 	})
 }
 
+// NewParticipantsRoomMessage is NewRoomMessage for an event only the room's
+// participants may receive (FilteredEnvelope.Participants).
+func NewParticipantsRoomMessage(ctx context.Context, event any) ([]byte, error) {
+	data, err := json.Marshal(event)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(FilteredEnvelope{
+		Participants: true,
+		Data:         data,
+		Trace:        tracing.Inject(ctx),
+	})
+}
+
 // NewPlayerMessage builds the payload to PUBLISH on a player channel. Player
 // channel messages are the raw client event JSON; when ctx carries a span, a
 // leading "_trace" key holds its W3C trace context:

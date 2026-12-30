@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/taskoutbox"
 )
 
 // --- helpers -----------------------------------------------------------------
@@ -909,6 +910,78 @@ func TestForceCloseSession(t *testing.T) {
 	}
 	if fetched.SuspendedAt != nil {
 		t.Error("expected SuspendedAt cleared after force close")
+	}
+}
+
+// The force-close transaction: finish, an admin result with every player
+// aborted, and the outbox event commit together. Aborted outcomes do not
+// count as games played in the stats.
+func TestForceCloseSession_AdminAbortResult(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	owner, guest, room := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+	auditID := uuid.New()
+
+	err := s.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.ForceCloseSession(ctx, session.ID); err != nil {
+			return err
+		}
+		_, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: session.ID,
+			GameID:    session.GameID,
+			EndedBy:   store.EndedByAdmin,
+			Players: []store.GameResultPlayer{
+				{PlayerID: owner.ID, Seat: 0, Outcome: store.OutcomeAborted},
+				{PlayerID: guest.ID, Seat: 1, Outcome: store.OutcomeAborted},
+			},
+		})
+		if err != nil {
+			return err
+		}
+		return tx.InsertOutboxTask(ctx, taskoutbox.Task{
+			EventID: auditID, TaskType: "audit:record", Queue: "user", Payload: []byte(`{}`),
+		})
+	})
+	if err != nil {
+		t.Fatalf("force-close tx: %v", err)
+	}
+	// A rolled-back close leaves no task behind.
+	rolledBack := uuid.New()
+	_ = s.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.InsertOutboxTask(ctx, taskoutbox.Task{
+			EventID: rolledBack, TaskType: "audit:record", Queue: "user", Payload: []byte(`{}`),
+		}); err != nil {
+			return err
+		}
+		return tx.ForceCloseSession(ctx, session.ID) // already finished: rolls back
+	})
+	relayed := 0
+	_, err = s.(*store.PGStore).TaskOutbox().RelayTasks(ctx, nil, 10, func(task taskoutbox.Task) error {
+		if task.EventID != auditID {
+			t.Errorf("unexpected task %s in the outbox", task.EventID)
+		}
+		relayed++
+		return nil
+	})
+	if err != nil || relayed != 1 {
+		t.Fatalf("relay: relayed=%d err=%v, want the committed audit task only", relayed, err)
+	}
+
+	result, err := s.GetGameResult(ctx, session.ID)
+	if err != nil {
+		t.Fatalf("GetGameResult: %v", err)
+	}
+	if result.EndedBy != store.EndedByAdmin || result.WinnerID != nil {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	stats, err := s.GetPlayerStats(ctx, owner.ID)
+	if err != nil {
+		t.Fatalf("GetPlayerStats: %v", err)
+	}
+	if stats.TotalGames != 0 || stats.Wins != 0 || stats.Losses != 0 {
+		t.Fatalf("aborted session must not count, got %+v", stats)
 	}
 }
 

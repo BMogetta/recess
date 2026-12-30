@@ -21,7 +21,7 @@ func TestPlayerHandler_CapsSocketsPerPlayer(t *testing.T) {
 	rdb, _ := testutil.NewTestRedis(t)
 	h := hub.New(rdb)
 	playerID := uuid.New()
-	handler := PlayerHandler(h, presence.New(rdb), nil, &fakeGameClient{})
+	handler := PlayerHandler(h, presence.New(rdb), allVisible{}, nil, &fakeGameClient{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler(w, r.WithContext(middleware.ContextWithPlayer(r.Context(), playerID, "p", "player")))
 	}))

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -182,11 +184,29 @@ func handleHideRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 
-		if err := st.HideRoomMessage(r.Context(), roomID, messageID); err != nil {
-			writeError(w, http.StatusNotFound, "message not found")
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		task, err := audit.NewTask(audit.Entry{
+			Service:    store.TaskProducer,
+			ActorID:    callerID,
+			Action:     audit.ActionMessageHidden,
+			TargetType: "room_message",
+			TargetID:   messageID.String(),
+			Details:    map[string]any{"room_id": roomID.String()},
+		})
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to hide message")
 			return
 		}
-		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if err := st.HideRoomMessage(r.Context(), roomID, messageID, task); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusNotFound, "message not found")
+				return
+			}
+			slog.ErrorContext(r.Context(), "admin: hide room message", "message_id", messageID, "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to hide message")
+			return
+		}
+		pub.RelayTasks(r.Context(), task.EventID)
 		slog.InfoContext(r.Context(), "admin: room message hidden",
 			"actor_id", callerID, "room_id", roomID, "message_id", messageID)
 

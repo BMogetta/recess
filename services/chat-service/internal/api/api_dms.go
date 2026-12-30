@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -105,7 +106,7 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 }
 
 // GET /api/v1/players/{playerID}/dm/{otherPlayerID}
-func handleGetDMHistory(st store.Store) http.HandlerFunc {
+func handleGetDMHistory(st store.Store, pub *Publisher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
 		if err != nil {
@@ -124,11 +125,16 @@ func handleGetDMHistory(st store.Store) http.HandlerFunc {
 			return
 		}
 
-		// Must be one of the two participants or an owner.
+		// Must be one of the two participants or an owner. An owner reading
+		// someone else's conversation is audited before anything is returned:
+		// if the audit task cannot be written, the read is refused.
 		if callerID != playerID && callerID != otherID {
 			role, ok := sharedmw.RoleFromContext(r.Context())
 			if !ok || !hasRole(string(role), sharedmw.RoleOwner) {
 				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			if !recordDMRead(w, r, st, pub, callerID, playerID, otherID) {
 				return
 			}
 		}
@@ -294,4 +300,32 @@ func handleReportDM(st store.Store) http.HandlerFunc {
 
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// recordDMRead writes the dm_read audit task for an owner reading the
+// conversation between a and b, and answers 500 when it cannot. The target
+// is the two player IDs sorted, so every read of one conversation shares it.
+func recordDMRead(w http.ResponseWriter, r *http.Request, st store.Store, pub *Publisher, callerID, a, b uuid.UUID) bool {
+	first, second := a.String(), b.String()
+	if second < first {
+		first, second = second, first
+	}
+	task, err := audit.NewTask(audit.Entry{
+		Service:    store.TaskProducer,
+		ActorID:    callerID,
+		Action:     audit.ActionDMRead,
+		TargetType: "dm_conversation",
+		TargetID:   first + ":" + second,
+		Details:    map[string]any{"player_a": first, "player_b": second},
+	})
+	if err == nil {
+		err = st.InsertOutboxTask(r.Context(), task)
+	}
+	if err != nil {
+		slog.ErrorContext(r.Context(), "admin: audit dm read", "actor_id", callerID, "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to get messages")
+		return false
+	}
+	pub.RelayTasks(r.Context(), task.EventID)
+	return true
 }

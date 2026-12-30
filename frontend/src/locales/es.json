@@ -201,6 +201,7 @@
     "accessLost": "Ya no tienes acceso a esa sala, así que volviste al lobby."
   },
   "game": {
+    "closedByAdmin": "Un administrador cerró esta partida. No cuenta para nadie.",
     "loading": "Cargando partida...",
     "yourTurn": "Tu turno",
     "opponentTurn": "Turno del oponente",

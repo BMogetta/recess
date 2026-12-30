@@ -16,6 +16,7 @@ import {
 export type { AuditLog, SystemStats } from '@/lib/schema-generated.zod'
 
 export interface AuditLogFilter {
+  service?: string
   action?: string
   target_type?: string
   from?: string
@@ -74,6 +75,7 @@ export const admin = {
   // Audit logs
   listAuditLogs: (filter?: AuditLogFilter) => {
     const params = new URLSearchParams()
+    if (filter?.service) params.set('service', filter.service)
     if (filter?.action) params.set('action', filter.action)
     if (filter?.target_type) params.set('target_type', filter.target_type)
     if (filter?.from) params.set('from', filter.from)
@@ -95,6 +97,10 @@ export const admin = {
   listRooms: () => request<{ items: Room[]; total: number }>('/rooms?limit=100&offset=0'),
   getRoom: (roomId: string) => request<RoomView>(`/rooms/${roomId}`),
   listPlayerSessions: (playerId: string) => request<GameSession[]>(`/players/${playerId}/sessions`),
-  forceEndSession: (sessionId: string) =>
-    request<void>(`/sessions/${sessionId}`, { method: 'DELETE' }),
+  // Records an aborted, unrated result; the reason goes to the audit trail.
+  forceEndSession: (sessionId: string, reason: string) =>
+    request<void>(`/sessions/${sessionId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    }),
 }

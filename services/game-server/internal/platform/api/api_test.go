@@ -154,13 +154,22 @@ func getJSON(t *testing.T, router http.Handler, path string, playerIDs ...uuid.U
 	return w
 }
 
-func deleteJSONAs(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string) *httptest.ResponseRecorder {
+// deleteJSONBodyAs sends an authenticated DELETE with a JSON body.
+func deleteJSONBodyAs(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string, body any) *httptest.ResponseRecorder {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodDelete, path, nil)
+	b, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
 	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", role))
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w
+}
+
+// forceCloseAs force-closes a session with a valid reason.
+func forceCloseAs(t *testing.T, router http.Handler, sessionID string, playerID uuid.UUID, role string) *httptest.ResponseRecorder {
+	t.Helper()
+	return deleteJSONBodyAs(t, router, "/api/v1/sessions/"+sessionID, playerID, role, map[string]any{"reason": "stuck game"})
 }
 
 // --- Tests -------------------------------------------------------------------
@@ -485,3 +494,25 @@ func TestGetSessionHistory_InvalidID(t *testing.T) {
 	}
 }
 
+
+// Maintenance mode lets admins through on admin routes and force-close only.
+func TestIsModerationRoute(t *testing.T) {
+	sid := uuid.NewString()
+	cases := []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodGet, "/api/v1/admin/stats", true},
+		{http.MethodDelete, "/api/v1/sessions/" + sid, true},
+		{http.MethodPost, "/api/v1/sessions/" + sid + "/move", false},
+		{http.MethodDelete, "/api/v1/sessions/" + sid + "/extra", false},
+		{http.MethodPost, "/api/v1/sessions/" + sid, false},
+		{http.MethodPost, "/api/v1/rooms", false},
+		{http.MethodDelete, "/api/v1/rooms/" + sid + "/bots/x", false},
+	}
+	for _, tc := range cases {
+		if got := api.IsModerationRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Errorf("%s %s: got %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}

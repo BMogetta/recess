@@ -15,7 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/taskoutbox"
 )
 
 // --- mock store --------------------------------------------------------------
@@ -30,6 +32,8 @@ type mockStore struct {
 	unreadCounts  map[uuid.UUID]int
 	saveDMErr     error
 	allowDMs      map[uuid.UUID]string // playerID → "anyone" | "friends_only" | "nobody"
+	tasks         []taskoutbox.Task    // task_outbox rows (audit:record)
+	taskErr       error
 }
 
 func newMockStore() *mockStore {
@@ -76,14 +80,36 @@ func (m *mockStore) CountRoomMessages(_ context.Context, roomID uuid.UUID) (int,
 	return len(m.roomMessages[roomID]), nil
 }
 
-func (m *mockStore) HideRoomMessage(_ context.Context, roomID, messageID uuid.UUID) error {
+func (m *mockStore) HideRoomMessage(_ context.Context, roomID, messageID uuid.UUID, audit taskoutbox.Task) error {
 	for _, msg := range m.roomMessages[roomID] {
 		if msg.ID == messageID {
 			m.hidden[messageID] = true
+			m.tasks = append(m.tasks, audit)
 			return nil
 		}
 	}
-	return errors.New("message not found")
+	return store.ErrNotFound
+}
+
+func (m *mockStore) InsertOutboxTask(_ context.Context, t taskoutbox.Task) error {
+	if m.taskErr != nil {
+		return m.taskErr
+	}
+	m.tasks = append(m.tasks, t)
+	return nil
+}
+
+// auditRecord decodes the i-th outbox task.
+func (m *mockStore) auditRecord(t *testing.T, i int) events.AuditRecord {
+	t.Helper()
+	if len(m.tasks) <= i {
+		t.Fatalf("expected at least %d audit tasks, got %d", i+1, len(m.tasks))
+	}
+	var rec events.AuditRecord
+	if err := json.Unmarshal(m.tasks[i].Payload, &rec); err != nil {
+		t.Fatal(err)
+	}
+	return rec
 }
 
 func (m *mockStore) ReportRoomMessage(_ context.Context, messageID uuid.UUID) error {
@@ -195,7 +221,7 @@ func newTestRouterWithUC(st store.Store, uc UserChecker) http.Handler {
 	// Stub publisher with nil redis — events logged but not published.
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil)
 }
 
 // stubFlags implements featureflags.Checker without a real Unleash client.
@@ -211,7 +237,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 func newTestRouterWithFlags(st store.Store, uc UserChecker, flags map[string]bool) http.Handler {
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags})
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -408,10 +434,20 @@ func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 		t.Errorf("expected 403 for player role, got %d", rec.Code)
 	}
 
+	if len(st.tasks) != 0 {
+		t.Fatal("a refused hide must not be audited")
+	}
+
 	// Manager role should succeed
 	rec = deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+messageID.String(), playerID, sharedmw.RoleManager)
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("expected 204 for manager, got %d: %s", rec.Code, rec.Body.String())
+	}
+	// The hide commits with its audit:record task.
+	rec2 := st.auditRecord(t, 0)
+	if rec2.Service != "chat-service" || rec2.ActorID != playerID.String() || rec2.Action != "message_hidden" ||
+		rec2.TargetType != "room_message" || rec2.TargetID != messageID.String() || rec2.Details["room_id"] != roomID.String() {
+		t.Fatalf("unexpected audit record: %+v", rec2)
 	}
 }
 
@@ -516,6 +552,41 @@ func TestGetDMHistory_OwnerCanView(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Errorf("expected 200 for owner, got %d", rec.Code)
 	}
+	// Reading someone else's conversation is audited, keyed by the sorted pair.
+	got := st.auditRecord(t, 0)
+	first, second := playerA.String(), playerB.String()
+	if second < first {
+		first, second = second, first
+	}
+	if got.Action != "dm_read" || got.ActorID != owner.String() || got.TargetType != "dm_conversation" ||
+		got.TargetID != first+":"+second {
+		t.Fatalf("unexpected audit record: %+v", got)
+	}
+}
+
+// A participant reading their own conversation is not an admin action.
+func TestGetDMHistory_ParticipantIsNotAudited(t *testing.T) {
+	st := newMockStore()
+	playerA, playerB := uuid.New(), uuid.New()
+	router := newTestRouter(st)
+	rec := getJSONAs(t, router, "/api/v1/players/"+playerA.String()+"/dm/"+playerB.String(), playerA, sharedmw.RoleOwner)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if len(st.tasks) != 0 {
+		t.Fatalf("own conversation must not be audited, got %d tasks", len(st.tasks))
+	}
+}
+
+// When the audit row cannot be written, the owner does not get the messages.
+func TestGetDMHistory_OwnerReadFailsClosedWithoutAudit(t *testing.T) {
+	st := newMockStore()
+	st.taskErr = errors.New("db down")
+	router := newTestRouter(st)
+	rec := getJSONAs(t, router, "/api/v1/players/"+uuid.NewString()+"/dm/"+uuid.NewString(), uuid.New(), sharedmw.RoleOwner)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestGetUnreadDMCount(t *testing.T) {
@@ -618,7 +689,7 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 	pub := NewPublisher(rdb)
 
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil)
+	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil)
 
 	ctx := context.Background()
 	senderSub := rdb.Subscribe(ctx, "ws:player:"+sender.String())
@@ -851,5 +922,52 @@ func TestSendDM_NoUserChecker_Rejects(t *testing.T) {
 
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("expected 403 without a user checker, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Maintenance mode lets admins hide room messages and nothing else here.
+func TestIsModerationRoute(t *testing.T) {
+	room, msg := uuid.NewString(), uuid.NewString()
+	cases := []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodDelete, "/api/v1/rooms/" + room + "/messages/" + msg, true},
+		{http.MethodPost, "/api/v1/rooms/" + room + "/messages", false},
+		{http.MethodPost, "/api/v1/rooms/" + room + "/messages/" + msg + "/report", false},
+		{http.MethodDelete, "/api/v1/rooms/" + room + "/messages/" + msg + "/x", false},
+		{http.MethodPost, "/api/v1/players/" + room + "/dm", false},
+	}
+	for _, tc := range cases {
+		if got := IsModerationRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Errorf("%s %s: got %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}
+
+// Hides are budgeted per admin: past the limit the hide answers 429 and the
+// message stays visible.
+func TestHideRoomMessage_RateLimited(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_MESSAGE_HIDE_PER_HOUR", "1")
+	st := newMockStore()
+	roomID := uuid.New()
+	first, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad")
+	second, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "worse")
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"))
+	admin := uuid.New()
+
+	if rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+first.ID.String(), admin, sharedmw.RoleManager); rec.Code != http.StatusNoContent {
+		t.Fatalf("first hide: got %d", rec.Code)
+	}
+	rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+second.ID.String(), admin, sharedmw.RoleManager)
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second hide: got %d, want 429", rec.Code)
+	}
+	if st.hidden[second.ID] {
+		t.Fatal("a rate-limited hide must not hide the message")
 	}
 }

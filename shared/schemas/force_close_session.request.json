@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "force_close_session.request.json",
+  "title": "ForceCloseSessionRequest",
+  "type": "object",
+  "properties": {
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+  },
+  "required": ["reason"]
+}

@@ -50,3 +50,14 @@ func TestHandle_ReadyTimeoutSkipsAchievements(t *testing.T) {
 		t.Fatalf("handle: %v", err)
 	}
 }
+
+// An admin force-close counts as neither a win nor a loss: like a ready
+// timeout it must not reach achievement evaluation (a nil store would panic).
+func TestHandle_AdminAbortSkipsAchievements(t *testing.T) {
+	c := New(nil, nil, nil, nil, slog.Default(), stubFlags{enabled: true}, "test")
+	payload := []byte(`{"session_id":"00000000-0000-0000-0000-000000000001","ended_by":"admin","players":[{"player_id":"00000000-0000-0000-0000-000000000002","outcome":"aborted"}]}`)
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+}

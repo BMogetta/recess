@@ -22,9 +22,9 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
          ─────────────────────────────────────────────
                        Async transports
          ─────────────────────────────────────────────
-   Streams (fan-out)   Asynq (point-to-point)   Pub/Sub (replica fan-out + per-connection)
-        │                       │                            │
-   rating, user           bot-runner, notification     ws-gateway (service + per-conn)
+   Streams (fan-out)   Asynq (point-to-point)        Pub/Sub (replica fan-out + per-connection)
+        │                       │                                 │
+   rating, user      bot-runner, notification, user     ws-gateway (service + per-conn)
 ```
 
 **Communication layers:**
@@ -93,6 +93,7 @@ proposal and make no call.
 ```protobuf
 rpc GetProfile(GetProfileRequest)   returns (GetProfileResponse)
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
+rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 ```
 
 **GetProfile — when:** game-server needs display data (username, avatar)
@@ -101,6 +102,15 @@ for room views without going through the HTTP layer.
 **CheckBan — when:** ws-gateway checks ban status before upgrading a
 WebSocket connection. Synchronous because an upgrade cannot proceed for
 a banned player.
+
+**GetPresenceVisibility.** Called when ws-gateway is about to show a player
+online to someone else (`GET /api/v1/presence`, room `presence_update`
+events). Request: `player_ids` (at most 200, else `InvalidArgument`).
+Response: `visible` map, player ID to `show_online_status` (true unless
+the player stored false; unknown IDs are true). Database failures return
+`Internal`. ws-gateway caches answers for a few seconds and hides a player
+whose visibility it cannot determine (see "WebSocket Gateway" in
+`docs/security.md`).
 
 **Proto file:** `shared/proto/user/v1/user.proto`
 
@@ -171,9 +181,10 @@ Producer + Worker helpers live in `shared/streams/`.
 | `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
-**Payload:** session_id, result_id, room_id, game_id, mode, ended_by,
+**Payload:** session_id, result_id, room_id, game_id, mode, ended_by
+(`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
-outcome), and for cooperative games only: cooperative (`true`) and team
+outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`), and for cooperative games only: cooperative (`true`) and team
 (outcome, score, max_score)
 
 **Cooperative sessions.** A cooperative game (one team of every player
@@ -192,13 +203,17 @@ counts and win streaks are left alone.
 
 Published exactly once for every session that ends with a `game_results`
 row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
-(`timeout`) and ready-handshake timeout (`ready_timeout`), in every mode.
-A `ready_timeout` session never started, so rating-service and
-user-service skip it (`GameSessionFinished.Aborted()`): it is not rated
-and earns no achievement progress, whoever failed to ready up.
-match-service still clears its queue guard for it. An admin force-close
-records no result and publishes nothing (it does finish the room). See "Ratings" in
-`docs/architecture.md` for which sessions rating-service rates and how.
+(`timeout`), ready-handshake timeout (`ready_timeout`) and admin
+force-close (`admin`), in every mode. Both `ready_timeout` and `admin` are
+aborted sessions (`GameSessionFinished.Aborted()`): rating-service and
+user-service skip them, so they are not rated and earn no achievement
+progress. A `ready_timeout` session never started, whoever failed to ready
+up. An `admin` session was force-closed by a manager
+(`DELETE /api/v1/sessions/{id}` with a required reason): `winner_id` is
+empty and every player's `outcome` is `aborted`, also for a cooperative
+game (no `team`). match-service clears its queue guard for both. See
+"Ratings" in `docs/architecture.md` for which sessions rating-service
+rates and how.
 
 Delivery goes through a transactional outbox (`event_outbox` table, owned
 by game-server): the event row commits with the session finish, is
@@ -292,6 +307,32 @@ pending. The Asynq task ID is the `event_id`, so a replay within the 24h
 retention is rejected as a duplicate; notification-service also dedupes on
 `event_id`.
 
+#### `audit:record`
+**Publisher:** game-server (session force-close) and chat-service (room
+message hidden, an owner reading another player's DMs).
+**Queue:** `user`. **Consumer:** user-service.
+**Action:** append one row to `admin.audit_logs` with the producer in
+`service`, so the admin panel shows a single trail for every admin action.
+**Payload:** event_id, occurred_at, version, service (`game-server` |
+`chat-service`), actor_id, action, target_type, target_id, details (object,
+optional)
+
+| Producer | action | target_type / target_id | details |
+|---|---|---|---|
+| game-server | `session_force_closed` | `session` / session ID | reason, room_id, game_id, mode |
+| chat-service | `message_hidden` | `room_message` / message ID | room_id |
+| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | player_a, player_b |
+
+Delivery goes through a transactional outbox: the `task_outbox` table
+(default schema, one `producer` column; `shared/taskoutbox`). The task row
+commits with the admin action (or, for a DM read, before the messages are
+returned), is enqueued right after commit, and a relay loop in each
+producer retries its own pending rows. The Asynq task ID is the `event_id`
+and `admin.audit_logs.event_id` is unique, so a replay never writes a
+second row. user-service drops a malformed task without retry
+(`asynq.SkipRetry`, archived) and retries store failures (MaxRetry 5). The
+row's `created_at` is the payload's `occurred_at`.
+
 #### Other Asynq tasks
 - `queue:match_expiry` (queue `match`): match-service internal, resolves a
   proposal whose 30s confirmation window passed. Payload `{"match_id"}`,
@@ -334,6 +375,13 @@ reason ("logout" | "refresh_reuse" | "banned" | "role_changed")
 **Consumer:** ws-gateway service consumer → broadcast to all clients connected
 to that replica. Every ws-gateway replica must broadcast independently.
 **Payload:** message, broadcast_type ("info" | "warning"), sent_by
+
+Pub/Sub is at most once and reaches only sockets connected at publish time:
+a player who connects a second later never sees the broadcast, and there is
+no replay. When Redis refuses the publish, `POST /api/v1/admin/broadcast`
+answers 503 `broadcast unavailable` and the audit row records
+`delivery: "failed"` (`"delivered"` otherwise). "Delivered" means Redis
+accepted the message, not that any client received it.
 
 #### `player.unbanned`
 **Publisher:** user-service. **Consumer:** none currently. Reserved for future.
@@ -408,7 +456,7 @@ rules depend on them.
 
 **Asynq** (label `queue`; read from Redis at scrape time by the service that
 runs the queue's server: game-server `game`, match-service `match`,
-notification-service `notification`):
+notification-service `notification`, user-service `user`):
 
 | Metric | Type | Meaning |
 |---|---|---|
@@ -469,6 +517,10 @@ recess/
                             Asynq task payloads, and Pub/Sub messages)
     streams/
       *.go               ← Redis Streams Producer + Worker (fan-out events)
+    taskoutbox/
+      taskoutbox.go      ← transactional outbox for Asynq tasks (task_outbox)
+    audit/
+      audit.go           ← audit:record task builder
     ws/
       ws.go              ← client-facing WS event types
     middleware/

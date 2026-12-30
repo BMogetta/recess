@@ -19,8 +19,43 @@ func (s *pgStore) CreateReport(ctx context.Context, params CreateReportParams) (
 	return scanReport(row)
 }
 
+// ReviewReport closes a pending report. A linked ban must be one of the
+// reported player's bans: the check is in the query, so a ban of someone
+// else can never be recorded as the outcome of this report.
 func (s *pgStore) ReviewReport(ctx context.Context, params ReviewReportParams) error {
-	tag, err := s.db.Exec(ctx, `
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var reportedID uuid.UUID
+	err = tx.QueryRow(ctx, `
+		SELECT reported_id FROM users.player_reports
+		WHERE id = $1 AND status = 'pending'
+		FOR UPDATE
+	`, params.ReportID).Scan(&reportedID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+
+	if params.BanID != nil {
+		var found bool
+		err = tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM users.bans WHERE id = $1 AND player_id = $2)
+		`, *params.BanID, reportedID).Scan(&found)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return ErrBanNotOfReportedPlayer
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
 		UPDATE users.player_reports
 		SET status      = 'reviewed',
 		    reviewed_by = $2,
@@ -28,14 +63,10 @@ func (s *pgStore) ReviewReport(ctx context.Context, params ReviewReportParams) e
 		    resolution  = $3,
 		    ban_id      = $4
 		WHERE id = $1 AND status = 'pending'
-	`, params.ReportID, params.ReviewedBy, params.Resolution, params.BanID)
-	if err != nil {
+	`, params.ReportID, params.ReviewedBy, params.Resolution, params.BanID); err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 func (s *pgStore) ListPendingReports(ctx context.Context, limit, offset int) ([]PlayerReport, error) {

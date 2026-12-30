@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -16,7 +17,8 @@ import (
 	sharedmw "github.com/recess/shared/middleware"
 )
 
-func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry) http.Handler {
+// limiter rate-limits admin actions per actor; nil disables it (tests).
+func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, limiter *sharedmw.ActorLimiter) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
 	r.Use(otelchi.Middleware("user-service",
@@ -42,6 +44,12 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 			return func(next http.Handler) http.Handler { return next }
 		}
 		return schemas.ValidateBody(name)
+	}
+
+	// rl applies the per-admin budget of an action (sharedmw.AdminRateLimit).
+	// It runs after requireRole so a refused non-admin spends nothing.
+	rl := func(action string) func(http.Handler) http.Handler {
+		return limiter.Middleware(sharedmw.AdminRateLimit(action))
 	}
 
 	r.Group(func(r chi.Router) {
@@ -83,8 +91,8 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Admin: bans ---------------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("issue_ban.request")).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
-		r.Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
+		r.With(validate("issue_ban.request"), rl(sharedmw.AdminActionBan)).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
+		r.With(rl(sharedmw.AdminActionUnban)).Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
 		r.Get("/api/v1/admin/players/{playerID}/bans", handleListBans(st))
 	})
 
@@ -99,7 +107,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Admin: broadcast ----------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("admin_broadcast.request")).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
+		r.With(validate("admin_broadcast.request"), rl(sharedmw.AdminActionBroadcast)).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
 	})
 
 	// --- Admin: players & allowed emails -------------------------------------
@@ -109,7 +117,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.With(validate("add_allowed_email.request")).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
 		r.Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
-		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request")).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
+		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
 	})
 
@@ -118,6 +126,14 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	}) // end auth group
 
 	return r
+}
+
+// IsAdminRoute reports whether r targets an admin route (/api/v1/admin/...):
+// bans, report reviews, broadcasts, roles and allowed emails. Managers and
+// owners may use them during maintenance mode; requireRole still re-reads the
+// caller's role from the database.
+func IsAdminRoute(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/api/v1/admin/")
 }
 
 // --- helpers -----------------------------------------------------------------

@@ -36,6 +36,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
 | `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
+| `rl:admin:`       | HASH          | the action's window (1h) | shared/middleware (user, game, chat) |
 
 ---
 
@@ -47,9 +48,12 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **TTL:** 30s, refreshed on every WebSocket ping/pong cycle
 - **Set by:** `presence.Store.Set()` on WS connect and each pong
 - **Deleted by:** `presence.Store.Delete()` on WS disconnect
-- **Read by:** `presence.Store.IsOnline()`, `presence.Store.FilterOnline()`
+- **Read by:** `presence.Store.IsOnline()`, `presence.Store.ListOnline()`
 - **Purpose:** Lightweight online indicator. Expires naturally if the server
-  crashes mid-session without sending a disconnect event.
+  crashes mid-session without sending a disconnect event. The key is set
+  whatever the player's "show online status" setting: ws-gateway applies the
+  setting when it exposes presence (`docs/security.md`, "Presence
+  privacy"), so never answer "is X online" from this key directly.
 - **Example:** `presence:8026de9e-1a40-4396-ab00-0a8dca6e130d` → `"1"`
 
 ---
@@ -221,12 +225,6 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
   it still holds that session's ID
 - **Purpose:** Stops a player in an active ranked session from queueing.
 - **Known gaps:**
-  - An admin force-close (manager `DELETE /sessions/{id}`) records no
-    result and publishes no `game.session.finished`, so its players stay
-    blocked until the 2h TTL.
-    Fixing it needs game-server to publish an event for that path (or an
-    RPC that reports whether a session is still running); no current
-    game-server contract tells match-service the session ended.
   - The marker is cleared asynchronously (outbox relay, then the consumer
     group), so a player who presses "Find match" right after `game_over`
     can get a 409 for that lag.
@@ -372,6 +370,9 @@ see `shared/contracts.md`.
 - **Subscribed by:** Hub goroutine per room on first WS client connect
 - **Purpose:** Fan-out of game events (moves, state changes, presence) to all
   WebSocket clients connected to a room, across multiple server instances.
+- **Envelope:** `{"s": bool, "p": bool, "d": <event>, "t": <trace>}`. `s`
+  delivers to spectators only, `p` to participants only (presence of a
+  player who hides their online status), neither to everyone.
 - **Unsubscribed:** When the last WS client in the room disconnects.
 
 ---
@@ -397,6 +398,19 @@ see `shared/contracts.md`.
   - `rl:move:{ip}` — per-IP limit on game move submissions
 - **Headers set on response:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
   `X-RateLimit-Reset`
+
+---
+
+### `rl:admin:{action}:{actor_id}`
+- **Type:** HASH, `t` = tokens left (float), `ts` = last refill (Unix ms)
+- **TTL:** the action's window (1h by default), reset on every use
+- **Written and read by:** `sharedmw.ActorLimiter` (Lua token bucket), in
+  user-service (`ban`, `unban`, `role_change`, `broadcast`), game-server
+  (`force_close`) and chat-service (`message_hide`)
+- **Purpose:** Per-admin budget for moderation actions; see "Rate Limiting"
+  in `docs/security.md`.
+- **Example:** `rl:admin:ban:8026de9e-1a40-4396-ab00-0a8dca6e130d` →
+  `{t: "29", ts: "1767100000000"}`
 
 ---
 

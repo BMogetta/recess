@@ -556,6 +556,60 @@ func TestReportFlow(t *testing.T) {
 	}
 }
 
+// The ban linked to a review must be one of the reported player's bans; the
+// store refuses any other and keeps the report pending.
+func TestReviewReport_BanScopedToReportedPlayer(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	reporter := env.seedPlayer(t, "rr-reporter")
+	reported := env.seedPlayer(t, "rr-reported")
+	bystander := env.seedPlayer(t, "rr-bystander")
+	reviewer := env.seedPlayer(t, "rr-reviewer")
+	if _, err := env.pool.Exec(ctx, `UPDATE players SET role = 'owner' WHERE id = $1`, reviewer); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := env.store.CreateReport(ctx, store.CreateReportParams{
+		ReporterID: reporter, ReportedID: reported, Reason: "spam", Context: []byte(`{}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateReport: %v", err)
+	}
+	otherBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: bystander, BannedBy: reviewer})
+	if err != nil {
+		t.Fatalf("IssueBan bystander: %v", err)
+	}
+	ownBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: reported, BannedBy: reviewer})
+	if err != nil {
+		t.Fatalf("IssueBan reported: %v", err)
+	}
+
+	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &otherBan.ID})
+	if !errors.Is(err, store.ErrBanNotOfReportedPlayer) {
+		t.Fatalf("ban of another player: got %v, want ErrBanNotOfReportedPlayer", err)
+	}
+	missing := uuid.New()
+	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &missing})
+	if !errors.Is(err, store.ErrBanNotOfReportedPlayer) {
+		t.Fatalf("unknown ban: got %v, want ErrBanNotOfReportedPlayer", err)
+	}
+	if pending, _ := env.store.ListPendingReports(ctx, 50, 0); len(pending) != 1 {
+		t.Fatalf("report must stay pending, got %d pending", len(pending))
+	}
+
+	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &ownBan.ID}); err != nil {
+		t.Fatalf("ReviewReport with the reported player's ban: %v", err)
+	}
+	reports, _ := env.store.ListReportsByPlayer(ctx, reported)
+	if len(reports) != 1 || reports[0].BanID == nil || *reports[0].BanID != ownBan.ID {
+		t.Fatalf("expected the report to link ban %s, got %+v", ownBan.ID, reports)
+	}
+	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second review: got %v, want ErrNotFound", err)
+	}
+}
+
 // --- Profiles ----------------------------------------------------------------
 
 func TestProfileUpsertAndGet(t *testing.T) {
@@ -970,5 +1024,37 @@ func TestSettingsDefaultAndUpsert(t *testing.T) {
 	// Non-overridden defaults should still be present.
 	if *fetched.Settings.Language != "en" {
 		t.Errorf("expected default language en, got %s", *fetched.Settings.Language)
+	}
+}
+
+// show_online_status defaults to visible; only a stored false hides a player.
+func TestGetPresenceVisibility(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	noRow := env.seedPlayer(t, "pv-norow")
+	shown := env.seedPlayer(t, "pv-shown")
+	hidden := env.seedPlayer(t, "pv-hidden")
+	otherKey := env.seedPlayer(t, "pv-otherkey")
+
+	tr, fa, dark := true, false, "light"
+	if _, err := env.store.UpsertPlayerSettings(ctx, shown, store.PlayerSettingMap{ShowOnlineStatus: &tr}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.UpsertPlayerSettings(ctx, hidden, store.PlayerSettingMap{ShowOnlineStatus: &fa}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.UpsertPlayerSettings(ctx, otherKey, store.PlayerSettingMap{Theme: &dark}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := env.store.GetPresenceVisibility(ctx, []uuid.UUID{noRow, shown, hidden, otherKey})
+	if err != nil {
+		t.Fatalf("GetPresenceVisibility: %v", err)
+	}
+	want := map[uuid.UUID]bool{noRow: true, shown: true, hidden: false, otherKey: true}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("player %s: visible=%v, want %v", id, got[id], w)
+		}
 	}
 }

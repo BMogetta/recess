@@ -18,9 +18,18 @@ import (
 
 // --- Broadcast ---------------------------------------------------------------
 
+// newBroadcastRouter serves the router with a publisher on a working Redis,
+// so a broadcast can actually be published.
+func newBroadcastRouter(t *testing.T, st *mockStore) http.Handler {
+	t.Helper()
+	pub, _, _ := newTestPublisher(t)
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	return NewRouter(st, pub, noopAuth, nil, nil)
+}
+
 func TestBroadcast(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 
 	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -37,7 +46,7 @@ func TestBroadcast(t *testing.T) {
 // with who sent what.
 func TestBroadcast_WritesAuditLog(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 	manager := st.addPlayer(store.RoleManager)
 
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -53,11 +62,35 @@ func TestBroadcast_WritesAuditLog(t *testing.T) {
 	if got.ActorID != manager || got.Action != "broadcast_sent" || !strings.Contains(string(got.Details), "restart") {
 		t.Fatalf("unexpected audit row: %+v details=%s", got, got.Details)
 	}
+	if !strings.Contains(string(got.Details), `"delivery":"delivered"`) {
+		t.Fatalf("audit row must record delivery=delivered, got %s", got.Details)
+	}
+}
+
+// A broadcast Redis refuses answers 503 with a generic message and is still
+// audited, as failed.
+func TestBroadcast_PublishFailure(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st) // stub publisher: Redis unreachable
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": "restart soon", "type": "info",
+	})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "localhost") || strings.Contains(rec.Body.String(), "dial") {
+		t.Fatalf("503 body leaks internals: %s", rec.Body.String())
+	}
+	if len(st.auditLogs) != 1 || !strings.Contains(string(st.auditLogs[0].Details), `"delivery":"failed"`) {
+		t.Fatalf("expected one audit row with delivery=failed, got %+v", st.auditLogs)
+	}
 }
 
 func TestBroadcast_TooLong(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 	manager := st.addPlayer(store.RoleManager)
 
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -76,7 +109,7 @@ func TestBroadcast_TooLong(t *testing.T) {
 
 func TestBroadcast_DefaultType(t *testing.T) {
 	st := newMockStore()
-	router := newTestRouter(st)
+	router := newBroadcastRouter(t, st)
 
 	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
@@ -383,7 +416,7 @@ func TestSetPlayerRole_RevokesTargetSessions(t *testing.T) {
 	}
 
 	st := newMockStore()
-	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil)
+	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil, nil)
 	target := uuid.New()
 	st.players = []store.Player{{ID: target, Username: "alice", Role: store.RoleManager}}
 	fam1, fam2 := uuid.New(), uuid.New()
@@ -512,5 +545,70 @@ func TestSetPlayerRole_GenericErrors(t *testing.T) {
 				t.Fatalf("expected error %q, got %q", c.body, got)
 			}
 		})
+	}
+}
+
+// The audit view can be narrowed to the service where the action happened.
+func TestListAuditLogs_FilterByService(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	_ = st.LogAction(context.Background(), manager, "ban_issued", "player", uuid.NewString(), nil)
+	_, _ = st.RecordRemoteAudit(context.Background(), store.RemoteAuditEntry{
+		EventID: uuid.New(), Service: "chat-service", ActorID: manager,
+		Action: "message_hidden", TargetType: "room_message", TargetID: uuid.NewString(),
+	})
+
+	rec := getJSONAs(t, router, "/api/v1/admin/audit-logs?service=chat-service", manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var logs []store.AuditLog
+	if err := json.NewDecoder(rec.Body).Decode(&logs); err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Service != "chat-service" || logs[0].Action != "message_hidden" {
+		t.Fatalf("unexpected rows: %+v", logs)
+	}
+}
+
+// Each admin has a per-action budget: past it, the action answers 429 and
+// nothing happens.
+func TestAdminRateLimits(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_BAN_PER_HOUR", "2")
+	t.Setenv("ADMIN_RATE_LIMIT_BROADCAST_PER_HOUR", "1")
+	st := newMockStore()
+	pub, rdb, _ := newTestPublisher(t)
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, pub, noopAuth, nil, sharedmw.NewActorLimiter(rdb, "user-service"))
+	manager := st.addPlayer(store.RoleManager)
+
+	for i := range 3 {
+		target := st.addPlayer(store.RolePlayer)
+		rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", manager, sharedmw.RoleManager, map[string]any{"reason": "spam"})
+		want := http.StatusCreated
+		if i == 2 {
+			want = http.StatusTooManyRequests
+		}
+		if rec.Code != want {
+			t.Fatalf("ban %d: got %d, want %d: %s", i+1, rec.Code, want, rec.Body.String())
+		}
+	}
+	if n := len(st.bans); n != 2 {
+		t.Fatalf("expected 2 bans, the third was rate limited; got %d", n)
+	}
+
+	// Another admin has their own budget; another action has its own too.
+	other := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
+	if rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", other, sharedmw.RoleManager, map[string]any{}); rec.Code != http.StatusCreated {
+		t.Fatalf("other admin: got %d, want 201", rec.Code)
+	}
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("first broadcast: got %d, want 204", rec.Code)
+	}
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("second broadcast: got %d, want 429", rec.Code)
 	}
 }

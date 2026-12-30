@@ -48,6 +48,7 @@ function createCallbacks() {
       onRematchGameStarted: vi.fn(),
     },
     onGameOver: vi.fn(),
+    onRoomClosed: vi.fn(),
   }
 }
 
@@ -267,6 +268,20 @@ describe('useGameSocket', () => {
     })
 
     expect(cbs.rematch.onRematchGameStarted).toHaveBeenCalledWith('session-2')
+  })
+
+  // --- Room closed -----------------------------------------------------------
+
+  it('reports an admin force-close through onRoomClosed', () => {
+    render()
+    gateway.emit({ type: 'room_closed', payload: { session_id: 'session-1', ended_by: 'admin' } })
+    expect(cbs.onRoomClosed).toHaveBeenCalledWith('admin')
+  })
+
+  it('accepts room_closed without a payload', () => {
+    render()
+    gateway.emit({ type: 'room_closed', payload: null })
+    expect(cbs.onRoomClosed).toHaveBeenCalledWith(null)
   })
 
   // --- Cleanup ---------------------------------------------------------------

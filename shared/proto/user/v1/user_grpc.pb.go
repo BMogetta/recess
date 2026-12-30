@@ -3,6 +3,7 @@
 //                        mute list for chat filtering,
 //                        friendship status for DM/room join validation)
 //          notification-service (accept friend request on notification action)
+//          ws-gateway (ban check on WS connect, presence visibility)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -29,10 +30,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	UserService_CheckBan_FullMethodName            = "/user.v1.UserService/CheckBan"
-	UserService_GetFriendship_FullMethodName       = "/user.v1.UserService/GetFriendship"
-	UserService_GetMutes_FullMethodName            = "/user.v1.UserService/GetMutes"
-	UserService_AcceptFriendRequest_FullMethodName = "/user.v1.UserService/AcceptFriendRequest"
+	UserService_CheckBan_FullMethodName              = "/user.v1.UserService/CheckBan"
+	UserService_GetFriendship_FullMethodName         = "/user.v1.UserService/GetFriendship"
+	UserService_GetMutes_FullMethodName              = "/user.v1.UserService/GetMutes"
+	UserService_AcceptFriendRequest_FullMethodName   = "/user.v1.UserService/AcceptFriendRequest"
+	UserService_GetPresenceVisibility_FullMethodName = "/user.v1.UserService/GetPresenceVisibility"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -53,6 +55,11 @@ type UserServiceClient interface {
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
 	AcceptFriendRequest(ctx context.Context, in *AcceptFriendRequestRequest, opts ...grpc.CallOption) (*AcceptFriendRequestResponse, error)
+	// GetPresenceVisibility reports, per player, whether others may see them
+	// online (the show_online_status setting; true when never set). Called by
+	// ws-gateway before it exposes presence. Unknown player IDs are reported
+	// visible: they have no setting and no presence key either.
+	GetPresenceVisibility(ctx context.Context, in *GetPresenceVisibilityRequest, opts ...grpc.CallOption) (*GetPresenceVisibilityResponse, error)
 }
 
 type userServiceClient struct {
@@ -103,6 +110,16 @@ func (c *userServiceClient) AcceptFriendRequest(ctx context.Context, in *AcceptF
 	return out, nil
 }
 
+func (c *userServiceClient) GetPresenceVisibility(ctx context.Context, in *GetPresenceVisibilityRequest, opts ...grpc.CallOption) (*GetPresenceVisibilityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPresenceVisibilityResponse)
+	err := c.cc.Invoke(ctx, UserService_GetPresenceVisibility_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -121,6 +138,11 @@ type UserServiceServer interface {
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
 	AcceptFriendRequest(context.Context, *AcceptFriendRequestRequest) (*AcceptFriendRequestResponse, error)
+	// GetPresenceVisibility reports, per player, whether others may see them
+	// online (the show_online_status setting; true when never set). Called by
+	// ws-gateway before it exposes presence. Unknown player IDs are reported
+	// visible: they have no setting and no presence key either.
+	GetPresenceVisibility(context.Context, *GetPresenceVisibilityRequest) (*GetPresenceVisibilityResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -142,6 +164,9 @@ func (UnimplementedUserServiceServer) GetMutes(context.Context, *GetMutesRequest
 }
 func (UnimplementedUserServiceServer) AcceptFriendRequest(context.Context, *AcceptFriendRequestRequest) (*AcceptFriendRequestResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AcceptFriendRequest not implemented")
+}
+func (UnimplementedUserServiceServer) GetPresenceVisibility(context.Context, *GetPresenceVisibilityRequest) (*GetPresenceVisibilityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPresenceVisibility not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -236,6 +261,24 @@ func _UserService_AcceptFriendRequest_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_GetPresenceVisibility_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPresenceVisibilityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).GetPresenceVisibility(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_GetPresenceVisibility_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).GetPresenceVisibility(ctx, req.(*GetPresenceVisibilityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -258,6 +301,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AcceptFriendRequest",
 			Handler:    _UserService_AcceptFriendRequest_Handler,
+		},
+		{
+			MethodName: "GetPresenceVisibility",
+			Handler:    _UserService_GetPresenceVisibility_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

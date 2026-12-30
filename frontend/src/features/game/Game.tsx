@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
 import { GAME_RENDERERS } from '@/games/registry'
@@ -116,12 +116,24 @@ export function Game({ sessionId }: { sessionId: string }) {
     if (session?.suspended_at) pauseResume.setSuspended(true)
   }, [session?.suspended_at, pauseResume.setSuspended])
 
+  // A manager force-closed the session: there is no result to show, so
+  // leave the game instead of leaving the player on a dead board.
+  const handleRoomClosed = useCallback(
+    (endedBy: string | null) => {
+      leaveRoom()
+      if (endedBy === 'admin') toast.showInfo(t('game.closedByAdmin'))
+      navigate({ to: '/', ignoreBlocker: true })
+    },
+    [leaveRoom, navigate, t, toast.showInfo],
+  )
+
   useGameSocket({
     sessionId,
     gateway,
     pauseResume,
     rematch,
     onGameOver: handleGameOver,
+    onRoomClosed: handleRoomClosed,
   })
 
   // --- Mutations -------------------------------------------------------------

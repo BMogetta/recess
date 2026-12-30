@@ -3,6 +3,7 @@
 //                        mute list for chat filtering,
 //                        friendship status for DM/room join validation)
 //          notification-service (accept friend request on notification action)
+//          ws-gateway (ban check on WS connect, presence visibility)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -415,6 +416,94 @@ func (*AcceptFriendRequestResponse) Descriptor() ([]byte, []int) {
 	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{7}
 }
 
+type GetPresenceVisibilityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PlayerIds     []string               `protobuf:"bytes,1,rep,name=player_ids,json=playerIds,proto3" json:"player_ids,omitempty"` // UUIDs, at most 200
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPresenceVisibilityRequest) Reset() {
+	*x = GetPresenceVisibilityRequest{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPresenceVisibilityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPresenceVisibilityRequest) ProtoMessage() {}
+
+func (x *GetPresenceVisibilityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPresenceVisibilityRequest.ProtoReflect.Descriptor instead.
+func (*GetPresenceVisibilityRequest) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetPresenceVisibilityRequest) GetPlayerIds() []string {
+	if x != nil {
+		return x.PlayerIds
+	}
+	return nil
+}
+
+type GetPresenceVisibilityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Visible       map[string]bool        `protobuf:"bytes,1,rep,name=visible,proto3" json:"visible,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"` // player UUID -> show_online_status
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPresenceVisibilityResponse) Reset() {
+	*x = GetPresenceVisibilityResponse{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPresenceVisibilityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPresenceVisibilityResponse) ProtoMessage() {}
+
+func (x *GetPresenceVisibilityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPresenceVisibilityResponse.ProtoReflect.Descriptor instead.
+func (*GetPresenceVisibilityResponse) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetPresenceVisibilityResponse) GetVisible() map[string]bool {
+	if x != nil {
+		return x.Visible
+	}
+	return nil
+}
+
 var File_shared_proto_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_shared_proto_user_v1_user_proto_rawDesc = "" +
@@ -441,12 +530,21 @@ const file_shared_proto_user_v1_user_proto_rawDesc = "" +
 	"\x1aAcceptFriendRequestRequest\x12!\n" +
 	"\frequester_id\x18\x01 \x01(\tR\vrequesterId\x12!\n" +
 	"\faddressee_id\x18\x02 \x01(\tR\vaddresseeId\"\x1d\n" +
-	"\x1bAcceptFriendRequestResponse2\xc1\x02\n" +
+	"\x1bAcceptFriendRequestResponse\"=\n" +
+	"\x1cGetPresenceVisibilityRequest\x12\x1d\n" +
+	"\n" +
+	"player_ids\x18\x01 \x03(\tR\tplayerIds\"\xaa\x01\n" +
+	"\x1dGetPresenceVisibilityResponse\x12M\n" +
+	"\avisible\x18\x01 \x03(\v23.user.v1.GetPresenceVisibilityResponse.VisibleEntryR\avisible\x1a:\n" +
+	"\fVisibleEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\bR\x05value:\x028\x012\xa9\x03\n" +
 	"\vUserService\x12?\n" +
 	"\bCheckBan\x12\x18.user.v1.CheckBanRequest\x1a\x19.user.v1.CheckBanResponse\x12N\n" +
 	"\rGetFriendship\x12\x1d.user.v1.GetFriendshipRequest\x1a\x1e.user.v1.GetFriendshipResponse\x12?\n" +
 	"\bGetMutes\x12\x18.user.v1.GetMutesRequest\x1a\x19.user.v1.GetMutesResponse\x12`\n" +
-	"\x13AcceptFriendRequest\x12#.user.v1.AcceptFriendRequestRequest\x1a$.user.v1.AcceptFriendRequestResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
+	"\x13AcceptFriendRequest\x12#.user.v1.AcceptFriendRequestRequest\x1a$.user.v1.AcceptFriendRequestResponse\x12f\n" +
+	"\x15GetPresenceVisibility\x12%.user.v1.GetPresenceVisibilityRequest\x1a&.user.v1.GetPresenceVisibilityResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
 
 var (
 	file_shared_proto_user_v1_user_proto_rawDescOnce sync.Once
@@ -460,31 +558,37 @@ func file_shared_proto_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_shared_proto_user_v1_user_proto_rawDescData
 }
 
-var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_shared_proto_user_v1_user_proto_goTypes = []any{
-	(*CheckBanRequest)(nil),             // 0: user.v1.CheckBanRequest
-	(*CheckBanResponse)(nil),            // 1: user.v1.CheckBanResponse
-	(*GetFriendshipRequest)(nil),        // 2: user.v1.GetFriendshipRequest
-	(*GetFriendshipResponse)(nil),       // 3: user.v1.GetFriendshipResponse
-	(*GetMutesRequest)(nil),             // 4: user.v1.GetMutesRequest
-	(*GetMutesResponse)(nil),            // 5: user.v1.GetMutesResponse
-	(*AcceptFriendRequestRequest)(nil),  // 6: user.v1.AcceptFriendRequestRequest
-	(*AcceptFriendRequestResponse)(nil), // 7: user.v1.AcceptFriendRequestResponse
+	(*CheckBanRequest)(nil),               // 0: user.v1.CheckBanRequest
+	(*CheckBanResponse)(nil),              // 1: user.v1.CheckBanResponse
+	(*GetFriendshipRequest)(nil),          // 2: user.v1.GetFriendshipRequest
+	(*GetFriendshipResponse)(nil),         // 3: user.v1.GetFriendshipResponse
+	(*GetMutesRequest)(nil),               // 4: user.v1.GetMutesRequest
+	(*GetMutesResponse)(nil),              // 5: user.v1.GetMutesResponse
+	(*AcceptFriendRequestRequest)(nil),    // 6: user.v1.AcceptFriendRequestRequest
+	(*AcceptFriendRequestResponse)(nil),   // 7: user.v1.AcceptFriendRequestResponse
+	(*GetPresenceVisibilityRequest)(nil),  // 8: user.v1.GetPresenceVisibilityRequest
+	(*GetPresenceVisibilityResponse)(nil), // 9: user.v1.GetPresenceVisibilityResponse
+	nil,                                   // 10: user.v1.GetPresenceVisibilityResponse.VisibleEntry
 }
 var file_shared_proto_user_v1_user_proto_depIdxs = []int32{
-	0, // 0: user.v1.UserService.CheckBan:input_type -> user.v1.CheckBanRequest
-	2, // 1: user.v1.UserService.GetFriendship:input_type -> user.v1.GetFriendshipRequest
-	4, // 2: user.v1.UserService.GetMutes:input_type -> user.v1.GetMutesRequest
-	6, // 3: user.v1.UserService.AcceptFriendRequest:input_type -> user.v1.AcceptFriendRequestRequest
-	1, // 4: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
-	3, // 5: user.v1.UserService.GetFriendship:output_type -> user.v1.GetFriendshipResponse
-	5, // 6: user.v1.UserService.GetMutes:output_type -> user.v1.GetMutesResponse
-	7, // 7: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	10, // 0: user.v1.GetPresenceVisibilityResponse.visible:type_name -> user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	0,  // 1: user.v1.UserService.CheckBan:input_type -> user.v1.CheckBanRequest
+	2,  // 2: user.v1.UserService.GetFriendship:input_type -> user.v1.GetFriendshipRequest
+	4,  // 3: user.v1.UserService.GetMutes:input_type -> user.v1.GetMutesRequest
+	6,  // 4: user.v1.UserService.AcceptFriendRequest:input_type -> user.v1.AcceptFriendRequestRequest
+	8,  // 5: user.v1.UserService.GetPresenceVisibility:input_type -> user.v1.GetPresenceVisibilityRequest
+	1,  // 6: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
+	3,  // 7: user.v1.UserService.GetFriendship:output_type -> user.v1.GetFriendshipResponse
+	5,  // 8: user.v1.UserService.GetMutes:output_type -> user.v1.GetMutesResponse
+	7,  // 9: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
+	9,  // 10: user.v1.UserService.GetPresenceVisibility:output_type -> user.v1.GetPresenceVisibilityResponse
+	6,  // [6:11] is the sub-list for method output_type
+	1,  // [1:6] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_shared_proto_user_v1_user_proto_init() }
@@ -498,7 +602,7 @@ func file_shared_proto_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shared_proto_user_v1_user_proto_rawDesc), len(file_shared_proto_user_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

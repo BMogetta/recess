@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/services/ws-gateway/internal/presence"
+	"github.com/recess/shared/middleware"
 	"github.com/recess/shared/testutil"
 )
 
@@ -17,7 +18,64 @@ func newPresenceHandler(t *testing.T) (http.HandlerFunc, *presence.Store) {
 	t.Helper()
 	rdb, _ := testutil.NewTestRedis(t)
 	ps := presence.New(rdb)
-	return PresenceHandler(ps), ps
+	return PresenceHandler(ps, allVisible{}), ps
+}
+
+// presenceAs asks for ids as viewer and decodes the answer.
+func presenceAs(t *testing.T, h http.HandlerFunc, viewer uuid.UUID, ids ...uuid.UUID) map[string]bool {
+	t.Helper()
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = id.String()
+	}
+	req := httptest.NewRequest("GET", "/api/v1/presence?ids="+strings.Join(parts, ","), nil)
+	req = req.WithContext(middleware.ContextWithPlayer(req.Context(), viewer, "viewer", "player"))
+	w := httptest.NewRecorder()
+	h(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", w.Code)
+	}
+	var result map[string]bool
+	if err := json.NewDecoder(w.Body).Decode(&result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return result
+}
+
+// A player who turned "show online status" off is offline to everyone else,
+// but still sees themselves online.
+func TestPresenceHandler_HidesPlayersWhoTurnedStatusOff(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	ps := presence.New(rdb)
+	shy, open, viewer := uuid.New(), uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{shy, open} {
+		_ = ps.Set(context.Background(), id)
+	}
+	h := PresenceHandler(ps, hiddenSet{shy: true})
+
+	got := presenceAs(t, h, viewer, shy, open)
+	if got[shy.String()] {
+		t.Error("hidden player must look offline to others")
+	}
+	if !got[open.String()] {
+		t.Error("visible online player must look online")
+	}
+	if self := presenceAs(t, h, shy, shy); !self[shy.String()] {
+		t.Error("a hidden player still sees themselves online")
+	}
+}
+
+// When visibility cannot be determined the player is hidden (fail closed).
+func TestPresenceHandler_UnknownVisibilityHides(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	ps := presence.New(rdb)
+	id := uuid.New()
+	_ = ps.Set(context.Background(), id)
+
+	got := presenceAs(t, PresenceHandler(ps, unknownVisibility{}), uuid.New(), id)
+	if got[id.String()] {
+		t.Error("a player of unknown visibility must look offline")
+	}
 }
 
 func TestPresenceHandler_MissingIDs(t *testing.T) {

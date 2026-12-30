@@ -49,9 +49,10 @@ export const sessions = {
       body: JSON.stringify({}),
     })
   },
-  // Manager only. Broadcasts room_closed to all clients.
-  forceClose: (sessionId: string) =>
-    request<void>(`/sessions/${sessionId}`, { method: 'DELETE', body: JSON.stringify({}) }),
+  // Manager only. Records an aborted, unrated result and broadcasts
+  // room_closed to all clients. The reason is required.
+  forceClose: (sessionId: string, reason: string) =>
+    request<void>(`/sessions/${sessionId}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
   events: (id: string) => validatedRequest(z.array(sessionEventSchema), `/sessions/${id}/events`),
   history: (id: string) => validatedRequest(z.array(moveSchema), `/sessions/${id}/history`),
 

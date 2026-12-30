@@ -2,11 +2,13 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/taskoutbox"
 	"github.com/recess/shared/testutil"
 )
 
@@ -17,7 +19,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationAdmin, testutil.MigrationAuditTrail)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -109,14 +111,16 @@ func TestHideRoomMessage(t *testing.T) {
 	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "bad message")
 
 	other := env.seedRoom(t, owner)
-	if err := env.store.HideRoomMessage(ctx, other, msg.ID); err == nil {
-		t.Fatal("expected error hiding a message through another room")
+	refused := auditTask()
+	if err := env.store.HideRoomMessage(ctx, other, msg.ID, refused); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("hiding through another room: got %v, want ErrNotFound", err)
 	}
 	if messages, _ := env.store.GetRoomMessages(ctx, roomID, 100, 0); messages[0].Hidden {
 		t.Fatal("message hidden through another room")
 	}
 
-	if err := env.store.HideRoomMessage(ctx, roomID, msg.ID); err != nil {
+	task := auditTask()
+	if err := env.store.HideRoomMessage(ctx, roomID, msg.ID, task); err != nil {
 		t.Fatalf("HideRoomMessage: %v", err)
 	}
 
@@ -124,11 +128,33 @@ func TestHideRoomMessage(t *testing.T) {
 	if !messages[0].Hidden {
 		t.Error("expected message to be hidden")
 	}
+
+	// Only the committed hide left a task, under chat-service's producer.
+	var ids []uuid.UUID
+	rows, err := env.pool.Query(ctx, `SELECT event_id FROM task_outbox WHERE producer = 'chat-service'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if len(ids) != 1 || ids[0] != task.EventID {
+		t.Fatalf("expected only task %s in the outbox, got %v", task.EventID, ids)
+	}
+}
+
+func auditTask() taskoutbox.Task {
+	return taskoutbox.Task{EventID: uuid.New(), TaskType: "audit:record", Queue: "user", Payload: []byte(`{}`)}
 }
 
 func TestHideRoomMessageNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.HideRoomMessage(context.Background(), uuid.New(), uuid.New())
+	err := env.store.HideRoomMessage(context.Background(), uuid.New(), uuid.New(), auditTask())
 	if err == nil {
 		t.Error("expected error for non-existent message")
 	}

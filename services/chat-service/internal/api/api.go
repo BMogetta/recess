@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -28,7 +29,8 @@ type UserChecker interface {
 // work so a temporarily-disabled chat can still be inspected/cleaned up.
 const FlagChatEnabled = "chat-enabled"
 
-func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker) http.Handler {
+// limiter rate-limits message hides per admin; nil disables it (tests).
+func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
 	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
@@ -60,19 +62,31 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.With(sendGate, validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
 	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st))
 	r.Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
-	r.With(requireRole(sharedmw.RoleManager)).
+	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide))).
 		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 	// --- Direct messages -----------------------------------------------------
 	r.With(sendGate, validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
 	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st))
 	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
-	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st))
+	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
 	r.Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
 	r.With(validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
 	}) // end auth group
 
 	return r
+}
+
+// IsModerationRoute reports whether r hides a room message
+// (DELETE /api/v1/rooms/{roomID}/messages/{messageID}), the moderation action
+// managers and owners may still take during maintenance mode.
+func IsModerationRoute(r *http.Request) bool {
+	if r.Method != http.MethodDelete {
+		return false
+	}
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/v1/rooms/"), "/")
+	return strings.HasPrefix(r.URL.Path, "/api/v1/rooms/") &&
+		len(parts) == 3 && parts[0] != "" && parts[1] == "messages" && parts[2] != ""
 }
 
 // chatSendGate returns a middleware that rejects requests with 503 when the

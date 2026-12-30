@@ -145,7 +145,7 @@ func TestRoomHandler_ClosesSpectatorWhenSpectatorsSwitchedOff(t *testing.T) {
 	h.SetRoomAuthorizer(RoomAuthorizer(gc))
 	playerID, roomID := uuid.New(), uuid.New()
 
-	rh := RoomHandler(h, presence.New(rdb), nil, gc)
+	rh := RoomHandler(h, presence.New(rdb), allVisible{}, nil, gc)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r = r.WithContext(middleware.ContextWithPlayer(r.Context(), playerID, "p", "player"))
 		rctx := chiRouteContext(r, "roomID", roomID.String())

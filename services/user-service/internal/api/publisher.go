@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -145,14 +146,28 @@ func (p *Publisher) PublishFriendshipAccepted(ctx context.Context, f store.Frien
 	p.enqueue(ctx, TaskFriendshipAccepted, evt)
 }
 
-func (p *Publisher) PublishBroadcast(ctx context.Context, message, broadcastType, sentBy string) {
+// PublishBroadcast sends admin.broadcast.sent over Pub/Sub and returns the
+// Redis error, so the caller can tell the admin the message never left.
+// Pub/Sub delivers only to sockets connected right now: a player who
+// connects later never sees the broadcast.
+func (p *Publisher) PublishBroadcast(ctx context.Context, message, broadcastType, sentBy string) error {
 	evt := events.AdminBroadcastSent{
 		Meta:          newPubSubMeta(ctx),
 		Message:       message,
 		BroadcastType: broadcastType,
 		SentBy:        sentBy,
 	}
-	p.publish(ctx, channelBroadcastSent, evt)
+	b, err := json.Marshal(evt)
+	if err != nil {
+		return fmt.Errorf("marshal %s: %w", channelBroadcastSent, err)
+	}
+	if p.rdb == nil {
+		return errors.New("broadcast: no redis client")
+	}
+	if err := p.rdb.Publish(ctx, channelBroadcastSent, b).Err(); err != nil {
+		return fmt.Errorf("publish %s: %w", channelBroadcastSent, err)
+	}
+	return nil
 }
 
 // AchievementUnlockedTask builds the achievement.unlocked task for the

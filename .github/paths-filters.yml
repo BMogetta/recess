@@ -37,6 +37,8 @@ game-server:
   - 'shared/asynqx/**'
   - 'shared/pgpool/**'
   - 'shared/tracing/**'
+  - 'shared/audit/**'
+  - 'shared/taskoutbox/**'
 
 auth-service:
   - 'services/auth-service/**'
@@ -76,6 +78,8 @@ user-service:
   - 'shared/asynqx/**'
   - 'shared/pgpool/**'
   - 'shared/tracing/**'
+  - 'shared/audit/**'
+  - 'shared/taskoutbox/**'
 
 chat-service:
   - 'services/chat-service/**'
@@ -94,6 +98,10 @@ chat-service:
   - 'shared/pgpool/**'
   - 'shared/tracing/**'
   - 'shared/ws/**'
+  - 'shared/asynqx/**'
+  - 'shared/audit/**'
+  - 'shared/events/**'
+  - 'shared/taskoutbox/**'
 
 rating-service:
   - 'services/rating-service/**'

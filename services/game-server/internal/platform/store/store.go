@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/recess/shared/taskoutbox"
 )
 
 // ErrSessionFinished is returned by session writes that require an active
@@ -150,6 +152,9 @@ const (
 	EndedByTimeout      EndedBy = "timeout"
 	EndedByReadyTimeout EndedBy = "ready_timeout"
 	EndedBySuspended    EndedBy = "suspended"
+	// EndedByAdmin: a manager force-closed the session. Every player's
+	// outcome is OutcomeAborted; the session is not rated.
+	EndedByAdmin EndedBy = "admin"
 )
 
 type GameResult struct {
@@ -202,6 +207,9 @@ const (
 	// (except one who surrendered): the team result is on the game result,
 	// so the player neither won nor lost on their own.
 	OutcomeCooperative Outcome = "cooperative"
+	// OutcomeAborted is every player's outcome in a session an admin
+	// force-closed (EndedByAdmin): nobody won or lost.
+	OutcomeAborted Outcome = "aborted"
 )
 
 type GameResultPlayer struct {
@@ -345,6 +353,12 @@ type Store interface {
 	// sits in, still waiting with no session after olderThan. Such a room is
 	// left behind when StartSession failed; it keeps its players busy.
 	DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error)
+
+	// Task outbox
+	// InsertOutboxTask records an Asynq task (audit:record) in task_outbox.
+	// Call it inside WithTx so the task commits with the change it
+	// describes; the shared/taskoutbox relay enqueues it.
+	InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error
 
 	// Event outbox
 	// InsertOutboxEvent records an event in the transactional outbox. Call it

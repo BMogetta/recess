@@ -213,3 +213,18 @@ func TestHandle_ReadyTimeoutIsNotRated(t *testing.T) {
 		t.Fatalf("ready_timeout session reached the rating processor %d time(s)", n)
 	}
 }
+
+// An admin force-close is an administrative abort: nobody's MMR moves, even
+// in ranked mode.
+func TestHandle_AdminAbortIsNotRated(t *testing.T) {
+	mock := &mockProcessor{}
+	c := newHandlerOnly(mock)
+	payload := []byte(`{"session_id":"s1","mode":"ranked","ended_by":"admin","players":[{"player_id":"p1","outcome":"aborted"},{"player_id":"p2","outcome":"aborted"}]}`)
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if n := mock.calls.Load(); n != 0 {
+		t.Fatalf("admin-aborted session reached the rating processor %d time(s)", n)
+	}
+}
