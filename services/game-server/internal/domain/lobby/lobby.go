@@ -173,18 +173,29 @@ func (svc *Service) LeaveRoom(ctx context.Context, roomID, playerID uuid.UUID) (
 		return LeaveResult{}, fmt.Errorf("LeaveRoom: list remaining: %w", err)
 	}
 
-	// No players left — close the room.
-	if len(remaining) == 0 {
+	// Bots cannot start, configure or leave a room, so they never count as
+	// staying: a room left with only bots would linger in the lobby forever.
+	humans := make([]store.RoomPlayer, 0, len(remaining))
+	for _, rp := range remaining {
+		// An occupant that cannot be read (a deleted account) counts as
+		// staying, as before bots were told apart: the leave already
+		// happened and must not fail on it.
+		if p, err := svc.store.GetPlayer(ctx, rp.PlayerID); err != nil || !p.IsBot {
+			humans = append(humans, rp)
+		}
+	}
+
+	// No human left: close the room.
+	if len(humans) == 0 {
 		if err := svc.store.DeleteRoom(ctx, roomID); err != nil {
 			return LeaveResult{}, fmt.Errorf("LeaveRoom: delete room: %w", err)
 		}
 		return LeaveResult{RoomClosed: true}, nil
 	}
 
-	// Owner left — transfer ownership to the player with the earliest joined_at.
+	// Owner left: transfer ownership to the first remaining human.
 	if room.OwnerID == playerID {
-		// ListRoomPlayers returns players ordered by joined_at ASC.
-		newOwner := remaining[0]
+		newOwner := humans[0]
 		if err := svc.store.UpdateRoomOwner(ctx, roomID, newOwner.PlayerID); err != nil {
 			return LeaveResult{}, fmt.Errorf("LeaveRoom: transfer ownership: %w", err)
 		}
