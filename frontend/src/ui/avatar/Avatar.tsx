@@ -13,10 +13,15 @@ export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'fill'
 export interface AvatarProps {
   playerId: string
   /**
-   * Spec to render instead of the player's saved one (the builder preview).
-   * When omitted, the saved spec is fetched and the default shows meanwhile.
+   * The spec to render, with no request:
+   * - an `AvatarSpec`: the one a list item carries (or the builder preview);
+   * - `null`: the list item carries none (user-service was unavailable), so
+   *   the default generated from the player id shows.
+   * When omitted (`undefined`), no list provides one: the saved spec is
+   * fetched from the player's profile and the default shows meanwhile.
+   * Player lists always pass `item.avatar ?? null`.
    */
-  spec?: AvatarSpec
+  spec?: AvatarSpec | null
   size?: AvatarSize
   /**
    * Accessible name. Leave it out when a visible name sits next to the
@@ -25,6 +30,17 @@ export interface AvatarProps {
   label?: string
   className?: string
   testIdSuffix?: string
+}
+
+/**
+ * The `spec` prop for a player who may be in a list (a game roster, a room's
+ * players): the avatar the list carries, `null` when the player is listed
+ * without one, `undefined` when the player is not listed (then fetched).
+ */
+export function avatarFromList(
+  entry: { avatar?: AvatarSpec | null } | undefined,
+): AvatarSpec | null | undefined {
+  return entry ? (entry.avatar ?? null) : undefined
 }
 
 /**
@@ -40,6 +56,7 @@ export function Avatar({
   className,
   testIdSuffix,
 }: AvatarProps) {
+  // usePlayerAvatar returns the default without fetching when disabled.
   const saved = usePlayerAvatar(playerId, spec === undefined)
   const uri = avatarDataUri(spec ?? saved)
   return (

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { OpponentHand } from '@/ui/cards'
 import { DimOverlay, useHintsEnabled } from '@/ui/hints'
 import { testId } from '@/utils/testId'
@@ -9,6 +9,11 @@ import { DECK_ANCHOR, handAnchor } from './useCardIds'
 interface Props {
   playerId: string
   username: string
+  /**
+   * The seat's avatar from the room's player list: null when the list has
+   * none, undefined when the player is not listed (then fetched).
+   */
+  avatar?: AvatarSpec | null
   tokens: number
   tokensToWin: number
   /** Opponent hand size — for the face-down preview. Ignored when isLocal. */
@@ -37,6 +42,7 @@ interface Props {
 export function PlayerBoard({
   playerId,
   username,
+  avatar,
   tokens,
   tokensToWin,
   handSize = 0,
@@ -78,7 +84,7 @@ export function PlayerBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
-            <Avatar playerId={playerId} size='sm' />
+            <Avatar playerId={playerId} spec={avatar} size='sm' />
             <span className={styles.username}>{username}</span>
             {isBot && (
               <span className={styles.botBadge}>

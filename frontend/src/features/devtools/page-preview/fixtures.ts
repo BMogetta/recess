@@ -340,12 +340,19 @@ export const NOTIFICATIONS: ListNotificationsResponse = {
 export const FRIENDS: FriendshipView[] = PEOPLE.slice(0, 5).map((p, i) => ({
   friend_id: p.id,
   friend_username: p.username,
+  friend_avatar: defaultAvatarSpec(p.id),
   status: 'accepted',
   created_at: at(60 * 24 * (40 - i)),
 }))
 
 export const FRIENDS_PENDING: FriendshipView[] = [
-  { friend_id: 'p-yuki', friend_username: 'yuki', status: 'pending', created_at: ago(25) },
+  {
+    friend_id: 'p-yuki',
+    friend_username: 'yuki',
+    friend_avatar: defaultAvatarSpec('p-yuki'),
+    status: 'pending',
+    created_at: ago(25),
+  },
 ]
 
 export const PRESENCE: Record<string, boolean> = {

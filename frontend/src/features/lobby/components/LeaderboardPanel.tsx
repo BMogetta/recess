@@ -112,7 +112,7 @@ export function LeaderboardPanel({ gameId }: Props) {
                       params={{ playerId: e.player_id }}
                       className={styles.player}
                     >
-                      <Avatar playerId={e.player_id} size='xs' />
+                      <Avatar playerId={e.player_id} spec={e.avatar ?? null} size='xs' />
                       <span className={styles.playerName}>{e.username}</span>
                       {e.is_bot && (
                         <span className={styles.botBadge}>

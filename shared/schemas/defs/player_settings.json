@@ -5,7 +5,7 @@
   "type": "object",
   "properties": {
     "player_id": { "type": "string" },
-    "settings": { "$ref": "defs/player_setting_map.json" },
+    "settings": { "$ref": "player_setting_map.json" },
     "updated_at": { "type": "string", "format": "date-time" }
   },
   "required": ["player_id", "settings", "updated_at"]

@@ -285,6 +285,7 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=rating-service
       - JWT_PUBLIC_KEYS=${JWT_PUBLIC_KEYS}
+      - USER_SERVICE_ADDR=user-service:9082
       - HTTP_ADDR=:8085
       - GRPC_ADDR=:9085
     depends_on:

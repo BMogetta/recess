@@ -11,6 +11,10 @@
       "enum": ["player", "manager", "owner"]
     },
     "avatar_url": { "type": "string" },
+    "avatar": {
+      "$ref": "avatar_spec.json",
+      "description": "From user-service. Absent when user-service could not be reached: show the default generated from the player id."
+    },
     "is_bot": { "type": "boolean" },
     "bot_profile": {
       "type": "string",

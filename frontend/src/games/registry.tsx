@@ -1,3 +1,4 @@
+import type { AvatarSpec } from '@/ui/avatar'
 import {
   Borderwatch,
   BorderwatchCardGallery,
@@ -60,6 +61,8 @@ interface RendererProps {
     username: string
     is_bot?: boolean
     bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+    /** From the room's player list; null when it carried none. */
+    avatar?: AvatarSpec | null
   }[]
 }
 

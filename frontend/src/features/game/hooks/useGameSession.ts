@@ -6,6 +6,7 @@ import type { GameData } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { GameSession } from '@/lib/schema-generated.zod'
+import type { AvatarSpec } from '@/ui/avatar'
 import { withBotDisplayNames } from '@/utils/botNames'
 import { asTeamResult, type TeamResult } from '../team-result'
 
@@ -22,6 +23,8 @@ interface UseGameSessionReturn {
     username: string
     is_bot: boolean
     bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+    /** From the room view; null when it carried none (user-service down). */
+    avatar: AvatarSpec | null
   }[]
   loadError: Error | null
 }
@@ -85,6 +88,7 @@ export function useGameSession({
         username: p.username,
         is_bot: p.is_bot,
         bot_profile: p.bot_profile,
+        avatar: p.avatar ?? null,
       })),
     [roomData?.players, t],
   )

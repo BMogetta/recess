@@ -1,5 +1,6 @@
 import { request } from '@/lib/api'
 import type { DmConversation, FriendshipView, PlayerSearchResult } from '@/lib/schema-generated.zod'
+import type { AvatarSpec } from '@/ui/avatar'
 
 // Re-export for convenience so consumers don't need to know the source.
 // Preserve existing name casing used by consumers.
@@ -62,7 +63,11 @@ export { dm } from '@/features/room/api'
 export interface BlockedPlayer {
   id: string
   username: string
-  avatar_url?: string
+  /**
+   * The avatar the list the player was blocked from carried. Missing when
+   * that place had none; the Settings row then loads it from the profile.
+   */
+  avatar?: AvatarSpec
   blocked_at: string
 }
 

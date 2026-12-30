@@ -3,6 +3,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -34,6 +35,11 @@ func NewSchemaRegistry() (*SchemaRegistry, error) {
 		if err != nil {
 			return err
 		}
+		if strings.HasPrefix(path, "defs/") {
+			if data, err = withoutID(data); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+		}
 		return compiler.AddResource(path, bytes.NewReader(data))
 	}); err != nil {
 		return nil, err
@@ -58,6 +64,20 @@ func NewSchemaRegistry() (*SchemaRegistry, error) {
 		reg.compiled[name] = schema
 	}
 	return reg, nil
+}
+
+// withoutID drops a def's "$id". Defs declare "$id": "defs/<name>.json",
+// which the compiler resolves against the file's own URL (already under
+// defs/) and so would rebase the def to defs/defs/. Without it, a def's base
+// is its file, and a def refers to a sibling def by file name
+// ("$ref": "avatar_spec.json"), as gen-schema-zod.mjs also reads it.
+func withoutID(data []byte) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	delete(doc, "$id")
+	return json.Marshal(doc)
 }
 
 // ValidateBody returns chi middleware that validates the request body against

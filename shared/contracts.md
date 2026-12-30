@@ -75,10 +75,40 @@ identity (`username`, `is_bot`, `bot_profile`), the profile fields
   `banner_color` is `defs/banner_color.json` (theme token names), and `title`
   must name an achievement the caller has unlocked (tier 1 or more), else 422.
 - `PUT /api/v1/players/{id}/profile/avatar` (`update_avatar.request.json`)
-  stores a spec; anything outside the enums is a 400.
+  stores a spec; anything outside the enums is a 400. Saving the spec equal
+  to the player's generated default stores NULL.
 
-Both writes require the caller to be `{id}` (403 otherwise). A new profile row
-stores the default avatar, so creating a profile never leaves it empty.
+Both writes require the caller to be `{id}` (403 otherwise). Default avatars
+are generated on read, never stored: `users.player_profiles.avatar` holds
+only avatars a player customised, NULL means "use the default", and creating
+a profile row writes no avatar. Migration `021_generated_default_avatars`
+cleared the defaults stored before.
+
+### Avatars in player lists (REST)
+
+Every list of players the frontend shows carries each player's avatar spec
+(`defs/avatar_spec.json`), so showing a list costs no avatar request. The
+frontend renders the spec a list item carries and only fetches a profile
+where no list provides one (a profile page, the own header avatar).
+
+| List | Endpoint | Field | Source |
+|---|---|---|---|
+| Friends, pending requests | `GET /api/v1/players/{id}/friends`, `.../friends/pending` (user-service) | `friend_avatar` (required) | own join |
+| Admin players | `GET /api/v1/admin/players` (user-service) | `avatar` | own join |
+| Room players and seats | `GET /api/v1/rooms/{id}`, `POST /api/v1/rooms`, `POST /api/v1/rooms/join`, `player_joined` WS payload (game-server) | `players[].avatar` | `GetAvatars` |
+| Room chat history | `GET /api/v1/rooms/{id}/messages` (chat-service) | `items[].avatar` | `GetAvatars` |
+| DM conversations | `GET /api/v1/players/{id}/dm/conversations` (chat-service) | `other_avatar` | `GetAvatars` |
+| Leaderboard | `GET /api/v1/ratings/{game_id}/leaderboard` (rating-service) | `entries[].avatar` | `GetAvatars` |
+
+user-service owns avatars. Lists it serves join its own table; lists other
+services serve get the specs with one `user.v1.UserService.GetAvatars` call
+per list and never read user-service tables. When that call fails (or takes
+longer than `avatar.LookupTimeout`, 1 s) the list is served without the
+field, and the frontend shows the default generated from the player id, the
+same face user-service would have returned. The lobby's waiting-room list
+(`GET /api/v1/rooms`) carries no avatars: it shows none. Live room chat
+messages (`chat_message` WS events) carry none either; their authors are in
+the room's player list.
 
 ---
 
@@ -115,18 +145,31 @@ proposal and make no call.
 
 ### `user.v1.UserService`
 **Owner:** user-service
-**Callers:** game-server, ws-gateway, chat-service
+**Callers:** game-server, ws-gateway, chat-service, notification-service, rating-service
 
 ```protobuf
-rpc GetProfile(GetProfileRequest)   returns (GetProfileResponse)
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
+rpc GetFriendship(GetFriendshipRequest) returns (GetFriendshipResponse)
+rpc GetMutes(GetMutesRequest)       returns (GetMutesResponse)
+rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
 rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse)
+rpc GetAvatars(GetAvatarsRequest)   returns (GetAvatarsResponse)
 ```
 
-**GetProfile — when:** game-server needs display data (username, avatar)
-for room views without going through the HTTP layer.
+**GetAvatars.** Called by game-server (room views), chat-service (room chat
+history, DM conversations) and rating-service (leaderboard) to put avatars
+in the player lists they serve, once per list (see "Avatars in player
+lists"). Request: `player_ids` (UUIDs, at most 500, else
+`InvalidArgument`; duplicates are fine; an invalid UUID is
+`InvalidArgument`). Response: `avatars` map, player ID to `AvatarSpec`
+(`version`, `style`, `options` map), mirroring `defs/avatar_spec.json`.
+Every requested ID is in the map: the stored spec, or the default generated
+from the ID (also for an unknown ID, and for a stored spec that no longer
+validates). Database failures return `Internal`. Callers use
+`avatar.Lookup` in `shared/avatar`, which deduplicates, applies a 1 s
+timeout, drops specs that fail validation and splits above 500 IDs.
 
 **CheckBan — when:** ws-gateway checks ban status before upgrading a
 WebSocket connection. Synchronous because an upgrade cannot proceed for

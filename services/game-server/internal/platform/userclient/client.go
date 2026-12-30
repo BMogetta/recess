@@ -10,6 +10,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/recess/shared/avatar"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -83,6 +84,12 @@ func (c *Client) GetFriendship(ctx context.Context, playerAID, playerBID string)
 		Status:    resp.Status,
 		BlockedBy: resp.BlockedBy,
 	}, nil
+}
+
+// GetAvatars returns the avatar specs of playerIDs in one call, bounded by
+// avatar.LookupTimeout. It matches lobby.AvatarLookup.
+func (c *Client) GetAvatars(ctx context.Context, playerIDs []string) (map[string]avatar.Spec, error) {
+	return avatar.Lookup(ctx, c.client, playerIDs)
 }
 
 // GetMutes returns all player IDs muted by the given player.

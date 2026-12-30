@@ -37,17 +37,19 @@ func (s *pgStore) ListFriends(ctx context.Context, playerID uuid.UUID) ([]Friend
 			CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END AS friend_id,
 			p.username AS friend_username,
 			p.avatar_url AS friend_avatar_url,
+			pp.avatar AS friend_avatar,
 			f.status,
 			f.created_at
 		FROM users.friendships f
 		JOIN public.players p ON p.id = CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END
+		LEFT JOIN users.player_profiles pp ON pp.player_id = p.id
 		WHERE (f.requester_id = $1 OR f.addressee_id = $1) AND f.status = 'accepted'
 	`, playerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return scanFriendshipViews(rows)
+	return scanFriendshipViews(ctx, rows)
 }
 
 func (s *pgStore) ListPendingFriendRequests(ctx context.Context, playerID uuid.UUID) ([]FriendshipView, error) {
@@ -56,10 +58,12 @@ func (s *pgStore) ListPendingFriendRequests(ctx context.Context, playerID uuid.U
 			f.requester_id AS friend_id,
 			p.username AS friend_username,
 			p.avatar_url AS friend_avatar_url,
+			pp.avatar AS friend_avatar,
 			f.status,
 			f.created_at
 		FROM users.friendships f
 		JOIN public.players p ON p.id = f.requester_id
+		LEFT JOIN users.player_profiles pp ON pp.player_id = p.id
 		WHERE f.addressee_id = $1 AND f.status = 'pending'
 		ORDER BY f.created_at DESC
 	`, playerID)
@@ -67,7 +71,7 @@ func (s *pgStore) ListPendingFriendRequests(ctx context.Context, playerID uuid.U
 		return nil, err
 	}
 	defer rows.Close()
-	return scanFriendshipViews(rows)
+	return scanFriendshipViews(ctx, rows)
 }
 
 // SendFriendRequest creates a pending request from requester to addressee,
@@ -230,13 +234,15 @@ func (s *pgStore) RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) 
 
 // --- helpers -----------------------------------------------------------------
 
-func scanFriendshipViews(rows pgx.Rows) ([]FriendshipView, error) {
+func scanFriendshipViews(ctx context.Context, rows pgx.Rows) ([]FriendshipView, error) {
 	var out []FriendshipView
 	for rows.Next() {
 		var fv FriendshipView
-		if err := rows.Scan(&fv.FriendID, &fv.FriendUsername, &fv.FriendAvatarURL, &fv.Status, &fv.CreatedAt); err != nil {
+		var spec []byte
+		if err := rows.Scan(&fv.FriendID, &fv.FriendUsername, &fv.FriendAvatarURL, &spec, &fv.Status, &fv.CreatedAt); err != nil {
 			return nil, err
 		}
+		fv.FriendAvatar = storedOrDefaultAvatar(ctx, fv.FriendID, spec)
 		out = append(out, fv)
 	}
 	return out, rows.Err()

@@ -77,18 +77,15 @@ func storedOrDefaultAvatar(ctx context.Context, playerID uuid.UUID, raw []byte) 
 }
 
 func (s *pgStore) UpsertProfile(ctx context.Context, params UpsertProfileParams) (PlayerProfile, error) {
-	defaultAvatar, err := json.Marshal(avatar.Default(params.PlayerID.String()))
-	if err != nil {
-		return PlayerProfile{}, fmt.Errorf("encode default avatar: %w", err)
-	}
 	// The WHERE clause enforces the title rule in the same statement as the
 	// write: a title must name an achievement the player has unlocked (tier
-	// 1 or higher), otherwise no row is written. avatar is only set when the
-	// row is created, so every profile row has one; later upserts keep it.
+	// 1 or higher), otherwise no row is written. avatar is never written
+	// here: a new row leaves it NULL (the default is generated on read) and
+	// later upserts keep whatever UpdateAvatar stored.
 	tag, err := s.db.Exec(ctx, `
 		INSERT INTO users.player_profiles
-		       (player_id, display_name, pronouns, bio, country, favorite_game, title, banner_color, avatar)
-		SELECT $1, $2, $3, $4, $5, $6, $7::text, $8, $9
+		       (player_id, display_name, pronouns, bio, country, favorite_game, title, banner_color)
+		SELECT $1, $2, $3, $4, $5, $6, $7::text, $8
 		WHERE $7::text IS NULL OR EXISTS (
 			SELECT 1 FROM users.player_achievements
 			WHERE player_id = $1 AND achievement_key = $7::text AND tier >= 1
@@ -103,7 +100,7 @@ func (s *pgStore) UpsertProfile(ctx context.Context, params UpsertProfileParams)
 		    banner_color  = EXCLUDED.banner_color,
 		    updated_at    = NOW()
 	`, params.PlayerID, params.DisplayName, params.Pronouns, params.Bio, params.Country,
-		params.FavoriteGame, params.Title, params.BannerColor, defaultAvatar)
+		params.FavoriteGame, params.Title, params.BannerColor)
 	if err != nil {
 		return PlayerProfile{}, fmt.Errorf("upsert profile: %w", err)
 	}
@@ -116,9 +113,15 @@ func (s *pgStore) UpsertProfile(ctx context.Context, params UpsertProfileParams)
 }
 
 func (s *pgStore) UpdateAvatar(ctx context.Context, playerID uuid.UUID, spec avatar.Spec) (PlayerProfile, error) {
-	raw, err := json.Marshal(spec)
-	if err != nil {
-		return PlayerProfile{}, fmt.Errorf("encode avatar: %w", err)
+	// Saving the generated default stores NULL, so the account keeps
+	// following the generation rule like one that never saved an avatar.
+	var stored any
+	if !avatar.Equal(spec, avatar.Default(playerID.String())) {
+		raw, err := json.Marshal(spec)
+		if err != nil {
+			return PlayerProfile{}, fmt.Errorf("encode avatar: %w", err)
+		}
+		stored = raw
 	}
 	if _, err := s.db.Exec(ctx, `
 		INSERT INTO users.player_profiles (player_id, avatar)
@@ -126,10 +129,42 @@ func (s *pgStore) UpdateAvatar(ctx context.Context, playerID uuid.UUID, spec ava
 		ON CONFLICT (player_id) DO UPDATE
 		SET avatar     = EXCLUDED.avatar,
 		    updated_at = NOW()
-	`, playerID, raw); err != nil {
+	`, playerID, stored); err != nil {
 		return PlayerProfile{}, fmt.Errorf("update avatar: %w", err)
 	}
 	return s.GetProfile(ctx, playerID)
+}
+
+func (s *pgStore) GetAvatars(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]avatar.Spec, error) {
+	out := make(map[uuid.UUID]avatar.Spec, len(playerIDs))
+	if len(playerIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT player_id, avatar
+		FROM users.player_profiles
+		WHERE player_id = ANY($1) AND avatar IS NOT NULL
+	`, playerIDs)
+	if err != nil {
+		return nil, fmt.Errorf("GetAvatars: %w", err)
+	}
+	defer rows.Close()
+	stored := make(map[uuid.UUID][]byte, len(playerIDs))
+	for rows.Next() {
+		var id uuid.UUID
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, fmt.Errorf("GetAvatars scan: %w", err)
+		}
+		stored[id] = raw
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetAvatars rows: %w", err)
+	}
+	for _, id := range playerIDs {
+		out[id] = storedOrDefaultAvatar(ctx, id, stored[id])
+	}
+	return out, nil
 }
 
 func (s *pgStore) UpsertAchievement(ctx context.Context, playerID uuid.UUID, key string, tier, progress int) (PlayerAchievement, error) {

@@ -7,6 +7,10 @@
     "message_id": { "type": "string" },
     "room_id": { "type": "string" },
     "player_id": { "type": "string" },
+    "avatar": {
+      "$ref": "avatar_spec.json",
+      "description": "The author's avatar, set in message history lists. From user-service. Absent when user-service could not be reached: show the default generated from the player id."
+    },
     "content": { "type": "string" },
     "reported": { "type": "boolean" },
     "hidden": { "type": "boolean" },

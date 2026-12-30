@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { GameTable } from '@/ui/layout'
 import {
@@ -58,6 +58,8 @@ interface PlayerInfo {
   username: string
   is_bot?: boolean
   bot_profile?: 'easy' | 'medium' | 'hard' | 'aggressive'
+  /** From the room's player list; null when it carried none. */
+  avatar?: AvatarSpec | null
 }
 
 interface Props {
@@ -821,7 +823,7 @@ function PlayerPlate({
     <header className={styles.plate}>
       <span className={styles.plateName}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} size='sm' />
+        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
         <span className={styles.playerName}>{name}</span>
         {isTurn && <span className={styles.turnChip}>{t('borderwatch.turn')}</span>}
       </span>

@@ -6,6 +6,8 @@
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame)
 //          chat-service (DM permission, CanSendDirectMessage)
+//          game-server, chat-service, rating-service (avatars for the player
+//                        lists they serve, GetAvatars)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -52,6 +54,14 @@ service UserService {
   // allow_dms=nobody, and only between friends when allow_dms=friends_only.
   // chat-service calls it before storing a DM; user-service owns every input.
   rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse);
+
+  // GetAvatars returns the avatar spec of each requested player, for the
+  // player lists other services serve: one call per list, never one per
+  // player. A player without a stored spec, and an unknown id, gets the
+  // default generated from the id, so every requested id is in the map.
+  // Callers treat an error as "no avatars" and still serve the list; the
+  // frontend then shows the same default.
+  rpc GetAvatars(GetAvatarsRequest) returns (GetAvatarsResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -129,4 +139,22 @@ message CanSendDirectMessageRequest {
 message CanSendDirectMessageResponse {
   bool   allowed = 1;
   string reason  = 2; // "" when allowed | "blocked" | "nobody" | "friends_only"
+}
+
+// --- Avatars -----------------------------------------------------------------
+
+// AvatarSpec mirrors shared/schemas/defs/avatar_spec.json: a versioned spec
+// the frontend renders as SVG, never an image.
+message AvatarSpec {
+  int32               version = 1;
+  string              style   = 2;
+  map<string, string> options = 3; // option key -> enum value
+}
+
+message GetAvatarsRequest {
+  repeated string player_ids = 1; // UUIDs, at most 500; duplicates allowed
+}
+
+message GetAvatarsResponse {
+  map<string, AvatarSpec> avatars = 1; // player UUID -> spec
 }

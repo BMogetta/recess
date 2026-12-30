@@ -21,9 +21,18 @@ type testEnv struct {
 	pool  *pgxpool.Pool
 }
 
+// migrationsUpToProfileIdentity is the schema the store runs on, before the
+// data-only migration 021.
+var migrationsUpToProfileIdentity = []testutil.Migration{testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies, testutil.MigrationProfileIdentity}
+
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies, testutil.MigrationProfileIdentity)
+	dsn := testutil.NewTestDB(t, append(migrationsUpToProfileIdentity, testutil.MigrationDefaultAvatars)...)
+	return newTestEnvFromDSN(t, dsn)
+}
+
+func newTestEnvFromDSN(t *testing.T, dsn string) testEnv {
+	t.Helper()
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -673,20 +682,200 @@ func TestProfile_DefaultAvatar(t *testing.T) {
 		t.Fatalf("expected the default avatar without a profile row")
 	}
 
-	// Creating the profile row stores that default.
-	if _, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player}); err != nil {
+	// Creating the profile row stores no avatar: the default is generated on
+	// read, so the profile still returns it.
+	created, err := env.store.UpsertProfile(ctx, store.UpsertProfileParams{PlayerID: player})
+	if err != nil {
 		t.Fatalf("UpsertProfile: %v", err)
 	}
+	if storedAvatar(t, env, player) != nil {
+		t.Fatalf("profile creation must not store an avatar")
+	}
+	if !avatar.Equal(created.Avatar, want) {
+		t.Fatalf("expected the default avatar after profile creation")
+	}
+}
+
+// storedAvatar returns the raw stored spec, nil when the column is NULL.
+func storedAvatar(t *testing.T, env testEnv, player uuid.UUID) []byte {
+	t.Helper()
 	var stored []byte
-	if err := env.pool.QueryRow(ctx, `SELECT avatar FROM users.player_profiles WHERE player_id = $1`, player).Scan(&stored); err != nil {
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT avatar FROM users.player_profiles WHERE player_id = $1`, player).Scan(&stored); err != nil {
 		t.Fatalf("read stored avatar: %v", err)
 	}
-	var got avatar.Spec
-	if err := json.Unmarshal(stored, &got); err != nil {
-		t.Fatalf("decode stored avatar: %v", err)
+	return stored
+}
+
+func TestProfile_SavingTheDefaultAvatarStoresNull(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "plain")
+
+	custom := avatar.Default("another-seed")
+	if _, err := env.store.UpdateAvatar(ctx, player, custom); err != nil {
+		t.Fatalf("UpdateAvatar: %v", err)
 	}
-	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("profile creation should store the default avatar")
+	if storedAvatar(t, env, player) == nil {
+		t.Fatalf("a customised avatar must be stored")
+	}
+
+	profile, err := env.store.UpdateAvatar(ctx, player, avatar.Default(player.String()))
+	if err != nil {
+		t.Fatalf("UpdateAvatar: %v", err)
+	}
+	if storedAvatar(t, env, player) != nil {
+		t.Fatalf("saving the generated default must store NULL")
+	}
+	if !avatar.Equal(profile.Avatar, avatar.Default(player.String())) {
+		t.Fatalf("profile must still return the default")
+	}
+}
+
+func TestGetAvatars(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	custom := env.seedPlayer(t, "custom")
+	plain := env.seedPlayer(t, "plain")
+	broken := env.seedPlayer(t, "broken")
+	unknown := uuid.New()
+
+	customSpec := avatar.Default("another-seed")
+	if _, err := env.store.UpdateAvatar(ctx, custom, customSpec); err != nil {
+		t.Fatalf("UpdateAvatar: %v", err)
+	}
+	if _, err := env.pool.Exec(ctx,
+		`INSERT INTO users.player_profiles (player_id, avatar) VALUES ($1, '{"version":1,"style":"lorelei","options":{"hair":"retired"}}')`,
+		broken); err != nil {
+		t.Fatalf("seed invalid avatar: %v", err)
+	}
+
+	got, err := env.store.GetAvatars(ctx, []uuid.UUID{custom, plain, broken, unknown})
+	if err != nil {
+		t.Fatalf("GetAvatars: %v", err)
+	}
+	if len(got) != 4 {
+		t.Fatalf("got %d avatars, want 4", len(got))
+	}
+	if !avatar.Equal(got[custom], customSpec) {
+		t.Errorf("customised avatar not returned")
+	}
+	for _, id := range []uuid.UUID{plain, broken, unknown} {
+		if !avatar.Equal(got[id], avatar.Default(id.String())) {
+			t.Errorf("player %s: want the generated default", id)
+		}
+	}
+
+	empty, err := env.store.GetAvatars(ctx, nil)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("GetAvatars(nil) = %v, %v; want empty", empty, err)
+	}
+}
+
+func TestListsCarryAvatars(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	me := env.seedPlayer(t, "me")
+	friend := env.seedPlayer(t, "friend")
+	requester := env.seedPlayer(t, "requester")
+
+	friendSpec := avatar.Default("friend-custom")
+	if _, err := env.store.UpdateAvatar(ctx, friend, friendSpec); err != nil {
+		t.Fatalf("UpdateAvatar: %v", err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, friend, me); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+	if _, err := env.store.AcceptFriendRequest(ctx, friend, me); err != nil {
+		t.Fatalf("AcceptFriendRequest: %v", err)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, requester, me); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+
+	friends, err := env.store.ListFriends(ctx, me)
+	if err != nil || len(friends) != 1 {
+		t.Fatalf("ListFriends = %v, %v", friends, err)
+	}
+	if !avatar.Equal(friends[0].FriendAvatar, friendSpec) {
+		t.Errorf("friend list must carry the friend's saved avatar")
+	}
+
+	pending, err := env.store.ListPendingFriendRequests(ctx, me)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("ListPendingFriendRequests = %v, %v", pending, err)
+	}
+	if !avatar.Equal(pending[0].FriendAvatar, avatar.Default(requester.String())) {
+		t.Errorf("pending list must carry the requester's default avatar")
+	}
+
+	players, err := env.store.ListPlayers(ctx, 50, 0)
+	if err != nil {
+		t.Fatalf("ListPlayers: %v", err)
+	}
+	for _, p := range players {
+		want := avatar.Default(p.ID.String())
+		if p.ID == friend {
+			want = friendSpec
+		}
+		if p.Avatar == nil || !avatar.Equal(*p.Avatar, want) {
+			t.Errorf("admin list: player %s has the wrong avatar", p.Username)
+		}
+	}
+}
+
+// TestMigration021ClearsGeneratedDefaults seeds stored specs the way profile
+// creation used to (the generated default) next to customised ones, then
+// runs migration 021: only the defaults become NULL.
+func TestMigration021ClearsGeneratedDefaults(t *testing.T) {
+	dsn := testutil.NewTestDB(t, migrationsUpToProfileIdentity...)
+	env := newTestEnvFromDSN(t, dsn)
+
+	var defaults, customised []uuid.UUID
+	for i := range 40 {
+		id := env.seedPlayer(t, fmt.Sprintf("default%d", i))
+		insertRawAvatar(t, env, id, avatar.Default(id.String()))
+		defaults = append(defaults, id)
+	}
+	for i := range 5 {
+		id := env.seedPlayer(t, fmt.Sprintf("custom%d", i))
+		insertRawAvatar(t, env, id, avatar.Default(fmt.Sprintf("custom-%d", i)))
+		customised = append(customised, id)
+	}
+	// A default with one part changed is a customised avatar.
+	tweaked := env.seedPlayer(t, "tweaked")
+	spec := avatar.Default(tweaked.String())
+	if spec.Options["head"] == "variant01" {
+		spec.Options["head"] = "variant02"
+	} else {
+		spec.Options["head"] = "variant01"
+	}
+	insertRawAvatar(t, env, tweaked, spec)
+	customised = append(customised, tweaked)
+
+	testutil.ApplyMigration(t, dsn, testutil.MigrationDefaultAvatars)
+
+	for _, id := range defaults {
+		if storedAvatar(t, env, id) != nil {
+			t.Errorf("player %s: stored default was not cleared", id)
+		}
+	}
+	for _, id := range customised {
+		if storedAvatar(t, env, id) == nil {
+			t.Errorf("player %s: customised avatar was cleared", id)
+		}
+	}
+}
+
+func insertRawAvatar(t *testing.T, env testEnv, player uuid.UUID, spec avatar.Spec) {
+	t.Helper()
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.pool.Exec(context.Background(),
+		`INSERT INTO users.player_profiles (player_id, avatar) VALUES ($1, $2)`, player, raw); err != nil {
+		t.Fatalf("insert avatar: %v", err)
 	}
 }
 

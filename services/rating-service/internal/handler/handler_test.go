@@ -103,7 +103,7 @@ func (m *mockStore) ApplyRatings(_ context.Context, _ string, _ []uuid.UUID, _ s
 
 func newTestRouter(st store.Store) http.Handler {
 	r := chi.NewRouter()
-	New(st, slog.Default()).RegisterRoutes(r)
+	New(st, slog.Default(), nil).RegisterRoutes(r)
 	return r
 }
 

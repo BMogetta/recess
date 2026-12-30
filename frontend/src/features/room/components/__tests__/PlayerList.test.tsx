@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RoomPlayer } from '@/lib/schema-generated.zod'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { PlayerList } from '../PlayerList'
 
 vi.mock('@/features/room/api', () => ({
@@ -53,6 +55,17 @@ beforeEach(() => {
 })
 
 describe('PlayerList', () => {
+  it('renders each seat with the avatar the room view carries', () => {
+    const spec = defaultAvatarSpec('custom-face')
+    render(<PlayerList {...baseProps} players={[{ ...players[0], avatar: spec }, players[1]]} />)
+    expect(screen.getByTestId('avatar-p1')).toHaveAttribute('src', avatarDataUri(spec))
+    // Listed without an avatar: the generated default.
+    expect(screen.getByTestId('avatar-p2')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p2')),
+    )
+  })
+
   it('renders player names', () => {
     render(<PlayerList {...baseProps} />)
     expect(screen.getByText('Alice')).toBeInTheDocument()

@@ -61,7 +61,7 @@ func main() {
 		panic(err)
 	}
 
-	// --- gRPC client to user-service (DM permission) ------------------------
+	// --- gRPC client to user-service (DM permission, list avatars) ----------
 	userServiceAddr := config.Env("USER_SERVICE_ADDR", "user-service:9082")
 	userChecker, err := api.NewGRPCUserChecker(userServiceAddr)
 	if err != nil {
@@ -92,7 +92,7 @@ func main() {
 	authMW := sharedmw.Require(verifier, denylist)
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
-	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName))
+	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName), userChecker)
 	handler := sharedmw.Maintenance(flags,
 		sharedmw.WithAdminExemption(verifier, denylist, api.IsModerationRoute))(router)
 

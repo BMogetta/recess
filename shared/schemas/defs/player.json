@@ -11,6 +11,10 @@
       "enum": ["player", "manager", "owner"]
     },
     "avatar_url": { "type": "string" },
+    "avatar": {
+      "$ref": "avatar_spec.json",
+      "description": "Set in the admin player list: the stored spec, or the default generated from the player id."
+    },
     "is_bot": { "type": "boolean" },
     "bot_profile": {
       "type": "string",

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { players } from '@/lib/api'
 import type { PlayerProfile } from '@/lib/schema-generated.zod'
-import { Avatar } from '../Avatar'
+import { Avatar, avatarFromList } from '../Avatar'
 import { defaultAvatarSpec } from '../avatarSpec'
 import { avatarDataUri } from '../renderAvatar'
 
@@ -35,6 +35,26 @@ describe('Avatar', () => {
     render(withClient(<Avatar playerId='p1' spec={spec} />))
     expect(screen.getByTestId('avatar-p1')).toHaveAttribute('src', avatarDataUri(spec))
     expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('shows the default without fetching when a list carries no avatar (null)', async () => {
+    const spy = vi.spyOn(players, 'profile')
+    render(withClient(<Avatar playerId='p1' spec={null} />))
+    expect(screen.getByTestId('avatar-p1')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p1')),
+    )
+    // Give a would-be query a tick to start.
+    await new Promise(r => setTimeout(r, 0))
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('avatarFromList maps roster entries to the spec prop', () => {
+    const spec = defaultAvatarSpec('x')
+    expect(avatarFromList({ avatar: spec })).toBe(spec)
+    expect(avatarFromList({ avatar: null })).toBeNull()
+    expect(avatarFromList({})).toBeNull()
+    expect(avatarFromList(undefined)).toBeUndefined()
   })
 
   it('shows the saved avatar from the profile once it loads', async () => {

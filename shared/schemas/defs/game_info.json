@@ -10,7 +10,7 @@
     "max_players": { "type": "integer" },
     "settings": {
       "type": "array",
-      "items": { "$ref": "defs/lobby_setting.json" }
+      "items": { "$ref": "lobby_setting.json" }
     },
     "cooperative": { "type": "boolean" }
   },

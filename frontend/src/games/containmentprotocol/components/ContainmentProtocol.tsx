@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Avatar } from '@/ui/avatar'
+import { Avatar, avatarFromList } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
@@ -116,7 +116,11 @@ export function ContainmentProtocol({
                   {...testId(`cp-hand-${pid}`)}
                 >
                   <header className={styles.playerHeader}>
-                    <Avatar playerId={pid} size='xs' />
+                    <Avatar
+                      playerId={pid}
+                      spec={avatarFromList(players.find(p => p.id === pid))}
+                      size='xs'
+                    />
                     <span className={styles.playerName}>
                       {pid === currentPlayerId && (
                         <span className={styles.turnMarker} aria-hidden='true'>

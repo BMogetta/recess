@@ -606,7 +606,7 @@ export function Settings({ onClose }: Props) {
                     className={styles.blockedRow}
                     {...testId(`blocked-player-${bp.id}`)}
                   >
-                    <Avatar playerId={bp.id} size='sm' />
+                    <Avatar playerId={bp.id} spec={bp.avatar} size='sm' />
                     <span className={styles.blockedName}>{bp.username}</span>
                     <button
                       type='button'

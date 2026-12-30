@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameSession } from '@/lib/schema-generated.zod'
+import { defaultAvatarSpec } from '@/ui/avatar'
 import { useGameSession } from '../useGameSession'
 
 // --- Mocks -------------------------------------------------------------------
@@ -201,7 +202,25 @@ describe('useGameSession', () => {
       username: 'Bot Hard #1',
       is_bot: true,
       bot_profile: 'hard',
+      avatar: null,
     })
     expect(result.current.roomPlayers[0].username).toBe('alice')
+  })
+
+  it('keeps the avatar the room view carries for each seat', async () => {
+    const spec = defaultAvatarSpec('custom-face')
+    mockGetSession.mockResolvedValue({
+      session: makeSession(),
+      state: { current_player_id: 'p1', data: {} },
+    })
+    mockGetRoom.mockResolvedValue({
+      room: { id: 'room-1' },
+      players: [{ id: 'p1', username: 'alice', is_bot: false, seat: 0, avatar: spec }],
+      settings: {},
+    })
+
+    const { result } = render()
+    await waitFor(() => expect(result.current.roomPlayers).toHaveLength(1))
+    expect(result.current.roomPlayers[0].avatar).toEqual(spec)
   })
 })

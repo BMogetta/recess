@@ -14,6 +14,7 @@
 
 game-server:
   - 'services/game-server/**'
+  - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/middleware/**'
@@ -84,6 +85,7 @@ user-service:
 
 chat-service:
   - 'services/chat-service/**'
+  - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/middleware/**'
@@ -106,6 +108,7 @@ chat-service:
 
 rating-service:
   - 'services/rating-service/**'
+  - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/middleware/**'
@@ -120,6 +123,7 @@ rating-service:
   - 'shared/go.sum'
   - 'shared/events/**'
   - 'shared/proto/rating/**'
+  - 'shared/proto/user/**'
   - 'shared/domain/rating/**'
   - 'shared/platform/**'
   - 'shared/pgpool/**'

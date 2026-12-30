@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { FriendItem } from '../FriendItem'
 import { PendingRequestItem } from '../PendingRequestItem'
 
@@ -11,6 +13,7 @@ describe('FriendItem', () => {
   const defaults = {
     friendId: 'f1',
     username: 'alice',
+    avatar: defaultAvatarSpec('custom-face'),
     online: true,
     onDM: vi.fn(),
     onRemove: vi.fn(),
@@ -41,9 +44,9 @@ describe('FriendItem', () => {
 
   it('calls onBlock with username and avatar', () => {
     const onBlock = vi.fn()
-    render(<FriendItem {...defaults} onBlock={onBlock} avatarUrl='https://example.com/a.png' />)
+    render(<FriendItem {...defaults} onBlock={onBlock} />)
     fireEvent.click(screen.getByTestId('block-btn'))
-    expect(onBlock).toHaveBeenCalledWith('f1', 'alice', 'https://example.com/a.png')
+    expect(onBlock).toHaveBeenCalledWith('f1', 'alice', defaults.avatar)
   })
 
   it('disables remove button when removePending', () => {
@@ -58,11 +61,9 @@ describe('FriendItem', () => {
     expect(screen.getByTestId('block-btn')).toHaveTextContent('...')
   })
 
-  it('renders the built avatar of the friend, not the GitHub picture', () => {
-    const { container } = render(<FriendItem {...defaults} avatarUrl='https://example.com/a.png' />)
-    const img = container.querySelector('img')
-    expect(img).toBeInTheDocument()
-    expect(img?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
+  it('renders the avatar the friends list carries', () => {
+    render(<FriendItem {...defaults} />)
+    expect(screen.getByTestId('avatar-f1')).toHaveAttribute('src', avatarDataUri(defaults.avatar))
   })
 
   it('shows online presence dot', () => {
@@ -86,6 +87,7 @@ describe('PendingRequestItem', () => {
   const defaults = {
     requesterId: 'r1',
     username: 'bob',
+    avatar: defaultAvatarSpec('requester-face'),
     onAccept: vi.fn(),
     onDecline: vi.fn(),
     pending: false,
@@ -95,6 +97,11 @@ describe('PendingRequestItem', () => {
     render(<PendingRequestItem {...defaults} />)
     expect(screen.getByTestId('pending-r1')).toBeInTheDocument()
     expect(screen.getByText('bob')).toBeInTheDocument()
+  })
+
+  it('renders the avatar the pending list carries', () => {
+    render(<PendingRequestItem {...defaults} />)
+    expect(screen.getByTestId('avatar-r1')).toHaveAttribute('src', avatarDataUri(defaults.avatar))
   })
 
   it('calls onAccept when accept button clicked', () => {

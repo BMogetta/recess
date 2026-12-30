@@ -36,6 +36,7 @@ type mockStore struct {
 	taskErr       error
 	dmReadWindows map[string]uuid.UUID // "actor|conversation" → open record ID
 	hideErr       error                // HideRoomMessage fails with it
+	conversations []store.DMConversation
 }
 
 func newMockStore() *mockStore {
@@ -187,7 +188,7 @@ func (m *mockStore) GetUnreadDMCount(_ context.Context, playerID uuid.UUID) (int
 }
 
 func (m *mockStore) ListDMConversations(_ context.Context, _ uuid.UUID) ([]store.DMConversation, error) {
-	return []store.DMConversation{}, nil
+	return append([]store.DMConversation{}, m.conversations...), nil
 }
 
 func (m *mockStore) ReportDM(_ context.Context, messageID, _, _ uuid.UUID) error {
@@ -235,7 +236,7 @@ func newTestRouterWithUC(st store.Store, uc UserChecker) http.Handler {
 	// Stub publisher with nil redis — events logged but not published.
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil, nil)
 }
 
 // stubFlags implements featureflags.Checker without a real Unleash client.
@@ -251,7 +252,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 func newTestRouterWithFlags(st store.Store, uc UserChecker, flags map[string]bool) http.Handler {
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil, nil)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -750,7 +751,7 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 	pub := NewPublisher(rdb)
 
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil)
+	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil, nil)
 
 	ctx := context.Background()
 	senderSub := rdb.Subscribe(ctx, "ws:player:"+sender.String())
@@ -999,7 +1000,7 @@ func TestHideRoomMessage_RateLimited(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"))
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil)
 	admin := uuid.New()
 
 	if rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+first.ID.String(), admin, sharedmw.RoleManager); rec.Code != http.StatusNoContent {
@@ -1025,7 +1026,7 @@ func TestHideRoomMessage_FailedHideConsumesBudget(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"))
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil)
 	admin := uuid.New()
 	path := "/api/v1/rooms/" + roomID.String() + "/messages/" + msg.ID.String()
 

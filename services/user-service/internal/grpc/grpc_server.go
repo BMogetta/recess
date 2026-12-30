@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/social"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/avatar"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -148,6 +149,41 @@ func (s *Server) GetPresenceVisibility(ctx context.Context, req *userv1.GetPrese
 		out[id.String()] = v
 	}
 	return &userv1.GetPresenceVisibilityResponse{Visible: out}, nil
+}
+
+// MaxAvatarIDs caps one GetAvatars call; it matches avatar.MaxLookupIDs,
+// the largest player list a caller serves.
+const MaxAvatarIDs = avatar.MaxLookupIDs
+
+// GetAvatars is called by game-server, chat-service and rating-service to
+// put avatars in the player lists they serve, one call per list. Every
+// requested id is answered: the stored spec, or the generated default.
+func (s *Server) GetAvatars(ctx context.Context, req *userv1.GetAvatarsRequest) (*userv1.GetAvatarsResponse, error) {
+	if len(req.PlayerIds) > MaxAvatarIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "at most %d player_ids", MaxAvatarIDs)
+	}
+	ids := make([]uuid.UUID, 0, len(req.PlayerIds))
+	seen := make(map[uuid.UUID]struct{}, len(req.PlayerIds))
+	for _, raw := range req.PlayerIds {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	specs, err := s.store.GetAvatars(ctx, ids)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get avatars: %v", err)
+	}
+	out := make(map[string]*userv1.AvatarSpec, len(specs))
+	for id, spec := range specs {
+		out[id.String()] = avatar.ToProto(spec)
+	}
+	return &userv1.GetAvatarsResponse{Avatars: out}, nil
 }
 
 // Reasons CanInviteToGame gives when it refuses an invite.

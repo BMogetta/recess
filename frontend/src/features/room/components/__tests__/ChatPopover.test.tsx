@@ -1,10 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RoomMessage } from '@/lib/schema-generated.zod'
+import { rooms } from '@/features/room/api'
+import { players } from '@/lib/api'
+import type { RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
 import type { GatewaySocket, WsEvent } from '@/lib/ws'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { ChatPopover } from '../ChatPopover'
 
 const { sendMessage } = vi.hoisted(() => ({ sendMessage: vi.fn() }))
@@ -41,7 +45,7 @@ function message(overrides?: Partial<RoomMessage>): RoomMessage {
   }
 }
 
-function renderChat() {
+function renderChat(roomPlayers: RoomPlayer[] = []) {
   const listeners = new Set<Listener>()
   const gw = {
     on: (fn: Listener) => {
@@ -65,7 +69,7 @@ function renderChat() {
         onUnmute={() => {}}
         onMuteAll={() => {}}
         onUnmuteAll={() => {}}
-        roomPlayers={[]}
+        roomPlayers={roomPlayers}
       />
     </QueryClientProvider>,
   )
@@ -106,5 +110,44 @@ describe('ChatPopover own messages', () => {
     emit({ type: 'chat_message', payload: message() })
 
     expect(screen.getAllByText('hello there')).toHaveLength(1)
+  })
+})
+
+describe('ChatPopover author avatars', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('renders avatars from the history and the room list without a profile request', async () => {
+    const profile = vi.spyOn(players, 'profile')
+    const spec = defaultAvatarSpec('custom-face')
+    vi.mocked(rooms.messages).mockResolvedValueOnce({
+      items: [
+        message({ message_id: 'm-hist', player_id: 'p2', content: 'from history', avatar: spec }),
+      ],
+      total: 1,
+    })
+    const { emit } = renderChat([
+      { id: 'p3', username: 'carol', is_bot: false, seat: 2 } as RoomPlayer,
+    ])
+
+    await screen.findByText('from history')
+    expect(screen.getByTestId('avatar-p2')).toHaveAttribute('src', avatarDataUri(spec))
+
+    // Live messages carry no avatar; the author is in the room's list without one.
+    emit({
+      type: 'chat_message',
+      payload: message({ message_id: 'm-live', player_id: 'p3', content: 'live' }),
+    })
+    await screen.findByText('live')
+    expect(screen.getByTestId('avatar-p3')).toHaveAttribute(
+      'src',
+      avatarDataUri(defaultAvatarSpec('p3')),
+    )
+    expect(profile).not.toHaveBeenCalled()
+    profile.mockRestore()
   })
 })

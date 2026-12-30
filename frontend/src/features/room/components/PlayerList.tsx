@@ -135,7 +135,12 @@ export function PlayerList({
                 </span>
 
                 <span className={styles.avatarWrap}>
-                  <Avatar playerId={p.id} size='fill' className={styles.avatar} />
+                  <Avatar
+                    playerId={p.id}
+                    spec={p.avatar ?? null}
+                    size='fill'
+                    className={styles.avatar}
+                  />
                   {p.is_bot ? (
                     <span className={styles.botMark} role='img' aria-label={t('room.bot')}>
                       {BotGlyph}

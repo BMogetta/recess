@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/recess/shared/avatar"
 )
 
 // Player is a minimal player record for admin listing purposes.
@@ -20,6 +22,9 @@ type Player struct {
 	BotProfile *string    `json:"bot_profile,omitempty"`
 	CreatedAt  time.Time  `json:"created_at"`
 	DeletedAt  *time.Time `json:"deleted_at,omitempty"`
+	// Avatar is filled by ListPlayers (the stored spec or the default);
+	// other reads leave it nil.
+	Avatar *avatar.Spec `json:"avatar,omitempty"`
 }
 
 // PlayerRole identifies the access level of a player.
@@ -57,10 +62,11 @@ func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player,
 		limit = 50
 	}
 	rows, err := s.db.Query(ctx,
-		`SELECT id, username, avatar_url, role, is_bot, bot_profile, created_at, deleted_at
-		 FROM players
-		 WHERE deleted_at IS NULL
-		 ORDER BY created_at DESC
+		`SELECT p.id, p.username, p.avatar_url, p.role, p.is_bot, p.bot_profile, p.created_at, p.deleted_at, pp.avatar
+		 FROM players p
+		 LEFT JOIN users.player_profiles pp ON pp.player_id = p.id
+		 WHERE p.deleted_at IS NULL
+		 ORDER BY p.created_at DESC
 		 LIMIT $1 OFFSET $2`,
 		limit, offset,
 	)
@@ -72,9 +78,12 @@ func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player,
 	players := []Player{}
 	for rows.Next() {
 		var p Player
-		if err := rows.Scan(&p.ID, &p.Username, &p.AvatarURL, &p.Role, &p.IsBot, &p.BotProfile, &p.CreatedAt, &p.DeletedAt); err != nil {
+		var spec []byte
+		if err := rows.Scan(&p.ID, &p.Username, &p.AvatarURL, &p.Role, &p.IsBot, &p.BotProfile, &p.CreatedAt, &p.DeletedAt, &spec); err != nil {
 			return nil, fmt.Errorf("ListPlayers scan: %w", err)
 		}
+		a := storedOrDefaultAvatar(ctx, p.ID, spec)
+		p.Avatar = &a
 		players = append(players, p)
 	}
 	return players, rows.Err()
