@@ -159,7 +159,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 - **Victory:** the game ends as soon as a player has at least the tokens-to-win target for the player count (section 2). That player is the winner.
 - If two players cross the target in the same round (for example one by the Backdoor bonus and another by winning the round), the first of them in seat order wins.
 - A game result with no winner (a draw) is handled by the engine but cannot be reached in normal play.
-- The `round_over` phase is declared in the schema but the engine moves straight from a finished round to the next deal or to `game_over`.
+- There is no separate round-over phase: the engine moves straight from a finished round to the next deal or to `game_over`. The state phases are `playing`, `debugger_pending` and `game_over`. Clients detect a finished round from the round number and `round_winner_id`.
 
 ---
 
@@ -191,7 +191,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 The text leaves room for the readings below. Each is what the code does; please confirm or correct.
 
 ### Hidden information and views
-1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes and the deck size like players.
+1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes (`hand_counts`) and the deck size (`deck_count`) like players.
 2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards and tokens. The deck order, the set-aside face-down card and the shuffle seed are hidden from everyone, because a client could rebuild every hand from them by elimination.
 3. **Debugger moves:** the kept card and the two returned cards of a Debugger resolution are removed from the move shown to every viewer except the mover.
 
@@ -206,9 +206,8 @@ The text leaves room for the readings below. Each is what the code does; please 
 9. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
 10. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
 11. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
-12. **Schema vs state:** the state schema lists `round_over` as a phase, which the engine never sets, and does not list `hand_counts` or `deck_count`, which the filtered state adds.
-13. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
-14. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
+12. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+13. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
 
 ---
 

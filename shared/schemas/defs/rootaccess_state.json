@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/rootaccess_state.json",
   "title": "RootAccessState",
-  "description": "Filtered view of Root Access engine state sent to clients. Hands for non-local players are server-filtered (length-only or empty).",
+  "description": "Filtered view of Root Access engine state sent to clients. Hands of other players are empty; hand_counts carries their sizes.",
   "type": "object",
   "properties": {
     "round": { "type": "integer", "minimum": 1 },
     "phase": {
       "type": "string",
-      "enum": ["playing", "debugger_pending", "round_over", "game_over"]
+      "enum": ["playing", "debugger_pending", "game_over"]
     },
     "players": {
       "type": "array",
@@ -17,6 +17,11 @@
     "tokens": {
       "type": "object",
       "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "tokens_to_win": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Access Tokens needed to win the game, set from the player count."
     },
     "eliminated": {
       "type": "array",
@@ -56,14 +61,26 @@
     },
     "deck": {
       "type": "array",
+      "description": "Blank entries: only the length is meaningful. The draw order stays on the server.",
       "items": { "type": "string" }
+    },
+    "deck_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cards left in the deck."
     },
     "hands": {
       "type": "object",
+      "description": "The viewer's own hand; every other hand is empty.",
       "additionalProperties": {
         "type": "array",
         "items": { "type": "string" }
       }
+    },
+    "hand_counts": {
+      "type": "object",
+      "description": "Cards each player holds. Public, unlike the cards themselves.",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
     },
     "round_winner_id": {
       "type": ["string", "null"],

@@ -18,10 +18,9 @@ const gameID = "rootaccess"
 
 // Phase constants for the game phase field in state Data.
 const (
-	phasePlaying           = "playing"
+	phasePlaying         = "playing"
 	phaseDebuggerPending = "debugger_pending"
-	phaseRoundOver         = "round_over"
-	phaseGameOver          = "game_over"
+	phaseGameOver        = "game_over"
 )
 
 // RootAccess implements engine.Game and engine.StateFilter.
