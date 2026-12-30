@@ -4,6 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -146,6 +149,310 @@ func TestActorLimiter_NilMiddlewareIsNoop(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("nil limiter: got %d", rec.Code)
+	}
+}
+
+func statusHandler(code int) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(code)
+	})
+}
+
+// markedHandler fails before any side effect: it marks the request
+// refundable, then answers code.
+func markedHandler(code int) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		MarkRefundable(r)
+		w.WriteHeader(code)
+	})
+}
+
+func serveAs(h http.Handler, actor uuid.UUID) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/admin/action", nil)
+	req = req.WithContext(ContextWithPlayer(req.Context(), actor, "admin", RoleManager))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func bucketTokens(t *testing.T, mr *miniredis.Miniredis, actor uuid.UUID, action string) float64 {
+	t.Helper()
+	v := mr.HGet(actorBucketPrefix+action+":"+actor.String(), "t")
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		t.Fatalf("bucket tokens %q: %v", v, err)
+	}
+	return f
+}
+
+// The status code alone never refunds: a 5xx can follow a side effect.
+func TestActorLimiter_UnmarkedServerErrorConsumes(t *testing.T) {
+	for _, code := range []int{http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			l, mr, _ := newActorLimiter(t)
+			limit := ActorRateLimit{Action: "broadcast", Limit: 2, Per: time.Hour}
+			actor := uuid.New()
+			h := l.Middleware(limit)(statusHandler(code))
+			for i := range 2 {
+				if rec := serveAs(h, actor); rec.Code != code {
+					t.Fatalf("request %d: got %d, want %d", i+1, rec.Code, code)
+				}
+			}
+			if got := bucketTokens(t, mr, actor, "broadcast"); got != 0 {
+				t.Fatalf("tokens after unmarked %d answers: %v, want 0", code, got)
+			}
+			if rec := serveAs(h, actor); rec.Code != http.StatusTooManyRequests {
+				t.Fatalf("budget spent: got %d, want 429", rec.Code)
+			}
+		})
+	}
+}
+
+// A failed attempt that already wrote its audit row (the broadcast shape:
+// publish fails, the attempt is audited, then 503) consumes.
+func TestActorLimiter_ServerErrorAfterSideEffectConsumes(t *testing.T) {
+	l, mr, _ := newActorLimiter(t)
+	limit := ActorRateLimit{Action: "broadcast", Limit: 1, Per: time.Hour}
+	actor := uuid.New()
+	var audited int
+	h := l.Middleware(limit)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		audited++ // side effect: the failed attempt is recorded, so no MarkRefundable
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	serveAs(h, actor)
+	if rec := serveAs(h, actor); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("retry after an audited 503: got %d, want 429", rec.Code)
+	}
+	if audited != 1 || bucketTokens(t, mr, actor, "broadcast") != 0 {
+		t.Fatalf("audited %d times, tokens %v; want 1 and 0", audited, bucketTokens(t, mr, actor, "broadcast"))
+	}
+}
+
+// Marked and a server error: the token comes back.
+func TestActorLimiter_MarkedServerErrorRefunds(t *testing.T) {
+	for _, code := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			l, mr, _ := newActorLimiter(t)
+			limit := ActorRateLimit{Action: "ban", Limit: 2, Per: time.Hour}
+			actor := uuid.New()
+			failing := l.Middleware(limit)(markedHandler(code))
+			for i := range 5 {
+				if rec := serveAs(failing, actor); rec.Code != code {
+					t.Fatalf("request %d: got %d, want %d (never 429)", i+1, rec.Code, code)
+				}
+			}
+			if got := bucketTokens(t, mr, actor, "ban"); got != 2 {
+				t.Fatalf("tokens after marked %d answers: %v, want 2", code, got)
+			}
+		})
+	}
+}
+
+// Marked but the answer is a success or a client error: consumed.
+func TestActorLimiter_MarkedNonServerErrorConsumes(t *testing.T) {
+	for _, code := range []int{http.StatusOK, http.StatusNoContent, http.StatusBadRequest, http.StatusNotFound, http.StatusConflict} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			l, mr, _ := newActorLimiter(t)
+			limit := ActorRateLimit{Action: "ban", Limit: 1, Per: time.Hour}
+			actor := uuid.New()
+			serveAs(l.Middleware(limit)(markedHandler(code)), actor)
+			if got := bucketTokens(t, mr, actor, "ban"); got != 0 {
+				t.Fatalf("tokens after a marked %d: %v, want 0", code, got)
+			}
+		})
+	}
+}
+
+// Client errors spend the budget.
+func TestActorLimiter_ClientErrorsConsume(t *testing.T) {
+	for _, code := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusConflict} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			l, mr, _ := newActorLimiter(t)
+			limit := ActorRateLimit{Action: "ban", Limit: 2, Per: time.Hour}
+			actor := uuid.New()
+			h := l.Middleware(limit)(statusHandler(code))
+			for i := range 2 {
+				if rec := serveAs(h, actor); rec.Code != code {
+					t.Fatalf("request %d: got %d, want %d", i+1, rec.Code, code)
+				}
+			}
+			if got := bucketTokens(t, mr, actor, "ban"); got != 0 {
+				t.Fatalf("tokens: %v, want 0", got)
+			}
+			if rec := serveAs(h, actor); rec.Code != http.StatusTooManyRequests {
+				t.Fatalf("budget spent by %d answers: got %d, want 429", code, rec.Code)
+			}
+		})
+	}
+}
+
+// A body written before a marked failure status is a 200: consumed.
+func TestActorLimiter_ImplicitOKConsumes(t *testing.T) {
+	l, mr, _ := newActorLimiter(t)
+	limit := ActorRateLimit{Action: "ban", Limit: 1, Per: time.Hour}
+	actor := uuid.New()
+	h := l.Middleware(limit)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+		MarkRefundable(r)
+		w.WriteHeader(http.StatusInternalServerError) // superfluous: 200 already sent
+	}))
+	serveAs(h, actor)
+	if got := bucketTokens(t, mr, actor, "ban"); got != 0 {
+		t.Fatalf("tokens: %v, want 0", got)
+	}
+}
+
+func servePanicking(t *testing.T, h http.Handler, actor uuid.UUID) {
+	t.Helper()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("panic must propagate to the recoverer")
+		}
+	}()
+	serveAs(h, actor)
+}
+
+// A panic refunds only when the handler marked the request and had not
+// answered with a success yet; it always propagates.
+func TestActorLimiter_Panics(t *testing.T) {
+	cases := []struct {
+		name    string
+		handler http.HandlerFunc
+		want    float64
+	}{
+		{"unmarked", func(http.ResponseWriter, *http.Request) { panic("boom") }, 0},
+		{"marked", func(_ http.ResponseWriter, r *http.Request) { MarkRefundable(r); panic("boom") }, 1},
+		{"marked after success", func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+			MarkRefundable(r)
+			panic("late failure")
+		}, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			l, mr, _ := newActorLimiter(t)
+			limit := ActorRateLimit{Action: "ban", Limit: 1, Per: time.Hour}
+			actor := uuid.New()
+			servePanicking(t, l.Middleware(limit)(tc.handler), actor)
+			if got := bucketTokens(t, mr, actor, "ban"); got != tc.want {
+				t.Fatalf("tokens: %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// An informational 1xx is not the final status: a later marked 503 refunds.
+func TestActorLimiter_InformationalThenServerError(t *testing.T) {
+	l, mr, _ := newActorLimiter(t)
+	limit := ActorRateLimit{Action: "ban", Limit: 1, Per: time.Hour}
+	actor := uuid.New()
+	h := l.Middleware(limit)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusEarlyHints)
+		MarkRefundable(r)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	serveAs(h, actor)
+	if got := bucketTokens(t, mr, actor, "ban"); got != 1 {
+		t.Fatalf("tokens after 103 then marked 503: %v, want 1", got)
+	}
+}
+
+// MarkRefundable outside a limited route is a no-op.
+func TestMarkRefundable_WithoutLimiter(t *testing.T) {
+	MarkRefundable(httptest.NewRequest(http.MethodPost, "/", nil))
+}
+
+func TestActorLimiter_RefundCappedAtCapacity(t *testing.T) {
+	l, mr, now := newActorLimiter(t)
+	ctx := context.Background()
+	limit := ActorRateLimit{Action: "ban", Limit: 3, Per: time.Hour}
+	actor := uuid.New()
+
+	// No bucket yet: nothing to refund, and no bucket is created.
+	if err := l.Refund(ctx, actor, limit); err != nil {
+		t.Fatal(err)
+	}
+	if mr.Exists(actorBucketPrefix + "ban:" + actor.String()) {
+		t.Fatal("refund must not create a bucket")
+	}
+
+	if ok, _, _ := l.Allow(ctx, actor, limit); !ok {
+		t.Fatal("first request allowed")
+	}
+	for range 5 {
+		if err := l.Refund(ctx, actor, limit); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := bucketTokens(t, mr, actor, "ban"); got != 3 {
+		t.Fatalf("tokens after extra refunds: %v, want capacity 3", got)
+	}
+
+	// The refund does not move the refill clock or let the refill overshoot.
+	*now = now.Add(2 * time.Hour)
+	for i := range 3 {
+		if ok, _, _ := l.Allow(ctx, actor, limit); !ok {
+			t.Fatalf("request %d after refill: refused", i+1)
+		}
+	}
+	if ok, _, _ := l.Allow(ctx, actor, limit); ok {
+		t.Fatal("refill must stop at capacity")
+	}
+
+	if err := l.Refund(ctx, actor, ActorRateLimit{Action: "ban", Limit: 0, Per: time.Hour}); err != nil {
+		t.Fatalf("disabled limit refund: %v", err)
+	}
+}
+
+func TestActorLimiter_RefundRedisDownStillAnswers(t *testing.T) {
+	l, mr, _ := newActorLimiter(t)
+	limit := ActorRateLimit{Action: "ban", Limit: 1, Per: time.Hour}
+	h := l.Middleware(limit)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mr.Close() // Redis goes away after the token was taken
+		MarkRefundable(r)
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	if rec := serveAs(h, uuid.New()); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got %d, want the handler's 503", rec.Code)
+	}
+}
+
+func TestActorLimiter_ConcurrentRefunds(t *testing.T) {
+	l, mr, _ := newActorLimiter(t)
+	limit := ActorRateLimit{Action: "ban", Limit: 5, Per: time.Hour}
+	actor := uuid.New()
+	failing := l.Middleware(limit)(markedHandler(http.StatusServiceUnavailable))
+	ok := l.Middleware(limit)(okHandler())
+
+	var wg sync.WaitGroup
+	for range 40 {
+		wg.Go(func() { serveAs(failing, actor) })
+	}
+	wg.Wait()
+	if got := bucketTokens(t, mr, actor, "ban"); got != 5 {
+		t.Fatalf("tokens after concurrent marked 503s: %v, want 5", got)
+	}
+
+	var passed atomic.Int64
+	for range 40 {
+		wg.Go(func() {
+			if serveAs(ok, actor).Code == http.StatusOK {
+				passed.Add(1)
+			}
+		})
+		wg.Go(func() { serveAs(failing, actor) })
+	}
+	wg.Wait()
+	// A 503 in flight can briefly hold a token that an OK request then
+	// misses, so only successes spend the budget: tokens + successes = 5.
+	if got, tokens := passed.Load(), bucketTokens(t, mr, actor, "ban"); got > 5 || float64(got)+tokens != 5 {
+		t.Fatalf("successes %d + tokens %v, want 5", got, tokens)
+	}
+	for serveAs(ok, actor).Code == http.StatusOK {
+		passed.Add(1)
+	}
+	if got := passed.Load(); got != 5 {
+		t.Fatalf("successful requests: %d, want exactly the budget 5", got)
 	}
 }
 

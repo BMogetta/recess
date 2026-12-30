@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -610,5 +611,58 @@ func TestAdminRateLimits(t *testing.T) {
 	}
 	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("second broadcast: got %d, want 429", rec.Code)
+	}
+}
+
+// Only a failure before any write gives the admin's token back: a ban whose
+// target role cannot be loaded is refunded, a failed ban insert is not.
+func TestAdminRateLimits_RefundOnlyBeforeSideEffects(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_BAN_PER_HOUR", "1")
+	st := newMockStore()
+	pub, rdb, _ := newTestPublisher(t)
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, pub, noopAuth, nil, sharedmw.NewActorLimiter(rdb, "user-service"))
+	manager := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
+	ban := func() int {
+		return postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", manager, sharedmw.RoleManager, map[string]any{"reason": "spam"}).Code
+	}
+
+	st.roleErr = errors.New("db down")
+	for i := range 3 {
+		if code := ban(); code != http.StatusInternalServerError {
+			t.Fatalf("pre-check failure %d: got %d, want 500 (never 429)", i+1, code)
+		}
+	}
+	st.roleErr = nil
+	st.issueBanErr = errors.New("connection reset during commit")
+	if code := ban(); code != http.StatusInternalServerError {
+		t.Fatalf("insert failure: got %d, want 500", code)
+	}
+	st.issueBanErr = nil
+	if code := ban(); code != http.StatusTooManyRequests {
+		t.Fatalf("after a failed write the token is spent: got %d, want 429", code)
+	}
+}
+
+// A broadcast whose publish fails is audited before the 503, so it spends
+// the budget: retrying cannot write unlimited audit rows.
+func TestAdminRateLimits_FailedBroadcastConsumes(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_BROADCAST_PER_HOUR", "1")
+	st := newMockStore()
+	_, rdb, _ := newTestPublisher(t) // limiter Redis works; the publisher's does not
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, stubPublisher(), noopAuth, nil, sharedmw.NewActorLimiter(rdb, "user-service"))
+	manager := st.addPlayer(store.RoleManager)
+	body := map[string]any{"message": "restart soon", "type": "info"}
+
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, body); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("first broadcast: got %d, want 503", rec.Code)
+	}
+	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, body); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("retry: got %d, want 429", rec.Code)
+	}
+	if len(st.auditLogs) != 1 {
+		t.Fatalf("audit rows: %d, want 1", len(st.auditLogs))
 	}
 }

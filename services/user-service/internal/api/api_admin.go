@@ -61,6 +61,8 @@ func handleBroadcast(st store.Store, pub *Publisher) http.HandlerFunc {
 			"delivery": delivery,
 		})
 		if pubErr != nil {
+			// Not refundable: the attempt is audited and the publish may
+			// have gone out (a lost reply), so it spends the admin's budget.
 			writeError(w, http.StatusServiceUnavailable, "broadcast unavailable")
 			return
 		}

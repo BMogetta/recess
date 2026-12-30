@@ -129,6 +129,8 @@ func authorizeBanTarget(w http.ResponseWriter, r *http.Request, st store.Store, 
 		return false
 	}
 	if err != nil {
+		// Nothing was written yet: the admin's rate-limit token comes back.
+		sharedmw.MarkRefundable(r)
 		writeError(w, http.StatusInternalServerError, "failed to load player")
 		return false
 	}
