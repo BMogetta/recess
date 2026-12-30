@@ -2,14 +2,9 @@
    RootAccess.module.css — Main game layout (table style)
    ============================================================================= */
 
-.root {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0;
-  max-width: 960px;
-  margin: 0 auto;
-  width: 100%;
+/* Size variables for the GameViewport this game renders into. */
+.viewport {
+  --gv-hand-share: 20cqh;
 }
 
 /* Round badge + set-aside list items — now rendered inside the GameTopBar
@@ -28,6 +23,8 @@
 /* Opponents row — horizontal grid, one column per opponent */
 
 .opponents {
+  /* Face-down opponent fans shrink with the game height. */
+  --card-w-sm: clamp(28px, calc(9cqh / var(--card-ratio)), 60px);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 220px);
@@ -40,12 +37,20 @@
    flat (no 3D tilt) so cards flying between zones line up exactly. */
 
 .table {
+  /* Table cards fill the board region: the height left after the slot
+     labels and paddings, or a third of the width, whichever is smaller. */
+  --card-w-md: clamp(
+    40px,
+    min(calc((100cqh - var(--space-12) - var(--space-4)) / var(--card-ratio)), 20cqw),
+    var(--card-w-lg)
+  );
   position: relative;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  gap: var(--space-8);
-  padding: var(--space-3) var(--space-6) var(--space-3);
+  gap: clamp(var(--space-3), 5cqw, var(--space-8));
+  max-height: 100%;
+  padding: var(--space-3) clamp(var(--space-2), 4cqw, var(--space-6));
   background:
     radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 72%),
     radial-gradient(
@@ -79,10 +84,10 @@
 
 .setAsideStack {
   --aside-fan: 8deg;
-  --aside-shift: 10px;
+  --aside-shift: calc(var(--card-w-md) * 0.09);
   position: relative;
-  width: 112px;
-  height: 156px;
+  width: var(--card-w-md);
+  height: calc(var(--card-w-md) * var(--card-ratio));
 }
 
 /* Transparent button over the fanned cards, widened to cover the fan. */
@@ -110,8 +115,8 @@
 }
 
 .setAsidePlaceholder {
-  width: 112px;
-  height: 156px;
+  width: var(--card-w-md);
+  height: calc(var(--card-w-md) * var(--card-ratio));
   border: 1px dashed var(--color-border-bright);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
@@ -122,19 +127,6 @@
   width: 100%;
   height: 100%;
   user-select: none;
-}
-
-@media (max-width: 640px) {
-  .setAsideStack,
-  .setAsidePlaceholder {
-    width: 88px;
-    height: 123px;
-  }
-
-  .setAsideStack {
-    --aside-fan: 5deg;
-    --aside-shift: 3px;
-  }
 }
 
 /* Set-aside reveal modal — mirrors the discard history modal. */
@@ -215,27 +207,21 @@
   text-transform: capitalize;
 }
 
-/* Local player area — hand in flow; info strip pinned to viewport bottom so
-   it sits at the same visual offset as the Friends FAB (bottom: 28px). The
-   padding-bottom reserves space so the hand doesn't hide behind the strip. */
+/* Local player area: the hand, then the player's strip, both in flow at
+   the bottom of the viewport. The action overlay floats above them. */
 
 .localArea {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-1);
   align-items: stretch;
-  padding-bottom: 72px;
 }
 
-.localStripFixed {
-  position: fixed;
-  left: 50%;
-  bottom: calc(28px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  width: calc(100% - 2 * var(--space-3));
+.localStrip {
+  width: 100%;
   max-width: 560px;
-  z-index: var(--z-dropdown, 30);
+  margin: 0 auto;
 }
 
 .spectatorStrip {
@@ -260,14 +246,6 @@
   border-radius: 50%;
   background: var(--color-interactive);
   box-shadow: 0 0 6px var(--color-interactive);
-}
-
-/* Once the game is over the strip joins the flow, so the game-over actions
-   rendered below the board are never covered by it. */
-.localStripInFlow {
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
 }
 
 /* Floating action overlay — anchored above the hand area, lifted out of flow
@@ -313,49 +291,20 @@
 
 /* --- Responsive ------------------------------------------------------------ */
 
-/* Below 1024px the centered strip reaches the bottom-right corner, where the
-   fixed build-version badge lives (bottom: 28px). Lift the strip above the
-   badge's row instead of covering it. */
-@media (max-width: 1024px) {
-  .localStripFixed {
-    bottom: calc(28px + var(--space-8));
-  }
-
-  .localArea {
-    padding-bottom: calc(72px + var(--space-8));
-  }
-}
-
-@media (max-width: 768px) {
-  .root {
-    padding: var(--space-3);
-    gap: var(--space-4);
-  }
-
+@container game-viewport (max-width: 768px) {
   .opponents {
     grid-auto-columns: minmax(0, 180px);
-  }
-
-  .table {
-    gap: var(--space-5);
-    padding: var(--space-4) var(--space-3) var(--space-5);
+    gap: var(--space-2);
   }
 }
 
-@media (max-width: 640px) {
-  .root {
-    padding: var(--space-2);
-    gap: var(--space-3);
-  }
-
+@container game-viewport (max-width: 640px) {
   .opponents {
-    gap: var(--space-2);
     grid-auto-columns: minmax(0, 140px);
   }
 
-  .table {
-    gap: var(--space-5);
-    padding: var(--space-3) var(--space-2) var(--space-3);
+  .setAsideStack {
+    --aside-fan: 5deg;
   }
 
   .actions {
@@ -364,24 +313,14 @@
   }
 }
 
-/* Phone landscape: the viewport is too short for a strip pinned over the
-   table, so it joins the flow under the hand. */
-@media (max-height: 640px) and (orientation: landscape) {
-  .localArea {
-    padding-bottom: 0;
-  }
-
-  .localStripFixed {
-    position: static;
-    transform: none;
-    width: 100%;
-    max-width: none;
-  }
-}
-
 /* Touch screens: 44px targets for the play / cancel actions. */
 @media (pointer: coarse) {
   .actionOverlay :global(.btn) {
     min-height: 44px;
   }
+}
+
+/* Wrapped "must play" captions hang below the cards; keep them off the strip. */
+.localArea:has([data-captions]) {
+  gap: var(--space-3);
 }
