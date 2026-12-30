@@ -164,3 +164,8 @@ func (s *pgStore) RecordDMRead(ctx context.Context, actorID uuid.UUID, conversat
 func (s *pgStore) Close() {
 	s.db.Close()
 }
+
+// Ping checks that the database answers, for the readiness probe.
+func (s *pgStore) Ping(ctx context.Context) error {
+	return s.db.Ping(ctx)
+}

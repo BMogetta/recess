@@ -25,6 +25,40 @@ call to auth-service. auth-service also derives its refresh token and OAuth
 state keys from `AUTH_KEY_SEED`; no other service holds either secret. Key
 model and rotation: [security.md](security.md), "Token keys".
 
+### Health and readiness probes
+
+Every service serves two probes on its HTTP port, with no Traefik route:
+
+- `GET /healthz`: liveness. Static `ok`, never looks at dependencies, so a
+  Postgres or Redis outage does not restart every pod.
+- `GET /readyz`: readiness. Probes the dependencies the service cannot serve
+  without, all concurrently within 2 seconds, and answers 200
+  `{"status":"ready"}`, or 503 `{"status":"not_ready","failing":["redis"]}`
+  naming each failing dependency (error details go to the service log). A gRPC
+  peer counts as up once the client connection reaches READY. A Postgres
+  check acquires a pool connection, so a pool saturated for the whole 2
+  seconds also reads as not ready. Probe timeouts in the orchestrator must
+  exceed 2 seconds (Kubernetes `timeoutSeconds: 3` or more), or a hanging
+  dependency shows up as a probe timeout instead of a 503 naming it.
+
+| Service | `/readyz` checks | Left out, and why |
+|---------|------------------|-------------------|
+| `game-server` | Postgres, Redis | user-service: no request path waits on it |
+| `auth-service` | Postgres, Redis | |
+| `user-service` | Postgres, Redis | |
+| `chat-service` | Postgres, Redis | user-service: only DM permission checks, which fail closed |
+| `ws-gateway` | Redis, user-service | game-server: only room sockets need it, and the game is down with it anyway |
+| `rating-service` | Postgres, Redis | |
+| `notification-service` | Postgres, Redis | user-service: only friend-request actions |
+| `match-service` | Redis | rating-service and game-server, on purpose: joining and accepting fail per request when a peer is down, while leaving and declining (Redis only) keep working. Probing downstream peers would cascade their outages into this service |
+
+Unleash and the OTel exporter are optional everywhere and never fail
+readiness. The gRPC checks form no cycle (user-service, rating-service and
+game-server check no peer), so replicas cannot wait on each other to become
+ready. Each service lists its checks in `cmd/server/readiness.go`; the handler
+is `shared/health`. Docker Compose healthchecks still call `/healthz`, so
+`depends_on: service_healthy` waits for the process, not its dependencies.
+
 ## Communication Patterns
 
 ### REST/JSON (frontend <-> services)
@@ -327,6 +361,7 @@ The `shared/` directory contains code used by multiple services:
 | `shared/middleware/` | JWT auth, OpenTelemetry, JSON Schema validation, body limits, panic recovery |
 | `shared/schemas/` | JSON Schema definitions (source of truth for API DTOs) |
 | `shared/redis/` | Redis client wrapper |
+| `shared/health/` | `/readyz` handler and dependency checks (Postgres, Redis, gRPC peers) |
 | `shared/telemetry/` | OpenTelemetry setup (traces, metrics, logs) |
 | `shared/config/` | Environment variable loader |
 | `shared/db/migrations/` | SQL migrations |

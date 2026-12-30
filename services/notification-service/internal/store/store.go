@@ -120,6 +120,11 @@ func New(ctx context.Context, dsn string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
+// Ping checks that the database answers, for the readiness probe.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.db.Ping(ctx)
+}
+
 func (s *Store) Create(ctx context.Context, p CreateParams) (Notification, error) {
 	var n Notification
 	err := s.db.QueryRow(ctx, `

@@ -40,6 +40,11 @@ func (s *Store) Close() {
 	s.pool.Close()
 }
 
+// Ping checks that the database answers, for the readiness probe.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
 // IsEmailAllowed checks whether the given email is in the allowed_emails table.
 func (s *Store) IsEmailAllowed(ctx context.Context, email string) (bool, error) {
 	var exists bool

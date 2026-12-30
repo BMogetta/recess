@@ -22,6 +22,7 @@ import (
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
@@ -94,6 +95,7 @@ func main() {
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	r.Get("/metrics", promhttp.HandlerFor(
 		prometheus.DefaultGatherer,

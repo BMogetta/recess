@@ -18,6 +18,7 @@ import (
 	"github.com/recess/services/ws-gateway/internal/presence"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	userv1 "github.com/recess/shared/proto/user/v1"
@@ -113,6 +114,7 @@ func main() {
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn)...))
 	r.Get("/metrics", promhttp.HandlerFor(
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},

@@ -23,6 +23,7 @@ import (
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/events"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
 	userv1 "github.com/recess/shared/proto/user/v1"
@@ -146,7 +147,7 @@ func main() {
 	httpAddr := config.Env("HTTP_ADDR", ":8082")
 	srv := &http.Server{
 		Addr:              httpAddr,
-		Handler:           handler,
+		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

@@ -58,6 +58,11 @@ func (s *PGStore) Close() {
 	s.pool.Close()
 }
 
+// Ping checks that the database answers, for the readiness probe.
+func (s *PGStore) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
 // WithTx executes fn inside a database transaction. The Store passed to fn
 // routes all queries through the transaction. If fn returns an error, the
 // transaction is rolled back; otherwise it is committed.

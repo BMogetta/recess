@@ -19,6 +19,7 @@ import (
 	"github.com/recess/notification-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	sharedredis "github.com/recess/shared/redis"
@@ -105,13 +106,7 @@ func main() {
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
-	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := rdb.Ping(r.Context()).Err(); err != nil {
-			http.Error(w, "redis not ready", http.StatusServiceUnavailable)
-			return
-		}
-		w.Write([]byte("ok"))
-	})
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	r.Group(func(r chi.Router) {
 		r.Use(sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb)))

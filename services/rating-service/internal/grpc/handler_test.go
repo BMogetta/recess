@@ -19,6 +19,8 @@ type mockStore struct {
 	lbCount     int
 }
 
+func (m *mockStore) Ping(context.Context) error { return nil }
+
 func newMockStore() *mockStore {
 	return &mockStore{ratings: make(map[uuid.UUID]*store.PlayerRating)}
 }

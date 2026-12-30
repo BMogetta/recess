@@ -62,6 +62,9 @@ type HistoryEntry struct {
 // --- Interface ---------------------------------------------------------------
 
 type Store interface {
+	// Ping checks that the database answers, for the readiness probe.
+	Ping(ctx context.Context) error
+
 	// GetRating returns the current rating for (playerID, gameID).
 	// If no row exists, returns a default-initialised PlayerRating (MMR=1500).
 	// Any other database error is returned, never masked as the default.
@@ -119,6 +122,11 @@ func New(ctx context.Context, connStr string) (Store, error) {
 
 func (s *pgStore) Close() {
 	s.db.Close()
+}
+
+// Ping checks that the database answers, for the readiness probe.
+func (s *pgStore) Ping(ctx context.Context) error {
+	return s.db.Ping(ctx)
 }
 
 func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error) {

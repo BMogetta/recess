@@ -156,6 +156,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
   - `shared/schemas/defs/` — reusable type definitions (`$ref` targets)
   - Root-level `*.request.json` / `*.response.json` — endpoint-specific schemas
 - `shared/redis/` — Redis client wrapper
+- `shared/health/`: `/readyz` readiness handler and dependency checks. Every service serves a static `/healthz` (liveness) and a `/readyz` that probes only the dependencies it cannot serve without (listed in its `cmd/server/readiness.go`); optional ones (Unleash, OTel) never fail readiness
 - `shared/telemetry/` — OTel setup (traces, metrics, logs)
 - `shared/config/` — Environment variable loader
 - `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, applied by the `db-migrations` ArgoCD Job in k8s and by the postgres entrypoint in docker-compose). `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split.

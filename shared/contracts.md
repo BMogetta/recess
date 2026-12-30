@@ -53,6 +53,21 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 | 10 | `/api/*` (catchall) | game-server |
 | 1 | `/` (catchall) | frontend |
 
+### Health probes (HTTP, every service)
+
+Consumed by the orchestrator (Kubernetes probes in recess-deploy, Docker
+Compose healthchecks), never routed through Traefik.
+
+| Path | Meaning | Response |
+|------|---------|----------|
+| `GET /healthz` | Liveness: the process is up. Never checks dependencies. | 200 `ok` |
+| `GET /readyz` | Readiness: every required dependency answered within 2s. | 200 `{"status":"ready"}` or 503 `{"status":"not_ready","failing":["<dependency>"]}` |
+
+Dependency names in `failing` are `postgres`, `redis` and the gRPC peer's
+service name (`user-service`, `rating-service`, `game-server`). Only GET is
+served. Probe timeouts must exceed the 2s check budget. What each
+service checks: `docs/architecture.md`, "Health and readiness probes".
+
 ### Public profile and avatar (REST, user-service)
 
 `GET /api/v1/players/{id}/profile` is readable by any signed-in player and returns `defs/player_profile.json`:

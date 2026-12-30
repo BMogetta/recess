@@ -24,6 +24,7 @@ import (
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
 	gamev1 "github.com/recess/shared/proto/game/v1"
@@ -175,6 +176,7 @@ func main() {
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb)...))
 
 	schemaReg, err := sharedmw.NewSchemaRegistry()
 	if err != nil {

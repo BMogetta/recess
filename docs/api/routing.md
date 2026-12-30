@@ -50,7 +50,8 @@ Limits are per client IP, overridable with `RATE_LIMIT_AVG` / `RATE_LIMIT_BURST`
 
 ## Internal Endpoints
 
-Service `/metrics` and `/healthz` endpoints have no Traefik route.
+Service `/metrics`, `/healthz` and `/readyz` endpoints have no Traefik route
+(a request for them on port 80 falls through to the frontend catchall).
 `/auth/bot-login` is left out of the auth-service route: bot-runner calls
 auth-service directly on the internal network (`AUTH_SERVICE_URL`), and
 auth-service answers 404 to any bot-login request that carries proxy headers
