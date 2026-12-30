@@ -35,10 +35,17 @@ export function DMInboxPanel({ onClose, initialTarget }: DMInboxPanelProps) {
       'Player'
     return (
       <ModalOverlay onClose={onClose} className={styles.overlay}>
-        <div className={styles.panel} {...testId('dm-conversation-panel')}>
+        <div
+          className={styles.panel}
+          {...testId('dm-conversation-panel')}
+          role='dialog'
+          aria-modal='true'
+          aria-labelledby='dm-conversation-title'
+        >
           <DMConversation
             otherPlayerId={selectedId}
             otherUsername={name}
+            titleId='dm-conversation-title'
             onBack={() => setSelectedId(null)}
           />
         </div>
