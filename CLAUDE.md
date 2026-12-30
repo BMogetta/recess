@@ -144,7 +144,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/events/` — Async event structs (Streams payloads, Asynq task payloads, Pub/Sub messages)
 - `shared/streams/` — Redis Streams Producer + Worker (consumer group + claim loop + DLQ)
 - `shared/domain/rating/` — ELO/MMR engine (shared between game-server and rating-service)
-- `shared/domain/matchmaking/` — matchmaker algorithm (shared between match-service and simulate tool)
+- `shared/domain/matchmaking/` — matchmaker algorithm (shared between match-service and the `services/game-server/cmd/simulate` tool)
 - `shared/middleware/` — JWT auth, OpenTelemetry HTTP middleware, JSON Schema request validation
 - `shared/schemas/` — JSON Schema definitions (single source of truth for API DTOs)
   - `shared/schemas/defs/` — reusable type definitions (`$ref` targets)
