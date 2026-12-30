@@ -189,8 +189,8 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 
 ---
 
-## 11. Open questions
-The text leaves room for the readings below. Each is what the code does; please confirm or correct.
+## 11. Implementation notes and open questions
+How the code handles views and bots. These describe current behaviour; they are not rules questions.
 
 ### Hidden information and views
 1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes (`hand_counts`) and the deck size (`deck_count`) like players.
@@ -203,7 +203,8 @@ The text leaves room for the readings below. Each is what the code does; please 
 6. **Evaluation:** a terminal state scores 1 (win), 0 (loss) or 0.5 (draw). Otherwise the score combines token progress (up to 0.7), a survival bonus (0.1) and the value of the best card in hand (up to 0.2).
 7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. A targeted card is never offered without a target while a target exists, matching the engine rule (section 5).
 
-### Rules readings and mismatches
+### Open questions
+None at present. Every rules question raised while documenting the game has been decided and implemented in the sections above.
 
 ---
 
