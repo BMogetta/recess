@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -17,8 +18,12 @@ type broadcastRequest struct {
 	Type    string `json:"type"` // "info" | "warning"
 }
 
+// maxBroadcastLen matches admin_broadcast.request.json; checked here too so
+// the limit holds where the schema middleware is not wired.
+const maxBroadcastLen = 500
+
 // POST /api/v1/admin/broadcast
-func handleBroadcast(pub *Publisher) http.HandlerFunc {
+func handleBroadcast(st store.Store, pub *Publisher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req broadcastRequest
 		if err := decodeJSON(r, &req); err != nil {
@@ -27,6 +32,10 @@ func handleBroadcast(pub *Publisher) http.HandlerFunc {
 		}
 		if req.Message == "" {
 			writeError(w, http.StatusBadRequest, "message is required")
+			return
+		}
+		if utf8.RuneCountInString(req.Message) > maxBroadcastLen {
+			writeError(w, http.StatusBadRequest, "message is too long")
 			return
 		}
 		if req.Type == "" {
@@ -39,6 +48,10 @@ func handleBroadcast(pub *Publisher) http.HandlerFunc {
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		pub.PublishBroadcast(r.Context(), req.Message, req.Type, callerID.String())
+		logAudit(r.Context(), st, callerID, "broadcast_sent", "broadcast", "all", map[string]any{
+			"message": req.Message,
+			"type":    req.Type,
+		})
 
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -98,7 +111,7 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to add email")
 			return
 		}
-		_ = st.LogAction(r.Context(), callerID, "email_added", "allowed_email", req.Email, map[string]any{
+		logAudit(r.Context(), st, callerID, "email_added", "allowed_email", req.Email, map[string]any{
 			"role": string(req.Role),
 		})
 		writeJSON(w, http.StatusCreated, entry)
@@ -136,7 +149,7 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		_ = st.LogAction(r.Context(), callerID, "email_removed", "allowed_email", email, nil)
+		logAudit(r.Context(), st, callerID, "email_removed", "allowed_email", email, nil)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -209,7 +222,7 @@ func handleSetPlayerRole(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to set role")
 			return
 		}
-		_ = st.LogAction(r.Context(), callerID, "role_changed", "player", playerID.String(), map[string]any{
+		logAudit(r.Context(), st, callerID, "role_changed", "player", playerID.String(), map[string]any{
 			"new_role": string(req.Role),
 		})
 		w.WriteHeader(http.StatusNoContent)

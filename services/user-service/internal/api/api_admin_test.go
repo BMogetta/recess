@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,6 +26,47 @@ func TestBroadcast(t *testing.T) {
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A broadcast reaches every connected player, so it must leave an audit row
+// with who sent what.
+func TestBroadcast_WritesAuditLog(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": "<b>restart</b> soon", "type": "warning",
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.auditLogs) != 1 {
+		t.Fatalf("expected 1 audit row, got %d", len(st.auditLogs))
+	}
+	got := st.auditLogs[0]
+	if got.ActorID != manager || got.Action != "broadcast_sent" || !strings.Contains(string(got.Details), "restart") {
+		t.Fatalf("unexpected audit row: %+v details=%s", got, got.Details)
+	}
+}
+
+func TestBroadcast_TooLong(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": strings.Repeat("é", maxBroadcastLen+1),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": strings.Repeat("é", maxBroadcastLen),
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 at the limit, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 

@@ -53,6 +53,15 @@ What each role may do to others:
   manage any entry. A manager cannot remove an owner's entry and so lock
   them out.
 
+### Audit trail
+
+user-service appends its admin actions to `admin.audit_logs` (actor, action,
+target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
+`ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
+`role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
+type). The row is written after the action; a failed write is logged and
+does not undo the action.
+
 ## WebSocket Gateway
 
 `ws-gateway` authenticates the handshake with the `recess_session` cookie

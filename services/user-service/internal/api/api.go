@@ -98,7 +98,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Admin: broadcast ----------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("admin_broadcast.request")).Post("/api/v1/admin/broadcast", handleBroadcast(pub))
+		r.With(validate("admin_broadcast.request")).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
 	})
 
 	// --- Admin: players & allowed emails -------------------------------------

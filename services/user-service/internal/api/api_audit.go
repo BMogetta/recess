@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -69,5 +71,14 @@ func handleListAuditLogs(st store.Store) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, logs)
+	}
+}
+
+// logAudit appends an admin action to admin.audit_logs. The action itself
+// already happened, so a failed write is logged instead of failing the
+// request.
+func logAudit(ctx context.Context, st store.Store, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) {
+	if err := st.LogAction(ctx, actorID, action, targetType, targetID, details); err != nil {
+		slog.ErrorContext(ctx, "admin: write audit log", "action", action, "actor_id", actorID, "target_id", targetID, "error", err)
 	}
 }
