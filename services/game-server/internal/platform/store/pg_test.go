@@ -18,6 +18,7 @@ func newTestStore(t *testing.T) store.Store {
 		testutil.MigrationBotProfile,
 		testutil.MigrationCoopResults,
 		testutil.MigrationEventOutbox,
+		testutil.MigrationAdminAborted,
 	)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {

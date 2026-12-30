@@ -912,6 +912,51 @@ func TestForceCloseSession(t *testing.T) {
 	}
 }
 
+// The force-close transaction: finish, an admin result with every player
+// aborted, and the outbox event commit together. Aborted outcomes do not
+// count as games played in the stats.
+func TestForceCloseSession_AdminAbortResult(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	owner, guest, room := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+
+	err := s.WithTx(ctx, func(tx store.Store) error {
+		if err := tx.ForceCloseSession(ctx, session.ID); err != nil {
+			return err
+		}
+		_, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+			SessionID: session.ID,
+			GameID:    session.GameID,
+			EndedBy:   store.EndedByAdmin,
+			Players: []store.GameResultPlayer{
+				{PlayerID: owner.ID, Seat: 0, Outcome: store.OutcomeAborted},
+				{PlayerID: guest.ID, Seat: 1, Outcome: store.OutcomeAborted},
+			},
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("force-close tx: %v", err)
+	}
+
+	result, err := s.GetGameResult(ctx, session.ID)
+	if err != nil {
+		t.Fatalf("GetGameResult: %v", err)
+	}
+	if result.EndedBy != store.EndedByAdmin || result.WinnerID != nil {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	stats, err := s.GetPlayerStats(ctx, owner.ID)
+	if err != nil {
+		t.Fatalf("GetPlayerStats: %v", err)
+	}
+	if stats.TotalGames != 0 || stats.Wins != 0 || stats.Losses != 0 {
+		t.Fatalf("aborted session must not count, got %+v", stats)
+	}
+}
+
 func TestForceCloseSession_AlreadyFinished(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

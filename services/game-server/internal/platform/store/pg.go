@@ -857,7 +857,7 @@ func (c teamColumns) result() *TeamResult {
 func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error) {
 	row := s.pool.QueryRow(ctx,
 		`SELECT
-		     COUNT(*)                                          AS total,
+		     COUNT(*) FILTER (WHERE outcome <> 'aborted')     AS total,
 		     COUNT(*) FILTER (WHERE outcome = 'win')          AS wins,
 		     COUNT(*) FILTER (WHERE outcome = 'loss')         AS losses,
 		     COUNT(*) FILTER (WHERE outcome = 'draw')         AS draws,

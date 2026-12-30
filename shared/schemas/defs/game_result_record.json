@@ -11,7 +11,7 @@
     "is_draw": { "type": "boolean" },
     "ended_by": {
       "type": "string",
-      "enum": ["win", "draw", "forfeit", "timeout", "ready_timeout", "suspended"]
+      "enum": ["win", "draw", "forfeit", "timeout", "ready_timeout", "suspended", "admin"]
     },
     "duration_secs": { "type": "integer" },
     "created_at": { "type": "string", "format": "date-time" },

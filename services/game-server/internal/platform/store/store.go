@@ -150,6 +150,9 @@ const (
 	EndedByTimeout      EndedBy = "timeout"
 	EndedByReadyTimeout EndedBy = "ready_timeout"
 	EndedBySuspended    EndedBy = "suspended"
+	// EndedByAdmin: a manager force-closed the session. Every player's
+	// outcome is OutcomeAborted; the session is not rated.
+	EndedByAdmin EndedBy = "admin"
 )
 
 type GameResult struct {
@@ -202,6 +205,9 @@ const (
 	// (except one who surrendered): the team result is on the game result,
 	// so the player neither won nor lost on their own.
 	OutcomeCooperative Outcome = "cooperative"
+	// OutcomeAborted is every player's outcome in a session an admin
+	// force-closed (EndedByAdmin): nobody won or lost.
+	OutcomeAborted Outcome = "aborted"
 )
 
 type GameResultPlayer struct {

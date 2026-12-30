@@ -68,11 +68,11 @@ func (s *PGStore) ClearResumeVotes(ctx context.Context, sessionID uuid.UUID) err
 	return nil
 }
 
-// ForceCloseSession immediately finishes a session without a result.
-// Manager-only. Returns ErrSessionFinished when the session is missing or
-// already finished.
+// ForceCloseSession finishes a session and clears a suspension. Run it inside
+// WithTx with the result it records. Returns ErrSessionFinished when the
+// session is missing or already finished.
 func (s *PGStore) ForceCloseSession(ctx context.Context, sessionID uuid.UUID) error {
-	tag, err := s.pool.Exec(ctx,
+	tag, err := s.db().Exec(ctx,
 		`UPDATE game_sessions
 		 SET finished_at = NOW(), suspended_at = NULL, suspended_reason = NULL
 		 WHERE id = $1 AND finished_at IS NULL`,

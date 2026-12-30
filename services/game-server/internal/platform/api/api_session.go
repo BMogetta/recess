@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -565,9 +567,13 @@ func handleVoteResume(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 	}
 }
 
+// maxForceCloseReasonLen matches maxLength in force_close_session.request.json.
+const maxForceCloseReasonLen = 500
+
 // DELETE /api/v1/sessions/{sessionID}
-// Force-closes an unfinished session. Manager-only; 409 if already finished.
-// Broadcasts room_closed so all clients can navigate away.
+// Force-closes an unfinished session as an administrative abort (ended_by
+// admin, unrated). Manager-only; requires a non-empty reason; 409 if already
+// finished. Broadcasts room_closed so all clients can navigate away.
 func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
@@ -575,8 +581,25 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			writeError(w, http.StatusBadRequest, "invalid session id")
 			return
 		}
+		var req struct {
+			Reason string `json:"reason"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		reason := strings.TrimSpace(req.Reason)
+		if reason == "" {
+			writeError(w, http.StatusBadRequest, "reason is required")
+			return
+		}
+		if utf8.RuneCountInString(reason) > maxForceCloseReasonLen {
+			writeError(w, http.StatusBadRequest, "reason is too long")
+			return
+		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 
-		session, err := rt.ForceClose(r.Context(), sessionID)
+		session, err := rt.ForceClose(r.Context(), sessionID, runtime.ForceCloseParams{ActorID: callerID, Reason: reason})
 		if errors.Is(err, runtime.ErrSessionNotFound) {
 			writeError(w, http.StatusNotFound, "session not found")
 			return
@@ -589,15 +612,15 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}
-		// game-server has no audit table (admin.audit_logs belongs to
-		// user-service), so the structured log is the record of who did it.
-		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		slog.InfoContext(r.Context(), "admin: session force-closed",
-			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID)
+			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID, "reason", reason)
 
 		hub.Broadcast(r.Context(), session.RoomID, ws.Event{
-			Type:    ws.EventRoomClosed,
-			Payload: nil,
+			Type: ws.EventRoomClosed,
+			Payload: map[string]any{
+				"session_id": session.ID,
+				"ended_by":   store.EndedByAdmin,
+			},
 		})
 
 		w.WriteHeader(http.StatusNoContent)

@@ -163,6 +163,24 @@ func deleteJSONAs(t *testing.T, router http.Handler, path string, playerID uuid.
 	return w
 }
 
+// deleteJSONBodyAs sends an authenticated DELETE with a JSON body.
+func deleteJSONBodyAs(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string, body any) *httptest.ResponseRecorder {
+	t.Helper()
+	b, _ := json.Marshal(body)
+	req := httptest.NewRequest(http.MethodDelete, path, bytes.NewReader(b))
+	req.Header.Set("Content-Type", "application/json")
+	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", role))
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
+}
+
+// forceCloseAs force-closes a session with a valid reason.
+func forceCloseAs(t *testing.T, router http.Handler, sessionID string, playerID uuid.UUID, role string) *httptest.ResponseRecorder {
+	t.Helper()
+	return deleteJSONBodyAs(t, router, "/api/v1/sessions/"+sessionID, playerID, role, map[string]any{"reason": "stuck game"})
+}
+
 // --- Tests -------------------------------------------------------------------
 
 func TestCreateRoom(t *testing.T) {

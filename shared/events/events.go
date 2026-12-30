@@ -41,6 +41,7 @@ type Meta struct {
 // Published by: game-server when a session ends with a result.
 // Consumers:
 //   rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
+//                    (aborted: ended_by ready_timeout or admin, see Aborted)
 //   user-service   → achievement progress (not aborted)
 //   match-service  → clear the players' queue:in_session guard
 type GameSessionFinished struct {
@@ -50,7 +51,7 @@ type GameSessionFinished struct {
 	RoomID       string         `json:"room_id"`
 	GameID       string         `json:"game_id"`
 	Mode         string         `json:"mode"`          // "casual" | "ranked"
-	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout"
+	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout" | "admin"
 	WinnerID     string         `json:"winner_id"`     // empty string if draw or suspended
 	IsDraw       bool           `json:"is_draw"`
 	DurationSecs int            `json:"duration_secs"`
@@ -82,6 +83,9 @@ const (
 	// OutcomeCooperative: the player was on the team of a cooperative
 	// session. They did not win or lose on their own; see Team.
 	OutcomeCooperative = "cooperative"
+	// OutcomeAborted: an admin force-closed the session (EndedByAdmin).
+	// Nobody won or lost.
+	OutcomeAborted = "aborted"
 )
 
 // EndedByReadyTimeout marks a session that never started because not every
@@ -90,8 +94,17 @@ const (
 // whoever failed to show. Punishing no-shows belongs to matchmaking, not MMR.
 const EndedByReadyTimeout = "ready_timeout"
 
-// Aborted reports whether the session ended before play started.
-func (e GameSessionFinished) Aborted() bool { return e.EndedBy == EndedByReadyTimeout }
+// EndedByAdmin marks a session an admin force-closed. Every player's outcome
+// is OutcomeAborted and WinnerID is empty: the session is not rated and
+// earns nothing, whatever the board looked like.
+const EndedByAdmin = "admin"
+
+// Aborted reports whether the session counts for nobody: it ended before
+// play started (EndedByReadyTimeout) or an admin force-closed it
+// (EndedByAdmin). rating-service and user-service skip aborted sessions.
+func (e GameSessionFinished) Aborted() bool {
+	return e.EndedBy == EndedByReadyTimeout || e.EndedBy == EndedByAdmin
+}
 
 // IsCooperative reports whether the session was a cooperative game. It also
 // accepts an event that carries only cooperative outcomes, so a producer that
@@ -111,7 +124,7 @@ func (e GameSessionFinished) IsCooperative() bool {
 type SessionPlayer struct {
 	PlayerID string `json:"player_id"`
 	Seat     int    `json:"seat"`
-	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit" | "cooperative"
+	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit" | "cooperative" | "aborted"
 }
 
 // Channel: game.move.applied

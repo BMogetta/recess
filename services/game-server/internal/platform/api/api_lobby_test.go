@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	"github.com/recess/game-server/internal/platform/api"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
+	sharedevents "github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedtestutil "github.com/recess/shared/testutil"
 )
@@ -717,7 +719,7 @@ func TestForceCloseSession_AsManager(t *testing.T) {
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 
 	manager := uuid.New()
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, manager, "manager")
+	w := forceCloseAs(t, router, sessionID, manager, "manager")
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -729,7 +731,7 @@ func TestForceCloseSession_AsOwner(t *testing.T) {
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 
 	owner := uuid.New()
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, owner, "owner")
+	w := forceCloseAs(t, router, sessionID, owner, "owner")
 
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
@@ -741,7 +743,7 @@ func TestForceCloseSession_AsPlayerForbidden(t *testing.T) {
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 
 	player := uuid.New()
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, player, "player")
+	w := forceCloseAs(t, router, sessionID, player, "player")
 
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", w.Code, w.Body.String())
@@ -752,7 +754,7 @@ func TestForceCloseSession_SessionNotFound(t *testing.T) {
 	router, _ := newTestRouter(t)
 
 	manager := uuid.New()
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+uuid.New().String(), manager, "manager")
+	w := forceCloseAs(t, router, uuid.New().String(), manager, "manager")
 
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", w.Code, w.Body.String())
@@ -767,7 +769,7 @@ func TestForceCloseSession_FinishesRoom(t *testing.T) {
 	owner, _, sessionID := setupSuspendedSession(t, router, s)
 	roomID := s.Sessions[uuid.MustParse(sessionID)].RoomID
 
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	w := forceCloseAs(t, router, sessionID, uuid.New(), "manager")
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
 	}
@@ -784,12 +786,82 @@ func TestForceCloseSession_AlreadyFinished(t *testing.T) {
 	router, s := newTestRouter(t)
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 
-	if w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager"); w.Code != http.StatusNoContent {
+	if w := forceCloseAs(t, router, sessionID, uuid.New(), "manager"); w.Code != http.StatusNoContent {
 		t.Fatalf("first close: expected 204, got %d", w.Code)
 	}
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	w := forceCloseAs(t, router, sessionID, uuid.New(), "manager")
 	if w.Code != http.StatusConflict {
 		t.Fatalf("second close: expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// The close must say why: a missing or blank reason is refused before
+// anything changes.
+func TestForceCloseSession_RequiresReason(t *testing.T) {
+	router, s := newTestRouter(t)
+	_, _, sessionID := setupSuspendedSession(t, router, s)
+	path := "/api/v1/sessions/" + sessionID
+
+	for name, body := range map[string]any{
+		"no body field": map[string]any{},
+		"empty":         map[string]any{"reason": ""},
+		"blank":         map[string]any{"reason": "   "},
+		"too long":      map[string]any{"reason": strings.Repeat("x", 501)},
+	} {
+		w := deleteJSONBodyAs(t, router, path, uuid.New(), "manager", body)
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("%s: expected 400, got %d: %s", name, w.Code, w.Body.String())
+		}
+	}
+	if got := s.Sessions[uuid.MustParse(sessionID)].FinishedAt; got != nil {
+		t.Fatal("a refused force-close must leave the session running")
+	}
+}
+
+// A force-close is an administrative abort: a result with ended_by admin,
+// every player aborted and no winner, and one game.session.finished in the
+// outbox that consumers read as aborted (not rated, no achievements) and
+// that clears match-service's in-session guard.
+func TestForceCloseSession_RecordsAdminAbort(t *testing.T) {
+	router, s := newTestRouter(t)
+	_, _, sessionID := setupActiveSession(t, router, s)
+	sid := uuid.MustParse(sessionID)
+
+	if w := forceCloseAs(t, router, sessionID, uuid.New(), "manager"); w.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
+	}
+
+	result, ok := s.GameResults[sid]
+	if !ok {
+		t.Fatal("expected a game result for the force-closed session")
+	}
+	if result.EndedBy != store.EndedByAdmin || result.WinnerID != nil || result.IsDraw {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	players := s.GameResultPlayers[sid]
+	if len(players) != 2 {
+		t.Fatalf("expected 2 result players, got %d", len(players))
+	}
+	for _, p := range players {
+		if p.Outcome != store.OutcomeAborted {
+			t.Fatalf("player %s outcome %q, want aborted", p.PlayerID, p.Outcome)
+		}
+	}
+
+	if len(s.Outbox) != 1 {
+		t.Fatalf("expected 1 outbox event, got %d", len(s.Outbox))
+	}
+	var evt sharedevents.GameSessionFinished
+	if err := json.Unmarshal(s.Outbox[0].Payload, &evt); err != nil {
+		t.Fatal(err)
+	}
+	if !evt.Aborted() || evt.EndedBy != sharedevents.EndedByAdmin || evt.WinnerID != "" || evt.SessionID != sessionID {
+		t.Fatalf("unexpected event: %+v", evt)
+	}
+	for _, p := range evt.Players {
+		if p.Outcome != sharedevents.OutcomeAborted {
+			t.Fatalf("event player %s outcome %q, want aborted", p.PlayerID, p.Outcome)
+		}
 	}
 }
 
@@ -827,7 +899,7 @@ func TestForceCloseSession_PersistsEventStream(t *testing.T) {
 	id := uuid.MustParse(sessionID)
 	ev.Append(context.Background(), id, events.TypeGameStarted, nil, map[string]any{})
 
-	w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), "manager")
+	w := forceCloseAs(t, router, sessionID, uuid.New(), "manager")
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
 	}
@@ -863,7 +935,7 @@ func TestAdminRoutes_RoleMatrix(t *testing.T) {
 		t.Run("force close as "+rc.role, func(t *testing.T) {
 			router, s := newTestRouter(t)
 			_, _, sessionID := setupSuspendedSession(t, router, s)
-			w := deleteJSONAs(t, router, "/api/v1/sessions/"+sessionID, uuid.New(), rc.role)
+			w := forceCloseAs(t, router, sessionID, uuid.New(), rc.role)
 			if rc.admin && w.Code != http.StatusNoContent {
 				t.Fatalf("expected 204, got %d: %s", w.Code, w.Body.String())
 			}

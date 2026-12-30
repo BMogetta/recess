@@ -129,10 +129,12 @@ when it did not and the API answered 503). The row is written after the action; 
 does not undo the action.
 
 game-server and chat-service have no audit table. A session force-close
-(`DELETE /api/v1/sessions/{id}`) and a hidden room message
+(`DELETE /api/v1/sessions/{id}`, body `{"reason": "..."}`, reason required
+and at most 500 characters) and a hidden room message
 (`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
 are recorded only as structured log lines (`admin: session force-closed`,
-`admin: room message hidden`) with the actor and target. An owner reading
+`admin: room message hidden`) with the actor, the target and, for a
+force-close, the reason. An owner reading
 another player's DMs is not recorded.
 
 ## WebSocket Gateway

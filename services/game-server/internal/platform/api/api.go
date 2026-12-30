@@ -115,7 +115,7 @@ func NewRouter(
 		r.With(validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
 		r.With(validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
-		r.With(requireRole(sharedmw.RoleManager)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
+		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request")).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
 		r.With(moveLimiter, validate("apply_move.request")).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 

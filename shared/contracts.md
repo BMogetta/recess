@@ -171,9 +171,10 @@ Producer + Worker helpers live in `shared/streams/`.
 | `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
-**Payload:** session_id, result_id, room_id, game_id, mode, ended_by,
+**Payload:** session_id, result_id, room_id, game_id, mode, ended_by
+(`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
-outcome), and for cooperative games only: cooperative (`true`) and team
+outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`), and for cooperative games only: cooperative (`true`) and team
 (outcome, score, max_score)
 
 **Cooperative sessions.** A cooperative game (one team of every player
@@ -192,13 +193,17 @@ counts and win streaks are left alone.
 
 Published exactly once for every session that ends with a `game_results`
 row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
-(`timeout`) and ready-handshake timeout (`ready_timeout`), in every mode.
-A `ready_timeout` session never started, so rating-service and
-user-service skip it (`GameSessionFinished.Aborted()`): it is not rated
-and earns no achievement progress, whoever failed to ready up.
-match-service still clears its queue guard for it. An admin force-close
-records no result and publishes nothing (it does finish the room). See "Ratings" in
-`docs/architecture.md` for which sessions rating-service rates and how.
+(`timeout`), ready-handshake timeout (`ready_timeout`) and admin
+force-close (`admin`), in every mode. Both `ready_timeout` and `admin` are
+aborted sessions (`GameSessionFinished.Aborted()`): rating-service and
+user-service skip them, so they are not rated and earn no achievement
+progress. A `ready_timeout` session never started, whoever failed to ready
+up. An `admin` session was force-closed by a manager
+(`DELETE /api/v1/sessions/{id}` with a required reason): `winner_id` is
+empty and every player's `outcome` is `aborted`, also for a cooperative
+game (no `team`). match-service clears its queue guard for both. See
+"Ratings" in `docs/architecture.md` for which sessions rating-service
+rates and how.
 
 Delivery goes through a transactional outbox (`event_outbox` table, owned
 by game-server): the event row commits with the session finish, is

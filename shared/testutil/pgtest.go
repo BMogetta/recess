@@ -41,6 +41,7 @@ const (
 	MigrationUserTaskOutbox    Migration = "013_user_task_outbox.up.sql"
 	MigrationCoopResults       Migration = "014_cooperative_results.up.sql"
 	MigrationRefreshFamilies   Migration = "016_refresh_token_families.up.sql"
+	MigrationAdminAborted      Migration = "017_admin_aborted_results.up.sql"
 )
 
 // NewTestDB spins up a Postgres container, runs the requested migrations,

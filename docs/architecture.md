@@ -235,7 +235,9 @@ Which sessions are rated:
 
 - Only `mode = "ranked"`. Ranked rooms are created by match-service, which
   pairs two players, so ranked games are 1v1 today.
-- `ended_by = "ready_timeout"` is an aborted session and is skipped.
+- `ended_by = "ready_timeout"` (nobody, or not everybody, readied up) and
+  `ended_by = "admin"` (a manager force-closed the session) are aborted
+  sessions and are skipped.
 - Cooperative sessions (`cooperative: true`) are skipped: the team wins or
   loses together against the game, so there is no opponent to rate against.
   game-server never starts a cooperative game in ranked mode anyway.
