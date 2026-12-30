@@ -54,7 +54,7 @@ export function RoomCard({ view, onJoin, disabled }: Props) {
             onClick={onJoin}
             disabled={disabled}
           >
-            Join →
+            {t('lobby.join')} →
           </button>
         )}
       </div>

@@ -19,13 +19,16 @@ function ColumnHeader({
   short,
   full,
   numeric = true,
+  secondary = false,
 }: {
   short: string
   full: string
   numeric?: boolean
+  secondary?: boolean
 }) {
+  const className = [numeric && styles.num, secondary && styles.secondary].filter(Boolean).join(' ')
   return (
-    <th scope='col' className={numeric ? styles.num : undefined} title={full}>
+    <th scope='col' className={className || undefined} title={full}>
       <span aria-hidden='true'>{short}</span>
       <span className={styles.srOnly}>{full}</span>
     </th>
@@ -78,23 +81,29 @@ export function LeaderboardPanel({ gameId }: Props) {
             <thead>
               <tr>
                 <ColumnHeader short='#' full={t('lobby.leaderboard.rank')} numeric={false} />
-                <th scope='col'>{t('lobby.leaderboard.player')}</th>
+                <th scope='col' className={styles.playerCol}>
+                  {t('lobby.leaderboard.player')}
+                </th>
                 <th scope='col'>{t('lobby.leaderboard.rating')}</th>
                 <ColumnHeader
                   short={t('lobby.leaderboard.gamesShort')}
                   full={t('lobby.leaderboard.games')}
+                  secondary={true}
                 />
                 <ColumnHeader
                   short={t('lobby.leaderboard.winsShort')}
                   full={t('lobby.leaderboard.wins')}
+                  secondary={true}
                 />
                 <ColumnHeader
                   short={t('lobby.leaderboard.lossesShort')}
                   full={t('lobby.leaderboard.losses')}
+                  secondary={true}
                 />
                 <ColumnHeader
                   short={t('lobby.leaderboard.drawsShort')}
                   full={t('lobby.leaderboard.draws')}
+                  secondary={true}
                 />
                 <ColumnHeader
                   short={t('lobby.leaderboard.winRateShort')}
@@ -130,22 +139,28 @@ export function LeaderboardPanel({ gameId }: Props) {
                     </Link>
                   </td>
                   <td className={styles.rating}>{Math.round(e.display_rating)}</td>
-                  <td className={styles.num} {...testId(`leaderboard-games-${e.player_id}`)}>
+                  <td
+                    className={`${styles.num} ${styles.secondary}`}
+                    {...testId(`leaderboard-games-${e.player_id}`)}
+                  >
                     {e.games_played}
                   </td>
                   <td
-                    className={`${styles.num} ${styles.win}`}
+                    className={`${styles.num} ${styles.secondary} ${styles.win}`}
                     {...testId(`leaderboard-wins-${e.player_id}`)}
                   >
                     {e.wins}
                   </td>
                   <td
-                    className={`${styles.num} ${styles.loss}`}
+                    className={`${styles.num} ${styles.secondary} ${styles.loss}`}
                     {...testId(`leaderboard-losses-${e.player_id}`)}
                   >
                     {e.losses}
                   </td>
-                  <td className={styles.num} {...testId(`leaderboard-draws-${e.player_id}`)}>
+                  <td
+                    className={`${styles.num} ${styles.secondary}`}
+                    {...testId(`leaderboard-draws-${e.player_id}`)}
+                  >
                     {e.draws}
                   </td>
                   <td className={styles.num} {...testId(`leaderboard-winrate-${e.player_id}`)}>

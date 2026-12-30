@@ -10,12 +10,12 @@ export function LeaderboardSkeleton() {
       <thead>
         <tr>
           <th>#</th>
-          <th>{t('lobby.leaderboard.player')}</th>
+          <th className={styles.playerCol}>{t('lobby.leaderboard.player')}</th>
           <th>{t('lobby.leaderboard.rating')}</th>
-          <th>{t('lobby.leaderboard.gamesShort')}</th>
-          <th>{t('lobby.leaderboard.winsShort')}</th>
-          <th>{t('lobby.leaderboard.lossesShort')}</th>
-          <th>{t('lobby.leaderboard.drawsShort')}</th>
+          <th className={styles.secondary}>{t('lobby.leaderboard.gamesShort')}</th>
+          <th className={styles.secondary}>{t('lobby.leaderboard.winsShort')}</th>
+          <th className={styles.secondary}>{t('lobby.leaderboard.lossesShort')}</th>
+          <th className={styles.secondary}>{t('lobby.leaderboard.drawsShort')}</th>
           <th>{t('lobby.leaderboard.winRateShort')}</th>
         </tr>
       </thead>
@@ -35,8 +35,10 @@ export function LeaderboardSkeleton() {
               <span className='skeleton' style={{ width: 40, height: 14, display: 'block' }} />
             </td>
             {Array.from({ length: 5 }, (_, c) => (
+              // The first four placeholders stand for the secondary stats
+              // (games, W, L, D) that phones hide; the last is win rate.
               // biome-ignore lint/suspicious/noArrayIndexKey: placeholder cells are positional
-              <td key={c}>
+              <td key={c} className={c < 4 ? styles.secondary : undefined}>
                 <span className='skeleton' style={{ width: 16, height: 14, display: 'block' }} />
               </td>
             ))}

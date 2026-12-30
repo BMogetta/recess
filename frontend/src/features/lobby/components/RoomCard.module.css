@@ -1,9 +1,16 @@
+/* Two rows: code and occupancy on top, game and join below. The same
+   layout fits every grid cell width the lobby uses (18rem and up), so all
+   cards in a row look alike instead of some wrapping their meta. The info
+   and meta wrappers dissolve into this grid. */
 .card {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "code players"
+    "game join";
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
@@ -52,9 +59,7 @@
 }
 
 .info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: contents;
 }
 
 .code {
@@ -78,9 +83,28 @@
 }
 
 .meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  display: contents;
+}
+
+.meta > * {
+  justify-self: end;
+}
+
+.code,
+.codePrivate {
+  grid-area: code;
+}
+
+.game {
+  grid-area: game;
+}
+
+.players {
+  grid-area: players;
+}
+
+.meta > button {
+  grid-area: join;
 }
 
 .players {

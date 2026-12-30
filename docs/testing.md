@@ -172,6 +172,12 @@ overflows its box, is clipped by an ancestor (overflow or clip-path), is
 hidden, or has a line clamp or ellipsis. Register a new card game's gallery in
 `GAME_CARD_GALLERIES` (`frontend/src/games/registry.tsx`) to cover it.
 
+It also runs `frontend/tests/fit/lobby.spec.ts` against the page preview
+(`/dev/preview?page=lobby`), in English and Spanish: at 1280, 1024 and 768
+widths the leaderboard shows all eight columns with no horizontal scroll, and
+at 390 it keeps rank, player, rating and win rate instead of scrolling. It
+also fails if the room list or the page scrolls sideways.
+
 ---
 
 ## Smoke Test
