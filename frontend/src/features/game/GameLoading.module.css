@@ -35,7 +35,7 @@
   height: 100%;
   background: var(--amber);
   border-radius: var(--radius);
-  transition: width 0.15s ease;
+  transition: width calc(0.15s * var(--motion-scale)) ease;
   box-shadow: 0 0 8px var(--amber-glow);
 }
 

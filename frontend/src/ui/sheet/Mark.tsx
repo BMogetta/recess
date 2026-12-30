@@ -1,4 +1,5 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import styles from './Sheet.module.css'
 
 export type MarkShape = 'check' | 'cross' | 'circle' | 'digit' | 'star' | 'tally'
@@ -53,8 +54,11 @@ function strokes(shape: MarkShape, seed: string): string[] {
 
 /** A hand-drawn pen mark. Draws in when it appears and rubs out when removed. */
 export function Mark({ shape, value, pending = false, seed = '' }: MarkProps) {
-  const reduced = useReducedMotion() ?? false
-  const draw = reduced ? { duration: 0 } : { duration: 0.32, ease: [0.4, 0, 0.2, 1] as const }
+  const reduced = useReducedMotionPreference()
+  const motionScale = useMotionScale()
+  const draw = reduced
+    ? { duration: 0 }
+    : { duration: 0.32 * motionScale, ease: [0.4, 0, 0.2, 1] as const }
   return (
     <AnimatePresence>
       {shape && (
@@ -68,7 +72,7 @@ export function Mark({ shape, value, pending = false, seed = '' }: MarkProps) {
           exit={
             reduced
               ? { opacity: 0, transition: { duration: 0 } }
-              : { opacity: 0, transition: { duration: 0.2 } }
+              : { opacity: 0, transition: { duration: 0.2 * motionScale } }
           }
         >
           {shape === 'digit' ? (
@@ -96,7 +100,7 @@ export function Mark({ shape, value, pending = false, seed = '' }: MarkProps) {
                 initial={reduced ? false : { pathLength: 0 }}
                 animate={{ pathLength: 1 }}
                 exit={reduced ? undefined : { pathLength: 0 }}
-                transition={{ ...draw, delay: reduced ? 0 : i * 0.16 }}
+                transition={{ ...draw, delay: reduced ? 0 : i * 0.16 * motionScale }}
               />
             ))
           )}

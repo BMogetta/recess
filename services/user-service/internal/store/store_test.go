@@ -1027,6 +1027,54 @@ func TestSettingsDefaultAndUpsert(t *testing.T) {
 	}
 }
 
+// The appearance, do-not-disturb and invite preferences persist and merge
+// over their defaults like every other key.
+func TestSettingsPreferenceKeys(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "prefs")
+
+	defaults, err := env.store.GetPlayerSettings(ctx, player)
+	if err != nil {
+		t.Fatalf("GetPlayerSettings: %v", err)
+	}
+	d := defaults.Settings
+	if *d.FontFamily != "house" || *d.Accent != "default" || *d.Density != "comfortable" ||
+		*d.HighContrast || *d.ColorVision != "default" || *d.AnimationSpeed != "normal" ||
+		*d.DNDEnabled || *d.DNDStart != "22:00" || *d.DNDEnd != "08:00" || *d.TimeZone != "" ||
+		*d.AllowGameInvites != store.AllowGameInvitesAnyone {
+		t.Fatalf("unexpected preference defaults: %+v", d)
+	}
+
+	font, accent, speed, zone := "opendyslexic", "teal", "none", "Europe/Madrid"
+	on, friends := true, store.AllowGameInvitesFriendsOnly
+	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
+		FontFamily:       &font,
+		Accent:           &accent,
+		HighContrast:     &on,
+		AnimationSpeed:   &speed,
+		DNDEnabled:       &on,
+		TimeZone:         &zone,
+		AllowGameInvites: &friends,
+	}); err != nil {
+		t.Fatalf("UpsertPlayerSettings: %v", err)
+	}
+
+	got, err := env.store.GetPlayerSettings(ctx, player)
+	if err != nil {
+		t.Fatalf("GetPlayerSettings: %v", err)
+	}
+	s := got.Settings
+	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
+		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends {
+		t.Fatalf("stored preferences not returned: %+v", s)
+	}
+	// Keys the player did not send keep their defaults.
+	if *s.Density != "comfortable" || *s.DNDStart != "22:00" {
+		t.Fatalf("defaults lost on merge: density=%s dnd_start=%s", *s.Density, *s.DNDStart)
+	}
+}
+
 // show_online_status defaults to visible; only a stored false hides a player.
 func TestGetPresenceVisibility(t *testing.T) {
 	env := newTestEnv(t)

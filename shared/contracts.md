@@ -94,6 +94,7 @@ proposal and make no call.
 rpc GetProfile(GetProfileRequest)   returns (GetProfileResponse)
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
+rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
 ```
 
 **GetProfile — when:** game-server needs display data (username, avatar)
@@ -111,6 +112,19 @@ the player stored false; unknown IDs are true). Database failures return
 `Internal`. ws-gateway caches answers for a few seconds and hides a player
 whose visibility it cannot determine (see "WebSocket Gateway" in
 `docs/security.md`).
+
+**CanInviteToGame.** The server-side gate for game invites, owned by
+user-service because it holds both inputs: friendships and the invitee's
+`allow_game_invites` setting (`anyone` by default, or `friends_only`).
+Request: `inviter_id`, `invitee_id` (invalid or equal IDs return
+`InvalidArgument`). Response: `allowed`, and `reason` when refused:
+`blocked` (a block in either direction, whatever the setting) or
+`friends_only` (the invitee only takes invites from accepted friends; a
+pending request does not count). No service creates game invites yet (the Settings control stays hidden
+behind the `game-invites-enabled` flag until one does):
+the first one that does must call this RPC before it stores or delivers
+the invite and drop the invite when `allowed` is false, never read
+`player_settings` or `users.friendships` itself.
 
 **Proto file:** `shared/proto/user/v1/user.proto`
 

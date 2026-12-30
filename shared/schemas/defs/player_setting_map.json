@@ -8,10 +8,27 @@
     "language": { "type": "string" },
     "reduce_motion": { "type": "boolean" },
     "font_size": { "type": "string" },
+    "font_family": { "type": "string", "enum": ["house", "atkinson", "opendyslexic", "serif"] },
+    "accent": { "type": "string", "enum": ["default", "rose", "teal", "azure", "violet"] },
+    "density": { "type": "string", "enum": ["comfortable", "compact"] },
+    "high_contrast": { "type": "boolean" },
+    "color_vision": {
+      "type": "string",
+      "enum": ["default", "protanopia", "deuteranopia", "tritanopia"]
+    },
+    "animation_speed": { "type": "string", "enum": ["normal", "fast", "none"] },
     "notify_dm": { "type": "boolean" },
     "notify_game_invite": { "type": "boolean" },
     "notify_friend_request": { "type": "boolean" },
     "notify_sound": { "type": "boolean" },
+    "dnd_enabled": { "type": "boolean" },
+    "dnd_start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "dnd_end": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "time_zone": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^$|^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"
+    },
     "mute_all": { "type": "boolean" },
     "volume_master": { "type": "number" },
     "volume_sfx": { "type": "number" },
@@ -22,7 +39,8 @@
     "confirm_move": { "type": "boolean" },
     "show_timer_warning": { "type": "boolean" },
     "show_online_status": { "type": "boolean" },
-    "allow_dms": { "type": "string" }
+    "allow_dms": { "type": "string" },
+    "allow_game_invites": { "type": "string", "enum": ["anyone", "friends_only"] }
   },
   "required": []
 }

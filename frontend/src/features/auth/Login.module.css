@@ -27,7 +27,7 @@
 
 .cell {
   border: 1px solid var(--color-border);
-  animation: cellPulse 4s ease-in-out infinite;
+  animation: cellPulse calc(4s * var(--motion-scale)) ease-in-out infinite;
 }
 
 /* Checkerboard: every other square carries a faint accent. */
@@ -73,7 +73,7 @@
     var(--shadow-card-raised),
     0 0 60px var(--color-interactive-glow);
   text-align: center;
-  animation: panelIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: panelIn calc(420ms * var(--motion-scale)) cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @keyframes panelIn {

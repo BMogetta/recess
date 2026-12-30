@@ -22,7 +22,7 @@
   background: var(--color-bg-elevated);
   pointer-events: all;
   overflow: hidden;
-  animation: slideIn 200ms ease forwards;
+  animation: slideIn calc(200ms * var(--motion-scale)) ease forwards;
 }
 
 .dismissBtn {

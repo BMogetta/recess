@@ -24,12 +24,29 @@ type PlayerSettingMap struct {
 	Language     *string `json:"language,omitempty"`
 	ReduceMotion *bool   `json:"reduce_motion,omitempty"`
 	FontSize     *string `json:"font_size,omitempty"`
+	FontFamily   *string `json:"font_family,omitempty"`
+	Accent       *string `json:"accent,omitempty"`
+	Density      *string `json:"density,omitempty"`
+	HighContrast *bool   `json:"high_contrast,omitempty"`
+	ColorVision  *string `json:"color_vision,omitempty"`
+	// AnimationSpeed "none" implies reduce motion on every client.
+	AnimationSpeed *string `json:"animation_speed,omitempty"`
 
 	// Notifications
 	NotifyDM            *bool `json:"notify_dm,omitempty"`
 	NotifyGameInvite    *bool `json:"notify_game_invite,omitempty"`
 	NotifyFriendRequest *bool `json:"notify_friend_request,omitempty"`
 	NotifySound         *bool `json:"notify_sound,omitempty"`
+
+	// Do not disturb: a daily window (HH:MM, end may be before start to wrap
+	// past midnight) in TimeZone, an IANA zone; empty means the device zone.
+	// Clients evaluate it: notifications are still stored and delivered,
+	// they just play no sound (nor show a toast, once incoming
+	// notifications get toasts).
+	DNDEnabled *bool   `json:"dnd_enabled,omitempty"`
+	DNDStart   *string `json:"dnd_start,omitempty"`
+	DNDEnd     *string `json:"dnd_end,omitempty"`
+	TimeZone   *string `json:"time_zone,omitempty"`
 
 	// Audio
 	MuteAll             *bool    `json:"mute_all,omitempty"`
@@ -47,7 +64,16 @@ type PlayerSettingMap struct {
 	// Privacy
 	ShowOnlineStatus *bool   `json:"show_online_status,omitempty"`
 	AllowDMs         *string `json:"allow_dms,omitempty"`
+	// AllowGameInvites is "anyone" or "friends_only"; enforced by
+	// CanInviteToGame, which every invite creator must call.
+	AllowGameInvites *string `json:"allow_game_invites,omitempty"`
 }
+
+// Allowed values for AllowGameInvites.
+const (
+	AllowGameInvitesAnyone      = "anyone"
+	AllowGameInvitesFriendsOnly = "friends_only"
+)
 
 func defaultPlayerSettings() PlayerSettingMap {
 	t := true
@@ -57,16 +83,35 @@ func defaultPlayerSettings() PlayerSettingMap {
 	medium := "medium"
 	anyone := "anyone"
 	vol1 := 1.0
+	house := "house"
+	defaultAccent := "default"
+	comfortable := "comfortable"
+	defaultVision := "default"
+	normal := "normal"
+	dndStart := "22:00"
+	dndEnd := "08:00"
+	deviceZone := ""
+	invitesAnyone := AllowGameInvitesAnyone
 
 	return PlayerSettingMap{
 		Theme:               &dark,
 		Language:            &en,
 		ReduceMotion:        &f,
 		FontSize:            &medium,
+		FontFamily:          &house,
+		Accent:              &defaultAccent,
+		Density:             &comfortable,
+		HighContrast:        &f,
+		ColorVision:         &defaultVision,
+		AnimationSpeed:      &normal,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
 		NotifyFriendRequest: &t,
 		NotifySound:         &t,
+		DNDEnabled:          &f,
+		DNDStart:            &dndStart,
+		DNDEnd:              &dndEnd,
+		TimeZone:            &deviceZone,
 		MuteAll:             &f,
 		VolumeMaster:        &vol1,
 		VolumeSFX:           &vol1,
@@ -78,6 +123,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		ShowTimerWarning:    &t,
 		ShowOnlineStatus:    &t,
 		AllowDMs:            &anyone,
+		AllowGameInvites:    &invitesAnyone,
 	}
 }
 
@@ -181,6 +227,17 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	if stored.FontSize != nil {
 		m.FontSize = stored.FontSize
 	}
+	mergePtr(&m.FontFamily, stored.FontFamily)
+	mergePtr(&m.Accent, stored.Accent)
+	mergePtr(&m.Density, stored.Density)
+	mergePtr(&m.HighContrast, stored.HighContrast)
+	mergePtr(&m.ColorVision, stored.ColorVision)
+	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
+	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
+	mergePtr(&m.DNDStart, stored.DNDStart)
+	mergePtr(&m.DNDEnd, stored.DNDEnd)
+	mergePtr(&m.TimeZone, stored.TimeZone)
+	mergePtr(&m.AllowGameInvites, stored.AllowGameInvites)
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM
 	}
@@ -227,4 +284,11 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 		m.AllowDMs = stored.AllowDMs
 	}
 	return m
+}
+
+// mergePtr overwrites *dst with src when the player stored a value.
+func mergePtr[T any](dst **T, src *T) {
+	if src != nil {
+		*dst = src
+	}
 }

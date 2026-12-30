@@ -182,7 +182,7 @@
     transparent 65%
   );
   background-size: 260% 100%;
-  animation: sheen 4.2s ease-in-out infinite;
+  animation: sheen calc(4.2s * var(--motion-scale)) ease-in-out infinite;
   pointer-events: none;
 }
 

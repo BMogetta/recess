@@ -9,7 +9,7 @@
   max-height: var(--popover-max-height, calc(100vh - var(--space-4)));
   max-width: var(--popover-max-width, calc(100vw - var(--space-4)));
   box-sizing: border-box;
-  animation: popoverIn 140ms ease-out;
+  animation: popoverIn calc(140ms * var(--motion-scale)) ease-out;
 }
 
 .popover:focus-visible {

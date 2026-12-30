@@ -128,7 +128,7 @@
 
 .cellWrap[data-region-complete] {
   box-shadow: inset 0 0 0 2px var(--color-interactive-glow);
-  animation: regionGlow 1.6s ease-out 1;
+  animation: regionGlow calc(1.6s * var(--motion-scale)) ease-out 1;
 }
 
 @keyframes regionGlow {
@@ -577,7 +577,7 @@
     var(--color-interactive-glow) 85% 89%,
     transparent 89%
   );
-  animation: burst 2.4s linear infinite;
+  animation: burst calc(2.4s * var(--motion-scale)) linear infinite;
 }
 
 @keyframes burst {

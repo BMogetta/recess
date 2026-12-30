@@ -23,7 +23,7 @@
   white-space: nowrap;
   pointer-events: none;
   z-index: var(--z-dropdown);
-  animation: tooltipIn 120ms ease forwards;
+  animation: tooltipIn calc(120ms * var(--motion-scale)) ease forwards;
 }
 
 @keyframes tooltipIn {

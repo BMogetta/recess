@@ -12,8 +12,8 @@
   overflow: hidden;
   transition:
     border-color var(--transition),
-    box-shadow 200ms ease,
-    transform 200ms ease;
+    box-shadow calc(200ms * var(--motion-scale)) ease,
+    transform calc(200ms * var(--motion-scale)) ease;
 }
 
 /* Accent edge that slides in on hover. */
@@ -26,7 +26,7 @@
   width: 3px;
   background: var(--color-interactive);
   transform: scaleY(0);
-  transition: transform 200ms ease;
+  transition: transform calc(200ms * var(--motion-scale)) ease;
 }
 
 .card:hover {

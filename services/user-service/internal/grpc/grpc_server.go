@@ -149,3 +149,45 @@ func (s *Server) GetPresenceVisibility(ctx context.Context, req *userv1.GetPrese
 	}
 	return &userv1.GetPresenceVisibilityResponse{Visible: out}, nil
 }
+
+// Reasons CanInviteToGame gives when it refuses an invite.
+const (
+	InviteDeniedBlocked     = "blocked"
+	InviteDeniedFriendsOnly = "friends_only"
+)
+
+// CanInviteToGame is the server-side gate for game invites. A block in either
+// direction always refuses; otherwise the invitee's allow_game_invites
+// setting decides whether a non-friend may invite them.
+func (s *Server) CanInviteToGame(ctx context.Context, req *userv1.CanInviteToGameRequest) (*userv1.CanInviteToGameResponse, error) {
+	inviterID, err := uuid.Parse(req.InviterId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid inviter_id: %v", err)
+	}
+	inviteeID, err := uuid.Parse(req.InviteeId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid invitee_id: %v", err)
+	}
+	if inviterID == inviteeID {
+		return nil, status.Error(codes.InvalidArgument, "inviter and invitee are the same player")
+	}
+
+	friendship, err := s.store.GetFriendship(ctx, inviterID, inviteeID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get friendship: %v", err)
+	}
+	if friendship.Status == store.FriendshipStatusBlocked {
+		return &userv1.CanInviteToGameResponse{Reason: InviteDeniedBlocked}, nil
+	}
+
+	settings, err := s.store.GetPlayerSettings(ctx, inviteeID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get settings: %v", err)
+	}
+	friendsOnly := settings.Settings.AllowGameInvites != nil &&
+		*settings.Settings.AllowGameInvites == store.AllowGameInvitesFriendsOnly
+	if friendsOnly && friendship.Status != store.FriendshipStatusAccepted {
+		return &userv1.CanInviteToGameResponse{Reason: InviteDeniedFriendsOnly}, nil
+	}
+	return &userv1.CanInviteToGameResponse{Allowed: true}, nil
+}

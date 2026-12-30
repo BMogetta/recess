@@ -1,5 +1,6 @@
-import { motion, type TargetAndTransition, useReducedMotion } from 'motion/react'
+import { motion, type TargetAndTransition } from 'motion/react'
 import { useMemo } from 'react'
+import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import styles from './Dice.module.css'
 import type { CoinFace, CoinProps } from './types'
@@ -35,7 +36,7 @@ export function Coin({
   delayMs = 0,
   tossScale = 1,
 }: CoinProps) {
-  const reduced = useReducedMotion() ?? false
+  const reduced = useReducedMotionPreference()
   const { phase, settledValue, rollId } = useRoll({
     value: result,
     rollKey,

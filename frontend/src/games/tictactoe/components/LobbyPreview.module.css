@@ -56,14 +56,15 @@
   .root[data-variant="hero"] :is(.x path, .o) {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: draw 320ms ease-out forwards;
-    animation-delay: calc(var(--i) * 90ms);
+    animation: draw calc(320ms * var(--motion-scale)) ease-out forwards;
+    animation-delay: calc(var(--i) * calc(90ms * var(--motion-scale)));
   }
 
   .root[data-variant="hero"] .strike {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: draw 420ms ease-in-out 900ms forwards;
+    animation: draw calc(420ms * var(--motion-scale)) ease-in-out calc(900ms * var(--motion-scale))
+      forwards;
   }
 }
 

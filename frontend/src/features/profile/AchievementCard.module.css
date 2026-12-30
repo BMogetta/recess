@@ -11,7 +11,7 @@
   overflow: hidden;
   transition:
     border-color var(--transition),
-    box-shadow 200ms ease;
+    box-shadow calc(200ms * var(--motion-scale)) ease;
 }
 
 .unlocked {
@@ -97,7 +97,7 @@
   height: 100%;
   background: var(--color-interactive);
   border-radius: 2px;
-  transition: width 0.3s ease;
+  transition: width calc(0.3s * var(--motion-scale)) ease;
 }
 
 .progressLabel {

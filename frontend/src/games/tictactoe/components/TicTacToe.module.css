@@ -17,7 +17,7 @@
   border-radius: 50%;
   background: var(--color-text-muted);
   flex-shrink: 0;
-  transition: background 0.3s;
+  transition: background calc(0.3s * var(--motion-scale));
 }
 
 .presenceDot[data-online="true"] {
@@ -70,8 +70,8 @@
     var(--shadow-card-raised),
     inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 5%, transparent);
   transition:
-    border-color 240ms ease,
-    box-shadow 240ms ease;
+    border-color calc(240ms * var(--motion-scale)) ease,
+    box-shadow calc(240ms * var(--motion-scale)) ease;
 }
 
 .board[data-my-turn] {

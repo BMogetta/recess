@@ -4,6 +4,14 @@ import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/a
 import { z } from 'zod'
 import { isDev } from '@/lib/env'
 import { refreshSession } from './authRefresh'
+import {
+  Accent,
+  AllowGameInvites,
+  AnimationSpeed,
+  ColorVision,
+  Density,
+  FontFamily,
+} from './preferences'
 import type { Player, PlayerSettingMap, Room, RoomPlayer } from './schema-generated.zod'
 import {
   gameSessionSchema,
@@ -139,10 +147,21 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   language: Language.En,
   reduce_motion: false,
   font_size: FontSize.Medium,
+  font_family: FontFamily.House,
+  accent: Accent.Default,
+  density: Density.Comfortable,
+  high_contrast: false,
+  color_vision: ColorVision.Default,
+  animation_speed: AnimationSpeed.Normal,
   notify_dm: true,
   notify_game_invite: true,
   notify_friend_request: true,
   notify_sound: true,
+  dnd_enabled: false,
+  dnd_start: '22:00',
+  dnd_end: '08:00',
+  // Empty: the device's time zone.
+  time_zone: '',
   mute_all: false,
   volume_master: 1.0,
   volume_sfx: 1.0,
@@ -154,6 +173,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   show_timer_warning: true,
   show_online_status: true,
   allow_dms: AllowDMs.Anyone,
+  allow_game_invites: AllowGameInvites.Anyone,
 }
 
 // --- Lobby settings types ----------------------------------------------------

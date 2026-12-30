@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { useImperativeHandle, useRef } from 'react'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import { getClaimVariants, tokenSpring } from './animations'
 import { Token } from './Token'
@@ -17,6 +18,7 @@ export function TokenRow<T>({
   motionProps,
 }: TokenRowProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const motionScale = useMotionScale()
 
   useImperativeHandle(rowRef, () => containerRef.current!, [])
 
@@ -40,7 +42,7 @@ export function TokenRow<T>({
             key={index}
             variants={variants}
             animate={animateState}
-            transition={tokenSpring}
+            transition={scaleTransition(tokenSpring, motionScale)}
             {...motionProps}
           >
             <Token claimedBy={claimState}>{renderToken(token, index)}</Token>

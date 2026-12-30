@@ -230,7 +230,7 @@
   transition:
     border-color var(--transition),
     background var(--transition);
-  animation: fadeSlideIn 0.2s ease both;
+  animation: fadeSlideIn calc(0.2s * var(--motion-scale)) ease both;
 }
 
 .matchRow:hover {

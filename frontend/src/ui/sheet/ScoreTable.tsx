@@ -1,11 +1,13 @@
-import { animate, useReducedMotion } from 'motion/react'
+import { animate } from 'motion/react'
 import { useEffect, useState } from 'react'
+import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import styles from './Sheet.module.css'
 import type { ScoreRow, SheetPlayer } from './types'
 
 function CountUp({ to, delay }: { to: number; delay: number }) {
-  const reduced = useReducedMotion() ?? false
+  const reduced = useReducedMotionPreference()
+  const motionScale = useMotionScale()
   const [n, setN] = useState(reduced ? to : 0)
   useEffect(() => {
     if (reduced) {
@@ -13,13 +15,13 @@ function CountUp({ to, delay }: { to: number; delay: number }) {
       return
     }
     const controls = animate(0, to, {
-      duration: 0.9,
-      delay,
+      duration: 0.9 * motionScale,
+      delay: delay * motionScale,
       ease: [0.2, 0.8, 0.2, 1],
       onUpdate: v => setN(Math.round(v)),
     })
     return () => controls.stop()
-  }, [to, delay, reduced])
+  }, [to, delay, reduced, motionScale])
   // The final number is always in the accessible name, even mid count.
   return (
     <>

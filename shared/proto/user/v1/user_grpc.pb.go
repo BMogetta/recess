@@ -4,6 +4,7 @@
 //                        friendship status for DM/room join validation)
 //          notification-service (accept friend request on notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
+//          any service that creates game invites (CanInviteToGame)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -35,6 +36,7 @@ const (
 	UserService_GetMutes_FullMethodName              = "/user.v1.UserService/GetMutes"
 	UserService_AcceptFriendRequest_FullMethodName   = "/user.v1.UserService/AcceptFriendRequest"
 	UserService_GetPresenceVisibility_FullMethodName = "/user.v1.UserService/GetPresenceVisibility"
+	UserService_CanInviteToGame_FullMethodName       = "/user.v1.UserService/CanInviteToGame"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -60,6 +62,12 @@ type UserServiceClient interface {
 	// ws-gateway before it exposes presence. Unknown player IDs are reported
 	// visible: they have no setting and no presence key either.
 	GetPresenceVisibility(ctx context.Context, in *GetPresenceVisibilityRequest, opts ...grpc.CallOption) (*GetPresenceVisibilityResponse, error)
+	// CanInviteToGame decides whether inviter may send invitee a game invite:
+	// never across a block, and only between friends when the invitee set
+	// allow_game_invites=friends_only. Whichever service creates game invites
+	// must call it and drop the invite when allowed=false; user-service owns
+	// both inputs, so callers never read them directly.
+	CanInviteToGame(ctx context.Context, in *CanInviteToGameRequest, opts ...grpc.CallOption) (*CanInviteToGameResponse, error)
 }
 
 type userServiceClient struct {
@@ -120,6 +128,16 @@ func (c *userServiceClient) GetPresenceVisibility(ctx context.Context, in *GetPr
 	return out, nil
 }
 
+func (c *userServiceClient) CanInviteToGame(ctx context.Context, in *CanInviteToGameRequest, opts ...grpc.CallOption) (*CanInviteToGameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CanInviteToGameResponse)
+	err := c.cc.Invoke(ctx, UserService_CanInviteToGame_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -143,6 +161,12 @@ type UserServiceServer interface {
 	// ws-gateway before it exposes presence. Unknown player IDs are reported
 	// visible: they have no setting and no presence key either.
 	GetPresenceVisibility(context.Context, *GetPresenceVisibilityRequest) (*GetPresenceVisibilityResponse, error)
+	// CanInviteToGame decides whether inviter may send invitee a game invite:
+	// never across a block, and only between friends when the invitee set
+	// allow_game_invites=friends_only. Whichever service creates game invites
+	// must call it and drop the invite when allowed=false; user-service owns
+	// both inputs, so callers never read them directly.
+	CanInviteToGame(context.Context, *CanInviteToGameRequest) (*CanInviteToGameResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -167,6 +191,9 @@ func (UnimplementedUserServiceServer) AcceptFriendRequest(context.Context, *Acce
 }
 func (UnimplementedUserServiceServer) GetPresenceVisibility(context.Context, *GetPresenceVisibilityRequest) (*GetPresenceVisibilityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPresenceVisibility not implemented")
+}
+func (UnimplementedUserServiceServer) CanInviteToGame(context.Context, *CanInviteToGameRequest) (*CanInviteToGameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CanInviteToGame not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -279,6 +306,24 @@ func _UserService_GetPresenceVisibility_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_CanInviteToGame_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CanInviteToGameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).CanInviteToGame(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_CanInviteToGame_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).CanInviteToGame(ctx, req.(*CanInviteToGameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -305,6 +350,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPresenceVisibility",
 			Handler:    _UserService_GetPresenceVisibility_Handler,
+		},
+		{
+			MethodName: "CanInviteToGame",
+			Handler:    _UserService_CanInviteToGame_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

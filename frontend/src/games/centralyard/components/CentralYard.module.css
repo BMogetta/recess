@@ -314,6 +314,29 @@
   --cy-accent: var(--color-warning);
 }
 
+/* Earned tokens show only a value, so the tint alone would tell the goods
+   apart: each good also gets its own outline (shape plus border style), which
+   reads in every colour vision palette. */
+.token[data-card="phone"] {
+  border-radius: var(--radius-md);
+}
+.token[data-card="shiv"] {
+  border-width: 3px;
+  border-style: double;
+}
+.token[data-card="clothes"] {
+  border-radius: var(--radius-md);
+  border-style: dashed;
+}
+.token[data-card="tea"] {
+  border-style: dotted;
+}
+.token[data-card="cigs"] {
+  border-radius: var(--radius-md);
+  border-width: 3px;
+  border-style: double;
+}
+
 .stackTop {
   grid-row: span 2;
   font-size: var(--text-xl);

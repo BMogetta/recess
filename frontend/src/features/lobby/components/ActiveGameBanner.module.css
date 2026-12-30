@@ -14,7 +14,7 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   margin: var(--space-4) var(--space-8) 0;
-  animation: slideIn 0.2s ease;
+  animation: slideIn calc(0.2s * var(--motion-scale)) ease;
 }
 
 @keyframes slideIn {
@@ -40,7 +40,7 @@
   border-radius: 50%;
   background: var(--color-warning);
   box-shadow: 0 0 8px var(--color-warning);
-  animation: pulse 1.5s ease infinite;
+  animation: pulse calc(1.5s * var(--motion-scale)) ease infinite;
   flex-shrink: 0;
 }
 
