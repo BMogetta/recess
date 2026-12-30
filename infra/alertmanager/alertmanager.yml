@@ -1,0 +1,12 @@
+# Local Alertmanager: collects alerts from the local Prometheus so rules can
+# be exercised before they reach the cluster. No notification channel is
+# configured; firing alerts are visible in the UI at http://127.0.0.1:59093.
+route:
+  receiver: local
+  group_by: [alertname, stream, group, queue]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: local

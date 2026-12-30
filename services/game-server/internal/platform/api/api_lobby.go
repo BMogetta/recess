@@ -212,7 +212,7 @@ func handleJoinRoom(svc *lobby.Service, hub *ws.Hub, st store.Store) http.Handle
 			writeLobbyError(w, err)
 			return
 		}
-		hub.Broadcast(view.Room.ID, ws.Event{
+		hub.Broadcast(r.Context(), view.Room.ID, ws.Event{
 			Type:    ws.EventPlayerJoined,
 			Payload: view,
 		})
@@ -248,14 +248,14 @@ func handleLeaveRoom(svc *lobby.Service, hub *ws.Hub) http.HandlerFunc {
 			return
 		}
 		if result.RoomClosed {
-			hub.Broadcast(roomID, ws.Event{Type: ws.EventRoomClosed, Payload: nil})
+			hub.Broadcast(r.Context(), roomID, ws.Event{Type: ws.EventRoomClosed, Payload: nil})
 		} else if result.NewOwnerID != nil {
-			hub.Broadcast(roomID, ws.Event{
+			hub.Broadcast(r.Context(), roomID, ws.Event{
 				Type:    ws.EventOwnerChanged,
 				Payload: map[string]any{"owner_id": result.NewOwnerID},
 			})
 		} else {
-			hub.Broadcast(roomID, ws.Event{
+			hub.Broadcast(r.Context(), roomID, ws.Event{
 				Type:    ws.EventPlayerLeft,
 				Payload: map[string]string{"player_id": playerID.String()},
 			})
@@ -338,7 +338,7 @@ func handleUpdateRoomSetting(svc *lobby.Service, hub *ws.Hub) http.HandlerFunc {
 			writeLobbyError(w, err)
 			return
 		}
-		hub.Broadcast(roomID, ws.Event{
+		hub.Broadcast(r.Context(), roomID, ws.Event{
 			Type:    ws.EventSettingUpdated,
 			Payload: map[string]any{"key": key, "value": req.Value},
 		})

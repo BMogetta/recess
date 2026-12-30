@@ -20,6 +20,7 @@ import (
 
 	sharedevents "github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
+	"github.com/recess/shared/tracing"
 )
 
 const (
@@ -56,7 +57,7 @@ func New(rdb *redis.Client, log *slog.Logger, revoker SessionRevoker, consumerNa
 
 // Run blocks until ctx is cancelled.
 func (c *Consumer) Run(ctx context.Context) error {
-	c.log.Info("auth consumer starting", "stream", streamPlayerBanned, "group", consumerGroup)
+	c.log.InfoContext(ctx, "auth consumer starting", "stream", streamPlayerBanned, "group", consumerGroup)
 	return c.worker.Run(ctx)
 }
 
@@ -74,14 +75,14 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	// Revoke all refresh sessions in the DB so the player cannot obtain new tokens.
 	if c.revoker != nil {
 		if err := c.revoker.RevokeAllSessions(ctx, playerID); err != nil {
-			c.log.Error("failed to revoke sessions for banned player", "player_id", playerID, "error", err)
+			c.log.ErrorContext(ctx, "failed to revoke sessions for banned player", "player_id", playerID, "error", err)
 		}
 	}
 
 	// Publish player.session.revoked so ws-gateway closes the connection.
 	// session_id is empty — ws-gateway matches on player_id and closes all connections.
 	revoked := sharedevents.PlayerSessionRevoked{
-		Meta:      sharedevents.Meta{EventID: uuid.New().String(), Version: 1},
+		Meta:      sharedevents.Meta{EventID: uuid.New().String(), Version: 1, Trace: tracing.Inject(ctx)},
 		PlayerID:  playerID.String(),
 		SessionID: "", // ws-gateway closes all sessions for this player
 		Reason:    "banned",
@@ -95,6 +96,6 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return fmt.Errorf("publish player.session.revoked: %w", err)
 	}
 
-	c.log.Info("player banned: session revoked", "player_id", playerID, "ban_event_id", evt.EventID)
+	c.log.InfoContext(ctx, "player banned: session revoked", "player_id", playerID, "ban_event_id", evt.EventID)
 	return nil
 }

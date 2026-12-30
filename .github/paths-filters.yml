@@ -34,6 +34,9 @@ game-server:
   - 'shared/domain/rating/**'
   - 'shared/domain/matchmaking/**'
   - 'shared/platform/**'
+  - 'shared/asynqx/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 auth-service:
   - 'services/auth-service/**'
@@ -50,6 +53,8 @@ auth-service:
   - 'shared/go.mod'
   - 'shared/go.sum'
   - 'shared/events/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 user-service:
   - 'services/user-service/**'
@@ -68,6 +73,9 @@ user-service:
   - 'shared/events/**'
   - 'shared/proto/user/**'
   - 'shared/achievements/**'
+  - 'shared/asynqx/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 chat-service:
   - 'services/chat-service/**'
@@ -83,6 +91,8 @@ chat-service:
   - 'shared/go.mod'
   - 'shared/go.sum'
   - 'shared/proto/user/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 rating-service:
   - 'services/rating-service/**'
@@ -102,6 +112,8 @@ rating-service:
   - 'shared/proto/rating/**'
   - 'shared/domain/rating/**'
   - 'shared/platform/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 match-service:
   - 'services/match-service/**'
@@ -125,6 +137,8 @@ match-service:
   - 'shared/domain/rating/**'
   - 'shared/domain/matchmaking/**'
   - 'shared/platform/**'
+  - 'shared/asynqx/**'
+  - 'shared/tracing/**'
 
 notification-service:
   - 'services/notification-service/**'
@@ -143,6 +157,9 @@ notification-service:
   - 'shared/events/**'
   - 'shared/ws/**'
   - 'shared/proto/user/**'
+  - 'shared/asynqx/**'
+  - 'shared/pgpool/**'
+  - 'shared/tracing/**'
 
 ws-gateway:
   - 'services/ws-gateway/**'
@@ -161,6 +178,7 @@ ws-gateway:
   - 'shared/ws/**'
   - 'shared/proto/game/**'
   - 'shared/proto/user/**'
+  - 'shared/tracing/**'
 
 # CI-only: workspace-wide build inputs that can break any Go module. When this
 # group matches, CI runs lint and tests for every go.work module. Docker builds

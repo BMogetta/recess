@@ -145,13 +145,13 @@ func (svc *Service) BroadcastMove(
 ) {
 	game, err := svc.registry.Get(result.Session.GameID)
 	if err != nil {
-		hub.Broadcast(result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
+		hub.Broadcast(ctx, result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
 		return
 	}
 
 	sf, ok := game.(engine.StateFilter)
 	if !ok {
-		hub.Broadcast(result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
+		hub.Broadcast(ctx, result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
 		return
 	}
 
@@ -163,7 +163,7 @@ func (svc *Service) BroadcastMove(
 	spectatorResult := result
 	spectatorResult.State = sf.FilterState(result.State, engine.PlayerID(""))
 
-	hub.BroadcastToRoom(
+	hub.BroadcastToRoom(ctx, 
 		result.Session.RoomID,
 		playerIDs,
 		func(playerID uuid.UUID) ws.Event {
@@ -189,25 +189,25 @@ func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, se
 
 	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
-		hub.Broadcast(session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, event)
 		return
 	}
 
 	game, err := svc.registry.Get(session.GameID)
 	if err != nil {
-		hub.Broadcast(session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, event)
 		return
 	}
 
 	sf, ok := game.(engine.StateFilter)
 	if !ok {
-		hub.Broadcast(session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, event)
 		return
 	}
 
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
-		hub.Broadcast(session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, event)
 		return
 	}
 
@@ -229,7 +229,7 @@ func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, se
 
 	spectatorSession := projectSession(engine.PlayerID(""))
 
-	hub.BroadcastToRoom(
+	hub.BroadcastToRoom(ctx, 
 		session.RoomID,
 		playerIDs,
 		func(playerID uuid.UUID) ws.Event {
@@ -736,7 +736,7 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 		svc.log.Error("OnAllReady: clear ready votes", "session_id", session.ID, "error", err)
 	}
 	if hub != nil {
-		hub.Broadcast(session.RoomID, ws.Event{
+		hub.Broadcast(ctx, session.RoomID, ws.Event{
 			Type:    ws.EventGameReady,
 			Payload: map[string]any{"session_id": session.ID},
 		})

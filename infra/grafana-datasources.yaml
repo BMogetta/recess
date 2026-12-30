@@ -13,6 +13,19 @@ datasources:
     uid: loki
     access: proxy
     url: http://loki:3100
+    jsonData:
+      # Log -> trace links. OTLP logs carry trace_id as structured metadata
+      # (label matcher); text logs carry it as trace_id=<hex> (regex).
+      derivedFields:
+        - name: TraceID
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: '$${__value.raw}'
+        - name: TraceID (text)
+          matcherRegex: 'trace_id=(\w+)'
+          datasourceUid: tempo
+          url: '$${__value.raw}'
 
   - name: Tempo
     type: tempo

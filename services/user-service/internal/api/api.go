@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/user-service/internal/store"
 	sharedmw "github.com/recess/shared/middleware"
 )
@@ -14,6 +15,12 @@ import (
 func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
+	r.Use(otelchi.Middleware("user-service",
+		otelchi.WithChiRoutes(r),
+		otelchi.WithFilter(func(r *http.Request) bool {
+			return r.URL.Path != "/metrics" && r.URL.Path != "/healthz"
+		}),
+	))
 	r.Use(sharedmw.MaxBodySize(64 << 10)) // 64 KB
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

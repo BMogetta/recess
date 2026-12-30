@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -62,7 +63,7 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 	rows, err := h.store.GetLeaderboard(r.Context(), gameID, limit, offset, leaderboardMinGames, includeBots)
 	if err != nil {
-		h.log.Error("handler: get leaderboard", "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: get leaderboard", "game_id", sanitizeLog(gameID), "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -92,7 +93,7 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 
 	total, err := h.store.CountLeaderboard(r.Context(), gameID, leaderboardMinGames, includeBots)
 	if err != nil {
-		h.log.Error("handler: count leaderboard", "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: count leaderboard", "game_id", sanitizeLog(gameID), "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -123,7 +124,7 @@ func (h *Handler) handlePlayerRating(w http.ResponseWriter, r *http.Request) {
 
 	pr, err := h.store.GetRating(r.Context(), playerID, gameID)
 	if err != nil {
-		h.log.Error("handler: get rating", "player_id", rawID, "game_id", gameID, "error", err)
+		h.log.ErrorContext(r.Context(), "handler: get rating", "player_id", playerID, "game_id", sanitizeLog(gameID), "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -159,4 +160,11 @@ func queryInt(r *http.Request, key string, fallback int) int {
 		return fallback
 	}
 	return n
+}
+
+// sanitizeLog strips line breaks from a request-supplied value before it is
+// logged, so it cannot forge extra log lines.
+func sanitizeLog(v string) string {
+	v = strings.ReplaceAll(v, "\n", "")
+	return strings.ReplaceAll(v, "\r", "")
 }

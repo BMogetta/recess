@@ -6,7 +6,13 @@ import (
 	"fmt"
 
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/recess/shared/tracing"
 )
+
+// messagingSystem is the messaging.system attribute on stream spans.
+const messagingSystem = "redis_streams"
 
 const defaultMaxLen int64 = 10000
 
@@ -40,16 +46,35 @@ func NewProducer(rdb *redis.Client, opts ...ProducerOption) *Producer {
 
 // Publish JSON-marshals payload and XADDs it to stream. Returns the
 // assigned stream ID (e.g. "1717254000000-0").
-func (p *Producer) Publish(ctx context.Context, stream string, payload any) (string, error) {
+//
+// When ctx carries a span, Publish starts a producer span and writes its
+// W3C trace context as extra entry fields ("traceparent", "tracestate")
+// next to "payload", so the consumer span joins the same trace. Without a
+// span the entry holds only "payload", as before.
+func (p *Producer) Publish(ctx context.Context, stream string, payload any) (id string, err error) {
 	data, err := json.Marshal(payload)
 	if err != nil {
 		return "", fmt.Errorf("marshal: %w", err)
 	}
-	id, err := p.rdb.XAdd(ctx, &redis.XAddArgs{
+	values := map[string]any{fieldPayload: data}
+	if trace.SpanContextFromContext(ctx).IsValid() {
+		var span trace.Span
+		ctx, span = tracing.StartProducer(ctx, messagingSystem, stream)
+		defer func() {
+			if err == nil {
+				span.SetAttributes(tracing.AttrMessagingMessageID.String(id))
+			}
+			tracing.EndSpan(span, err)
+		}()
+		for k, v := range tracing.Inject(ctx) {
+			values[k] = v
+		}
+	}
+	id, err = p.rdb.XAdd(ctx, &redis.XAddArgs{
 		Stream: stream,
 		MaxLen: p.maxLen,
 		Approx: true,
-		Values: map[string]any{"payload": data},
+		Values: values,
 	}).Result()
 	if err != nil {
 		return "", fmt.Errorf("xadd %s: %w", stream, err)

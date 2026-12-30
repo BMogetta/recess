@@ -32,10 +32,15 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	// up below we fan-out to both — the OTel handler alone would swallow
 	// logs whenever the collector is down, which masks real errors on the
 	// os.Exit paths (config.MustEnv, shared/redis.Connect).
-	textHandler := slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+	textHandler := NewTraceHandler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelDebug,
-	})
+	}))
 	slog.SetDefault(slog.New(textHandler))
+
+	// The propagator is installed even when the collector is unreachable:
+	// inbound and async trace context must still flow through this service
+	// so downstream services that do export keep one trace per request.
+	otel.SetTextMapPropagator(propagation.TraceContext{})
 
 	res, err := resource.New(ctx,
 		resource.WithAttributes(semconv.ServiceName(serviceName)),
@@ -62,7 +67,6 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 		sdktrace.WithResource(res),
 	)
 	otel.SetTracerProvider(tracerProvider)
-	otel.SetTextMapPropagator(propagation.TraceContext{})
 
 	// ── Metrics ───────────────────────────────────────────────────────────────
 	metricExporter, err := otlpmetricgrpc.New(ctx,

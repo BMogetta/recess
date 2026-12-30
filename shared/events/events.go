@@ -29,6 +29,10 @@ type Meta struct {
 	EventID    string    `json:"event_id"`    // UUID — idempotency key for consumers
 	OccurredAt time.Time `json:"occurred_at"` // when the event happened
 	Version    int       `json:"version"`     // schema version, starts at 1
+	// Trace is the publisher's W3C trace context (shared/tracing.Inject).
+	// Set only on Redis Pub/Sub events; Streams and Asynq carry it outside
+	// the payload. Optional: consumers must accept events without it.
+	Trace map[string]string `json:"trace,omitempty"`
 }
 
 // ─── game-service events ─────────────────────────────────────────────────────

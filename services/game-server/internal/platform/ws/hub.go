@@ -2,7 +2,6 @@ package ws
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -64,64 +63,54 @@ func NewHubWithRedis(rdb *redis.Client) *Hub {
 }
 
 // Broadcast publishes an event to all clients in a room via Redis.
-func (h *Hub) Broadcast(roomID uuid.UUID, event Event) {
+//
+// ctx supplies the trace context forwarded to ws-gateway; its cancellation
+// is ignored so a broadcast issued at the end of a request still goes out.
+func (h *Hub) Broadcast(ctx context.Context, roomID uuid.UUID, event Event) {
 	if h == nil || h.rdb == nil {
 		return
 	}
-	data, err := json.Marshal(event)
+	env, err := sharedws.NewRoomMessage(ctx, false, event)
 	if err != nil {
-		slog.Error("ws: marshal event", "error", err)
+		slog.ErrorContext(ctx, "ws: marshal room message", "error", err)
 		return
 	}
-	env, err := json.Marshal(sharedws.FilteredEnvelope{Data: data})
-	if err != nil {
-		slog.Error("ws: marshal envelope", "error", err)
-		return
-	}
-	if err := h.rdb.Publish(context.Background(), sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
-		slog.Error("ws: redis publish room", "error", err)
+	if err := h.rdb.Publish(context.WithoutCancel(ctx), sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
+		slog.ErrorContext(ctx, "ws: redis publish room", "error", err)
 	}
 }
 
 // BroadcastFiltered publishes playerEvent to non-spectators and spectatorEvent
 // to spectators in a room.
-func (h *Hub) BroadcastFiltered(roomID uuid.UUID, playerEvent Event, spectatorEvent Event) {
+func (h *Hub) BroadcastFiltered(ctx context.Context, roomID uuid.UUID, playerEvent Event, spectatorEvent Event) {
 	if h == nil || h.rdb == nil {
 		return
 	}
+	pubCtx := context.WithoutCancel(ctx)
 	if playerEvent.Payload != nil {
-		playerData, err := json.Marshal(playerEvent)
+		playerEnv, err := sharedws.NewRoomMessage(ctx, false, playerEvent)
 		if err != nil {
-			slog.Error("ws: BroadcastFiltered marshal player event", "error", err)
+			slog.ErrorContext(ctx, "ws: BroadcastFiltered marshal player message", "error", err)
 			return
 		}
-		playerEnv, err := json.Marshal(sharedws.FilteredEnvelope{Data: playerData})
-		if err != nil {
-			slog.Error("ws: BroadcastFiltered marshal player envelope", "error", err)
-			return
-		}
-		if err := h.rdb.Publish(context.Background(), sharedws.RoomChannelKey(roomID), playerEnv).Err(); err != nil {
-			slog.Error("ws: redis publish player event", "error", err)
+		if err := h.rdb.Publish(pubCtx, sharedws.RoomChannelKey(roomID), playerEnv).Err(); err != nil {
+			slog.ErrorContext(ctx, "ws: redis publish player event", "error", err)
 		}
 	}
-	spectatorData, err := json.Marshal(spectatorEvent)
+	spectatorEnv, err := sharedws.NewRoomMessage(ctx, true, spectatorEvent)
 	if err != nil {
-		slog.Error("ws: BroadcastFiltered marshal spectator event", "error", err)
+		slog.ErrorContext(ctx, "ws: BroadcastFiltered marshal spectator message", "error", err)
 		return
 	}
-	spectatorEnv, err := json.Marshal(sharedws.FilteredEnvelope{Spectators: true, Data: spectatorData})
-	if err != nil {
-		slog.Error("ws: BroadcastFiltered marshal spectator envelope", "error", err)
-		return
-	}
-	if err := h.rdb.Publish(context.Background(), sharedws.RoomChannelKey(roomID), spectatorEnv).Err(); err != nil {
-		slog.Error("ws: redis publish spectator event", "error", err)
+	if err := h.rdb.Publish(pubCtx, sharedws.RoomChannelKey(roomID), spectatorEnv).Err(); err != nil {
+		slog.ErrorContext(ctx, "ws: redis publish spectator event", "error", err)
 	}
 }
 
 // BroadcastToRoom publishes per-player events to each player's channel and
 // the spectator event to the room channel.
 func (h *Hub) BroadcastToRoom(
+	ctx context.Context,
 	roomID uuid.UUID,
 	playerIDs []uuid.UUID,
 	eventFn func(playerID uuid.UUID) Event,
@@ -130,28 +119,23 @@ func (h *Hub) BroadcastToRoom(
 	if h == nil || h.rdb == nil {
 		return
 	}
+	pubCtx := context.WithoutCancel(ctx)
 	for _, playerID := range playerIDs {
-		event := eventFn(playerID)
-		data, err := json.Marshal(event)
+		data, err := sharedws.NewPlayerMessage(ctx, eventFn(playerID))
 		if err != nil {
-			slog.Error("ws: BroadcastToRoom marshal player event", "player_id", playerID, "error", err)
+			slog.ErrorContext(ctx, "ws: BroadcastToRoom marshal player event", "player_id", playerID, "error", err)
 			continue
 		}
-		if err := h.rdb.Publish(context.Background(), sharedws.PlayerChannelKey(playerID), data).Err(); err != nil {
-			slog.Error("ws: BroadcastToRoom redis publish player", "player_id", playerID, "error", err)
+		if err := h.rdb.Publish(pubCtx, sharedws.PlayerChannelKey(playerID), data).Err(); err != nil {
+			slog.ErrorContext(ctx, "ws: BroadcastToRoom redis publish player", "player_id", playerID, "error", err)
 		}
 	}
-	spectatorData, err := json.Marshal(spectatorEvent)
+	spectatorEnv, err := sharedws.NewRoomMessage(ctx, true, spectatorEvent)
 	if err != nil {
-		slog.Error("ws: BroadcastToRoom marshal spectator event", "error", err)
+		slog.ErrorContext(ctx, "ws: BroadcastToRoom marshal spectator message", "error", err)
 		return
 	}
-	spectatorEnv, err := json.Marshal(sharedws.FilteredEnvelope{Spectators: true, Data: spectatorData})
-	if err != nil {
-		slog.Error("ws: BroadcastToRoom marshal spectator envelope", "error", err)
-		return
-	}
-	if err := h.rdb.Publish(context.Background(), sharedws.RoomChannelKey(roomID), spectatorEnv).Err(); err != nil {
-		slog.Error("ws: BroadcastToRoom redis publish spectator", "error", err)
+	if err := h.rdb.Publish(pubCtx, sharedws.RoomChannelKey(roomID), spectatorEnv).Err(); err != nil {
+		slog.ErrorContext(ctx, "ws: BroadcastToRoom redis publish spectator", "error", err)
 	}
 }

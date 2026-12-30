@@ -240,7 +240,7 @@ func handlePlayerReady(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Ha
 		} else {
 			// Broadcast partial progress so clients can show "waiting" UI.
 			session, _ := st.GetGameSession(r.Context(), sessionID)
-			hub.Broadcast(session.RoomID, ws.Event{
+			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type:    ws.EventPlayerReady,
 				Payload: result,
 			})
@@ -322,7 +322,7 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 			if err != nil {
 				slog.Error("rematch: auto-start failed", "room_id", roomID, "error", err)
 				// Fall back to sending players to the room.
-				hub.Broadcast(roomID, ws.Event{
+				hub.Broadcast(r.Context(), roomID, ws.Event{
 					Type:    ws.EventRematchReady,
 					Payload: map[string]any{"room_id": roomID},
 				})
@@ -343,7 +343,7 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 				slog.Info("rematch: new session started", "room_id", roomID, "session_id", newSession.ID)
 			}
 		} else {
-			hub.Broadcast(roomID, ws.Event{
+			hub.Broadcast(r.Context(), roomID, ws.Event{
 				Type: ws.EventRematchVote,
 				Payload: map[string]any{
 					"player_id":     playerID.String(),
@@ -492,12 +492,12 @@ func handleVotePause(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 			// Use the DB-assigned suspended_at so the broadcast timestamp
 			// matches persisted state exactly — otherwise replay / audit
 			// tooling would see a fresh wall-clock reading per handler call.
-			hub.Broadcast(session.RoomID, ws.Event{
+			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type:    ws.EventSessionSuspended,
 				Payload: map[string]any{"suspended_at": session.SuspendedAt},
 			})
 		} else {
-			hub.Broadcast(session.RoomID, ws.Event{
+			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type: ws.EventPauseVoteUpdate,
 				Payload: map[string]any{
 					"votes":    result.Votes,
@@ -553,12 +553,12 @@ func handleVoteResume(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 			// restarts on resume (ResumeSession back-dates it by 60% of the
 			// turn timeout). Use it instead of a fresh wall-clock reading
 			// so the broadcast is deterministic and replayable.
-			hub.Broadcast(session.RoomID, ws.Event{
+			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type:    ws.EventSessionResumed,
 				Payload: map[string]any{"resumed_at": session.LastMoveAt},
 			})
 		} else {
-			hub.Broadcast(session.RoomID, ws.Event{
+			hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 				Type: ws.EventResumeVoteUpdate,
 				Payload: map[string]any{
 					"votes":    result.Votes,
@@ -592,7 +592,7 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			return
 		}
 
-		hub.Broadcast(session.RoomID, ws.Event{
+		hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 			Type:    ws.EventRoomClosed,
 			Payload: nil,
 		})

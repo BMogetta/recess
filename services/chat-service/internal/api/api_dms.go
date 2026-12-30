@@ -49,7 +49,7 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 		// --- Privacy gate: respect receiver's allow_dms setting -----------------
 		allowDMs, err := st.GetAllowDMs(r.Context(), receiverID)
 		if err != nil {
-			slog.Error("failed to fetch allow_dms setting", "receiver", receiverID, "error", err)
+			slog.ErrorContext(r.Context(), "failed to fetch allow_dms setting", "receiver", receiverID, "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to check recipient settings")
 			return
 		}
@@ -62,13 +62,13 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 		// Fails closed: without a user-service answer the DM is rejected, the
 		// same way the friends_only gate has always behaved.
 		if uc == nil {
-			slog.Warn("DM relationship gate: user checker unavailable, rejecting")
+			slog.WarnContext(r.Context(), "DM relationship gate: user checker unavailable, rejecting")
 			writeError(w, http.StatusForbidden, "cannot send a direct message to this player")
 			return
 		}
 		relationship, err := uc.FriendshipStatus(r.Context(), senderID.String(), receiverID.String())
 		if err != nil {
-			slog.Error("failed to check relationship", "sender", senderID, "receiver", receiverID, "error", err)
+			slog.ErrorContext(r.Context(), "failed to check relationship", "sender", senderID, "receiver", receiverID, "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to verify relationship")
 			return
 		}

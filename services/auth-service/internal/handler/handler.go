@@ -137,33 +137,33 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 
 	accessToken, err := exchangeCode(ctx, h.clientID, h.clientSecret, code)
 	if err != nil {
-		slog.Error("auth: exchange code", "error", err)
+		slog.ErrorContext(ctx, "auth: exchange code", "error", err)
 		http.Error(w, "oauth failed", http.StatusBadGateway)
 		return
 	}
 
 	ghUser, err := fetchGitHubUser(ctx, accessToken)
 	if err != nil {
-		slog.Error("auth: fetch github user", "error", err)
+		slog.ErrorContext(ctx, "auth: fetch github user", "error", err)
 		http.Error(w, "failed to fetch user", http.StatusBadGateway)
 		return
 	}
 
 	email, err := fetchPrimaryEmail(ctx, accessToken)
 	if err != nil {
-		slog.Error("auth: fetch email", "error", err)
+		slog.ErrorContext(ctx, "auth: fetch email", "error", err)
 		http.Error(w, "failed to fetch email", http.StatusBadGateway)
 		return
 	}
 
 	allowed, err := h.store.IsEmailAllowed(ctx, email)
 	if err != nil {
-		slog.Error("auth: check email", "error", err)
+		slog.ErrorContext(ctx, "auth: check email", "error", err)
 		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
 		return
 	}
 	if !allowed {
-		slog.Warn("auth: email not allowed", "email", maskEmail(email))
+		slog.WarnContext(ctx, "auth: email not allowed", "email", maskEmail(email))
 		http.Redirect(w, r, "/?error=email_not_allowed", http.StatusTemporaryRedirect)
 		return
 	}
@@ -180,21 +180,21 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		Username:   sanitizeUsername(ghUser.Login),
 	})
 	if err != nil {
-		slog.Error("auth: upsert identity", "error", err)
+		slog.ErrorContext(ctx, "auth: upsert identity", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	player, err := h.store.GetPlayer(ctx, identity.PlayerID)
 	if err != nil {
-		slog.Error("auth: get player", "player_id", identity.PlayerID, "error", err)
+		slog.ErrorContext(ctx, "auth: get player", "player_id", identity.PlayerID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
 	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
 	if err != nil {
-		slog.Error("auth: sign token", "error", err)
+		slog.ErrorContext(ctx, "auth: sign token", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -208,7 +208,7 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
 	})
 	if err != nil {
-		slog.Error("auth: create session", "player_id", player.ID, "error", err)
+		slog.ErrorContext(ctx, "auth: create session", "player_id", player.ID, "error", err)
 		// Still set the access token — the user can log in, just won't have refresh.
 	}
 
@@ -229,7 +229,7 @@ func (h *Handler) HandleMe(w http.ResponseWriter, r *http.Request) {
 
 	player, err := h.store.GetPlayer(r.Context(), playerID)
 	if err != nil {
-		slog.Error("auth: get player for /me", "player_id", playerID, "error", err)
+		slog.ErrorContext(r.Context(), "auth: get player for /me", "player_id", playerID, "error", err)
 		http.Error(w, "player not found", http.StatusNotFound)
 		return
 	}
@@ -258,7 +258,7 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(middleware.RefreshCookieName); err == nil {
 		if sessionID, err := uuid.Parse(c.Value); err == nil {
 			if err := h.store.RevokeSession(r.Context(), sessionID); err != nil {
-				slog.Error("auth: revoke session on logout", "session_id", sessionID, "error", err)
+				slog.ErrorContext(r.Context(), "auth: revoke session on logout", "session_id", sessionID, "error", err)
 			}
 		}
 	}
@@ -294,7 +294,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	// Check if the player is banned — if so, revoke and reject.
 	banned, err := h.store.CheckActiveBan(ctx, sess.PlayerID)
 	if err != nil {
-		slog.Error("auth: check ban on refresh", "player_id", sess.PlayerID, "error", err)
+		slog.ErrorContext(ctx, "auth: check ban on refresh", "player_id", sess.PlayerID, "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
@@ -308,7 +308,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	// Fetch player to get current role/username for the new JWT.
 	player, err := h.store.GetPlayer(ctx, sess.PlayerID)
 	if err != nil {
-		slog.Error("auth: get player on refresh", "player_id", sess.PlayerID, "error", err)
+		slog.ErrorContext(ctx, "auth: get player on refresh", "player_id", sess.PlayerID, "error", err)
 		authjwt.ClearAllCookies(w)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "player not found"})
 		return
@@ -316,7 +316,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 
 	// Rotate: revoke current session, create new one.
 	if err := h.store.RevokeSession(ctx, sessionID); err != nil {
-		slog.Error("auth: revoke old session", "session_id", sessionID, "error", err)
+		slog.ErrorContext(ctx, "auth: revoke old session", "session_id", sessionID, "error", err)
 	}
 
 	newSessionID, err := h.store.CreateSession(ctx, CreateSessionParams{
@@ -327,14 +327,14 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
 	})
 	if err != nil {
-		slog.Error("auth: create rotated session", "player_id", player.ID, "error", err)
+		slog.ErrorContext(ctx, "auth: create rotated session", "player_id", player.ID, "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
 
 	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
 	if err != nil {
-		slog.Error("auth: sign token on refresh", "error", err)
+		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}

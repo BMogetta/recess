@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
@@ -25,6 +27,7 @@ import (
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/userclient"
 	"github.com/recess/game-server/internal/platform/ws"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
@@ -98,6 +101,7 @@ func main() {
 	defer func() { _ = asynqClient.Close() }()
 	asynqInspector := asynq.NewInspector(asynqRedis)
 	defer func() { _ = asynqInspector.Close() }()
+	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, "game"))
 
 	timer := runtime.NewAsynqTimer(asynqClient, asynqInspector)
 	runtimeService.SetTimer(timer)
@@ -111,7 +115,9 @@ func main() {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		os.Exit(1)
 	}
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+	)
 	lobbyv1.RegisterLobbyServiceServer(grpcServer, grpchandler.NewLobbyHandler(lobbyService, st))
 	gamev1.RegisterGameServiceServer(grpcServer, grpchandler.NewGameHandler(lobbyService, runtimeService, st, hub))
 	if config.Env("ENV", "development") != "production" {
@@ -133,6 +139,7 @@ func main() {
 		Queues:      map[string]int{"game": 1},
 	})
 	mux := asynq.NewServeMux()
+	mux.Use(asynqx.Middleware())
 	mux.HandleFunc(runtime.TypeTurnTimeout, timerHandlers.HandleTurnTimeout)
 	mux.HandleFunc(runtime.TypeReadyTimeout, timerHandlers.HandleReadyTimeout)
 	go func() {

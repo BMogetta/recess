@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/exaring/otelpgx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/recess/shared/pgpool"
 )
 
 // querier is the common interface satisfied by both *pgxpool.Pool and pgx.Tx.
@@ -42,9 +43,7 @@ func New(ctx context.Context, databaseURL string) (*PGStore, error) {
 		return nil, fmt.Errorf("failed to parse database URL: %w", err)
 	}
 
-	config.ConnConfig.Tracer = otelpgx.NewTracer()
-
-	pool, err := pgxpool.NewWithConfig(ctx, config)
+	pool, err := pgpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create pgx pool: %w", err)
 	}

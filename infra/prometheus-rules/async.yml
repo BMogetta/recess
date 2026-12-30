@@ -1,0 +1,59 @@
+# Local alert rules for the async transports (Redis Streams + Asynq).
+# Metric names are documented in shared/contracts.md ("Queue and DLQ
+# visibility"). Check with: promtool check rules infra/prometheus-rules/*.yml
+groups:
+  - name: recess-streams
+    rules:
+      # Counter-based so it keeps firing once the DLQ stream hits its
+      # MAXLEN trim cap (the length gauge stops growing there).
+      - alert: StreamDLQGrowing
+        expr: sum by (stream, group) (increase(recess_stream_messages_processed_total{result="dlq"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.group }} moved {{ $labels.stream }} entries to the DLQ"
+          description: "The group gave up on at least one entry in the last 15m. Inspect with XRANGE {{ $labels.stream }}.dlq - +."
+
+      - alert: StreamPendingStuck
+        expr: max by (stream, group) (recess_stream_group_oldest_pending_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.group }} has an unacked {{ $labels.stream }} entry older than 5m"
+          description: "Oldest pending entry was produced {{ $value | humanizeDuration }} ago (age since production, not since delivery). Either the handler keeps failing or the group is working through an old backlog."
+
+      - alert: StreamConsumerLagHigh
+        expr: max by (stream, group) (recess_stream_group_lag) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.group }} is {{ $value }} entries behind on {{ $labels.stream }}"
+
+      - alert: StreamHandlerFailing
+        expr: sum by (stream, group) (rate(recess_stream_messages_processed_total{result=~"retry|dlq"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.group }} handler failing on {{ $labels.stream }}"
+
+  - name: recess-asynq
+    rules:
+      - alert: AsynqQueueLatencyHigh
+        expr: max by (queue) (recess_asynq_queue_latency_seconds) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Asynq queue {{ $labels.queue }}: oldest ready task waited {{ $value | humanizeDuration }}"
+
+      # Asynq trims its archive (10k tasks / 90 days); at the cap this stops
+      # firing, so also watch recess_asynq_tasks_failed_total.
+      - alert: AsynqTasksArchived
+        expr: delta(max by (queue) (recess_asynq_queue_size{state="archived"})[15m:1m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Asynq queue {{ $labels.queue }} archived tasks after exhausting retries"

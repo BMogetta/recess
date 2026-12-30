@@ -245,7 +245,7 @@ func handleRemoveBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 			return
 		}
 
-		hub.Broadcast(roomID, ws.Event{
+		hub.Broadcast(r.Context(), roomID, ws.Event{
 			Type:    ws.EventPlayerLeft,
 			Payload: map[string]string{"player_id": botID.String()},
 		})

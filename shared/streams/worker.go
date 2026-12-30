@@ -10,14 +10,23 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/recess/shared/tracing"
 )
 
 const (
-	defaultBlock         = 5 * time.Second
-	defaultBatch   int64 = 10
-	defaultMaxRetries    = 5
-	defaultClaimMinIdle  = 30 * time.Second
-	defaultClaimInterval = 15 * time.Second
+	defaultBlock                 = 5 * time.Second
+	defaultBatch           int64 = 10
+	defaultMaxRetries            = 5
+	defaultClaimMinIdle          = 30 * time.Second
+	defaultClaimInterval         = 15 * time.Second
+	defaultMetricsInterval       = 15 * time.Second
+
+	fieldPayload = "payload"
+
+	// settleTimeout bounds the post-handler Redis calls (ack, delivery
+	// count, DLQ write) that run detached from the worker's context.
+	settleTimeout = 5 * time.Second
 )
 
 // Worker reads from a single stream within a single consumer group, runs
@@ -42,6 +51,8 @@ type Worker struct {
 	maxRetries    int
 	claimMinIdle  time.Duration
 	claimInterval time.Duration
+	// metricsInterval is how often the group/DLQ gauges are refreshed.
+	metricsInterval time.Duration
 
 	started chan struct{}
 }
@@ -77,6 +88,12 @@ func WithClaimInterval(d time.Duration) WorkerOption {
 	return func(w *Worker) { w.claimInterval = d }
 }
 
+// WithMetricsInterval sets how often the pending, lag and DLQ gauges are
+// refreshed from Redis (default 15s). Zero or negative disables sampling.
+func WithMetricsInterval(d time.Duration) WorkerOption {
+	return func(w *Worker) { w.metricsInterval = d }
+}
+
 // WithDLQStream overrides the DLQ stream name (default: "{stream}.dlq").
 func WithDLQStream(s string) WorkerOption {
 	return func(w *Worker) { w.dlqStream = s }
@@ -95,19 +112,20 @@ func WithLogger(l *slog.Logger) WorkerOption {
 // can tell consumers apart.
 func NewWorker(rdb *redis.Client, stream, group, consumer string, h Handler, opts ...WorkerOption) *Worker {
 	w := &Worker{
-		rdb:           rdb,
-		stream:        stream,
-		group:         group,
-		consumer:      consumer,
-		handler:       h,
-		dlqStream:     stream + ".dlq",
-		log:           slog.Default(),
-		block:         defaultBlock,
-		batch:         defaultBatch,
-		maxRetries:    defaultMaxRetries,
-		claimMinIdle:  defaultClaimMinIdle,
-		claimInterval: defaultClaimInterval,
-		started:       make(chan struct{}),
+		rdb:             rdb,
+		stream:          stream,
+		group:           group,
+		consumer:        consumer,
+		handler:         h,
+		dlqStream:       stream + ".dlq",
+		log:             slog.Default(),
+		block:           defaultBlock,
+		batch:           defaultBatch,
+		maxRetries:      defaultMaxRetries,
+		claimMinIdle:    defaultClaimMinIdle,
+		claimInterval:   defaultClaimInterval,
+		metricsInterval: defaultMetricsInterval,
+		started:         make(chan struct{}),
 	}
 	for _, opt := range opts {
 		opt(w)
@@ -130,9 +148,10 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	close(w.started)
 	var wg sync.WaitGroup
-	wg.Add(2)
+	wg.Add(3)
 	go func() { defer wg.Done(); w.consumeLoop(ctx) }()
 	go func() { defer wg.Done(); w.claimLoop(ctx) }()
+	go func() { defer wg.Done(); w.metricsLoop(ctx) }()
 	wg.Wait()
 	return nil
 }
@@ -171,7 +190,7 @@ func (w *Worker) consumeLoop(ctx context.Context) {
 			if errors.Is(err, redis.Nil) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				continue
 			}
-			w.log.Error("streams: xreadgroup",
+			w.log.ErrorContext(ctx, "streams: xreadgroup",
 				"stream", w.stream, "group", w.group, "error", err)
 			// Backoff briefly so we don't spin on persistent Redis errors.
 			select {
@@ -208,7 +227,7 @@ func (w *Worker) claimLoop(ctx context.Context) {
 			Count:    w.batch,
 		}).Result()
 		if err != nil {
-			w.log.Error("streams: xautoclaim",
+			w.log.ErrorContext(ctx, "streams: xautoclaim",
 				"stream", w.stream, "group", w.group, "error", err)
 			continue
 		}
@@ -224,16 +243,44 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 	if !ok {
 		// Malformed entry (no payload field) — ack and drop. Cannot
 		// retry usefully; would loop forever otherwise.
-		w.log.Warn("streams: malformed entry, dropping",
+		w.log.WarnContext(ctx, "streams: malformed entry, dropping",
 			"stream", w.stream, "id", m.ID)
-		_ = w.rdb.XAck(ctx, w.stream, w.group, m.ID).Err()
+		ackCtx, cancelAck := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+		_ = w.rdb.XAck(ackCtx, w.stream, w.group, m.ID).Err()
+		cancelAck()
+		messagesProcessed.WithLabelValues(w.stream, w.group, ResultMalformed).Inc()
 		return
 	}
 
-	err := w.handler(ctx, payload)
+	carrier := readTraceCarrier(m)
+	ctx, span := tracing.StartConsumer(ctx, carrier, messagingSystem, w.stream,
+		tracing.AttrMessagingGroup.String(w.group),
+		tracing.AttrMessagingMessageID.String(m.ID),
+	)
+	var err error
+	defer func() {
+		if errors.Is(err, ErrSkipAck) {
+			tracing.EndSpan(span, nil)
+			return
+		}
+		tracing.EndSpan(span, err)
+	}()
+
+	start := time.Now()
+	err = w.handler(ctx, payload)
+	handlerDuration.WithLabelValues(w.stream, w.group).Observe(time.Since(start).Seconds())
+
+	// The handler's outcome must reach Redis even if the worker is shutting
+	// down: acking with a cancelled ctx would leave a handled entry pending
+	// and get it processed again after reclaim. The timeout starts now, so
+	// a slow handler does not eat into it.
+	settleCtx, cancelSettle := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancelSettle()
+
 	if err == nil {
-		if ackErr := w.rdb.XAck(ctx, w.stream, w.group, m.ID).Err(); ackErr != nil {
-			w.log.Error("streams: xack",
+		messagesProcessed.WithLabelValues(w.stream, w.group, ResultOK).Inc()
+		if ackErr := w.rdb.XAck(settleCtx, w.stream, w.group, m.ID).Err(); ackErr != nil {
+			w.log.ErrorContext(ctx, "streams: xack",
 				"stream", w.stream, "id", m.ID, "error", ackErr)
 		}
 		return
@@ -242,23 +289,30 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 	if errors.Is(err, ErrSkipAck) {
 		// Don't ack, don't count this attempt against the retry budget
 		// either. Caller signals shutdown / transient skip.
+		messagesProcessed.WithLabelValues(w.stream, w.group, ResultSkipped).Inc()
 		return
 	}
 
-	count, perr := w.deliveryCount(ctx, m.ID)
+	count, perr := w.deliveryCount(settleCtx, m.ID)
 	if perr != nil {
-		w.log.Error("streams: xpending lookup",
+		w.log.ErrorContext(ctx, "streams: xpending lookup",
 			"stream", w.stream, "id", m.ID, "error", perr)
 		// Don't ack — let claim loop pick it up again later.
+		messagesProcessed.WithLabelValues(w.stream, w.group, ResultRetry).Inc()
 		return
 	}
 
 	if count >= int64(w.maxRetries) {
-		w.toDLQ(ctx, m.ID, payload, err)
+		if w.toDLQ(settleCtx, m.ID, payload, carrier, err) {
+			messagesProcessed.WithLabelValues(w.stream, w.group, ResultDLQ).Inc()
+		} else {
+			messagesProcessed.WithLabelValues(w.stream, w.group, ResultRetry).Inc()
+		}
 		return
 	}
 
-	w.log.Warn("streams: handler failed, will retry",
+	messagesProcessed.WithLabelValues(w.stream, w.group, ResultRetry).Inc()
+	w.log.WarnContext(ctx, "streams: handler failed, will retry",
 		"stream", w.stream, "id", m.ID, "delivery", count, "error", err)
 }
 
@@ -279,36 +333,65 @@ func (w *Worker) deliveryCount(ctx context.Context, id string) (int64, error) {
 	return pending[0].RetryCount, nil
 }
 
-func (w *Worker) toDLQ(ctx context.Context, originalID string, payload []byte, handlerErr error) {
+// toDLQ copies the entry to the DLQ stream and acks the original. It
+// reports whether the entry left the group's pending list.
+//
+// DLQ entry fields: payload, original_id, group, error, failed_at, plus the
+// original trace fields (traceparent/tracestate) when present so the failed
+// trace can be found in Tempo.
+func (w *Worker) toDLQ(ctx context.Context, originalID string, payload []byte, carrier map[string]string, handlerErr error) bool {
+	values := map[string]any{
+		fieldPayload:  payload,
+		"original_id": originalID,
+		"group":       w.group,
+		"error":       handlerErr.Error(),
+		"failed_at":   time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	for k, v := range carrier {
+		values[k] = v
+	}
 	_, err := w.rdb.XAdd(ctx, &redis.XAddArgs{
 		Stream: w.dlqStream,
 		Approx: true,
 		MaxLen: defaultMaxLen,
-		Values: map[string]any{
-			"payload":     payload,
-			"original_id": originalID,
-			"error":       handlerErr.Error(),
-			"failed_at":   time.Now().UTC().Format(time.RFC3339Nano),
-		},
+		Values: values,
 	}).Result()
 	if err != nil {
-		w.log.Error("streams: xadd dlq",
+		w.log.ErrorContext(ctx, "streams: xadd dlq",
 			"dlq", w.dlqStream, "id", originalID, "error", err)
 		// Don't ack — try again on next reclaim. Better duplicate DLQ
 		// entries than losing a message entirely.
-		return
+		return false
 	}
 	if ackErr := w.rdb.XAck(ctx, w.stream, w.group, originalID).Err(); ackErr != nil {
-		w.log.Error("streams: xack after dlq",
+		w.log.ErrorContext(ctx, "streams: xack after dlq",
 			"stream", w.stream, "id", originalID, "error", ackErr)
-		return
+		return false
 	}
-	w.log.Error("streams: routed to DLQ after max retries",
+	w.log.ErrorContext(ctx, "streams: routed to DLQ after max retries",
 		"stream", w.stream, "dlq", w.dlqStream, "id", originalID, "error", handlerErr)
+	return true
+}
+
+// readTraceCarrier picks the propagator fields (traceparent, tracestate)
+// out of an entry. Returns nil when the entry has none.
+func readTraceCarrier(m redis.XMessage) map[string]string {
+	var carrier map[string]string
+	for _, k := range tracing.Fields() {
+		v, ok := m.Values[k].(string)
+		if !ok || v == "" {
+			continue
+		}
+		if carrier == nil {
+			carrier = make(map[string]string, 2)
+		}
+		carrier[k] = v
+	}
+	return carrier
 }
 
 func readPayload(m redis.XMessage) ([]byte, bool) {
-	v, ok := m.Values["payload"]
+	v, ok := m.Values[fieldPayload]
 	if !ok {
 		return nil, false
 	}

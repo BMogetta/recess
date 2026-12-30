@@ -4,7 +4,6 @@ package publisher
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -23,12 +22,12 @@ func New(rdb *redis.Client, log *slog.Logger) *Publisher {
 }
 
 func (p *Publisher) PublishToPlayer(ctx context.Context, playerID uuid.UUID, event sharedws.Event) {
-	data, err := json.Marshal(event)
+	data, err := sharedws.NewPlayerMessage(ctx, event)
 	if err != nil {
-		p.log.Error("publisher: marshal event", "player_id", playerID, "error", err)
+		p.log.ErrorContext(ctx, "publisher: marshal event", "player_id", playerID, "error", err)
 		return
 	}
 	if err := p.rdb.Publish(ctx, sharedws.PlayerChannelKey(playerID), data).Err(); err != nil {
-		p.log.Error("publisher: redis publish", "player_id", playerID, "error", err)
+		p.log.ErrorContext(ctx, "publisher: redis publish", "player_id", playerID, "error", err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/shared/domain/rating"
+	"github.com/recess/shared/pgpool"
 )
 
 // ErrSessionAlreadyProcessed is returned by UpsertRatings when the
@@ -102,9 +103,9 @@ type pgStore struct {
 }
 
 func New(ctx context.Context, connStr string) (Store, error) {
-	pool, err := pgxpool.New(ctx, connStr)
+	pool, err := pgpool.New(ctx, connStr)
 	if err != nil {
-		return nil, fmt.Errorf("pgxpool.New: %w", err)
+		return nil, fmt.Errorf("pgpool.New: %w", err)
 	}
 	if err := pool.Ping(ctx); err != nil {
 		return nil, fmt.Errorf("ping: %w", err)

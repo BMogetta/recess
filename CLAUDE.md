@@ -325,6 +325,13 @@ When running `make up-all`:
 - **Loki + Promtail** — container logs
 - **Prometheus** — metrics scraped from `/metrics` endpoints
 - **Grafana** — dashboards at `http://grafana.localhost`
+- **Alertmanager**: local alerts at `http://127.0.0.1:59093`; Prometheus loads rules from `infra/prometheus-rules/`
+
+Async hops propagate W3C trace context (see `shared/contracts.md` for what is
+covered and the known gaps), and text logs carry `trace_id`/`span_id` when logged with a
+context (`slog.InfoContext(ctx, ...)`). Prefer the `*Context` slog variants
+in request and consumer paths. Trace fields and queue/DLQ metric names are
+listed in `shared/contracts.md`.
 
 ### Turn Timers & Match Expiry
 
