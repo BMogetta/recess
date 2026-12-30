@@ -1,7 +1,7 @@
 # Recess — Redis Key Map
 
 Complete inventory of all Redis keys, structures, TTLs, and ownership.
-Derived from source code audit (queue.go, turn_timer.go, presence.go,
+Derived from source code audit (queue.go, backfill.go, turn_timer.go, presence.go,
 hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ---
@@ -17,16 +17,17 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `game.session.finished`, `player.banned` | STREAM | MAXLEN ~10000 | shared/streams |
 | `{stream}.dlq`    | STREAM        | MAXLEN ~10000| shared/streams (see contracts.md, "Queue and DLQ visibility") |
 | `queue:ranked`    | ZSET          | none         | queue            |
-| `queue:meta:`     | HASH          | none         | queue            |
-| `queue:pending:`  | HASH          | ~30s         | queue            |
-| `queue:player_match:` | STRING    | ~60s         | queue            |
+| `queue:meta:`     | HASH          | 10m (max wait) | queue          |
+| `queue:pending:`  | HASH          | 30s          | queue            |
+| `queue:shadow:`   | HASH          | 10m          | queue            |
+| `queue:player_match:` | STRING    | 60s          | queue            |
 | `queue:in_session:` | STRING      | 2h (safety)  | queue            |
-| `queue:declines:` | HASH          | ~30s         | queue            |
+| `queue:declines:` | LIST          | 1h           | queue            |
 | `queue:ban:`      | STRING        | ban duration | queue            |
-| `queue:lock`      | STRING        | short (~5s)  | queue            |
+| `queue:banned:`   | STRING        | min(ban, 15m)| queue            |
+| `queue:lock`      | STRING        | 4s           | queue            |
 | `bot:known`       | SET           | none         | bot backfill     |
 | `bot:available`   | SET           | none         | bot backfill     |
-| `bot.activate`    | PUB/SUB chan  | ephemeral    | bot backfill     |
 | `ws:room:`        | PUB/SUB chan  | ephemeral    | ws hub           |
 | `ws:player:`      | PUB/SUB chan  | ephemeral    | ws hub           |
 | `rl:`             | ZSET          | sliding      | ratelimit        |
@@ -106,62 +107,100 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 ### `queue:ranked`
 - **Type:** ZSET
 - **Value:** member = `{player_id}`, score = MMR float
-- **TTL:** None (entries removed explicitly on dequeue or match)
-- **Set by:** `queue.Store.Enqueue()` → `ZADD queue:ranked {mmr} {player_id}`
-- **Deleted by:** `queue.Store.Dequeue()` and `FindMatches()` → `ZREM`
-- **Read by:** `FindMatches()` → `ZRANGEWITHSCORES` to find closest MMR pairs
-- **Purpose:** Matchmaking priority queue ordered by MMR. `ZRANGEBYSCORE`
-  with a sliding MMR window finds opponents within rating range.
+- **TTL:** None. An entry lives as long as its `queue:meta:` hash: the
+  matchmaking tick evicts an entry whose metadata expired (see below).
+- **Set by:** `Enqueue()` (Lua: refuses if already queued, confirming a
+  match, in a ranked session or platform-banned) and the re-queue of a
+  player whose proposal fell through
+- **Deleted by:** `Dequeue()` (Lua, together with the metadata), the proposal
+  script, the eviction of an expired entry, and the `player.banned` consumer
+- **Read by:** `proposeMatches()` → `ZRANGE ... WITHSCORES` snapshot fed to the
+  in-memory matchmaker; `BackfillScan()`
+- **Purpose:** Matchmaking pool ordered by MMR.
 - **Note:** A player's position can be checked with `ZRANK queue:ranked {player_id}`.
 
 ---
 
 ### `queue:meta:{player_id}`
 - **Type:** HASH
-- **TTL:** None (deleted when player dequeues or is matched)
+- **TTL:** 10 minutes (`QueueMetaTTL`), set at enqueue and not refreshed. It
+  is the maximum wait: the next tick after it expires removes the
+  `queue:ranked` entry and sends `queue_left` with reason `queue_timeout`.
+  This bounds entries left by players who closed the app without leaving.
 - **Fields:**
   ```
-  joined_at   string    RFC3339 — used to widen MMR window over time
-  mmr         string    float as string — snapshot at enqueue time
-  game_id     string    which game they queued for
+  joined_at   string    RFC3339, used to widen the MMR window over time
+  mmr         string    float as string, snapshot at enqueue time
   ```
-- **Set by:** `queue.Store.Enqueue()` → `HSET queue:meta:{id} ...`
-- **Deleted by:** `FindMatches()` pipeline after pairing
-- **Purpose:** Metadata for the matchmaking algorithm. `joined_at` enables
-  wait-time-based MMR expansion (the longer you wait, the wider the range).
+- **Set by:** `Enqueue()` and re-queues, in the same script as the `ZADD`.
+  A re-queue keeps the original `joined_at`.
+- **Deleted by:** `Dequeue()` and the proposal script
+- **Purpose:** `joined_at` drives wait-time MMR expansion and the backfill
+  threshold.
 
 ---
 
 ### `queue:pending:{match_id}`
 - **Type:** HASH
-- **TTL:** ~30s (accept window — if both players don't accept, match is cancelled)
+- **TTL:** 30s (`ConfirmationWindowSecs`)
 - **Fields:**
   ```
   player_a    string    UUID
   player_b    string    UUID
-  accepted_a  string    "1" if player A accepted, absent if not yet
-  accepted_b  string    "1" if player B accepted, absent if not yet
+  accepted_a  string    "1" once player A accepted, "0" before
+  accepted_b  string    "1" once player B accepted, "0" before
   mmr_a       string    float
   mmr_b       string    float
+  joined_a    string    RFC3339, player A's original join time
+  joined_b    string    RFC3339, player B's original join time
   ```
-- **Set by:** `FindAndPropose()` after pairing two players, in the same Lua
-  script that removes both from `queue:ranked` (only if both are still queued)
-- **Read by:** `AcceptMatch()` to check both players have accepted
-- **Deleted by:** TTL expiry (decline path) or after room creation (accept path)
+- **Set by:** `proposeMatches()`, in the same Lua script that removes both
+  players from `queue:ranked` (only if both are still queued and neither is
+  confirming another match)
+- **Read and deleted by:** the accept, decline and expiry scripts. Each one
+  claims the match atomically (reads and deletes the pending and shadow
+  records in one step), so exactly one path resolves it. Accept writes only
+  while the record exists, so it never recreates a resolved record.
 - **Purpose:** Match confirmation handshake. Both players must accept within
-  the TTL window or the match is voided and both re-enter the queue.
+  the window. On a decline or expiry, an opponent who had accepted goes back
+  to the queue with `mmr_*` and `joined_*` (a backfill bot is not re-queued);
+  an opponent who had not answered gets `match_cancelled`. When neither
+  accepted, both get `match_cancelled` and nobody is penalized.
+
+---
+
+### `queue:shadow:{match_id}`
+- **Type:** HASH
+- **TTL:** 10 minutes, far past the pending record, so an expiry task that
+  runs late (worker restart, deploy, backlog) still finds who accepted
+- **Fields:** same as `queue:pending:` (accept flags are mirrored on accept)
+- **Set by:** the proposal script
+- **Read and deleted by:** the expiry task (`queue:match_expiry`), which needs
+  to know who accepted after the pending record expired; also deleted by the
+  accept and decline scripts
+- **Purpose:** Lets the expiry task re-queue the acceptor and penalize the
+  player who timed out.
+- **Known gaps:** if scheduling the expiry task fails (only logged) or
+  match-service crashes between the accept script claiming a fully accepted
+  match and `startMatch` / its recovery, nothing resolves the proposal: the
+  clients get no further event, and the players can queue again once
+  `queue:player_match:` expires (60s). A tick-driven sweep of overdue
+  proposals would close this.
 
 ---
 
 ### `queue:player_match:{player_id}`
 - **Type:** STRING
 - **Value:** match ID (UUID) the player is confirming
-- **TTL:** ~60s (same as the shadow key; safety net only)
-- **Set by:** `FindAndPropose()`, atomically with the pending record
+- **TTL:** 60s (safety net only, so a player is not blocked for long if no
+  resolution path runs)
+- **Set by:** the proposal script, atomically with the pending record
 - **Read by:** `Enqueue()`: a player with this key gets 409 instead of being
-  queued a second time
-- **Deleted by:** accept (after the match starts or fails), decline, or the
-  expiry task. Deleted only if it still holds the resolved match ID.
+  queued a second time; the `player.banned` consumer, to find the proposal
+  to cancel
+- **Deleted by:** accept (after the match starts or fails), decline, the
+  expiry task, or a platform ban. Deleted only if it still holds the
+  resolved match ID.
 - **Purpose:** Prevents a player from being queued, and so matched, twice
   while a proposal is pending.
 
@@ -171,7 +210,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Type:** STRING
 - **Value:** session ID (UUID) of the ranked session match-service started
 - **TTL:** 2h, a safety net for a session that ends without
-  `game.session.finished` (an admin force-close publishes nothing)
+  `game.session.finished`
 - **Set by:** `startMatch()` after `StartSession` succeeds, before
   `match_ready` is published. Not set for bots.
 - **Read by:** `Enqueue()`: a player with this key gets 409 instead of being
@@ -179,25 +218,53 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Deleted by:** the match-service `game.session.finished` consumer, only if
   it still holds that session's ID
 - **Purpose:** Stops a player in an active ranked session from queueing.
+- **Known gaps:**
+  - An admin force-close (manager `DELETE /sessions/{id}`, suspended
+    sessions only) records no result and publishes no
+    `game.session.finished`, so its players stay blocked until the 2h TTL.
+    Fixing it needs game-server to publish an event for that path (or an
+    RPC that reports whether a session is still running); no current
+    game-server contract tells match-service the session ended.
+  - The marker is cleared asynchronously (outbox relay, then the consumer
+    group), so a player who presses "Find match" right after `game_over`
+    can get a 409 for that lag.
 
 ---
 
 ### `queue:declines:{player_id}`
-- **Type:** HASH
-- **TTL:** ~30s
-- **Purpose:** Tracks how many times a player declined a match in the current
-  window. Repeated declines trigger a matchmaking ban.
+- **Type:** LIST
+- **Value:** RFC3339 timestamps of recent declines and confirmation timeouts
+- **TTL:** 1h (`DeclinePenaltyWindow`), refreshed on every push
+- **Set by:** `recordDecline()` on a decline or a confirmation timeout
+- **Deleted by:** `recordDecline()` when it issues a ban
+- **Purpose:** Counts strikes in the rolling window. The third strike within
+  the hour issues a `queue:ban:`.
 
 ---
 
 ### `queue:ban:{player_id}`
 - **Type:** STRING
 - **Value:** `"1"`
-- **TTL:** Ban duration (escalating — longer on repeat offenses)
-- **Set by:** `queue.Store.Ban()` after excessive declines
-- **Read by:** `queue.Store.IsBanned()` on every enqueue attempt
+- **TTL:** Ban duration: `min(5 min * 5^(offense-1), 24h)`
+- **Set by:** `recordDecline()` at the strike threshold
+- **Read by:** `BanStatus()` on every enqueue attempt (429 with `Retry-After`)
 - **Purpose:** Temporary matchmaking ban for players who repeatedly decline
-  matches. Enforced before the player joins the queue.
+  or ignore matches. Enforced before the player joins the queue.
+
+---
+
+### `queue:banned:{player_id}`
+- **Type:** STRING
+- **Value:** `"1"`
+- **TTL:** the shorter of the platform ban and the access token lifetime
+  (`JWTTTL`, 15 min)
+- **Set by:** the `player.banned` consumer (`RemoveBanned()`)
+- **Read by:** the enqueue script (403 `banned`), including re-queues
+- **Purpose:** A banned player's access token stays valid until it expires
+  and match-service does not call user-service, so this guard closes that
+  window. After it, auth-service has revoked the session and the player can
+  no longer reach the queue. A ban lifted within the window
+  (`player.unbanned` has no consumer) still blocks queueing until the TTL.
 
 ---
 
@@ -205,7 +272,8 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Type:** STRING
 - **Value:** random token (UUID) of the holding instance
 - **TTL:** 4s (short, just enough to protect FindMatches execution)
-- **Set by:** `FindAndPropose()` → `SET NX EX queue:lock {token} 4`
+- **Set by:** `Tick()` (proposals then backfill) and `FindAndPropose()` →
+  `SET NX EX queue:lock {token} 4`
 - **Deleted by:** compare-and-delete Lua script after the tick, only if the
   value is still this instance's token (a tick that outlives the TTL must not
   delete another instance's lock)
@@ -223,9 +291,11 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Read by:** `queue.Service.BackfillScan` — anything in `queue:ranked` that
   is NOT in `bot:known` is treated as a human.
 - **Purpose:** Lets match-service classify queued IDs without hitting Postgres
-  on every tick. Stale entries (bot-runner killed ungracefully) are benign:
-  the detector still works because the bot also won't appear in `bot:available`
-  and therefore won't be activated again.
+  on every tick. A stale entry (bot-runner killed ungracefully and never
+  restarted) is never activated again, since the bot is not in
+  `bot:available`, but it counts as active against `BACKFILL_MAX_ACTIVE`
+  (active = `SCARD(known) - SCARD(available)`), so enough of them stop
+  backfill. A restarted bot re-adds itself to both sets.
 - **Cleanup note:** Crash-left entries are not auto-evicted. A periodic
   `SDIFF bot:known bot:available` + presence check could age them out if the
   set grows unbounded, but at expected bot counts (<100) this is not urgent.
@@ -251,23 +321,13 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ---
 
-### `bot.activate` (Pub/Sub channel)
-- **Type:** PUB/SUB channel (no persistence)
-- **Payload:** `{"player_id": "<uuid>"}` — JSON
-- **Published by:** `queue.Service.BackfillScan` when a lone human has
-  waited past `BACKFILL_THRESHOLD_SECS`
-- **Subscribed by:** every bot-runner in `--mode=backfill`; each filters by
-  its own `player_id` and joins the queue when activated.
-- **Purpose:** Fire-and-forget activation signal. Detection + claim
-  (SREM on `bot:available`) happen before the publish so at most one bot
-  reacts per message.
-- **Note:** The dot in `bot.activate` (vs the colon-separated key prefixes
-  above) is intentional — dots separate PUB/SUB channel name components in
-  the rest of the codebase.
+Bot activations are Asynq tasks (`bot:activate:<botID>` on the per-bot
+queue `bot-activate:<botID>`), not a Redis key or channel owned by this map;
+see `shared/contracts.md`.
 
 ---
 
-### `ws:room:{room_id}` (Pub/Sub channel)
+## `ws:room:{room_id}` (Pub/Sub channel)
 - **Type:** PUB/SUB channel (no persistence, no TTL)
 - **Published by:** `hub.Broadcast()`, `hub.BroadcastToRoom()`
 - **Subscribed by:** Hub goroutine per room on first WS client connect

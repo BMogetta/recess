@@ -1,6 +1,6 @@
 # Architecture
 
-Recess is a **microservices monorepo**. All services live under `services/`, share code via `shared/`, and communicate through gRPC (sync) or Redis Pub/Sub (async). The frontend is a React SPA that talks to services exclusively through Traefik (reverse proxy).
+Recess is a **microservices monorepo**. All services live under `services/`, share code via `shared/`, and communicate through gRPC (sync) or Redis Streams, Asynq and Pub/Sub (async). The frontend is a React SPA that talks to services exclusively through Traefik (reverse proxy).
 
 ## Service Map
 
@@ -29,49 +29,59 @@ Synchronous calls where the caller needs a response. Proto definitions live in `
 |--------|--------|---------|---------|
 | match-service | rating-service | `rating.v1.RatingService` | Fetch player MMR for matchmaking |
 | match-service | game-server | `lobby.v1.LobbyService` | Create ranked rooms |
-| match-service | game-server | `game.v1.GameService` | Start sessions, check participation |
+| match-service | game-server | `game.v1.GameService` | Start ranked sessions |
 | game-server | user-service | `user.v1.UserService` | Fetch profiles, check bans |
 | ws-gateway | user-service | `user.v1.UserService` | Fetch profiles |
 | ws-gateway | game-server | `game.v1.GameService` | Check game participation |
 
 ### Async events
 
-Three transports: Redis Streams (fan-out, one delivery per consuming service), Asynq (point-to-point tasks) and Redis Pub/Sub (every replica must see each message). All events carry an `event_id` UUID for idempotency. Event structs defined in `shared/events/`.
+Three transports, chosen by delivery semantics (see `CLAUDE.md`): Redis
+Streams for fan-out to consumer groups, Asynq for point-to-point tasks, and
+Redis Pub/Sub where every replica or connection must see each message. All
+events carry an `event_id` UUID for idempotency. Event structs live in
+`shared/events/`.
 
 | Event | Transport | Publishers | Consumers |
 |-------|-----------|-----------|-----------|
 | `game.session.finished` | Stream | game-server | rating-service, user-service, match-service |
 | `player.banned` | Stream | user-service | auth-service, match-service, notification-service |
-| `bot:activate:<botID>` | Asynq | match-service | bot-runner |
-| `notification:friendship-*`, `notification:achievement-unlocked` | Asynq | user-service | notification-service |
+| `bot:activate:<botID>` | Asynq (queue `bot-activate:<botID>`) | match-service | bot-runner |
+| `queue:match_expiry` | Asynq (queue `match`) | match-service | match-service |
+| `notification:*` | Asynq (queue `notification`) | user-service | notification-service |
 | `player.session.revoked` | Pub/Sub | auth-service | ws-gateway |
 | `admin.broadcast.sent` | Pub/Sub | user-service | ws-gateway |
-| `room.{roomID}`, `player.{playerID}` (match_found, match_ready, ...) | Pub/Sub | game-server, match-service, chat-service, ws-gateway | ws-gateway connections |
+| Queue events (`match_found`, `match_ready`, `match_cancelled`, `queue_joined`, `queue_left`) | Pub/Sub `player.{playerID}` | match-service | ws-gateway → frontend, bot-runner |
 
 Full contract map: `shared/contracts.md`.
 
 ## Ranked bot backfill
 
-When a lone human has been waiting in the ranked queue past
-`BACKFILL_THRESHOLD_SECS`, match-service picks the bot from
-`bot:available` (set populated by bot-runner) whose MMR is closest and
-publishes `{"player_id": "<bot-uuid>"}` on the Redis `bot.activate`
-channel. bot-runner, running with `--mode=backfill`, receives the
-signal, authenticates via `POST /auth/bot-login` (header
-`X-Bot-Secret: $BOT_SERVICE_SECRET`), and joins the ranked queue. The
-regular match proposal / accept / session flow takes over from there.
+On each matchmaking tick, the match-service instance holding `queue:lock`
+runs the backfill detector right after the pairing pass. When exactly one
+human is queued, no bot is queued, and that human has waited past
+`BACKFILL_THRESHOLD_SECS` (measured from `joined_at`, which a re-queue
+keeps), it picks the bot from `bot:available` (set populated by bot-runner)
+whose MMR is closest, claims it with `SREM`, and enqueues an Asynq task
+`bot:activate:<botID>` on that bot's own queue `bot-activate:<botID>`
+(payload `player_id`, `human_id`, `issued_at`). bot-runner, running with
+`--mode=backfill`, drops an activation older than 30s or whose human is no
+longer queued; otherwise the bot authenticates via `POST /auth/bot-login`
+(header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the ranked queue and
+accepts its proposal. The regular proposal / accept / session flow takes over
+from there. A bot is never re-queued by match-service: if its proposal falls
+through it gets `match_cancelled` and bot-runner returns it to
+`bot:available`.
 
 Relevant env vars (see `.env.example`):
 
 | Variable | Consumer | Purpose |
 |----------|----------|---------|
-| `BACKFILL_ENABLED` | match-service | Toggle backfill detector |
-| `BACKFILL_THRESHOLD_SECS` | match-service | Wait time before backfill fires |
-| `BACKFILL_MAX_ACTIVE` | match-service | Cap on active bot sessions |
+| `BACKFILL_ENABLED` | match-service | Toggle backfill detector (default off) |
+| `BACKFILL_THRESHOLD_SECS` | match-service | Wait time before backfill fires (default 15) |
+| `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
 | `RANKED_GAME_ID` | match-service | Game id used for ranked rooms |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
-
-Smoke recipe: `docs/phase3-backfill-smoke.md`.
 
 ## Ratings
 
@@ -164,4 +174,4 @@ The monorepo uses a Go workspace (`go.work`). The repo root is not a module, so 
 Both use **Asynq**, a distributed task queue backed by Redis. Tasks are persisted and guaranteed exactly-once delivery, safe for horizontal scaling.
 
 - **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause.
-- **Match expiry** (match-service): scheduled when a match is found, cancelled when all players accept.
+- **Match expiry** (match-service): scheduled when a match is proposed, cancelled when it is accepted or declined.
