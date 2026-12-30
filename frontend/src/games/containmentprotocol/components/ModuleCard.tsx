@@ -17,6 +17,8 @@ interface Props {
   highlighted?: boolean
   selected?: boolean
   size?: 'sm' | 'md'
+  /** False when the clue pips render elsewhere (under a kit table card). */
+  showKnowledge?: boolean
   onClick?: () => void
   disabled?: boolean
   testIdValue?: string
@@ -37,6 +39,7 @@ export function ModuleCard({
   highlighted = false,
   selected = false,
   size = 'md',
+  showKnowledge = true,
   onClick,
   disabled = false,
   testIdValue,
@@ -69,31 +72,7 @@ export function ModuleCard({
           </span>
         )}
       </span>
-      {knowledge && (
-        <span className={styles.knowledge} aria-hidden='true'>
-          <span className={styles.knowRow}>
-            {colors.map(c => (
-              <span
-                key={c}
-                className={styles.knowPip}
-                data-color={c}
-                data-possible={knowledge.colors.includes(c)}
-              />
-            ))}
-          </span>
-          <span className={styles.knowRow}>
-            {[1, 2, 3, 4, 5].map(v => (
-              <span
-                key={v}
-                className={styles.knowValue}
-                data-possible={knowledge.values.includes(v)}
-              >
-                {v}
-              </span>
-            ))}
-          </span>
-        </span>
-      )}
+      {knowledge && showKnowledge && <ModuleKnowledge knowledge={knowledge} colors={colors} />}
     </>
   )
   const common = {
@@ -121,6 +100,41 @@ export function ModuleCard({
   return (
     <span {...common} role='img' aria-label={label}>
       {body}
+    </span>
+  )
+}
+
+/**
+ * What clues say about a hand card: possible colors as pips, possible values
+ * as digits. Decorative; the card's accessible name carries the same facts.
+ * @package
+ */
+export function ModuleKnowledge({
+  knowledge,
+  colors,
+}: {
+  knowledge: HandCard['knowledge']
+  colors: string[]
+}) {
+  return (
+    <span className={styles.knowledge} aria-hidden='true'>
+      <span className={styles.knowRow}>
+        {colors.map(c => (
+          <span
+            key={c}
+            className={styles.knowPip}
+            data-color={c}
+            data-possible={knowledge.colors.includes(c)}
+          />
+        ))}
+      </span>
+      <span className={styles.knowRow}>
+        {[1, 2, 3, 4, 5].map(v => (
+          <span key={v} className={styles.knowValue} data-possible={knowledge.values.includes(v)}>
+            {v}
+          </span>
+        ))}
+      </span>
     </span>
   )
 }

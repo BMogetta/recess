@@ -34,9 +34,11 @@ button.slot:disabled {
   cursor: default;
 }
 
+/* Inset rings: hand cards sit inside the kit's card face, which clips
+   anything drawn outside the card. */
 button.slot:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
 }
 
 .card {
@@ -114,15 +116,12 @@ button.slot:focus-visible {
 }
 
 .slot[data-highlighted="true"] .card {
-  box-shadow:
-    0 0 0 3px var(--color-interactive),
-    0 4px 10px var(--color-interactive-glow);
-  transform: translateY(calc(-1 * var(--space-1)));
+  border-color: var(--color-interactive);
+  box-shadow: inset 0 0 0 2px var(--color-interactive);
 }
 
 .slot[data-selected="true"] .card {
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-  transform: translateY(calc(-1 * var(--space-2)));
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
 }
 
 .corner {

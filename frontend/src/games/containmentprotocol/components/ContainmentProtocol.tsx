@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next'
-import { useEffect, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CardPile, CardTable, TableCard } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import styles from './ContainmentProtocol.module.css'
@@ -12,7 +14,7 @@ import {
   teamRatingKey,
   turnOrder,
 } from './logic'
-import { ModuleCard } from './ModuleCard'
+import { ModuleCard, ModuleKnowledge } from './ModuleCard'
 import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
 
 interface Props {
@@ -78,180 +80,185 @@ export function ContainmentProtocol({
   const noClues = state.clues <= 0
 
   return (
-    <GameViewport
-      tid='cp-board'
-      className={styles.viewport}
-      opponentsPlacement='side'
-      sideLabel={t('containmentprotocol.sidePanel')}
-      opponents={
-        <div className={styles.table}>
-          <Supplies t={t} state={state} />
-          <Systems t={t} state={state} colorName={colorName} />
-        </div>
-      }
-      board={
-        <section
-          className={styles.teammates}
-          data-count={teammates.length}
-          data-hand={Math.max(4, ...teammates.map(pid => state.hands[pid]?.length ?? 0))}
-          aria-label={t('containmentprotocol.teammates')}
-        >
-          {teammates.map(pid => {
-            const hand = state.hands[pid] ?? []
-            const isTarget = clueTarget === pid
-            return (
-              <section
-                key={pid}
-                className={styles.player}
-                data-current={pid === currentPlayerId}
-                data-target={isTarget}
-                aria-label={t('containmentprotocol.handOf', { name: name(pid) })}
-                {...testId(`cp-hand-${pid}`)}
-              >
-                <header className={styles.playerHeader}>
-                  <span className={styles.playerName}>
-                    {pid === currentPlayerId && (
-                      <span className={styles.turnMarker} aria-hidden='true'>
-                        ▶
-                      </span>
+    <CardTable>
+      <GameViewport
+        tid='cp-board'
+        className={styles.viewport}
+        opponentsPlacement='side'
+        sideLabel={t('containmentprotocol.sidePanel')}
+        opponents={
+          <div className={styles.table}>
+            <Supplies t={t} state={state} />
+            <Systems t={t} state={state} colorName={colorName} />
+          </div>
+        }
+        board={
+          <section
+            className={styles.teammates}
+            data-count={teammates.length}
+            data-hand={Math.max(4, ...teammates.map(pid => state.hands[pid]?.length ?? 0))}
+            aria-label={t('containmentprotocol.teammates')}
+          >
+            {teammates.map(pid => {
+              const hand = state.hands[pid] ?? []
+              const isTarget = clueTarget === pid
+              return (
+                <section
+                  key={pid}
+                  className={styles.player}
+                  data-current={pid === currentPlayerId}
+                  data-target={isTarget}
+                  aria-label={t('containmentprotocol.handOf', { name: name(pid) })}
+                  {...testId(`cp-hand-${pid}`)}
+                >
+                  <header className={styles.playerHeader}>
+                    <span className={styles.playerName}>
+                      {pid === currentPlayerId && (
+                        <span className={styles.turnMarker} aria-hidden='true'>
+                          ▶
+                        </span>
+                      )}
+                      {name(pid)}
+                      {players.find(p => p.id === pid)?.is_bot && (
+                        <span className={styles.botBadge}>{t('room.bot')}</span>
+                      )}
+                    </span>
+                    {isMyTurn && pid !== localPlayerId && (
+                      <button
+                        type='button'
+                        className='btn btn-ghost btn-sm'
+                        aria-pressed={isTarget}
+                        disabled={noClues || pending}
+                        onClick={() => {
+                          setClueTarget(isTarget ? null : pid)
+                          setClue(null)
+                          setSelectedCard(null)
+                        }}
+                        {...testId(`cp-clue-target-${pid}`)}
+                      >
+                        {isTarget
+                          ? t('containmentprotocol.cancelClue')
+                          : t('containmentprotocol.clueTo', { name: name(pid) })}
+                      </button>
                     )}
-                    {name(pid)}
-                    {players.find(p => p.id === pid)?.is_bot && (
-                      <span className={styles.botBadge}>{t('room.bot')}</span>
+                  </header>
+                  <HandCards
+                    hand={hand}
+                    colors={state.colors}
+                    lifted={c => isTarget && preview.includes(c.id)}
+                    renderCard={(c, i) => (
+                      <ModuleCard
+                        color={c.color}
+                        value={c.value}
+                        knowledge={c.knowledge}
+                        colors={state.colors}
+                        showKnowledge={false}
+                        highlighted={isTarget && preview.includes(c.id)}
+                        label={cardLabel(t, c, i, hand.length, colorName)}
+                        testIdValue={`cp-card-${c.id}`}
+                      />
                     )}
-                  </span>
-                  {isMyTurn && pid !== localPlayerId && (
-                    <button
-                      type='button'
-                      className='btn btn-ghost btn-sm'
-                      aria-pressed={isTarget}
-                      disabled={noClues || pending}
-                      onClick={() => {
-                        setClueTarget(isTarget ? null : pid)
-                        setClue(null)
-                        setSelectedCard(null)
-                      }}
-                      {...testId(`cp-clue-target-${pid}`)}
+                  />
+                  {isTarget && (
+                    <fieldset
+                      className={styles.cluePanel}
+                      aria-label={t('containmentprotocol.cluePanel', { name: name(pid) })}
+                      {...testId('cp-clue-panel')}
                     >
-                      {isTarget
-                        ? t('containmentprotocol.cancelClue')
-                        : t('containmentprotocol.clueTo', { name: name(pid) })}
-                    </button>
+                      <div className={styles.clueRow}>
+                        {options.map(o => {
+                          const chosen =
+                            clue !== null &&
+                            ('color' in clue ? o.key === clue.color : o.key === String(clue.value))
+                          const label =
+                            'color' in o.choice
+                              ? colorName(o.choice.color)
+                              : t('containmentprotocol.valueN', { n: o.choice.value })
+                          return (
+                            <button
+                              key={o.key}
+                              type='button'
+                              className={styles.clueOption}
+                              data-color={'color' in o.choice ? o.choice.color : undefined}
+                              aria-pressed={chosen}
+                              disabled={o.touched.length === 0 || pending}
+                              title={
+                                o.touched.length === 0
+                                  ? t('containmentprotocol.clueTouchesNothing')
+                                  : undefined
+                              }
+                              onClick={() => setClue(chosen ? null : o.choice)}
+                              {...testId(`cp-clue-${o.key}`)}
+                            >
+                              {label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <button
+                        type='button'
+                        className='btn btn-primary btn-sm'
+                        disabled={!clue || pending}
+                        onClick={() => clue && send(cluePayload(pid, clue))}
+                        {...testId('cp-give-clue')}
+                      >
+                        {clue
+                          ? t('containmentprotocol.giveClueTouching', { count: preview.length })
+                          : t('containmentprotocol.pickClue')}
+                      </button>
+                    </fieldset>
                   )}
-                </header>
-                <div className={styles.cards}>
-                  {hand.map((c, i) => (
-                    <ModuleCard
-                      key={c.id}
-                      color={c.color}
-                      value={c.value}
-                      knowledge={c.knowledge}
-                      colors={state.colors}
-                      highlighted={isTarget && preview.includes(c.id)}
-                      label={cardLabel(t, c, i, hand.length, colorName)}
-                      testIdValue={`cp-card-${c.id}`}
-                    />
-                  ))}
-                </div>
-                {isTarget && (
-                  <fieldset
-                    className={styles.cluePanel}
-                    aria-label={t('containmentprotocol.cluePanel', { name: name(pid) })}
-                    {...testId('cp-clue-panel')}
-                  >
-                    <div className={styles.clueRow}>
-                      {options.map(o => {
-                        const chosen =
-                          clue !== null &&
-                          ('color' in clue ? o.key === clue.color : o.key === String(clue.value))
-                        const label =
-                          'color' in o.choice
-                            ? colorName(o.choice.color)
-                            : t('containmentprotocol.valueN', { n: o.choice.value })
-                        return (
-                          <button
-                            key={o.key}
-                            type='button'
-                            className={styles.clueOption}
-                            data-color={'color' in o.choice ? o.choice.color : undefined}
-                            aria-pressed={chosen}
-                            disabled={o.touched.length === 0 || pending}
-                            title={
-                              o.touched.length === 0
-                                ? t('containmentprotocol.clueTouchesNothing')
-                                : undefined
-                            }
-                            onClick={() => setClue(chosen ? null : o.choice)}
-                            {...testId(`cp-clue-${o.key}`)}
-                          >
-                            {label}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <button
-                      type='button'
-                      className='btn btn-primary btn-sm'
-                      disabled={!clue || pending}
-                      onClick={() => clue && send(cluePayload(pid, clue))}
-                      {...testId('cp-give-clue')}
-                    >
-                      {clue
-                        ? t('containmentprotocol.giveClueTouching', { count: preview.length })
-                        : t('containmentprotocol.pickClue')}
-                    </button>
-                  </fieldset>
-                )}
-              </section>
-            )
-          })}
-        </section>
-      }
-      side={
-        <>
-          <DiscardPile t={t} state={state} colorName={colorName} />
-          <p className={styles.rulesNote}>{t('containmentprotocol.communicationNote')}</p>
-        </>
-      }
-      actions={
-        <div className={styles.actionsStack}>
-          <StatusLine
-            t={t}
-            state={state}
-            currentPlayerId={currentPlayerId}
-            isMyTurn={isMyTurn}
-            gameOver={gameOver}
-            name={name}
-            colorName={colorName}
-          />
-          {/* A session the platform ended early (surrender, ready timeout) never
+                </section>
+              )
+            })}
+          </section>
+        }
+        side={
+          <>
+            <DiscardPile t={t} state={state} colorName={colorName} />
+            <p className={styles.rulesNote}>{t('containmentprotocol.communicationNote')}</p>
+          </>
+        }
+        actions={
+          <div className={styles.actionsStack}>
+            <StatusLine
+              t={t}
+              state={state}
+              currentPlayerId={currentPlayerId}
+              isMyTurn={isMyTurn}
+              gameOver={gameOver}
+              name={name}
+              colorName={colorName}
+            />
+            {/* A session the platform ended early (surrender, ready timeout) never
               reaches game_over in the game state; the platform team result
               banner covers it. */}
-          {state.phase === 'game_over' && <Debrief t={t} state={state} />}
-        </div>
-      }
-      hand={
-        isSpectator ? undefined : (
-          <OwnHand
-            t={t}
-            state={state}
-            hand={state.hands[localPlayerId] ?? []}
-            isCurrent={currentPlayerId === localPlayerId && !gameOver}
-            isMyTurn={isMyTurn}
-            pending={pending}
-            selected={selectedCard}
-            onSelect={id => {
-              setSelectedCard(selectedCard === id ? null : id)
-              setClueTarget(null)
-              setClue(null)
-            }}
-            onPlay={id => send({ action: 'play', card_id: id })}
-            onDiscard={id => send({ action: 'discard', card_id: id })}
-            colorName={colorName}
-          />
-        )
-      }
-    />
+            {state.phase === 'game_over' && <Debrief t={t} state={state} />}
+          </div>
+        }
+        hand={
+          isSpectator ? undefined : (
+            <OwnHand
+              t={t}
+              state={state}
+              hand={state.hands[localPlayerId] ?? []}
+              isCurrent={currentPlayerId === localPlayerId && !gameOver}
+              isMyTurn={isMyTurn}
+              pending={pending}
+              selected={selectedCard}
+              onSelect={id => {
+                setSelectedCard(selectedCard === id ? null : id)
+                setClueTarget(null)
+                setClue(null)
+              }}
+              onPlay={id => send({ action: 'play', card_id: id })}
+              onDiscard={id => send({ action: 'discard', card_id: id })}
+              colorName={colorName}
+            />
+          )
+        }
+      />
+    </CardTable>
   )
 }
 
@@ -260,6 +267,44 @@ export function ContainmentProtocol({
 // ---------------------------------------------------------------------------
 
 type ColorName = (c: string) => string
+
+/** Anchor of the module deck: drawn cards fly from it into a hand. */
+const DECK_ANCHOR = 'cp-deck'
+
+/**
+ * A hand as kit table cards: a drawn card flies in from the deck, face-down
+ * until it lands (the kit flips it), and the rest of the hand reflows. The
+ * clue pips hang under each card. Reduced motion places cards instantly.
+ */
+function HandCards({
+  hand,
+  colors,
+  lifted,
+  renderCard,
+}: {
+  hand: HandCard[]
+  colors: string[]
+  lifted: (c: HandCard) => boolean
+  renderCard: (c: HandCard, index: number) => ReactNode
+}) {
+  return (
+    <div className={styles.cards}>
+      <AnimatePresence mode='popLayout' initial={false}>
+        {hand.map((c, i) => (
+          <TableCard
+            key={c.id}
+            id={`cp-card-${c.id}`}
+            className={styles.handSlot}
+            enterFrom={DECK_ANCHOR}
+            pose={{ y: lifted(c) ? -6 : 0 }}
+            front={renderCard(c, i)}
+            caption={<ModuleKnowledge knowledge={c.knowledge} colors={colors} />}
+          />
+        ))}
+      </AnimatePresence>
+    </div>
+  )
+}
 
 function cardLabel(
   t: TFunction,
@@ -387,7 +432,10 @@ function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState 
         </span>
       </div>
       <div className={styles.deck} {...testId('cp-deck')}>
-        <span className={styles.deckCard} aria-hidden='true' />
+        {/* The pile is the anchor drawn cards fly out of; the text names it. */}
+        <span className={styles.deckPile} aria-hidden='true'>
+          <CardPile count={state.deck_count} anchorName={DECK_ANCHOR} size='sm' />
+        </span>
         <span>{t('containmentprotocol.deck', { count: state.deck_count })}</span>
       </div>
       {state.final_round && state.phase !== 'game_over' && (
@@ -487,22 +535,25 @@ function OwnHand({
         </span>
         <span className={styles.hint}>{t('containmentprotocol.ownHandHint')}</span>
       </header>
-      <div className={styles.cards}>
-        {hand.map((c, i) => (
+      <HandCards
+        hand={hand}
+        colors={state.colors}
+        lifted={c => selected === c.id}
+        renderCard={(c, i) => (
           <ModuleCard
-            key={c.id}
             color={c.color}
             value={c.value}
             knowledge={c.knowledge}
             colors={state.colors}
+            showKnowledge={false}
             selected={selected === c.id}
             label={cardLabel(t, c, i, hand.length, colorName)}
             onClick={isMyTurn ? () => onSelect(c.id) : undefined}
             disabled={pending}
             testIdValue={`cp-own-card-${c.id}`}
           />
-        ))}
-      </div>
+        )}
+      />
       {isMyTurn && (
         <div className={styles.actions}>
           <button
