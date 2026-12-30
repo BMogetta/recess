@@ -1,0 +1,144 @@
+/* Lobby vignette: the frontier as a dashed line across a campaign map, post
+   markers on it, the rival's cards above and yours below. */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  isolation: isolate;
+  background-color: color-mix(in srgb, var(--color-danger) 4%, var(--color-bg-base));
+  background-image:
+    radial-gradient(
+      circle at 20% 30%,
+      color-mix(in srgb, var(--color-text-muted) 10%, transparent) 0 1px,
+      transparent 1.5px
+    ),
+    radial-gradient(
+      circle at 70% 80%,
+      color-mix(in srgb, var(--color-text-muted) 10%, transparent) 0 1px,
+      transparent 1.5px
+    );
+  background-size:
+    26px 26px,
+    34px 34px;
+  overflow: hidden;
+}
+
+.far {
+  display: flex;
+  gap: 1.5cqw;
+  /* Mini cards scale their glyph from the board's slot height. */
+  --bw-slot-h: 13cqh;
+}
+
+.mini {
+  display: block;
+  width: min(15cqw, 40cqh);
+  height: 13cqh;
+}
+
+.frontier {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding-inline: 14cqw;
+}
+
+/* The border line runs edge to edge behind the markers. */
+.frontier,
+.root[data-variant="thumb"] {
+  --bw-line: color-mix(in srgb, var(--color-danger) 40%, transparent);
+  background-image: repeating-linear-gradient(90deg, var(--bw-line) 0 6px, transparent 6px 11px);
+  background-size: 100% 2px;
+  background-position: 0 50%;
+  background-repeat: no-repeat;
+}
+
+.marker {
+  --bw-marker-accent: var(--color-border-bright);
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: clamp(32px, 16cqh, 52px);
+  height: clamp(24px, 11cqh, 36px);
+  padding-inline: var(--space-2);
+  border: 2px solid var(--bw-marker-accent);
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--text-sm);
+}
+
+.marker[data-owner="self"] {
+  --bw-marker-accent: var(--color-interactive);
+  background: color-mix(in srgb, var(--color-interactive) 20%, var(--color-bg-elevated));
+  box-shadow: 0 0 12px var(--color-interactive-glow);
+}
+
+/* Notch toward the side that secured the post. */
+.marker[data-owner="self"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--space-1) * -1.75);
+  border-left: var(--space-1) solid transparent;
+  border-right: var(--space-1) solid transparent;
+  border-top: var(--space-1) solid var(--bw-marker-accent);
+  transform: translateX(-50%);
+}
+
+.near {
+  display: flex;
+  gap: 1cqw;
+  --card-w-md: min(14cqw, 30cqh);
+}
+
+.root[data-variant="thumb"] {
+  flex-direction: row;
+  gap: var(--space-6);
+}
+
+.thumbCard {
+  position: relative;
+  --card-w-md: 58cqh;
+  transform: rotate(-6deg);
+}
+
+.root[data-variant="thumb"] .marker {
+  position: relative;
+}
+
+/* The run is deployed card by card under the post. */
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-variant="hero"] .slot {
+    animation: deploy 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 110ms);
+  }
+
+  .root[data-variant="hero"] .marker[data-owner="self"] {
+    animation: secure 400ms ease-out 520ms both;
+  }
+}
+
+@keyframes deploy {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@keyframes secure {
+  from {
+    box-shadow: none;
+    background: var(--color-bg-elevated);
+  }
+}

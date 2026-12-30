@@ -69,6 +69,16 @@ export const GAMES: GameInfo[] = [
       { key: 'tokens_to_win', label: 'Tokens to win', type: 'int', default: '7', min: 3, max: 9 },
     ],
   },
+  { id: 'centralyard', name: 'Central Yard', min_players: 2, max_players: 2, settings: [] },
+  { id: 'borderwatch', name: 'Borderwatch', min_players: 2, max_players: 2, settings: [] },
+  {
+    id: 'containmentprotocol',
+    name: 'Containment Protocol',
+    min_players: 2,
+    max_players: 5,
+    settings: [],
+    cooperative: true,
+  },
   { id: 'tictactoe', name: 'TicTacToe', min_players: 2, max_players: 2, settings: [] },
 ]
 

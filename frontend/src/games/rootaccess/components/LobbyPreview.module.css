@@ -1,0 +1,76 @@
+/* Lobby vignette: a terminal desk with faint scanlines and a fanned hand. */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  background-color: color-mix(in srgb, var(--color-success) 5%, var(--color-bg-base));
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--color-success) 7%, transparent) 3px 4px
+  );
+  overflow: hidden;
+}
+
+.hand {
+  display: flex;
+  justify-content: center;
+  /* Card width: the kit derives every size from --card-w-md. */
+  --card-w-md: min(22cqw, 44cqh);
+}
+
+.root[data-variant="thumb"] .hand {
+  --card-w-md: 58cqh;
+  transform: rotate(-6deg);
+}
+
+.slot {
+  position: relative;
+  margin-inline: calc(var(--card-w-md) * -0.14);
+  transform: translateY(calc(var(--lift) * 4cqh)) rotate(calc(var(--pos) * 11deg));
+  transform-origin: 50% 120%;
+}
+
+/* The center card lies on top of its neighbors. */
+.slot[data-center] {
+  z-index: var(--z-raised);
+}
+
+.tokens {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.token {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--color-interactive-dim);
+}
+
+.token[data-filled] {
+  background: var(--color-interactive);
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 6px var(--color-interactive-glow);
+}
+
+/* The hand fans open from a stacked deck. */
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-variant="hero"] .slot {
+    animation: fan 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes fan {
+  from {
+    transform: translateY(6cqh) rotate(0deg);
+    opacity: 0.4;
+  }
+}

@@ -1,4 +1,5 @@
 export { borderwatchAssets } from './assets'
 export { Borderwatch } from './components/Borderwatch'
+export { BorderwatchLobbyPreview } from './components/LobbyPreview'
 export { BorderwatchRules } from './components/Rules'
 export type { BorderwatchState } from './components/types'

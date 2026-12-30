@@ -1,5 +1,6 @@
 export { containmentProtocolAssets } from './assets'
 export { ContainmentProtocol } from './components/ContainmentProtocol'
+export { ContainmentProtocolLobbyPreview } from './components/LobbyPreview'
 export { teamRatingKey } from './components/logic'
 export { ContainmentProtocolRules } from './components/Rules'
 export type { ContainmentProtocolState } from './components/types'

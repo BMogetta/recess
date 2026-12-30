@@ -1,7 +1,18 @@
-import { Borderwatch, BorderwatchRules, type BorderwatchState } from './borderwatch'
-import { CentralYard, CentralYardRules, type CentralYardState } from './centralyard'
+import {
+  Borderwatch,
+  BorderwatchLobbyPreview,
+  BorderwatchRules,
+  type BorderwatchState,
+} from './borderwatch'
+import {
+  CentralYard,
+  CentralYardLobbyPreview,
+  CentralYardRules,
+  type CentralYardState,
+} from './centralyard'
 import {
   ContainmentProtocol,
+  ContainmentProtocolLobbyPreview,
   ContainmentProtocolRules,
   type ContainmentProtocolState,
   teamRatingKey,
@@ -9,10 +20,16 @@ import {
 import {
   RootAccess,
   RootAccessCardGallery,
+  RootAccessLobbyPreview,
   RootAccessRules,
   type RootAccessState,
 } from './rootaccess'
-import { TicTacToeBoard, TicTacToeRules, type TicTacToeState } from './tictactoe'
+import {
+  TicTacToeBoard,
+  TicTacToeLobbyPreview,
+  TicTacToeRules,
+  type TicTacToeState,
+} from './tictactoe'
 
 // ---------------------------------------------------------------------------
 // Game renderer registry — add new games here.
@@ -172,6 +189,25 @@ export const GAME_TEAM_RATINGS: Partial<
 
 export const GAME_CARD_GALLERIES: Partial<Record<string, React.FC>> = {
   rootaccess: RootAccessCardGallery,
+}
+
+// ---------------------------------------------------------------------------
+// Lobby previews: a small decorative vignette of each game's table for the
+// lobby's game showcase. 'hero' fills the featured stage, 'thumb' a picker
+// tile. Both fill their container and are aria-hidden: the lobby prints the
+// game's name and facts next to them.
+// ---------------------------------------------------------------------------
+
+export type LobbyPreviewVariant = 'hero' | 'thumb'
+
+export const GAME_LOBBY_PREVIEWS: Partial<
+  Record<string, React.FC<{ variant?: LobbyPreviewVariant }>>
+> = {
+  tictactoe: TicTacToeLobbyPreview,
+  rootaccess: RootAccessLobbyPreview,
+  centralyard: CentralYardLobbyPreview,
+  borderwatch: BorderwatchLobbyPreview,
+  containmentprotocol: ContainmentProtocolLobbyPreview,
 }
 
 // ---------------------------------------------------------------------------
