@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -130,6 +131,18 @@ func NewRouter(
 	})
 
 	return r
+}
+
+// IsModerationRoute reports whether r is an admin or moderation request that
+// managers and owners may still make during maintenance mode: anything under
+// /api/v1/admin/ and a session force-close (DELETE /api/v1/sessions/{id}).
+// Gameplay stays blocked for everyone.
+func IsModerationRoute(r *http.Request) bool {
+	if strings.HasPrefix(r.URL.Path, "/api/v1/admin/") {
+		return true
+	}
+	rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/sessions/")
+	return ok && r.Method == http.MethodDelete && rest != "" && !strings.Contains(rest, "/")
 }
 
 // --- Health ------------------------------------------------------------------

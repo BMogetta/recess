@@ -135,6 +135,8 @@ route's own role checks still run, so user-service re-reads the role from
 
 - user-service: everything under `/api/v1/admin/` (bans and unbans, report
   reviews, broadcasts, role changes, allowed emails)
+- game-server: `/api/v1/admin/` and session force-close
+  (`DELETE /api/v1/sessions/{id}`)
 
 Gameplay and every other mutation stay blocked for everyone, admins
 included.

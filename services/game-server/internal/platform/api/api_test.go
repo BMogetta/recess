@@ -503,3 +503,25 @@ func TestGetSessionHistory_InvalidID(t *testing.T) {
 	}
 }
 
+
+// Maintenance mode lets admins through on admin routes and force-close only.
+func TestIsModerationRoute(t *testing.T) {
+	sid := uuid.NewString()
+	cases := []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodGet, "/api/v1/admin/stats", true},
+		{http.MethodDelete, "/api/v1/sessions/" + sid, true},
+		{http.MethodPost, "/api/v1/sessions/" + sid + "/move", false},
+		{http.MethodDelete, "/api/v1/sessions/" + sid + "/extra", false},
+		{http.MethodPost, "/api/v1/sessions/" + sid, false},
+		{http.MethodPost, "/api/v1/rooms", false},
+		{http.MethodDelete, "/api/v1/rooms/" + sid + "/bots/x", false},
+	}
+	for _, tc := range cases {
+		if got := api.IsModerationRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
+			t.Errorf("%s %s: got %v, want %v", tc.method, tc.path, got, tc.want)
+		}
+	}
+}

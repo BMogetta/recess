@@ -202,7 +202,8 @@ func main() {
 	if limiter != nil {
 		handler = limiter.Middleware(router)
 	}
-	handler = sharedmw.Maintenance(flags)(handler)
+	handler = sharedmw.Maintenance(flags,
+		sharedmw.WithAdminExemption(jwtSecret, sharedmw.NewRedisDenylist(rdb), api.IsModerationRoute))(handler)
 
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{
