@@ -140,11 +140,11 @@
   position: relative;
 }
 
+/* Panels open inline under the toolbar and push the seat list down, so they
+   never cover a seat. They sit above the click-away backdrop. */
 .popover {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  left: 0;
-  right: 0;
+  position: relative;
+  margin-top: var(--space-3);
   z-index: var(--z-dropdown);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-bright);
@@ -707,16 +707,7 @@
   }
 
   .popover {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
-    max-height: 70vh;
-    overflow-y: auto;
-    /* Clears the floating Friends button that sits over the bottom edge. */
-    padding-bottom: calc(var(--space-12) + var(--space-6) + env(safe-area-inset-bottom));
+    padding: var(--space-3);
   }
 
   .actions {
