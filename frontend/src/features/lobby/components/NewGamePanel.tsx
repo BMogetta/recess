@@ -201,7 +201,7 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
               className={`${styles.gameOption} ${effectiveGame === g.id ? styles.gameOptionActive : ''}`}
               onClick={() => onGameChange(g.id)}
             >
-              {g.name}
+              {t(`lobby.gameNames.${g.id}`, { defaultValue: g.name })}
               <span className={styles.playerCount}>
                 {t('lobby.playerCount', { min: g.min_players, max: g.max_players })}
               </span>

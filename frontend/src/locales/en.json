@@ -115,7 +115,12 @@
     "declineMatch": "Decline",
     "rankedNote": "Ranked games affect your",
     "displayRating": "display rating",
-    "backToLobby": "← Lobby"
+    "backToLobby": "← Lobby",
+    "gameNames": {
+      "tictactoe": "TicTacToe",
+      "rootaccess": "Root Access",
+      "centralyard": "Central Yard"
+    }
   },
   "room": {
     "loading": "Loading room...",
@@ -342,6 +347,151 @@
     "ruleEncrypted": "ENCRYPTED_KEY: must be played if you also hold REBOOT or SWAP.",
     "ruleFirewall": "FIREWALL: protects you from all effects until your next turn.",
     "ruleRoot": "ROOT: if discarded for any reason, you lose your connection."
+  },
+  "centralyard": {
+    "cards": {
+      "phone": "Phones",
+      "pills": "Pills",
+      "shiv": "Shivs",
+      "clothes": "Clothes",
+      "tea": "Tea",
+      "cigs": "Cigarettes",
+      "guard": "Bribed Guard"
+    },
+    "favorShort": "Favor",
+    "minSale": "Sell {{n}}+",
+    "basic": "Basic",
+    "selected": "Selected",
+    "roundBadge": "Round {{n}}",
+    "mode": {
+      "standard": "Best of 3",
+      "quick": "Quick match"
+    },
+    "opponentHand": "{{name}}'s hand, {{count}} cards",
+    "yard": "The yard",
+    "deck": "Deck",
+    "deckLabel": "Supply deck, {{count}} cards left",
+    "discard": "Discard",
+    "discardLabel": "Discard pile, {{count}} cards",
+    "discardEmpty": "Empty",
+    "market": "Market",
+    "marketLabel": "Market, select cards to take or exchange",
+    "goodsTokens": "Goods tokens",
+    "stackLabel": "{{good}} tokens: {{count}} left, top token worth {{top}}",
+    "bonusLabel": "{{tier}} bonus pile, {{count}} face-down tokens",
+    "tiers": {
+      "BON_3": "3-card",
+      "BON_4": "4-card",
+      "BON_5": "5+ card"
+    },
+    "tiersShort": {
+      "BON_3": "Bonus 3",
+      "BON_4": "Bonus 4",
+      "BON_5": "Bonus 5+"
+    },
+    "yardControl": "Yard control",
+    "yardControlLabel": "Yard control token, worth {{points}} points. Leading: {{leader}}",
+    "nobody": "Tied",
+    "giveGuardLess": "Offer one bribed guard less",
+    "giveGuardMore": "Offer one more bribed guard",
+    "giveGuards": "Give {{count}} guards",
+    "yourHand": "Your hand, {{count}} of 7 cards",
+    "handEmpty": "No cards in hand",
+    "hint": {
+      "waiting": "Waiting for {{name}}.",
+      "select": "Pick one market card to take, market and hand cards to exchange, or hand cards of one type to sell.",
+      "exchangeNoGuards": "Bribed guards are taken all together and cannot be part of an exchange.",
+      "handFull": "Your hand is full (7 cards). Sell or exchange instead.",
+      "exchangePickGive": "To exchange, also pick the same number of cards from your hand or bribed guards.",
+      "exchangePickMarket": "Pick the market cards you want in return.",
+      "exchangeMin": "An exchange takes at least 2 market cards.",
+      "exchangeCount": "Give exactly as many cards as you take.",
+      "exchangeSameType": "You cannot give and take the same goods type.",
+      "exchangeHandLimit": "That exchange would leave more than 7 goods in your hand.",
+      "sellOneType": "You can only sell cards of a single goods type.",
+      "sellMin": "Phones, pills and shivs sell in sets of at least 2.",
+      "sellPreview": "Sell {{count}} {{good}} for {{points}} points.",
+      "sellBonus": "Plus a {{tier}} bonus token.",
+      "ready": "Ready."
+    },
+    "action": {
+      "takeGuards": "Take all guards ({{count}})",
+      "takeGuardsShort": "Take all guards",
+      "clear": "Clear",
+      "choose": "Choose cards",
+      "take": "Take card",
+      "exchange": "Exchange {{count}}",
+      "sell": "Sell {{count}}"
+    },
+    "log": {
+      "take": "{{name}} took {{card}}.",
+      "takeGuards": "{{name}} took {{count}} bribed guards.",
+      "exchange": "{{name}} exchanged {{given}} for {{taken}}.",
+      "sell": "{{name}} sold {{count}} {{good}} for {{points}} points.",
+      "timeout": "{{name}} ran out of time."
+    },
+    "playerArea": "{{name}}'s area",
+    "bot": "Bot {{profile}}",
+    "turn": "Turn",
+    "sealsLabel": "Respect Seals: {{count}} of {{total}}",
+    "favors": "Favors",
+    "favorsLabel": "{{name}}'s bribed guards, {{count}}",
+    "favorsEmpty": "None",
+    "earned": "Tokens",
+    "goodsEarned": "Goods tokens worth {{points}} points",
+    "bonusEarned": "{{tier}} bonus token, value {{value}}",
+    "visiblePoints": "{{points}} pts + {{bonus}} hidden bonus",
+    "known": "Known in hand: {{cards}}",
+    "summary": {
+      "title": "Round {{n}} complete",
+      "tie": "Round tied",
+      "roundWinner": "{{name}} wins the round",
+      "matchWinner": "{{name}} wins the match",
+      "matchDraw": "The match is a draw",
+      "reason": {
+        "stacks_empty": "Three goods stacks ran out",
+        "deck_exhausted": "The deck ran out"
+      },
+      "decidedBy": {
+        "bonus_tokens": "decided by bonus token count",
+        "goods_tokens": "decided by goods token count",
+        "tie": "tied"
+      },
+      "breakdown": "Scoring breakdown",
+      "player": "Player",
+      "goods": "Goods tokens",
+      "bonus": "Bonus tokens",
+      "yardControl": "Yard control",
+      "total": "Total",
+      "bonusTokens": "Bonus token count",
+      "goodsTokens": "Goods token count",
+      "seals": "Respect Seals",
+      "continue": "Continue"
+    },
+    "rules": {
+      "objective": "Objective",
+      "objectiveDesc": "Trade goods in the yard and sell them for tokens. The richest player wins the round and a Respect Seal; the first to 2 seals wins a standard match.",
+      "setup": "Setup",
+      "setupMarket": "The market starts with 3 bribed guards and 2 cards from the deck.",
+      "setupDeal": "Each player gets 5 cards. The deck has 55 cards.",
+      "setupGuards": "Bribed guards go straight to your face-up favors zone and never count toward your hand limit of 7.",
+      "actions": "On your turn, do exactly one",
+      "actionTake": "Take one goods card from the market (hand below 7).",
+      "actionExchange": "Exchange 2 or more market goods for the same number of cards from your hand and favors. No goods type on both sides; your hand must stay at 7 or fewer.",
+      "actionGuards": "Take every bribed guard in the market.",
+      "actionSell": "Sell cards of one goods type (phones, pills and shivs need at least 2). Take that many top tokens; 3, 4 or 5+ cards also earn a face-down bonus token.",
+      "roundEnd": "Round end",
+      "roundEndStacks": "Three goods token stacks are empty.",
+      "roundEndDeck": "The deck cannot refill the market to 5 cards.",
+      "scoring": "Scoring",
+      "scoringTotal": "Total = goods tokens + bonus tokens (revealed at round end) + yard control.",
+      "scoringYard": "Yard control (+5) goes to the player with strictly more bribed guards.",
+      "scoringTies": "Ties: more bonus tokens wins, then more goods tokens.",
+      "modes": "Modes",
+      "modeStandard": "Standard: best of 3 rounds; the loser of a round starts the next.",
+      "modeQuick": "Quick: a single round."
+    },
+    "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match."
   },
   "errors": {
     "unauthorized": "You need to log in to do that.",

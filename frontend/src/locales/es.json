@@ -115,7 +115,12 @@
     "declineMatch": "Rechazar",
     "rankedNote": "Las partidas competitivas afectan tu",
     "displayRating": "rating visible",
-    "backToLobby": "← Lobby"
+    "backToLobby": "← Lobby",
+    "gameNames": {
+      "tictactoe": "TicTacToe",
+      "rootaccess": "Root Access",
+      "centralyard": "Patio Central"
+    }
   },
   "room": {
     "loading": "Cargando sala...",
@@ -342,6 +347,151 @@
     "ruleEncrypted": "ENCRYPTED_KEY: debe jugarse si también tenés REBOOT o SWAP.",
     "ruleFirewall": "FIREWALL: te protege de todos los efectos hasta tu próximo turno.",
     "ruleRoot": "ROOT: si se descarta por cualquier razón, perdés tu conexión."
+  },
+  "centralyard": {
+    "cards": {
+      "phone": "Teléfonos",
+      "pills": "Pastillas",
+      "shiv": "Púas",
+      "clothes": "Ropa",
+      "tea": "Yerba",
+      "cigs": "Cigarrillos",
+      "guard": "Guardia Comprado"
+    },
+    "favorShort": "Favor",
+    "minSale": "Vende {{n}}+",
+    "basic": "Básico",
+    "selected": "Seleccionada",
+    "roundBadge": "Ronda {{n}}",
+    "mode": {
+      "standard": "Al mejor de 3",
+      "quick": "Partida rápida"
+    },
+    "opponentHand": "Mano de {{name}}, {{count}} cartas",
+    "yard": "El patio",
+    "deck": "Mazo",
+    "deckLabel": "Mazo de suministros, quedan {{count}} cartas",
+    "discard": "Descarte",
+    "discardLabel": "Pila de descarte, {{count}} cartas",
+    "discardEmpty": "Vacía",
+    "market": "Ventanilla",
+    "marketLabel": "Ventanilla, elegí cartas para tomar o intercambiar",
+    "goodsTokens": "Fichas de mercancía",
+    "stackLabel": "Fichas de {{good}}: quedan {{count}}, la de arriba vale {{top}}",
+    "bonusLabel": "Pila de bonus de {{tier}}, {{count}} fichas boca abajo",
+    "tiers": {
+      "BON_3": "3 cartas",
+      "BON_4": "4 cartas",
+      "BON_5": "5+ cartas"
+    },
+    "tiersShort": {
+      "BON_3": "Bonus 3",
+      "BON_4": "Bonus 4",
+      "BON_5": "Bonus 5+"
+    },
+    "yardControl": "Control del Patio",
+    "yardControlLabel": "Ficha de Control del Patio, vale {{points}} puntos. Va ganando: {{leader}}",
+    "nobody": "Empate",
+    "giveGuardLess": "Ofrecer un guardia menos",
+    "giveGuardMore": "Ofrecer un guardia más",
+    "giveGuards": "Dar {{count}} guardias",
+    "yourHand": "Tu mano, {{count}} de 7 cartas",
+    "handEmpty": "Sin cartas en la mano",
+    "hint": {
+      "waiting": "Esperando a {{name}}.",
+      "select": "Elegí una carta de la Ventanilla para tomar, cartas de la Ventanilla y de tu mano para intercambiar, o cartas de un solo tipo para vender.",
+      "exchangeNoGuards": "Los Guardias Comprados se toman todos juntos y no entran en un intercambio.",
+      "handFull": "Tu mano está llena (7 cartas). Vendé o intercambiá.",
+      "exchangePickGive": "Para intercambiar, elegí también la misma cantidad de cartas de tu mano o guardias.",
+      "exchangePickMarket": "Elegí las cartas de la Ventanilla que querés a cambio.",
+      "exchangeMin": "Un intercambio toma al menos 2 cartas de la Ventanilla.",
+      "exchangeCount": "Dá exactamente tantas cartas como tomás.",
+      "exchangeSameType": "No podés dar y tomar el mismo tipo de mercancía.",
+      "exchangeHandLimit": "Ese intercambio te dejaría más de 7 mercancías en la mano.",
+      "sellOneType": "Solo podés vender cartas de un único tipo.",
+      "sellMin": "Teléfonos, pastillas y púas se venden de a 2 o más.",
+      "sellPreview": "Vender {{count}} {{good}} por {{points}} puntos.",
+      "sellBonus": "Más una ficha de bonus de {{tier}}.",
+      "ready": "Listo."
+    },
+    "action": {
+      "takeGuards": "Tomar todos los guardias ({{count}})",
+      "takeGuardsShort": "Tomar guardias",
+      "clear": "Limpiar",
+      "choose": "Elegí cartas",
+      "take": "Tomar carta",
+      "exchange": "Intercambiar {{count}}",
+      "sell": "Vender {{count}}"
+    },
+    "log": {
+      "take": "{{name}} tomó {{card}}.",
+      "takeGuards": "{{name}} tomó {{count}} Guardias Comprados.",
+      "exchange": "{{name}} cambió {{given}} por {{taken}}.",
+      "sell": "{{name}} vendió {{count}} {{good}} por {{points}} puntos.",
+      "timeout": "A {{name}} se le acabó el tiempo."
+    },
+    "playerArea": "Zona de {{name}}",
+    "bot": "Bot {{profile}}",
+    "turn": "Turno",
+    "sealsLabel": "Sellos de Respeto: {{count}} de {{total}}",
+    "favors": "Guardias Comprados",
+    "favorsLabel": "Guardias Comprados de {{name}}, {{count}}",
+    "favorsEmpty": "Ninguno",
+    "earned": "Fichas",
+    "goodsEarned": "Fichas de mercancía por {{points}} puntos",
+    "bonusEarned": "Ficha de bonus de {{tier}}, valor {{value}}",
+    "visiblePoints": "{{points}} pts + {{bonus}} bonus ocultos",
+    "known": "Se sabe que tiene: {{cards}}",
+    "summary": {
+      "title": "Ronda {{n}} terminada",
+      "tie": "Ronda empatada",
+      "roundWinner": "{{name}} gana la ronda",
+      "matchWinner": "{{name}} gana la partida",
+      "matchDraw": "La partida termina empatada",
+      "reason": {
+        "stacks_empty": "Se agotaron tres pilas de fichas",
+        "deck_exhausted": "Se agotó el mazo"
+      },
+      "decidedBy": {
+        "bonus_tokens": "definido por cantidad de bonus",
+        "goods_tokens": "definido por cantidad de fichas de mercancía",
+        "tie": "empate"
+      },
+      "breakdown": "Detalle de puntaje",
+      "player": "Jugador",
+      "goods": "Fichas de mercancía",
+      "bonus": "Fichas de bonus",
+      "yardControl": "Control del Patio",
+      "total": "Total",
+      "bonusTokens": "Cantidad de bonus",
+      "goodsTokens": "Cantidad de fichas de mercancía",
+      "seals": "Sellos de Respeto",
+      "continue": "Continuar"
+    },
+    "rules": {
+      "objective": "Objetivo",
+      "objectiveDesc": "Comerciá mercancías en el patio y vendelas por fichas. El jugador más rico gana la ronda y un Sello de Respeto; el primero en juntar 2 sellos gana la partida estándar.",
+      "setup": "Preparación",
+      "setupMarket": "La Ventanilla arranca con 3 Guardias Comprados y 2 cartas del mazo.",
+      "setupDeal": "Cada jugador recibe 5 cartas. El mazo tiene 55 cartas.",
+      "setupGuards": "Los Guardias Comprados van directo a tu zona de favores boca arriba y nunca cuentan para el límite de 7 cartas.",
+      "actions": "En tu turno, hacé exactamente una",
+      "actionTake": "Tomar una mercancía de la Ventanilla (con menos de 7 en la mano).",
+      "actionExchange": "Intercambiar 2 o más mercancías de la Ventanilla por la misma cantidad de cartas de tu mano y guardias. Ningún tipo en ambos lados; tu mano debe quedar en 7 o menos.",
+      "actionGuards": "Tomar todos los Guardias Comprados de la Ventanilla.",
+      "actionSell": "Vender cartas de un solo tipo (teléfonos, pastillas y púas de a 2 o más). Tomás esa cantidad de fichas de arriba; 3, 4 o 5+ cartas dan además una ficha de bonus boca abajo.",
+      "roundEnd": "Fin de ronda",
+      "roundEndStacks": "Tres pilas de fichas de mercancía quedan vacías.",
+      "roundEndDeck": "El mazo no puede reponer la Ventanilla a 5 cartas.",
+      "scoring": "Puntaje",
+      "scoringTotal": "Total = fichas de mercancía + fichas de bonus (se revelan al final) + Control del Patio.",
+      "scoringYard": "El Control del Patio (+5) va al jugador con estrictamente más Guardias Comprados.",
+      "scoringTies": "Desempate: gana quien tenga más fichas de bonus, después más fichas de mercancía.",
+      "modes": "Modos",
+      "modeStandard": "Estándar: al mejor de 3 rondas; el perdedor de una ronda empieza la siguiente.",
+      "modeQuick": "Rápida: una sola ronda."
+    },
+    "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida."
   },
   "errors": {
     "unauthorized": "Necesitás iniciar sesión para hacer eso.",

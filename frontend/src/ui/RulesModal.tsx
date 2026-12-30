@@ -68,7 +68,7 @@ export function RulesModal({ initialGameId, handCards, onClose }: Props) {
               onClick={() => setActiveTab(i)}
               {...testId(`rules-tab-${entry.id}`)}
             >
-              {entry.label}
+              {t(`lobby.gameNames.${entry.id}`, { defaultValue: entry.label })}
             </button>
           ))}
         </div>

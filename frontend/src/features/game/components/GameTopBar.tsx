@@ -58,7 +58,9 @@ export function GameTopBar({
       </button>
 
       <div className={styles.meta}>
-        <span className={styles.gameId}>{gameId}</span>
+        <span className={styles.gameId}>
+          {t(`lobby.gameNames.${gameId}`, { defaultValue: gameId })}
+        </span>
         <div ref={slotRef} className={styles.extras} />
         <span className={styles.sep} aria-hidden='true'>
           ·

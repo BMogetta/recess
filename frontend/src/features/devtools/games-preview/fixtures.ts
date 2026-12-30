@@ -1,4 +1,5 @@
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
+import { centralYardFixture } from './centralYardFixtures'
 
 // ---------------------------------------------------------------------------
 // Static fixture states for the dev-only games preview. They mirror the
@@ -13,8 +14,11 @@ export const PREVIEW_SCENARIOS = [
   'opponentTurn',
   'gameOver',
   'spectator',
+  'sellBonus',
+  'roundEnd',
 ] as const
 export type PreviewScenario = (typeof PREVIEW_SCENARIOS)[number]
+type CommonScenario = Exclude<PreviewScenario, 'sellBonus' | 'roundEnd'>
 
 export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   start: 'Start',
@@ -23,6 +27,8 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   opponentTurn: 'Opponent turn',
   gameOver: 'Game over',
   spectator: 'Spectator',
+  sellBonus: 'Sell with bonus',
+  roundEnd: 'Round end',
 }
 
 export interface PreviewPlayer {
@@ -125,7 +131,7 @@ function withDiscards(
   return { ...state, discard_order: order, discard_piles: piles }
 }
 
-function rootAccessFixtureRaw(scenario: PreviewScenario): PreviewFixture<RootAccessState> {
+function rootAccessFixtureRaw(scenario: CommonScenario): PreviewFixture<RootAccessState> {
   switch (scenario) {
     case 'start': {
       const state: RootAccessState = {
@@ -279,7 +285,7 @@ function withHandCounts(f: PreviewFixture<RootAccessState>): PreviewFixture<Root
   return { ...f, state: { ...state, hand_counts } }
 }
 
-function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccessState> {
+function rootAccessFixture(scenario: CommonScenario): PreviewFixture<RootAccessState> {
   return withHandCounts(rootAccessFixtureRaw(scenario))
 }
 
@@ -287,7 +293,7 @@ function rootAccessFixture(scenario: PreviewScenario): PreviewFixture<RootAccess
 // TicTacToe
 // ---------------------------------------------------------------------------
 
-function ticTacToeFixture(scenario: PreviewScenario): PreviewFixture<TicTacToeState> {
+function ticTacToeFixture(scenario: CommonScenario): PreviewFixture<TicTacToeState> {
   const marks = { [LOCAL_ID]: 'X', [ADA]: 'O' }
   const players: PreviewPlayer[] = [
     { id: LOCAL_ID, username: 'you' },
@@ -349,11 +355,30 @@ function ticTacToeFixture(scenario: PreviewScenario): PreviewFixture<TicTacToeSt
   }
 }
 
-export const PREVIEW_GAMES = ['rootaccess', 'tictactoe'] as const
+export const PREVIEW_GAMES = ['rootaccess', 'tictactoe', 'centralyard'] as const
 export type PreviewGame = (typeof PREVIEW_GAMES)[number]
 
+const COMMON_SCENARIOS: readonly CommonScenario[] = [
+  'start',
+  'mid',
+  'myTurn',
+  'opponentTurn',
+  'gameOver',
+  'spectator',
+]
+
+/** Scenarios each game offers in the preview toolbar. */
+export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
+  rootaccess: COMMON_SCENARIOS,
+  tictactoe: COMMON_SCENARIOS,
+  centralyard: ['start', 'mid', 'sellBonus', 'roundEnd', 'gameOver', 'opponentTurn', 'spectator'],
+}
+
 export function getFixture(game: PreviewGame, scenario: PreviewScenario): PreviewFixture<unknown> {
-  return game === 'rootaccess' ? rootAccessFixture(scenario) : ticTacToeFixture(scenario)
+  if (game === 'centralyard') return centralYardFixture(scenario)
+  // Games without a scenario fall back to their mid-game fixture.
+  const s = (GAME_SCENARIOS[game].includes(scenario) ? scenario : 'mid') as CommonScenario
+  return game === 'rootaccess' ? rootAccessFixture(s) : ticTacToeFixture(s)
 }
 
 // ---------------------------------------------------------------------------

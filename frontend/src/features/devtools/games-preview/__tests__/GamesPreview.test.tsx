@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { PREVIEW_GAMES, PREVIEW_SCENARIOS } from '../fixtures'
+import { GAME_SCENARIOS, PREVIEW_GAMES } from '../fixtures'
 import { GamesPreview } from '../GamesPreview'
 
 vi.mock('@/lib/sfx', () => ({
@@ -13,13 +13,15 @@ afterEach(() => {
 
 describe('GamesPreview', () => {
   for (const game of PREVIEW_GAMES) {
-    for (const scenario of PREVIEW_SCENARIOS) {
+    for (const scenario of GAME_SCENARIOS[game]) {
       it(`renders ${game} in the ${scenario} fixture`, () => {
         render(<GamesPreview game={game} scenario={scenario} theme='dark' onChange={vi.fn()} />)
         expect(screen.getByTestId('preview-stage')).toBeInTheDocument()
         expect(screen.getByTestId('game-status')).not.toBeEmptyDOMElement()
         if (game === 'tictactoe') {
           expect(document.querySelectorAll('[data-cell]')).toHaveLength(9)
+        } else if (game === 'centralyard') {
+          expect(screen.getByTestId('cy-board')).toBeInTheDocument()
         } else {
           expect(screen.getByTestId('central-discard')).toBeInTheDocument()
         }

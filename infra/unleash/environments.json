@@ -5,5 +5,6 @@
   { "feature": "achievements-enabled",        "environment": "development", "enabled": true  },
   { "feature": "game-tictactoe-enabled",      "environment": "development", "enabled": true  },
   { "feature": "game-rootaccess-enabled",     "environment": "development", "enabled": true  },
+  { "feature": "game-centralyard-enabled",   "environment": "development", "enabled": true  },
   { "feature": "devtools-for-admins",         "environment": "development", "enabled": false }
 ]

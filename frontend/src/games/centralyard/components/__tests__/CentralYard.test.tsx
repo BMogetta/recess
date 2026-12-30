@@ -1,0 +1,239 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { centralYardFixture } from '@/features/devtools/games-preview/centralYardFixtures'
+import { CentralYard } from '../CentralYard'
+import type { CentralYardState } from '../types'
+
+vi.mock('@/features/game/top-bar-slot', () => ({
+  useGameTopBarSlot: () => null,
+}))
+
+type Scenario = Parameters<typeof centralYardFixture>[0]
+
+function renderScenario(scenario: Scenario, onMove = vi.fn(() => Promise.resolve(true))) {
+  const f = centralYardFixture(scenario)
+  const utils = render(
+    <CentralYard
+      state={f.state}
+      currentPlayerId={f.currentPlayerId}
+      localPlayerId={f.localPlayerId}
+      onMove={onMove}
+      disabled={f.disabled}
+      isOver={f.isOver}
+      players={f.players}
+    />,
+  )
+  return { ...utils, onMove, fixture: f }
+}
+
+function market() {
+  return within(screen.getByTestId('cy-market'))
+}
+
+function hand() {
+  return within(screen.getByTestId('card-hand'))
+}
+
+describe('CentralYard', () => {
+  it('shows the opponent hand as a count and hides bonus values', () => {
+    renderScenario('sellBonus')
+    expect(screen.getByRole('group', { name: "warden's hand, 2 cards" })).toBeInTheDocument()
+    const earned = screen.getByTestId('cy-earned-p-bot')
+    expect(within(earned).getByLabelText('4-card bonus token, value ?')).toBeInTheDocument()
+    expect(screen.getByLabelText('4-card bonus pile, 5 face-down tokens')).toBeInTheDocument()
+  })
+
+  it('shows token stacks with their top values', () => {
+    renderScenario('mid')
+    expect(screen.getByTestId('cy-stack-tea').getAttribute('aria-label')).toBe(
+      'Tea tokens: 5 left, top token worth 3',
+    )
+    expect(screen.getByTestId('cy-stack-phone').getAttribute('aria-label')).toContain(
+      'top token worth 5',
+    )
+  })
+
+  it('takes a market card', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.click(market().getAllByRole('button', { name: 'Shivs' })[0])
+    const submit = screen.getByTestId('cy-action-submit')
+    expect(submit).toHaveTextContent('Take card')
+    await user.click(submit)
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_good', slot: 2 })
+  })
+
+  it('selecting a guard selects every guard and takes them all', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('start')
+    const guards = market().getAllByRole('button', { name: 'Bribed Guard' })
+    expect(guards).toHaveLength(3)
+    await user.click(guards[1])
+    expect(market().getAllByRole('button', { name: 'Bribed Guard Selected' })).toHaveLength(3)
+    await user.click(screen.getByTestId('cy-action-submit'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_guards' })
+  })
+
+  it('multi-selects hand cards to sell and previews the bonus', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('sellBonus')
+    for (const card of hand().getAllByRole('button', { name: 'Clothes' })) {
+      await user.click(card)
+    }
+    expect(screen.getByTestId('cy-hint')).toHaveTextContent(
+      'Sell 4 Clothes for 13 points. Plus a 4-card bonus token.',
+    )
+    await user.click(screen.getByTestId('cy-action-submit'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'sell', good: 'GOOD_CLOTHES', count: 4 })
+  })
+
+  it('builds an exchange with a hand card and a guard and blocks illegal ones', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    const shivs = market().getAllByRole('button', { name: 'Shivs' })
+    await user.click(shivs[0])
+    await user.click(shivs[1])
+    // Giving the shiv in hand for shivs breaks the same-type rule.
+    await user.click(hand().getByRole('button', { name: 'Shivs' }))
+    await user.click(screen.getByTestId('cy-guard-plus'))
+    expect(screen.getByTestId('cy-hint')).toHaveTextContent('cannot give and take the same')
+    expect(screen.getByTestId('cy-action-submit')).toBeDisabled()
+
+    await user.click(hand().getByRole('button', { name: 'Shivs Selected' }))
+    await user.click(hand().getAllByRole('button', { name: 'Cigarettes' })[0])
+    const submit = screen.getByTestId('cy-action-submit')
+    expect(submit).toHaveTextContent('Exchange 2')
+    await user.click(submit)
+    expect(onMove).toHaveBeenCalledWith({
+      action: 'exchange',
+      take_slots: [2, 3],
+      give: ['GOOD_CIGS', 'UTIL_GUARD'],
+    })
+  })
+
+  it('re-enables input when the server rejects a move', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn(() => Promise.resolve(false))
+    renderScenario('mid', onMove)
+    await user.click(market().getByRole('button', { name: 'Tea' }))
+    await act(async () => {
+      await user.click(screen.getByTestId('cy-action-submit'))
+    })
+    expect(screen.getByTestId('cy-action-submit')).not.toBeDisabled()
+  })
+
+  it('does not accept input on the opponent turn', () => {
+    const { onMove } = renderScenario('opponentTurn')
+    expect(screen.getByTestId('cy-hint')).toHaveTextContent('Waiting for warden')
+    expect(screen.getByTestId('cy-action-submit')).toBeDisabled()
+    // Market cards are not interactive while it is not our turn.
+    expect(market().queryAllByRole('button')).toHaveLength(0)
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('shows the round summary with the scoring breakdown and dismisses it', async () => {
+    const user = userEvent.setup()
+    renderScenario('roundEnd')
+    const dialog = screen.getByRole('dialog', { name: 'Round 1 complete' })
+    expect(within(dialog).getByText('you wins the round')).toBeInTheDocument()
+    expect(within(dialog).getByText('9 (3 + 6)')).toBeInTheDocument()
+    expect(within(dialog).getByText('52')).toBeInTheDocument()
+    await user.click(screen.getByTestId('cy-summary-continue'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows the match result at game over and no action bar', () => {
+    renderScenario('gameOver')
+    expect(screen.getByTestId('cy-summary-match')).toHaveTextContent('you wins the match')
+    expect(screen.queryByTestId('cy-actions')).not.toBeInTheDocument()
+  })
+
+  it('shows a forfeit instead of a stale round summary', () => {
+    const f = centralYardFixture('gameOver')
+    render(
+      <CentralYard
+        state={{ ...f.state, forfeit: 'p-bot', winner_id: 'p-local' }}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={true}
+        players={f.players}
+      />,
+    )
+    expect(screen.getByTestId('cy-forfeit')).toHaveTextContent(
+      'warden ran out of time and forfeited. you wins the match.',
+    )
+    expect(screen.queryByTestId('cy-round-summary')).not.toBeInTheDocument()
+  })
+
+  it('does not reopen the previous round summary once the new round has moves', () => {
+    const f = centralYardFixture('roundEnd')
+    render(
+      <CentralYard
+        state={{ ...f.state, round_turns: 2 }}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={false}
+        players={f.players}
+      />,
+    )
+    expect(screen.queryByTestId('cy-round-summary')).not.toBeInTheDocument()
+  })
+
+  it('gives market and hand cards unique test ids and clears with Escape', async () => {
+    const user = userEvent.setup()
+    renderScenario('mid')
+    expect(screen.getByTestId('cy-market-2')).toHaveTextContent('Shivs')
+    expect(screen.getByTestId('cy-hand-0')).toHaveTextContent('Shivs')
+    const tea = hand().getAllByRole('button', { name: 'Tea' })[0]
+    await user.click(tea)
+    expect(hand().getByRole('button', { name: 'Tea Selected' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.keyboard('{Escape}')
+    expect(hand().queryByRole('button', { name: 'Tea Selected' })).not.toBeInTheDocument()
+  })
+
+  it('announces the last action politely', () => {
+    renderScenario('sellBonus')
+    const live = screen.getByTestId('cy-announce')
+    expect(live).toHaveAttribute('aria-live', 'polite')
+    expect(live).toHaveTextContent('warden sold 4 Pills for 22 points.')
+  })
+
+  it('renders spectators without a local hand', () => {
+    renderScenario('spectator')
+    expect(screen.queryByTestId('card-hand')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('cy-actions')).not.toBeInTheDocument()
+  })
+
+  it('clears the selection when a new state arrives', async () => {
+    const user = userEvent.setup()
+    const { rerender, fixture } = renderScenario('mid')
+    await user.click(market().getByRole('button', { name: 'Tea' }))
+    expect(market().getByRole('button', { name: 'Tea Selected' })).toBeInTheDocument()
+    const next: CentralYardState = {
+      ...fixture.state,
+      market: ['UTIL_GUARD', 'GOOD_CLOTHES', 'GOOD_SHIV', 'GOOD_SHIV', 'GOOD_PILLS'],
+    }
+    rerender(
+      <CentralYard
+        state={next}
+        currentPlayerId={fixture.currentPlayerId}
+        localPlayerId={fixture.localPlayerId}
+        onMove={vi.fn()}
+        disabled={false}
+        isOver={false}
+        players={fixture.players}
+      />,
+    )
+    // The replaced card may still be animating out; the selection itself is gone.
+    expect(market().getByRole('button', { name: 'Pills' })).toBeInTheDocument()
+    expect(screen.getByTestId('cy-action-submit')).toHaveTextContent('Choose cards')
+  })
+})

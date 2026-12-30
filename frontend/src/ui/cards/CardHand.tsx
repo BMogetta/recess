@@ -62,6 +62,7 @@ export function CardHand<T>({
   size = 'md',
   spreadAngle = 22,
   selectedId = null,
+  selectedIds,
   onSelect,
   onPlay,
   dragToPlay = false,
@@ -137,7 +138,7 @@ export function CardHand<T>({
         focusCard(count - 1)
         break
       case 'Escape':
-        if (selectedId) {
+        if (selectedId || (selectedIds && selectedIds.length > 0)) {
           e.preventDefault()
           onSelect?.(null)
         }
@@ -172,7 +173,7 @@ export function CardHand<T>({
       </div>
       <AnimatePresence mode='popLayout' initial={false}>
         {cards.map((entry, index) => {
-          const isSelected = selectedId === entry.id
+          const isSelected = selectedId === entry.id || (selectedIds?.includes(entry.id) ?? false)
           const isHovered = hovered === index
           const fan = fanPose(index, count, spread)
           const nudge =

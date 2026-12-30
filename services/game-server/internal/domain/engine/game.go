@@ -19,6 +19,10 @@ type Move struct {
 	PlayerID  PlayerID       `json:"player_id"`
 	Payload   map[string]any `json:"payload"`
 	Timestamp time.Time      `json:"timestamp"`
+	// FromTurnTimer is set by the runtime only for the move a turn timeout
+	// applies (TurnTimeoutHandler.TimeoutMove). Games use it to refuse the
+	// same payload when a client sends it. Never serialized.
+	FromTurnTimer bool `json:"-"`
 }
 
 // GameState holds the full state of an in-progress game.
@@ -101,6 +105,15 @@ type StateFilter interface {
 // while the session is still active. It must not mutate payload.
 type MovePayloadFilter interface {
 	FilterMovePayload(payload map[string]any, mover, viewer PlayerID) map[string]any
+}
+
+// SettingsInitializer is an optional interface for games whose initial state
+// depends on room settings (for example a match length declared through
+// LobbySettingsProvider). When a game implements it, the lobby calls
+// InitWithSettings with the room's settings instead of Init. Init must still
+// work on its own and use the game's default settings.
+type SettingsInitializer interface {
+	InitWithSettings(players []Player, settings map[string]string) (GameState, error)
 }
 
 // TurnTimeoutHandler is an optional interface a Game can implement to provide
