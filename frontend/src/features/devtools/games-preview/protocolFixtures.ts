@@ -188,6 +188,14 @@ function revealLocal(s: ContainmentProtocolState): ContainmentProtocolState {
   return s
 }
 
+/** A non-seated viewer sees no card identity while the game runs. */
+function hideAll(s: ContainmentProtocolState): ContainmentProtocolState {
+  for (const id of Object.keys(s.hands)) {
+    s.hands[id] = s.hands[id].map(c => ({ ...c, color: '', value: 0 }))
+  }
+  return s
+}
+
 function victory(): ContainmentProtocolState {
   const s = revealLocal(finalRound())
   s.final_round = false
@@ -276,7 +284,7 @@ export function protocolFixture(scenario: Scenario): PreviewFixture<ContainmentP
     case 'spectator':
       return {
         ...common,
-        state: revealLocal(withClues()),
+        state: hideAll(withClues()),
         currentPlayerId: BOT,
         localPlayerId: SPECTATOR_ID,
         disabled: true,

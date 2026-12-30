@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/containmentprotocol_state.json",
   "title": "ContainmentprotocolState",
-  "description": "Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.",
+  "description": "Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards (every card, for a viewer who is not seated) keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.",
   "type": "object",
   "properties": {
     "players": { "type": "array", "items": { "type": "string" } },

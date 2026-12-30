@@ -93,7 +93,10 @@ export function ContainmentProtocol({
         <Systems t={t} state={state} colorName={colorName} />
       </div>
 
-      {gameOver && <Debrief t={t} state={state} />}
+      {/* A session the platform ended early (surrender, ready timeout) never
+          reaches game_over in the game state; the platform team result
+          banner covers it. */}
+      {state.phase === 'game_over' && <Debrief t={t} state={state} />}
 
       <section className={styles.teammates} aria-label={t('containmentprotocol.teammates')}>
         {teammates.map(pid => {

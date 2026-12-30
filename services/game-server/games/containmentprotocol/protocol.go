@@ -203,7 +203,9 @@ func (g *Protocol) TimeoutMove(penalty string) map[string]any {
 
 // FilterState hides what section 1 says a player cannot see: their own hand
 // (each card keeps its ID and clue knowledge) and the Module Deck (the count
-// stays). Spectators (playerID == "") see every hand, as a teammate does.
+// stays). Anyone not seated (spectators, playerID == "", and any other
+// caller of the session endpoints) sees no card identity until the game is
+// over: otherwise a player could read their own hand from a second account.
 // Once the game is over every hand is revealed. The shuffle seed is always
 // removed because it would reveal every card.
 func (g *Protocol) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
@@ -212,10 +214,14 @@ func (g *Protocol) FilterState(state engine.GameState, playerID engine.PlayerID)
 		return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: map[string]any{}}
 	}
 	if w.Phase != phaseGameOver {
-		if own, ok := w.Hands[string(playerID)]; ok {
-			for i := range own {
-				own[i].Color = ""
-				own[i].Value = 0
+		seated := seatOf(w.Players, string(playerID)) >= 0
+		for id, hand := range w.Hands {
+			if seated && id != string(playerID) {
+				continue
+			}
+			for i := range hand {
+				hand[i].Color = ""
+				hand[i].Value = 0
 			}
 		}
 	}

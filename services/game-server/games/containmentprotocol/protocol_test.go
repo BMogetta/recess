@@ -126,12 +126,17 @@ func TestFilterState_HidesOwnHandOnly(t *testing.T) {
 		t.Errorf("deck_count = %d, want 2", tb.DeckCount)
 	}
 
-	spectator := tableOf(t, roundtrip(t, game.FilterState(st, "")))
-	for p := range spectator.Hands {
-		for _, hc := range spectator.Hands[p] {
-			if hc.hidden() {
-				t.Errorf("spectator cannot see seat %d card %d", p, hc.ID)
+	for _, outsider := range []engine.PlayerID{"", "someone-else"} {
+		view := tableOf(t, roundtrip(t, game.FilterState(st, outsider)))
+		for p := range view.Hands {
+			for _, hc := range view.Hands[p] {
+				if !hc.hidden() {
+					t.Errorf("non-participant %q sees seat %d card %d", outsider, p, hc.ID)
+				}
 			}
+		}
+		if !view.Hands[0][0].Know.Touched {
+			t.Errorf("non-participant %q lost the public clue knowledge", outsider)
 		}
 	}
 }

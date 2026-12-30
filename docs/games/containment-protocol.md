@@ -154,7 +154,7 @@ The rules leave no gap in card counts, clues, faults or end triggers. The implem
 6. **Multicolor clue memory (section 6):** a card pointed out by a color clue is known to be "that color or multicolor"; a card not pointed out is known to be neither. Two different color clues on the same card prove it multicolor.
 7. **Turn timer:** with the platform's `lose_turn` penalty, a player who times out takes an automatic safe action: discard their oldest card that no clue has touched (their oldest card if every card was touched) while the supply holds fewer than 8 tokens; with 8 tokens, the next player is told the value of their oldest card. With `lose_game`, the session ends as a team defeat with score `0`.
 8. **Leaving the game:** one player surrendering abandons the session for the whole team: it is recorded as a defeat with score `0`.
-9. **Spectators** see every hand, like a teammate sees the others. Once the game is over, every hand is revealed to everyone.
+9. **Spectators** (and anyone else who is not seated) see no card in any hand while the game runs, only the clue marks, the stacks, the discard pile and the tokens. Showing them every hand would let a player read their own cards from a second account. Once the game is over, every hand is revealed to everyone.
 10. **Communication restriction (section 6):** it is a table rule the game cannot enforce; the UI reminds players of it. Chat stays available.
 
 ---

@@ -63,7 +63,7 @@ export const containmentprotocolStateSchema = z.object({ "players": z.array(z.st
         message: "Invalid input: Should pass single schema. Passed " + passed,
       });
     }
-  }) }).describe("Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.")
+  }) }).describe("Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards (every card, for a viewer who is not seated) keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.")
 export type ContainmentprotocolState = z.infer<typeof containmentprotocolStateSchema>
 
 export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })

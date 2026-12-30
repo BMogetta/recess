@@ -97,11 +97,29 @@ describe('ContainmentProtocol', () => {
     expect(screen.getByTestId('cp-rating')).toHaveTextContent('Catastrophic detonation')
   })
 
-  it('lets spectators see every hand without actions', () => {
+  it('shows spectators every hand face down, without actions', () => {
     renderScenario('spectator')
     expect(screen.queryByTestId('cp-own-hand')).not.toBeInTheDocument()
     expect(screen.queryByTestId('cp-clue-target-p-ada')).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('cp-hand-p-local')).getAllByRole('img').length).toBe(4)
+    const ada = within(screen.getByTestId('cp-hand-p-ada'))
+    expect(ada.getAllByRole('img', { name: /^Card \d/ })).toHaveLength(4)
+  })
+
+  it('shows no debrief when the platform ended the game early', () => {
+    const f = protocolFixture('mid')
+    render(
+      <ContainmentProtocol
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={true}
+        players={f.players}
+      />,
+    )
+    expect(screen.queryByTestId('cp-debrief')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('cp-play')).not.toBeInTheDocument()
   })
 
   it('groups the discard pile by color', () => {
