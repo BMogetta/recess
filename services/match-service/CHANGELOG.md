@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.3.1-alpha.1...match-service-v0.3.2-alpha.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* make matchmaking, rating and lobby seats race-free ([#335](https://github.com/BMogetta/recess/issues/335)) ([074d9c4](https://github.com/BMogetta/recess/commit/074d9c4f2f5df458198c5675d4f0cec6a7c9f956))
+* refresh base images and Go dependencies so releases ship again ([#329](https://github.com/BMogetta/recess/issues/329)) ([3fa481a](https://github.com/BMogetta/recess/commit/3fa481a06ebe4ef46ef3766f7dbe7df01534c800))
+
 ## [0.3.1-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.3.0-alpha.1...match-service-v0.3.1-alpha.1) (2026-07-24)
 
 
