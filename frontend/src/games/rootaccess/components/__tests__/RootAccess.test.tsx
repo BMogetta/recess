@@ -193,6 +193,24 @@ describe('RootAccess optimistic play', () => {
     expect(onMove).toHaveBeenCalledWith({ card: 'firewall' })
   })
 
+  // A targeted card must name an opponent while one can be targeted.
+  it('requires a target for Swap while an opponent can be targeted', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.click(handCard('SWAP'))
+    await user.click(handCard('SWAP'))
+    expect(onMove).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /play/i })).toBeDisabled()
+  })
+
+  it('plays Swap with no target when every opponent is protected', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderGame({ ...baseState(LOCAL, OPP), protected: [OPP] })
+    await user.click(handCard('SWAP'))
+    await user.click(handCard('SWAP'))
+    expect(onMove).toHaveBeenCalledWith({ card: 'swap' })
+  })
+
   it('uses deck_count for the draw pile when the deck contents are hidden', () => {
     renderGame({ ...baseState(LOCAL, OPP), deck: ['', '', ''], deck_count: 3 })
     expect(screen.getByTestId('card-pile')).toHaveAttribute('title', 'Deck, 3 cards left')
