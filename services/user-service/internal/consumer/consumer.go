@@ -65,7 +65,7 @@ func New(rdb *redis.Client, st store.Store, pub AchievementPublisher, log *slog.
 
 // Run blocks until ctx is cancelled.
 func (c *Consumer) Run(ctx context.Context) error {
-	c.log.Info("achievement consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
+	c.log.InfoContext(ctx, "achievement consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
 	return c.worker.Run(ctx)
 }
 
@@ -76,7 +76,7 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	}
 
 	if evt.Aborted() {
-		c.log.Debug("aborted session; no achievements", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
+		c.log.DebugContext(ctx, "aborted session; no achievements", "session_id", evt.SessionID, "ended_by", evt.EndedBy)
 		return nil
 	}
 
@@ -84,14 +84,14 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	// errors still surface). Players will not get credit for this session;
 	// previously recorded achievements stay intact.
 	if c.flags != nil && !c.flags.IsEnabled(FlagAchievementsEnabled, true) {
-		c.log.Debug("achievements-enabled is OFF; skipping", "session_id", evt.SessionID)
+		c.log.DebugContext(ctx, "achievements-enabled is OFF; skipping", "session_id", evt.SessionID)
 		return nil
 	}
 
 	sessionID, err := uuid.Parse(evt.SessionID)
 	if err != nil {
 		// Permanent: retrying cannot fix it, so drop instead of filling the DLQ.
-		c.log.Error("invalid session_id, skipping event", "session_id", evt.SessionID, "error", err)
+		c.log.ErrorContext(ctx, "invalid session_id, skipping event", "session_id", evt.SessionID, "error", err)
 		return nil
 	}
 
@@ -111,7 +111,7 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 	playerID, err := uuid.Parse(sp.PlayerID)
 	if err != nil {
 		// Permanent: skip this player without holding back the others.
-		c.log.Error("invalid player_id, skipping player", "player_id", sp.PlayerID, "session_id", evt.SessionID, "error", err)
+		c.log.ErrorContext(ctx, "invalid player_id, skipping player", "player_id", sp.PlayerID, "session_id", evt.SessionID, "error", err)
 		return nil
 	}
 
@@ -153,7 +153,7 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 		return fmt.Errorf("apply session achievements: %w", err)
 	}
 	if !applied {
-		c.log.Info("session already applied to achievements, skipping",
+		c.log.InfoContext(ctx, "session already applied to achievements, skipping",
 			"player_id", sp.PlayerID,
 			"session_id", evt.SessionID,
 		)
@@ -164,7 +164,7 @@ func (c *Consumer) evaluatePlayer(ctx context.Context, evt events.GameSessionFin
 	// that committed it, so a redelivery cannot announce the same unlock twice.
 	for _, u := range unlocks {
 		c.pub.PublishAchievementUnlocked(ctx, sp.PlayerID, u.Key, u.NewTier, u.TierName)
-		c.log.Info("achievement unlocked",
+		c.log.InfoContext(ctx, "achievement unlocked",
 			"player_id", sp.PlayerID,
 			"key", u.Key,
 			"tier", u.NewTier,

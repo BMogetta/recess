@@ -11,8 +11,10 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
+	"github.com/recess/shared/tracing"
 )
 
 const (
@@ -77,13 +79,13 @@ func (p *Publisher) PublishPlayerBanned(ctx context.Context, ban store.Ban) {
 		return
 	}
 	if _, err := p.producer.Publish(ctx, streamPlayerBanned, evt); err != nil {
-		slog.Error("failed to xadd player.banned", "error", err)
+		slog.ErrorContext(ctx, "failed to xadd player.banned", "error", err)
 	}
 }
 
 func (p *Publisher) PublishPlayerUnbanned(ctx context.Context, banID, playerID, liftedBy uuid.UUID) {
 	evt := events.PlayerUnbanned{
-		Meta:     newMeta(),
+		Meta:     newPubSubMeta(ctx),
 		PlayerID: playerID.String(),
 		BanID:    banID.String(),
 		LiftedBy: liftedBy.String(),
@@ -113,7 +115,7 @@ func (p *Publisher) PublishFriendshipAccepted(ctx context.Context, f store.Frien
 
 func (p *Publisher) PublishBroadcast(ctx context.Context, message, broadcastType, sentBy string) {
 	evt := events.AdminBroadcastSent{
-		Meta:          newMeta(),
+		Meta:          newPubSubMeta(ctx),
 		Message:       message,
 		BroadcastType: broadcastType,
 		SentBy:        sentBy,
@@ -135,34 +137,42 @@ func (p *Publisher) PublishAchievementUnlocked(ctx context.Context, playerID, ac
 func (p *Publisher) publish(ctx context.Context, channel string, evt any) {
 	b, err := json.Marshal(evt)
 	if err != nil {
-		slog.Error("failed to marshal event", "channel", channel, "error", err)
+		slog.ErrorContext(ctx, "failed to marshal event", "channel", channel, "error", err)
 		return
 	}
 	if p.rdb == nil {
 		return
 	}
 	if err := p.rdb.Publish(ctx, channel, b).Err(); err != nil {
-		slog.Error("failed to publish event", "channel", channel, "error", err)
+		slog.ErrorContext(ctx, "failed to publish event", "channel", channel, "error", err)
 	}
 }
 
-func (p *Publisher) enqueue(_ context.Context, taskType string, evt any) {
+func (p *Publisher) enqueue(ctx context.Context, taskType string, evt any) {
 	b, err := json.Marshal(evt)
 	if err != nil {
-		slog.Error("failed to marshal event", "task_type", taskType, "error", err)
+		slog.ErrorContext(ctx, "failed to marshal event", "task_type", taskType, "error", err)
 		return
 	}
 	if p.asynqClient == nil {
 		return
 	}
-	task := asynq.NewTask(taskType, b)
+	task := asynqx.NewTask(ctx, taskType, b)
 	if _, err := p.asynqClient.Enqueue(task,
 		asynq.Queue(QueueNotification),
 		asynq.MaxRetry(5),
 		asynq.Retention(24*time.Hour),
 	); err != nil {
-		slog.Error("failed to enqueue task", "task_type", taskType, "error", err)
+		slog.ErrorContext(ctx, "failed to enqueue task", "task_type", taskType, "error", err)
 	}
+}
+
+// newPubSubMeta is newMeta plus the caller's trace context. Pub/Sub has no
+// side channel for it, so it rides in the event's Meta.
+func newPubSubMeta(ctx context.Context) events.Meta {
+	m := newMeta()
+	m.Trace = tracing.Inject(ctx)
+	return m
 }
 
 func newMeta() events.Meta {
