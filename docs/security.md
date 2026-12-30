@@ -60,7 +60,12 @@ token lifetime plus 2 min (see `shared/redis-keymap.md`), and the auth middlewar
 every service checks it on every request, WebSocket handshakes included: a
 revoked family's access tokens stop working at once (401
 `{"error":"session_revoked"}`), not when they expire. If Redis cannot be read
-the middleware answers 503 (fail closed). Revoking also publishes
+the middleware answers 503 (fail closed): failing open would let a revoked
+token through exactly when the denylist cannot be read. This adds no new
+failure mode, since Redis is already a hard dependency of every service
+(refresh sessions and their revocation events, the ranked queue, Pub/Sub
+fan-out to WebSockets, Asynq timers): without it the platform is down
+either way. Revoking also publishes
 `player.session.revoked` so ws-gateway closes the family's sockets (see
 "WebSocket Gateway").
 
@@ -75,8 +80,8 @@ all their WebSockets (`player.banned` -> auth-service ->
 `player.session.revoked` without a session ID). While the ban lasts, GitHub
 login, bot login, refresh and the WebSocket handshake all refuse the player.
 
-There is no single-active-session rule: the `session:active:{player_id}` key in
-`shared/redis-keymap.md` is a design that is not implemented.
+There is no single-active-session rule: a player can hold any number of
+families (devices, browsers) at once.
 
 ## Roles and Admin Access
 
