@@ -152,15 +152,6 @@ func (t *table) marketGuards() int {
 	return n
 }
 
-func (t *table) marketHasGood() bool {
-	for _, c := range t.Market {
-		if c.isGood() {
-			return true
-		}
-	}
-	return false
-}
-
 // refill draws from the Supply Deck into every empty Market slot, in slot
 // order. It returns false when the deck ran out before all slots were filled.
 func (t *table) refill(rec *outcome) bool {

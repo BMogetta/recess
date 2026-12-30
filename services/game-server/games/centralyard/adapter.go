@@ -268,8 +268,7 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	opp := 1 - o
 	t := &out.t
 
-	var pool [numGoods + 1]int
-	pool = deckComposition
+	pool := deckComposition
 	sub := func(c Card, n int) { pool[c] = max(pool[c]-n, 0) }
 	for g := Card(0); g < numGoods; g++ {
 		sub(g, int(t.Hands[o][g]))
