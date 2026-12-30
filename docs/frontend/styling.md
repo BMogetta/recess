@@ -59,7 +59,8 @@ Four built-in themes, switchable at runtime via `data-theme` attribute on `<html
 
 ### 4. Player preferences
 
-Settings > Appearance adds preferences on top of the theme.
+Settings > Appearance and Settings > Accessibility add preferences on top of
+the theme.
 `lib/preferences.ts` (`applyPreferences`, called by the settings store) mirrors
 each one onto an attribute of `<html>`, and `styles/preferences.css`, loaded
 after `global.css`, maps the attributes to token values. Components never read
@@ -211,6 +212,15 @@ Full dialogs (settings, the rulebook, confirmations) stay modal on
 .divider
 .skeleton .pulse .page-enter
 ```
+
+Native `<select>` elements need no class for their arrow: `global.css` sets
+`appearance: none` on every single-choice select and draws a caret from
+`--color-text-secondary`, inset `--space-3` from the right edge, with
+`padding-right` reserved for it. It works with `.input` and with module
+classes, in every theme and accent, and forced-colours mode gets the platform
+arrow back. Set background and padding on a select with longhands (or a
+class), not an inline `background` or `padding` shorthand, which would wipe
+the caret or its room.
 
 ## Rules
 

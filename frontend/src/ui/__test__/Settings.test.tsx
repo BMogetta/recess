@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/lib/api'
+import { i18n } from '@/lib/i18n'
 import { applyPreferences } from '@/lib/preferences'
 import { applySkin, SKINS } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
-import { Settings } from '../Settings'
+import { categorySummaries, Settings } from '../Settings'
 import { ToastProvider } from '../Toast'
 
 // ---------------------------------------------------------------------------
@@ -77,6 +79,42 @@ function renderSettings(onClose = vi.fn()) {
   )
 }
 
+const CATEGORY_NAMES = [
+  'Appearance',
+  'Accessibility',
+  'Gameplay',
+  'Sound',
+  'Notifications',
+  'Privacy and safety',
+]
+
+function categoryNav() {
+  return screen.getByRole('navigation', { name: 'Settings categories' })
+}
+
+/** Click a category in the sidebar (desktop) or the list (phone). */
+function openCategory(name: string) {
+  fireEvent.click(within(categoryNav()).getByRole('button', { name }))
+}
+
+/** Make the phone query match, as on a viewport of 640px or less. */
+function mockPhone() {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query === '(max-width: 640px)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
+
+const originalMatchMedia = window.matchMedia
+
+/** Render Settings and open one category, as a player would. */
+function renderAt(category: string) {
+  renderSettings()
+  openCategory(category)
+}
+
 beforeEach(() => {
   useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
   localStorage.clear()
@@ -84,6 +122,7 @@ beforeEach(() => {
 
 afterEach(() => {
   flagState.on.clear()
+  window.matchMedia = originalMatchMedia
   vi.clearAllMocks()
 })
 
@@ -94,25 +133,177 @@ afterEach(() => {
 describe('Settings rendering', () => {
   it('renders the settings title', () => {
     renderSettings()
-    expect(screen.getByText('Settings')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('renders all section headings', () => {
+  it('lists the six categories in order', () => {
     renderSettings()
-    expect(screen.getByText('Appearance')).toBeInTheDocument()
-    expect(screen.getByText('Gameplay')).toBeInTheDocument()
-    // 'Notifications' appears as both section heading and volume label.
-    const notifHeadings = screen.getAllByText('Notifications')
-    expect(notifHeadings.length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Sound')).toBeInTheDocument()
-    expect(screen.getByText('Social')).toBeInTheDocument()
+    const names = within(categoryNav())
+      .getAllByRole('button')
+      .map(b => b.textContent)
+    expect(names).toEqual(CATEGORY_NAMES)
   })
 
   it('calls onClose when close button is clicked', () => {
     const onClose = vi.fn()
     renderSettings(onClose)
-    fireEvent.click(screen.getByText('✕'))
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Categories (desktop sidebar)
+// ---------------------------------------------------------------------------
+
+describe('category sidebar', () => {
+  it('opens on Appearance, marked as the current category', () => {
+    renderSettings()
+    const appearance = within(categoryNav()).getByRole('button', { name: 'Appearance' })
+    expect(appearance).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('region', { name: 'Appearance' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Obsidian' })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Show Move Hints' })).toBeNull()
+  })
+
+  it('switches the panel to the clicked category', () => {
+    renderSettings()
+    openCategory('Gameplay')
+    expect(screen.getByRole('region', { name: 'Gameplay' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Show Move Hints' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Obsidian' })).toBeNull()
+    const nav = within(categoryNav())
+    expect(nav.getByRole('button', { name: 'Gameplay' })).toHaveAttribute('aria-current', 'true')
+    expect(nav.getByRole('button', { name: 'Appearance' })).not.toHaveAttribute('aria-current')
+    // The desktop list has no summaries and no Back button.
+    expect(screen.queryByTestId('settings-summary-gameplay')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+  })
+
+  it.each([
+    ['Appearance', ['Theme', 'Layout and language']],
+    ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
+    ['Gameplay', ['During a match']],
+    ['Sound', ['Output', 'Channels']],
+    ['Notifications', ['Notify me about', 'Alerts', 'Do Not Disturb']],
+    ['Privacy and safety', ['Visibility', 'Who can reach you', 'Blocked Players']],
+  ])('groups %s under its labels', (category, groups) => {
+    renderSettings()
+    openCategory(category)
+    const panel = screen.getByRole('region', { name: category })
+    const labels = within(panel)
+      .getAllByRole('heading', { level: 4 })
+      .map(h => h.textContent)
+    expect(labels).toEqual(groups)
+  })
+
+  it('moves focus between categories with the arrow keys, Home and End', () => {
+    renderSettings()
+    const nav = within(categoryNav())
+    const appearance = nav.getByRole('button', { name: 'Appearance' })
+    appearance.focus()
+    fireEvent.keyDown(appearance, { key: 'ArrowDown' })
+    expect(nav.getByRole('button', { name: 'Accessibility' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'End' })
+    expect(nav.getByRole('button', { name: 'Privacy and safety' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(appearance).toHaveFocus()
+    fireEvent.keyDown(appearance, { key: 'ArrowUp' })
+    expect(nav.getByRole('button', { name: 'Privacy and safety' })).toHaveFocus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Home' })
+    expect(appearance).toHaveFocus()
+    // Moving focus does not switch the category; Enter or a click does.
+    expect(appearance).toHaveAttribute('aria-current', 'true')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Phone: category list that drills in
+// ---------------------------------------------------------------------------
+
+describe('phone layout', () => {
+  beforeEach(mockPhone)
+
+  it('starts on the category list with a live summary for each', () => {
+    renderSettings()
+    expect(screen.queryByRole('region')).toBeNull()
+    const nav = within(categoryNav())
+    expect(nav.getByRole('button', { name: 'Appearance' })).toHaveAccessibleDescription(
+      'Obsidian, Comfortable, English',
+    )
+    expect(screen.getByTestId('settings-summary-sound')).toHaveTextContent('Master 100%')
+  })
+
+  it('drills into a category, then Back returns and restores focus', () => {
+    renderSettings()
+    openCategory('Sound')
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Sound' })).toBeInTheDocument()
+    const back = screen.getByRole('button', { name: 'Back' })
+    expect(back).toHaveFocus()
+
+    fireEvent.click(back)
+    expect(screen.queryByRole('region')).toBeNull()
+    expect(within(categoryNav()).getByRole('button', { name: 'Sound' })).toHaveFocus()
+  })
+
+  it('updates a summary after a change inside the category', () => {
+    renderSettings()
+    openCategory('Sound')
+    fireEvent.click(screen.getByRole('switch', { name: 'Mute All' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByTestId('settings-summary-sound')).toHaveTextContent('Muted')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Summaries
+// ---------------------------------------------------------------------------
+
+describe('categorySummaries', () => {
+  const t = i18n.t.bind(i18n) as unknown as TFunction
+
+  it('describes the default settings', () => {
+    expect(categorySummaries({ ...DEFAULT_SETTINGS }, 0, t)).toEqual({
+      appearance: 'Obsidian, Comfortable, English',
+      accessibility: 'Text: Medium',
+      gameplay: 'Hints on, confirm off, timer on',
+      sound: 'Master 100%',
+      notifications: '3 of 3 on, sound on',
+      privacy: 'DMs: anyone, blocked: 0',
+    })
+  })
+
+  it('reflects non-default choices', () => {
+    const s = {
+      ...DEFAULT_SETTINGS,
+      theme: 'parchment',
+      density: 'compact' as const,
+      language: 'es' as const,
+      font_size: 'large',
+      high_contrast: true,
+      color_vision: 'tritanopia' as const,
+      animation_speed: 'none' as const,
+      confirm_move: true,
+      mute_all: true,
+      dnd_enabled: true,
+      dnd_start: '23:00',
+      dnd_end: '07:30',
+      allow_dms: 'friends_only',
+    }
+    expect(categorySummaries(s, 2, t)).toEqual({
+      appearance: 'Parchment, Compact, Español',
+      accessibility: 'Text: Large, high contrast, Tritanopia, reduced motion',
+      gameplay: 'Hints on, confirm on, timer on',
+      sound: 'Muted',
+      notifications: 'Quiet 23:00 to 07:30',
+      privacy: 'DMs: friends only, blocked: 2',
+    })
+  })
+
+  it('counts the notification toggles that are on', () => {
+    const s = { ...DEFAULT_SETTINGS, notify_dm: false, notify_sound: false }
+    expect(categorySummaries(s, 0, t).notifications).toBe('2 of 3 on, sound off')
   })
 })
 
@@ -162,20 +353,20 @@ describe('Skin picker', () => {
 // ---------------------------------------------------------------------------
 describe('ToggleRow', () => {
   it('renders with default checked state', () => {
-    renderSettings()
+    renderAt('Gameplay')
     const toggle = screen.getByRole('switch', { name: 'Show Move Hints' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
   })
 
   it('optimistically updates store on click', () => {
-    renderSettings()
+    renderAt('Gameplay')
     const toggle = screen.getByRole('switch', { name: 'Show Move Hints' })
     fireEvent.click(toggle)
     expect(useSettingsStore.getState().settings.show_move_hints).toBe(false)
   })
 
   it('reflects updated state after click', () => {
-    renderSettings()
+    renderAt('Gameplay')
     const toggle = screen.getByRole('switch', { name: 'Confirm Move' })
     // Default is false — click should enable it.
     expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -184,7 +375,7 @@ describe('ToggleRow', () => {
   })
 
   it('mute all toggle updates store', () => {
-    renderSettings()
+    renderAt('Sound')
     const toggle = screen.getByRole('switch', { name: 'Mute All' })
     expect(toggle).not.toBeDisabled()
     expect(toggle).toHaveAttribute('aria-checked', String(DEFAULT_SETTINGS.mute_all))
@@ -199,13 +390,13 @@ describe('ToggleRow', () => {
 
 describe('SelectRow', () => {
   it('renders with default value', () => {
-    renderSettings()
+    renderAt('Accessibility')
     const select = screen.getByDisplayValue('Medium')
     expect(select).toBeInTheDocument()
   })
 
   it('optimistically updates store on change', () => {
-    renderSettings()
+    renderAt('Privacy and safety')
     const select = screen.getByRole('combobox', { name: 'Allow DMs' })
     fireEvent.change(select, { target: { value: 'nobody' } })
     expect(useSettingsStore.getState().settings.allow_dms).toBe('nobody')
@@ -218,13 +409,13 @@ describe('SelectRow', () => {
 
 describe('VolumeRow', () => {
   it('renders volume slider', () => {
-    renderSettings()
+    renderAt('Sound')
     const slider = screen.getByRole('slider', { name: 'Master Volume volume' })
     expect(slider).toBeInTheDocument()
   })
 
   it('volume slider is interactive', () => {
-    renderSettings()
+    renderAt('Sound')
     const slider = screen.getByRole('slider', { name: 'Master Volume volume' })
     expect(slider).not.toBeDisabled()
     fireEvent.change(slider, { target: { value: '0.5' } })
@@ -238,7 +429,7 @@ describe('VolumeRow', () => {
 
 describe('localStorage cache', () => {
   it('writes to localStorage on setting change', () => {
-    renderSettings()
+    renderAt('Gameplay')
     const toggle = screen.getByRole('switch', { name: 'Show Move Hints' })
     fireEvent.click(toggle)
 
@@ -256,7 +447,7 @@ describe('localStorage cache', () => {
 describe('backend sync', () => {
   it('calls playerSettings.update on setting change', async () => {
     const { playerSettings } = await import('@/lib/api')
-    renderSettings()
+    renderAt('Gameplay')
 
     const toggle = screen.getByRole('switch', { name: 'Show Move Hints' })
     await act(async () => {
@@ -292,26 +483,29 @@ describe('preferences', () => {
   })
 
   it.each([
-    ['Font', 'opendyslexic', 'font_family', 'data-font'],
-    ['Density', 'compact', 'density', 'data-density'],
-    ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd'],
-    ['Animation Speed', 'fast', 'animation_speed', 'data-motion'],
-  ] as const)('the %s select stores %s and mirrors it on <html>', (name, value, key, attr) => {
-    renderSettings()
-    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
-    expect(useSettingsStore.getState().settings[key]).toBe(value)
-    expect(document.documentElement).toHaveAttribute(attr, value)
-  })
+    ['Font', 'opendyslexic', 'font_family', 'data-font', 'Accessibility'],
+    ['Density', 'compact', 'density', 'data-density', 'Appearance'],
+    ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd', 'Accessibility'],
+    ['Animation Speed', 'fast', 'animation_speed', 'data-motion', 'Accessibility'],
+  ] as const)(
+    'the %s select stores %s and mirrors it on <html>',
+    (name, value, key, attr, category) => {
+      renderAt(category)
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
+      expect(useSettingsStore.getState().settings[key]).toBe(value)
+      expect(document.documentElement).toHaveAttribute(attr, value)
+    },
+  )
 
   it('high contrast toggles the contrast attribute', () => {
-    renderSettings()
+    renderAt('Accessibility')
     fireEvent.click(screen.getByRole('switch', { name: 'High Contrast' }))
     expect(useSettingsStore.getState().settings.high_contrast).toBe(true)
     expect(document.documentElement).toHaveAttribute('data-contrast', 'high')
   })
 
   it('animation speed none turns reduce motion on and locks it', () => {
-    renderSettings()
+    renderAt('Accessibility')
     fireEvent.change(screen.getByRole('combobox', { name: 'Animation Speed' }), {
       target: { value: 'none' },
     })
@@ -322,7 +516,7 @@ describe('preferences', () => {
   })
 
   it('do not disturb pins the device time zone and enables its window', () => {
-    renderSettings()
+    renderAt('Notifications')
     const start = screen.getByLabelText('From')
     expect(start).toBeDisabled()
     fireEvent.click(screen.getByRole('switch', { name: 'Do Not Disturb' }))
@@ -335,13 +529,13 @@ describe('preferences', () => {
   })
 
   it('hides the game invites option while the flag is off', () => {
-    renderSettings()
+    renderAt('Privacy and safety')
     expect(screen.queryByRole('combobox', { name: 'Game Invites' })).toBeNull()
   })
 
   it('game invites can be limited to friends', () => {
     flagState.on.add('game-invites-enabled')
-    renderSettings()
+    renderAt('Privacy and safety')
     fireEvent.change(screen.getByRole('combobox', { name: 'Game Invites' }), {
       target: { value: 'friends_only' },
     })
@@ -349,7 +543,7 @@ describe('preferences', () => {
   })
 
   it('says there is no quiet window when start and end match', () => {
-    renderSettings()
+    renderAt('Notifications')
     fireEvent.click(screen.getByRole('switch', { name: 'Do Not Disturb' }))
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } })
     fireEvent.change(screen.getByLabelText('Until'), { target: { value: '22:00' } })

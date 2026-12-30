@@ -90,6 +90,22 @@ control in Settings is hidden behind the `game-invites-enabled` flag (default
 off) until a service creates game invites, so it never offers a choice that
 blocks nothing.
 
+The Settings dialog (`src/ui/Settings.tsx`) groups the settings into six
+categories: Appearance (theme, accent, density, language), Accessibility
+(font, font size, high contrast, color vision, animation speed, reduce
+motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
+and the volume channels), Notifications (notification toggles and sound, do
+not disturb with its window and time zone) and Privacy and safety (online
+status, allow DMs, game invites, blocked players). On desktop a sidebar lists
+the categories (arrow keys, Home and End move between them) and the selected
+one shows beside it, scrolling on its own inside a fixed-height dialog. At
+640px and below (`useMediaQuery`, matching the CSS breakpoint) the dialog is
+a full-screen sheet: the first screen lists the categories with a one-line
+live summary each (`categorySummaries`), a tap drills in and Back returns,
+focusing the category that was open. A new setting goes into one category's
+group in `renderCategory`, and into that category's summary when it is one
+players check at a glance.
+
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 
 ### WebSocket

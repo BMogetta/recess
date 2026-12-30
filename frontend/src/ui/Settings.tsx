@@ -1,8 +1,10 @@
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useFlag } from '@unleash/proxy-client-react'
-import { useCallback, useId, useMemo } from 'react'
+import type { TFunction } from 'i18next'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DEFAULT_SETTINGS, Language, type PlayerSettingMap, playerSettings } from '@/lib/api'
 import { Flags } from '@/lib/flags'
 import {
@@ -35,6 +37,97 @@ function saveSettingsToCache(settings: Required<PlayerSettingMap>) {
     localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings))
   } catch {
     // localStorage unavailable — fail silently.
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+export type SettingsCategory =
+  'appearance' | 'accessibility' | 'gameplay' | 'sound' | 'notifications' | 'privacy'
+
+const CATEGORIES: { id: SettingsCategory; labelKey: string; icon: IconName }[] = [
+  { id: 'appearance', labelKey: 'settings.appearance', icon: 'palette' },
+  { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'access' },
+  { id: 'gameplay', labelKey: 'settings.gameplay', icon: 'dice' },
+  { id: 'sound', labelKey: 'settings.sound', icon: 'sound' },
+  { id: 'notifications', labelKey: 'notifications.title', icon: 'bell' },
+  { id: 'privacy', labelKey: 'settings.privacy', icon: 'shield' },
+]
+
+// Same breakpoint as the phone rules in Settings.module.css: below it the
+// dialog is a full-screen sheet that lists the categories, then drills in.
+const PHONE_QUERY = '(max-width: 640px)'
+
+const LANGUAGE_OPTIONS = [
+  { value: Language.En, label: 'English' },
+  { value: Language.Es, label: 'Español' },
+]
+
+const FONT_SIZE_KEYS: Record<string, string> = {
+  small: 'settings.fontSizeSmall',
+  medium: 'settings.fontSizeMedium',
+  large: 'settings.fontSizeLarge',
+}
+
+const DENSITY_KEYS: Record<Density, string> = {
+  comfortable: 'settings.densityComfortable',
+  compact: 'settings.densityCompact',
+}
+
+const COLOR_VISION_KEYS: Record<ColorVision, string> = {
+  default: 'settings.colorVisionDefault',
+  protanopia: 'settings.colorVisionProtanopia',
+  deuteranopia: 'settings.colorVisionDeuteranopia',
+  tritanopia: 'settings.colorVisionTritanopia',
+}
+
+const ALLOW_DMS_KEYS: Record<string, string> = {
+  anyone: 'settings.allowDmsAnyone',
+  friends_only: 'settings.allowDmsFriendsOnly',
+  nobody: 'settings.allowDmsNobody',
+}
+
+/** One line per category for the phone list, built from the live settings. */
+export function categorySummaries(
+  s: Required<PlayerSettingMap>,
+  blockedCount: number,
+  t: TFunction,
+): Record<SettingsCategory, string> {
+  const onOff = (v: boolean) => t(v ? 'settings.summary.on' : 'settings.summary.off')
+  const language = LANGUAGE_OPTIONS.find(o => o.value === s.language)?.label ?? s.language
+  const accessibility = [
+    t('settings.summary.textSize', { size: t(FONT_SIZE_KEYS[s.font_size] ?? s.font_size) }),
+    s.high_contrast && t('settings.summary.highContrast'),
+    // The condition name alone ("Protanopia"), without its explanation.
+    s.color_vision !== ColorVision.Default && t(COLOR_VISION_KEYS[s.color_vision]).split(' ')[0],
+    (s.reduce_motion || s.animation_speed === AnimationSpeed.None) &&
+      t('settings.summary.reducedMotion'),
+  ]
+  const notifyOn = [s.notify_dm, s.notify_game_invite, s.notify_friend_request].filter(Boolean)
+  return {
+    appearance: [getSkin(s.theme as SkinId).name, t(DENSITY_KEYS[s.density]), language].join(', '),
+    accessibility: accessibility.filter(Boolean).join(', '),
+    gameplay: t('settings.summary.gameplay', {
+      hints: onOff(s.show_move_hints),
+      confirm: onOff(s.confirm_move),
+      timer: onOff(s.show_timer_warning),
+    }),
+    sound: s.mute_all
+      ? t('settings.summary.muted')
+      : t('settings.summary.master', { volume: Math.round(s.volume_master * 100) }),
+    notifications: s.dnd_enabled
+      ? t('settings.summary.quiet', { start: s.dnd_start, end: s.dnd_end })
+      : t('settings.summary.notifications', {
+          on: notifyOn.length,
+          total: 3,
+          sound: onOff(s.notify_sound),
+        }),
+    privacy: t('settings.summary.privacy', {
+      dms: t(ALLOW_DMS_KEYS[s.allow_dms] ?? s.allow_dms).toLowerCase(),
+      blocked: blockedCount,
+    }),
   }
 }
 
@@ -80,6 +173,56 @@ export function Settings({ onClose }: Props) {
     [settings.time_zone, t],
   )
 
+  // Desktop shows the sidebar and the selected category side by side. A phone
+  // shows the category list first and one category after a tap (detail).
+  const isPhone = useMediaQuery(PHONE_QUERY)
+  const [category, setCategory] = useState<SettingsCategory>('appearance')
+  const [detail, setDetail] = useState(false)
+  const navRef = useRef<HTMLElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
+  // Where focus goes once the next view has rendered.
+  const pendingFocus = useRef<'back' | SettingsCategory | null>(null)
+  const uid = useId()
+  const headingId = `${uid}-heading`
+
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    if (target === 'back') backRef.current?.focus()
+    else navRef.current?.querySelector<HTMLButtonElement>(`[data-category="${target}"]`)?.focus()
+  })
+
+  const openCategory = (id: SettingsCategory) => {
+    setCategory(id)
+    if (isPhone) {
+      setDetail(true)
+      pendingFocus.current = 'back'
+    }
+  }
+
+  const backToList = () => {
+    setDetail(false)
+    pendingFocus.current = category
+  }
+
+  // Arrow keys, Home and End move between the category buttons.
+  const onNavKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const buttons = Array.from(
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-category]'),
+    )
+    const i = buttons.indexOf(e.target as HTMLButtonElement)
+    if (i < 0) return
+    let next = -1
+    if (e.key === 'ArrowDown') next = (i + 1) % buttons.length
+    else if (e.key === 'ArrowUp') next = (i - 1 + buttons.length) % buttons.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = buttons.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    buttons[next].focus()
+  }
+
   // Debounced backend sync — fires 600ms after the last change.
   // Each call sends the full current settings object so rapid changes
   // don't cause partial writes.
@@ -108,6 +251,359 @@ export function Settings({ onClose }: Props) {
     [updateSetting, syncToBackend],
   )
 
+  const showNav = !isPhone || !detail
+  const showPanel = !isPhone || detail
+  const summaries = isPhone ? categorySummaries(settings, blockedPlayers.length, t) : null
+  const current = CATEGORIES.find(c => c.id === category) ?? CATEGORIES[0]
+
+  const renderCategory = (id: SettingsCategory) => {
+    switch (id) {
+      case 'appearance':
+        return (
+          <>
+            <Group title={t('settings.groups.theme')}>
+              <div className={styles.row}>
+                <div className={styles.rowLabel}>
+                  <span>{t('settings.theme')}</span>
+                  <span className={styles.rowDesc}>{t('settings.themeDescription')}</span>
+                </div>
+                <div className={styles.skinPicker}>
+                  {SKINS.map(skin => (
+                    <button
+                      type='button'
+                      key={skin.id}
+                      className={`${styles.skinOption} ${settings.theme === skin.id ? styles.skinOptionActive : ''}`}
+                      onClick={() => change('theme', skin.id)}
+                      title={`${skin.name} — ${skin.description}`}
+                      aria-label={skin.name}
+                      aria-pressed={settings.theme === skin.id}
+                      {...testId(`settings-theme-${skin.id}`)}
+                    >
+                      <span
+                        className={styles.skinSwatch}
+                        style={{ background: skin.preview[0], borderColor: skin.preview[2] }}
+                      />
+                      <span className={styles.skinName}>{skin.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <AccentPicker
+                theme={settings.theme}
+                value={settings.accent}
+                onChange={v => change('accent', v)}
+              />
+            </Group>
+            <Group title={t('settings.groups.layoutLanguage')}>
+              <SelectRow
+                label={t('settings.density')}
+                description={t('settings.densityDescription')}
+                value={settings.density}
+                options={[
+                  { value: Density.Comfortable, label: t(DENSITY_KEYS.comfortable) },
+                  { value: Density.Compact, label: t(DENSITY_KEYS.compact) },
+                ]}
+                onChange={v => change('density', v as Density)}
+                tid='settings-density'
+              />
+              <SelectRow
+                label={t('settings.language')}
+                description={t('settings.languageDescription')}
+                value={settings.language}
+                options={LANGUAGE_OPTIONS}
+                onChange={v => change('language', v as Language)}
+                tid='settings-language'
+              />
+            </Group>
+          </>
+        )
+      case 'accessibility':
+        return (
+          <>
+            <Group title={t('settings.groups.text')}>
+              <SelectRow
+                label={t('settings.fontFamily')}
+                description={t('settings.fontFamilyDescription')}
+                value={settings.font_family}
+                options={[
+                  { value: FontFamily.House, label: t('settings.fontFamilyHouse') },
+                  { value: FontFamily.Atkinson, label: t('settings.fontFamilyAtkinson') },
+                  { value: FontFamily.OpenDyslexic, label: t('settings.fontFamilyOpenDyslexic') },
+                  { value: FontFamily.Serif, label: t('settings.fontFamilySerif') },
+                ]}
+                onChange={v => change('font_family', v as FontFamily)}
+                tid='settings-font-family'
+              />
+              <SelectRow
+                label={t('settings.fontSize')}
+                description={t('settings.fontSizeDescription')}
+                value={settings.font_size}
+                options={[
+                  { value: 'small', label: t(FONT_SIZE_KEYS.small) },
+                  { value: 'medium', label: t(FONT_SIZE_KEYS.medium) },
+                  { value: 'large', label: t(FONT_SIZE_KEYS.large) },
+                ]}
+                onChange={v => change('font_size', v as PlayerSettingMap['font_size'])}
+                tid='settings-font-size'
+              />
+            </Group>
+            <Group title={t('settings.groups.contrastColor')}>
+              <ToggleRow
+                label={t('settings.highContrast')}
+                description={t('settings.highContrastDescription')}
+                checked={settings.high_contrast}
+                onChange={v => change('high_contrast', v)}
+                tid='settings-high-contrast'
+              />
+              <SelectRow
+                label={t('settings.colorVision')}
+                description={t('settings.colorVisionDescription')}
+                value={settings.color_vision}
+                options={Object.values(ColorVision).map(v => ({
+                  value: v,
+                  label: t(COLOR_VISION_KEYS[v]),
+                }))}
+                onChange={v => change('color_vision', v as ColorVision)}
+                tid='settings-color-vision'
+              />
+            </Group>
+            <Group title={t('settings.groups.motion')}>
+              <SelectRow
+                label={t('settings.animationSpeed')}
+                description={t('settings.animationSpeedDescription')}
+                value={settings.animation_speed}
+                options={[
+                  { value: AnimationSpeed.Normal, label: t('settings.animationSpeedNormal') },
+                  { value: AnimationSpeed.Fast, label: t('settings.animationSpeedFast') },
+                  { value: AnimationSpeed.None, label: t('settings.animationSpeedNone') },
+                ]}
+                onChange={v => change('animation_speed', v as AnimationSpeed)}
+                tid='settings-animation-speed'
+              />
+              <ToggleRow
+                label={t('settings.reduceMotion')}
+                description={
+                  motionOff
+                    ? t('settings.reduceMotionImplied')
+                    : t('settings.reduceMotionDescription')
+                }
+                checked={settings.reduce_motion || motionOff}
+                onChange={v => change('reduce_motion', v)}
+                disabled={motionOff}
+                tid='settings-reduce-motion'
+              />
+            </Group>
+          </>
+        )
+      case 'gameplay':
+        return (
+          <Group title={t('settings.groups.duringMatch')}>
+            <ToggleRow
+              label={t('settings.showMoveHints')}
+              description={t('settings.showMoveHintsDescription')}
+              checked={settings.show_move_hints}
+              onChange={v => change('show_move_hints', v)}
+              tid='settings-show-move-hints'
+            />
+            <ToggleRow
+              label={t('settings.confirmMove')}
+              description={t('settings.confirmMoveDescription')}
+              checked={settings.confirm_move}
+              onChange={v => change('confirm_move', v)}
+              tid='settings-confirm-move'
+            />
+            <ToggleRow
+              label={t('settings.showTimerWarning')}
+              description={t('settings.showTimerWarningDescription')}
+              checked={settings.show_timer_warning}
+              onChange={v => change('show_timer_warning', v)}
+              tid='settings-show-timer-warning'
+            />
+          </Group>
+        )
+      case 'sound':
+        return (
+          <>
+            <Group title={t('settings.groups.output')}>
+              <ToggleRow
+                label={t('settings.muteAll')}
+                checked={settings.mute_all}
+                onChange={v => change('mute_all', v)}
+                tid='settings-mute-all'
+              />
+              <VolumeRow
+                label={t('settings.masterVolume')}
+                value={settings.volume_master}
+                onChange={v => change('volume_master', v)}
+              />
+            </Group>
+            <Group title={t('settings.groups.channels')}>
+              <VolumeRow
+                label={t('settings.sfxVolume')}
+                value={settings.volume_sfx}
+                onChange={v => change('volume_sfx', v)}
+              />
+              <VolumeRow
+                label={t('settings.uiVolume')}
+                value={settings.volume_ui}
+                onChange={v => change('volume_ui', v)}
+              />
+              <VolumeRow
+                label={t('settings.notificationVolume')}
+                value={settings.volume_notifications}
+                onChange={v => change('volume_notifications', v)}
+              />
+              <VolumeRow
+                label={t('settings.musicVolume')}
+                value={settings.volume_music}
+                onChange={v => change('volume_music', v)}
+              />
+            </Group>
+          </>
+        )
+      case 'notifications':
+        return (
+          <>
+            <Group title={t('settings.groups.notifyAbout')}>
+              <ToggleRow
+                label={t('settings.notifyDm')}
+                checked={settings.notify_dm}
+                onChange={v => change('notify_dm', v)}
+                tid='settings-notify-dm'
+              />
+              <ToggleRow
+                label={t('settings.notifyGameInvite')}
+                checked={settings.notify_game_invite}
+                onChange={v => change('notify_game_invite', v)}
+                tid='settings-notify-game-invite'
+              />
+              <ToggleRow
+                label={t('settings.notifyFriendRequest')}
+                checked={settings.notify_friend_request}
+                onChange={v => change('notify_friend_request', v)}
+                tid='settings-notify-friend-request'
+              />
+            </Group>
+            <Group title={t('settings.groups.alerts')}>
+              <ToggleRow
+                label={t('settings.notifySound')}
+                checked={settings.notify_sound}
+                onChange={v => change('notify_sound', v)}
+                tid='settings-notify-sound'
+              />
+            </Group>
+            <Group title={t('settings.dnd')}>
+              <ToggleRow
+                label={t('settings.dnd')}
+                description={t('settings.dndDescription')}
+                checked={settings.dnd_enabled}
+                onChange={v => {
+                  // Pin the window to this device's zone the first time, so other
+                  // devices keep the same hours.
+                  if (v && !settings.time_zone) change('time_zone', deviceTimeZone())
+                  change('dnd_enabled', v)
+                }}
+                tid='settings-dnd'
+              />
+              <QuietHoursRow
+                start={settings.dnd_start}
+                end={settings.dnd_end}
+                disabled={!settings.dnd_enabled}
+                onChange={(key, v) => change(key, v)}
+              />
+              <SelectRow
+                label={t('settings.timeZone')}
+                description={t('settings.timeZoneDescription')}
+                value={settings.time_zone}
+                options={zoneOptions}
+                onChange={v => change('time_zone', v)}
+                disabled={!settings.dnd_enabled}
+                tid='settings-time-zone'
+              />
+            </Group>
+          </>
+        )
+      case 'privacy':
+        return (
+          <>
+            <Group title={t('settings.groups.visibility')}>
+              <ToggleRow
+                label={t('settings.showOnlineStatus')}
+                description={t('settings.showOnlineStatusDescription')}
+                checked={settings.show_online_status}
+                onChange={v => change('show_online_status', v)}
+                tid='settings-show-online-status'
+              />
+            </Group>
+            <Group title={t('settings.groups.reach')}>
+              <SelectRow
+                label={t('settings.allowDms')}
+                value={settings.allow_dms}
+                options={[
+                  { value: 'anyone', label: t(ALLOW_DMS_KEYS.anyone) },
+                  { value: 'friends_only', label: t(ALLOW_DMS_KEYS.friends_only) },
+                  { value: 'nobody', label: t(ALLOW_DMS_KEYS.nobody) },
+                ]}
+                onChange={v => change('allow_dms', v as PlayerSettingMap['allow_dms'])}
+                tid='settings-allow-dms'
+              />
+              {/* Hidden until game invites exist: nothing creates invites yet, so
+                  the option would have nothing to block. */}
+              {gameInvitesEnabled && (
+                <SelectRow
+                  label={t('settings.allowGameInvites')}
+                  description={t('settings.allowGameInvitesDescription')}
+                  value={settings.allow_game_invites}
+                  options={[
+                    {
+                      value: AllowGameInvites.Anyone,
+                      label: t('settings.allowGameInvitesAnyone'),
+                    },
+                    {
+                      value: AllowGameInvites.FriendsOnly,
+                      label: t('settings.allowGameInvitesFriendsOnly'),
+                    },
+                  ]}
+                  onChange={v => change('allow_game_invites', v as AllowGameInvites)}
+                  tid='settings-allow-game-invites'
+                />
+              )}
+            </Group>
+            <Group
+              title={t('settings.blockedPlayers')}
+              note={
+                blockedPlayers.length === 0 ? undefined : t('settings.blockedPlayersDescription')
+              }
+            >
+              {blockedPlayers.length === 0 ? (
+                <p className={styles.emptyBlocked}>{t('settings.noBlockedPlayers')}</p>
+              ) : (
+                blockedPlayers.map(bp => (
+                  <div
+                    key={bp.id}
+                    className={styles.blockedRow}
+                    {...testId(`blocked-player-${bp.id}`)}
+                  >
+                    <Avatar playerId={bp.id} size='sm' />
+                    <span className={styles.blockedName}>{bp.username}</span>
+                    <button
+                      type='button'
+                      className='btn btn-ghost btn-sm'
+                      onClick={() => unblock(bp.id)}
+                      disabled={unblockPending}
+                      {...testId(`unblock-btn-${bp.id}`)}
+                    >
+                      {unblockPending ? '...' : t('settings.unblock')}
+                    </button>
+                  </div>
+                ))
+              )}
+            </Group>
+          </>
+        )
+    }
+  }
+
   return (
     <div className={styles.root}>
       <header className={styles.header}>
@@ -115,327 +611,166 @@ export function Settings({ onClose }: Props) {
           {t('settings.title')}
         </h2>
         {onClose && (
-          <button type='button' className='btn btn-ghost btn-sm' onClick={onClose}>
+          <button
+            type='button'
+            className='btn btn-ghost btn-sm'
+            onClick={onClose}
+            aria-label={t('common.close')}
+          >
             ✕
           </button>
         )}
       </header>
 
-      <div className={styles.sections}>
-        {/* ── Appearance ── */}
-        <Section title={t('settings.appearance')}>
-          <div className={styles.row}>
-            <div className={styles.rowLabel}>
-              <span>{t('settings.theme')}</span>
-              <span className={styles.rowDesc}>{t('settings.themeDescription')}</span>
-            </div>
-            <div className={styles.skinPicker}>
-              {SKINS.map(skin => (
+      <div className={isPhone ? styles.bodyPhone : styles.body}>
+        {showNav && (
+          <nav
+            ref={navRef}
+            className={isPhone ? styles.navList : styles.nav}
+            aria-label={t('settings.categoriesLabel')}
+            onKeyDown={onNavKeyDown}
+          >
+            {CATEGORIES.map(c => {
+              const labelId = `${uid}-${c.id}-label`
+              const summaryId = `${uid}-${c.id}-summary`
+              return (
                 <button
                   type='button'
-                  key={skin.id}
-                  className={`${styles.skinOption} ${settings.theme === skin.id ? styles.skinOptionActive : ''}`}
-                  onClick={() => change('theme', skin.id)}
-                  title={`${skin.name} — ${skin.description}`}
-                  aria-label={skin.name}
-                  aria-pressed={settings.theme === skin.id}
-                  {...testId(`settings-theme-${skin.id}`)}
+                  key={c.id}
+                  data-category={c.id}
+                  className={isPhone ? styles.listItem : styles.category}
+                  aria-current={!isPhone && c.id === category ? 'true' : undefined}
+                  aria-labelledby={labelId}
+                  aria-describedby={summaries ? summaryId : undefined}
+                  onClick={() => openCategory(c.id)}
+                  {...testId(`settings-category-${c.id}`)}
                 >
-                  <span
-                    className={styles.skinSwatch}
-                    style={{ background: skin.preview[0], borderColor: skin.preview[2] }}
-                  />
-                  <span className={styles.skinName}>{skin.name}</span>
+                  <span className={styles.categoryIcon}>
+                    <Icon name={c.icon} />
+                  </span>
+                  <span className={styles.categoryText}>
+                    <span id={labelId}>{t(c.labelKey)}</span>
+                    {summaries && (
+                      <span
+                        id={summaryId}
+                        className={styles.categorySummary}
+                        {...testId(`settings-summary-${c.id}`)}
+                      >
+                        {summaries[c.id]}
+                      </span>
+                    )}
+                  </span>
+                  {isPhone && (
+                    <span className={styles.listChevron}>
+                      <Icon name='right' />
+                    </span>
+                  )}
                 </button>
-              ))}
-            </div>
-          </div>
-          <AccentPicker
-            theme={settings.theme}
-            value={settings.accent}
-            onChange={v => change('accent', v)}
-          />
-          <SelectRow
-            label={t('settings.language')}
-            description={t('settings.languageDescription')}
-            value={settings.language}
-            options={[
-              { value: Language.En, label: 'English' },
-              { value: Language.Es, label: 'Español' },
-            ]}
-            onChange={v => change('language', v as Language)}
-            tid='settings-language'
-          />
-          <SelectRow
-            label={t('settings.fontFamily')}
-            description={t('settings.fontFamilyDescription')}
-            value={settings.font_family}
-            options={[
-              { value: FontFamily.House, label: t('settings.fontFamilyHouse') },
-              { value: FontFamily.Atkinson, label: t('settings.fontFamilyAtkinson') },
-              { value: FontFamily.OpenDyslexic, label: t('settings.fontFamilyOpenDyslexic') },
-              { value: FontFamily.Serif, label: t('settings.fontFamilySerif') },
-            ]}
-            onChange={v => change('font_family', v as FontFamily)}
-            tid='settings-font-family'
-          />
-          <SelectRow
-            label={t('settings.fontSize')}
-            description={t('settings.fontSizeDescription')}
-            value={settings.font_size}
-            options={[
-              { value: 'small', label: t('settings.fontSizeSmall') },
-              { value: 'medium', label: t('settings.fontSizeMedium') },
-              { value: 'large', label: t('settings.fontSizeLarge') },
-            ]}
-            onChange={v => change('font_size', v as PlayerSettingMap['font_size'])}
-            tid='settings-font-size'
-          />
-          <SelectRow
-            label={t('settings.density')}
-            description={t('settings.densityDescription')}
-            value={settings.density}
-            options={[
-              { value: Density.Comfortable, label: t('settings.densityComfortable') },
-              { value: Density.Compact, label: t('settings.densityCompact') },
-            ]}
-            onChange={v => change('density', v as Density)}
-            tid='settings-density'
-          />
-          <ToggleRow
-            label={t('settings.highContrast')}
-            description={t('settings.highContrastDescription')}
-            checked={settings.high_contrast}
-            onChange={v => change('high_contrast', v)}
-            tid='settings-high-contrast'
-          />
-          <SelectRow
-            label={t('settings.colorVision')}
-            description={t('settings.colorVisionDescription')}
-            value={settings.color_vision}
-            options={[
-              { value: ColorVision.Default, label: t('settings.colorVisionDefault') },
-              { value: ColorVision.Protanopia, label: t('settings.colorVisionProtanopia') },
-              { value: ColorVision.Deuteranopia, label: t('settings.colorVisionDeuteranopia') },
-              { value: ColorVision.Tritanopia, label: t('settings.colorVisionTritanopia') },
-            ]}
-            onChange={v => change('color_vision', v as ColorVision)}
-            tid='settings-color-vision'
-          />
-          <SelectRow
-            label={t('settings.animationSpeed')}
-            description={t('settings.animationSpeedDescription')}
-            value={settings.animation_speed}
-            options={[
-              { value: AnimationSpeed.Normal, label: t('settings.animationSpeedNormal') },
-              { value: AnimationSpeed.Fast, label: t('settings.animationSpeedFast') },
-              { value: AnimationSpeed.None, label: t('settings.animationSpeedNone') },
-            ]}
-            onChange={v => change('animation_speed', v as AnimationSpeed)}
-            tid='settings-animation-speed'
-          />
-          <ToggleRow
-            label={t('settings.reduceMotion')}
-            description={
-              motionOff ? t('settings.reduceMotionImplied') : t('settings.reduceMotionDescription')
-            }
-            checked={settings.reduce_motion || motionOff}
-            onChange={v => change('reduce_motion', v)}
-            disabled={motionOff}
-            tid='settings-reduce-motion'
-          />
-        </Section>
+              )
+            })}
+          </nav>
+        )}
 
-        {/* ── Gameplay ── */}
-        <Section title={t('settings.gameplay')}>
-          <ToggleRow
-            label={t('settings.showMoveHints')}
-            description={t('settings.showMoveHintsDescription')}
-            checked={settings.show_move_hints}
-            onChange={v => change('show_move_hints', v)}
-            tid='settings-show-move-hints'
-          />
-          <ToggleRow
-            label={t('settings.confirmMove')}
-            description={t('settings.confirmMoveDescription')}
-            checked={settings.confirm_move}
-            onChange={v => change('confirm_move', v)}
-            tid='settings-confirm-move'
-          />
-          <ToggleRow
-            label={t('settings.showTimerWarning')}
-            description={t('settings.showTimerWarningDescription')}
-            checked={settings.show_timer_warning}
-            onChange={v => change('show_timer_warning', v)}
-            tid='settings-show-timer-warning'
-          />
-        </Section>
-
-        {/* ── Notifications ── */}
-        <Section title={t('notifications.title')}>
-          <ToggleRow
-            label={t('settings.notifyDm')}
-            checked={settings.notify_dm}
-            onChange={v => change('notify_dm', v)}
-            tid='settings-notify-dm'
-          />
-          <ToggleRow
-            label={t('settings.notifyGameInvite')}
-            checked={settings.notify_game_invite}
-            onChange={v => change('notify_game_invite', v)}
-            tid='settings-notify-game-invite'
-          />
-          <ToggleRow
-            label={t('settings.notifyFriendRequest')}
-            checked={settings.notify_friend_request}
-            onChange={v => change('notify_friend_request', v)}
-            tid='settings-notify-friend-request'
-          />
-          <ToggleRow
-            label={t('settings.notifySound')}
-            checked={settings.notify_sound}
-            onChange={v => change('notify_sound', v)}
-            tid='settings-notify-sound'
-          />
-          <ToggleRow
-            label={t('settings.dnd')}
-            description={t('settings.dndDescription')}
-            checked={settings.dnd_enabled}
-            onChange={v => {
-              // Pin the window to this device's zone the first time, so other
-              // devices keep the same hours.
-              if (v && !settings.time_zone) change('time_zone', deviceTimeZone())
-              change('dnd_enabled', v)
-            }}
-            tid='settings-dnd'
-          />
-          <QuietHoursRow
-            start={settings.dnd_start}
-            end={settings.dnd_end}
-            disabled={!settings.dnd_enabled}
-            onChange={(key, v) => change(key, v)}
-          />
-          <SelectRow
-            label={t('settings.timeZone')}
-            description={t('settings.timeZoneDescription')}
-            value={settings.time_zone}
-            options={zoneOptions}
-            onChange={v => change('time_zone', v)}
-            disabled={!settings.dnd_enabled}
-            tid='settings-time-zone'
-          />
-        </Section>
-
-        {/* ── Audio ── */}
-        <Section title={t('settings.sound')}>
-          <ToggleRow
-            label={t('settings.muteAll')}
-            checked={settings.mute_all}
-            onChange={v => change('mute_all', v)}
-            tid='settings-mute-all'
-          />
-          <VolumeRow
-            label={t('settings.masterVolume')}
-            value={settings.volume_master}
-            onChange={v => change('volume_master', v)}
-          />
-          <VolumeRow
-            label={t('settings.sfxVolume')}
-            value={settings.volume_sfx}
-            onChange={v => change('volume_sfx', v)}
-          />
-          <VolumeRow
-            label={t('settings.uiVolume')}
-            value={settings.volume_ui}
-            onChange={v => change('volume_ui', v)}
-          />
-          <VolumeRow
-            label={t('settings.notificationVolume')}
-            value={settings.volume_notifications}
-            onChange={v => change('volume_notifications', v)}
-          />
-          <VolumeRow
-            label={t('settings.musicVolume')}
-            value={settings.volume_music}
-            onChange={v => change('volume_music', v)}
-          />
-        </Section>
-
-        {/* ── Privacy ── */}
-        <Section title={t('settings.social')}>
-          <ToggleRow
-            label={t('settings.showOnlineStatus')}
-            description={t('settings.showOnlineStatusDescription')}
-            checked={settings.show_online_status}
-            onChange={v => change('show_online_status', v)}
-            tid='settings-show-online-status'
-          />
-          <SelectRow
-            label={t('settings.allowDms')}
-            value={settings.allow_dms}
-            options={[
-              { value: 'anyone', label: t('settings.allowDmsAnyone') },
-              { value: 'friends_only', label: t('settings.allowDmsFriendsOnly') },
-              { value: 'nobody', label: t('settings.allowDmsNobody') },
-            ]}
-            onChange={v => change('allow_dms', v as PlayerSettingMap['allow_dms'])}
-            tid='settings-allow-dms'
-          />
-          {/* Hidden until game invites exist: nothing creates invites yet, so
-              the option would have nothing to block. */}
-          {gameInvitesEnabled && (
-            <SelectRow
-              label={t('settings.allowGameInvites')}
-              description={t('settings.allowGameInvitesDescription')}
-              value={settings.allow_game_invites}
-              options={[
-                { value: AllowGameInvites.Anyone, label: t('settings.allowGameInvitesAnyone') },
-                {
-                  value: AllowGameInvites.FriendsOnly,
-                  label: t('settings.allowGameInvitesFriendsOnly'),
-                },
-              ]}
-              onChange={v => change('allow_game_invites', v as AllowGameInvites)}
-              tid='settings-allow-game-invites'
-            />
-          )}
-        </Section>
-
-        {/* ── Blocked Players ── */}
-        <Section
-          title={t('settings.blockedPlayers')}
-          note={blockedPlayers.length === 0 ? undefined : t('settings.blockedPlayersDescription')}
-        >
-          {blockedPlayers.length === 0 ? (
-            <p className={styles.emptyBlocked}>{t('settings.noBlockedPlayers')}</p>
-          ) : (
-            blockedPlayers.map(bp => (
-              <div key={bp.id} className={styles.blockedRow} {...testId(`blocked-player-${bp.id}`)}>
-                <Avatar playerId={bp.id} size='sm' />
-                <span className={styles.blockedName}>{bp.username}</span>
+        {showPanel && (
+          <section
+            className={styles.panel}
+            aria-labelledby={headingId}
+            {...testId('settings-panel')}
+          >
+            <div className={styles.panelHeader}>
+              {isPhone && (
                 <button
+                  ref={backRef}
                   type='button'
-                  className='btn btn-ghost btn-sm'
-                  onClick={() => unblock(bp.id)}
-                  disabled={unblockPending}
-                  {...testId(`unblock-btn-${bp.id}`)}
+                  className={styles.back}
+                  onClick={backToList}
+                  {...testId('settings-back')}
                 >
-                  {unblockPending ? '...' : t('settings.unblock')}
+                  <Icon name='left' />
+                  {t('settings.back')}
                 </button>
-              </div>
-            ))
-          )}
-        </Section>
+              )}
+              <h3 id={headingId} className={styles.panelTitle}>
+                {t(current.labelKey)}
+              </h3>
+              <p className={styles.panelDesc}>{t(`settings.categoryDescriptions.${current.id}`)}</p>
+            </div>
+            {/* Keyed by category so a switch starts at the top of the list. */}
+            <div key={current.id} className={styles.panelScroll}>
+              {renderCategory(current.id)}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// Section wrapper
+// Icons: line icons drawn in currentColor
 // ---------------------------------------------------------------------------
 
-function Section({
+type IconName = 'palette' | 'access' | 'dice' | 'sound' | 'bell' | 'shield' | 'right' | 'left'
+
+const ICON_PATHS: Record<IconName, React.ReactNode> = {
+  palette: (
+    <>
+      <path d='M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5C21 6.5 17 3 12 3z' />
+      <circle cx='7.5' cy='11' r='1' />
+      <circle cx='10' cy='7' r='1' />
+      <circle cx='15' cy='7.5' r='1' />
+    </>
+  ),
+  access: (
+    <>
+      <circle cx='12' cy='4.5' r='1.6' />
+      <path d='M5 8.5l7 1.5 7-1.5M12 10v4.5m0 0-3 5.5m3-5.5 3 5.5' />
+    </>
+  ),
+  dice: (
+    <>
+      <rect x='4' y='4' width='16' height='16' rx='3' />
+      <circle cx='9' cy='9' r='.9' />
+      <circle cx='15' cy='15' r='.9' />
+      <circle cx='15' cy='9' r='.9' />
+      <circle cx='9' cy='15' r='.9' />
+    </>
+  ),
+  sound: (
+    <>
+      <path d='M4 9v6h4l5 4V5L8 9H4z' />
+      <path d='M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12' />
+    </>
+  ),
+  bell: (
+    <>
+      <path d='M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z' />
+      <path d='M10 20.5a2 2 0 0 0 4 0' />
+    </>
+  ),
+  shield: (
+    <>
+      <path d='M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z' />
+      <path d='M9 12l2 2 4-4' />
+    </>
+  ),
+  right: <path d='M9 6l6 6-6 6' />,
+  left: <path d='M15 6l-6 6 6 6' />,
+}
+
+function Icon({ name }: { name: IconName }) {
+  return (
+    <svg className={styles.icon} viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
+      {ICON_PATHS[name]}
+    </svg>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Group: a small label over a run of rows inside a category
+// ---------------------------------------------------------------------------
+
+function Group({
   title,
   note,
   children,
@@ -445,9 +780,9 @@ function Section({
   children: React.ReactNode
 }) {
   return (
-    <section className={styles.section}>
-      <p className={`label ${styles.sectionTitle}`}>{title}</p>
-      {note && <p className={styles.sectionNote}>{note}</p>}
+    <section className={styles.group}>
+      <h4 className={styles.groupTitle}>{title}</h4>
+      {note && <p className={styles.groupNote}>{note}</p>}
       <div className={styles.rows}>{children}</div>
     </section>
   )
