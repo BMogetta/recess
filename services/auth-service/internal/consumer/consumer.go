@@ -4,9 +4,11 @@
 // Stream: player.banned. Consumer group: "auth-service".
 //
 // On each ban event:
-//  1. Revoke all refresh sessions for the player (DB).
-//  2. Publish player.session.revoked over Pub/Sub so ws-gateway closes
-//     the live WebSocket. (session.revoked moves to Asynq in P3.6 Phase 3c.)
+//  1. Revoke every refresh token family of the player (DB).
+//  2. Put those families on the session denylist, so their access tokens
+//     are refused at once by every service.
+//  3. Publish player.session.revoked (no session_id) over Pub/Sub so
+//     ws-gateway closes every socket of the player.
 package consumer
 
 import (
@@ -20,30 +22,34 @@ import (
 
 	sharedevents "github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
-	"github.com/recess/shared/tracing"
 )
 
 const (
-	streamPlayerBanned    = "player.banned"
-	consumerGroup         = "auth-service"
-	channelSessionRevoked = "player.session.revoked"
+	streamPlayerBanned = "player.banned"
+	consumerGroup      = "auth-service"
+	revokeReasonBanned = "banned"
 )
 
-// SessionRevoker can revoke all sessions for a player.
-type SessionRevoker interface {
-	RevokeAllSessions(ctx context.Context, playerID uuid.UUID) error
+// FamilyRevoker revokes every refresh token family of a player.
+type FamilyRevoker interface {
+	RevokeAllFamilies(ctx context.Context, playerID uuid.UUID, reason string) ([]uuid.UUID, error)
+}
+
+// BanAnnouncer denylists the revoked families and disconnects the player.
+type BanAnnouncer interface {
+	PlayerBanned(ctx context.Context, playerID uuid.UUID, sessionIDs []uuid.UUID) error
 }
 
 // Consumer reads player.banned and reacts on the auth side.
 type Consumer struct {
-	rdb     *redis.Client
-	worker  *streams.Worker
-	log     *slog.Logger
-	revoker SessionRevoker
+	worker    *streams.Worker
+	log       *slog.Logger
+	revoker   FamilyRevoker
+	announcer BanAnnouncer
 }
 
-func New(rdb *redis.Client, log *slog.Logger, revoker SessionRevoker, consumerName string) *Consumer {
-	c := &Consumer{rdb: rdb, log: log, revoker: revoker}
+func New(rdb *redis.Client, log *slog.Logger, revoker FamilyRevoker, announcer BanAnnouncer, consumerName string) *Consumer {
+	c := &Consumer{log: log, revoker: revoker, announcer: announcer}
 	c.worker = streams.NewWorker(
 		rdb,
 		streamPlayerBanned,
@@ -72,28 +78,14 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		return fmt.Errorf("invalid player_id: %w", err)
 	}
 
-	// Revoke all refresh sessions in the DB so the player cannot obtain new tokens.
-	if c.revoker != nil {
-		if err := c.revoker.RevokeAllSessions(ctx, playerID); err != nil {
-			c.log.ErrorContext(ctx, "failed to revoke sessions for banned player", "player_id", playerID, "error", err)
-		}
-	}
-
-	// Publish player.session.revoked so ws-gateway closes the connection.
-	// session_id is empty — ws-gateway matches on player_id and closes all connections.
-	revoked := sharedevents.PlayerSessionRevoked{
-		Meta:      sharedevents.Meta{EventID: uuid.New().String(), Version: 1, Trace: tracing.Inject(ctx)},
-		PlayerID:  playerID.String(),
-		SessionID: "", // ws-gateway closes all sessions for this player
-		Reason:    "banned",
-	}
-	data, err := json.Marshal(revoked)
+	// Revoke the families in the DB so the player cannot refresh. A DB
+	// error is returned so the stream redelivers the event.
+	sessionIDs, err := c.revoker.RevokeAllFamilies(ctx, playerID, revokeReasonBanned)
 	if err != nil {
-		return fmt.Errorf("marshal PlayerSessionRevoked: %w", err)
+		return fmt.Errorf("revoke families of banned player: %w", err)
 	}
-
-	if err := c.rdb.Publish(ctx, channelSessionRevoked, data).Err(); err != nil {
-		return fmt.Errorf("publish player.session.revoked: %w", err)
+	if err := c.announcer.PlayerBanned(ctx, playerID, sessionIDs); err != nil {
+		return fmt.Errorf("announce banned player: %w", err)
 	}
 
 	c.log.InfoContext(ctx, "player banned: session revoked", "player_id", playerID, "ban_event_id", evt.EventID)

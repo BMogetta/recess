@@ -5,22 +5,57 @@
 GitHub OAuth via `auth-service`. Tokens are stored in HTTP-only cookies:
 
 - `recess_session` -- access token: HS256 JWT, 15 min TTL, `Path=/`, `SameSite=Lax`.
-  Its `sid` claim names the refresh session it was issued with.
-- `recess_refresh` -- refresh token: the `player_sessions` row ID, 7 day TTL,
-  `Path=/auth/refresh`, `SameSite=Strict`. Each refresh revokes the row and
-  issues a new one.
+  Its `sid` claim names the refresh token family it belongs to. The shared
+  auth middleware refuses a token without `sid`.
+- `recess_refresh` -- refresh token: 32 random bytes (base64url), 7 day
+  sliding TTL, `Path=/auth/refresh`, `SameSite=Strict`. Only its SHA-256 is
+  stored (`refresh_tokens`).
 
-Logout (`POST /auth/logout`) revokes the session named by the access token's
+### Refresh token families
+
+Each sign-in (GitHub, bot login, test login) starts a family: one
+`player_sessions` row whose ID is the `sid` claim. `POST /auth/refresh`
+exchanges the refresh token for a new access token and a new refresh token in
+the same family, so `sid` stays the same across rotations, and slides the
+family's expiry to 7 days from now. Following the OAuth 2.0 Security BCP
+(RFC 9700, section 4.14.2), presenting a refresh token that was already
+exchanged revokes the whole family (`revoked_reason = refresh_reuse`): either
+the token leaked or it was replayed, and the server cannot tell the thief
+from the owner. The only exception is a grace window of 10 s
+(`RefreshGraceWindow`): the family's immediately previous token, presented
+within 10 s of its rotation while its successor is still unused, gets the
+same new refresh token again (with a freshly signed access token). That
+covers a request that was in flight when another one rotated the cookie. The
+successor token is derived from the presented one with an HMAC keyed by the
+server secret, so no refresh token is ever stored in clear. Concurrent
+refreshes of one family are serialized on the family row.
+
+The frontend runs at most one refresh at a time across all tabs of a browser
+(Web Locks, with a BroadcastChannel fallback), so tabs do not race each
+other into the reuse check.
+
+### Revocation
+
+A family is revoked on logout, on refresh token reuse and on a ban (every
+family of the player). Revoking writes `session:revoked:{sid}` in Redis for the access
+token lifetime (see `shared/redis-keymap.md`), and the auth middleware of
+every service checks it on every request, WebSocket handshakes included: a
+revoked family's access tokens stop working at once (401
+`{"error":"session_revoked"}`), not when they expire. If Redis cannot be read
+the middleware answers 503 (fail closed). Revoking also publishes
+`player.session.revoked` so ws-gateway closes the family's sockets (see
+"WebSocket Gateway").
+
+Logout (`POST /auth/logout`) revokes the family named by the access token's
 `sid` claim. The refresh cookie never reaches that path, so the claim is the
-only way to find the session. The access token only needs a valid signature:
-an expired one still logs out.
+only way to find the family. The access token only needs a valid signature:
+an expired one still logs out. Other tabs of the same browser share the
+cookies and so the family: they are signed out too. Other devices are not.
 
-A ban revokes every refresh session of the player and disconnects their
-WebSockets (`player.banned` -> auth-service -> `player.session.revoked`).
-While the ban lasts, GitHub login, bot login, refresh and the WebSocket
-handshake all refuse the player.
-Access tokens are not checked against the database, so one issued before
-the ban keeps working on REST endpoints until it expires (at most 15 min).
+A ban revokes every family of the player, denylists them and disconnects
+all their WebSockets (`player.banned` -> auth-service ->
+`player.session.revoked` without a session ID). While the ban lasts, GitHub
+login, bot login, refresh and the WebSocket handshake all refuse the player.
 
 There is no single-active-session rule: the `session:active:{player_id}` key in
 `shared/redis-keymap.md` is a design that is not implemented.

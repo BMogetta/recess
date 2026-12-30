@@ -15,6 +15,7 @@ import (
 	"github.com/riandyrn/otelchi"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
+	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
@@ -63,7 +64,8 @@ func main() {
 	if hostname == "" {
 		hostname = "auth-service"
 	}
-	cons := consumer.New(rdb, slog.Default(), st, hostname)
+	announcer := revocation.New(rdb)
+	cons := consumer.New(rdb, slog.Default(), st, announcer, hostname)
 	consErr := make(chan error, 1)
 	go func() {
 		consErr <- cons.Run(ctx)
@@ -75,7 +77,7 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
-	h := handler.New(st, clientID, clientSecret, jwtSecret, secure, flags)
+	h := handler.New(st, announcer, clientID, clientSecret, jwtSecret, secure, flags)
 	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
 
 	r := chi.NewRouter()

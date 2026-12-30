@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -23,22 +24,31 @@ type Store interface {
 	IsEmailAllowed(ctx context.Context, email string) (bool, error)
 	UpsertOAuthIdentity(ctx context.Context, params UpsertOAuthParams) (OAuthIdentity, error)
 	GetPlayer(ctx context.Context, id uuid.UUID) (Player, error)
-	CreateSession(ctx context.Context, params CreateSessionParams) (uuid.UUID, error)
-	GetSession(ctx context.Context, sessionID uuid.UUID) (Session, error)
-	RevokeSession(ctx context.Context, sessionID uuid.UUID) error
-	RevokePlayerSession(ctx context.Context, sessionID, playerID uuid.UUID) error
-	RevokeAllSessions(ctx context.Context, playerID uuid.UUID) error
-	TouchSession(ctx context.Context, sessionID uuid.UUID) error
+	// CreateFamily starts a refresh token family (a player_sessions row)
+	// with its first refresh token and returns the family ID (sid).
+	CreateFamily(ctx context.Context, params CreateSessionParams) (uuid.UUID, error)
+	// RotateRefreshToken exchanges a refresh token within its family. It
+	// returns ErrRefreshTokenUnknown or ErrFamilyInactive when the token
+	// cannot be exchanged, and revokes the family on reuse.
+	RotateRefreshToken(ctx context.Context, params RotateParams) (RotateResult, error)
+	// RevokeFamily revokes one family, scoped to the player that owns it.
+	// It reports whether an active family was revoked.
+	RevokeFamily(ctx context.Context, sessionID, playerID uuid.UUID, reason string) (bool, error)
+	// RevokeAllFamilies revokes every active family of the player and
+	// returns their IDs, plus families revoked within the denylist TTL.
+	RevokeAllFamilies(ctx context.Context, playerID uuid.UUID, reason string) ([]uuid.UUID, error)
 	CheckActiveBan(ctx context.Context, playerID uuid.UUID) (bool, error)
 }
 
-// CreateSessionParams holds data for a new player_sessions row.
+// CreateSessionParams holds data for a new refresh token family.
 type CreateSessionParams struct {
 	PlayerID       uuid.UUID
 	UserAgent      string
 	AcceptLanguage string
 	IPAddress      string
 	ExpiresAt      time.Time
+	// TokenHash is the hash of the family's first refresh token.
+	TokenHash []byte
 }
 
 // UpsertOAuthParams mirrors store.UpsertOAuthParams without importing the monolith store.
@@ -63,17 +73,10 @@ type Player struct {
 	IsBot    bool      `json:"is_bot"`
 }
 
-// Session represents an active refresh session.
-type Session struct {
-	ID         uuid.UUID
-	PlayerID   uuid.UUID
-	ExpiresAt  time.Time
-	LastSeenAt time.Time
-}
-
 // Handler holds dependencies for all auth routes.
 type Handler struct {
 	store        Store
+	revoker      SessionRevoker
 	clientID     string
 	clientSecret string
 	jwtSecret    []byte
@@ -83,9 +86,10 @@ type Handler struct {
 
 // New constructs a Handler. flags may be nil — capability lookups fall back
 // to a conservative zero state where every capability is false.
-func New(st Store, clientID, clientSecret, jwtSecret string, secure bool, flags featureflags.Checker) *Handler {
+func New(st Store, revoker SessionRevoker, clientID, clientSecret, jwtSecret string, secure bool, flags featureflags.Checker) *Handler {
 	return &Handler{
 		store:        st,
+		revoker:      revoker,
 		clientID:     clientID,
 		clientSecret: clientSecret,
 		jwtSecret:    []byte(jwtSecret),
@@ -207,32 +211,40 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create session row for refresh token rotation. It comes first so the
-	// access token can carry its ID (sid) for logout.
-	sessionID, err := h.store.CreateSession(ctx, CreateSessionParams{
+	if err := h.startFamily(w, r, player); err != nil {
+		slog.ErrorContext(ctx, "auth: start session", "player_id", player.ID, "error", err)
+		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
+}
+
+// startFamily starts a refresh token family for player and sets the access
+// and refresh cookies. Every sign-in path (GitHub, bot, test) goes through
+// it, so every access token carries a revocable sid.
+func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Player) error {
+	refresh, err := newRefreshToken()
+	if err != nil {
+		return err
+	}
+	sessionID, err := h.store.CreateFamily(r.Context(), CreateSessionParams{
 		PlayerID:       player.ID,
 		UserAgent:      r.UserAgent(),
 		AcceptLanguage: r.Header.Get("Accept-Language"),
 		IPAddress:      clientIP(r),
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
+		TokenHash:      hashRefreshToken(refresh),
 	})
 	if err != nil {
-		slog.ErrorContext(ctx, "auth: create session", "player_id", player.ID, "error", err)
-		// Still set the access token — the user can log in, just won't have refresh.
+		return fmt.Errorf("create family: %w", err)
 	}
-
 	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
 	if err != nil {
-		slog.ErrorContext(ctx, "auth: sign token", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
+		return fmt.Errorf("sign token: %w", err)
 	}
-
 	authjwt.SetSessionCookie(w, token, h.secure)
-	if sessionID != uuid.Nil {
-		authjwt.SetRefreshCookie(w, sessionID.String(), h.secure)
-	}
-	http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
+	authjwt.SetRefreshCookie(w, refresh, h.secure)
+	return nil
 }
 
 // HandleMe returns the currently authenticated player.
@@ -269,15 +281,19 @@ func (h *Handler) HandleCapabilities(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(caps)
 }
 
-// HandleLogout revokes the refresh session and clears both cookies.
+// HandleLogout revokes the refresh token family and clears both cookies.
 //
 // POST /auth/logout: mounted without the auth middleware. The refresh cookie
 // is path-scoped to /auth/refresh, so the browser never sends it here: the
-// session to revoke comes from the access token's sid claim instead. The
+// family to revoke comes from the access token's sid claim instead. The
 // token only needs a valid signature, not to be unexpired, so a player idle
 // past the access TTL can still log out. A request with no valid token gets
 // 401 and leaves the cookies alone, so a cross-site form post (which carries
 // no SameSite=Lax cookie) cannot log anyone out.
+//
+// The family's access tokens go on the session denylist and its sockets are
+// closed (player.session.revoked), so other tabs of the same browser, which
+// share the cookies, are signed out too; other devices are not.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	c, err := r.Cookie(middleware.CookieName)
@@ -291,90 +307,90 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sessionID, err := uuid.Parse(claims.SessionID); err == nil {
-		if err := h.store.RevokePlayerSession(ctx, sessionID, claims.PlayerID); err != nil {
-			slog.ErrorContext(ctx, "auth: revoke session on logout", "session_id", sessionID, "error", err)
+		revoked, err := h.store.RevokeFamily(ctx, sessionID, claims.PlayerID, RevokeReasonLogout)
+		if err != nil {
+			slog.ErrorContext(ctx, "auth: revoke family on logout", "session_id", sessionID, "error", err)
 		}
-	}
-	// A client that does send the refresh cookie (one set before tokens
-	// carried sid, or a non-browser caller) gets that session revoked too.
-	if rc, err := r.Cookie(middleware.RefreshCookieName); err == nil {
-		if sessionID, err := uuid.Parse(rc.Value); err == nil {
-			if err := h.store.RevokePlayerSession(ctx, sessionID, claims.PlayerID); err != nil {
-				slog.ErrorContext(ctx, "auth: revoke session on logout", "session_id", sessionID, "error", err)
-			}
+		if revoked {
+			h.announceRevoked(ctx, claims.PlayerID, []uuid.UUID{sessionID}, RevokeReasonLogout)
 		}
 	}
 	authjwt.ClearAllCookies(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// HandleRefresh rotates the refresh session and issues new access + refresh cookies.
-// POST /auth/refresh — no auth middleware (the access token may be expired).
+// HandleRefresh exchanges the refresh token for a new access + refresh pair
+// within the same family, so the access token's sid stays the same.
+// POST /auth/refresh: no auth middleware (the access token may be expired).
+//
+// A token that was already exchanged means it leaked or was replayed: the
+// whole family is revoked (RFC 9700 section 4.14.2) and the request gets 401.
+// The one exception is the family's immediately previous token presented
+// within RefreshGraceWindow of its rotation, which gets the same new refresh
+// token again (a request that was in flight when another one rotated it).
 func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(middleware.RefreshCookieName)
-	if err != nil {
+	if err != nil || cookie.Value == "" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "missing refresh token"})
 		return
 	}
 
-	sessionID, err := uuid.Parse(cookie.Value)
-	if err != nil {
-		authjwt.ClearAllCookies(w)
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid refresh token"})
-		return
-	}
-
 	ctx := r.Context()
-
-	sess, err := h.store.GetSession(ctx, sessionID)
-	if err != nil {
+	successor := successorToken(h.jwtSecret, cookie.Value)
+	res, err := h.store.RotateRefreshToken(ctx, RotateParams{
+		OldHash:   hashRefreshToken(cookie.Value),
+		NewHash:   hashRefreshToken(successor),
+		Grace:     RefreshGraceWindow,
+		ExpiresAt: time.Now().Add(middleware.RefreshTTL),
+	})
+	if errors.Is(err, ErrRefreshTokenUnknown) || errors.Is(err, ErrFamilyInactive) {
 		authjwt.ClearAllCookies(w)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session expired or revoked"})
 		return
 	}
-
-	// Check if the player is banned — if so, revoke and reject.
-	banned, err := h.store.CheckActiveBan(ctx, sess.PlayerID)
 	if err != nil {
-		slog.ErrorContext(ctx, "auth: check ban on refresh", "player_id", sess.PlayerID, "error", err)
+		slog.ErrorContext(ctx, "auth: rotate refresh token", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		return
+	}
+	if res.Outcome == RotateReused {
+		slog.WarnContext(ctx, "auth: refresh token reuse, family revoked",
+			"player_id", res.PlayerID, "session_id", res.SessionID)
+		h.announceRevoked(ctx, res.PlayerID, []uuid.UUID{res.SessionID}, RevokeReasonRefreshReuse)
+		authjwt.ClearAllCookies(w)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "refresh token reused"})
+		return
+	}
+
+	// A ban revokes every family through player.banned, but that is
+	// asynchronous: refuse here too.
+	banned, err := h.store.CheckActiveBan(ctx, res.PlayerID)
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: check ban on refresh", "player_id", res.PlayerID, "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 		return
 	}
 	if banned {
-		_ = h.store.RevokeSession(ctx, sessionID)
+		if revoked, err := h.store.RevokeFamily(ctx, res.SessionID, res.PlayerID, RevokeReasonBanned); err != nil {
+			slog.ErrorContext(ctx, "auth: revoke family of banned player", "session_id", res.SessionID, "error", err)
+		} else if revoked {
+			h.announceRevoked(ctx, res.PlayerID, []uuid.UUID{res.SessionID}, RevokeReasonBanned)
+		}
 		authjwt.ClearAllCookies(w)
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "account banned"})
 		return
 	}
 
-	// Fetch player to get current role/username for the new JWT.
-	player, err := h.store.GetPlayer(ctx, sess.PlayerID)
+	// The role and username are re-read so a refresh picks up changes.
+	player, err := h.store.GetPlayer(ctx, res.PlayerID)
 	if err != nil {
-		slog.ErrorContext(ctx, "auth: get player on refresh", "player_id", sess.PlayerID, "error", err)
+		slog.ErrorContext(ctx, "auth: get player on refresh", "player_id", res.PlayerID, "error", err)
 		authjwt.ClearAllCookies(w)
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "player not found"})
 		return
 	}
 
-	// Rotate: revoke current session, create new one.
-	if err := h.store.RevokeSession(ctx, sessionID); err != nil {
-		slog.ErrorContext(ctx, "auth: revoke old session", "session_id", sessionID, "error", err)
-	}
-
-	newSessionID, err := h.store.CreateSession(ctx, CreateSessionParams{
-		PlayerID:       player.ID,
-		UserAgent:      r.UserAgent(),
-		AcceptLanguage: r.Header.Get("Accept-Language"),
-		IPAddress:      clientIP(r),
-		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
-	})
-	if err != nil {
-		slog.ErrorContext(ctx, "auth: create rotated session", "player_id", player.ID, "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
-		return
-	}
-
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, newSessionID)
+	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, res.SessionID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -382,8 +398,21 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)
-	authjwt.SetRefreshCookie(w, newSessionID.String(), h.secure)
+	authjwt.SetRefreshCookie(w, successor, h.secure)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// announceRevoked tells the rest of the system that families are revoked.
+// The families are already revoked in the database, so a failure here only
+// delays the effect until the access tokens expire; it is logged, not
+// returned to the client.
+func (h *Handler) announceRevoked(ctx context.Context, playerID uuid.UUID, sessionIDs []uuid.UUID, reason string) {
+	if h.revoker == nil {
+		return
+	}
+	if err := h.revoker.SessionsRevoked(ctx, playerID, sessionIDs, reason); err != nil {
+		slog.ErrorContext(ctx, "auth: announce revoked sessions", "player_id", playerID, "reason", reason, "error", err)
+	}
 }
 
 // --- helpers -----------------------------------------------------------------

@@ -213,7 +213,7 @@ must stay idempotent.
 
 | Group | Action |
 |---|---|
-| `auth-service` | Revoke active session, then publish `player.session.revoked` (Pub/Sub) |
+| `auth-service` | Revoke every refresh token family of the player, denylist them (`session:revoked:{sid}`), then publish `player.session.revoked` without session_id (Pub/Sub) |
 | `match-service` | Remove the player from the queue, cancel a proposal they are confirming (an opponent who had accepted is re-queued, no decline strike), and block enqueue (403) for the shorter of the ban and the access token lifetime |
 | `notification-service` | Create `ban_issued` in-app notification |
 
@@ -315,15 +315,17 @@ Pub/Sub consumers in this repo MUST be naturally idempotent or fan-out-safe.
 A global SETNX dedupe across replicas would break the fan-out semantic.
 
 #### `player.session.revoked`
-**Publisher:** auth-service, downstream of `player.banned` (reason "banned",
-empty session_id). Logout does not publish it: the browser closes its own
-socket, and ws-gateway would close every socket of the player, including other
-devices. "superseded" belongs to the single-session design, which is not
-implemented.
+**Publisher:** auth-service, whenever it revokes a refresh token family:
+logout (reason "logout") and refresh token reuse (reason "refresh_reuse"),
+one event per family with that family's session_id (the access token's
+`sid`); and downstream of `player.banned` (reason "banned", empty
+session_id, meaning every family of the player). The family is already on
+the session denylist when the event is published.
 **Consumer:** ws-gateway service consumer → close every WebSocket connection
 of the player (session_id is ignored). Every ws-gateway replica subscribes;
 only the pod hosting the player's connection has anything to disconnect.
-**Payload:** player_id, session_id, reason ("logout" | "superseded" | "banned")
+**Payload:** player_id, session_id (refresh token family, empty for a ban),
+reason ("logout" | "refresh_reuse" | "banned")
 
 #### `admin.broadcast.sent`
 **Publisher:** user-service (admin sends a broadcast).

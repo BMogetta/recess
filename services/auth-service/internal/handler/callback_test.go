@@ -80,7 +80,7 @@ func TestGitHubCallback_RefusesBannedPlayer(t *testing.T) {
 		playerID = id
 	}
 	st.bannedPlayers[playerID] = true
-	before := len(st.sessions)
+	before := len(st.families)
 
 	rec := callback(h, "s2")
 	if sessionCookie(rec) != nil {
@@ -89,7 +89,7 @@ func TestGitHubCallback_RefusesBannedPlayer(t *testing.T) {
 	if loc := rec.Header().Get("Location"); loc != "/?error=account_banned" {
 		t.Fatalf("location = %q", loc)
 	}
-	if len(st.sessions) != before {
+	if len(st.families) != before {
 		t.Fatal("banned player got a new refresh session")
 	}
 }
