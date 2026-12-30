@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"go.opentelemetry.io/otel/log/global"
+	"go.opentelemetry.io/otel"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
@@ -87,9 +87,9 @@ func (p *captureProcessor) ForceFlush(context.Context) error { return nil }
 func TestOtelHandler_RecordCarriesSpanContext(t *testing.T) {
 	proc := &captureProcessor{}
 	lp := sdklog.NewLoggerProvider(sdklog.WithProcessor(proc))
-	prev := global.GetLoggerProvider()
-	global.SetLoggerProvider(lp)
-	t.Cleanup(func() { global.SetLoggerProvider(prev) })
+	prev := otel.GetLoggerProvider()
+	otel.SetLoggerProvider(lp)
+	t.Cleanup(func() { otel.SetLoggerProvider(prev) })
 
 	tp := sdktrace.NewTracerProvider()
 	t.Cleanup(func() { _ = tp.Shutdown(context.Background()) })
