@@ -99,7 +99,7 @@ return 0`)
 	}
 	for _, svc := range instances {
 		loop(func() {
-			svc.FindAndPropose(ctx)
+			svc.Tick(ctx)
 			_ = rdb.Del(ctx, keyMatchmakeLock).Err()
 		})
 	}

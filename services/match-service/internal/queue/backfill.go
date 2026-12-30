@@ -3,11 +3,10 @@
 //
 // # Why this lives inside the matchmaker tick
 //
-// BackfillScan is invoked from the same goroutine that runs FindAndPropose,
-// immediately after the main pairing pass. Both read the same Redis state
-// (queue:ranked, queue:meta:*) and both need mutual exclusion with other
-// match-service instances — the existing queue:lock already handles that,
-// so sharing the tick keeps the detector simple and avoids a second lock.
+// Tick runs BackfillScan right after the main pairing pass, while still
+// holding queue:lock. Both read the same Redis state (queue:ranked,
+// queue:meta:*) and both need mutual exclusion with other match-service
+// instances, so sharing the tick and the lock keeps the detector simple.
 //
 // # Alternative: Asynq periodic task
 //
@@ -48,10 +47,10 @@
 //
 // # Race model
 //
-// The SREM on bot:available doubles as an atomic claim — if two instances
+// The SREM on bot:available doubles as an atomic claim — if two scans
 // somehow both selected the same bot, only one SREM returns 1 and the other
-// aborts. queue:lock already prevents this in the common case; the SREM is
-// defense-in-depth.
+// aborts. queue:lock (held by Tick) already prevents concurrent scans; the
+// SREM is defense-in-depth. Calling BackfillScan directly skips the lock.
 package queue
 
 import (
@@ -115,7 +114,9 @@ type BackfillConfig struct {
 	Threshold time.Duration
 
 	// MaxActive caps the number of bots that can be simultaneously queued
-	// or in a match. Computed as SCARD(bot:known) - SCARD(bot:available).
+	// or in a match. Computed as SCARD(bot:known) - SCARD(bot:available), so
+	// a bot left in bot:known by a crashed runner that never restarts keeps
+	// counting as active.
 	MaxActive int
 }
 

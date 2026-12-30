@@ -643,26 +643,53 @@ func (s *Service) releaseOpponent(ctx context.Context, matchID, leaver uuid.UUID
 // FindAndPropose — called by the background ticker
 // ---------------------------------------------------------------------------
 
+// Tick runs one matchmaking pass: proposals, then bot backfill. Every
+// instance calls it on its ticker; only the one that acquires queue:lock does
+// any work, so the backfill detector never runs on two instances at once
+// (two instances could otherwise activate two bots for the same human).
+func (s *Service) Tick(ctx context.Context) {
+	release, ok := s.acquireLock(ctx)
+	if !ok {
+		return
+	}
+	defer release()
+	s.proposeMatches(ctx)
+	s.BackfillScan(ctx)
+}
+
 // FindAndPropose acquires the distributed lock, pulls the current queue from
 // Redis, runs the in-memory matchmaker, and writes pending confirmation
 // records for each proposed match.
 // It is safe to call concurrently from multiple instances — only the
 // instance that acquires the lock does work.
 func (s *Service) FindAndPropose(ctx context.Context) {
-	// Acquire distributed lock. The token lets us release only our own lock:
-	// a tick that outlives lockTTL must not delete the lock another instance
-	// acquired after ours expired.
+	release, ok := s.acquireLock(ctx)
+	if !ok {
+		return
+	}
+	defer release()
+	s.proposeMatches(ctx)
+}
+
+// acquireLock takes queue:lock. The token lets the release delete only our
+// own lock: a tick that outlives lockTTL must not delete the lock another
+// instance acquired after ours expired.
+func (s *Service) acquireLock(ctx context.Context) (release func(), ok bool) {
 	token := uuid.NewString()
 	ok, err := s.rdb.SetNX(ctx, keyMatchmakeLock, token, lockTTL).Result() //nolint:staticcheck // SetNX is the idiomatic atomic lock primitive; SET ... NX would add noise without functional benefit
 	if err != nil || !ok {
-		return // another instance is processing
+		return nil, false // another instance is processing
 	}
-	defer func() {
+	return func() {
 		if err := delIfEqualsScript.Run(ctx, s.rdb, []string{keyMatchmakeLock}, token).Err(); err != nil {
 			slog.Error("queue: release matchmaking lock", "error", err)
 		}
-	}()
+	}, true
+}
 
+// proposeMatches runs the matchmaker on a snapshot of the queue and proposes
+// the pairs it finds. The caller holds queue:lock.
+func (s *Service) proposeMatches(ctx context.Context) {
 	// Snapshot the queue.
 	members, err := s.rdb.ZRangeWithScores(ctx, keyQueueSortedSet, 0, -1).Result()
 	if err != nil {
