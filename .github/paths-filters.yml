@@ -60,6 +60,7 @@ auth-service:
 
 user-service:
   - 'services/user-service/**'
+  - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/middleware/**'
