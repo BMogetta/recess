@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	botadapter "github.com/recess/game-server/games/rootaccess"
 	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
 )
@@ -552,4 +553,13 @@ func TestDeterminize_ReadsOnlyWhatTheObserverSees(t *testing.T) {
 			t.Errorf("%s: face-down card is always %v (real %s)", name, faceDowns, realFaceDown)
 		}
 	}
+}
+
+func TestAdapter_ParallelSearchesShareNothing(t *testing.T) {
+	adapter := botadapter.NewWithProfile(bot.Profiles["hard"])
+	full := initState(t, "p1", "p2", "p3")
+	cfg := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}
+	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, 8, cfg) })
+	filtered := game.FilterState(full, full.CurrentPlayerID)
+	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, 8, cfg) })
 }

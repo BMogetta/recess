@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -473,4 +474,13 @@ func sumInt8(vs []int8) int {
 		n += int(v)
 	}
 	return n
+}
+
+func TestAdapter_ParallelSearchesShareNothing(t *testing.T) {
+	adapter := NewAdapterWithProfile(bot.Profiles["hard"])
+	full := midGameStates(t, 7, 6)[5]
+	cfg := bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.0}
+	t.Run("full state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, full, 8, cfg) })
+	filtered := game.FilterState(full, full.CurrentPlayerID)
+	t.Run("filtered state", func(t *testing.T) { arena.CheckParallelSearch(t, adapter, filtered, 8, cfg) })
 }

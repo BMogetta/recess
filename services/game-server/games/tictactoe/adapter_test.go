@@ -7,6 +7,7 @@ import (
 
 	"github.com/recess/game-server/games/tictactoe"
 	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
 	botmcts "github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
 )
@@ -326,4 +327,12 @@ func TestAdapter_ResultDraw(t *testing.T) {
 	if got := a.Result(botState, playerO); got != 0.5 {
 		t.Errorf("Result(playerO) = %.1f, want 0.5", got)
 	}
+}
+
+func TestAdapter_ParallelSearchesShareNothing(t *testing.T) {
+	state, err := (&tictactoe.TicTacToe{}).Init([]engine.Player{{ID: "x"}, {ID: "o"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	arena.CheckParallelSearch(t, tictactoe.NewAdapter(), state, 8, bot.BotConfig{Iterations: 300, Determinizations: 10, ExplorationC: 1.41})
 }
