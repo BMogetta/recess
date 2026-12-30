@@ -284,6 +284,8 @@ If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
 Each game provides its own face content via render props. See `rootaccess/` for a full example.
 
+Build card faces the way Borderwatch, Central Yard and Containment Protocol do: a `cardData.ts` record per card (glyph, shape and pattern ids kept in lookup maps), one face component per card kind composed of small primitives with their own module CSS, rooted in `CardFaceFrame`, laid out in card units, with every text block in `FitText` so text is never cut. Export a gallery built on the kit's `CardGallery` from the game barrel and register it in `GAME_CARD_GALLERIES`, so the card text check covers the new cards. The CLAUDE.md "Card faces" paragraph has the rules.
+
 ### 4. Table layout and board
 
 Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put the board inside `BoardStage` (`frontend/src/ui/stage/`). See `borderwatch/` for the reference table:

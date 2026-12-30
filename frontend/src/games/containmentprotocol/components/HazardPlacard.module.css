@@ -1,0 +1,43 @@
+/* Hazard placard. Sizes are in the 60x60 drawing grid. */
+
+.placard {
+  display: block;
+  overflow: visible;
+}
+
+.plate {
+  fill: color-mix(in srgb, var(--cp-tint) 16%, var(--color-card-face));
+  stroke: var(--cp-tint);
+  stroke-width: 2;
+}
+
+/* A sealed placard has a dashed plate. */
+.placard[data-shape="sealed"] .plate {
+  stroke-dasharray: 3 2.5;
+}
+
+.keyline {
+  fill: none;
+  stroke: var(--cp-tint);
+  stroke-width: 0.8;
+  opacity: 0.7;
+}
+
+.label,
+.value {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.label {
+  font-size: 6.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  fill: var(--cp-tint);
+}
+
+.value {
+  font-size: 22px;
+  fill: var(--color-text-primary);
+}

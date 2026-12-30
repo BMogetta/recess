@@ -15,6 +15,7 @@ import {
 import { testId } from '@/utils/testId'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
+import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import {
   ambushPayload,
@@ -80,6 +81,8 @@ type Flow =
   | { step: 'card'; handId: string; card: string }
   | { step: 'dest'; handId: string; card: string; post: number; target: string }
 
+const renderTroopBack = () => <CardBack deck='troop' />
+const renderOrderBack = () => <CardBack deck='order' />
 const IDLE: Flow = { step: 'idle' }
 
 /** Space kept between the floating status bar and the board at fit. */
@@ -371,6 +374,7 @@ export function Borderwatch({
           count={state.troop_count}
           faceDown={true}
           anchorName={TROOP_DECK_ANCHOR}
+          renderBack={renderTroopBack}
           label={t('borderwatch.deckLabel.troop', { count: state.troop_count })}
           size='sm'
           onDraw={deckDraw('troop')}
@@ -385,6 +389,7 @@ export function Borderwatch({
             count={state.order_count}
             faceDown={true}
             anchorName={ORDER_DECK_ANCHOR}
+            renderBack={renderOrderBack}
             label={t('borderwatch.deckLabel.order', { count: state.order_count })}
             size='sm'
             onDraw={deckDraw('order')}
@@ -610,6 +615,7 @@ export function Borderwatch({
             </PlayerPlate>
             <div className={styles.oppHand}>
               <OpponentHand
+                renderBack={renderTroopBack}
                 count={state.hand_counts[opponent] ?? 0}
                 anchorName={handAnchor(opponent)}
                 enterFrom={drawSource(opponent)}
@@ -680,6 +686,7 @@ export function Borderwatch({
             <div className={styles.handArea}>
               {isSpectator ? (
                 <OpponentHand
+                  renderBack={renderTroopBack}
                   count={state.hand_counts[self] ?? 0}
                   anchorName={handAnchor(self)}
                   enterFrom={drawSource(self)}

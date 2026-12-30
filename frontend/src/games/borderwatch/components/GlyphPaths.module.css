@@ -1,0 +1,27 @@
+/* Heraldry glyph inks. Defaults draw a charge on a shield: text-coloured
+   with a card-face halo that keeps it apart from the field division. */
+
+.fill,
+.line,
+.halo {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fill {
+  fill: var(--glyph-ink, var(--color-text-primary));
+  stroke: var(--glyph-halo, var(--color-card-face));
+  stroke-width: var(--glyph-halo-w, 1.4);
+}
+
+.halo {
+  fill: none;
+  stroke: var(--glyph-halo, var(--color-card-face));
+  stroke-width: calc(var(--glyph-line-w, 2.6) + var(--glyph-halo-w, 1.4) * 2);
+}
+
+.line {
+  fill: none;
+  stroke: var(--glyph-ink, var(--color-text-primary));
+  stroke-width: var(--glyph-line-w, 2.6);
+}

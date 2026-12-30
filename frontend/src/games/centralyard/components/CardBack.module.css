@@ -1,0 +1,27 @@
+/* Central Yard back, in card units (100cqw x 140cqw). */
+
+.back {
+  background: var(--color-card-back);
+}
+
+.ring {
+  position: absolute;
+  top: 34cqw;
+  left: 14cqw;
+  width: 72cqw;
+  height: 72cqw;
+  border-radius: 50%;
+  border: 1.2cqw solid color-mix(in srgb, var(--color-interactive) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 2.4cqw transparent,
+    inset 0 0 0 3cqw color-mix(in srgb, var(--color-interactive) 50%, transparent);
+  transform: rotate(-8deg);
+}
+
+.fence {
+  position: absolute;
+  top: 46cqw;
+  left: 26cqw;
+  width: 48cqw;
+  height: 48cqw;
+}

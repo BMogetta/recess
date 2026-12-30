@@ -1,6 +1,6 @@
 import { testId } from '@/utils/testId'
-import { colorLetter } from './logic'
 import styles from './ModuleCard.module.css'
+import { ModuleFace } from './ModuleFace'
 import type { HandCard } from './types'
 
 interface Props {
@@ -25,9 +25,10 @@ interface Props {
 }
 
 /**
- * One module card. Face-up it shows its cable color (tint plus letter, so
- * color is never the only cue) and value; face-down it shows what clues say
- * about it. Interactive cards are buttons; others are images.
+ * One module card in a slot, with its clue knowledge under it. The face
+ * (ModuleFace) shows the system by placard shape, band pattern and letter as
+ * well as tint, so colour is never the only cue; a hidden card shows what
+ * the clues say. Interactive cards are buttons; others are images.
  * @package
  */
 export function ModuleCard({
@@ -47,30 +48,8 @@ export function ModuleCard({
   const faceUp = color !== '' && value > 0
   const body = (
     <>
-      <span className={styles.card} data-color={faceUp ? color : undefined} data-facedown={!faceUp}>
-        {faceUp ? (
-          <>
-            <span className={styles.corner} aria-hidden='true'>
-              {colorLetter(color)}
-            </span>
-            <span className={styles.value} aria-hidden='true'>
-              {value}
-            </span>
-          </>
-        ) : (
-          <span className={styles.back} aria-hidden='true'>
-            <span className={styles.backClues}>
-              {knowledge?.color_clues.map(c => (
-                <span key={c} className={styles.backPip} data-color={c}>
-                  {colorLetter(c)}
-                </span>
-              ))}
-            </span>
-            <span className={styles.backValue}>
-              {knowledge?.value_clue ? knowledge.value_clue : '?'}
-            </span>
-          </span>
-        )}
+      <span className={styles.card} data-facedown={!faceUp}>
+        <ModuleFace color={color} value={value} knowledge={knowledge} />
       </span>
       {knowledge && showKnowledge && <ModuleKnowledge knowledge={knowledge} colors={colors} />}
     </>

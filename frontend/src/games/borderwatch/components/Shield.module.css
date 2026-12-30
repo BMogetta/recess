@@ -1,0 +1,22 @@
+/* Shield: field and division take the faction hue from --bw-acc. */
+
+.shield {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.field {
+  fill: color-mix(in srgb, var(--bw-acc) 26%, var(--color-card-face));
+}
+
+.division {
+  fill: var(--bw-acc);
+}
+
+.edge {
+  fill: none;
+  stroke: var(--bw-acc);
+  stroke-width: 1.4;
+}

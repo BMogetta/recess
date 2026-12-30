@@ -1,0 +1,95 @@
+/* Order face, in card units (100cqw x 140cqw). Orders take the theme
+   accent; their seal mark tells them apart. */
+
+.face {
+  --bw-acc: var(--color-interactive);
+}
+
+/* Kind label between two rules. */
+.header {
+  position: absolute;
+  top: 9.5cqw;
+  left: 12cqw;
+  right: 12cqw;
+  height: 7cqw;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+}
+
+.header::before,
+.header::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--bw-acc) 60%, transparent);
+}
+
+/* A wild order's pennant takes the left of the header. */
+.face[data-wild] .header {
+  left: 32cqw;
+}
+
+.kind {
+  flex: 0 1 auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: calc(4.6 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+
+.seal {
+  position: absolute;
+  left: 25cqw;
+  top: 20cqw;
+  width: 50cqw;
+  height: 50cqw;
+}
+
+.name {
+  position: absolute;
+  left: 8cqw;
+  right: 8cqw;
+  top: 71cqw;
+  height: 20cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--card-text-unit));
+  font-weight: 700;
+  line-height: var(--card-line-height);
+  letter-spacing: 0.04em;
+}
+
+.effect {
+  position: absolute;
+  left: 12cqw;
+  right: 12cqw;
+  top: 92cqw;
+  height: 29cqw;
+  font-size: calc(5.6 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  color: var(--color-text-secondary);
+}
+
+.foot {
+  position: absolute;
+  left: 12cqw;
+  right: 12cqw;
+  bottom: 7cqw;
+  height: 7cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(4.2 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}

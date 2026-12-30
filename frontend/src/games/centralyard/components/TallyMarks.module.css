@@ -1,0 +1,15 @@
+/* Tally marks: the caller sets the height; the width follows the count. */
+
+.tally {
+  display: block;
+  height: 9cqw;
+  width: calc(9cqw * var(--tally-ratio, 1));
+  overflow: visible;
+}
+
+.tally path {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}

@@ -1,103 +1,56 @@
-/* Central Yard card face. Each type takes its accent from a semantic token.
-   Content is aligned to the start edge: in a fanned hand the next card
-   covers the end side of this one, so text there would be hidden. */
+/* Central Yard face layout, in card units (100cqw x 140cqw). The card hue
+   arrives as --cy-acc and only colours the stamp. */
 
 .face {
-  --cy-accent: var(--color-interactive);
-  /* Upper bound for the name size; narrower layouts lower it. */
-  --cy-name-size: var(--text-sm);
-  container-type: inline-size;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-1);
-  width: 100%;
-  height: 100%;
-  padding: var(--space-3) var(--space-2) var(--space-2);
-  background: var(--color-card-face);
-  border: 1px solid var(--color-card-border);
-  border-radius: var(--card-radius, 8px);
-  color: var(--color-text-primary);
-  overflow: hidden;
   text-align: start;
 }
 
-.face[data-card="phone"] {
-  --cy-accent: var(--color-sheet-tint-blue);
-}
-.face[data-card="pills"] {
-  --cy-accent: var(--color-success);
-}
-.face[data-card="shiv"] {
-  --cy-accent: var(--color-danger);
-}
-.face[data-card="clothes"] {
-  --cy-accent: var(--color-text-secondary);
-}
-.face[data-card="tea"] {
-  --cy-accent: var(--color-sheet-tint-green);
-}
-.face[data-card="cigs"] {
-  --cy-accent: var(--color-warning);
-}
-.face[data-card="guard"] {
-  --cy-accent: var(--color-interactive);
-  background: color-mix(in srgb, var(--color-interactive) 10%, var(--color-card-face));
-}
-
-.face[data-selected] {
-  box-shadow: inset 0 0 0 2px var(--color-interactive);
-}
-
-.band {
+.tally {
   position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  background: var(--cy-accent);
+  top: 9cqw;
+  left: 8cqw;
 }
 
-.glyph {
-  width: 44%;
-  max-width: 48px;
-  aspect-ratio: 1;
-  color: var(--cy-accent);
-}
-
-.name {
-  /* The longest word (--cy-name-chars, set by CardFace) gets at most about
-     half the face width, so it stays in the part a fan leaves visible
-     and never breaks mid-word. Short names keep the theme size. */
-  font-size: min(var(--cy-name-size), calc(85cqi / var(--cy-name-chars, 8)));
-  font-weight: 600;
-  line-height: 1.15;
-  max-inline-size: 100%;
-  /* Last resort for a word wider than estimated (wide glyphs, an untranslated
-     key): wrap it rather than let the face clip it. */
-  overflow-wrap: break-word;
-}
-
-.meta {
-  font-size: var(--text-3xs);
-  letter-spacing: 0.08em;
+.count {
+  position: absolute;
+  top: 18.5cqw;
+  left: 8cqw;
+  width: 40cqw;
+  height: 6.5cqw;
+  font-family: var(--font-mono);
+  font-size: calc(4.6 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--color-text-muted);
 }
 
-[data-size="sm"] .face {
-  --cy-name-size: var(--text-2xs);
+.ink {
+  position: absolute;
+  top: 24cqw;
+  left: 30cqw;
+  width: 54cqw;
+  height: 54cqw;
 }
 
-[data-size="sm"] .meta {
-  display: none;
+.name {
+  position: absolute;
+  top: 78cqw;
+  left: 8cqw;
+  right: 8cqw;
+  height: 20cqw;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-typewriter);
+  font-size: calc(13 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
-@media (max-width: 640px) {
-  .meta {
-    display: none;
-  }
-  .face {
-    --cy-name-size: var(--text-2xs);
-  }
+.stamp {
+  position: absolute;
+  left: 8cqw;
+  bottom: 8cqw;
 }

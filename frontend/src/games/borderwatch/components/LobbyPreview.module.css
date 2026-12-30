@@ -33,14 +33,16 @@
 .far {
   display: flex;
   gap: 1.5cqw;
-  /* Mini cards scale their glyph from the board's slot height. */
-  --bw-slot-h: 13cqh;
 }
 
+/* The rival's cards: whole small faces, so their text is never cut. */
 .mini {
   display: block;
-  width: min(15cqw, 40cqh);
-  height: 13cqh;
+  width: min(9cqw, 20cqh);
+  aspect-ratio: 1 / 1.4;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
 }
 
 .frontier {

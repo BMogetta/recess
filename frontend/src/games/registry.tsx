@@ -1,17 +1,20 @@
 import {
   Borderwatch,
+  BorderwatchCardGallery,
   BorderwatchLobbyPreview,
   BorderwatchRules,
   type BorderwatchState,
 } from './borderwatch'
 import {
   CentralYard,
+  CentralYardCardGallery,
   CentralYardLobbyPreview,
   CentralYardRules,
   type CentralYardState,
 } from './centralyard'
 import {
   ContainmentProtocol,
+  ContainmentProtocolCardGallery,
   ContainmentProtocolLobbyPreview,
   ContainmentProtocolRules,
   type ContainmentProtocolState,
@@ -189,6 +192,9 @@ export const GAME_TEAM_RATINGS: Partial<
 
 export const GAME_CARD_GALLERIES: Partial<Record<string, React.FC>> = {
   rootaccess: RootAccessCardGallery,
+  borderwatch: BorderwatchCardGallery,
+  centralyard: CentralYardCardGallery,
+  containmentprotocol: ContainmentProtocolCardGallery,
 }
 
 // ---------------------------------------------------------------------------

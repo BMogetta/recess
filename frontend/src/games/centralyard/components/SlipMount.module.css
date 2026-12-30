@@ -1,0 +1,46 @@
+/* How a slip is pinned up: tape for goods, a hang tag for favors. */
+
+.tape {
+  position: absolute;
+  top: -1.5cqw;
+  left: 36cqw;
+  width: 30cqw;
+  height: 9cqw;
+  transform: rotate(-5deg);
+  background: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  border-inline: 1px dashed color-mix(in srgb, var(--color-text-primary) 25%, transparent);
+}
+
+.tag {
+  position: absolute;
+  top: -1cqw;
+  left: 41cqw;
+  width: 18cqw;
+  height: 13cqw;
+}
+
+.hole {
+  position: absolute;
+  top: 6cqw;
+  left: 6cqw;
+  width: 6cqw;
+  height: 6cqw;
+  border-radius: 50%;
+  background: var(--color-card-face-edge);
+  box-shadow: inset 0 0 0 0.8cqw color-mix(in srgb, var(--color-text-primary) 30%, transparent);
+}
+
+.string {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 18cqw;
+  height: 9cqw;
+  overflow: visible;
+}
+
+.string path {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.2;
+}

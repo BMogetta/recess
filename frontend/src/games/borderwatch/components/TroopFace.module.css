@@ -1,0 +1,112 @@
+/* Troop face, in card units (cqw of the kit's `card` container; the card is
+   100cqw wide and 140cqw tall). The faction hue arrives as --bw-acc. */
+
+.face {
+  border: 1px solid color-mix(in srgb, var(--bw-acc) 40%, var(--color-card-border));
+  background:
+    repeating-linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--color-text-primary) 3%, transparent) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--color-text-primary) 3%, transparent) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(170deg, var(--color-card-face), var(--color-card-face-edge));
+}
+
+/* Double frame line inside the edge. */
+.face::before,
+.face::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.face::before {
+  inset: var(--card-frame-inset);
+  border: 1px solid color-mix(in srgb, var(--bw-acc) 55%, transparent);
+  border-radius: 3.5cqw;
+}
+
+.face::after {
+  inset: var(--card-frame-inset-inner);
+  border: 1px solid color-mix(in srgb, var(--bw-acc) 22%, transparent);
+  border-radius: 2cqw;
+}
+
+.kind {
+  position: absolute;
+  top: 7cqw;
+  left: 32cqw;
+  right: 9cqw;
+  height: 8cqw;
+  font-size: calc(4.6 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: end;
+  color: var(--color-text-secondary);
+}
+
+.shield {
+  position: absolute;
+  left: 22cqw;
+  top: 29cqw;
+  width: 56cqw;
+  height: 65cqw;
+}
+
+.ribbon {
+  position: absolute;
+  left: 9cqw;
+  right: 9cqw;
+  top: 98cqw;
+  height: 14cqw;
+}
+
+.unit {
+  position: absolute;
+  left: 14cqw;
+  right: 14cqw;
+  top: 113cqw;
+  height: 14cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(4.8 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* Two diamond studs at the foot. */
+.ornaments {
+  position: absolute;
+  left: 9cqw;
+  right: 9cqw;
+  bottom: 7cqw;
+  height: 3cqw;
+}
+
+.ornaments::before,
+.ornaments::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 3cqw;
+  height: 3cqw;
+  background: var(--bw-acc);
+  transform: rotate(45deg);
+}
+
+.ornaments::before {
+  left: 0;
+}
+
+.ornaments::after {
+  right: 0;
+}

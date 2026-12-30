@@ -1,0 +1,28 @@
+/* Ballpoint ink: wash, outline and hatching in the text colour. */
+
+.ink {
+  display: block;
+  overflow: visible;
+}
+
+.fill {
+  fill: color-mix(in srgb, var(--color-text-primary) 10%, transparent);
+  stroke: none;
+}
+
+.line,
+.hatch {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line {
+  stroke-width: 1.6;
+}
+
+.hatch {
+  stroke-width: 0.7;
+  opacity: 0.7;
+}

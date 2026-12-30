@@ -1,0 +1,23 @@
+/* Containment Protocol back, in card units. */
+
+.back {
+  background: var(--color-card-back);
+}
+
+.placard {
+  position: absolute;
+  left: 20cqw;
+  top: 40cqw;
+  width: 60cqw;
+  height: 60cqw;
+}
+
+/* A second band along the foot, mirrored. */
+.footBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9cqw;
+  transform: scaleY(-1);
+}

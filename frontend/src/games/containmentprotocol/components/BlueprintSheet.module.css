@@ -1,0 +1,20 @@
+/* Blueprint sheet: a grid in card units over a blue-tinted card face. */
+
+.sheet {
+  --cp-grid: color-mix(in srgb, var(--color-suit-blue) 13%, transparent);
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border: 0.9cqw solid color-mix(in srgb, var(--cp-tint) 75%, transparent);
+  border-radius: inherit;
+  background:
+    linear-gradient(0deg, var(--cp-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cp-grid) 1px, transparent 1px),
+    color-mix(in srgb, var(--color-suit-blue) 8%, var(--color-card-face));
+  background-size:
+    6cqw 6cqw,
+    6cqw 6cqw,
+    auto;
+  font-family: var(--font-mono);
+}

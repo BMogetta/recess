@@ -1,0 +1,24 @@
+/* Wax seal: the mark is pressed in, so it takes the card face colour. */
+
+.seal {
+  display: block;
+  overflow: visible;
+}
+
+.wax {
+  fill: var(--bw-acc);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-card-face);
+  stroke-width: 0.8;
+  opacity: 0.7;
+}
+
+.mark {
+  --glyph-ink: var(--color-card-face);
+  --glyph-halo: transparent;
+  --glyph-halo-w: 0;
+  --glyph-line-w: 1.8;
+}

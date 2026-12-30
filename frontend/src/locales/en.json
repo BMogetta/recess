@@ -687,7 +687,10 @@
       "modeStandard": "Standard: best of 3 rounds; the loser of a round starts the next.",
       "modeQuick": "Quick: a single round."
     },
-    "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match."
+    "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match.",
+    "inDeck": "{{n}} in deck",
+    "expensive": "Expensive",
+    "offTheBooks": "Off the books"
   },
   "containmentprotocol": {
     "you": "You",
@@ -793,7 +796,13 @@
       "modeAdvanced": "Advanced: adds a multicolor system (max 30). Multicolor cannot be named; any color clue also points at multicolor cards.",
       "rating": "Rating",
       "ratingTable": "0-5 Catastrophic detonation, 6-10 Critical failure, 11-15 Partial containment, 16-20 Successful operation, 21-24 Elite defusal, 25 Perfect protocol. Advanced Mode: 21-29 elite, 30 perfect."
-    }
+    },
+    "cable": "{{color}} cable",
+    "copies": "{{n}} of 10",
+    "unread": "Unread",
+    "facesAway": "Faces away",
+    "sealed": "Sealed",
+    "clues": "Clues"
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -1037,7 +1046,8 @@
       "cardRedeploy": "Redeploy: move one of your cards on a contested post to another contested post with an open slot, or discard it.",
       "cardAmbush": "Ambush: discard one opponent card from a contested post.",
       "cardDefector": "Defector: take one opponent troop card (not a wild card) from a contested post onto your side of a different contested post with an open slot."
-    }
+    },
+    "sealedOrder": "Sealed order"
   },
   "boardStage": {
     "controls": "Board zoom",

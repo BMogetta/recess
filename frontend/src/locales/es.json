@@ -687,7 +687,10 @@
       "modeStandard": "Estándar: al mejor de 3 rondas; el perdedor de una ronda empieza la siguiente.",
       "modeQuick": "Rápida: una sola ronda."
     },
-    "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida."
+    "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida.",
+    "inDeck": "{{n}} en el mazo",
+    "expensive": "Caro",
+    "offTheBooks": "Por izquierda"
   },
   "containmentprotocol": {
     "you": "Vos",
@@ -793,7 +796,13 @@
       "modeAdvanced": "Avanzado: suma el sistema multicolor (Núcleo Óptico, máximo 30). No se puede nombrar el multicolor; todo escaneo de color también señala las cartas multicolor.",
       "rating": "Calificación",
       "ratingTable": "0-5 Detonación catastrófica, 6-10 Fallo crítico, 11-15 Contención parcial, 16-20 Operación exitosa, 21-24 Desactivación de élite, 25 Protocolo perfecto. Modo Avanzado: 21-29 élite, 30 perfecto."
-    }
+    },
+    "cable": "Cable {{color}}",
+    "copies": "{{n}} de 10",
+    "unread": "Sin leer",
+    "facesAway": "De espaldas",
+    "sealed": "Sellado",
+    "clues": "Pistas"
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -1037,7 +1046,8 @@
       "cardRedeploy": "Relevo: mové una de tus cartas de un puesto en disputa a otro puesto en disputa con espacio libre, o descartala.",
       "cardAmbush": "Emboscada: descartá una carta rival de un puesto en disputa.",
       "cardDefector": "Desertor: tomá una tropa rival (no un comodín) de un puesto en disputa y ponela en tu lado de otro puesto en disputa con espacio libre."
-    }
+    },
+    "sealedOrder": "Orden sellada"
   },
   "boardStage": {
     "controls": "Zoom del tablero",

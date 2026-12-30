@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { FitText } from '@/ui/cards'
 import type { CardName } from './CardDisplay'
 import { CARD_META } from './CardDisplay'
 import styles from './CardDisplay.module.css'
@@ -6,7 +7,8 @@ import { CardEmblem } from './CardEmblem'
 
 interface Props {
   card: CardName
-  /** Thumbnail variant: no rules text. Narrow cards also drop it on their own. */
+  /** Thumbnail variant: no rules text, the emblem takes the space. Every
+   * other face shows the full rules text, shrunk to fit if needed. */
   compact?: boolean
 }
 
@@ -63,14 +65,19 @@ export function CardFace({ card, compact = false }: Props) {
       data-card={card}
       data-tier={tierOf(meta.value)}
       data-compact={compact || undefined}
+      data-card-face=''
     >
       {/* The {' '} separators do not render (flex containers drop whitespace)
           but keep the words apart in the text of a card button. */}
       <div className={styles.header}>
-        <span className={styles.value}>{meta.value}</span>{' '}
-        <span className={styles.name}>{breakable(meta.label)}</span>
+        <FitText className={styles.value}>{meta.value}</FitText>{' '}
+        <FitText className={styles.name}>{breakable(meta.label)}</FitText>
       </div>{' '}
-      {!compact && <div className={styles.effect}>{meta.effect}</div>}{' '}
+      {!compact && (
+        <FitText as='div' className={styles.effect}>
+          {meta.effect}
+        </FitText>
+      )}{' '}
       <div className={styles.footer}>
         <span className={styles.valueLarge}>{meta.value}</span>
       </div>

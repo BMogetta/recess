@@ -360,20 +360,21 @@
   cursor: pointer;
 }
 
+/* Same suit hues as the card faces. */
 .clueOption[data-color="RED"] {
-  --cp-tint: var(--color-danger);
+  --cp-tint: var(--color-suit-red);
 }
 .clueOption[data-color="BLUE"] {
-  --cp-tint: var(--color-sheet-tint-blue);
+  --cp-tint: var(--color-suit-blue);
 }
 .clueOption[data-color="GREEN"] {
-  --cp-tint: var(--color-success);
+  --cp-tint: var(--color-suit-green);
 }
 .clueOption[data-color="YELLOW"] {
-  --cp-tint: var(--color-warning);
+  --cp-tint: var(--color-suit-amber);
 }
 .clueOption[data-color="WHITE"] {
-  --cp-tint: var(--color-text-primary);
+  --cp-tint: var(--color-suit-white);
 }
 
 .clueOption[aria-pressed="true"] {

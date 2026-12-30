@@ -1,0 +1,39 @@
+/* Sealed scroll: notched corners cut at 6% of the width (4.29% of the
+   1.4 height), matching the frame polygons. */
+
+.scroll {
+  position: absolute;
+  inset: 0;
+  display: block;
+  clip-path: polygon(6% 0, 94% 0, 100% 4.29%, 100% 95.71%, 94% 100%, 6% 100%, 0 95.71%, 0 4.29%);
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 4.5cqw,
+      color-mix(in srgb, var(--bw-acc) 7%, transparent) 4.5cqw 5.3cqw
+    ),
+    color-mix(in srgb, var(--bw-acc) 12%, var(--color-card-face));
+}
+
+.frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.outer,
+.inner {
+  fill: none;
+  stroke: var(--bw-acc);
+  vector-effect: non-scaling-stroke;
+}
+
+.outer {
+  stroke-width: 1.5;
+}
+
+.inner {
+  stroke-width: 1;
+  opacity: 0.5;
+}

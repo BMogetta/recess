@@ -184,3 +184,6 @@ The implementation needed the readings below where the text allows more than one
 
 ## 12. Localization
 Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Central Yard is "Patio Central", the Market is "la Ventanilla", Bribed Guards are "Guardias Comprados", Yard Control is "Control del Patio", and the goods are Teléfonos / Chips, Analgésicos / Pastillas, Armas Caseras / Púas, Ropa / Zapatillas, Yerba / Café and Cigarrillos.
+
+## 13. Card art
+Prison market. Every card is a record in `frontend/src/games/centralyard/components/cardData.ts`: a worn kraft slip with tally marks for its copies in the deck, a pen drawing of the good, its name typed on (Special Elite, self-hosted under `frontend/public/fonts` with its Apache 2.0 licence) and a rubber stamp with the sale rule. The sale rule sets the stamp shape, the paper and the mount, so it never depends on colour: basic goods get a round stamp on ruled paper, expensive goods a double-box stamp on graph paper (both taped up, with a torn bottom edge), and the Bribed Guard favor a dashed oval stamp on a hatched hang tag. The back is a taped graph slip with the yard fence drawn inside a stamped ring.

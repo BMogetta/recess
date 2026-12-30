@@ -1,0 +1,80 @@
+/* Rubber stamp. Shape per kind; the uneven ink comes from a striped mask. */
+
+:where(.stamp) {
+  position: relative;
+}
+
+.stamp {
+  display: block;
+  color: var(--cy-acc);
+  transform: rotate(-11deg);
+  mask-image: repeating-linear-gradient(
+    115deg,
+    var(--color-text-primary) 0 2.4cqw,
+    color-mix(in srgb, var(--color-text-primary) 55%, transparent) 2.4cqw 3cqw
+  );
+}
+
+.stamp[data-kind="round"] {
+  width: 34cqw;
+  height: 34cqw;
+  border-radius: 50%;
+  border: 0.9cqw solid currentColor;
+  box-shadow:
+    inset 0 0 0 1.6cqw transparent,
+    inset 0 0 0 2.1cqw currentColor;
+}
+
+.stamp[data-kind="box"] {
+  width: 44cqw;
+  height: 21cqw;
+  border: 2.4cqw double currentColor;
+  border-radius: 1cqw;
+}
+
+.stamp[data-kind="oval"] {
+  width: 48cqw;
+  height: 23cqw;
+  border-radius: 50%;
+  border: 0.9cqw dashed currentColor;
+}
+
+/* Text area inside the shape (inscribed, so round shapes keep it off the
+   curved rim). */
+.text {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: calc(6.4 * var(--card-text-unit));
+  font-weight: 700;
+  line-height: var(--card-line-height);
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.stamp[data-kind="round"] .text {
+  inset: 13%;
+}
+
+.stamp[data-kind="box"] .text {
+  inset: 0.5cqw 1cqw;
+}
+
+.stamp[data-kind="oval"] .text {
+  inset: 14% 13%;
+}
+
+.main {
+  display: block;
+  letter-spacing: 0.02em;
+}
+
+.sub {
+  display: block;
+  margin-top: 0.1em;
+  font-size: 0.6em;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}

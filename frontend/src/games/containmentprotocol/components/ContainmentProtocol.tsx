@@ -6,6 +6,7 @@ import { Avatar } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard } from '@/ui/cards'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
+import { CardBack } from './CardBack'
 import styles from './ContainmentProtocol.module.css'
 import {
   canDiscard,
@@ -28,6 +29,8 @@ interface Props {
   isOver: boolean
   players?: PlayerInfo[]
 }
+
+const renderBack = () => <CardBack />
 
 /** Containment Protocol renderer. @package */
 export function ContainmentProtocol({
@@ -436,7 +439,12 @@ function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState 
       <div className={styles.deck} {...testId('cp-deck')}>
         {/* The pile is the anchor drawn cards fly out of; the text names it. */}
         <span className={styles.deckPile} aria-hidden='true'>
-          <CardPile count={state.deck_count} anchorName={DECK_ANCHOR} size='sm' />
+          <CardPile
+            count={state.deck_count}
+            anchorName={DECK_ANCHOR}
+            size='sm'
+            renderBack={renderBack}
+          />
         </span>
         <span>{t('containmentprotocol.deck', { count: state.deck_count })}</span>
       </div>

@@ -1,0 +1,52 @@
+/* Clue chips, in their 86x30 drawing grid. */
+
+.clues {
+  display: block;
+  overflow: visible;
+  font-family: var(--font-mono);
+}
+
+.caption {
+  font-size: 4.4px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  fill: var(--color-text-secondary);
+}
+
+.chip {
+  fill: var(--cp-chip);
+}
+
+.empty {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 0.6;
+  stroke-dasharray: 1.5 1.2;
+}
+
+.letter {
+  font-size: 6px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--color-card-face);
+}
+
+.value,
+.ruledOut {
+  font-size: 6px;
+  text-anchor: middle;
+}
+
+.value {
+  font-weight: 700;
+  fill: var(--color-text-primary);
+}
+
+.ruledOut {
+  fill: var(--color-text-muted);
+}
+
+.strike {
+  stroke: var(--color-text-secondary);
+  stroke-width: 0.7;
+}

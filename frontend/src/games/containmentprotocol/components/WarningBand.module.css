@@ -1,0 +1,69 @@
+/* Warning band. Each system has its own pattern, so the band tells systems
+   apart without colour. */
+
+.band {
+  --cp-gap: var(--color-card-face);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 9cqw;
+  border-bottom: 1px solid color-mix(in srgb, var(--cp-tint) 70%, transparent);
+}
+
+/* Red: diagonal hazard stripes. */
+.band[data-pattern="hazard"] {
+  background: repeating-linear-gradient(45deg, var(--cp-tint) 0 3cqw, var(--cp-gap) 3cqw 6cqw);
+}
+
+/* Blue: ruler ticks. */
+.band[data-pattern="ruler"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--cp-tint) 0 4.5cqw,
+    var(--cp-gap) 4.5cqw 6.5cqw
+  );
+}
+
+/* Green: a row of chevrons. */
+.band[data-pattern="chevron"] {
+  background:
+    linear-gradient(135deg, var(--cp-tint) 25%, transparent 25%) 0 0 / 6cqw 100% repeat-x,
+    linear-gradient(45deg, var(--cp-tint) 25%, transparent 25%) 0 0 / 6cqw 100% repeat-x,
+    var(--cp-gap);
+}
+
+/* Yellow: a row of dots. */
+.band[data-pattern="dots"] {
+  background:
+    radial-gradient(circle, var(--cp-tint) 1.6cqw, transparent 1.9cqw) 0 50% / 5cqw 100% repeat-x,
+    var(--cp-gap);
+}
+
+/* White: a checkerboard. */
+.band[data-pattern="checker"] {
+  background:
+    conic-gradient(var(--cp-tint) 25%, var(--cp-gap) 0 50%, var(--cp-tint) 0 75%, var(--cp-gap) 0) 0
+    0 / 9cqw 9cqw;
+}
+
+/* Multicolor: blocks of every suit hue. */
+.band[data-pattern="spectrum"] {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-suit-red) 0 5cqw,
+    var(--color-suit-blue) 5cqw 10cqw,
+    var(--color-suit-green) 10cqw 15cqw,
+    var(--color-suit-amber) 15cqw 20cqw,
+    var(--cp-gap) 20cqw 22cqw
+  );
+}
+
+/* Sealed card: thin muted hatching. */
+.band[data-pattern="redacted"] {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--color-text-muted) 60%, transparent) 0 0.9cqw,
+    transparent 0.9cqw 3.6cqw
+  );
+}
