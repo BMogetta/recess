@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.4.4-alpha.1...rating-service-v0.5.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* propagate traces across async hops, correlate logs and add queue metrics ([#351](https://github.com/BMogetta/recess/issues/351)) ([4355944](https://github.com/BMogetta/recess/commit/4355944f7316b2f9e02e552b29c3e2ebe1dedb7f))
+
+
+### Bug Fixes
+
+* **rating-service:** streaks by placement, zero-sum multiplayer, stable leaderboard ties ([#363](https://github.com/BMogetta/recess/issues/363)) ([548f852](https://github.com/BMogetta/recess/commit/548f8522d41a43a684c9102de1e81580c9b08b56))
+
 ## [0.4.4-alpha.1](https://github.com/BMogetta/recess/compare/rating-service-v0.4.3-alpha.1...rating-service-v0.4.4-alpha.1) (2026-12-30)
 
 
