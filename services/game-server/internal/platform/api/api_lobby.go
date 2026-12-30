@@ -29,6 +29,8 @@ type gameInfo struct {
 	MinPlayers int                   `json:"min_players"`
 	MaxPlayers int                   `json:"max_players"`
 	Settings   []engine.LobbySetting `json:"settings"`
+	// Cooperative is true for games played by one team against the game.
+	Cooperative bool `json:"cooperative"`
 }
 
 // FlagPrefixGame is the prefix for per-game toggle flags. For a game with ID
@@ -61,11 +63,12 @@ func handleListGames(flags featureflags.Checker) http.HandlerFunc {
 				}
 			}
 			result = append(result, gameInfo{
-				ID:         g.ID(),
-				Name:       g.Name(),
-				MinPlayers: g.MinPlayers(),
-				MaxPlayers: g.MaxPlayers(),
-				Settings:   settings,
+				ID:          g.ID(),
+				Name:        g.Name(),
+				MinPlayers:  g.MinPlayers(),
+				MaxPlayers:  g.MaxPlayers(),
+				Settings:    settings,
+				Cooperative: engine.IsCooperative(g),
 			})
 		}
 		writeJSON(w, http.StatusOK, result)

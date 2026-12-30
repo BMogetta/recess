@@ -11,7 +11,8 @@
     "settings": {
       "type": "array",
       "items": { "$ref": "defs/lobby_setting.json" }
-    }
+    },
+    "cooperative": { "type": "boolean" }
   },
   "required": ["id", "name", "min_players", "max_players", "settings"]
 }

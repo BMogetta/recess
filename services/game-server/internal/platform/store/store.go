@@ -161,6 +161,16 @@ type GameResult struct {
 	EndedBy      EndedBy    `json:"ended_by"`
 	DurationSecs *int       `json:"duration_secs,omitempty"`
 	CreatedAt    time.Time  `json:"created_at"`
+	// Team is set only for cooperative games.
+	Team *TeamResult `json:"team,omitempty"`
+}
+
+// TeamResult is the shared result of a cooperative game (game_results
+// team_outcome, team_score and team_max_score).
+type TeamResult struct {
+	Outcome  string `json:"outcome"` // "victory" | "defeat" | "completed"
+	Score    int    `json:"score"`
+	MaxScore int    `json:"max_score"`
 }
 
 // MatchHistoryEntry is a GameResult enriched with the queried player's outcome.
@@ -176,6 +186,9 @@ type MatchHistoryEntry struct {
 	OpponentUsername   *string    `json:"opponent_username,omitempty"`
 	OpponentIsBot      *bool      `json:"opponent_is_bot,omitempty"`
 	OpponentBotProfile *string    `json:"opponent_bot_profile,omitempty"`
+	// Team is set only for cooperative games; the opponent fields then name
+	// a teammate.
+	Team *TeamResult `json:"team,omitempty"`
 }
 
 type Outcome string
@@ -185,6 +198,10 @@ const (
 	OutcomeLoss    Outcome = "loss"
 	OutcomeDraw    Outcome = "draw"
 	OutcomeForgeit Outcome = "forfeit"
+	// OutcomeCooperative is every player's outcome in a cooperative game
+	// (except one who surrendered): the team result is on the game result,
+	// so the player neither won nor lost on their own.
+	OutcomeCooperative Outcome = "cooperative"
 )
 
 type GameResultPlayer struct {
@@ -392,6 +409,8 @@ type CreateGameResultParams struct {
 	IsDraw    bool
 	EndedBy   EndedBy
 	Players   []GameResultPlayer
+	// Team is set only for cooperative games.
+	Team *TeamResult
 }
 
 // --- Query results -----------------------------------------------------------

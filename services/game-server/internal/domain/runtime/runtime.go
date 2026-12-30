@@ -314,6 +314,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	moveNumber := session.MoveCount + 1
 	over, result := game.IsOver(newState)
 	if over {
+		result = normalizeCooperative(game, newState, result, svc.log)
 		result.EndedBy = string(store.EndedByNormal)
 		if result.Status == engine.ResultDraw {
 			result.EndedBy = string(store.EndedByDraw)
@@ -369,7 +370,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			// concerns: rating-service skips non-ranked, achievements count all.
 			finished := session
 			finished.MoveCount = moveNumber
-			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult); err != nil {
+			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players); err != nil {
 				return err
 			}
 		}
@@ -412,11 +413,15 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 				"move_number": moveNumber,
 				"payload":     payload,
 			})
-			svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
+			gameOver := map[string]any{
 				"winner_id": result.WinnerID,
 				"status":    result.Status,
 				"ended_by":  result.EndedBy,
-			})
+			}
+			if result.Team != nil {
+				gameOver["team"] = result.Team
+			}
+			svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, gameOver)
 			svc.events.Persist(ctx, sessionID)
 		}
 
@@ -585,10 +590,31 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, ErrNotParticipant
 	}
 
+	var state engine.GameState
+	if err := json.Unmarshal(session.State, &state); err != nil {
+		return MoveResult{}, fmt.Errorf("Surrender: deserialize state: %w", err)
+	}
+
+	// A cooperative team has no opponent to hand the win to: one player
+	// leaving abandons the session for everyone, as a team defeat.
+	var team *engine.TeamResult
+	if game, err := svc.registry.Get(session.GameID); err == nil {
+		if cg, ok := game.(engine.CooperativeGame); ok {
+			t := cg.AbandonedResult(state)
+			team = &t
+			opponentID = nil
+		}
+	}
+
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
 		outcome := store.OutcomeLoss
-		if opponentID != nil && p.PlayerID == *opponentID {
+		switch {
+		case team != nil && p.PlayerID == playerID:
+			outcome = store.OutcomeForgeit
+		case team != nil:
+			outcome = store.OutcomeCooperative
+		case opponentID != nil && p.PlayerID == *opponentID:
 			outcome = store.OutcomeWin
 		}
 		resultPlayers[i] = store.GameResultPlayer{
@@ -612,12 +638,13 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 			IsDraw:    false,
 			EndedBy:   store.EndedByForfeit,
 			Players:   resultPlayers,
+			Team:      storeTeam(team),
 		})
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
 		// See ApplyMove: publish for every mode and let consumers filter.
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, resultPlayers)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -644,17 +671,30 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 			"player_id":   playerID.String(),
 			"opponent_id": opponentID,
 		})
-		svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
+		gameOver := map[string]any{
 			"winner_id": opponentID,
 			"status":    store.OutcomeWin,
 			"ended_by":  store.EndedByForfeit,
-		})
+		}
+		if team != nil {
+			gameOver["status"] = engine.ResultCooperative
+			gameOver["team"] = team
+		}
+		svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, gameOver)
 		svc.events.Persist(ctx, sessionID)
 	}
 
-	var state engine.GameState
-	if err := json.Unmarshal(session.State, &state); err != nil {
-		return MoveResult{}, fmt.Errorf("Surrender: deserialize state: %w", err)
+	if team != nil {
+		return MoveResult{
+			Session: session,
+			State:   state,
+			IsOver:  true,
+			Result: &engine.Result{
+				Status:  engine.ResultCooperative,
+				EndedBy: string(store.EndedByForfeit),
+				Team:    team,
+			},
+		}, nil
 	}
 
 	var winnerEngineID *engine.PlayerID
@@ -875,13 +915,36 @@ const outboxPublishTimeout = 5 * time.Second
 
 // gameFinishedEvent builds the game.session.finished payload consumed by the
 // rating-service and user-service consumer groups.
-func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult) sharedEvents.GameSessionFinished {
+//
+// resultPlayers are the persisted per-player outcomes. A cooperative result
+// publishes them as they are ("cooperative", or "forfeit" for a player who
+// surrendered); a competitive one derives each outcome with outcomeFor.
+func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer) sharedEvents.GameSessionFinished {
+	persisted := make(map[uuid.UUID]store.Outcome, len(resultPlayers))
+	for _, rp := range resultPlayers {
+		persisted[rp.PlayerID] = rp.Outcome
+	}
 	sessionPlayers := make([]sharedEvents.SessionPlayer, len(players))
 	for i, rp := range players {
+		outcome := outcomeFor(rp.PlayerID, result)
+		if result.Team != nil {
+			outcome = string(store.OutcomeCooperative)
+			if o, ok := persisted[rp.PlayerID]; ok {
+				outcome = string(o)
+			}
+		}
 		sessionPlayers[i] = sharedEvents.SessionPlayer{
 			PlayerID: rp.PlayerID.String(),
 			Seat:     rp.Seat,
-			Outcome:  outcomeFor(rp.PlayerID, result),
+			Outcome:  outcome,
+		}
+	}
+	var team *sharedEvents.TeamResult
+	if result.Team != nil {
+		team = &sharedEvents.TeamResult{
+			Outcome:  result.Team.Outcome,
+			Score:    result.Team.Score,
+			MaxScore: result.Team.MaxScore,
 		}
 	}
 	return sharedEvents.GameSessionFinished{
@@ -901,14 +964,16 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 		DurationSecs: durationSecs(result.DurationSecs),
 		MoveCount:    session.MoveCount,
 		Players:      sessionPlayers,
+		Cooperative:  team != nil,
+		Team:         team,
 	}
 }
 
 // enqueueGameFinished writes game.session.finished to the transactional
 // outbox. tx must be the transaction that finishes the session, so the event
 // exists if and only if the finish commits.
-func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult) (uuid.UUID, error) {
-	evt := gameFinishedEvent(session, players, result)
+func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer) (uuid.UUID, error) {
+	evt := gameFinishedEvent(session, players, result, resultPlayers)
 	payload, err := json.Marshal(evt)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("marshal game.session.finished: %w", err)
@@ -1023,6 +1088,20 @@ func winnerIDStr(id *uuid.UUID) string {
 // --- Helpers -----------------------------------------------------------------
 
 func buildGameResultParams(session store.GameSession, result engine.Result, players []store.RoomPlayer) store.CreateGameResultParams {
+	if result.Team != nil {
+		resultPlayers := make([]store.GameResultPlayer, len(players))
+		for i, p := range players {
+			resultPlayers[i] = store.GameResultPlayer{PlayerID: p.PlayerID, Seat: p.Seat, Outcome: store.OutcomeCooperative}
+		}
+		return store.CreateGameResultParams{
+			SessionID: session.ID,
+			GameID:    session.GameID,
+			EndedBy:   store.EndedByNormal,
+			Players:   resultPlayers,
+			Team:      storeTeam(result.Team),
+		}
+	}
+
 	endedBy := store.EndedByDraw
 	var winnerID *uuid.UUID
 
@@ -1067,6 +1146,33 @@ func buildGameResultParams(session store.GameSession, result engine.Result, play
 func publicSession(s store.GameSession) store.GameSession {
 	s.State = nil
 	return s
+}
+
+// normalizeCooperative makes sure a cooperative game always ends with a team
+// result and a competitive one never does, whatever the plugin returned. A
+// cooperative plugin that forgets the team result is recorded as abandoned.
+func normalizeCooperative(game engine.Game, state engine.GameState, result engine.Result, log *slog.Logger) engine.Result {
+	cg, cooperative := game.(engine.CooperativeGame)
+	switch {
+	case cooperative && result.Team == nil:
+		log.Error("cooperative game ended without a team result", "game_id", game.ID())
+		team := cg.AbandonedResult(state)
+		return engine.Result{Status: engine.ResultCooperative, Team: &team}
+	case cooperative:
+		result.Status = engine.ResultCooperative
+		result.WinnerID = nil
+	case result.Team != nil:
+		log.Error("competitive game returned a team result", "game_id", game.ID())
+		result.Team = nil
+	}
+	return result
+}
+
+func storeTeam(t *engine.TeamResult) *store.TeamResult {
+	if t == nil {
+		return nil
+	}
+	return &store.TeamResult{Outcome: string(t.Outcome), Score: t.Score, MaxScore: t.MaxScore}
 }
 
 func durationSecs(d *int) int {

@@ -6,9 +6,19 @@
   "properties": {
     "status": {
       "type": "string",
-      "enum": ["win", "draw"]
+      "enum": ["win", "draw", "cooperative"]
     },
-    "winner_id": { "type": "string" }
+    "winner_id": { "type": "string" },
+    "team": {
+      "type": "object",
+      "description": "Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.",
+      "properties": {
+        "outcome": { "type": "string", "enum": ["victory", "defeat", "completed"] },
+        "score": { "type": "integer", "minimum": 0 },
+        "max_score": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["outcome", "score", "max_score"]
+    }
   },
   "required": ["status"]
 }

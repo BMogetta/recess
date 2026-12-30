@@ -172,7 +172,22 @@ Producer + Worker helpers live in `shared/streams/`.
 
 **Payload:** session_id, result_id, room_id, game_id, mode, ended_by,
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
-outcome)
+outcome), and for cooperative games only: cooperative (`true`) and team
+(outcome, score, max_score)
+
+**Cooperative sessions.** A cooperative game (one team of every player
+against the game, `engine.CooperativeGame`) sets `cooperative: true` and a
+`team` object: `outcome` is `victory`, `defeat` or `completed` (normal end,
+the score is the result), plus `score` and `max_score`. `winner_id` is empty,
+`is_draw` is false, and each player's `outcome` is `cooperative`, or
+`forfeit` for a player who surrendered (a surrender abandons the session for
+the whole team as a `defeat`). Both fields are omitted for competitive
+games, so the change is additive within version 1: a consumer that predates
+it only sees an unknown `outcome` string. rating-service never rates a
+cooperative session (they are casual-only anyway: game-server refuses to
+start a cooperative game in ranked mode). user-service counts it as played
+for achievements; `cooperative` is not a win, a loss or a draw, so win
+counts and win streaks are left alone.
 
 Published exactly once for every session that ends with a `game_results`
 row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout

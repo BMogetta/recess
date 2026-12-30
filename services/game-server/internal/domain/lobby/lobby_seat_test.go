@@ -64,6 +64,7 @@ func TestJoinRoom_Concurrent_RespectsCapacityAndSeats(t *testing.T) {
 		testutil.MigrationUserService,
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
+		testutil.MigrationCoopResults,
 		testutil.Migration("012_room_players_unique_seat.up.sql"),
 	)
 	ctx := context.Background()

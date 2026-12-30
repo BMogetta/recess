@@ -43,10 +43,10 @@ export type Friendship = z.infer<typeof friendshipSchema>
 export const friendshipViewSchema = z.object({ "friend_id": z.string(), "friend_username": z.string(), "friend_avatar_url": z.string().optional(), "status": z.enum(["pending","accepted","blocked"]), "created_at": z.string().datetime({ offset: true }) })
 export type FriendshipView = z.infer<typeof friendshipViewSchema>
 
-export const gameResultSchema = z.object({ "status": z.enum(["win","draw"]), "winner_id": z.string().optional() })
+export const gameResultSchema = z.object({ "status": z.enum(["win","draw","cooperative"]), "winner_id": z.string().optional(), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type GameResult = z.infer<typeof gameResultSchema>
 
-export const gameResultRecordSchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "winner_id": z.string().optional(), "is_draw": z.boolean(), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }) })
+export const gameResultRecordSchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "winner_id": z.string().optional(), "is_draw": z.boolean(), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type GameResultRecord = z.infer<typeof gameResultRecordSchema>
 
 export const gameSessionSchema = z.object({ "id": z.string(), "room_id": z.string(), "game_id": z.string(), "name": z.string().optional(), "mode": z.string(), "move_count": z.number().int(), "suspend_count": z.number().int(), "suspended_at": z.string().datetime({ offset: true }).optional(), "suspended_reason": z.string().optional(), "ready_players": z.array(z.string()), "turn_timeout_secs": z.number().int().optional(), "last_move_at": z.string().datetime({ offset: true }), "started_at": z.string().datetime({ offset: true }), "finished_at": z.string().datetime({ offset: true }).optional() })
@@ -58,7 +58,7 @@ export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>
 export const lobbySettingSchema = z.object({ "key": z.string(), "label": z.string(), "description": z.string().optional(), "type": z.enum(["select","int"]), "default": z.string(), "options": z.array(z.object({ "value": z.string(), "label": z.string() })).optional(), "min": z.number().int().optional(), "max": z.number().int().optional() })
 export type LobbySetting = z.infer<typeof lobbySettingSchema>
 
-export const matchHistoryEntrySchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "outcome": z.enum(["win","loss","draw","forfeit"]), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "opponent_id": z.string().optional(), "opponent_username": z.string().optional(), "opponent_is_bot": z.boolean().optional(), "opponent_bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional() })
+export const matchHistoryEntrySchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "outcome": z.enum(["win","loss","draw","forfeit","cooperative"]), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "opponent_id": z.string().optional(), "opponent_username": z.string().optional(), "opponent_is_bot": z.boolean().optional(), "opponent_bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type MatchHistoryEntry = z.infer<typeof matchHistoryEntrySchema>
 
 export const moveSchema = z.object({ "id": z.string(), "session_id": z.string(), "player_id": z.string(), "payload": z.any(), "state_after": z.string().optional(), "move_number": z.number().int(), "applied_at": z.string().datetime({ offset: true }) })
@@ -123,7 +123,8 @@ export const gameInfoSchema = z.object({
   "name": z.string(),
   "min_players": z.number().int(),
   "max_players": z.number().int(),
-  "settings": z.array(lobbySettingSchema)
+  "settings": z.array(lobbySettingSchema),
+  "cooperative": z.boolean().optional()
 })
 export type GameInfo = z.infer<typeof gameInfoSchema>
 
