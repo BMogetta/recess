@@ -212,8 +212,10 @@ export function Room({ roomId }: { roomId: string }) {
   }
 
   async function handleLeave() {
-    await rooms.leave(roomId).catch(() => {})
+    // Unsubscribe first: the leave makes the gateway drop this socket from
+    // the room, and that must not read as losing access.
     leaveRoom()
+    await rooms.leave(roomId).catch(() => {})
     navigate({ to: '/' })
   }
 

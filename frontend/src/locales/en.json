@@ -197,7 +197,8 @@
     "chatErrNotFound": "[Error] Player \"{{name}}\" not found in this room.",
     "chatErrSelf": "[Error] You cannot {{action}} yourself.",
     "chatErrUnknown": "[Error] Unknown command \"/{{cmd}}\". Type /help for available commands.",
-    "chatPaused": "Chat is temporarily disabled."
+    "chatPaused": "Chat is temporarily disabled.",
+    "accessLost": "You no longer have access to that room, so you are back in the lobby."
   },
   "game": {
     "loading": "Loading game...",
