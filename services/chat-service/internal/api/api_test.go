@@ -36,6 +36,7 @@ type mockStore struct {
 	tasks         []taskoutbox.Task    // task_outbox rows (audit:record)
 	taskErr       error
 	dmReadWindows map[string]uuid.UUID // "actor|conversation" → open record ID
+	hideErr       error                // HideRoomMessage fails with it
 }
 
 func newMockStore() *mockStore {
@@ -83,6 +84,9 @@ func (m *mockStore) CountRoomMessages(_ context.Context, roomID uuid.UUID) (int,
 }
 
 func (m *mockStore) HideRoomMessage(_ context.Context, roomID, messageID uuid.UUID, audit taskoutbox.Task) error {
+	if m.hideErr != nil {
+		return m.hideErr
+	}
 	for _, msg := range m.roomMessages[roomID] {
 		if msg.ID == messageID {
 			m.hidden[messageID] = true
@@ -1033,5 +1037,30 @@ func TestHideRoomMessage_RateLimited(t *testing.T) {
 	}
 	if st.hidden[second.ID] {
 		t.Fatal("a rate-limited hide must not hide the message")
+	}
+}
+
+// A hide whose transaction fails may still have committed, so it spends the
+// admin's budget: the status code alone never refunds.
+func TestHideRoomMessage_FailedHideConsumesBudget(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_MESSAGE_HIDE_PER_HOUR", "1")
+	st := newMockStore()
+	roomID := uuid.New()
+	msg, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad")
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"))
+	admin := uuid.New()
+	path := "/api/v1/rooms/" + roomID.String() + "/messages/" + msg.ID.String()
+
+	st.hideErr = errors.New("connection reset during commit")
+	if rec := deleteJSONAs(t, router, path, admin, sharedmw.RoleManager); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("failed hide: got %d, want 500", rec.Code)
+	}
+	st.hideErr = nil
+	if rec := deleteJSONAs(t, router, path, admin, sharedmw.RoleManager); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("retry: got %d, want 429", rec.Code)
 	}
 }

@@ -194,6 +194,8 @@ func handleHideRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			Details:    map[string]any{"room_id": roomID.String()},
 		})
 		if err != nil {
+			// Nothing was written yet: the admin's rate-limit token comes back.
+			sharedmw.MarkRefundable(r)
 			writeError(w, http.StatusInternalServerError, "failed to hide message")
 			return
 		}
