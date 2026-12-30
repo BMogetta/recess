@@ -218,7 +218,7 @@ button.slot:focus-visible {
    wider than the card. */
 @container cp-slot (max-width: 52px) {
   .knowRow {
-    gap: 1px;
+    gap: calc(var(--space-1) / 4);
   }
   .knowPip {
     width: 5px;

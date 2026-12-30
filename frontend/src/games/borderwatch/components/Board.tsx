@@ -352,7 +352,6 @@ function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
     status,
     post.blizzard ? t('borderwatch.orders.blizzard') : '',
     post.trench ? t('borderwatch.orders.trench') : '',
-    action ? action.label : '',
   ]
     .filter(Boolean)
     .join(' · ')

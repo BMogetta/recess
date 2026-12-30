@@ -33,7 +33,7 @@
 .board {
   display: grid;
   grid-template-columns: repeat(9, minmax(40px, 1fr));
-  gap: clamp(2px, 0.8cqw, var(--space-2));
+  gap: clamp(calc(var(--space-1) / 2), 0.8cqw, var(--space-2));
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -198,7 +198,7 @@ button.side:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(2px, calc(var(--bw-slot-h) * 0.15), var(--space-1));
+  gap: clamp(calc(var(--space-1) / 2), calc(var(--bw-slot-h) * 0.15), var(--space-1));
   height: var(--bw-marker-h);
   min-width: 0;
   margin: 0;
@@ -263,7 +263,7 @@ button.marker {
 .icons {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: calc(var(--space-1) / 4);
   min-width: 0;
 }
 
@@ -347,7 +347,7 @@ button.marker[data-claim] .icon {
 
 /* Narrower boards: columns are too thin for "Royal Phalanx 24" on one
    line, so the hint wraps onto two. */
-@container gv-board (max-width: 900px) {
+@container gv-board (max-width: 1024px) {
   .boardWrap {
     --bw-formation-h: calc(var(--text-2xs) * 2.6 + 6px);
   }
