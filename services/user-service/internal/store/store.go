@@ -222,6 +222,9 @@ type Store interface {
 	// Admin — audit logs
 	LogAction(ctx context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error
 	ListAuditLogs(ctx context.Context, filter AuditFilter) ([]AuditLog, error)
+	// GetPresenceVisibility returns show_online_status per player (default
+	// true).
+	GetPresenceVisibility(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
 	// RecordRemoteAudit writes an audit:record task from another service,
 	// once per event_id.
 	RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error)

@@ -121,3 +121,31 @@ func (s *Server) GetMutes(ctx context.Context, req *userv1.GetMutesRequest) (*us
 	}
 	return &userv1.GetMutesResponse{MutedPlayerIds: ids}, nil
 }
+
+// MaxPresenceVisibilityIDs caps one GetPresenceVisibility call.
+const MaxPresenceVisibilityIDs = 200
+
+// GetPresenceVisibility is called by ws-gateway before it shows a player
+// online to someone else.
+func (s *Server) GetPresenceVisibility(ctx context.Context, req *userv1.GetPresenceVisibilityRequest) (*userv1.GetPresenceVisibilityResponse, error) {
+	if len(req.PlayerIds) > MaxPresenceVisibilityIDs {
+		return nil, status.Errorf(codes.InvalidArgument, "at most %d player_ids", MaxPresenceVisibilityIDs)
+	}
+	ids := make([]uuid.UUID, 0, len(req.PlayerIds))
+	for _, raw := range req.PlayerIds {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
+		}
+		ids = append(ids, id)
+	}
+	visible, err := s.store.GetPresenceVisibility(ctx, ids)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get presence visibility: %v", err)
+	}
+	out := make(map[string]bool, len(visible))
+	for id, v := range visible {
+		out[id.String()] = v
+	}
+	return &userv1.GetPresenceVisibilityResponse{Visible: out}, nil
+}

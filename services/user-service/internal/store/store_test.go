@@ -1026,3 +1026,35 @@ func TestSettingsDefaultAndUpsert(t *testing.T) {
 		t.Errorf("expected default language en, got %s", *fetched.Settings.Language)
 	}
 }
+
+// show_online_status defaults to visible; only a stored false hides a player.
+func TestGetPresenceVisibility(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	noRow := env.seedPlayer(t, "pv-norow")
+	shown := env.seedPlayer(t, "pv-shown")
+	hidden := env.seedPlayer(t, "pv-hidden")
+	otherKey := env.seedPlayer(t, "pv-otherkey")
+
+	tr, fa, dark := true, false, "light"
+	if _, err := env.store.UpsertPlayerSettings(ctx, shown, store.PlayerSettingMap{ShowOnlineStatus: &tr}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.UpsertPlayerSettings(ctx, hidden, store.PlayerSettingMap{ShowOnlineStatus: &fa}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.UpsertPlayerSettings(ctx, otherKey, store.PlayerSettingMap{Theme: &dark}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := env.store.GetPresenceVisibility(ctx, []uuid.UUID{noRow, shown, hidden, otherKey})
+	if err != nil {
+		t.Fatalf("GetPresenceVisibility: %v", err)
+	}
+	want := map[uuid.UUID]bool{noRow: true, shown: true, hidden: false, otherKey: true}
+	for id, w := range want {
+		if got[id] != w {
+			t.Errorf("player %s: visible=%v, want %v", id, got[id], w)
+		}
+	}
+}

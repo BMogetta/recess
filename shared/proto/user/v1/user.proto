@@ -3,6 +3,7 @@
 //                        mute list for chat filtering,
 //                        friendship status for DM/room join validation)
 //          notification-service (accept friend request on notification action)
+//          ws-gateway (ban check on WS connect, presence visibility)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -30,6 +31,12 @@ service UserService {
   // addressee. Called by notification-service when a friend_request
   // notification action is accepted.
   rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse);
+
+  // GetPresenceVisibility reports, per player, whether others may see them
+  // online (the show_online_status setting; true when never set). Called by
+  // ws-gateway before it exposes presence. Unknown player IDs are reported
+  // visible: they have no setting and no presence key either.
+  rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -74,3 +81,13 @@ message AcceptFriendRequestRequest {
 }
 
 message AcceptFriendRequestResponse {}
+
+// --- Presence visibility -----------------------------------------------------
+
+message GetPresenceVisibilityRequest {
+  repeated string player_ids = 1; // UUIDs, at most 200
+}
+
+message GetPresenceVisibilityResponse {
+  map<string, bool> visible = 1; // player UUID -> show_online_status
+}

@@ -654,6 +654,14 @@ func (m *mockStore) LogAction(_ context.Context, actorID uuid.UUID, action, targ
 	return nil
 }
 
+func (m *mockStore) GetPresenceVisibility(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
 func (m *mockStore) RecordRemoteAudit(_ context.Context, e store.RemoteAuditEntry) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

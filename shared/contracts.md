@@ -93,6 +93,7 @@ proposal and make no call.
 ```protobuf
 rpc GetProfile(GetProfileRequest)   returns (GetProfileResponse)
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
+rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 ```
 
 **GetProfile — when:** game-server needs display data (username, avatar)
@@ -101,6 +102,15 @@ for room views without going through the HTTP layer.
 **CheckBan — when:** ws-gateway checks ban status before upgrading a
 WebSocket connection. Synchronous because an upgrade cannot proceed for
 a banned player.
+
+**GetPresenceVisibility.** Called when ws-gateway is about to show a player
+online to someone else (`GET /api/v1/presence`, room `presence_update`
+events). Request: `player_ids` (at most 200, else `InvalidArgument`).
+Response: `visible` map, player ID to `show_online_status` (true unless
+the player stored false; unknown IDs are true). Database failures return
+`Internal`. ws-gateway caches answers for a few seconds and hides a player
+whose visibility it cannot determine (see "WebSocket Gateway" in
+`docs/security.md`).
 
 **Proto file:** `shared/proto/user/v1/user.proto`
 
