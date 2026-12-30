@@ -42,6 +42,23 @@ export const MARKET_SIZE = 5
 /** @package */
 export const YARD_CONTROL_POINTS = 5
 
+/**
+ * Consecutive turns with no Supply Deck draw and no sale that end the round
+ * (rules section 8, condition 3). Mirrors noProgressLimit in the engine.
+ * @package
+ */
+export const NO_PROGRESS_LIMIT = 20
+
+/** The board warns once this many idle turns or fewer remain. @package */
+export const NO_PROGRESS_WARN_LEFT = 6
+
+/** Idle turns left before the no-progress rule ends the round, or null while
+ * the count is far from the limit. @package */
+export function noProgressTurnsLeft(state: { no_progress_turns?: number }): number | null {
+  const left = NO_PROGRESS_LIMIT - (state.no_progress_turns ?? 0)
+  return left > 0 && left <= NO_PROGRESS_WARN_LEFT ? left : null
+}
+
 const EXPENSIVE: ReadonlySet<string> = new Set(['GOOD_PHONE', 'GOOD_PILLS', 'GOOD_SHIV'])
 
 /** @package */

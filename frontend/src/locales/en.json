@@ -476,6 +476,8 @@
     "bonusEarned": "{{tier}} bonus token, value {{value}}",
     "visiblePoints": "{{points}} pts + {{bonus}} hidden bonus",
     "known": "Known in hand: {{cards}}",
+    "stall_one": "1 turn left: the round ends unless someone draws from the deck or sells.",
+    "stall_other": "{{count}} turns left: the round ends unless someone draws from the deck or sells.",
     "summary": {
       "title": "Round {{n}} complete",
       "tie": "Round tied",
@@ -484,7 +486,8 @@
       "matchDraw": "The match is a draw",
       "reason": {
         "stacks_empty": "Three goods stacks ran out",
-        "deck_exhausted": "The deck ran out"
+        "deck_exhausted": "The deck ran out",
+        "no_progress": "Nobody drew or sold for 20 turns"
       },
       "decidedBy": {
         "bonus_tokens": "decided by bonus token count",

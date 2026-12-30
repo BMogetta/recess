@@ -368,6 +368,19 @@
   white-space: nowrap;
 }
 
+/* No-progress warning: the round is about to end without a draw or sale. */
+
+.stall {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  text-align: center;
+}
+
 /* Action bar */
 
 .actionBar {

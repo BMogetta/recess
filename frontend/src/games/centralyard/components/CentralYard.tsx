@@ -23,6 +23,7 @@ import {
   cardKey,
   GOODS,
   GUARD,
+  noProgressTurnsLeft,
   YARD_CONTROL_POINTS,
 } from './types'
 import {
@@ -182,6 +183,7 @@ export function CentralYard({
   const slotOf = (id: string) => marketEntries.find(e => e.id === id)?.slot ?? -1
 
   const announce = describeLastAction(state, getUsername, cardName, t)
+  const stallLeft = matchOver ? null : noProgressTurnsLeft(state)
   const yardLeader = favorsLeader(state)
 
   const topBarExtras = (
@@ -269,6 +271,11 @@ export function CentralYard({
                 onCardClick={isMyTurn && !pending ? e => toggleMarket(slotOf(e.id)) : undefined}
               />
             </div>
+            {stallLeft !== null && (
+              <p className={styles.stall} role='status' {...testId('cy-stall')}>
+                {t('centralyard.stall', { count: stallLeft })}
+              </p>
+            )}
           </div>
 
           <div className={styles.tokens}>
