@@ -15,7 +15,7 @@ import (
 func TestClone_MatchesJSONAndSharesNothing(t *testing.T) {
 	seeds, plies := int64(4), 120
 	if arena.Light() {
-		seeds, plies = 1, 60
+		seeds, plies = 1, 30
 	}
 	a := NewAdapter()
 	rng := rand.New(rand.NewSource(5))

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/domain/engine"
 )
 
@@ -20,11 +21,18 @@ var minMeanScore = map[int]float64{2: 16, 3: 16, 4: 16, 5: 16}
 // every player count and reports the score distribution. Run with -v to see
 // it.
 func TestBots_ScoreDistribution(t *testing.T) {
+	// The floor is checked on the 5-color game only. The 6-color run is a
+	// report that still drives the variant's code paths, so a light run
+	// keeps it to a handful of seeds.
 	seeds := benchSeeds
-	if testing.Short() || raceEnabled {
-		seeds = 40
+	if arena.Light() {
+		seeds = 24
 	}
 	for _, colors := range []int{5, 6} {
+		seeds := seeds
+		if colors == 6 && arena.Light() {
+			seeds = 4
+		}
 		for n := 2; n <= 5; n++ {
 			scores := make([]int, 0, seeds)
 			defeats, perfect := 0, 0
@@ -58,7 +66,7 @@ func TestBots_ScoreDistribution(t *testing.T) {
 func TestBots_NeverUseOwnHiddenCards(t *testing.T) {
 	rng := rand.New(rand.NewSource(5))
 	checked := 0
-	for seed := int64(0); seed < 30; seed++ {
+	for seed := int64(0); seed < int64(arena.Sized(30, 12)); seed++ {
 		for n := 2; n <= 5; n++ {
 			st, _ := newGame(players(n), VariantBase, seed)
 			w, _ := decodeWire(st.Data)
@@ -93,7 +101,7 @@ func TestBots_NeverUseOwnHiddenCards(t *testing.T) {
 			checked++
 		}
 	}
-	if checked < 50 {
+	if checked < arena.Sized(50, 20) {
 		t.Fatalf("only %d positions checked", checked)
 	}
 }
@@ -185,7 +193,7 @@ func TestPolicy_DiscardsChop(t *testing.T) {
 func TestBots_MixedTableWithUnpredictablePlayer(t *testing.T) {
 	rng := rand.New(rand.NewSource(9))
 	a := NewAdapter()
-	for seed := int64(0); seed < 40; seed++ {
+	for seed := int64(0); seed < int64(arena.Sized(40, 8)); seed++ {
 		n := 2 + int(seed%4)
 		st, _ := newGame(players(n), VariantAdvanced, seed)
 		var s bot.BotGameState = &simState{es: st}

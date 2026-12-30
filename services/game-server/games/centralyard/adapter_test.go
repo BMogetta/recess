@@ -60,8 +60,8 @@ func TestAdapter_Registered(t *testing.T) {
 
 func TestAdapter_ValidMovesAreLegalUniqueAndViewIndependent(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 1)
-	for seed := int64(0); seed < 8; seed++ {
-		for _, st := range midGameStates(t, seed, 60) {
+	for seed := int64(0); seed < int64(arena.Sized(8, 3)); seed++ {
+		for _, st := range midGameStates(t, seed, arena.Sized(60, 40)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -158,8 +158,8 @@ func TestAdapter_ExchangePruningKeepsSetBuildingSwaps(t *testing.T) {
 
 func TestAdapter_DeterminizeKeepsObserverViewAndConservesCards(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 5)
-	for seed := int64(0); seed < 6; seed++ {
-		for _, st := range midGameStates(t, seed, 50) {
+	for seed := int64(0); seed < int64(arena.Sized(6, 2)); seed++ {
+		for _, st := range midGameStates(t, seed, arena.Sized(50, 30)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -250,7 +250,7 @@ func TestAdapter_DoesNotMutateInput(t *testing.T) {
 // The adapter's fast path must agree with the engine for every move.
 func TestAdapter_ApplyMoveMatchesEngine(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 2)
-	for _, st := range midGameStates(t, 6, 80) {
+	for _, st := range midGameStates(t, 6, arena.Sized(80, 40)) {
 		if over, _ := game.IsOver(st); over {
 			continue
 		}

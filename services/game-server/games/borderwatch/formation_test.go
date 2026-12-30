@@ -249,7 +249,7 @@ func TestFormation_MatchesBruteForce(t *testing.T) {
 	wildKinds := []Card{OrdChampion, OrdVanguard, OrdSquire}
 	cases := 4000
 	if arena.Light() {
-		cases = 600
+		cases = 300
 	}
 	for i := 0; i < cases; i++ {
 		n := baseCapacity

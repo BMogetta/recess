@@ -19,3 +19,13 @@ func Light() bool {
 // Full reports whether BOT_FULL_TESTS is set. Tests that measure wall-clock
 // time run only then: their result depends on the machine, not the code.
 func Full() bool { return os.Getenv(FullTestsEnv) != "" }
+
+// Sized returns light under Light and full otherwise: the sample count for a
+// loop that checks a property over random cases. Seeds stay fixed, so the
+// light run is a deterministic prefix of the full one.
+func Sized(full, light int) int {
+	if Light() {
+		return light
+	}
+	return full
+}

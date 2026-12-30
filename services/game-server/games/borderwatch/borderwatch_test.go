@@ -931,7 +931,7 @@ func TestFilterState_HidesSecrets(t *testing.T) {
 func TestRandomGames(t *testing.T) {
 	n := 40
 	if arena.Light() {
-		n = 8
+		n = 4
 	}
 	for g := 0; g < n; g++ {
 		mode := []string{ModeBase, ModeOrders}[g%2]
