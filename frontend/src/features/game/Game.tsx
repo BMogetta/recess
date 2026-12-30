@@ -134,8 +134,12 @@ export function Game({ sessionId }: { sessionId: string }) {
     mutationFn: () => sessions.surrender(sessionId),
     onSuccess: () => {
       setShowSurrenderModal(false)
+      if (blocker.status === 'blocked') blocker.reset()
       leaveRoom()
-      navigate({ to: '/' })
+      // The game_over WS event can arrive after this response, so the
+      // active-game blocker would still intercept our own navigation and
+      // reopen the surrender modal.
+      navigate({ to: '/', ignoreBlocker: true })
     },
     onError: e => {
       toast.showError(catchToAppError(e))
