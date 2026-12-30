@@ -37,6 +37,29 @@ const CARD_COUNTS: Record<CardName, number> = {
   root: 1,
 }
 
+// Literal keys (not built from the card name) so the locale key check can
+// see every key this component uses.
+const CARD_EFFECT_KEYS: Record<CardName, string> = {
+  backdoor: 'rootaccess.cardEffects.backdoor',
+  ping: 'rootaccess.cardEffects.ping',
+  sniffer: 'rootaccess.cardEffects.sniffer',
+  buffer_overflow: 'rootaccess.cardEffects.buffer_overflow',
+  firewall: 'rootaccess.cardEffects.firewall',
+  reboot: 'rootaccess.cardEffects.reboot',
+  debugger: 'rootaccess.cardEffects.debugger',
+  swap: 'rootaccess.cardEffects.swap',
+  encrypted_key: 'rootaccess.cardEffects.encrypted_key',
+  root: 'rootaccess.cardEffects.root',
+}
+
+// Mirrors the engine's tokensToWin.
+const TOKENS_TO_WIN: [players: number, tokens: number][] = [
+  [2, 7],
+  [3, 5],
+  [4, 4],
+  [5, 3],
+]
+
 /** @package */
 export function RootAccessRules({ handCards = [] }: Props) {
   const { t } = useTranslation()
@@ -49,27 +72,17 @@ export function RootAccessRules({ handCards = [] }: Props) {
         <table className={styles.tokensTable}>
           <thead>
             <tr>
-              <th>Players</th>
-              <th>Tokens to win</th>
+              <th>{t('rootaccess.tokensPlayers')}</th>
+              <th>{t('rootaccess.tokensToWin')}</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>2</td>
-              <td>7</td>
-            </tr>
-            <tr>
-              <td>3</td>
-              <td>5</td>
-            </tr>
-            <tr>
-              <td>4</td>
-              <td>4</td>
-            </tr>
-            <tr>
-              <td>5</td>
-              <td>3</td>
-            </tr>
+            {TOKENS_TO_WIN.map(([players, tokens]) => (
+              <tr key={players}>
+                <td>{players}</td>
+                <td>{tokens}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </section>
@@ -77,9 +90,9 @@ export function RootAccessRules({ handCards = [] }: Props) {
       <section className={styles.section}>
         <h3 className={styles.heading}>{t('rootaccess.turnFlow')}</h3>
         <ol className={styles.list}>
-          <li>{t('rootaccess.turnFlowDraw')}</li>
-          <li>{t('rootaccess.turnFlowPlay')}</li>
-          <li>{t('rootaccess.turnFlowDebugger')}</li>
+          <li>{t('rootaccess.drawCard')}</li>
+          <li>{t('rootaccess.playCard')}</li>
+          <li>{t('rootaccess.debuggerRule')}</li>
         </ol>
       </section>
 
@@ -87,8 +100,9 @@ export function RootAccessRules({ handCards = [] }: Props) {
         <h3 className={styles.heading}>{t('rootaccess.winConditions')}</h3>
         <ul className={styles.list}>
           <li>{t('rootaccess.winLastStanding')}</li>
-          <li>{t('rootaccess.winHighestCard')}</li>
-          <li>{t('rootaccess.winBackdoorBonus')}</li>
+          <li>{t('rootaccess.winHighest')}</li>
+          <li>{t('rootaccess.winBackdoor')}</li>
+          <li>{t('rootaccess.winSharedGoal')}</li>
         </ul>
       </section>
 
@@ -97,10 +111,10 @@ export function RootAccessRules({ handCards = [] }: Props) {
         <table className={styles.cardTable}>
           <thead>
             <tr>
-              <th>Val</th>
-              <th>Name</th>
-              <th>Qty</th>
-              <th>Effect</th>
+              <th>{t('rootaccess.cardValue')}</th>
+              <th>{t('rootaccess.cardName')}</th>
+              <th>{t('rootaccess.cardQty')}</th>
+              <th>{t('rootaccess.cardEffect')}</th>
             </tr>
           </thead>
           <tbody>
@@ -112,7 +126,7 @@ export function RootAccessRules({ handCards = [] }: Props) {
                   <td className={styles.cardValue}>{meta.value}</td>
                   <td className={styles.cardName}>{meta.label}</td>
                   <td className={styles.cardCount}>{CARD_COUNTS[card]}</td>
-                  <td className={styles.cardEffect}>{meta.effect}</td>
+                  <td className={styles.cardEffect}>{t(CARD_EFFECT_KEYS[card])}</td>
                 </tr>
               )
             })}
@@ -123,7 +137,7 @@ export function RootAccessRules({ handCards = [] }: Props) {
       <section className={styles.section}>
         <h3 className={styles.heading}>{t('rootaccess.specialRules')}</h3>
         <ul className={styles.list}>
-          <li>{t('rootaccess.ruleEncryptedKey')}</li>
+          <li>{t('rootaccess.ruleEncrypted')}</li>
           <li>{t('rootaccess.ruleFirewall')}</li>
           <li>{t('rootaccess.ruleRoot')}</li>
         </ul>

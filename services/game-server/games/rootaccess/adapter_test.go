@@ -236,15 +236,15 @@ func TestLegalMoves_DebuggerPendingReturnsResolves(t *testing.T) {
 
 	moves := adapter.ValidMoves(toBotState(state))
 	if len(moves) != 3 {
-		t.Errorf("expected 3 chancellor_resolve moves, got %d", len(moves))
+		t.Errorf("expected 3 debugger_resolve moves, got %d", len(moves))
 	}
 	for _, m := range moves {
 		payload, _ := m.Payload()
 		if payload["card"] != "debugger_resolve" {
-			t.Errorf("expected chancellor_resolve, got %v", payload["card"])
+			t.Errorf("expected debugger_resolve, got %v", payload["card"])
 		}
 		if _, ok := payload["keep"]; !ok {
-			t.Error("missing 'keep' in chancellor_resolve payload")
+			t.Error("missing 'keep' in debugger_resolve payload")
 		}
 		ret, _ := payload["return"].([]any)
 		if len(ret) != 2 {

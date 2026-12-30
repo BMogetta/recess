@@ -20,8 +20,8 @@ func TestMoveEncoders_MatchMoveFromPayload(t *testing.T) {
 				t.Errorf("with target: got %s, want %s", got, want)
 			}
 			want, _ = bot.MoveFromPayload(map[string]any{"card": string(CardPing), "target_player_id": target, "guess": string(card)})
-			if got := makeGuardMove(target, card); got != want {
-				t.Errorf("guard: got %s, want %s", got, want)
+			if got := makePingMove(target, card); got != want {
+				t.Errorf("ping: got %s, want %s", got, want)
 			}
 		}
 	}

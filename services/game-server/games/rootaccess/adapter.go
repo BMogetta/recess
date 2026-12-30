@@ -285,7 +285,7 @@ func standardMoves(s engine.GameState) []bot.BotMove {
 			} else {
 				for _, t := range targets {
 					for _, guess := range allNonPingCards {
-						moves = append(moves, makeGuardMove(t, guess))
+						moves = append(moves, makePingMove(t, guess))
 					}
 				}
 			}
@@ -300,14 +300,14 @@ func standardMoves(s engine.GameState) []bot.BotMove {
 			}
 
 		case CardReboot:
-			// Prince can self-target; include self and all non-eliminated opponents.
+			// Reboot can self-target; include self and all non-eliminated opponents.
 			allActive := append([]string{playerID}, targets...)
 			for _, t := range allActive {
 				moves = append(moves, makeMoveWithTarget(c, t))
 			}
 
 		default:
-			// Spy, Firewall, Encrypted Key, Root, Debugger — no target needed.
+			// Backdoor, Firewall, Encrypted Key, Root, Debugger — no target needed.
 			moves = append(moves, makeMoveNoTarget(c))
 		}
 	}
@@ -359,7 +359,7 @@ func makeMoveWithTarget(card CardName, target string) bot.BotMove {
 	return cachedMove(moveKey{card: card, target: target})
 }
 
-func makeGuardMove(target string, guess CardName) bot.BotMove {
+func makePingMove(target string, guess CardName) bot.BotMove {
 	return cachedMove(moveKey{card: CardPing, target: target, guess: guess})
 }
 

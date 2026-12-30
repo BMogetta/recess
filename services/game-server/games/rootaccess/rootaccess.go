@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -18,10 +19,9 @@ const gameID = "rootaccess"
 
 // Phase constants for the game phase field in state Data.
 const (
-	phasePlaying           = "playing"
+	phasePlaying         = "playing"
 	phaseDebuggerPending = "debugger_pending"
-	phaseRoundOver         = "round_over"
-	phaseGameOver          = "game_over"
+	phaseGameOver        = "game_over"
 )
 
 // RootAccess implements engine.Game and engine.StateFilter.
@@ -82,8 +82,13 @@ func (g *RootAccess) Init(players []engine.Player) (engine.GameState, error) {
 func (g *RootAccess) ValidateMove(state engine.GameState, move engine.Move) error {
 	phase := getString(state.Data, "phase")
 
-	// Penalty move is always valid when issued by the timer (any phase).
+	// The penalty move belongs to the turn timer, which may issue it in any
+	// phase. A client sending it could peek at a Debugger's draws and then
+	// forfeit, or eliminate itself on purpose to cash in a Backdoor.
 	if getCardFromPayload(move.Payload, "card") == CardPenaltyLose {
+		if !move.FromTurnTimer {
+			return errors.New("penalty_lose is reserved for the turn timer")
+		}
 		return nil
 	}
 
@@ -208,14 +213,19 @@ func validateDebuggerResolve(state engine.GameState, move engine.Move) error {
 // validateTarget checks that target is a valid, non-protected, non-eliminated
 // opponent. If allowSelf is true, the acting player is also a valid target.
 func validateTarget(state engine.GameState, actorID engine.PlayerID, target string, allowSelf bool) error {
-	if target == "" {
-		// Check if there is any valid target available; if not, the card
-		// resolves with no effect and the move is still legal.
-		return nil
-	}
 	eliminated := getStringSlice(state.Data, "eliminated")
 	protected := getStringSlice(state.Data, "protected")
 	players := getStringSlice(state.Data, "players")
+	if target == "" {
+		// Playing without a target is legal only when no opponent can be
+		// targeted; the card then resolves with no effect.
+		for _, id := range players {
+			if id != string(actorID) && !slices.Contains(eliminated, id) && !slices.Contains(protected, id) {
+				return errors.New("this card must target an opponent who is not eliminated or protected")
+			}
+		}
+		return nil
+	}
 
 	found := false
 	for _, id := range players {
@@ -502,8 +512,41 @@ func applyRoot(state engine.GameState, playerID string) (engine.GameState, error
 }
 
 func applyPenaltyLose(state engine.GameState, playerID engine.PlayerID) (engine.GameState, error) {
+	if getString(state.Data, "phase") == phaseDebuggerPending && playerID == state.CurrentPlayerID {
+		state = abandonDebugger(state, string(playerID))
+	}
 	state = eliminatePlayer(state, string(playerID))
 	return advanceTurn(state)
+}
+
+// abandonDebugger settles a Debugger whose player timed out before resolving
+// it, so the next player does not inherit the pending phase. It resolves the
+// way a player keeping their own card would: that card (the first choice) goes
+// back to the hand, where elimination discards it face-up like any hand, and
+// the drawn cards return to the bottom of the deck in the order they were
+// drawn. Drawn cards never reach the discard pile, so nothing extra is
+// revealed and a drawn Backdoor does not count as played.
+func abandonDebugger(state engine.GameState, playerID string) engine.GameState {
+	choices := getStringSlice(state.Data, "debugger_choices")
+	hands := getHands(state.Data)
+	if len(hands[playerID]) > 0 {
+		// A pending Debugger empties its owner's hand, so a player holding
+		// cards does not own these choices: a session saved before timeouts
+		// settled the Debugger left a dead player's choices behind. Clear
+		// them without touching this player's hand.
+		delete(state.Data, "debugger_choices")
+		state.Data["phase"] = phasePlaying
+		return state
+	}
+	if len(choices) > 0 {
+		hands[playerID] = []string{choices[0]}
+		deck := getStringSlice(state.Data, "deck")
+		state.Data["deck"] = append(deck, choices[1:]...)
+	}
+	state.Data["hands"] = handsToAny(hands)
+	delete(state.Data, "debugger_choices")
+	state.Data["phase"] = phasePlaying
+	return state
 }
 
 // ---------------------------------------------------------------------------
@@ -593,13 +636,11 @@ func resolveRound(state engine.GameState) (engine.GameState, error) {
 	if target == 0 {
 		target = tokensToWin(len(players)) // fallback for legacy state
 	}
-	for _, id := range players {
-		if tokens[id] >= target {
-			state.Data["game_winner_id"] = id
-			state.Data["phase"] = phaseGameOver
-			state.CurrentPlayerID = engine.PlayerID(id)
-			return state, nil
-		}
+	if winner := matchWinner(players, tokens, target, roundWinner); winner != "" {
+		state.Data["game_winner_id"] = winner
+		state.Data["phase"] = phaseGameOver
+		state.CurrentPlayerID = engine.PlayerID(winner)
+		return state, nil
 	}
 
 	// Start next round.
@@ -614,6 +655,27 @@ func resolveRound(state engine.GameState) (engine.GameState, error) {
 
 	state = dealRound(state, players, engine.PlayerID(firstPlayer))
 	return state, nil
+}
+
+// matchWinner returns the player who wins the match at the end of a round,
+// or "" when nobody has reached the token goal. When several players reach
+// it in the same round (the round winner and the Backdoor bonus holder), the
+// one with more tokens wins and a tie goes to the round winner. Seat order
+// is never used to choose between them.
+func matchWinner(players []string, tokens map[string]int, target int, roundWinner string) string {
+	winner := ""
+	for _, id := range players {
+		if tokens[id] < target {
+			continue
+		}
+		switch {
+		case winner == "", tokens[id] > tokens[winner]:
+			winner = id
+		case tokens[id] == tokens[winner] && id == roundWinner:
+			winner = id
+		}
+	}
+	return winner
 }
 
 // highestHandWinner returns the player with the highest card value among

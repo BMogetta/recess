@@ -21,14 +21,14 @@ describe('DebuggerModal', () => {
     const confirmBtn = screen.getByRole('button', { name: /confirm/i })
     expect(confirmBtn).toBeDisabled()
 
-    // Select keep card — click spy (first card).
+    // Select keep card — click backdoor (first card).
     const allCards = screen.getAllByTestId('card')
     await user.click(allCards[0])
     expect(confirmBtn).toBeDisabled()
 
     // Return order section now visible — get all cards again.
     const returnCards = screen.getAllByTestId('card')
-    // returnCards: [spy, guard, priest] from "Your choices" + [guard, priest] from "Return order"
+    // returnCards: [backdoor, ping, sniffer] from "Your choices" + [ping, sniffer] from "Return order"
     // Return order cards are at indices 3 and 4.
     await user.click(returnCards[3])
     expect(confirmBtn).toBeDisabled()
@@ -42,11 +42,11 @@ describe('DebuggerModal', () => {
     const onConfirm = vi.fn()
     render(<DebuggerModal choices={choices} onConfirm={onConfirm} />)
 
-    // Keep spy (index 0).
+    // Keep backdoor (index 0).
     const allCards = screen.getAllByTestId('card')
     await user.click(allCards[0])
 
-    // Select return order: guard first, priest second.
+    // Select return order: ping first, sniffer second.
     const returnCards = screen.getAllByTestId('card')
     await user.click(returnCards[3])
     await user.click(returnCards[4])
@@ -72,11 +72,11 @@ describe('DebuggerModal', () => {
     render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
 
     const allCards = screen.getAllByTestId('card')
-    await user.click(allCards[0]) // keep spy
+    await user.click(allCards[0]) // keep backdoor
 
     const returnCards = screen.getAllByTestId('card')
-    await user.click(returnCards[3]) // guard → 1
-    await user.click(returnCards[4]) // priest → 2
+    await user.click(returnCards[3]) // ping → 1
+    await user.click(returnCards[4]) // sniffer → 2
 
     expect(screen.getAllByTestId('return-order-1')).toHaveLength(2)
     expect(screen.getAllByTestId('return-order-2')).toHaveLength(2)
@@ -129,15 +129,28 @@ describe('DebuggerModal', () => {
     expect(onConfirm).toHaveBeenCalledWith('ping', ['ping', 'sniffer'])
   })
 
+  // The engine appends the returned cards in the order sent, so the last one
+  // listed ends at the very bottom. The hint must say the same.
+  it('explains the return order the way the engine applies it', async () => {
+    const user = userEvent.setup()
+    render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
+    await user.click(screen.getAllByTestId('card')[0])
+    expect(
+      screen.getByText(
+        'Cards go back in this order: card 2 ends at the very bottom of the Repository, card 1 just above it.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('deselects a return card when clicked again', async () => {
     const user = userEvent.setup()
     render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
 
     const allCards = screen.getAllByTestId('card')
-    await user.click(allCards[0]) // keep spy
+    await user.click(allCards[0]) // keep backdoor
 
     const returnCards = screen.getAllByTestId('card')
-    await user.click(returnCards[3]) // select guard as return 1
+    await user.click(returnCards[3]) // select ping as return 1
     expect(screen.getAllByTestId('return-order-1')).toHaveLength(2)
 
     await user.click(returnCards[3]) // deselect
@@ -158,7 +171,7 @@ describe('DebuggerModal', () => {
 
     // The counter reads 0/1, and the stacking hint for 2 cards is gone.
     expect(screen.getByText(/\(0\/1\)/)).toBeInTheDocument()
-    expect(screen.queryByText(/card 2 goes on top/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/card 2 ends at the very bottom/i)).not.toBeInTheDocument()
 
     await user.click(screen.getAllByTestId('card')[2]) // return ping
     expect(confirmBtn).not.toBeDisabled()

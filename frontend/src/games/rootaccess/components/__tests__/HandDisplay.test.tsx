@@ -83,11 +83,11 @@ describe('HandDisplay', () => {
     )
     // Swap is blocked (disabled), encrypted_key is playable
     const cards = screen.getAllByTestId('card')
-    // Click the blocked king — should not fire
+    // Click the blocked swap — should not fire
     await user.click(cards[0])
     expect(onSelect).not.toHaveBeenCalled()
 
-    // Click countess — should fire
+    // Click encrypted_key — should fire
     await user.click(cards[1])
     expect(onSelect).toHaveBeenCalledWith('encrypted_key', 'encrypted_key-1')
   })
