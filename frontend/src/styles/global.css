@@ -538,6 +538,9 @@
   --z-dropdown: 100;
   --z-sticky: 200;
   --z-modal: 300;
+  /* Portaled popovers and menus (ui/popover): above modals so a menu opened
+     inside a dialog is not hidden behind it */
+  --z-popover: 350;
   --z-toast: 400;
   --z-noise: 9999;
 

@@ -17,6 +17,10 @@ interface Props {
   ariaLabel?: string
 }
 
+/**
+ * @deprecated In-flow dropdown without collision handling. New code uses
+ * `Menu` or `Popover` from `@/ui/popover`; the room screen still uses this.
+ */
 export function Dropdown({
   trigger,
   children,

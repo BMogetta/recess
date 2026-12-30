@@ -82,9 +82,61 @@ Always use `--space-N` tokens. Never hardcode pixel values for spacing.
 ## Z-Index Scale
 
 ```
---z-base: 0        --z-sticky: 200    --z-toast: 400
---z-dropdown: 100   --z-modal: 300     --z-noise: 9999
+--z-base: 0         --z-sticky: 200    --z-popover: 350   --z-noise: 9999
+--z-raised: 50      --z-modal: 300     --z-toast: 400
+--z-dropdown: 100
 ```
+
+`--z-popover` sits above `--z-modal` so a menu opened inside a dialog is not
+hidden behind it.
+
+## Overlays: popovers and menus
+
+Dropdowns, popovers and menus overlay content in a z-layer anchored to their
+trigger; they never displace layout. Use `src/ui/popover`:
+
+```tsx
+import { Menu, MenuItem, MenuSeparator, Popover, usePopover } from '@/ui/popover'
+
+// Panel (filters, notifications, a small form)
+const pop = usePopover() // { open, setOpen, close, toggle, anchorRef, id, triggerProps, popoverProps }
+<button {...pop.triggerProps}>Filters</button>
+<Popover {...pop.popoverProps} placement='bottom-start' aria-label='Filters'>...</Popover>
+
+// Action menu
+<Menu label='Account' trigger={<Avatar />} testId='user-menu'>
+  <MenuItem onClick={openProfile}>Profile</MenuItem>
+  <MenuSeparator />
+  <MenuItem danger onClick={logout}>Log out</MenuItem>
+</Menu>
+```
+
+What the primitive handles:
+
+- Portaled to `<body>` with `position: fixed` at `--z-popover`, so it never
+  moves the page and is not clipped by an `overflow` or size container.
+- Collision handling: flips to the opposite side when there is no room and
+  shifts along the edge to stay 8px inside the viewport. The room left on the
+  chosen side is exposed as `--popover-max-height` / `--popover-max-width`;
+  long content scrolls inside it.
+- Closing: Escape (returns focus to the trigger), a press outside, or focus
+  leaving the panel. Presses and focus inside nested portals rendered by its
+  children count as inside. Only the innermost open popover answers Escape,
+  and it does so before a `ModalOverlay` underneath.
+- Focus: moves to the first focusable element on open (`initialFocus` can
+  pick another target, the panel itself, or nothing).
+- ARIA: `usePopover` sets `aria-haspopup`, `aria-expanded` and
+  `aria-controls`; the panel defaults to `role="dialog"` with
+  `aria-modal="false"`. `Menu` uses `role="menu"` with arrow keys, Home and
+  End, and returns focus to its trigger after an item runs.
+- `anchor` takes a ref or a function returning an element, so a panel owned
+  elsewhere can hang from a trigger by DOM id (the DM inbox uses the header
+  envelope).
+- `unstyled` drops the default surface (gradient background, bright border,
+  `--radius-lg`, raised shadow) when the panel brings its own.
+
+Full dialogs (settings, the rulebook, confirmations) stay modal on
+`ModalOverlay`.
 
 ## Utility Classes
 

@@ -25,7 +25,8 @@ export function ModalOverlay({ onClose, children, className }: Props) {
   const { t } = useTranslation()
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      // A popover open above this modal handles its own Escape first.
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         onClose()
       }
     }

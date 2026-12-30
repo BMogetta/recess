@@ -1,0 +1,131 @@
+/* Floating layer. Position comes from inline top/left (fixed, viewport
+   coordinates); --popover-max-height / --popover-max-width carry the room
+   left on the chosen side so long content scrolls instead of overflowing. */
+.popover {
+  --popover-shift: var(--space-1);
+
+  position: fixed;
+  z-index: var(--z-popover);
+  max-height: var(--popover-max-height, calc(100vh - var(--space-4)));
+  max-width: var(--popover-max-width, calc(100vw - var(--space-4)));
+  box-sizing: border-box;
+  animation: popoverIn 140ms ease-out;
+}
+
+.popover:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-focus-ring),
+    var(--shadow-card-raised);
+}
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 120px);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+  color: var(--color-text-primary);
+}
+
+/* Slide in from the anchor: a panel below its trigger drops down, one
+   above it rises. */
+.popover[data-side="bottom"] {
+  --popover-from: translateY(calc(var(--popover-shift) * -1));
+}
+
+.popover[data-side="top"] {
+  --popover-from: translateY(var(--popover-shift));
+}
+
+.popover[data-side="left"] {
+  --popover-from: translateX(var(--popover-shift));
+}
+
+.popover[data-side="right"] {
+  --popover-from: translateX(calc(var(--popover-shift) * -1));
+}
+
+@keyframes popoverIn {
+  from {
+    opacity: 0;
+    transform: var(--popover-from, none);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+}
+
+/* ── Menu ──────────────────────────────────────────────────────────────── */
+
+.menu {
+  min-width: 180px;
+  padding: var(--space-1);
+}
+
+.menuItems {
+  display: contents;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    color var(--transition);
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  outline: none;
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.menuItem:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-focus-ring);
+}
+
+.menuItem[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.menuItemDanger {
+  color: var(--color-danger);
+}
+
+.menuItemDanger:hover,
+.menuItemDanger:focus-visible {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.menuSeparator {
+  height: 1px;
+  border: none;
+  margin: var(--space-1) 0;
+  background: var(--color-border);
+}
