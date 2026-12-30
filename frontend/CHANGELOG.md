@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.2.2-alpha.1...frontend-v0.3.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **frontend:** card kit, page polish, dice and roll and write kits ([#336](https://github.com/BMogetta/recess/issues/336)) ([e9ba002](https://github.com/BMogetta/recess/commit/e9ba00215e99463bd2a1104bb220b6b8276be37a))
+* **frontend:** freeform, hex and connected map sheets for roll and write games ([#348](https://github.com/BMogetta/recess/issues/348)) ([64dd65f](https://github.com/BMogetta/recess/commit/64dd65f30b78f9b33553b91f8a78c9708aa82d17))
+
+
+### Bug Fixes
+
+* **frontend:** leave the game after a successful forfeit ([#349](https://github.com/BMogetta/recess/issues/349)) ([bf528ef](https://github.com/BMogetta/recess/commit/bf528ef022330d1222057eb3c36ada390904e401))
+* **frontend:** refresh base images and add a .dockerignore ([#330](https://github.com/BMogetta/recess/issues/330)) ([35c0f15](https://github.com/BMogetta/recess/commit/35c0f1506bea5ca0d0e7894a718674d965a3f4db))
+* make matchmaking, rating and lobby seats race-free ([#335](https://github.com/BMogetta/recess/issues/335)) ([074d9c4](https://github.com/BMogetta/recess/commit/074d9c4f2f5df458198c5675d4f0cec6a7c9f956))
+
 ## [0.2.2-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.2.1-alpha.1...frontend-v0.2.2-alpha.1) (2026-05-16)
 
 
