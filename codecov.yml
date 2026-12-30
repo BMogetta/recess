@@ -22,6 +22,13 @@ coverage:
         threshold: 1%
         informational: true
 
+# Main CI tests only the modules a commit changed, so each upload carries only
+# those flags. carryforward keeps the last known coverage of the other flags,
+# so project coverage does not swing from commit to commit.
+flag_management:
+  default_rules:
+    carryforward: true
+
 flags:
   game-server:
     paths: [services/game-server/]
