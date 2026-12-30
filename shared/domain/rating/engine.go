@@ -51,13 +51,25 @@ import (
 //
 //  5. Per-player rating update:
 //
-//     K_i        = DynamicK(player_i, |Δ_A|)
+//     surprise   = max_A |Δ_A|   (one value for the whole match)
+//     K_i        = DynamicK(player_i, surprise)
 //     MMR_i     += K_i * Δ_A
 //     Display_i += ConvergenceRate * (MMR_i - Display_i)   ... (4)
 //
+//  6. Streaks use the team's mean actual score S_A = (1/(N-1)) * Σ S_AB:
+//     S_A > 0.5 is a win, S_A < 0.5 a loss, and S_A = 0.5 a draw, which
+//     resets both streaks. In 1v1 this is the plain win / loss / draw; in
+//     an FFA where one player wins and the rest tie for last, every other
+//     player takes a loss.
+//
 // # Properties
 //
-//   - Conservation: total Elo in the system is conserved (zero-sum per pairing).
+//   - Conservation: when every player in the match has the same K (same
+//     games_played, or both calibrating, or both at 200+ games, and no
+//     streak bonus) and every team has the same size, the sum of all MMR
+//     changes is zero. Different K values (a calibrating player against a
+//     veteran, a streak bonus) or uneven team sizes make a match
+//     non-zero-sum by design.
 //   - 1v1 consistency: when N=2 the formula collapses to standard Elo.
 //   - Ordering-awareness: finishing 1st out of 8 rewards more than 4th.
 
@@ -89,8 +101,10 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 
 	// --- Step 1: compute per-team aggregate Elo delta ---
 	teamDeltas := make([]float64, n)
+	teamScores := make([]float64, n)
 	for i := 0; i < n; i++ {
 		sumDelta := 0.0
+		sumActual := 0.0
 		for j := 0; j < n; j++ {
 			if i == j {
 				continue
@@ -102,14 +116,24 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 			actual := actualScore(result.Placements[i].Rank, result.Placements[j].Rank)
 
 			sumDelta += actual - expected // Δ_AB  eq(2)
+			sumActual += actual
 		}
 		teamDeltas[i] = sumDelta / float64(n-1) // eq(3)
+		teamScores[i] = sumActual / float64(n-1)
+	}
+
+	// One surprise factor for the whole match. A per-team |Δ_A| would give
+	// the lone winner of an FFA a bigger multiplier than the tied losers
+	// and mint MMR every game. In a two-team match both teams have the same
+	// |Δ_A|, so this equals the per-team value.
+	surpriseFactor := 0.0
+	for _, d := range teamDeltas {
+		surpriseFactor = math.Max(surpriseFactor, math.Abs(d))
 	}
 
 	// --- Step 2: apply per-player updates ---
 	for i, pl := range result.Placements {
 		delta := teamDeltas[i]
-		surpriseFactor := math.Abs(delta) // |Δ_A|
 
 		for _, p := range pl.Team.Players {
 			k := DynamicK(e.Cfg, p, surpriseFactor)
@@ -121,13 +145,18 @@ func (e *Engine) ProcessMatch(result *MatchResult) (map[string]float64, error) {
 			// Converge display toward hidden MMR — eq(4).
 			p.DisplayRating += e.Cfg.DisplayConvergenceRate * (p.MMR - p.DisplayRating)
 
-			// Update streaks: positive delta = win, negative = loss.
-			if delta > 0 {
+			// Streaks follow the placement, not the MMR delta: a draw
+			// against a stronger player raises MMR but is not a win.
+			switch {
+			case teamScores[i] > 0.5:
 				p.WinStreak++
 				p.LossStreak = 0
-			} else if delta < 0 {
+			case teamScores[i] < 0.5:
 				p.LossStreak++
 				p.WinStreak = 0
+			default:
+				p.WinStreak = 0
+				p.LossStreak = 0
 			}
 
 			deltas[p.ID] = mmrChange

@@ -212,8 +212,8 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
-		// Published in every mode, like the other finish paths. In ranked,
-		// the no-show's "loss" outcome is rated like any other loss.
+		// Published in every mode, like the other finish paths. rating-service
+		// and user-service treat ended_by=ready_timeout as aborted: not rated.
 		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
 		return err
 	}); err != nil {

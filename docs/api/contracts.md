@@ -39,7 +39,7 @@ Proto definitions live in `shared/proto/`. Regenerate stubs with `make gen-proto
 
 | Proto Package | Service | Methods |
 |--------------|---------|---------|
-| `rating.v1` | RatingService | GetPlayerRating, GetPlayerRatings |
+| `rating.v1` | RatingService | GetRating, GetRatings, GetLeaderboard |
 | `user.v1` | UserService | GetProfile, CheckBan |
 | `lobby.v1` | LobbyService | CreateRankedRoom |
 | `game.v1` | GameService | StartSession, IsParticipant |

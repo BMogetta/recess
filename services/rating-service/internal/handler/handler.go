@@ -106,6 +106,8 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 }
 
 // handlePlayerRating returns the current rating for a single player + game.
+// Ratings are public (like leaderboards), so any authenticated caller may
+// read any player's: there is no ownership check.
 //
 // GET /api/v1/players/{id}/ratings/{game_id}
 func (h *Handler) handlePlayerRating(w http.ResponseWriter, r *http.Request) {

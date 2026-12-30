@@ -34,19 +34,19 @@ Synchronous calls where the caller needs a response. Proto definitions live in `
 | ws-gateway | user-service | `user.v1.UserService` | Fetch profiles |
 | ws-gateway | game-server | `game.v1.GameService` | Check game participation |
 
-### Redis Pub/Sub (async events)
+### Async events
 
-Fire-and-forget events. Channel naming: `{domain}.{entity}.{verb}`. All events carry an `event_id` UUID for idempotency. Event structs defined in `shared/events/`.
+Three transports: Redis Streams (fan-out, one delivery per consuming service), Asynq (point-to-point tasks) and Redis Pub/Sub (every replica must see each message). All events carry an `event_id` UUID for idempotency. Event structs defined in `shared/events/`.
 
-| Event | Publishers | Consumers |
-|-------|-----------|-----------|
-| `game.session.finished` | game-server | rating-service, match-service |
-| `match.found` | match-service | ws-gateway |
-| `match.ready` | match-service | ws-gateway |
-| `player.banned` | user-service | auth-service, match-service, game-server, notification-service |
-| `friendship.accepted` | user-service | notification-service |
-| `player.session.revoked` | auth-service | ws-gateway |
-| `bot.activate` | match-service | bot-runner |
+| Event | Transport | Publishers | Consumers |
+|-------|-----------|-----------|-----------|
+| `game.session.finished` | Stream | game-server | rating-service, user-service, match-service |
+| `player.banned` | Stream | user-service | auth-service, match-service, notification-service |
+| `bot:activate:<botID>` | Asynq | match-service | bot-runner |
+| `notification:friendship-*`, `notification:achievement-unlocked` | Asynq | user-service | notification-service |
+| `player.session.revoked` | Pub/Sub | auth-service | ws-gateway |
+| `admin.broadcast.sent` | Pub/Sub | user-service | ws-gateway |
+| `room.{roomID}`, `player.{playerID}` (match_found, match_ready, ...) | Pub/Sub | game-server, match-service, chat-service, ws-gateway | ws-gateway connections |
 
 Full contract map: `shared/contracts.md`.
 
@@ -72,6 +72,51 @@ Relevant env vars (see `.env.example`):
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
 
 Smoke recipe: `docs/phase3-backfill-smoke.md`.
+
+## Ratings
+
+rating-service consumes `game.session.finished` and keeps one rating per
+`(player_id, game_id)` in `ratings.ratings`, plus one `ratings.rating_history`
+row per rated player and session. The engine lives in `shared/domain/rating/`
+(full derivation in `engine.go` and `kfactor.go`).
+
+Which sessions are rated:
+
+- Only `mode = "ranked"`. Ranked rooms are created by match-service, which
+  pairs two players, so ranked games are 1v1 today.
+- `ended_by = "ready_timeout"` is an aborted session and is skipped.
+- Forfeit and turn timeout are rated from the per-player outcome: the player
+  with `forfeit` or `loss` takes a loss.
+- Bots are rated like humans (backfill needs their MMR to pick the closest
+  bot). Leaderboards hide them unless `include_bots=true`.
+- Redelivery is safe: `UNIQUE(session_id, player_id)` on `rating_history`
+  makes a repeated event a no-op, and rows are locked while a session is
+  applied so concurrent sessions for one player do not overwrite each other.
+
+How a session becomes an update:
+
+- Outcomes map to placements: `win` is rank 1, `draw` is rank 1 for everyone,
+  `loss` and `forfeit` are rank 2. A table of N players becomes C(N,2)
+  pairwise Elo games, averaged over the N-1 opponents, so a multi-player
+  winner gains about what a 1v1 winner gains.
+- Expected score uses the 400-point logistic curve. K is 48 while fewer
+  than 31 games have been played, then falls linearly from 24 to 10 at 200
+  games. A streak of 3+ wins or losses scales K by up to 1.5, and an
+  upset multiplier `1 + max |S - E|` (one value per match) by up to 2.
+  There is no floor or ceiling and no rounding; the frontend rounds for
+  display.
+- With equal K for every player the match is zero-sum. A calibrating player
+  facing a veteran is not, by design.
+- Streaks follow placement: a win extends the win streak, a loss the loss
+  streak, and a draw resets both. In a multi-player table this uses the
+  mean pairwise score: above 0.5 is a win, below a loss, exactly 0.5 a draw.
+- MMR is hidden (gRPC only). The public `display_rating` moves 15% of the
+  way toward MMR each game.
+
+Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
+as a ranked session for it finishes, starting from 1500. Leaderboards are per
+game, list players with at least 5 rated games, order by `display_rating`
+descending with ties broken by `player_id`, and number rows `offset + index + 1`.
 
 ## Database
 
