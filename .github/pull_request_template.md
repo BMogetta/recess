@@ -1,25 +1,40 @@
+Closes #
+
+<!-- Every change is tracked by an issue. Use "Closes #N" (or "Fixes #N") so
+     merging closes it and the project moves it to Done. Infra work lives in
+     recess-deploy: "Closes BMogetta/recess-deploy#N". Never reference a
+     private security advisory here. The PR title is a Conventional Commit
+     with a component scope; with squash merge it becomes the commit. -->
+
 ## Summary
 
-<!-- What does this PR change and why? 1-3 bullet points. -->
+<!-- What changes and why. 1-3 bullet points. -->
 
 -
--
 
-## Breaking changes
+## Scope
 
-<!-- Any backwards-incompatible changes? DB migrations, proto changes, public API.
-     If none: write "None". -->
+<!-- In: what this PR does. Out: what it deliberately leaves for later
+     (link the follow-up issue). -->
 
-## Tests
+- In:
+- Out:
 
-<!-- How was this verified? Link to CI run, describe manual testing, or note N/A with reason. -->
+## Test plan
+
+<!-- How it was verified: commands run, CI, manual testing, or N/A with reason. -->
 
 - [ ] Unit tests added / updated
-- [ ] E2E tests run (if affects game flow / lobby / room)
-- [ ] Manual smoke test performed
+- [ ] E2E tests run (if it affects game flow / lobby / room)
+- [ ] Manual smoke test
+
+## Contract and breaking changes
+
+<!-- API shape, JSON schema, proto, async event payload, env var, Redis key,
+     DB migration (flag non-backward-compatible ones), anything recess-deploy
+     depends on. Name the consumer. If none: "None". -->
 
 ## Rollback
 
-<!-- If this ships broken, how do we revert?
-     - Git revert of this PR: safe? anything to clean up (DB rows, Redis keys, image tags)?
-     - Feature flag to disable it? -->
+<!-- If this ships broken: is a revert of this PR safe? Anything to clean up
+     (DB rows, Redis keys, image tags)? Feature flag to turn it off? -->

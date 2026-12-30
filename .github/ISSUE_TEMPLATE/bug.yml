@@ -1,0 +1,78 @@
+name: Bug
+description: Something does not work as intended. Not for security problems (use private vulnerability reporting).
+labels: ["type:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Security problems must not be filed here. Use the Security tab, Report a vulnerability.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What happens, what you expected, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Environment (local compose, cluster, browser), component version, steps.
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: In scope and out of scope.
+      value: |
+        In:
+        -
+
+        Out:
+        -
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable outcomes that mean this is done.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Add the matching area:* label too (forms cannot set labels from a dropdown).
+      multiple: true
+      options:
+        - backend
+        - frontend
+        - games
+        - bots
+        - security
+        - ci
+        - deploy
+        - docs
+        - telemetry
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority (requester view)
+      description: P0 drop everything, P1 next up, P2 soon, P3 when there is time, P4 nice to have. The owner sets the final value in the project.
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+        - P4
+      default: 2
+    validations:
+      required: true
