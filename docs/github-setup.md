@@ -254,8 +254,9 @@ Created on both repos by `labels.sh` from `labels.json`:
 - `needs-decision`, `blocked`, `parked`, `good-first-task`.
 
 Labels used by automation are left alone: release-please's
-`autorelease: pending` / `autorelease: tagged`, and Dependabot's
-`dependencies`, `go`, `javascript`, `docker`, `github_actions`. `e2e.yml`
+`autorelease: pending` / `autorelease: tagged`, and the `dependencies`,
+`go`, `javascript`, `docker` and `github_actions` labels older Dependabot
+PRs carry (new ones get `type:*` and `area:*` from `dependabot.yml`). `e2e.yml`
 reacts to a `run-e2e` label added to a PR; it does not need to exist in the
 label list to work.
 
@@ -296,21 +297,28 @@ edit:
 - **release-please PRs** skip the labeler (their changelog and version files
   would add every area) and get `type:chore` from the title plus `area:ci`.
 
-Trigger: `pull_request_target`, because under `pull_request` the
-`GITHUB_TOKEN` is read-only for fork and Dependabot PRs. The workflow and
-`labeler.yml` run from `main`, and no step checks out or executes PR code:
-the labeler lists files through the API, and the title is read as data
-inside `actions/github-script`. Permissions are `contents: read` and
-`pull-requests: write`; no secrets.
+Trigger: `pull_request`. GitHub restricts `pull_request_target` on public
+repositories by default, and the labeler does not need it: for a PR from a
+branch of this repository the `GITHUB_TOKEN` can write labels. The two
+cases with a read-only token are skipped by the job's `if`:
+
+- **Dependabot PRs**: every entry in `.github/dependabot.yml` sets `labels`
+  (`type:chore` plus the same areas `labeler.yml` would give that
+  directory), so Dependabot labels its own PRs. That replaces Dependabot's
+  default `dependencies` label.
+- **Fork PRs**: label them by hand.
+
+No step checks out or executes PR code: the labeler lists files through the
+API, and the title is read as data inside `actions/github-script`.
+Permissions are `contents: read` and `pull-requests: write`; no secrets.
 
 Changing the mapping: edit `.github/labeler.yml` (globs are
 [minimatch](https://github.com/isaacs/minimatch), `dot` on; `!` excludes
 inside `all-globs-to-any-file`) and, for a new area, add the label to
-`labels.json` and run `labels.sh`. Because `pull_request_target` reads the
-workflow and the mapping from `main`, a change only applies after it
-merges, and the PR that changes them is labeled by the old version (the PR
-that adds the workflow is not labeled by it at all). Relabel an open PR
-after a mapping change by pushing to it or editing its title.
+`labels.json` and run `labels.sh`. Keep the `labels` of the matching
+entries in `.github/dependabot.yml` in line. The PR that changes the mapping
+is labeled with its own version of it. Relabel an open PR after a mapping
+change by pushing to it or editing its title.
 
 ## Project "Recess"
 
