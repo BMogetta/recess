@@ -521,19 +521,33 @@ func (s *PGStore) GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) 
 	return scanSession(row)
 }
 
-func (s *PGStore) UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte) error {
+// UpdateSessionState is a compare-and-set on move_count. A concurrent writer
+// of the same turn blocks on the row lock, then re-evaluates the predicate
+// against the committed row and matches nothing, so exactly one move (or
+// timeout) per turn succeeds.
+func (s *PGStore) UpdateSessionState(ctx context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error {
 	tag, err := s.db().Exec(ctx,
 		`UPDATE game_sessions SET state = $1, move_count = move_count + 1
-		 WHERE id = $2 AND finished_at IS NULL`,
-		state, id,
+		 WHERE id = $2 AND finished_at IS NULL AND move_count = $3`,
+		state, id, expectedMoveCount,
 	)
 	if err != nil {
 		return fmt.Errorf("UpdateSessionState: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
+	if tag.RowsAffected() > 0 {
+		return nil
+	}
+	var finished bool
+	err = s.db().QueryRow(ctx,
+		`SELECT finished_at IS NOT NULL FROM game_sessions WHERE id = $1`, id,
+	).Scan(&finished)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && finished) {
 		return fmt.Errorf("UpdateSessionState: %w", ErrSessionFinished)
 	}
-	return nil
+	if err != nil {
+		return fmt.Errorf("UpdateSessionState: %w", err)
+	}
+	return fmt.Errorf("UpdateSessionState: %w", ErrStaleMoveCount)
 }
 
 // FinishSession is a compare-and-set on finished_at. Under READ COMMITTED a

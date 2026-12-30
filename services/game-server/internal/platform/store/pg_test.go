@@ -129,7 +129,7 @@ func TestGameSessionFlow(t *testing.T) {
 	}
 
 	newState := []byte(`{"current_player_id":"` + uuid.New().String() + `","data":{"turn":1}}`)
-	if err := s.UpdateSessionState(ctx, session.ID, newState); err != nil {
+	if err := s.UpdateSessionState(ctx, session.ID, newState, 0); err != nil {
 		t.Fatalf("UpdateSessionState: %v", err)
 	}
 

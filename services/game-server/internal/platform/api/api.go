@@ -224,6 +224,8 @@ func writeRuntimeError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, runtime.ErrSuspended):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, runtime.ErrMoveConflict):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, runtime.ErrNotParticipant):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, runtime.ErrRematchNotAllowedRanked):

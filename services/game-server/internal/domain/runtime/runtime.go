@@ -26,6 +26,9 @@ var (
 	ErrGameOver        = errors.New("game is already over")
 	ErrInvalidMove     = errors.New("invalid move")
 	ErrSuspended       = errors.New("game is suspended")
+	// ErrMoveConflict means another move or a timeout ended the turn while
+	// this move was being applied. The client should refresh and retry.
+	ErrMoveConflict = errors.New("the turn changed before the move was applied")
 
 	// errStaleTurn is returned when a turn-timer move targets a turn that
 	// already ended.
@@ -320,6 +323,13 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	// and (if game over) session finish + room status + game result.
 	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
+		// First, and conditional on the turn this move was validated against:
+		// it takes the session row lock, so a move racing another move, a
+		// timeout, a surrender or a finish loses here with a clean error
+		// instead of a unique violation on moves(session_id, move_number).
+		if err := tx.UpdateSessionState(ctx, sessionID, stateJSON, session.MoveCount); err != nil {
+			return fmt.Errorf("update state: %w", err)
+		}
 		if _, err := tx.RecordMove(ctx, store.RecordMoveParams{
 			SessionID:  sessionID,
 			PlayerID:   playerID,
@@ -328,11 +338,6 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			MoveNumber: moveNumber,
 		}); err != nil {
 			return fmt.Errorf("record move: %w", err)
-		}
-		// Conditional on finished_at IS NULL: a move racing a surrender or
-		// timeout that already finished the session rolls back here.
-		if err := tx.UpdateSessionState(ctx, sessionID, stateJSON); err != nil {
-			return fmt.Errorf("update state: %w", err)
 		}
 		if err := tx.TouchLastMoveAt(ctx, sessionID); err != nil {
 			return fmt.Errorf("touch last_move_at: %w", err)
@@ -368,6 +373,12 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
 			return MoveResult{}, ErrGameOver
+		}
+		if errors.Is(err, store.ErrStaleMoveCount) {
+			if opts.expectedMoveCount != nil {
+				return MoveResult{}, errStaleTurn
+			}
+			return MoveResult{}, ErrMoveConflict
 		}
 		return MoveResult{}, fmt.Errorf("ApplyMove: %w", err)
 	}
@@ -706,7 +717,7 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 		svc.timer.Cancel(session)
 	}
 
-	if err := svc.store.UpdateSessionState(ctx, sessionID, rawState); err != nil {
+	if err := svc.store.UpdateSessionState(ctx, sessionID, rawState, session.MoveCount); err != nil {
 		return MoveResult{}, fmt.Errorf("LoadState: persist state: %w", err)
 	}
 	// UpdateSessionState bumps move_count; reload so the new timer is armed

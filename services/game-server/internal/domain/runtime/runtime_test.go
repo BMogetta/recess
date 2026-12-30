@@ -68,13 +68,16 @@ func (f *fakeStore) GetGameSession(_ context.Context, id uuid.UUID) (store.GameS
 	return gs, nil
 }
 
-func (f *fakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte) error {
+func (f *fakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error {
 	gs, ok := f.Sessions[id]
 	if !ok {
 		return errNotFound
 	}
 	if gs.FinishedAt != nil {
 		return store.ErrSessionFinished
+	}
+	if gs.MoveCount != expectedMoveCount {
+		return store.ErrStaleMoveCount
 	}
 	gs.State = state
 	gs.MoveCount++
