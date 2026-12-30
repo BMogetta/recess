@@ -22,7 +22,9 @@ FROM migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c
 
 # Stage 2: minimal runtime with psql + the migrate binary.
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-RUN apk --no-cache add postgresql16-client bash ca-certificates
+# Alpine 3.25 ships client majors 17 to 19 only. psql 17 works against the
+# Postgres 16 server; move it with the server major.
+RUN apk --no-cache add postgresql17-client bash ca-certificates
 COPY --from=migrate-bin /usr/local/bin/migrate /usr/local/bin/migrate
 
 WORKDIR /work
