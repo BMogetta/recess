@@ -84,6 +84,10 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
       if (event.type === 'match_ready') {
         const payload = event.payload
+        // The proposal is over once the game starts. Leaving it in the store
+        // shows a stale "Match found" panel when the player is back in the
+        // lobby, with no way to queue again.
+        clearQueue()
         handleMatchReady(payload.room_id)
         navigate({
           to: '/game/$sessionId',
@@ -113,7 +117,7 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     })
 
     return () => off()
-  }, [gateway, setMatchFound, clearQueue, navigate, setQueued])
+  }, [gateway, setMatchFound, clearQueue, navigate, setQueued, handleMatchReady])
 
   const createRoom = useMutation({
     mutationFn: () => rooms.create(effectiveGame, player.id),
