@@ -724,6 +724,11 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	}, nil
 }
 
+// ErrForceCloseNotApplied wraps a ForceClose failure that happened before any
+// write (loading the room's players, building the audit task): nothing
+// changed, so the caller may treat the attempt as not made.
+var ErrForceCloseNotApplied = errors.New("force close not applied")
+
 // ForceCloseParams identifies who force-closes a session and why.
 type ForceCloseParams struct {
 	ActorID uuid.UUID
@@ -749,7 +754,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 	}
 	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
-		return store.GameSession{}, fmt.Errorf("ForceClose: list players: %w", err)
+		return store.GameSession{}, fmt.Errorf("ForceClose: list players: %w: %w", ErrForceCloseNotApplied, err)
 	}
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, rp := range players {
@@ -769,7 +774,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 		},
 	})
 	if err != nil {
-		return store.GameSession{}, fmt.Errorf("ForceClose: %w", err)
+		return store.GameSession{}, fmt.Errorf("ForceClose: %w: %w", ErrForceCloseNotApplied, err)
 	}
 
 	var outboxID uuid.UUID

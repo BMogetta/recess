@@ -27,6 +27,9 @@ type mockStore struct {
 	// sessions holds each player's active refresh token families, revoked
 	// by SetPlayerRole like the real store does.
 	sessions map[uuid.UUID][]uuid.UUID
+	// roleErr and issueBanErr make GetPlayerRole and IssueBan fail.
+	roleErr     error
+	issueBanErr error
 }
 
 func newMockStore() *mockStore {
@@ -259,6 +262,9 @@ func (m *mockStore) GetMutedPlayers(_ context.Context, playerID uuid.UUID) ([]st
 func (m *mockStore) IssueBan(_ context.Context, params store.IssueBanParams) (store.Ban, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.issueBanErr != nil {
+		return store.Ban{}, m.issueBanErr
+	}
 	ban := store.Ban{
 		ID:        uuid.New(),
 		PlayerID:  params.PlayerID,
@@ -475,6 +481,9 @@ func (m *mockStore) ListPlayers(_ context.Context, limit, offset int) ([]store.P
 func (m *mockStore) GetPlayerRole(_ context.Context, playerID uuid.UUID) (store.PlayerRole, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.roleErr != nil {
+		return "", m.roleErr
+	}
 	for _, p := range m.players {
 		if p.ID == playerID && p.DeletedAt == nil {
 			return p.Role, nil

@@ -404,6 +404,10 @@ see `shared/contracts.md`.
 ### `rl:admin:{action}:{actor_id}`
 - **Type:** HASH, `t` = tokens left (float), `ts` = last refill (Unix ms)
 - **TTL:** the action's window (1h by default), reset on every use
+- **Refund:** a 5xx answer from a handler that called
+  `sharedmw.MarkRefundable` (it failed before any side effect) adds the
+  token back (`t + 1`, capped at the limit; `ts` unchanged). A missing hash
+  is left missing.
 - **Written and read by:** `sharedmw.ActorLimiter` (Lua token bucket), in
   user-service (`ban`, `unban`, `role_change`, `broadcast`), game-server
   (`force_close`) and chat-service (`message_hide`)

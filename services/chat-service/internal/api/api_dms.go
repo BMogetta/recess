@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/taskoutbox"
 )
 
 // POST /api/v1/players/{playerID}/dm
@@ -305,22 +307,26 @@ func handleReportDM(st store.Store) http.HandlerFunc {
 // recordDMRead writes the dm_read audit task for an owner reading the
 // conversation between a and b, and answers 500 when it cannot. The target
 // is the two player IDs sorted, so every read of one conversation shares it.
+// Pages read within audit.DMReadWindow of the first share one record ID, so
+// user-service keeps one row per access with the last page's time.
 func recordDMRead(w http.ResponseWriter, r *http.Request, st store.Store, pub *Publisher, callerID, a, b uuid.UUID) bool {
 	first, second := a.String(), b.String()
 	if second < first {
 		first, second = second, first
 	}
-	task, err := audit.NewTask(audit.Entry{
-		Service:    store.TaskProducer,
-		ActorID:    callerID,
-		Action:     audit.ActionDMRead,
-		TargetType: "dm_conversation",
-		TargetID:   first + ":" + second,
-		Details:    map[string]any{"player_a": first, "player_b": second},
+	conversation := first + ":" + second
+	task, err := st.RecordDMRead(r.Context(), callerID, conversation, func(recordID uuid.UUID, at time.Time) (taskoutbox.Task, error) {
+		return audit.NewTask(audit.Entry{
+			Service:    store.TaskProducer,
+			ActorID:    callerID,
+			Action:     audit.ActionDMRead,
+			TargetType: "dm_conversation",
+			TargetID:   conversation,
+			Details:    map[string]any{"player_a": first, "player_b": second},
+			RecordID:   recordID,
+			OccurredAt: at,
+		})
 	})
-	if err == nil {
-		err = st.InsertOutboxTask(r.Context(), task)
-	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "admin: audit dm read", "actor_id", callerID, "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to get messages")

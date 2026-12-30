@@ -42,14 +42,15 @@ func NewHandler(st Recorder, log *slog.Logger) *Handler {
 
 // HandleAuditRecord writes one task to admin.audit_logs. A malformed task is
 // dropped without retry (asynq.SkipRetry archives it); a store failure is
-// retried. Redelivery is harmless: the row is keyed on event_id.
+// retried. Redelivery is harmless: the row is keyed on event_id (dm_read
+// pages sharing one fold into that row, see store.RecordRemoteAudit).
 func (h *Handler) HandleAuditRecord(ctx context.Context, t *asynq.Task) error {
 	entry, err := parse(t.Payload())
 	if err != nil {
 		h.log.ErrorContext(ctx, "audit: malformed audit:record task", "error", err)
 		return fmt.Errorf("%w: %w", err, asynq.SkipRetry)
 	}
-	inserted, err := h.store.RecordRemoteAudit(ctx, entry)
+	changed, err := h.store.RecordRemoteAudit(ctx, entry)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		// The actor is not a player: retrying cannot fix it.
@@ -59,8 +60,8 @@ func (h *Handler) HandleAuditRecord(ctx context.Context, t *asynq.Task) error {
 	if err != nil {
 		return err
 	}
-	if !inserted {
-		h.log.InfoContext(ctx, "audit: duplicate audit:record ignored", "event_id", entry.EventID)
+	if !changed {
+		h.log.InfoContext(ctx, "audit: audit:record already recorded", "event_id", entry.EventID)
 	}
 	return nil
 }

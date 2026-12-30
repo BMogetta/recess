@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/recess/shared/audit"
 	"github.com/recess/shared/pgpool"
 	"github.com/recess/shared/taskoutbox"
 )
@@ -87,9 +88,13 @@ type Store interface {
 	// Returns "anyone" (the default) if no settings row exists.
 	GetAllowDMs(ctx context.Context, playerID uuid.UUID) (string, error)
 
-	// InsertOutboxTask records an audit:record task in task_outbox on its own
-	// (an owner's DM read, which changes nothing else).
-	InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error
+	// RecordDMRead writes the audit:record task for an owner reading the
+	// conversation (sorted "a:b" player pair). newTask builds the task for
+	// the record ID that every page of this access shares (the open window's
+	// ID if the owner started reading this conversation less than
+	// audit.DMReadWindow ago, a fresh one otherwise) and the page's time on
+	// the database clock. Returns the task written.
+	RecordDMRead(ctx context.Context, actorID uuid.UUID, conversation string, newTask func(recordID uuid.UUID, at time.Time) (taskoutbox.Task, error)) (taskoutbox.Task, error)
 }
 
 // TaskProducer is chat-service's producer name in task_outbox and the service
@@ -119,9 +124,45 @@ func (s *pgStore) TaskOutbox() *taskoutbox.PG {
 	return taskoutbox.NewPG(s.db, TaskProducer)
 }
 
-// InsertOutboxTask records t in task_outbox.
-func (s *pgStore) InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error {
-	return taskoutbox.Insert(ctx, s.db, TaskProducer, t)
+// RecordDMRead opens or reuses the (owner, conversation) window and writes
+// the task in one transaction. The upsert's row lock serializes concurrent
+// pages, on any replica, so one access never gets two record IDs. The window
+// and the page time handed to newTask both come from the database clock,
+// which every replica shares.
+func (s *pgStore) RecordDMRead(ctx context.Context, actorID uuid.UUID, conversation string, newTask func(recordID uuid.UUID, at time.Time) (taskoutbox.Task, error)) (taskoutbox.Task, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return taskoutbox.Task{}, fmt.Errorf("RecordDMRead begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var (
+		recordID uuid.UUID
+		at       time.Time
+	)
+	err = tx.QueryRow(ctx,
+		`INSERT INTO dm_read_audit_windows AS w (actor_id, conversation, record_id, started_at)
+		 VALUES ($1, $2, $3, NOW())
+		 ON CONFLICT (actor_id, conversation) DO UPDATE SET
+		   record_id  = CASE WHEN w.started_at > NOW() - make_interval(secs => $4) THEN w.record_id  ELSE EXCLUDED.record_id  END,
+		   started_at = CASE WHEN w.started_at > NOW() - make_interval(secs => $4) THEN w.started_at ELSE EXCLUDED.started_at END
+		 RETURNING record_id, NOW()`,
+		actorID, conversation, uuid.New(), audit.DMReadWindow.Seconds(),
+	).Scan(&recordID, &at)
+	if err != nil {
+		return taskoutbox.Task{}, fmt.Errorf("RecordDMRead window: %w", err)
+	}
+	task, err := newTask(recordID, at)
+	if err != nil {
+		return taskoutbox.Task{}, fmt.Errorf("RecordDMRead task: %w", err)
+	}
+	if err := taskoutbox.Insert(ctx, tx, TaskProducer, task); err != nil {
+		return taskoutbox.Task{}, fmt.Errorf("RecordDMRead: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return taskoutbox.Task{}, fmt.Errorf("RecordDMRead commit: %w", err)
+	}
+	return task, nil
 }
 
 // Close releases the connection pool.

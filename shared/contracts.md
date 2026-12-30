@@ -323,13 +323,24 @@ optional)
 | chat-service | `message_hidden` | `room_message` / message ID | room_id |
 | chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | player_a, player_b |
 
+`dm_read` is one row per owner access, not per page. chat-service sends a
+task for every page, but every page read within 10 minutes of the access's
+first page (`audit.DMReadWindow`, per owner and conversation, tracked in
+chat-service's `dm_read_audit_windows` table on the database clock) carries
+the same payload `event_id`, and its `occurred_at` is that database time. Each task keeps its own outbox row and Asynq
+task ID. user-service folds a repeat `event_id` into the existing `dm_read`
+row: `created_at` is the earliest page, `last_page_read_at` the latest
+(NULL while one page is known), regardless of arrival order. For every other
+action a repeat `event_id` is ignored.
+
 Delivery goes through a transactional outbox: the `task_outbox` table
 (default schema, one `producer` column; `shared/taskoutbox`). The task row
 commits with the admin action (or, for a DM read, before the messages are
 returned), is enqueued right after commit, and a relay loop in each
-producer retries its own pending rows. The Asynq task ID is the `event_id`
-and `admin.audit_logs.event_id` is unique, so a replay never writes a
-second row. user-service drops a malformed task without retry
+producer retries its own pending rows. The Asynq task ID is the outbox
+row's ID, which is the payload `event_id` except for `dm_read` (above), and
+`admin.audit_logs.event_id` is unique, so a replay never writes a second
+row. user-service drops a malformed task without retry
 (`asynq.SkipRetry`, archived) and retries store failures (MaxRetry 5). The
 row's `created_at` is the payload's `occurred_at`.
 

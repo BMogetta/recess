@@ -21,6 +21,10 @@ const (
 	ActionDMRead             = "dm_read"
 )
 
+// DMReadWindow is how long one owner access to a DM conversation lasts:
+// pages read within it from the first page share one audit row.
+const DMReadWindow = 10 * time.Minute
+
 // Entry is one admin action to record.
 type Entry struct {
 	Service    string
@@ -29,16 +33,33 @@ type Entry struct {
 	TargetType string
 	TargetID   string
 	Details    map[string]any
+	// RecordID, when set, is the audit row's event_id instead of a fresh
+	// one. Tasks that share it describe one logical action (the pages of one
+	// owner DM access) and user-service folds them into one row.
+	RecordID uuid.UUID
+	// OccurredAt is when the action happened; zero means now. Set it from a
+	// clock every replica shares when rows are compared across replicas.
+	OccurredAt time.Time
 }
 
-// NewTask builds the audit:record outbox task for e. The task's event_id is
-// the idempotency key user-service dedupes on.
+// NewTask builds the audit:record outbox task for e. The payload's event_id
+// is the idempotency key user-service dedupes on: e.RecordID when set,
+// otherwise the task's own ID. The outbox row and Asynq task ID are always
+// fresh, so tasks sharing a RecordID are each delivered.
 func NewTask(e Entry) (taskoutbox.Task, error) {
 	id := uuid.New()
+	recordID := e.RecordID
+	if recordID == uuid.Nil {
+		recordID = id
+	}
+	occurred := e.OccurredAt
+	if occurred.IsZero() {
+		occurred = time.Now()
+	}
 	rec := events.AuditRecord{
 		Meta: events.Meta{
-			EventID:    id.String(),
-			OccurredAt: time.Now().UTC(),
+			EventID:    recordID.String(),
+			OccurredAt: occurred.UTC(),
 			Version:    1,
 		},
 		Service:    e.Service,

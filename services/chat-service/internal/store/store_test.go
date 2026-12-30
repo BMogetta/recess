@@ -3,7 +3,9 @@ package store_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,7 +21,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationAdmin, testutil.MigrationAuditTrail)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -359,5 +361,157 @@ func TestReportDMNotFound(t *testing.T) {
 	err := env.store.ReportDM(context.Background(), uuid.New(), uuid.New(), uuid.New())
 	if err == nil {
 		t.Error("expected error for non-existent DM")
+	}
+}
+
+// tryRecordDMRead runs RecordDMRead with a task carrying the record ID as
+// its payload, and returns the record ID.
+func tryRecordDMRead(env testEnv, actor uuid.UUID, conv string) (uuid.UUID, error) {
+	var got uuid.UUID
+	_, err := env.store.RecordDMRead(context.Background(), actor, conv, func(recordID uuid.UUID, _ time.Time) (taskoutbox.Task, error) {
+		got = recordID
+		task := auditTask()
+		task.Payload = []byte(`{"event_id":"` + recordID.String() + `"}`)
+		return task, nil
+	})
+	return got, err
+}
+
+func recordDMRead(t *testing.T, env testEnv, actor uuid.UUID, conv string) uuid.UUID {
+	t.Helper()
+	id, err := tryRecordDMRead(env, actor, conv)
+	if err != nil {
+		t.Fatalf("RecordDMRead: %v", err)
+	}
+	return id
+}
+
+func countOutbox(t *testing.T, env testEnv) int {
+	t.Helper()
+	var n int
+	if err := env.pool.QueryRow(context.Background(), `SELECT count(*) FROM task_outbox WHERE producer = 'chat-service'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Pages of one owner access share a record ID until the window passes;
+// each page still writes its own outbox task.
+func TestRecordDMRead_Window(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	owner, otherOwner := uuid.New(), uuid.New()
+	conv := uuid.NewString() + ":" + uuid.NewString()
+
+	first := recordDMRead(t, env, owner, conv)
+	if again := recordDMRead(t, env, owner, conv); again != first {
+		t.Fatalf("second page: record %s, want %s", again, first)
+	}
+	if other := recordDMRead(t, env, owner, conv+"x"); other == first {
+		t.Fatal("another conversation must get its own record")
+	}
+	if other := recordDMRead(t, env, otherOwner, conv); other == first {
+		t.Fatal("another owner must get its own record")
+	}
+	if n := countOutbox(t, env); n != 4 {
+		t.Fatalf("outbox rows: %d, want one per page (4)", n)
+	}
+
+	// Still inside the window just before it ends.
+	if _, err := env.pool.Exec(ctx, `UPDATE dm_read_audit_windows SET started_at = NOW() - interval '9 minutes 50 seconds' WHERE actor_id = $1`, owner); err != nil {
+		t.Fatal(err)
+	}
+	var startedBefore, startedAfter time.Time
+	if err := env.pool.QueryRow(ctx, `SELECT started_at FROM dm_read_audit_windows WHERE actor_id = $1 AND conversation = $2`, owner, conv).Scan(&startedBefore); err != nil {
+		t.Fatal(err)
+	}
+	if again := recordDMRead(t, env, owner, conv); again != first {
+		t.Fatal("a page inside the window must keep the record")
+	}
+	// The window counts from the first page: a later page does not extend it.
+	if err := env.pool.QueryRow(ctx, `SELECT started_at FROM dm_read_audit_windows WHERE actor_id = $1 AND conversation = $2`, owner, conv).Scan(&startedAfter); err != nil {
+		t.Fatal(err)
+	}
+	if !startedAfter.Equal(startedBefore) {
+		t.Fatalf("started_at moved from %v to %v on a later page", startedBefore, startedAfter)
+	}
+	// At 10 minutes from the first page the window is over.
+	if _, err := env.pool.Exec(ctx, `UPDATE dm_read_audit_windows SET started_at = NOW() - interval '10 minutes' WHERE actor_id = $1`, owner); err != nil {
+		t.Fatal(err)
+	}
+	next := recordDMRead(t, env, owner, conv)
+	if next == first {
+		t.Fatal("a page after the window must start a new record")
+	}
+	if again := recordDMRead(t, env, owner, conv); again != next {
+		t.Fatal("the new window must then be reused")
+	}
+}
+
+// The page time handed to newTask is the database clock, which every
+// replica shares, not the replica's own.
+func TestRecordDMRead_PageTimeFromDatabase(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	var at time.Time
+	if _, err := env.store.RecordDMRead(ctx, uuid.New(), "a:b", func(_ uuid.UUID, pageAt time.Time) (taskoutbox.Task, error) {
+		at = pageAt
+		return auditTask(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var started time.Time
+	if err := env.pool.QueryRow(ctx, `SELECT started_at FROM dm_read_audit_windows`).Scan(&started); err != nil {
+		t.Fatal(err)
+	}
+	if !at.Equal(started) {
+		t.Fatalf("page time %v, want the window's database time %v", at, started)
+	}
+}
+
+// A failed task build or insert leaves neither the task nor the window, so
+// the read can fail closed and a retry starts clean.
+func TestRecordDMRead_FailureRollsBack(t *testing.T) {
+	env := newTestEnv(t)
+	owner := uuid.New()
+	conv := "a:b"
+	_, err := env.store.RecordDMRead(context.Background(), owner, conv, func(uuid.UUID, time.Time) (taskoutbox.Task, error) {
+		return taskoutbox.Task{}, errors.New("marshal failed")
+	})
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	var windows int
+	if err := env.pool.QueryRow(context.Background(), `SELECT count(*) FROM dm_read_audit_windows`).Scan(&windows); err != nil {
+		t.Fatal(err)
+	}
+	if windows != 0 || countOutbox(t, env) != 0 {
+		t.Fatalf("after failure: %d windows, %d tasks, want none", windows, countOutbox(t, env))
+	}
+}
+
+// Concurrent first pages (as from several replicas) agree on one record.
+func TestRecordDMRead_ConcurrentFirstPages(t *testing.T) {
+	env := newTestEnv(t)
+	owner := uuid.New()
+	conv := uuid.NewString() + ":" + uuid.NewString()
+	const n = 12
+	ids := make([]uuid.UUID, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() { ids[i], errs[i] = tryRecordDMRead(env, owner, conv) })
+	}
+	wg.Wait()
+	for i, id := range ids {
+		if errs[i] != nil {
+			t.Fatalf("page %d: %v", i+1, errs[i])
+		}
+		if id != ids[0] {
+			t.Fatalf("page %d got record %s, page 1 got %s", i+1, id, ids[0])
+		}
+	}
+	if got := countOutbox(t, env); got != n {
+		t.Fatalf("outbox rows: %d, want %d", got, n)
 	}
 }

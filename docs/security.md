@@ -170,7 +170,10 @@ chat-service records a hidden room message
 as `message_hidden`, in the same transaction as the hide, and an owner
 reading a conversation they are not part of as `dm_read`. The DM read is
 recorded before any message is returned: when the task cannot be written
-the read answers 500.
+the read answers 500. Every page writes a task, but pages read within 10
+minutes of the first page of that conversation by the same owner fold into
+one audit row, whose `last_page_read_at` is the latest page; a page after
+the 10 minutes starts a new row.
 
 ## WebSocket Gateway
 
@@ -306,7 +309,18 @@ Two layers:
    `recess_admin_action_rate_limited_total{service,action}` grows (alert
    `AdminActionRateLimited` in `infra/prometheus-rules/admin.yml`). A Redis
    error lets the request through: the role check already gates these
-   routes. Hourly defaults, each overridable with
+   routes. A token comes back (capped at the budget) only when the handler
+   explicitly marks the request refundable (`sharedmw.MarkRefundable`) and
+   then answers 5xx or panics before a success answer. Handlers mark only
+   failures that happen before any side effect; the status code alone never
+   refunds, and a 4xx always spends the token. Marked paths today: a ban or
+   unban whose target role cannot be loaded, a force-close whose room
+   players cannot be loaded or whose audit task cannot be built, and a
+   message hide whose audit task cannot be built. Everything else spends the
+   token on failure, because the outcome may be a side effect: a failed
+   broadcast is audited (`delivery: failed`) and its publish may have gone
+   out, and a failed ban, unban, role change, force-close or hide
+   transaction may have committed. Hourly defaults, each overridable with
    `ADMIN_RATE_LIMIT_<ACTION>_PER_HOUR` (0 disables it):
 
    | Action | Route | Default per hour |

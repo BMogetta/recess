@@ -11,7 +11,12 @@
     "target_id": { "type": "string" },
     "details": { "type": "object" },
     "service": { "type": "string", "enum": ["user-service", "game-server", "chat-service"] },
-    "created_at": { "type": "string", "format": "date-time" }
+    "created_at": { "type": "string", "format": "date-time" },
+    "last_page_read_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "dm_read only: the latest page the owner read in this access, when more than one page was read. created_at is the first page."
+    }
   },
   "required": ["id", "actor_id", "action", "target_type", "target_id", "service", "created_at"]
 }

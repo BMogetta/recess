@@ -26,6 +26,9 @@ type AuditLog struct {
 	// that sent the audit:record task.
 	Service   string    `json:"service"`
 	CreatedAt time.Time `json:"created_at"`
+	// LastPageReadAt is set on a dm_read row when the owner read more than
+	// one page of the conversation in the same access: the latest page.
+	LastPageReadAt *time.Time `json:"last_page_read_at,omitempty"`
 }
 
 // RemoteAuditEntry is an audit:record task from another service. EventID is
@@ -74,9 +77,20 @@ func (s *pgStore) LogAction(ctx context.Context, actorID uuid.UUID, action, targ
 	return nil
 }
 
+// actionDMRead is chat-service's owner DM read (shared/audit.ActionDMRead).
+const actionDMRead = "dm_read"
+
 // RecordRemoteAudit writes an audit:record task once: a redelivered task
 // (same event_id) is ignored. created_at is when the action happened, not
-// when the task arrived. Reports whether a row was inserted.
+// when the task arrived.
+//
+// dm_read is the exception: chat-service sends one task per page read and
+// every page of one access shares an event_id, so a repeat folds into the
+// existing row. created_at keeps the earliest page and last_page_read_at the
+// latest one (NULL while a single page is known), whatever order the tasks
+// arrive in. A repeat that would not move either bound changes nothing.
+//
+// Reports whether the trail changed (a new row, or a dm_read row widened).
 func (s *pgStore) RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error) {
 	var detailsJSON []byte
 	if e.Details != nil {
@@ -91,10 +105,19 @@ func (s *pgStore) RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bo
 		occurred = time.Now()
 	}
 	tag, err := s.db.Exec(ctx,
-		`INSERT INTO admin.audit_logs (actor_id, action, target_type, target_id, details, service, event_id, created_at)
+		`INSERT INTO admin.audit_logs AS a (actor_id, action, target_type, target_id, details, service, event_id, created_at)
 		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		 ON CONFLICT (event_id) DO NOTHING`,
-		e.ActorID, e.Action, e.TargetType, e.TargetID, detailsJSON, e.Service, e.EventID, occurred,
+		 ON CONFLICT (event_id) DO UPDATE SET
+		   created_at = LEAST(a.created_at, EXCLUDED.created_at),
+		   last_page_read_at = NULLIF(
+		     GREATEST(COALESCE(a.last_page_read_at, a.created_at), EXCLUDED.created_at),
+		     LEAST(a.created_at, EXCLUDED.created_at))
+		 WHERE a.action = $9 AND EXCLUDED.action = $9
+		   AND a.actor_id = EXCLUDED.actor_id AND a.service = EXCLUDED.service
+		   AND a.target_type = EXCLUDED.target_type AND a.target_id = EXCLUDED.target_id
+		   AND (EXCLUDED.created_at < a.created_at
+		        OR EXCLUDED.created_at > COALESCE(a.last_page_read_at, a.created_at))`,
+		e.ActorID, e.Action, e.TargetType, e.TargetID, detailsJSON, e.Service, e.EventID, occurred, actionDMRead,
 	)
 	if err != nil {
 		return false, fmt.Errorf("RecordRemoteAudit: %w", err)
@@ -140,7 +163,7 @@ func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]Audi
 		idx++
 	}
 
-	query := "SELECT id, actor_id, action, target_type, target_id, details, service, created_at FROM admin.audit_logs"
+	query := "SELECT id, actor_id, action, target_type, target_id, details, service, created_at, last_page_read_at FROM admin.audit_logs"
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
@@ -162,7 +185,7 @@ func (s *pgStore) ListAuditLogs(ctx context.Context, filter AuditFilter) ([]Audi
 	logs := []AuditLog{}
 	for rows.Next() {
 		var l AuditLog
-		if err := rows.Scan(&l.ID, &l.ActorID, &l.Action, &l.TargetType, &l.TargetID, &l.Details, &l.Service, &l.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.ActorID, &l.Action, &l.TargetType, &l.TargetID, &l.Details, &l.Service, &l.CreatedAt, &l.LastPageReadAt); err != nil {
 			return nil, fmt.Errorf("ListAuditLogs scan: %w", err)
 		}
 		logs = append(logs, l)
