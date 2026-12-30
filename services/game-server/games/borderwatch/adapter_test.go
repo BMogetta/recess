@@ -524,3 +524,27 @@ func TestAdapter_BotBeatsRandomPlayer(t *testing.T) {
 		}
 	}
 }
+
+func TestAdapter_EvaluateIsZeroSumOnDeadPosts(t *testing.T) {
+	// Every troop gone: no open side can ever fill.
+	tb := emptyTable(false)
+	put(&tb, 0, 0, tc("CRIMSON", 1))
+	put(&tb, 1, 0, tc("SLATE", 1))
+	for c := Card(0); c < numTroops; c++ {
+		if tb.publicPool().has(c) {
+			tb.discard = append(tb.discard, c)
+		}
+	}
+	a, b := evaluate(&tb, 0), evaluate(&tb, 1)
+	if a < 0.45 || a > 0.55 || b < 0.45 || b > 0.55 {
+		t.Fatalf("dead posts must be neutral: %v %v", a, b)
+	}
+}
+
+func TestAdapter_DeterminizeUnseatedObserverKeepsState(t *testing.T) {
+	st := roundtrip(t, game.FilterState(mustNewGame(t, ModeOrders, 1), ""))
+	bs := toBotState(st)
+	if got := newSeededAdapter(zeroProfile, 1).Determinize(bs, "spectator"); got != bs {
+		t.Fatal("an unseated observer must get the input back, not placeholder decks")
+	}
+}

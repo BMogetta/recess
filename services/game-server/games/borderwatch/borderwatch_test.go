@@ -961,3 +961,31 @@ func TestRandomGames(t *testing.T) {
 		}
 	}
 }
+
+// A player who cannot play and times out instead of passing must still
+// count toward the stalemate, or an idle seat would keep the game alive.
+func TestTimeout_WithoutLegalPlayCountsAsPass(t *testing.T) {
+	tb := emptyTable(false)
+	tb.posts[0].owner = 0
+	st := stateOf(t, tb)
+	next, err := game.ApplyMove(st, timeoutMove(st, "lose_turn"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st = roundtrip(t, next)
+	if wireOf(t, st).Passes != 1 {
+		t.Fatal("timeout without a legal play counts as a pass")
+	}
+	st = mustApply(t, st, bob, map[string]any{"action": ActionPass})
+	if over, res := game.IsOver(st); !over || string(*res.WinnerID) != alice {
+		t.Fatal("timeout plus pass is a stalemate")
+	}
+	// With a legal play the timeout does not count.
+	tb = emptyTable(false)
+	give(&tb, 0, tc("CRIMSON", 1))
+	st = stateOf(t, tb)
+	next, _ = game.ApplyMove(st, timeoutMove(st, "lose_turn"))
+	if wireOf(t, roundtrip(t, next)).Passes != 0 {
+		t.Fatal("timeout with a legal play is not a pass")
+	}
+}

@@ -864,21 +864,33 @@ func (t *table) resolveStalemate() {
 
 // applyTimeout resolves a turn timer expiry. lose_game forfeits. Otherwise
 // the turn is finished with the least intrusive choices: no play at the
-// start of a turn, the Troop Deck first for draws, and the most recent
+// start of a turn (a pass when no play was legal), the Troop Deck first for draws, and the most recent
 // Scout Report draws go back where they came from.
 func (t *table) applyTimeout(seat int, penalty string) {
 	if penalty == penaltyLoseGame {
 		t.finish(1-seat, reasonForfeit)
 		return
 	}
-	t.passes = 0
 	switch t.phase {
 	case phaseClaim:
+		// A player with no legal play could only have passed, so the
+		// timeout counts as that pass for the stalemate safeguard.
+		if t.hasLegalPlay(seat) {
+			t.passes = 0
+			t.endTurn()
+			return
+		}
+		t.passes++
 		t.endTurn()
+		if t.passes >= 2 {
+			t.resolveStalemate()
+		}
 	case phaseDraw:
+		t.passes = 0
 		t.draw(seat, t.preferredDeck())
 		t.endTurn()
 	case phaseScoutDraw, phaseScoutReturn:
+		t.passes = 0
 		for t.phase == phaseScoutDraw {
 			t.scoutDraw(seat, t.preferredDeck())
 		}

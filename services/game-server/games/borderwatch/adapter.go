@@ -335,8 +335,13 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	out := v.sim
 	out.plies = 0
 	o := seatOf(out.players[:], string(observer))
-	if o < 0 || out.t.phase == phaseOver {
+	if out.t.phase == phaseOver {
 		return &out
+	}
+	if o < 0 {
+		// Only seated players are searched for; never hand back a state
+		// whose decks may still hold readView's placeholders.
+		return s
 	}
 	opp := 1 - o
 	t := &out.t
@@ -975,10 +980,14 @@ func evaluate(t *table, seat int) float64 {
 		default:
 			mine, theirs := t.potential(i, seat, pool), t.potential(i, opp, pool)
 			d := float64(strengthTier(mine)-strengthTier(theirs))*0.7 + float64(strengthSum(mine)-strengthSum(theirs))/12
-			if mine == strengthNone {
+			switch {
+			case mine == strengthNone && theirs == strengthNone:
+				// Neither side can ever fill: nobody will claim it.
+				q[i] = 0.5
+				continue
+			case mine == strengthNone:
 				d = -2
-			}
-			if theirs == strengthNone {
+			case theirs == strengthNone:
 				d = 2
 			}
 			filled := float64(po.sides[seat].n+po.sides[opp].n) / float64(2*po.capacity())
