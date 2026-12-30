@@ -314,15 +314,24 @@ func (s *Service) runEnqueue(ctx context.Context, playerID uuid.UUID, mmr float6
 	).Int()
 }
 
+// dequeueScript removes the queue entry and its metadata together. Done in
+// two commands, an Enqueue landing between them lost its fresh metadata and
+// left the player queued without a join time.
+//
+// KEYS: 1 queue sorted set, 2 player meta hash. ARGV: 1 player ID.
+var dequeueScript = redis.NewScript(`
+local removed = redis.call('ZREM', KEYS[1], ARGV[1])
+if removed == 1 then redis.call('DEL', KEYS[2]) end
+return removed
+`)
+
 // Dequeue removes a player from the ranked queue.
 // No-op if the player is not currently queued — returns (false, nil).
 func (s *Service) Dequeue(ctx context.Context, playerID uuid.UUID) (bool, error) {
-	removed, err := s.rdb.ZRem(ctx, keyQueueSortedSet, playerID.String()).Result()
+	removed, err := dequeueScript.Run(ctx, s.rdb,
+		[]string{keyQueueSortedSet, metaKey(playerID)}, playerID.String()).Int()
 	if err != nil {
 		return false, fmt.Errorf("Dequeue: %w", err)
-	}
-	if removed > 0 {
-		s.rdb.Del(ctx, metaKey(playerID))
 	}
 	return removed > 0, nil
 }
