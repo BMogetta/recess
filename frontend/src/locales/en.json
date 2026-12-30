@@ -989,5 +989,15 @@
       }
     },
     "paused": "Achievement tracking is paused. Counters may be behind."
+  },
+  "bots": {
+    "displayName": "Bot {{profile}} #{{n}}",
+    "displayNameNoProfile": "Bot #{{n}}",
+    "profile": {
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard",
+      "aggressive": "Aggressive"
+    }
   }
 }

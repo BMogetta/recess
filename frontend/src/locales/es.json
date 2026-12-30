@@ -989,5 +989,15 @@
       }
     },
     "paused": "El tracking de logros está pausado. Los contadores pueden estar desactualizados."
+  },
+  "bots": {
+    "displayName": "Bot {{profile}} #{{n}}",
+    "displayNameNoProfile": "Bot #{{n}}",
+    "profile": {
+      "easy": "Fácil",
+      "medium": "Medio",
+      "hard": "Difícil",
+      "aggressive": "Agresivo"
+    }
   }
 }

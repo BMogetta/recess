@@ -179,4 +179,29 @@ describe('useGameSession', () => {
     await waitFor(() => expect(result.current.loadError).not.toBeNull())
     expect(result.current.loadError?.message).toBe('network failure')
   })
+
+  it('shows bots by display name and keeps their id', async () => {
+    mockGetSession.mockResolvedValue({
+      session: makeSession(),
+      state: { current_player_id: 'p1', data: {} },
+    })
+    mockGetRoom.mockResolvedValue({
+      room: { id: 'room-1' },
+      players: [
+        { id: 'p1', username: 'alice', is_bot: false, seat: 0 },
+        { id: 'b1', username: 'bot:hard:ab12cd34', is_bot: true, bot_profile: 'hard', seat: 1 },
+      ],
+      settings: {},
+    })
+
+    const { result } = render()
+    await waitFor(() => expect(result.current.roomPlayers).toHaveLength(2))
+    expect(result.current.roomPlayers[1]).toEqual({
+      id: 'b1',
+      username: 'Bot Hard #1',
+      is_bot: true,
+      bot_profile: 'hard',
+    })
+    expect(result.current.roomPlayers[0].username).toBe('alice')
+  })
 })

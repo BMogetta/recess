@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import type { GameData } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { GameSession } from '@/lib/schema-generated.zod'
+import { withBotDisplayNames } from '@/utils/botNames'
 import { asTeamResult, type TeamResult } from '../team-result'
 
 interface UseGameSessionOptions {
@@ -31,7 +33,8 @@ interface UseGameSessionReturn {
  * - Fetches the session once on mount. WS events (move_applied, game_over)
  *   keep the cache in sync — no polling needed.
  * - On WS reconnect, useGameSocket invalidates the session query to resync.
- * - Fetches room players (stale forever — they don't change mid-game).
+ * - Fetches room players (stale forever — they don't change mid-game) and
+ *   gives bots their display name.
  * - Calls onGameOver when the session's finished_at is set on initial load
  *   (covers the "player returns to an already-finished game" case).
  *
@@ -72,13 +75,19 @@ export function useGameSession({
     staleTime: Infinity,
   })
 
-  const roomPlayers =
-    roomData?.players.map(p => ({
-      id: p.id,
-      username: p.username,
-      is_bot: p.is_bot,
-      bot_profile: p.bot_profile,
-    })) ?? []
+  // Renderers show `username`; bots get their display name ("Bot Hard #2")
+  // there, while the id stays the identity.
+  const { t } = useTranslation()
+  const roomPlayers = useMemo(
+    () =>
+      withBotDisplayNames(roomData?.players ?? [], t).map(p => ({
+        id: p.id,
+        username: p.username,
+        is_bot: p.is_bot,
+        bot_profile: p.bot_profile,
+      })),
+    [roomData?.players, t],
+  )
 
   return {
     session,
