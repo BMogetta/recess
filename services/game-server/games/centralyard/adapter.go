@@ -8,8 +8,9 @@ package centralyard
 // the round ends, and Result scores that round. Rounds are independent (every
 // round is a fresh deal), so maximising the current round is the same goal as
 // winning the match, and it keeps a Standard Match rollout three times
-// shorter. A simulated round is also capped at maxRolloutPlies so endless
-// exchange loops cannot stall a search.
+// shorter. The simulation applies the no-progress rule (20 turns without a
+// Supply Deck draw or a sale end the round) from the state's counter, and a
+// simulated round is also capped at maxRolloutPlies as a backstop.
 //
 // # Determinization
 //
@@ -210,6 +211,7 @@ func readView(es engine.GameState) (view, bool) {
 		}
 	}
 	s.t.Discard, _ = parseCards(w.Discard)
+	s.t.Idle = int8(min(max(w.NoProgress, 0), noProgressLimit-1))
 	for g := Card(0); g < numGoods; g++ {
 		s.t.GoodsLeft[g] = int8(len(w.GoodsTokens[g.String()]))
 	}

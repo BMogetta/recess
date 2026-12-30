@@ -28,6 +28,10 @@ const (
 	setupGuards       = 3
 	startingHand      = 5
 	emptyStacksEnd    = 3
+	// noProgressLimit ends the round after this many consecutive turns (10
+	// per player) with no card drawn from the Supply Deck and no sale, so
+	// an exchange loop cannot stall a round forever.
+	noProgressLimit = 20
 )
 
 var cardNames = [...]string{

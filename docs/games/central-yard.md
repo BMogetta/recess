@@ -140,6 +140,7 @@ At the end of a round:
 - **Round End Conditions** (checked immediately after each turn):
   1. **3 Goods Token stacks are completely empty.**
   2. **Supply Deck is exhausted** and cannot refill the Market back to 5 cards.
+  3. **No progress:** 20 consecutive turns (10 per player) pass with no card drawn from the **Supply Deck** and no sale. Exchanges and turns lost to the turn timer count toward the 20; taking a Goods card or the `UTIL_GUARD` cards (whose refill draws from the deck) or selling resets the count to 0. The round is scored normally (Section 7). The count is public, and the game warns both players when few turns remain.
 - **Match End Condition:**
   - The first player to earn **2 `SEAL_RESPECT`** tokens wins the match immediately.
 
@@ -160,6 +161,8 @@ At the end of a round:
    - Yes, because the Market cannot be refilled to 5 cards.
 4. **Can I take only 1 `UTIL_GUARD` if there are 2 in the Market?**
    - No. Action 3 always takes **all** `UTIL_GUARD` cards currently in the Market.
+5. **Can both players keep exchanging forever?**
+   - No. After 20 turns in a row without a deck draw or a sale, the round ends and is scored as it stands (Section 8, condition 3).
 
 ---
 
