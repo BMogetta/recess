@@ -739,6 +739,11 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 }
 
 func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, hub *ws.Hub) {
+	// The first turn starts now, not when the session row was created.
+	// ReschedulePending computes the time left from last_move_at.
+	if err := svc.store.TouchLastMoveAt(ctx, session.ID); err != nil {
+		svc.log.Error("OnAllReady: touch last_move_at", "session_id", session.ID, "error", err)
+	}
 	if svc.timer != nil {
 		svc.timer.CancelReady(session.ID)
 		svc.timer.Schedule(session)

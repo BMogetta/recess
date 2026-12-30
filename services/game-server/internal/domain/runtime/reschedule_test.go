@@ -50,3 +50,23 @@ func TestReschedulePending_UsesRemainingTime(t *testing.T) {
 		t.Errorf("re-armed with %s, want about 15s (60s turn, 45s already used)", got)
 	}
 }
+
+// The first turn starts when everyone is ready, so a restart during it must
+// not count the ready phase against the player on the move.
+func TestOnAllReady_StartsFirstTurnClock(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	gs, _ := seedTimerSession(t, fs, "stub", 2)
+	gs.LastMoveAt = time.Now().Add(-50 * time.Second)
+	fs.Sessions[gs.ID] = gs
+
+	svc := runtime.New(fs, &fakeRegistry{&stubGame{}}, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc.OnAllReady(context.Background(), gs, nil)
+
+	after, err := fs.GetGameSession(context.Background(), gs.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(after.LastMoveAt) > 5*time.Second {
+		t.Errorf("last_move_at = %s ago, want the moment the game started", time.Since(after.LastMoveAt))
+	}
+}
