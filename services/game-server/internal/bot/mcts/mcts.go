@@ -1,12 +1,14 @@
 // Package mcts implements IS-MCTS (Information Set Monte Carlo Tree Search).
-// It is game-agnostic — callers provide a bot.BotAdapter for their specific game.
+// It is game-agnostic: callers provide a bot.BotAdapter for their specific game.
 //
 // Usage:
 //
 //	move, err := mcts.Search(ctx, state, playerID, adapter, cfg)
 //
-// Search honours ctx cancellation and cfg.MaxThinkTime. Wrap ctx with a
-// deadline before calling if you want a hard wall-clock limit:
+// Search stops at cfg.Iterations or when ctx is done, whichever comes first.
+// It does not apply cfg.MaxThinkTime itself: bot.BotPlayer.DecideMove wraps
+// ctx with that deadline, and direct callers that want a wall-clock limit
+// must do the same:
 //
 //	ctx, cancel := context.WithTimeout(ctx, cfg.MaxThinkTime)
 //	defer cancel()
@@ -27,17 +29,21 @@ var ErrNoMoves = bot.ErrNoMoves
 
 // Search runs IS-MCTS from root for playerID and returns the best move found.
 //
-// Algorithm per iteration:
-//  1. Determinize — sample a world state consistent with playerID's knowledge.
-//  2. Select      — walk the tree via UCB1 until a non-fully-expanded node.
-//  3. Expand      — add one new child for an untried move.
-//  4. Rollout     — simulate to terminal using adapter.RolloutPolicy.
-//  5. Backpropagate — propagate result up the tree from playerID's perspective.
+// cfg.Determinizations worlds are sampled up front with adapter.Determinize
+// (one per iteration when it is zero or larger than cfg.Iterations), and the
+// iterations cycle through them. Per iteration:
 //
-// Final move: child of root with the most visits (robust child criterion).
+//  1. Determinize   : take the next sampled world.
+//  2. Select        : walk the tree via UCB1 among the children whose move is
+//     legal in that world, until a node has a legal move with no child.
+//  3. Expand        : add one child for such a move.
+//  4. Rollout       : simulate to terminal using adapter.RolloutPolicy.
+//  5. Backpropagate : propagate result up the tree from playerID's perspective.
 //
-// ctx cancellation is checked at the top of every iteration. Pass a context
-// with a deadline matching cfg.MaxThinkTime for wall-clock enforcement.
+// Final move: the root's most visited child among root's legal moves (robust
+// child criterion).
+//
+// ctx is checked at the top of every iteration.
 func Search(
 	ctx context.Context,
 	root bot.BotGameState,
@@ -50,41 +56,56 @@ func Search(
 		return "", bot.ErrNoMoves
 	}
 
-	rootNode := newNode(nil, "", "", rootMoves)
+	rootNode := newNode(nil, "", "")
+	// Worlds are kept only when they are reused; with Determinizations unset
+	// every iteration samples (and drops) its own.
+	reuse := cfg.Determinizations > 0 && cfg.Determinizations < cfg.Iterations
+	var worlds []bot.BotGameState
 
 	for i := 0; i < cfg.Iterations; i++ {
 		if ctx.Err() != nil {
 			break
 		}
 
-		// 1. Determinize — produce a fully-observable world consistent with
-		//    what playerID can legally know. Each iteration gets an independent
-		//    sample so the search averages over the information set.
-		det := adapter.Determinize(root.Clone(), playerID)
+		// 1. Determinize: a fully observable world consistent with what
+		//    playerID can legally know. Worlds are sampled lazily so a search
+		//    cut short by ctx does not pay for worlds it never uses.
+		var det bot.BotGameState
+		switch {
+		case !reuse:
+			det = adapter.Determinize(root.Clone(), playerID)
+		case len(worlds) < cfg.Determinizations:
+			worlds = append(worlds, adapter.Determinize(root.Clone(), playerID))
+			// Adapters must not mutate their input, but a kept world is
+			// reused, so the search gets its own copy.
+			det = worlds[len(worlds)-1].Clone()
+		default:
+			det = worlds[i%len(worlds)].Clone()
+		}
 
-		// 2 & 3. Select + Expand — walk to a node to evaluate.
+		// 2 & 3. Select + Expand.
 		n, state := selectAndExpand(rootNode, det, adapter, cfg.ExplorationC)
 
-		// 4. Rollout — random/heuristic playout to a terminal state.
+		// 4. Rollout.
 		score := rollout(state, adapter, playerID)
 
-		// 5. Backpropagate — update visit counts and wins from playerID's perspective.
+		// 5. Backpropagate.
 		n.backpropagate(score, playerID)
 	}
 
-	if len(rootNode.children) == 0 {
-		// All iterations were cancelled before a single expansion.
-		// Fall back to the first legal move rather than returning an error,
-		// so the bot never deadlocks a live game.
+	best := rootNode.mostVisited(adapter.CurrentPlayer(root), rootMoves)
+	if best == nil {
+		// Every iteration was cancelled before a single expansion. Fall back
+		// to the first legal move rather than returning an error, so the bot
+		// never deadlocks a live game.
 		return rootMoves[0], nil
 	}
-
-	return rootNode.mostVisited().move, nil
+	return best.move, nil
 }
 
-// selectAndExpand walks the tree from n using UCB1 until it finds a node that
-// is not fully expanded, then expands it by one child. Returns the new (or
-// terminal) node and the game state at that node.
+// selectAndExpand walks the tree from n using UCB1 over the children legal in
+// state until it reaches a node with an untried legal move, then expands one.
+// Returns the new (or terminal) node and the game state at that node.
 func selectAndExpand(
 	n *node,
 	state bot.BotGameState,
@@ -96,45 +117,24 @@ func selectAndExpand(
 			return n, state
 		}
 
-		// Guard: if a non-terminal state has no legal moves, treat it as
-		// terminal to avoid expanding a dead-end node that would panic bestChild.
-		moves := adapter.ValidMoves(state)
-		if len(moves) == 0 {
+		// Guard: a non-terminal state with no legal moves is a dead end.
+		legal := adapter.ValidMoves(state)
+		if len(legal) == 0 {
 			return n, state
 		}
 
-		if !n.isFullyExpanded() {
-			return expand(n, state, adapter)
+		// The player acting is the current player before the move.
+		actingPlayer := adapter.CurrentPlayer(state)
+		n.markAvailable(actingPlayer, legal)
+		if untried := n.untried(actingPlayer, legal); len(untried) > 0 {
+			move := untried[len(untried)-1]
+			return n.expand(move, actingPlayer), adapter.ApplyMove(state, move)
 		}
 
-		if len(n.children) == 0 {
-			return n, state
-		}
-
-		best := n.bestChild(explorationC)
+		best := n.selectChild(actingPlayer, legal, explorationC)
 		state = adapter.ApplyMove(state, best.move)
 		n = best
 	}
-}
-
-// expand picks the last untried move from n, applies it to state, creates a
-// child node, and returns the child with the resulting state.
-func expand(
-	n *node,
-	state bot.BotGameState,
-	adapter bot.BotAdapter,
-) (*node, bot.BotGameState) {
-	// The player acting is the current player before the move is applied.
-	actingPlayer := adapter.CurrentPlayer(state)
-
-	// Pop the last untried move (order is irrelevant).
-	move := n.untriedMoves[len(n.untriedMoves)-1]
-
-	nextState := adapter.ApplyMove(state, move)
-	childMoves := adapter.ValidMoves(nextState)
-
-	child := n.expand(move, actingPlayer, childMoves)
-	return child, nextState
 }
 
 // rollout simulates from state to a terminal state using adapter.RolloutPolicy

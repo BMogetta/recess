@@ -15,7 +15,10 @@ type PersonalityProfile struct {
 	// Name is the unique identifier for this profile (e.g. "easy", "hard").
 	Name string
 
-	// MCTS parameters.
+	// MCTS parameters. Iterations caps the search. Determinizations is how
+	// many worlds (samples of the hidden information) it draws and cycles
+	// through: fewer worlds give a coarser picture of what opponents may
+	// hold. ExplorationC is the UCB1 exploration constant.
 	Iterations       int
 	Determinizations int
 	ExplorationC     float64

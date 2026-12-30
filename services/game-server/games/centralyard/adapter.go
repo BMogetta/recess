@@ -404,9 +404,10 @@ func (a *Adapter) Result(s bot.BotGameState, playerID engine.PlayerID) float64 {
 	return 0.9*outcome + 0.1*shaped
 }
 
-// ApplyMove applies m to a copy of s. A move that is illegal in this
-// determinization (IS-MCTS reuses tree moves across samples) is replaced by
-// a rollout-policy move, so the substitute is not always the same fixed move.
+// ApplyMove applies m to a copy of s. The search only applies moves legal in
+// the current determinization; as a safeguard, an illegal move is replaced
+// by a rollout-policy move, so the substitute is not always the same fixed
+// move.
 func (a *Adapter) ApplyMove(s bot.BotGameState, m bot.BotMove) bot.BotGameState {
 	src, ok := sim(s)
 	if !ok || src.over {

@@ -14,10 +14,10 @@ const otherPlayerID engine.PlayerID = "player-b"
 
 // TestNode_UCB1_Unvisited asserts that an unvisited node returns +Inf.
 func TestNode_UCB1_Unvisited(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`})
+	root := mcts.NewTestNode()
 	root.SetVisits(10)
 
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, nil)
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
 
 	got := child.UCB1(1.41)
 	if !math.IsInf(got, 1) {
@@ -27,10 +27,10 @@ func TestNode_UCB1_Unvisited(t *testing.T) {
 
 // TestNode_UCB1_PureExploitation asserts exploitation term with explorationC=0.
 func TestNode_UCB1_PureExploitation(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`})
+	root := mcts.NewTestNode()
 	root.SetVisits(10)
 
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, nil)
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
 	child.SetVisits(5)
 	child.SetWins(4)
 
@@ -43,13 +43,16 @@ func TestNode_UCB1_PureExploitation(t *testing.T) {
 
 // TestNode_UCB1_Standard asserts the full UCB1 formula with a non-zero C.
 func TestNode_UCB1_Standard(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`})
+	root := mcts.NewTestNode()
 	root.SetVisits(10)
 
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, nil)
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
 	child.SetVisits(2)
 	child.SetWins(1)
+	child.SetAvail(10)
 
+	// The exploration term counts the times the move was available, not the
+	// parent's visits (IS-MCTS: a move is not legal in every world).
 	// exploitation = 1/2 = 0.5
 	// exploration  = 1.41 * sqrt(ln(10)/2) = 1.41 * sqrt(1.1513) = 1.41 * 1.0730 ≈ 1.5130
 	// total ≈ 2.013
@@ -72,9 +75,9 @@ func TestNode_UCB1_Standard(t *testing.T) {
 //	child      (playerA): wins += 1.0
 //	root       ("")     : wins += 1-1.0 = 0.0  (root player is "" ≠ playerA)
 func TestNode_Backpropagate_WinForPlayerID(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`, `{"take":2}`})
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, []bot.BotMove{`{"take":1}`})
-	grandchild := child.NewTestChild(`{"take":1}`, otherPlayerID, nil)
+	root := mcts.NewTestNode()
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
+	grandchild := child.NewTestChild(`{"take":1}`, otherPlayerID)
 
 	grandchild.Backpropagate(1.0, testPlayerID)
 
@@ -94,9 +97,9 @@ func TestNode_Backpropagate_WinForPlayerID(t *testing.T) {
 //	child      (playerA): wins += 0.0
 //	root       ("")     : wins += 1-0.0 = 1.0
 func TestNode_Backpropagate_LossForPlayerID(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`, `{"take":2}`})
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, []bot.BotMove{`{"take":1}`})
-	grandchild := child.NewTestChild(`{"take":1}`, otherPlayerID, nil)
+	root := mcts.NewTestNode()
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
+	grandchild := child.NewTestChild(`{"take":1}`, otherPlayerID)
 
 	grandchild.Backpropagate(0.0, testPlayerID)
 
@@ -108,8 +111,8 @@ func TestNode_Backpropagate_LossForPlayerID(t *testing.T) {
 // TestNode_Backpropagate_MultipleUpdates asserts accumulation over multiple
 // backpropagations.
 func TestNode_Backpropagate_MultipleUpdates(t *testing.T) {
-	root := mcts.NewTestNode([]bot.BotMove{`{"take":1}`})
-	child := root.NewTestChild(`{"take":1}`, testPlayerID, nil)
+	root := mcts.NewTestNode()
+	child := root.NewTestChild(`{"take":1}`, testPlayerID)
 
 	child.Backpropagate(1.0, testPlayerID) // child wins+=1.0, root wins+=0.0
 	child.Backpropagate(0.0, testPlayerID) // child wins+=0.0, root wins+=1.0
@@ -117,6 +120,57 @@ func TestNode_Backpropagate_MultipleUpdates(t *testing.T) {
 
 	assertNode(t, "child", child, 3, 1.5)
 	assertNode(t, "root", root, 3, 1.5)
+}
+
+// Selection must ignore children whose move is illegal in the current world,
+// and count availability only for the legal ones.
+func TestNode_SelectChild_OnlyLegalChildren(t *testing.T) {
+	root := mcts.NewTestNode()
+	a := root.NewTestChild(`{"take":1}`, testPlayerID)
+	b := root.NewTestChild(`{"take":2}`, testPlayerID)
+	a.SetVisits(10)
+	a.SetWins(10) // far better, but illegal in this world
+	b.SetVisits(10)
+	b.SetWins(1)
+
+	got := root.SelectChild(testPlayerID, []bot.BotMove{`{"take":2}`, `{"take":3}`}, 1.41)
+	if got == nil || got.Move() != `{"take":2}` {
+		t.Fatalf("SelectChild picked %v, want the only legal child", got)
+	}
+	if a.Avail() != 1 || b.Avail() != 2 {
+		t.Errorf("avail a=%d b=%d, want 1 and 2", a.Avail(), b.Avail())
+	}
+	if root.SelectChild(testPlayerID, []bot.BotMove{`{"take":3}`}, 1.41) != nil {
+		t.Error("SelectChild returned a child although none is legal")
+	}
+	if u := root.Untried(testPlayerID, []bot.BotMove{`{"take":1}`, `{"take":3}`}); len(u) != 1 || u[0] != `{"take":3}` {
+		t.Errorf("Untried = %v, want [take 3]", u)
+	}
+	if mv := root.MostVisited(testPlayerID, []bot.BotMove{`{"take":2}`}); mv == nil || mv.Move() != `{"take":2}` {
+		t.Errorf("MostVisited = %v, want the legal child", mv)
+	}
+}
+
+// The same move by two different players is two children: who acts next can
+// depend on the sampled world, and merging them would credit one player's
+// results to the other.
+func TestNode_ChildrenAreKeyedByPlayerAndMove(t *testing.T) {
+	root := mcts.NewTestNode()
+	a := root.NewTestChild(`{"card":"ping"}`, testPlayerID)
+	b := root.NewTestChild(`{"card":"ping"}`, otherPlayerID)
+	a.SetVisits(3)
+	b.SetVisits(7)
+
+	legal := []bot.BotMove{`{"card":"ping"}`}
+	if got := root.MostVisited(testPlayerID, legal); got == nil || got.Visits() != 3 {
+		t.Errorf("player A's child: got %v", got)
+	}
+	if got := root.MostVisited(otherPlayerID, legal); got == nil || got.Visits() != 7 {
+		t.Errorf("player B's child: got %v", got)
+	}
+	if u := root.Untried("player-c", legal); len(u) != 1 {
+		t.Errorf("a third player's move must be untried, got %v", u)
+	}
 }
 
 // ---------------------------------------------------------------------------
