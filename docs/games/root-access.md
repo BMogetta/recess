@@ -205,10 +205,11 @@ The text leaves room for the readings below. Each is what the code does; please 
 
 ### Rules readings and mismatches
 8. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
-9. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
-10. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+9. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
 
 ---
 
 ## 12. Localization
 Code, identifiers and this document use the English names. The Spanish UI keeps the English game and card names: Root Access, Backdoor, Ping, Sniffer, Buffer Overflow, Firewall, Reboot, Debugger, Swap, Encrypted Key and Root (shown in capitals such as ENCRYPTED_KEY). The deck is "the Repository" in English and "Repository" in Spanish. Tokens are "Access Tokens" in both. The Spanish strings are: "Ronda" (Round), "Mazo" (Deck), "Tu mano" (Your hand), "Apartadas" (Set aside), "Protegido" (Protected), "Eliminado" (Eliminated), "Descartes" (Discards), "Historial de descartes" (Discard history), "Bonus de Backdoor" (Backdoor bonus), "Objetivo" (Objective), "Turnos" (Turn flow), "Condiciones de victoria" (Win conditions), "Referencia de cartas" (Card reference) and "Reglas especiales" (Special rules). The Spanish UI uses the voseo ("Elegí objetivo", "Jugá una carta").
+
+The rules panel is fully translated: its section texts, the tokens-to-win table ("Jugadores", "Tokens para ganar") and the card reference table (column headers and each card's effect, under `rootaccess.cardEffects`) come from the locale files. The English effect texts are the same ones printed on the card faces. A test checks that every key the game's components pass to `t()` exists in both the English and Spanish locales.

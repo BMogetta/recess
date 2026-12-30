@@ -1,9 +1,15 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { i18n } from '@/lib/i18n'
+import en from '@/locales/en.json' with { type: 'json' }
 import { CARD_META, type CardName } from '../CardDisplay'
 import { RootAccessRules } from '../Rules'
 
 describe('RootAccessRules', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   it('renders all sections', () => {
     render(<RootAccessRules />)
     expect(screen.getByText('Objective')).toBeInTheDocument()
@@ -25,6 +31,28 @@ describe('RootAccessRules', () => {
     render(<RootAccessRules />)
     expect(screen.getByText(CARD_META.ping.effect)).toBeInTheDocument()
     expect(screen.getByText(CARD_META.root.effect)).toBeInTheDocument()
+  })
+
+  // The table and the card faces must not drift apart.
+  it('uses the card-face effect text in English', () => {
+    for (const card of Object.keys(CARD_META) as CardName[]) {
+      expect(en.rootaccess.cardEffects[card]).toBe(CARD_META[card].effect)
+    }
+  })
+
+  it('renders the section texts, not raw keys', () => {
+    render(<RootAccessRules />)
+    expect(screen.getByText(en.rootaccess.drawCard)).toBeInTheDocument()
+    expect(screen.getByText(en.rootaccess.winSharedGoal)).toBeInTheDocument()
+    expect(screen.getByText(en.rootaccess.ruleEncrypted)).toBeInTheDocument()
+    expect(screen.queryByText(/^rootaccess\./)).not.toBeInTheDocument()
+  })
+
+  it('translates the tables in Spanish', async () => {
+    await i18n.changeLanguage('es')
+    render(<RootAccessRules />)
+    expect(screen.getByText('Tokens para ganar')).toBeInTheDocument()
+    expect(screen.getByText('Debe jugarse si también tenés REBOOT o SWAP.')).toBeInTheDocument()
   })
 
   it('renders tokens-to-win table', () => {
