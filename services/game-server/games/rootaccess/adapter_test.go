@@ -507,3 +507,49 @@ func TestLegalMoves_DebuggerPendingWithShortDeck(t *testing.T) {
 		}
 	}
 }
+
+// Determinize must read only what the observer may see: the full server state
+// (room bots) and the filtered state (bot-runner) must give worlds of the
+// same shape, and none of the real hidden values may survive.
+func TestDeterminize_ReadsOnlyWhatTheObserverSees(t *testing.T) {
+	adapter := botadapter.New()
+	full := initState(t, "p1", "p2")
+	full.CurrentPlayerID = "p1"
+	filtered := game.FilterState(full, "p1")
+
+	realDeck := getDeck(full)
+	realFaceDown, _ := full.Data["set_aside_face_down"].(string)
+	realSeed := full.Data["game_seed"]
+	realOpp := getAdapterHand(full, "p2")[0]
+
+	for name, view := range map[string]engine.GameState{"full": full, "filtered": filtered} {
+		oppCards := map[string]bool{}
+		faceDowns := map[string]bool{}
+		for i := 0; i < 200; i++ {
+			ds := adapter.Determinize(toBotState(view), "p1").EngineState()
+
+			if got := len(getDeck(ds)); got != len(realDeck) {
+				t.Fatalf("%s: deck has %d cards, the real one %d", name, got, len(realDeck))
+			}
+			opp := getAdapterHand(ds, "p2")
+			if len(opp) != 1 {
+				t.Fatalf("%s: opponent holds %d cards, want 1", name, len(opp))
+			}
+			faceDown, _ := ds.Data["set_aside_face_down"].(string)
+			if faceDown == "" {
+				t.Fatalf("%s: the face-down card is missing", name)
+			}
+			if ds.Data["game_seed"] == realSeed {
+				t.Fatalf("%s: the real shuffle seed survived determinization", name)
+			}
+			oppCards[opp[0]] = true
+			faceDowns[faceDown] = true
+		}
+		if len(oppCards) < 2 {
+			t.Errorf("%s: opponent card is always %v (real %s)", name, oppCards, realOpp)
+		}
+		if len(faceDowns) < 2 {
+			t.Errorf("%s: face-down card is always %v (real %s)", name, faceDowns, realFaceDown)
+		}
+	}
+}

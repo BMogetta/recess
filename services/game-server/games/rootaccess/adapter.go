@@ -9,9 +9,12 @@
 //  1. Collect all cards visible to the bot: own hand, all discard piles,
 //     set-aside face-up cards (2-player variant).
 //  2. Compute the unknown pool: full deck composition minus all visible cards.
-//  3. Sample without replacement from the unknown pool to assign one card to
-//     each active opponent's hand.
-//  4. Remaining unknown cards become the determinized deck in shuffled order.
+//  3. Sample without replacement from the unknown pool to refill each active
+//     opponent's hand to its public size.
+//  4. Then the deck, to its public length, in shuffled order.
+//  5. The card left over, if any, is the face-down set-aside card.
+//  6. The shuffle seed is replaced, so rollouts that cross into the next
+//     round deal a random one instead of the real one.
 //
 // Running multiple MCTS searches over independently sampled worlds (IS-MCTS)
 // averages out the uncertainty.
@@ -67,8 +70,11 @@ func (a *Adapter) CurrentPlayer(s bot.BotGameState) engine.PlayerID {
 // Determinize
 // ---------------------------------------------------------------------------
 
-// Determinize replaces hidden information (opponent hands, deck order) with a
-// plausible sample consistent with the bot's observations.
+// Determinize replaces hidden information (opponent hands, deck order, the
+// face-down set-aside card and the shuffle seed) with a plausible sample
+// consistent with the bot's observations. It reads only what observer may
+// see, so the full server state (room bots) and the filtered state (the
+// bot-runner) sample from the same distribution.
 func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) bot.BotGameState {
 	s := state.EngineState()
 
@@ -80,32 +86,76 @@ func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) 
 	}
 	pool = shuffled
 
-	// Work on a copy of the engine state — EngineState() returns by value
+	// Work on a copy of the engine state: EngineState() returns by value
 	// so we can mutate freely and wrap in a new BotGameState at the end.
 	cs := state.Clone().EngineState()
 
 	players := getStringSlice(cs.Data, "players")
 	eliminated := getStringSlice(cs.Data, "eliminated")
 	hands := getHands(cs.Data)
+	counts := publicHandCounts(s)
+	deckLen := len(getStringSlice(s.Data, "deck"))
+
+	take := func(n int) []string {
+		n = min(n, len(pool))
+		out := append([]string{}, pool[:n]...)
+		pool = pool[n:]
+		return out
+	}
 
 	for _, pid := range players {
 		if pid == string(playerID) {
 			continue
 		}
 		if isEliminated(pid, eliminated) {
+			hands[pid] = []string{}
 			continue
 		}
-		if len(pool) == 0 {
-			break
-		}
-		hands[pid] = []string{pool[0]}
-		pool = pool[1:]
+		hands[pid] = take(counts[pid])
 	}
 	cs.Data["hands"] = handsToAny(hands)
-	cs.Data["deck"] = pool
+	cs.Data["deck"] = take(deckLen)
 
-	// Wrap the mutated copy in a new BotGameState.
+	// Whatever is left is the face-down set-aside card, or nothing once a
+	// Reboot on an empty deck has used it.
+	cs.Data["set_aside_face_down"] = ""
+	if len(pool) > 0 {
+		cs.Data["set_aside_face_down"] = pool[0]
+	}
+
+	// The real seed would let rollouts deal the actual next rounds.
+	seed, err := randutil.Intn(1 << 31)
+	if err != nil {
+		seed = rand.Intn(1 << 31)
+	}
+	cs.Data["game_seed"] = seed
+
+	// Reveals addressed to other players are not the observer's to read.
+	delete(cs.Data, "private_reveals")
+
 	return bot.NewBotState(cs)
+}
+
+// publicHandCounts returns how many cards each player holds. Hand sizes are
+// public at the table: the filtered state carries hand_counts, the full
+// state the hands themselves.
+func publicHandCounts(s engine.GameState) map[string]int {
+	out := map[string]int{}
+	if raw, ok := s.Data["hand_counts"].(map[string]any); ok {
+		for id, v := range raw {
+			switch n := v.(type) {
+			case int:
+				out[id] = n
+			case float64:
+				out[id] = int(n)
+			}
+		}
+		return out
+	}
+	for id, hand := range getHands(s.Data) {
+		out[id] = len(hand)
+	}
+	return out
 }
 
 // collectVisible returns all cards observable by playerID:
