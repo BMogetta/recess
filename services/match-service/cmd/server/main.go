@@ -176,7 +176,7 @@ func main() {
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb, ratingConn, gameConn)...))
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb)...))
 
 	schemaReg, err := sharedmw.NewSchemaRegistry()
 	if err != nil {

@@ -50,7 +50,7 @@ Every service serves two probes on its HTTP port, with no Traefik route:
 | `ws-gateway` | Redis, user-service | game-server: only room sockets need it, and the game is down with it anyway |
 | `rating-service` | Postgres, Redis | |
 | `notification-service` | Postgres, Redis | user-service: only friend-request actions |
-| `match-service` | Redis, rating-service, game-server | Nothing. Joining needs rating-service and accepting needs game-server; leaving and declining need only Redis but go down with the rest, accepted so a replica that cannot form matches takes no queue traffic |
+| `match-service` | Redis | rating-service and game-server, on purpose: joining and accepting fail per request when a peer is down, while leaving and declining (Redis only) keep working. Probing downstream peers would cascade their outages into this service |
 
 Unleash and the OTel exporter are optional everywhere and never fail
 readiness. The gRPC checks form no cycle (user-service, rating-service and
