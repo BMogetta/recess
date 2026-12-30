@@ -72,86 +72,88 @@ export function LeaderboardPanel({ gameId }: Props) {
       ) : entries.length === 0 ? (
         <p className={styles.empty}>{t('lobby.leaderboard.empty')}</p>
       ) : (
-        <table {...testId('leaderboard-table')} className={styles.table}>
-          <thead>
-            <tr>
-              <ColumnHeader short='#' full={t('lobby.leaderboard.rank')} numeric={false} />
-              <th scope='col'>{t('lobby.leaderboard.player')}</th>
-              <th scope='col'>{t('lobby.leaderboard.rating')}</th>
-              <ColumnHeader
-                short={t('lobby.leaderboard.gamesShort')}
-                full={t('lobby.leaderboard.games')}
-              />
-              <ColumnHeader
-                short={t('lobby.leaderboard.winsShort')}
-                full={t('lobby.leaderboard.wins')}
-              />
-              <ColumnHeader
-                short={t('lobby.leaderboard.lossesShort')}
-                full={t('lobby.leaderboard.losses')}
-              />
-              <ColumnHeader
-                short={t('lobby.leaderboard.drawsShort')}
-                full={t('lobby.leaderboard.draws')}
-              />
-              <ColumnHeader
-                short={t('lobby.leaderboard.winRateShort')}
-                full={t('lobby.leaderboard.winRate')}
-              />
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((e: LeaderboardEntry) => (
-              <tr key={e.player_id} {...testId('leaderboard-row')}>
-                <td className={styles.rank}>{e.rank}</td>
-                <td>
-                  <Link
-                    to='/profile/$playerId'
-                    params={{ playerId: e.player_id }}
-                    className={styles.player}
-                  >
-                    <span className={styles.playerName}>{e.username}</span>
-                    {e.is_bot && (
-                      <span className={styles.botBadge}>
-                        {t('room.bot')}
-                        {e.bot_profile && (
-                          <>
-                            <span className={styles.botBadgeSep} aria-hidden='true'>
-                              ·
-                            </span>
-                            <span className={styles.botBadgeProfile}>{e.bot_profile}</span>
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </Link>
-                </td>
-                <td className={styles.rating}>{Math.round(e.display_rating)}</td>
-                <td className={styles.num} {...testId(`leaderboard-games-${e.player_id}`)}>
-                  {e.games_played}
-                </td>
-                <td
-                  className={`${styles.num} ${styles.win}`}
-                  {...testId(`leaderboard-wins-${e.player_id}`)}
-                >
-                  {e.wins}
-                </td>
-                <td
-                  className={`${styles.num} ${styles.loss}`}
-                  {...testId(`leaderboard-losses-${e.player_id}`)}
-                >
-                  {e.losses}
-                </td>
-                <td className={styles.num} {...testId(`leaderboard-draws-${e.player_id}`)}>
-                  {e.draws}
-                </td>
-                <td className={styles.num} {...testId(`leaderboard-winrate-${e.player_id}`)}>
-                  {winRate(e)}
-                </td>
+        <div className={styles.tableScroll}>
+          <table {...testId('leaderboard-table')} className={styles.table}>
+            <thead>
+              <tr>
+                <ColumnHeader short='#' full={t('lobby.leaderboard.rank')} numeric={false} />
+                <th scope='col'>{t('lobby.leaderboard.player')}</th>
+                <th scope='col'>{t('lobby.leaderboard.rating')}</th>
+                <ColumnHeader
+                  short={t('lobby.leaderboard.gamesShort')}
+                  full={t('lobby.leaderboard.games')}
+                />
+                <ColumnHeader
+                  short={t('lobby.leaderboard.winsShort')}
+                  full={t('lobby.leaderboard.wins')}
+                />
+                <ColumnHeader
+                  short={t('lobby.leaderboard.lossesShort')}
+                  full={t('lobby.leaderboard.losses')}
+                />
+                <ColumnHeader
+                  short={t('lobby.leaderboard.drawsShort')}
+                  full={t('lobby.leaderboard.draws')}
+                />
+                <ColumnHeader
+                  short={t('lobby.leaderboard.winRateShort')}
+                  full={t('lobby.leaderboard.winRate')}
+                />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {entries.map((e: LeaderboardEntry) => (
+                <tr key={e.player_id} {...testId('leaderboard-row')}>
+                  <td className={styles.rank}>{e.rank}</td>
+                  <td>
+                    <Link
+                      to='/profile/$playerId'
+                      params={{ playerId: e.player_id }}
+                      className={styles.player}
+                    >
+                      <span className={styles.playerName}>{e.username}</span>
+                      {e.is_bot && (
+                        <span className={styles.botBadge}>
+                          {t('room.bot')}
+                          {e.bot_profile && (
+                            <>
+                              <span className={styles.botBadgeSep} aria-hidden='true'>
+                                ·
+                              </span>
+                              <span className={styles.botBadgeProfile}>{e.bot_profile}</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </Link>
+                  </td>
+                  <td className={styles.rating}>{Math.round(e.display_rating)}</td>
+                  <td className={styles.num} {...testId(`leaderboard-games-${e.player_id}`)}>
+                    {e.games_played}
+                  </td>
+                  <td
+                    className={`${styles.num} ${styles.win}`}
+                    {...testId(`leaderboard-wins-${e.player_id}`)}
+                  >
+                    {e.wins}
+                  </td>
+                  <td
+                    className={`${styles.num} ${styles.loss}`}
+                    {...testId(`leaderboard-losses-${e.player_id}`)}
+                  >
+                    {e.losses}
+                  </td>
+                  <td className={styles.num} {...testId(`leaderboard-draws-${e.player_id}`)}>
+                    {e.draws}
+                  </td>
+                  <td className={styles.num} {...testId(`leaderboard-winrate-${e.player_id}`)}>
+                    {winRate(e)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )

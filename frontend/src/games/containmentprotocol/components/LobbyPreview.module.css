@@ -1,0 +1,84 @@
+/* Lobby vignette: system stacks on a blueprint grid, a clued hidden card and
+   the scan tokens. */
+
+/* Registered so a container query length in --cp-card-size resolves where it
+   is declared (against the preview), not inside each card's own container.
+   Same registration as the in-game stylesheet, which may load later or not. */
+@property --cp-card-size {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 90px;
+}
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  --cp-line: color-mix(in srgb, var(--color-sheet-tint-blue) 14%, transparent);
+  background-color: color-mix(in srgb, var(--color-sheet-tint-blue) 6%, var(--color-bg-base));
+  background-image:
+    linear-gradient(var(--cp-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cp-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: center;
+  overflow: hidden;
+}
+
+.stacks {
+  display: flex;
+  gap: 2.5cqw;
+  /* ModuleCard sizes itself from --cp-card-size (its height). */
+  --cp-card-size: min(40cqh, 17cqw);
+}
+
+.root[data-variant="thumb"] .stacks {
+  --cp-card-size: 74cqh;
+}
+
+.hand {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  --cp-card-size: min(40cqh, 17cqw);
+}
+
+.scan {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: var(--space-1);
+  margin-inline-start: 3cqw;
+}
+
+.token {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--color-sheet-tint-blue);
+  background: var(--color-sheet-tint-blue);
+}
+
+.token[data-spent] {
+  background: transparent;
+  opacity: 0.5;
+}
+
+/* Systems come online one after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-variant="hero"] .slot {
+    animation: online 360ms ease-out both;
+    animation-delay: calc(var(--i) * 70ms);
+  }
+}
+
+@keyframes online {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}

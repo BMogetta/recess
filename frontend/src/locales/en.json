@@ -131,6 +131,33 @@
       "borderwatch": "Borderwatch",
       "containmentprotocol": "Containment Protocol"
     },
+    "showcase": {
+      "label": "Games",
+      "carousel": "carousel",
+      "slide": "game",
+      "pickerLabel": "Choose a game",
+      "position": "{{index}} of {{count}}: {{name}}",
+      "previous": "Previous game",
+      "next": "Next game",
+      "minutes": "{{min}}–{{max}} min",
+      "badgesLabel": "Modes",
+      "ranked": "Ranked",
+      "coop": "Co-op",
+      "modes": {
+        "base": "Base",
+        "orders": "Orders",
+        "standard": "Best of 3",
+        "quick": "Quick",
+        "advanced": "Advanced"
+      },
+      "pitch": {
+        "tictactoe": "Three in a row on a 3×3 grid. The quick duel behind ranked play.",
+        "rootaccess": "Hold the highest process or be the last connection standing. Scan, bluff and swap your way to root.",
+        "centralyard": "Trade contraband in the prison yard, sell in sets and earn Respect Seals.",
+        "borderwatch": "Build troop formations along nine border posts. Secure three in a row or any five.",
+        "containmentprotocol": "Play as one team: clue each other about cards you cannot see and build every cable system from 1 to 5."
+      }
+    },
     "leaderboard": {
       "title": "Leaderboard",
       "showBots": "Show bots",

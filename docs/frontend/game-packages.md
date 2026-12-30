@@ -50,6 +50,7 @@ Games are registered in `src/games/registry.tsx`:
 
 - `GAME_RENDERERS` -- maps `gameId` to a React component
 - `GAME_RULES` -- entries with `id`, `label`, and `rules` component for the Rules modal
+- `GAME_LOBBY_PREVIEWS` -- maps `gameId` to the decorative vignette the lobby showcase draws for the game (`variant` `'hero'` or `'thumb'`); see `docs/adding-a-game.md`
 
 ## Card UI Kit
 

@@ -39,7 +39,11 @@ export function Lobby() {
     onError: e => toast.showError(catchToAppError(e)),
   })
 
-  const effectiveGame = selectedGame || gameList[0]?.id || ''
+  // A selection that a flag has since hidden falls back to the first game, so
+  // the stage and the create action always agree.
+  const effectiveGame = gameList.some(g => g.id === selectedGame)
+    ? selectedGame
+    : gameList[0]?.id || ''
 
   return (
     <div className={`${styles.root} page-enter`}>
@@ -55,13 +59,16 @@ export function Lobby() {
       )}
 
       <main className={styles.main}>
-        <div className={styles.left}>
+        <div className={styles.feature}>
           <NewGamePanel
             gameList={gameList}
             effectiveGame={effectiveGame}
             onGameChange={setSelectedGame}
             disabled={!!activeSession}
           />
+        </div>
+
+        <div className={styles.left}>
           <OpenRooms disabled={!!activeSession} />
         </div>
 

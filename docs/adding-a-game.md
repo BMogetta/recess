@@ -262,7 +262,16 @@ mygame: MyGameRenderer,
 
 Both `GAME_RENDERERS` and `GAME_RULES` are consumed dynamically — `features/game/`, `features/game/Replay.tsx`, and `ui/RulesModal.tsx` only know the registry contract, not your specific game.
 
-### 3. Card-Based Games
+### 3. Lobby Preview
+
+The lobby features each game in a showcase: a stage with a vignette of the game's table, a one-line pitch, the player count, a typical duration and mode badges, above a row of game tiles. Every game provides that vignette.
+
+- Add `components/LobbyPreview.tsx` (with `/** @package */`) exporting `MyGameLobbyPreview({ variant })`, and re-export it from the barrel. `variant` is `'hero'` for the stage and `'thumb'` for the picker tile.
+- Compose it from the game's own pieces (card faces, tokens, board marks) on a table surface of its own. It must fill its container (size with container query units, the container is the preview's root), carry `aria-hidden`, and wrap any entrance animation in `@media (prefers-reduced-motion: no-preference)`.
+- Register it in `GAME_LOBBY_PREVIEWS` in `registry.tsx`. A game without one falls back to its initial.
+- Add the pitch to `lobby.showcase.pitch.mygame` in `src/locales/{en,es}.json`, and the duration and modes to `GAME_SHOWCASE` in `features/lobby/gameShowcase.ts`. The stage accent comes from a semantic color token per game in `features/lobby/components/GameShowcase.module.css`.
+
+### 4. Card-Based Games
 
 If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
@@ -288,5 +297,6 @@ Frontend:
 
 - [ ] Game package in `frontend/src/games/mygame/` with barrel export
 - [ ] `/** @package */` on all internal exports
-- [ ] Registered in `frontend/src/games/registry.tsx` (renderer + rules)
+- [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules and lobby preview)
+- [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`

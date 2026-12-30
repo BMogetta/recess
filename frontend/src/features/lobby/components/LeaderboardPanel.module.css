@@ -1,4 +1,5 @@
 .section {
+  min-width: 0;
   padding: var(--space-4);
   background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 60%);
   border: 1px solid var(--color-border);
@@ -54,6 +55,15 @@
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   padding: var(--space-6) 0;
+}
+
+/* The stats table can be wider than the side column (long Spanish column
+   headers at 1280px): it scrolls inside its own box, never the page. The box
+   is positioned so the table's absolutely placed screen-reader text is
+   clipped with it. */
+.tableScroll {
+  position: relative;
+  overflow-x: auto;
 }
 
 .table {
@@ -202,6 +212,15 @@
 }
 
 @media (max-width: 640px) {
+  /* The stats table can be wider than the side column (long Spanish column
+   headers at 1280px): it scrolls inside its own box, never the page. The box
+   is positioned so the table's absolutely placed screen-reader text is
+   clipped with it. */
+  .tableScroll {
+    position: relative;
+    overflow-x: auto;
+  }
+
   .table {
     font-size: var(--text-xs);
   }

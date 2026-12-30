@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { QueueStatus, useQueueStore } from '@/stores/queueStore'
@@ -20,11 +20,11 @@ vi.mock('../api', () => ({
   queue: { join: vi.fn(), leave: vi.fn(), accept: vi.fn(), decline: vi.fn() },
 }))
 
-function renderPanel() {
+function renderPanel(effectiveGame = 'tictactoe') {
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <NewGamePanel gameList={[]} effectiveGame='tictactoe' onGameChange={() => {}} />
+      <NewGamePanel gameList={[]} effectiveGame={effectiveGame} onGameChange={() => {}} />
     </QueryClientProvider>,
   )
 }
@@ -102,5 +102,34 @@ describe('NewGamePanel queue status', () => {
 
     expect(await screen.findByTestId('queue-elapsed')).toBeInTheDocument()
     expect(screen.queryByTestId('queue-estimate')).toBeNull()
+  })
+})
+
+describe('NewGamePanel ranked mode', () => {
+  beforeEach(() => {
+    useQueueStore.getState().clearQueue()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('offers ranked play on the ranked game only', () => {
+    renderPanel('rootaccess')
+    expect(screen.queryByTestId('tab-ranked')).toBeNull()
+    expect(screen.getByTestId('create-room-btn')).toBeInTheDocument()
+  })
+
+  it('keeps a live search open on any game', () => {
+    useQueueStore.getState().setQueued(Date.now(), null)
+    renderPanel('rootaccess')
+    expect(screen.getByTestId('queue-searching')).toBeInTheDocument()
+    expect(screen.getByTestId('tab-casual')).toBeDisabled()
+  })
+
+  it('opens a match proposal even after switching to casual', () => {
+    renderPanel()
+    fireEvent.click(screen.getByTestId('tab-casual'))
+    act(() => useQueueStore.getState().setMatchFound('m1'))
+    expect(screen.getByTestId('accept-match-btn')).toBeInTheDocument()
   })
 })
