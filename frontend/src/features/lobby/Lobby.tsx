@@ -59,7 +59,7 @@ export function Lobby() {
       )}
 
       <main className={styles.main}>
-        <div className={styles.feature}>
+        <div className={styles.block}>
           <NewGamePanel
             gameList={gameList}
             effectiveGame={effectiveGame}
@@ -68,11 +68,11 @@ export function Lobby() {
           />
         </div>
 
-        <div className={styles.left}>
+        <div className={styles.block}>
           <OpenRooms disabled={!!activeSession} />
         </div>
 
-        <div className={styles.right}>
+        <div className={styles.block}>
           <LeaderboardPanel gameId={effectiveGame} />
         </div>
       </main>

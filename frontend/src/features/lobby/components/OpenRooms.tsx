@@ -20,7 +20,7 @@ export function OpenRooms({ disabled }: { disabled?: boolean }) {
   const roomList = data?.items ?? []
 
   return (
-    <section className={styles.section}>
+    <section>
       <h2 className={styles.title}>
         {t('lobby.openRooms')}
         <span className={styles.count}>{roomList.length}</span>
@@ -33,7 +33,9 @@ export function OpenRooms({ disabled }: { disabled?: boolean }) {
           <RoomCardSkeleton />
         </div>
       ) : roomList.length === 0 ? (
-        <p className={styles.empty}>{t('lobby.noRooms')}</p>
+        <p {...testId('lobby-no-rooms')} className={styles.empty}>
+          {t('lobby.noRooms')}
+        </p>
       ) : (
         <div {...testId('lobby-room-list')} className={styles.list}>
           {roomList.map(view => (

@@ -42,13 +42,15 @@
   color: var(--color-text-secondary);
 }
 
-/* Main layout: the game showcase spans the top, then open rooms on the left
-   and the leaderboard on the right. */
+/* Main layout: one full-width column. The game showcase comes first, then
+   open rooms, then the leaderboard. Stacking them (instead of a narrow side
+   column for the leaderboard) gives the stats table room for every column,
+   and each block is only as tall as its content, so a short room list never
+   leaves an empty column beside a long leaderboard. */
 .main {
   flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
@@ -56,17 +58,8 @@
   gap: var(--space-8);
 }
 
-.feature {
-  grid-column: 1 / -1;
+.block {
   min-width: 0;
-}
-
-.left,
-.right {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
 }
 
 /* Section heading — display font, uppercase, with optional count badge */
@@ -281,7 +274,6 @@
 
 @media (max-width: 1024px) {
   .main {
-    grid-template-columns: minmax(0, 1fr) 280px;
     padding: var(--space-6);
     gap: var(--space-6);
   }
@@ -289,18 +281,12 @@
 
 @media (max-width: 768px) {
   .main {
-    grid-template-columns: minmax(0, 1fr);
     padding: var(--space-4);
     gap: var(--space-6);
   }
 
   .header {
     padding: var(--space-3) var(--space-4);
-  }
-
-  .left,
-  .right {
-    gap: var(--space-6);
   }
 }
 

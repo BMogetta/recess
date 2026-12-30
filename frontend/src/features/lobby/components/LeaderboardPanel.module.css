@@ -57,10 +57,11 @@
   padding: var(--space-6) 0;
 }
 
-/* The stats table can be wider than the side column (long Spanish column
-   headers at 1280px): it scrolls inside its own box, never the page. The box
-   is positioned so the table's absolutely placed screen-reader text is
-   clipped with it. */
+/* The lobby gives the panel the full content width, so the table fits at
+   every page breakpoint (phones drop the secondary columns). The scroll box
+   stays as a fallback for extreme font scales: the table then scrolls inside
+   its own box, never the page. The box is positioned so the table's
+   absolutely placed screen-reader text is clipped with it. */
 .tableScroll {
   position: relative;
   overflow-x: auto;
@@ -81,6 +82,7 @@
   padding: var(--space-2);
   border-bottom: 1px solid var(--color-border);
   font-weight: var(--font-weight-normal);
+  white-space: nowrap;
 }
 
 .table td {
@@ -127,6 +129,12 @@
   color: var(--color-interactive-muted);
 }
 
+/* The player column takes the width the stats do not need, so the numbers
+   stay together on the right instead of spreading across a wide panel. */
+.table .playerCol {
+  width: 100%;
+}
+
 .player {
   display: flex;
   align-items: center;
@@ -138,6 +146,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  /* A long name truncates instead of widening the table past the panel. */
+  max-width: 14rem;
 }
 
 .botBadge {
@@ -206,16 +216,17 @@
 }
 
 @media (max-width: 640px) {
-  /* The stats table can be wider than the side column (long Spanish column
-   headers at 1280px): it scrolls inside its own box, never the page. The box
-   is positioned so the table's absolutely placed screen-reader text is
-   clipped with it. */
-  .tableScroll {
-    position: relative;
-    overflow-x: auto;
+  /* Phones keep rank, player, rating and win rate: the per-result counts
+     are on the player's profile, one tap away. */
+  .table .secondary {
+    display: none;
   }
 
   .table {
     font-size: var(--text-xs);
+  }
+
+  .playerName {
+    max-width: 8rem;
   }
 }

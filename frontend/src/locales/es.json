@@ -182,7 +182,7 @@
   },
   "lobby": {
     "openRooms": "Salas abiertas",
-    "noRooms": "¡No hay salas abiertas. Creá una para empezar.",
+    "noRooms": "No hay salas abiertas. Creá una para empezar.",
     "createRoom": "Crear sala",
     "creatingRoom": "Creando...",
     "joinRoom": "Unirse a sala",
