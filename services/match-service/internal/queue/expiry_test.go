@@ -52,7 +52,9 @@ func TestHandleMatchExpiry_OneAccepted(t *testing.T) {
 		"accepted_b": "0",
 	})
 
-	svc.handleMatchExpiry(ctx, matchID)
+	if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 
 	// Shadow key should be cleaned up
 	exists, _ := svc.rdb.Exists(ctx, shadowKey(matchID)).Result()
@@ -98,7 +100,9 @@ func TestHandleMatchExpiry_OtherAccepted(t *testing.T) {
 		"accepted_b": "1",
 	})
 
-	svc.handleMatchExpiry(ctx, matchID)
+	if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 
 	// Player B should be re-queued
 	_, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, playerB.String()).Result()
@@ -135,7 +139,9 @@ func TestHandleMatchExpiry_NeitherAccepted(t *testing.T) {
 		"accepted_b": "0",
 	})
 
-	svc.handleMatchExpiry(ctx, matchID)
+	if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 
 	// Neither should be queued
 	_, errA := svc.rdb.ZScore(ctx, keyQueueSortedSet, playerA.String()).Result()
@@ -160,7 +166,9 @@ func TestHandleMatchExpiry_NoShadowKey(t *testing.T) {
 	ctx := context.Background()
 
 	// Call with a matchID that has no shadow key — should not panic
-	svc.handleMatchExpiry(ctx, uuid.New())
+	if err := svc.handleMatchExpiry(ctx, uuid.New()); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 }
 
 func TestHandleMatchExpiry_RepeatedTimeouts_TriggerBan(t *testing.T) {
@@ -181,7 +189,9 @@ func TestHandleMatchExpiry_RepeatedTimeouts_TriggerBan(t *testing.T) {
 			"accepted_b": "0",
 		})
 
-		svc.handleMatchExpiry(ctx, matchID)
+		if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+			t.Fatalf("handleMatchExpiry: %v", err)
+		}
 		_ = i
 	}
 

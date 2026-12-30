@@ -134,7 +134,9 @@ func TestHandleMatchExpiry_RequeuedAcceptorKeepsWaitTime(t *testing.T) {
 	}
 	rc.setFail(true)
 	mr.FastForward(ConfirmationWindowSecs*time.Second + time.Second)
-	svc.handleMatchExpiry(ctx, matchID)
+	if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 
 	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, p1.String()).Result(); err != nil {
 		t.Fatalf("acceptor not re-queued: %v", err)
@@ -160,7 +162,8 @@ func TestProposalFallsThrough_DoesNotRequeueBotAcceptor(t *testing.T) {
 			}
 		}, "opponent_declined"},
 		{"human times out", func(svc *Service, _, matchID uuid.UUID) {
-			svc.handleMatchExpiry(context.Background(), matchID)
+			// The outcome is asserted through the emitted events below.
+			_ = svc.handleMatchExpiry(context.Background(), matchID)
 		}, "opponent_timeout"},
 	}
 	for _, tc := range cases {
@@ -211,7 +214,8 @@ func TestProposal_ConcurrentResolution_NoLostPlayerOrLeakedKeys(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			if i%3 == 0 {
-				svc.handleMatchExpiry(ctx, matchID)
+				// Racing a concurrent decline may legitimately error.
+				_ = svc.handleMatchExpiry(ctx, matchID)
 			}
 		}()
 		wg.Wait()

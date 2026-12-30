@@ -108,7 +108,9 @@ return 0`)
 		for _, k := range keys {
 			if rand.IntN(4) == 0 {
 				if id, err := uuid.Parse(strings.TrimPrefix(k, keyShadow)); err == nil {
-					instances[rand.IntN(2)].handleMatchExpiry(ctx, id)
+					// Racing a concurrent accept/decline may legitimately error; the
+					// invariants are checked on Redis state below.
+					_ = instances[rand.IntN(2)].handleMatchExpiry(ctx, id)
 				}
 			}
 		}
@@ -166,7 +168,9 @@ return 0`)
 	shadows, _ := rdb.Keys(ctx, keyShadow+"*").Result()
 	for _, k := range shadows {
 		id, _ := uuid.Parse(strings.TrimPrefix(k, keyShadow))
-		instances[0].handleMatchExpiry(ctx, id)
+		if err := instances[0].handleMatchExpiry(ctx, id); err != nil {
+			t.Fatalf("final expiry sweep: %v", err)
+		}
 	}
 
 	for _, pattern := range []string{keyPending + "*", keyShadow + "*", keyPlayerMatch + "*"} {
