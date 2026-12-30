@@ -197,6 +197,9 @@ Created on both repos by `labels.sh` from `labels.json`:
 - `area:backend`, `area:frontend`, `area:games`, `area:bots`,
   `area:security`, `area:ci`, `area:deploy`, `area:docs`, `area:telemetry`:
   one or more, same set as the project's Area field.
+- `breaking-change`: a PR with a non-backward-compatible contract change
+  (API shape, event payload, env var, token format, a migration that drops
+  or renames).
 - `needs-decision`, `blocked`, `parked`, `good-first-task`.
 
 Labels used by automation are left alone: release-please's
@@ -204,6 +207,59 @@ Labels used by automation are left alone: release-please's
 `dependencies`, `go`, `javascript`, `docker`, `github_actions`. `e2e.yml`
 reacts to a `run-e2e` label added to a PR; it does not need to exist in the
 label list to work.
+
+### Pull request labels
+
+PRs carry the same `type:*` and `area:*` labels as issues.
+`.github/workflows/pr-labels.yml` sets them on every open, push, reopen and
+edit:
+
+- **`area:*`** from the changed files, with `actions/labeler` and the
+  mapping in `.github/labeler.yml`. Areas are only added, never removed. A
+  file can give several areas:
+
+  | Paths | Area |
+  |---|---|
+  | `frontend/**` | frontend |
+  | `services/game-server/games/**`, `frontend/src/games/**` | games |
+  | `services/game-server/internal/bot/**`, `services/game-server/cmd/bot-runner/**` | bots |
+  | other `services/**`, `shared/**`, `go.work*` | backend |
+  | `services/auth-service/**`, `shared/middleware/**`, `SECURITY.md`, CodeQL workflows, security settings and rulesets in `scripts/github/` | security |
+  | `.github/**`, `scripts/**`, `tools/**`, `Makefile`, `.golangci.yml`, `codecov.yml`, release-please config | ci |
+  | `docs/**`, any `*.md` | docs |
+  | `infra/**`, `docker-compose*.yml`, Dockerfiles | deploy |
+  | `shared/telemetry/**`, `shared/tracing/**`, observability config in `infra/` (Prometheus rules, Grafana, Alertmanager, collector, Loki, Tempo), `docker-compose.monitoring.yml` | telemetry |
+
+- **`type:*`** from the Conventional Commit type of the title: `feat` ->
+  `type:feature`, `fix` -> `type:bug`, `docs` -> `type:docs`, `ci` and
+  `build` -> `type:ci`, `chore`, `refactor`, `test`, `perf`, `style` ->
+  `type:chore`. A `!` before the colon adds `breaking-change`. Other titles
+  (for example `Revert "..."`) get no type; add one by hand.
+- **Ownership.** A label counts as automatic when its latest `labeled` event
+  was by `github-actions[bot]`. The workflow only removes automatic labels:
+  a title edit replaces an automatic `type:*`, and an automatic
+  `breaking-change` goes when the `!` does. A `type:*` added by a person or
+  another app wins: automatic `type:*` labels are then removed on the next
+  run and nothing is added. Override in one command so no run sees two
+  types: `gh pr edit N --add-label type:security --remove-label type:bug`.
+- **release-please PRs** skip the labeler (their changelog and version files
+  would add every area) and get `type:chore` from the title plus `area:ci`.
+
+Trigger: `pull_request_target`, because under `pull_request` the
+`GITHUB_TOKEN` is read-only for fork and Dependabot PRs. The workflow and
+`labeler.yml` run from `main`, and no step checks out or executes PR code:
+the labeler lists files through the API, and the title is read as data
+inside `actions/github-script`. Permissions are `contents: read` and
+`pull-requests: write`; no secrets.
+
+Changing the mapping: edit `.github/labeler.yml` (globs are
+[minimatch](https://github.com/isaacs/minimatch), `dot` on; `!` excludes
+inside `all-globs-to-any-file`) and, for a new area, add the label to
+`labels.json` and run `labels.sh`. Because `pull_request_target` reads the
+workflow and the mapping from `main`, a change only applies after it
+merges, and the PR that changes them is labeled by the old version (the PR
+that adds the workflow is not labeled by it at all). Relabel an open PR
+after a mapping change by pushing to it or editing its title.
 
 ## Project "Recess"
 
@@ -291,7 +347,10 @@ Open the project (Your profile > Projects > Recess) and:
 4. **Pull request.** The body starts with `Closes #N`
    (`Closes BMogetta/recess-deploy#N` across repos) and follows the PR
    template: summary, scope, test plan, contract changes, rollback. The
-   title is a Conventional Commit with a component scope. Status moves to
+   title is a Conventional Commit with a component scope. Labels are set by
+   automation ([Pull request labels](#pull-request-labels)); the author
+   checks them and adds `breaking-change` or `type:security` where the title
+   cannot say it. Status moves to
    In review; once `CI Success` and CodeQL pass, auto-merge squashes it and
    the project moves the issue to Done.
 5. **Release.** release-please keeps one combined release PR

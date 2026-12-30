@@ -421,6 +421,17 @@ labels and the scripts that recreate them: `docs/github-setup.md` and
   repos), then summary, scope, test plan and contract changes, following
   `.github/pull_request_template.md`. Set the issue to In review once the PR
   is open; merging moves it to Done.
+- PRs carry the same labels as issues: one `type:*`, one or more `area:*`,
+  plus `breaking-change` for a non-backward-compatible contract change (API
+  shape, event payload, env var, token format, a migration that drops or
+  renames). `.github/workflows/pr-labels.yml` adds `type:*` from the title's
+  Conventional Commit type (`!` adds `breaking-change`) and `area:*` from the
+  changed paths (`.github/labeler.yml`). After `gh pr create`, check them
+  with `gh pr view <N> --json labels` and fix what automation cannot infer:
+  `breaking-change` without `!` in the title, `type:security` for hardening
+  (`gh pr edit <N> --add-label type:security --remove-label type:bug`), or a
+  missing area. Never remove release-please's `autorelease: *` or
+  Dependabot's labels.
 - Decisions are recorded as a comment on the issue, then `needs-decision`
   is removed.
 - Out-of-scope findings become new issues, not extra commits on the branch.

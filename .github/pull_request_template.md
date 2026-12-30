@@ -32,7 +32,8 @@ Closes #
 
 <!-- API shape, JSON schema, proto, async event payload, env var, Redis key,
      DB migration (flag non-backward-compatible ones), anything recess-deploy
-     depends on. Name the consumer. If none: "None". -->
+     depends on. Name the consumer. If none: "None". A breaking change gets
+     the `breaking-change` label (automatic with `!` in the title). -->
 
 ## Rollback
 
