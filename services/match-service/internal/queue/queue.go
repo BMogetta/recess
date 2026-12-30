@@ -964,7 +964,10 @@ func (s *Service) markInSession(ctx context.Context, sessionID string, players .
 	for _, p := range players {
 		isBot, err := s.rdb.SIsMember(ctx, keyBotKnown, p.String()).Result()
 		if err != nil {
-			slog.Warn("queue: in-session bot check failed", "player_id", p, "error", err)
+			// Fail open: an unmarked player only loses the guard, a marked
+			// bot could be locked out of the queue until the TTL.
+			slog.Warn("queue: in-session bot check failed, not marking", "player_id", p, "error", err)
+			continue
 		}
 		if isBot {
 			continue
