@@ -24,7 +24,9 @@ for a in "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"; do
 done
 
 RULESET_DIR="$GH_SETUP_DIR/rulesets"
-NORMALIZE='{name, target, enforcement, conditions, bypass_actors, rules}'
+# GitHub returns rules and bypass actors in its own order, so both are sorted
+# before comparing; order carries no meaning in a ruleset.
+NORMALIZE='{name, target, enforcement, conditions, bypass_actors: (.bypass_actors | sort_by(.actor_type, .actor_id)), rules: (.rules | sort_by(.type))}'
 
 live_list="$(gh api "repos/$REPO/rulesets?includes_parents=false" --jq '[.[] | {id, name}]')"
 
