@@ -329,7 +329,9 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 			go h.onTimeout(s.ID, &moveCount)
 			continue
 		}
-		h.timer.Schedule(s)
+		// Re-arm with what is left of the turn. The full timeout would give
+		// the player on the move a fresh turn on every restart or deploy.
+		h.timer.ScheduleIn(s, remaining)
 		rescheduled++
 	}
 	slog.Info("turn timer: reschedule pending complete", "rescheduled", rescheduled, "immediate", immediate)
