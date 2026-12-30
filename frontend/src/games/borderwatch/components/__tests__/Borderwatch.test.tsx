@@ -81,6 +81,23 @@ describe('Borderwatch', () => {
     expect(marker).not.toHaveTextContent('marshal')
   })
 
+  it('cascades board cards with the hand card face, oldest first', () => {
+    renderState('mid')
+    const side = screen.getByTestId('bw-side-2-me')
+    // Same face as the hand: the name and the corner index.
+    expect(screen.getByTestId('bw-side-2-me-card-0')).toHaveTextContent('Crimson 9')
+    expect(screen.getByTestId('bw-side-2-me-card-2')).toHaveTextContent('Crimson 7')
+    expect(side).toHaveAttribute('data-count', '3')
+    expect(screen.getByTestId('bw-side-2-me-card-2').getAttribute('style')).toContain('--i: 2')
+  })
+
+  it('wraps the board in a zoomable stage', () => {
+    renderState('mid')
+    expect(screen.getByRole('group', { name: 'Border Posts' })).toHaveAttribute('tabindex', '0')
+    expect(screen.getByTestId('bw-stage-zoom-in')).toBeInTheDocument()
+    expect(screen.getByTestId('bw-stage-fit')).toBeDisabled()
+  })
+
   it('plays a troop on a post', async () => {
     const user = userEvent.setup()
     const { onMove } = renderState('mid')

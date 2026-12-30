@@ -284,6 +284,18 @@ If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
 Each game provides its own face content via render props. See `rootaccess/` for a full example.
 
+### 4. Table layout and board
+
+Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put the board inside `BoardStage` (`frontend/src/ui/stage/`). See `borderwatch/` for the reference table:
+
+- `top`: the opponent's seat (hidden hand, compact counters). It straddles the top edge of the felt.
+- `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge and lifts on hover.
+- `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens).
+- `overlay`: anything that floats over the board cell without taking layout space.
+- `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Give it `insets` for overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
+
+Lay the board out in fixed pixels (the stage scales it), not in viewport or container units. Cards on the board should reuse the same face component as the hand, and show stacks as overlapping cascades rather than full cards side by side. Older games still render into `GameViewport`; both layouts keep the `gv-board` and `gv-hand` test ids, so `npm run test:fit` checks either.
+
 ## Checklist
 
 Backend:
@@ -301,4 +313,5 @@ Frontend:
 - [ ] `/** @package */` on all internal exports
 - [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules and lobby preview)
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
+- [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`

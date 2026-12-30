@@ -963,6 +963,15 @@
       "cardDefector": "Defector: take one opponent troop card (not a wild card) from a contested post onto your side of a different contested post with an open slot."
     }
   },
+  "boardStage": {
+    "controls": "Board zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "Show the whole board",
+    "fitted": "Whole board shown",
+    "zoomLevel": "Zoom {{percent}}%",
+    "description": "Pinch, Ctrl or Cmd with the scroll wheel, or the plus and minus keys zoom the board. When zoomed in, drag or use the arrow keys to move around. Press 0 to show the whole board."
+  },
   "errors": {
     "unauthorized": "You need to log in to do that.",
     "forbidden": "You don't have permission to do that.",

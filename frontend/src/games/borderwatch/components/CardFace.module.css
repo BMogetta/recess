@@ -3,41 +3,31 @@
    token of its own: it is mixed from the danger and blue tokens. Text stays
    on the text tokens; the accent only colors the band, glyph and edge. */
 
-.face,
-.mini {
+.face {
   --bw-amber: var(--color-warning);
   --bw-slate: var(--color-text-secondary);
   --bw-accent: var(--color-text-secondary);
 }
 
-/* The light skins map warning and secondary text to browns, which would make
-   Amber, Slate and Crimson look alike: give those two their own hues there.
-   Both keep 3:1 against the light card face (non-text contrast). */
-:global([data-theme="light"]) :is(.face, .mini),
-:global([data-theme="ivory"]) :is(.face, .mini) {
-  --bw-amber: #a86400;
-  --bw-slate: #56606e;
-}
-
-:is(.face, .mini)[data-faction="crimson"] {
+.face[data-faction="crimson"] {
   --bw-accent: var(--color-danger);
 }
-:is(.face, .mini)[data-faction="sapphire"] {
+.face[data-faction="sapphire"] {
   --bw-accent: var(--color-sheet-tint-blue);
 }
-:is(.face, .mini)[data-faction="emerald"] {
+.face[data-faction="emerald"] {
   --bw-accent: var(--color-success);
 }
-:is(.face, .mini)[data-faction="amber"] {
+.face[data-faction="amber"] {
   --bw-accent: var(--bw-amber);
 }
-:is(.face, .mini)[data-faction="purple"] {
+.face[data-faction="purple"] {
   --bw-accent: color-mix(in oklab, var(--color-danger) 50%, var(--color-sheet-tint-blue));
 }
-:is(.face, .mini)[data-faction="slate"] {
+.face[data-faction="slate"] {
   --bw-accent: var(--bw-slate);
 }
-:is(.face, .mini)[data-order] {
+.face[data-order] {
   --bw-accent: var(--color-interactive);
 }
 
@@ -57,6 +47,15 @@
   color: var(--color-text-primary);
   overflow: hidden;
   text-align: center;
+}
+
+/* The light skins map warning and secondary text to browns, which would make
+   Amber, Slate and Crimson look alike: give those two their own hues there.
+   Both keep 3:1 against the light card face (non-text contrast). */
+:global([data-theme="light"]) .face,
+:global([data-theme="ivory"]) .face {
+  --bw-amber: #a86400;
+  --bw-slate: #56606e;
 }
 
 /* Order cards: tinted face, double edge and a corner kind label. */
@@ -91,15 +90,35 @@
   background: var(--bw-accent);
 }
 
-.value {
+.index {
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 0.12em;
   font-size: var(--text-2xl);
-  font-weight: 800;
   line-height: 1;
+}
+
+.value {
+  font-size: 1em;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
+}
+
+/* Wild ranges ("1-9") are wider than a digit. */
+.index[data-long] .value {
+  font-size: 0.62em;
+  font-weight: 700;
+}
+
+.indexGlyph {
+  flex: none;
+  width: 0.64em;
+  height: 0.64em;
+  color: var(--bw-accent);
 }
 
 .kind {
@@ -136,9 +155,9 @@
   line-height: 1.2;
 }
 
-[data-size="sm"] .value {
+[data-size="sm"] .index {
   font-size: var(--text-lg);
-  top: var(--space-1);
+  top: calc(var(--space-1) + 2px);
   left: var(--space-1);
 }
 
@@ -162,7 +181,7 @@
   .name {
     font-size: var(--text-2xs);
   }
-  .value {
+  .index {
     font-size: var(--text-xl);
   }
 }
@@ -171,52 +190,11 @@
   .name {
     display: none;
   }
-  .value {
+  .index {
     font-size: var(--text-base);
     top: var(--space-1);
     left: var(--space-1);
   }
-}
-
-/* Board chip: value first, glyph second, faction edge on the left. */
-.mini {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-  width: 100%;
-  height: 100%;
-  padding: 0 var(--space-2) 0 var(--space-2);
-  background: var(--color-card-face);
-  border: 1px solid var(--color-card-border);
-  border-left: 4px solid var(--bw-accent);
-  border-radius: var(--radius-md);
-  color: var(--color-text-primary);
-  box-shadow: var(--shadow-card);
-}
-
-.mini[data-order] {
-  background: color-mix(in srgb, var(--color-interactive) 12%, var(--color-card-face));
-}
-
-.miniValue {
-  font-size: var(--text-lg);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.mini[data-order] .miniValue {
-  font-size: var(--text-xs);
-}
-
-.miniGlyph {
-  /* Follows the board slot height when the board scales down. */
-  width: clamp(12px, calc(var(--bw-slot-h, 36px) * 0.6), 20px);
-  height: clamp(12px, calc(var(--bw-slot-h, 36px) * 0.6), 20px);
-  flex: none;
-  color: var(--bw-accent);
 }
 
 @media (max-width: 640px) {
@@ -226,10 +204,7 @@
   .name {
     font-size: var(--text-2xs);
   }
-  .value {
+  .index {
     font-size: var(--text-xl);
-  }
-  .mini {
-    padding: 0 var(--space-1);
   }
 }

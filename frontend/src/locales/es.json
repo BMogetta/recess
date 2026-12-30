@@ -963,6 +963,15 @@
       "cardDefector": "Desertor: tomá una tropa rival (no un comodín) de un puesto en disputa y ponela en tu lado de otro puesto en disputa con espacio libre."
     }
   },
+  "boardStage": {
+    "controls": "Zoom del tablero",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "fit": "Ver el tablero entero",
+    "fitted": "Tablero entero a la vista",
+    "zoomLevel": "Zoom {{percent}}%",
+    "description": "Pellizcá, usá Ctrl o Cmd con la rueda, o las teclas más y menos para hacer zoom. Con zoom, arrastrá o usá las flechas para moverte. Pulsá 0 para ver el tablero entero."
+  },
   "errors": {
     "unauthorized": "Necesitás iniciar sesión para hacer eso.",
     "forbidden": "No tenés permisos para hacer eso.",

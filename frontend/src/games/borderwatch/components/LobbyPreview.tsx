@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Card } from '@/ui/cards'
-import { CardFace, MiniCard } from './CardFace'
+import { CardFace } from './CardFace'
 import styles from './LobbyPreview.module.css'
 
 /** Your color run under the center post, and the rival's start above it. */
@@ -31,7 +31,7 @@ export function BorderwatchLobbyPreview({ variant = 'hero' }: { variant?: 'hero'
       <div className={styles.far}>
         {FAR.map(card => (
           <span key={card} className={styles.mini}>
-            <MiniCard card={card} />
+            <CardFace card={card} />
           </span>
         ))}
       </div>

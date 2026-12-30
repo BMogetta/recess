@@ -1,28 +1,8 @@
-/* Borderwatch.module.css: page layout around the board */
+/* Borderwatch.module.css: the seats, table objects and floating status bar
+   around the board, inside a GameTable. */
 
-/* Size variables for the GameViewport this game renders into. */
-.viewport {
-  --gv-hand-share: 18cqh;
-}
-
-.sideBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-1);
-}
-
-.legend {
-  margin: 0;
-  font-size: var(--text-2xs);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-muted);
-}
-
-.actionsStack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.table {
+  --gt-hand-share: 18cqh;
 }
 
 .badge {
@@ -35,142 +15,324 @@
   padding: var(--space-1) var(--space-2);
 }
 
-.slotLabel {
-  font-size: var(--text-2xs);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
+/* ---- Seats --------------------------------------------------------------- */
 
-.meta {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-/* Player panels */
-
-.panel {
+.plate {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
 }
 
-.panel[data-turn] {
-  border-color: color-mix(in srgb, var(--color-interactive) 60%, var(--color-border));
-  box-shadow: 0 0 0 1px var(--color-interactive-glow);
-}
-
-.panelHeader {
+/* Across the table: counters, then the hidden fan dipping over the rail. */
+.seat[data-position="top"] {
   display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-4);
+  max-width: 100%;
+}
+
+/* The plate stays off the felt: it ends where the fan starts to overlap. */
+.seat[data-position="top"] .plate {
+  margin-bottom: calc(var(--gt-top-in) + var(--space-1));
+  align-items: flex-end;
+  text-align: right;
+}
+
+.oppHand {
+  display: flex;
+  flex: none;
+}
+
+/* Own seat: the hand centered on the rail, the plate below the felt to its
+   left. The side columns mirror each other so the hand stays centered. */
+.seat[data-position="bottom"] {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, calc(var(--gt-card-w) * 7.5))
+    minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--space-3);
+}
+
+/* Status bar over the plate, left of the hand. Absolute inside its grid
+   column, so a long hint grows up over the felt rail instead of making the
+   seat (and so the table) change height. */
+.seatInfo {
+  position: absolute;
+  /* Both lines explicit: an auto end line on an absolute grid item means
+     the container edge, not the next track. */
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.handArea {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  /* Fanned edge cards rotate below the hand box. */
+  padding-bottom: var(--space-3);
+}
+
+.plateName {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .turnDot {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--color-border-bright);
 }
 
-.panel[data-turn] .turnDot {
+.seat[data-turn] .turnDot {
   background: var(--color-interactive);
+  box-shadow: 0 0 0 3px var(--color-interactive-glow);
 }
 
 .playerName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text-primary);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.seat[data-position="top"] .stats {
+  justify-content: flex-end;
 }
 
 .chip,
 .turnChip {
   font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
+  line-height: 1.3;
+  padding: 1px var(--space-2);
+  border-radius: 999px;
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
+  background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
   white-space: nowrap;
 }
 
 .turnChip {
-  color: var(--color-interactive);
-  border-color: color-mix(in srgb, var(--color-interactive) 40%, transparent);
+  color: var(--color-bg-base);
+  background: var(--color-interactive);
+  border-color: var(--color-interactive);
+  font-weight: 700;
 }
 
-.stats {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-left: auto;
-}
-
-/* Own panel: name and stats in a narrow column left of the hand, so the
-   hand region is only as tall as the cards. */
-.panel[data-position="bottom"] {
-  display: grid;
-  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-3);
-}
-
-.panel[data-position="bottom"] .panelHeader {
-  align-content: center;
-}
-
-.panel[data-position="bottom"] .stats {
-  margin-left: 0;
-}
-
-.oppBody {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1) var(--space-4);
-}
-
-.selfBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.handArea {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-  /* Fanned edge cards rotate below the hand box; keep them in the panel. */
-  padding-bottom: var(--space-3);
-}
+/* ---- Table objects -------------------------------------------------------- */
 
 .supply {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
 }
 
 .pileSlot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
+}
+
+.slotLabel {
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
 /* Keep pile captions clear of the kit's count badges. */
 .pileSlot > .slotLabel {
-  margin-top: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* ---- Floating status bar --------------------------------------------------- */
+
+/* Sits in the own seat, left of the hand above the plate, so it never
+   takes board room.
+   On compact tables it floats over the bottom of the board instead, and the
+   board stage keeps its height clear at fit. */
+.status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  background: color-mix(in srgb, var(--color-bg-elevated) 94%, transparent);
+  border: 1px solid var(--color-border-bright);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: var(--shadow-card-raised);
+  backdrop-filter: blur(6px);
+}
+
+.status[data-turn] {
+  border-color: color-mix(in srgb, var(--color-interactive) 70%, var(--color-border));
+}
+
+.status[data-over] {
+  border-color: var(--color-interactive);
+}
+
+.statusText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.announce {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+}
+
+.announce:empty {
+  display: none;
+}
+
+.actionBar {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-primary);
+}
+
+.returnOrder {
+  margin: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-text-secondary);
+}
+
+.buttons {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.buttons:empty {
+  display: none;
+}
+
+.gameOver {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-interactive);
+}
+
+/* ---- Table notes (order limit, known cards, legend) ------------------------ */
+
+.notes {
+  position: relative;
+  flex: none;
+}
+
+.notesToggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.notesToggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.notesToggle:hover,
+.notesToggle[aria-expanded="true"] {
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+}
+
+/* Something in the notes matters now (the order limit blocks you). */
+.notesToggle[data-flagged]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+
+.notesToggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.notesPanel {
+  position: absolute;
+  bottom: calc(100% + var(--space-3));
+  left: calc(var(--space-1) * -1);
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(22rem, 80cqw);
+  padding: var(--space-3);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+}
+
+.notesPanel[hidden] {
+  display: none;
 }
 
 .orderHint {
@@ -183,106 +345,69 @@
   color: var(--color-warning);
 }
 
-/* Announcements and action bar */
-
-.announce {
+.meta {
   margin: 0;
-  min-height: 1.4em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  text-align: center;
-  color: var(--color-text-secondary);
-}
-
-.actionBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-1) var(--space-3);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  flex: 1 1 240px;
-}
-
-.returnOrder {
-  margin: 0;
-  flex: 1 1 100%;
-  order: 3;
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
-.buttons {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.gameOver {
+.legend {
   margin: 0;
-  padding: var(--space-2) var(--space-4);
-  text-align: center;
-  font-size: var(--text-lg);
-  font-weight: 700;
-  color: var(--color-interactive);
-  background: var(--color-bg-elevated);
-  border: 1px solid var(--color-interactive);
-  border-radius: var(--radius-lg);
+  font-size: var(--text-2xs);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-muted);
 }
 
-/* Narrow viewports: the opponent panel sits above the board, so it folds
-   into one row, and the supply moves under the hand. */
-@container game-viewport (max-width: 768px) {
-  .panel[data-position="bottom"] {
-    display: flex;
-  }
-  .panel[data-position="top"] {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-1) var(--space-2);
-  }
-  .panel[data-position="top"] .oppBody {
-    --card-w-sm: 36px;
-  }
-  .stats {
-    margin-left: 0;
-  }
-  .actionBar {
-    padding: var(--space-1) var(--space-2);
+/* ---- Compact tables -------------------------------------------------------- */
+
+@container game-table (max-width: 1024px) {
+  .seat[data-position="top"] {
+    gap: var(--space-3);
   }
 }
 
-@container game-viewport (max-width: 640px) {
-  .selfBody {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: var(--space-1);
+/* Tablets and phones: the plate sits beside the hand, the status bar starts
+   at the left edge so it can use the width up to the zoom controls. */
+@container game-table (max-width: 768px) {
+  .seat[data-position="bottom"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+  /* The plate takes its own column; the status floats over the board. */
+  .seatInfo {
+    display: contents;
+  }
+  .seat[data-position="bottom"] .plate {
+    grid-column: 1;
+    grid-row: 1;
+    padding-bottom: var(--space-2);
   }
   .handArea {
-    width: 100%;
+    grid-column: 2;
   }
   .supply {
-    --card-w-sm: 44px;
-    gap: var(--space-4);
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-5);
   }
   .supply .slotLabel {
     display: none;
   }
-  .buttons {
-    width: 100%;
-    justify-content: flex-end;
+  .status {
+    position: absolute;
+    grid-column: 1 / -1;
+    bottom: calc(100% + var(--space-2));
+    left: var(--space-2);
+    max-width: calc(100% - var(--space-4));
+    margin: 0;
+  }
+}
+
+@container game-table (max-width: 640px) {
+  .seat[data-position="bottom"] .plate .stats {
+    flex-direction: column;
+  }
+  .playerName {
+    max-width: 6rem;
   }
 }

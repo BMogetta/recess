@@ -1,42 +1,34 @@
-/* Board.module.css: the nine Border Posts. Each column is the opponent's
-   side (top, growing up from the marker), the post marker, and the bottom
-   player's side (growing down). Sides always reserve four slots so markers
-   line up whatever each post's capacity.
+/* Board.module.css: the nine Border Posts at a fixed natural size. The
+   BoardStage around the board scales it to fit the felt and zooms it, so
+   nothing here depends on the screen size.
 
-   Everything vertical derives from --bw-slot-h, which is solved from the
-   height of the GameViewport board region (cqh): a column is 9.5 slot
-   heights plus a fixed part (paddings, gaps, the two formation hints). */
+   Each column is the opponent's side (top), the post marker and the bottom
+   player's side. Cards on a side cascade: each older card shows a sliver
+   with its corner index, the newest is whole. Sides reserve room for the
+   largest capacity on the board (--bw-slots, 3 or 4) so markers line up. */
 
 .boardWrap {
+  --bw-card-w: 76px;
+  --bw-card-h: calc(var(--bw-card-w) * var(--card-ratio));
+  --bw-col-w: 112px;
+  /* Visible part of an older card: the band and the corner index. */
+  --bw-peek: 30px;
+  /* Visible part of each card while a side is fanned open. */
+  --bw-peek-open: 66px;
+  --bw-formation-h: calc(var(--text-2xs) * 1.3 + 6px);
+  --bw-marker-h: 44px;
   --bw-slot-gap: var(--space-1);
-  --bw-formation-h: calc(var(--text-2xs) * 1.4 + 6px);
-  /* Wrap and side paddings, post, side and slot gaps, hints, borders. */
-  --bw-fixed: calc(var(--space-2) * 4 + var(--space-1) * 10 + var(--bw-formation-h) * 2 + 4px);
-  --bw-slot-h: clamp(16px, calc((100cqh - var(--bw-fixed)) / 9.5), 40px);
-  --bw-side-h: calc(var(--bw-slot-h) * 4 + var(--bw-slot-gap) * 3 + var(--space-2));
-  --bw-marker-h: clamp(28px, calc(var(--bw-slot-h) * 1.5), 56px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100%;
-  max-height: 100%;
-  min-width: 0;
-  padding: var(--space-2);
-  background: radial-gradient(ellipse at 50% 50%, var(--color-table) 0%, transparent 80%);
-  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
-  border-radius: calc(var(--radius-lg) * 2);
-  box-shadow: inset 0 1px 24px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+  /* The card kit's small size is the board card. */
+  --card-w-sm: var(--bw-card-w);
+  display: block;
+  padding: var(--space-1) var(--space-2);
 }
 
-/* Columns share the width; the row only scrolls on a board narrower than
-   nine minimal columns, and the page never does. */
 .board {
+  --bw-side-h: calc(var(--bw-card-h) + (var(--bw-slots, 3) - 1) * var(--bw-peek));
   display: grid;
-  grid-template-columns: repeat(9, minmax(40px, 1fr));
-  gap: clamp(calc(var(--space-1) / 2), 0.8cqw, var(--space-2));
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  grid-template-columns: repeat(9, var(--bw-col-w));
+  gap: var(--space-3);
 }
 
 .post {
@@ -45,11 +37,12 @@
   align-items: stretch;
   gap: var(--space-1);
   min-width: 0;
-  scroll-snap-align: start;
   border-radius: var(--radius-md);
 }
 
 .sideWrap {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -59,24 +52,24 @@
   flex-direction: column-reverse;
 }
 
+/* A fanned side draws over the marker and the other side. Z values in this
+   file are local layering within a post column, not page layers. */
+.sideWrap:is(:has(.side:hover), :focus-within) {
+  z-index: 3;
+}
+
 .side {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--bw-slot-gap);
+  position: relative;
+  display: block;
   height: var(--bw-side-h);
   width: 100%;
   margin: 0;
-  padding: var(--space-1);
+  padding: 0;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: inherit;
   font: inherit;
-}
-
-.side[data-position="opp"] {
-  flex-direction: column-reverse;
 }
 
 button.side {
@@ -89,32 +82,82 @@ button.side:hover {
   background: color-mix(in srgb, var(--color-interactive) 22%, transparent);
 }
 
-.slot,
-.slotButton {
-  display: block;
-  flex: none;
-  height: var(--bw-slot-h);
-  width: 100%;
-}
-
-.slot[data-empty] {
+/* Capacity footprint: a dashed well as tall as this post's cascade. */
+.well {
+  position: absolute;
+  left: calc((100% - var(--bw-card-w)) / 2);
+  width: var(--bw-card-w);
+  height: calc(var(--bw-card-h) + (var(--cap) - 1) * var(--bw-peek));
   border: 1px dashed var(--color-border-bright);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-bg-base) 35%, transparent);
+  background: color-mix(in srgb, var(--color-bg-base) 30%, transparent);
+  pointer-events: none;
 }
 
-.slotButton {
+.side[data-position="self"] .well {
+  top: 0;
+}
+
+.side[data-position="opp"] .well {
+  bottom: 0;
+}
+
+/* One card of the cascade. Offsets are transforms, so fanning never moves
+   the layout and the kit's flights land where the card shows. */
+.item {
+  --y: calc(var(--i) * var(--bw-peek));
+  position: absolute;
+  top: 0;
+  left: calc((100% - var(--bw-card-w)) / 2);
+  z-index: calc(var(--i) + 1);
+  display: block;
+  width: var(--bw-card-w);
+  height: var(--bw-card-h);
+  margin: 0;
   padding: 0;
   border: none;
-  background: none;
   border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  transform: translateY(var(--y));
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* Opponent side: the cascade sits against the marker, newest nearest it. */
+.side[data-position="opp"] .item {
+  --y: calc((var(--bw-slots, 3) - var(--n) + var(--i)) * var(--bw-peek));
+}
+
+/* Fanned open toward the marker: the newest card stays, older ones spread
+   (own side), or the oldest stays and newer ones spread (opponent side). */
+.side[data-position="self"]:is(:hover, :focus-within) .item {
+  --y: calc(
+    var(--i) *
+    var(--bw-peek-open) -
+    (var(--n) - 1) *
+    (var(--bw-peek-open) - var(--bw-peek))
+  );
+}
+
+.side[data-position="opp"]:is(:hover, :focus-within) .item {
+  --y: calc((var(--bw-slots, 3) - var(--n)) * var(--bw-peek) + var(--i) * var(--bw-peek-open));
+}
+
+.card {
+  pointer-events: none;
+}
+
+/* Only the side box opens the fan, so moving on to the marker (to claim it)
+   closes the fan instead of keeping it open over the marker. */
+span.item {
+  pointer-events: none;
+}
+
+button.item {
   cursor: pointer;
   box-shadow: 0 0 0 2px var(--color-interactive);
   animation: bw-pulse 1.6s ease-in-out infinite;
-}
-
-.slotButton:hover {
-  transform: translateY(-1px);
 }
 
 @keyframes bw-pulse {
@@ -130,7 +173,10 @@ button.side:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .slotButton {
+  .item {
+    transition: none;
+  }
+  button.item {
     animation: none;
   }
 }
@@ -138,15 +184,13 @@ button.side:hover {
 /* Formation hint under (or above) each side. */
 .formation {
   display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
   justify-content: center;
-  flex-wrap: nowrap;
   column-gap: var(--space-1);
   align-content: center;
   height: var(--bw-formation-h);
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   padding: 1px var(--space-1);
   font-size: var(--text-2xs);
   line-height: 1.2;
@@ -170,6 +214,8 @@ button.side:hover {
 
 .tierName {
   min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;
@@ -186,6 +232,8 @@ button.side:hover {
 
 .markerWrap {
   position: relative;
+  /* Above the sides at rest; a fanned side (z-index 3) covers it. */
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -198,7 +246,7 @@ button.side:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(calc(var(--space-1) / 2), calc(var(--bw-slot-h) * 0.15), var(--space-1));
+  gap: var(--space-1);
   height: var(--bw-marker-h);
   min-width: 0;
   margin: 0;
@@ -254,7 +302,7 @@ button.marker {
 }
 
 .number {
-  font-size: clamp(var(--text-sm), calc(var(--bw-slot-h) * 0.5), var(--text-lg));
+  font-size: var(--text-lg);
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -270,8 +318,8 @@ button.marker {
 .icon {
   display: inline-flex;
   flex: none;
-  width: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
-  height: clamp(10px, calc(var(--bw-slot-h) * 0.42), 16px);
+  width: 16px;
+  height: 16px;
   color: var(--color-interactive);
 }
 
@@ -345,32 +393,25 @@ button.marker[data-claim] .icon {
   opacity: 1;
 }
 
-/* Board-width thresholds on the gv-board container (the board region, not
-   the page). Narrower boards: columns are too thin for "Royal Phalanx 24"
-   on one line, so the hint wraps onto two. */
-@container gv-board (max-width: 1024px) {
+/* Compact tables (the nearest size container is the GameTable): narrower
+   columns with the formation hint on two lines, so the fit view of a phone
+   is not dominated by spacing. */
+@container game-table (max-width: 768px) {
   .boardWrap {
-    --bw-formation-h: calc(var(--text-2xs) * 2.6 + 6px);
+    --bw-col-w: 84px;
+    --bw-formation-h: calc(var(--text-2xs) * 2.5 + 6px);
+  }
+  .board {
+    gap: var(--space-2);
   }
   .formation {
     flex-wrap: wrap;
-    white-space: normal;
-  }
-}
-
-@container gv-board (max-width: 640px) {
-  .boardWrap {
-    padding: var(--space-1);
-  }
-  .number {
-    font-size: var(--text-base);
   }
 }
 
 /* State overrides, after the base rules they refine. */
 
-.slot[data-picked] {
-  border-radius: var(--radius-md);
+.item[data-picked] {
   box-shadow:
     0 0 0 2px var(--color-interactive),
     0 0 12px 2px var(--color-interactive-glow);
@@ -381,7 +422,7 @@ button.marker[data-claim] .icon {
 }
 
 button.side:focus-visible,
-.slotButton:focus-visible,
+button.item:focus-visible,
 .markerWrap .marker:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
