@@ -28,5 +28,10 @@ func Main(m *testing.M) {
 			fmt.Fprintf(os.Stderr, "testutil: terminate redis container: %v\n", err)
 		}
 	}
+	if aclShared != nil {
+		if err := aclShared.container.Terminate(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "testutil: terminate ACL redis container: %v\n", err)
+		}
+	}
 	os.Exit(code)
 }
