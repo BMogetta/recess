@@ -357,12 +357,43 @@ func TestValidateMove_DebuggerResolveWrongPhase(t *testing.T) {
 	}
 }
 
-func TestValidateMove_PenaltyLoseAlwaysValid(t *testing.T) {
+// timerMove is a move as the runtime's turn timer submits it.
+func timerMove(playerID string, payload map[string]any) engine.Move {
+	m := move(playerID, payload)
+	m.FromTurnTimer = true
+	return m
+}
+
+func TestValidateMove_PenaltyLoseFromTimerAlwaysValid(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// penalty_lose bypasses all validation including turn order.
-	m := move("p2", map[string]any{"card": "penalty_lose"})
+	// A timer-issued penalty_lose bypasses all validation including turn order.
+	m := timerMove("p2", map[string]any{"card": "penalty_lose"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err != nil {
-		t.Fatalf("expected penalty_lose to always be valid: %v", err)
+		t.Fatalf("expected timer penalty_lose to always be valid: %v", err)
+	}
+}
+
+// Only the turn timer may eliminate a player with penalty_lose. A client
+// sending it is refused, including while its own Debugger is pending, where
+// it could otherwise look at the drawn cards and then forfeit.
+func TestValidateMove_PenaltyLoseFromClientRejected(t *testing.T) {
+	state := mustInit(t, "p1", "p2", "p3")
+	penalty := move("p1", game.TimeoutMove("lose_turn"))
+	if err := game.ValidateMove(roundtrip(t, state), penalty); err == nil {
+		t.Fatal("client-sent penalty_lose accepted in the playing phase")
+	}
+
+	state = setHand(state, "p1", "debugger", "backdoor")
+	state = setDeck(state, "ping", "sniffer", "buffer_overflow")
+	state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
+	if getString(t, state, "phase") != "debugger_pending" {
+		t.Fatalf("setup: expected debugger_pending, got %s", getString(t, state, "phase"))
+	}
+	if err := game.ValidateMove(roundtrip(t, state), penalty); err == nil {
+		t.Fatal("client-sent penalty_lose accepted while a Debugger is pending")
+	}
+	if err := game.ValidateMove(roundtrip(t, state), timerMove("p1", game.TimeoutMove("lose_turn"))); err != nil {
+		t.Fatalf("timer penalty_lose rejected while a Debugger is pending: %v", err)
 	}
 }
 
@@ -696,7 +727,7 @@ func TestApplyMove_PenaltyLose_EliminatesActivePlayer(t *testing.T) {
 	state := mustInit(t, "p1", "p2", "p3")
 	state = setDeck(state, "ping", "ping", "ping")
 
-	next, err := game.ApplyMove(state, move("p1", map[string]any{"card": "penalty_lose"}))
+	next, err := game.ApplyMove(state, timerMove("p1", map[string]any{"card": "penalty_lose"}))
 	if err != nil {
 		t.Fatalf("ApplyMove penalty_lose: %v", err)
 	}
@@ -748,7 +779,7 @@ func TestPenaltyLose_DuringPendingDebugger(t *testing.T) {
 
 				before := countCards(t, state)
 
-				state = mustApply(t, state, move("p1", game.TimeoutMove(penalty)))
+				state = mustApply(t, state, timerMove("p1", game.TimeoutMove(penalty)))
 
 				if got := getString(t, state, "phase"); got != "playing" {
 					t.Fatalf("phase after timeout = %q, want playing", got)
@@ -818,7 +849,7 @@ func TestPenaltyLose_LeakedDebuggerKeepsCurrentHand(t *testing.T) {
 	state = setHand(state, "p4", "ping")
 	state = setDeck(state, "ping", "ping")
 
-	state = mustApply(t, state, move("p2", game.TimeoutMove("lose_turn")))
+	state = mustApply(t, state, timerMove("p2", game.TimeoutMove("lose_turn")))
 
 	if getString(t, state, "phase") == "debugger_pending" || getStringSlice(t, state, "debugger_choices") != nil {
 		t.Fatal("leaked Debugger state not cleared")

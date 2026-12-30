@@ -111,7 +111,7 @@ All moves are "play a card". The payload names the `card` and, where needed, `ta
 4. **Reboot:** the target may be any non-eliminated player, **including yourself**. An empty target means yourself. Other players must not be protected (your own Firewall does not stop you from targeting yourself).
 5. **Backdoor, Firewall, Encrypted Key, Root, Debugger:** no target.
 6. **Debugger resolution:** see section 6.
-7. **Timeout move (platform only):** `penalty_lose`, issued by the turn timer, is always accepted, in any phase and for the player whose turn it is. Players cannot send it as a normal move (section 9).
+7. **Timeout move (platform only):** `penalty_lose`, issued by the turn timer, is always accepted, in any phase and for the player whose turn it is. The engine refuses it from a player: only a move the turn timer submits is accepted, so nobody can eliminate themselves on demand (for example to see a Debugger's draws and then forfeit). Bots never offer it (section 9).
 
 ---
 

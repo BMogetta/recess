@@ -82,8 +82,13 @@ func (g *RootAccess) Init(players []engine.Player) (engine.GameState, error) {
 func (g *RootAccess) ValidateMove(state engine.GameState, move engine.Move) error {
 	phase := getString(state.Data, "phase")
 
-	// Penalty move is always valid when issued by the timer (any phase).
+	// The penalty move belongs to the turn timer, which may issue it in any
+	// phase. A client sending it could peek at a Debugger's draws and then
+	// forfeit, or eliminate itself on purpose to cash in a Backdoor.
 	if getCardFromPayload(move.Payload, "card") == CardPenaltyLose {
+		if !move.FromTurnTimer {
+			return errors.New("penalty_lose is reserved for the turn timer")
+		}
 		return nil
 	}
 
