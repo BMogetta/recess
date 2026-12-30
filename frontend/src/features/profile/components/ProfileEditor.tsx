@@ -46,6 +46,9 @@ export function ProfileEditor({ profile, onClose }: Props) {
     staleTime: 60_000,
   })
   const unlocked = (achievements ?? []).filter(a => a.tier >= 1).map(a => a.achievement_key)
+  // Keep the saved title selectable while achievements load (or fail), so the
+  // select never looks like it dropped it.
+  if (profile.title && !unlocked.includes(profile.title)) unlocked.unshift(profile.title)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -54,8 +57,9 @@ export function ProfileEditor({ profile, onClose }: Props) {
         display_name: displayName.trim(),
         pronouns: pronouns.trim(),
         bio: bio.trim(),
-        // Not editable here yet; send it back so a save does not clear it.
-        country: profile.country ?? '',
+        // Not editable here yet; send it back so a save does not clear it,
+        // unless it predates validation and would make the save fail.
+        country: /^[A-Z]{2}$/.test(profile.country ?? '') ? profile.country : '',
         ...(favoriteGame ? { favorite_game: favoriteGame } : {}),
         ...(title ? { title } : {}),
         ...(banner ? { banner_color: banner } : {}),

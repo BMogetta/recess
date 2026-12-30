@@ -26,6 +26,11 @@ export function usePlayerAvatar(playerId: string, enabled = true): AvatarSpec {
       queryFn: () => players.profile(playerId),
       enabled: enabled && !!client && playerId !== '',
       staleTime: AVATAR_STALE_MS,
+      // One request per player on screen: keep avatar observers from adding
+      // retries and focus refetches on top (user-service is rate limited per
+      // client). A failure just keeps the default face.
+      retry: false,
+      refetchOnWindowFocus: false,
       select: profile => profile.avatar,
     },
     client ?? inertClient,

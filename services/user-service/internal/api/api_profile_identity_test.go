@@ -75,6 +75,8 @@ func TestUpsertProfile_RejectsInvalidFields(t *testing.T) {
 		"bio too long":           {"bio": strings.Repeat("é", maxBioLen+1)},
 		"control char in name":   {"display_name": "a\u0007b"},
 		"newline in pronouns":    {"pronouns": "she\nher"},
+		"bidi override in name":  {"display_name": "abc\u202Edef"},
+		"zero-width in name":     {"display_name": "a\u200Bb"},
 		"unknown game":           {"favorite_game": "chess"},
 		"banner outside palette": {"banner_color": "ff0000"},
 		"malformed title":        {"title": "First Win!"},

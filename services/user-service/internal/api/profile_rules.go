@@ -57,8 +57,9 @@ type profileInput struct {
 	BannerColor  *string `json:"banner_color"`
 }
 
-// normalize trims every field and turns empty ones into nil, so "clear this
-// field" can be sent as an empty string or by leaving the field out.
+// normalize trims every field and turns empty ones into nil, so a free-text
+// field can be cleared with an empty string as well as by leaving it out
+// (the schema rejects "" for the enum and title fields).
 func (in *profileInput) normalize() {
 	for _, f := range []**string{&in.DisplayName, &in.Pronouns, &in.Bio, &in.Country, &in.FavoriteGame, &in.Title, &in.BannerColor} {
 		if *f == nil {
@@ -102,8 +103,10 @@ func (in profileInput) validate() error {
 	return nil
 }
 
-// checkText enforces a rune limit and rejects control characters. The bio
-// may contain line breaks; single-line fields may not.
+// checkText enforces a rune limit and rejects control characters (Cc) and
+// format characters (Cf: bidi overrides, zero-width spaces) that would let a
+// name hide or reverse text. The bio may contain line breaks; single-line
+// fields may not.
 func checkText(field string, v *string, maxLen int, multiline bool) error {
 	if v == nil {
 		return nil
@@ -115,7 +118,7 @@ func checkText(field string, v *string, maxLen int, multiline bool) error {
 		if r == '\n' && multiline {
 			continue
 		}
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return fmt.Errorf("%w: %s contains control characters", errInvalidProfile, field)
 		}
 	}

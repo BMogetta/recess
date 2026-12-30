@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "upsert_profile.request.json",
   "title": "UpsertProfileRequest",
-  "description": "Replaces every editable profile field. An omitted or empty field is cleared. The avatar has its own endpoint.",
+  "description": "Replaces every editable profile field. An omitted field is cleared; free-text fields also clear when empty. The avatar has its own endpoint.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

@@ -55,7 +55,7 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 
 ### Public profile and avatar (REST, user-service)
 
-`GET /api/v1/players/{id}/profile` is public and returns `defs/player_profile.json`:
+`GET /api/v1/players/{id}/profile` is readable by any signed-in player and returns `defs/player_profile.json`:
 identity (`username`, `is_bot`, `bot_profile`), the profile fields
 (`display_name`, `pronouns`, `bio`, `country`, `favorite_game`, `title`,
 `banner_color`) and `avatar`. It never carries player settings.
@@ -68,7 +68,8 @@ identity (`username`, `is_bot`, `bot_profile`), the profile fields
   The default is `avatar.Default` in `shared/avatar` and `defaultAvatarSpec` in
   the frontend; `shared/avatar/testdata/defaults.json` pins both.
 - `PUT /api/v1/players/{id}/profile` (`upsert_profile.request.json`) replaces
-  every editable field; an omitted or empty field is cleared. Length limits are
+  every editable field; an omitted field is cleared (free-text fields also
+  clear when empty; the enum and title fields reject `""`, so omit them). Length limits are
   in the schema and in the `users.player_profiles` CHECKs. `favorite_game` is
   `defs/game_id.json` (a game-server test keeps it equal to the registry),
   `banner_color` is `defs/banner_color.json` (theme token names), and `title`
