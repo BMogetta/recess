@@ -88,7 +88,12 @@ export function AppHeader({ onLogout }: Props) {
             {...testId('notifications-btn')}
             id={NOTIFICATIONS_ANCHOR_ID}
             title={t('header.notifications')}
-            aria-label={t('header.notifications')}
+            // The visible count must be part of the accessible name (WCAG 2.5.3).
+            aria-label={
+              unreadNotifs > 0
+                ? `${t('header.notifications')} (${unreadNotifs > 9 ? '9+' : unreadNotifs})`
+                : t('header.notifications')
+            }
             {...notifPopover.triggerProps}
           >
             <svg
@@ -115,7 +120,11 @@ export function AppHeader({ onLogout }: Props) {
             {...testId('dm-envelope-btn')}
             id={DM_INBOX_ANCHOR_ID}
             title={t('header.messages')}
-            aria-label={t('header.messages')}
+            aria-label={
+              unreadDMCount > 0
+                ? `${t('header.messages')} (${unreadDMCount > 9 ? '9+' : unreadDMCount})`
+                : t('header.messages')
+            }
             aria-haspopup='dialog'
             aria-expanded={dmTarget !== null}
             onClick={() => {
