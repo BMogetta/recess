@@ -38,7 +38,30 @@ type ResultStatus string
 const (
 	ResultWin  ResultStatus = "win"
 	ResultDraw ResultStatus = "draw"
+	// ResultCooperative ends a cooperative game: the players won or lost
+	// together, Result.Team carries the shared outcome and WinnerID is nil.
+	ResultCooperative ResultStatus = "cooperative"
 )
+
+// TeamOutcome is the shared outcome of a cooperative game.
+type TeamOutcome string
+
+const (
+	// TeamVictory: the team reached the game's full objective.
+	TeamVictory TeamOutcome = "victory"
+	// TeamDefeat: the game beat the team (or the session was abandoned).
+	TeamDefeat TeamOutcome = "defeat"
+	// TeamCompleted: the game reached its normal end without a full victory
+	// or a defeat. The score is the result.
+	TeamCompleted TeamOutcome = "completed"
+)
+
+// TeamResult is the result every player of a cooperative game shares.
+type TeamResult struct {
+	Outcome  TeamOutcome `json:"outcome"`
+	Score    int         `json:"score"`
+	MaxScore int         `json:"max_score"`
+}
 
 // Result is returned when a game is over.
 type Result struct {
@@ -47,6 +70,16 @@ type Result struct {
 	// EndedBy is set by the runtime (not by game plugins) to communicate the
 	// game-over reason to WS clients. Plugins leave it empty.
 	EndedBy string `json:"ended_by,omitempty"`
+	// Team is set only by cooperative games (Status ResultCooperative).
+	Team *TeamResult `json:"team,omitempty"`
+}
+
+// CooperativeResult builds the Result a cooperative game returns from IsOver.
+func CooperativeResult(outcome TeamOutcome, score, maxScore int) Result {
+	return Result{
+		Status: ResultCooperative,
+		Team:   &TeamResult{Outcome: outcome, Score: score, MaxScore: maxScore},
+	}
 }
 
 // Game is the interface every board game plugin must implement.
@@ -114,6 +147,25 @@ type MovePayloadFilter interface {
 // work on its own and use the game's default settings.
 type SettingsInitializer interface {
 	InitWithSettings(players []Player, settings map[string]string) (GameState, error)
+}
+
+// CooperativeGame is an optional interface that declares a game cooperative:
+// every player is on one team against the game. Its IsOver returns
+// CooperativeResult instead of a winner. The platform then records a team
+// result with no per-player win or loss, never rates the session, and refuses
+// to start it in ranked mode.
+//
+// AbandonedResult returns the team result the platform records when it ends
+// the session itself before the game does (a surrender or a ready timeout).
+// The outcome should be TeamDefeat.
+type CooperativeGame interface {
+	AbandonedResult(state GameState) TeamResult
+}
+
+// IsCooperative reports whether g implements CooperativeGame.
+func IsCooperative(g Game) bool {
+	_, ok := g.(CooperativeGame)
+	return ok
 }
 
 // TurnTimeoutHandler is an optional interface a Game can implement to provide

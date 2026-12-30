@@ -9,7 +9,7 @@
     "game_id": { "type": "string" },
     "outcome": {
       "type": "string",
-      "enum": ["win", "loss", "draw", "forfeit"]
+      "enum": ["win", "loss", "draw", "forfeit", "cooperative"]
     },
     "ended_by": {
       "type": "string",
@@ -23,6 +23,16 @@
     "opponent_bot_profile": {
       "type": "string",
       "enum": ["easy", "medium", "hard", "aggressive"]
+    },
+    "team": {
+      "type": "object",
+      "description": "Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.",
+      "properties": {
+        "outcome": { "type": "string", "enum": ["victory", "defeat", "completed"] },
+        "score": { "type": "integer", "minimum": 0 },
+        "max_score": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["outcome", "score", "max_score"]
     }
   },
   "required": ["id", "session_id", "game_id", "outcome", "ended_by", "created_at"]

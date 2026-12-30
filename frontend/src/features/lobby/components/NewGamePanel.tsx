@@ -173,6 +173,7 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
               {t(`lobby.gameNames.${g.id}`, { defaultValue: g.name })}
               <span className={styles.playerCount}>
                 {t('lobby.playerCount', { min: g.min_players, max: g.max_players })}
+                {g.cooperative && ` · ${t('lobby.coop')}`}
               </span>
             </button>
           ))}

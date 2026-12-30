@@ -13,6 +13,9 @@ interface MatchHistoryProps {
   onViewReplay: (sessionId: string) => void
 }
 
+// A team result borrows the win/loss/draw badge colors.
+const TEAM_OUTCOME_STYLE = { victory: 'win', defeat: 'loss', completed: 'draw' } as const
+
 function formatDuration(secs?: number): string {
   if (secs == null) return '—'
   if (secs < 60) return `${secs}s`
@@ -63,12 +66,24 @@ export function MatchHistory({
             style={{ animationDelay: `${i * 30}ms` }}
             onClick={() => onViewReplay(match.session_id)}
           >
-            <span className={styles.matchOutcome} data-outcome={match.outcome}>
-              {match.outcome}
-            </span>
+            {match.team ? (
+              <span
+                className={styles.matchOutcome}
+                data-outcome={TEAM_OUTCOME_STYLE[match.team.outcome]}
+                {...testId(`match-team-${i}`)}
+              >
+                {t(`game.team.${match.team.outcome}`)} {match.team.score}/{match.team.max_score}
+              </span>
+            ) : (
+              <span className={styles.matchOutcome} data-outcome={match.outcome}>
+                {match.outcome}
+              </span>
+            )}
             <span className={styles.matchGame}>{match.game_id}</span>
             <span className={styles.matchOpponent} {...testId(`match-opponent-${i}`)}>
-              <span className={styles.matchVs}>{t('profile.vs')}</span>
+              <span className={styles.matchVs}>
+                {match.team ? t('profile.with') : t('profile.vs')}
+              </span>
               <span className={styles.matchOpponentName}>
                 {match.opponent_username ?? t('profile.unknownOpponent')}
               </span>

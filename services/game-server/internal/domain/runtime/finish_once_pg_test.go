@@ -60,6 +60,7 @@ func newPGRuntime(t *testing.T) pgRuntime {
 		sharedtestutil.MigrationUserService,
 		sharedtestutil.MigrationRating,
 		sharedtestutil.MigrationBotProfile,
+		sharedtestutil.MigrationCoopResults,
 		sharedtestutil.MigrationEventOutbox,
 	)
 	ctx := context.Background()

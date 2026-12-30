@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { GameOverActions } from '@/features/game/components/GameOverActions'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
+import { TeamResultBanner } from '@/features/game/components/TeamResultBanner'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
+import { teamSummary } from '@/features/game/team-result'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
 import type {
   BorderwatchState,
   CentralYardState,
+  ContainmentProtocolState,
   RootAccessState,
   TicTacToeState,
 } from '@/games/registry'
@@ -30,6 +34,7 @@ import {
 } from './fixtures'
 import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
+import { applyProtocolMove } from './protocolFixtures'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
 import { SheetPreview } from './SheetPreview'
 
@@ -63,6 +68,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   tictactoe: 'TicTacToe',
   centralyard: 'Central Yard',
   borderwatch: 'Borderwatch',
+  containmentprotocol: 'Containment Protocol',
 }
 
 export interface GamesPreviewSelection {
@@ -241,6 +247,7 @@ const OPPONENT_THINK_MS = 900
 const OPPONENT_POOL = ['ping', 'sniffer', 'firewall', 'backdoor', 'buffer_overflow']
 
 function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewScenario }) {
+  const { t } = useTranslation()
   const [fixture, setFixture] = useState<PreviewFixture<unknown>>(() => getFixture(game, scenario))
   const [topBarSlot, setTopBarSlot] = useState<HTMLElement | null>(null)
   const [moveCount, setMoveCount] = useState(7)
@@ -350,6 +357,14 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
       return
     }
 
+    if (game === 'containmentprotocol') {
+      setFixture(f => ({
+        ...f,
+        state: applyProtocolMove(f.state as ContainmentProtocolState, f.localPlayerId, payload),
+      }))
+      return
+    }
+
     if (game === 'borderwatch') {
       setFixture(f => {
         const res = applyBorderwatchMove(f.state as BorderwatchState, f.localPlayerId, payload)
@@ -391,6 +406,7 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
   let statusText = isLocalTurn ? 'Your turn' : "Opponent's turn"
   if (fixture.isSpectator) statusText = 'Watching...'
   if (fixture.isOver) statusText = fixture.winnerId === LOCAL_ID ? 'You won!' : 'You lost.'
+  if (fixture.isOver && fixture.team) statusText = teamSummary(t, game, fixture.team)
 
   return (
     <div className={`${gameStyles.root} ${styles.stage}`} {...testId('preview-stage')}>
@@ -435,6 +451,7 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
             </GameTopBarSlotContext.Provider>
           )}
         </div>
+        {fixture.isOver && fixture.team && <TeamResultBanner gameId={game} team={fixture.team} />}
         {fixture.isOver && (
           <GameOverActions
             isSpectator={fixture.isSpectator}

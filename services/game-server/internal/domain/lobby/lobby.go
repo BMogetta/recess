@@ -26,6 +26,10 @@ var (
 	ErrGameNotFound      = errors.New("game not found")
 	ErrUnknownSetting    = errors.New("unknown setting key")
 	ErrInvalidSettingVal = errors.New("invalid setting value")
+	// ErrCooperativeRanked is returned when a cooperative game is asked to
+	// run in ranked mode. Ranked play pairs two opponents by MMR; a
+	// cooperative team has no opponent and is never rated.
+	ErrCooperativeRanked = errors.New("cooperative games cannot be played ranked")
 )
 
 // RoomViewPlayer combines full player data with room-specific metadata.
@@ -216,6 +220,20 @@ func (svc *Service) UpdateRoomSetting(ctx context.Context, roomID, requesterID u
 	return svc.store.SetRoomSetting(ctx, roomID, key, value)
 }
 
+// CheckRankable returns ErrGameNotFound for an unknown game and
+// ErrCooperativeRanked for a cooperative one, nil when gameID can be played
+// ranked.
+func (svc *Service) CheckRankable(gameID string) error {
+	game, err := svc.registry.Get(gameID)
+	if err != nil {
+		return ErrGameNotFound
+	}
+	if engine.IsCooperative(game) {
+		return fmt.Errorf("%w: %s", ErrCooperativeRanked, gameID)
+	}
+	return nil
+}
+
 // StartGame transitions the room to in_progress and creates a game session.
 // Only the room owner can start, and the minimum player count must be met.
 // The first mover is resolved from the room's settings. For rematches (rooms
@@ -245,6 +263,10 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 
 	if len(roomPlayers) < game.MinPlayers() {
 		return store.GameSession{}, ErrNotEnoughPlayer
+	}
+
+	if mode == store.SessionModeRanked && engine.IsCooperative(game) {
+		return store.GameSession{}, fmt.Errorf("%w: %s", ErrCooperativeRanked, room.GameID)
 	}
 
 	settings, err := svc.store.GetRoomSettings(ctx, roomID)

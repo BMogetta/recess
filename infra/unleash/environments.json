@@ -7,5 +7,6 @@
   { "feature": "game-rootaccess-enabled",     "environment": "development", "enabled": true  },
   { "feature": "game-centralyard-enabled",   "environment": "development", "enabled": true  },
   { "feature": "game-borderwatch-enabled",   "environment": "development", "enabled": true  },
+  { "feature": "game-containmentprotocol-enabled", "environment": "development", "enabled": true  },
   { "feature": "devtools-for-admins",         "environment": "development", "enabled": false }
 ]

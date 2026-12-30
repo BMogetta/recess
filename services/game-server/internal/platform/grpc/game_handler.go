@@ -2,6 +2,7 @@ package grpchandler
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -52,6 +53,9 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 
 	session, err := h.lobbySvc.StartGame(ctx, roomID, room.OwnerID, mode)
 	if err != nil {
+		if errors.Is(err, lobby.ErrCooperativeRanked) {
+			return nil, status.Errorf(codes.FailedPrecondition, "start game: %v", err)
+		}
 		return nil, status.Errorf(codes.Internal, "start game: %v", err)
 	}
 

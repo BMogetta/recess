@@ -31,6 +31,41 @@ export type BotProfile = z.infer<typeof botProfileSchema>
 export const centralyardStateSchema = z.object({ "players": z.array(z.string()), "mode": z.enum(["standard","quick"]), "seals_to_win": z.number().int().gte(1), "seals": z.record(z.string(), z.number().int().gte(0)), "round": z.number().int().gte(1), "phase": z.enum(["playing","game_over"]), "round_starter": z.string(), "round_turns": z.number().int().gte(0).describe("Turns played in the current round; 0 right after a round is dealt.").optional(), "hands": z.record(z.string(), z.array(z.string())).describe("Card names per player. Only the viewer's own hand is filled; other hands are empty arrays."), "hand_counts": z.record(z.string(), z.number().int().gte(0)), "favors": z.record(z.string(), z.number().int().gte(0)).describe("UTIL_GUARD cards in each player's face-up bribed guards zone."), "market": z.array(z.string()).describe("The 5 market slots in order. An empty string marks a slot the deck could not refill."), "deck": z.array(z.string()).describe("Always empty for clients; use deck_count.").optional(), "deck_count": z.number().int().gte(0), "discard": z.array(z.string()), "goods_tokens": z.record(z.string(), z.array(z.number().int())).describe("Remaining Goods Token values per goods type, top of the stack first."), "bonus_stacks": z.record(z.string(), z.array(z.number().int())).describe("Always empty arrays for clients; use bonus_counts.").optional(), "bonus_counts": z.record(z.string(), z.number().int().gte(0)), "earned": z.record(z.string(), z.object({ "goods": z.array(z.object({ "good": z.string(), "value": z.number().int() })), "bonus": z.array(z.object({ "tier": z.string(), "value": z.union([z.number().int(), z.null()]) })) })).describe("Tokens each player earned this round. Bonus values are null until the match is over; finished rounds are revealed in last_round."), "known_cards": z.record(z.string(), z.array(z.string())).describe("Cards each player is publicly known to hold: taken from the Market and not yet sold or given back."), "last_action": z.union([z.null(), z.object({ "player_id": z.string(), "action": z.enum(["take_good","exchange","take_guards","sell","timeout"]), "slots": z.array(z.number().int()).optional(), "taken": z.array(z.string()).optional(), "given": z.array(z.string()).optional(), "good": z.string().optional(), "count": z.number().int().optional(), "tokens": z.array(z.number().int()).optional(), "bonus_tier": z.string().optional(), "refilled": z.array(z.number().int()).optional(), "penalty": z.string().optional() })]).optional(), "last_round": z.union([z.null(), z.object({ "round": z.number().int(), "winner_id": z.string().describe("Empty when the round stayed tied after both tie-breakers."), "decided_by": z.enum(["points","bonus_tokens","goods_tokens","tie"]), "reason": z.enum(["stacks_empty","deck_exhausted"]), "yard_control_holder": z.string(), "scores": z.record(z.string(), z.object({ "goods": z.number().int(), "bonus": z.number().int(), "yard_control": z.number().int(), "total": z.number().int(), "goods_tokens": z.number().int(), "bonus_tokens": z.number().int(), "favors": z.number().int() })), "earned": z.record(z.string(), z.object({ "goods": z.array(z.object({ "good": z.string(), "value": z.number().int() })), "bonus": z.array(z.object({ "tier": z.string(), "value": z.union([z.number().int(), z.null()]) })) })), "seals": z.record(z.string(), z.number().int()) }).describe("Summary of the most recently finished round, with every Bonus Token revealed.")]), "rounds": z.array(z.record(z.string(), z.any())).optional(), "winner_id": z.string(), "forfeit": z.string().optional() }).describe("Filtered view of Central Yard engine state sent to clients. The opponent's hand, the deck order and unrevealed Bonus Token values are server-filtered; counts stay visible.")
 export type CentralyardState = z.infer<typeof centralyardStateSchema>
 
+export const containmentprotocolStateSchema = z.object({ "players": z.array(z.string()), "variant": z.enum(["base","advanced"]), "colors": z.array(z.enum(["RED","BLUE","GREEN","YELLOW","WHITE","MULTI"])).describe("Cable colors in play, in stack order."), "hands": z.record(z.string(), z.array(z.object({ "id": z.number().int().gte(0), "color": z.string().describe("Empty when the viewer cannot see the card."), "value": z.number().int().gte(0).lte(5).describe("0 when the viewer cannot see the card."), "knowledge": z.object({ "colors": z.array(z.string()).describe("Colors still possible."), "values": z.array(z.number().int()).describe("Values still possible."), "color_clues": z.array(z.string()).describe("Colors named by clues that pointed at the card."), "value_clue": z.number().int().gte(0).lte(5).describe("Value named by a clue that pointed at the card; 0 if none."), "touched": z.boolean() }).describe("What the clues given so far say about the card. Public.") }))).describe("Each player's hand, oldest card first."), "deck": z.array(z.record(z.string(), z.any())).describe("Always empty for clients; use deck_count.").optional(), "deck_count": z.number().int().gte(0), "stacks": z.record(z.string(), z.number().int().gte(0).lte(5)).describe("Height of each system stack."), "discard": z.array(z.object({ "id": z.number().int(), "color": z.string(), "value": z.number().int() })), "clues": z.number().int().gte(0).lte(8), "max_clues": z.number().int(), "faults": z.number().int().gte(0).lte(3), "max_faults": z.number().int(), "turn": z.number().int().gte(0), "final_round": z.boolean(), "final_turns_left": z.number().int().gte(0).describe("Turns left in the final round; 0 before it starts."), "phase": z.enum(["playing","game_over"]), "outcome": z.enum(["","victory","defeat","completed"]), "end_reason": z.enum(["","all_stacks_complete","third_fault","deck_exhausted","abandoned"]), "score": z.number().int().gte(0), "max_score": z.number().int(), "clue_log": z.array(z.object({ "turn": z.number().int(), "giver": z.string(), "target": z.string(), "kind": z.enum(["color","value"]), "color": z.string(), "value": z.number().int(), "touched": z.array(z.number().int()), "newly_touched": z.array(z.number().int()), "chop": z.number().int().describe("Target's oldest untouched card before the clue; -1 if none."), "stacks": z.record(z.string(), z.number().int()) })).describe("Every clue given, oldest first."), "last_action": z.any().superRefine((x, ctx) => {
+    const schemas = [z.null(), z.object({ "player_id": z.string(), "action": z.enum(["clue","play","discard","timeout"]), "penalty": z.string().optional(), "target": z.string().optional(), "color": z.string().optional(), "value": z.number().int().optional(), "touched": z.array(z.number().int()).optional(), "card": z.object({ "id": z.number().int(), "color": z.string(), "value": z.number().int() }).optional(), "success": z.boolean(), "fault": z.boolean(), "bonus_clue": z.boolean(), "drew": z.boolean() })];
+    const { errors, failed } = schemas.reduce<{
+      errors: z.core.$ZodIssue[];
+      failed: number;
+    }>(
+      ({ errors, failed }, schema) =>
+        ((result) =>
+          result.error
+            ? {
+                errors: [...errors, ...result.error.issues],
+                failed: failed + 1,
+              }
+            : { errors, failed })(
+          schema.safeParse(x),
+        ),
+      { errors: [], failed: 0 },
+    );
+    const passed = schemas.length - failed;
+    if (passed !== 1) {
+      ctx.addIssue(errors.length ? {
+        path: [],
+        code: "invalid_union",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      } : {
+        path: [],
+        code: "custom",
+        errors: [errors],
+        message: "Invalid input: Should pass single schema. Passed " + passed,
+      });
+    }
+  }) }).describe("Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards (every card, for a viewer who is not seated) keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.")
+export type ContainmentprotocolState = z.infer<typeof containmentprotocolStateSchema>
+
 export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
 export type DirectMessage = z.infer<typeof directMessageSchema>
 
@@ -43,10 +78,10 @@ export type Friendship = z.infer<typeof friendshipSchema>
 export const friendshipViewSchema = z.object({ "friend_id": z.string(), "friend_username": z.string(), "friend_avatar_url": z.string().optional(), "status": z.enum(["pending","accepted","blocked"]), "created_at": z.string().datetime({ offset: true }) })
 export type FriendshipView = z.infer<typeof friendshipViewSchema>
 
-export const gameResultSchema = z.object({ "status": z.enum(["win","draw"]), "winner_id": z.string().optional() })
+export const gameResultSchema = z.object({ "status": z.enum(["win","draw","cooperative"]), "winner_id": z.string().optional(), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type GameResult = z.infer<typeof gameResultSchema>
 
-export const gameResultRecordSchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "winner_id": z.string().optional(), "is_draw": z.boolean(), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }) })
+export const gameResultRecordSchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "winner_id": z.string().optional(), "is_draw": z.boolean(), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type GameResultRecord = z.infer<typeof gameResultRecordSchema>
 
 export const gameSessionSchema = z.object({ "id": z.string(), "room_id": z.string(), "game_id": z.string(), "name": z.string().optional(), "mode": z.string(), "move_count": z.number().int(), "suspend_count": z.number().int(), "suspended_at": z.string().datetime({ offset: true }).optional(), "suspended_reason": z.string().optional(), "ready_players": z.array(z.string()), "turn_timeout_secs": z.number().int().optional(), "last_move_at": z.string().datetime({ offset: true }), "started_at": z.string().datetime({ offset: true }), "finished_at": z.string().datetime({ offset: true }).optional() })
@@ -58,7 +93,7 @@ export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>
 export const lobbySettingSchema = z.object({ "key": z.string(), "label": z.string(), "description": z.string().optional(), "type": z.enum(["select","int"]), "default": z.string(), "options": z.array(z.object({ "value": z.string(), "label": z.string() })).optional(), "min": z.number().int().optional(), "max": z.number().int().optional() })
 export type LobbySetting = z.infer<typeof lobbySettingSchema>
 
-export const matchHistoryEntrySchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "outcome": z.enum(["win","loss","draw","forfeit"]), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "opponent_id": z.string().optional(), "opponent_username": z.string().optional(), "opponent_is_bot": z.boolean().optional(), "opponent_bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional() })
+export const matchHistoryEntrySchema = z.object({ "id": z.string(), "session_id": z.string(), "game_id": z.string(), "outcome": z.enum(["win","loss","draw","forfeit","cooperative"]), "ended_by": z.enum(["win","draw","forfeit","timeout","ready_timeout","suspended"]), "duration_secs": z.number().int().optional(), "created_at": z.string().datetime({ offset: true }), "opponent_id": z.string().optional(), "opponent_username": z.string().optional(), "opponent_is_bot": z.boolean().optional(), "opponent_bot_profile": z.enum(["easy","medium","hard","aggressive"]).optional(), "team": z.object({ "outcome": z.enum(["victory","defeat","completed"]), "score": z.number().int().gte(0), "max_score": z.number().int().gte(0) }).describe("Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.").optional() })
 export type MatchHistoryEntry = z.infer<typeof matchHistoryEntrySchema>
 
 export const moveSchema = z.object({ "id": z.string(), "session_id": z.string(), "player_id": z.string(), "payload": z.any(), "state_after": z.string().optional(), "move_number": z.number().int(), "applied_at": z.string().datetime({ offset: true }) })
@@ -123,7 +158,8 @@ export const gameInfoSchema = z.object({
   "name": z.string(),
   "min_players": z.number().int(),
   "max_players": z.number().int(),
-  "settings": z.array(lobbySettingSchema)
+  "settings": z.array(lobbySettingSchema),
+  "cooperative": z.boolean().optional()
 })
 export type GameInfo = z.infer<typeof gameInfoSchema>
 

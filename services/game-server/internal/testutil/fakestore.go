@@ -35,6 +35,10 @@ type FakeStore struct {
 	// Outbox holds outbox events in insertion order.
 	Outbox []FakeOutboxEvent
 
+	// GameResultPlayers holds the per-player outcomes of each result, keyed
+	// by session ID.
+	GameResultPlayers map[uuid.UUID][]store.GameResultPlayer
+
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
 	OnListSessionEvents       func(ctx context.Context, sessionID uuid.UUID) ([]store.SessionEvent, error)
@@ -590,7 +594,15 @@ func (f *FakeStore) CreateGameResult(_ context.Context, params store.CreateGameR
 		EndedBy:   params.EndedBy,
 		CreatedAt: time.Now(),
 	}
+	if params.Team != nil {
+		team := *params.Team
+		r.Team = &team
+	}
 	f.GameResults[params.SessionID] = r
+	if f.GameResultPlayers == nil {
+		f.GameResultPlayers = map[uuid.UUID][]store.GameResultPlayer{}
+	}
+	f.GameResultPlayers[params.SessionID] = append([]store.GameResultPlayer(nil), params.Players...)
 	return r, nil
 }
 

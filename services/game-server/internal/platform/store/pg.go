@@ -497,14 +497,18 @@ func (s *PGStore) GetGameSession(ctx context.Context, id uuid.UUID) (GameSession
 
 func (s *PGStore) GetGameResult(ctx context.Context, sessionID uuid.UUID) (GameResult, error) {
 	var r GameResult
+	var team teamColumns
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, session_id, game_id, winner_id, is_draw, ended_by, created_at
+		`SELECT id, session_id, game_id, winner_id, is_draw, ended_by, created_at,
+                team_outcome, team_score, team_max_score
          FROM game_results WHERE session_id = $1`,
 		sessionID,
-	).Scan(&r.ID, &r.SessionID, &r.GameID, &r.WinnerID, &r.IsDraw, &r.EndedBy, &r.CreatedAt)
+	).Scan(&r.ID, &r.SessionID, &r.GameID, &r.WinnerID, &r.IsDraw, &r.EndedBy, &r.CreatedAt,
+		&team.outcome, &team.score, &team.maxScore)
 	if err != nil {
 		return GameResult{}, err
 	}
+	r.Team = team.result()
 	return r, nil
 }
 
@@ -786,15 +790,19 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	}
 
 	var gr GameResult
+	in := teamColumnsOf(params.Team)
 	row = q.QueryRow(ctx,
-		`INSERT INTO game_results (session_id, game_id, winner_id, is_draw, ended_by, duration_secs)
-		 VALUES ($1, $2, $3, $4, $5, $6)
+		`INSERT INTO game_results (session_id, game_id, winner_id, is_draw, ended_by, duration_secs,
+		                           team_outcome, team_score, team_max_score)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		 RETURNING id, session_id, game_id, winner_id, is_draw, ended_by, duration_secs, created_at`,
 		params.SessionID, params.GameID, params.WinnerID, params.IsDraw, params.EndedBy, durationSecs,
+		in.outcome, in.score, in.maxScore,
 	)
 	if err := row.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
 		return GameResult{}, fmt.Errorf("CreateGameResult insert result: %w", err)
 	}
+	gr.Team = in.result()
 
 	for _, p := range params.Players {
 		_, err := q.Exec(ctx,
@@ -815,6 +823,36 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	return gr, nil
 }
 
+
+// teamColumns maps the nullable team_* columns of game_results. They are all
+// NULL for competitive games and all set for cooperative ones.
+type teamColumns struct {
+	outcome  *string
+	score    *int
+	maxScore *int
+}
+
+func teamColumnsOf(t *TeamResult) teamColumns {
+	if t == nil {
+		return teamColumns{}
+	}
+	outcome, score, maxScore := t.Outcome, t.Score, t.MaxScore
+	return teamColumns{outcome: &outcome, score: &score, maxScore: &maxScore}
+}
+
+func (c teamColumns) result() *TeamResult {
+	if c.outcome == nil {
+		return nil
+	}
+	t := &TeamResult{Outcome: *c.outcome}
+	if c.score != nil {
+		t.Score = *c.score
+	}
+	if c.maxScore != nil {
+		t.MaxScore = *c.maxScore
+	}
+	return t
+}
 
 func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error) {
 	row := s.pool.QueryRow(ctx,
@@ -839,7 +877,8 @@ func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (Playe
 func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT gr.id, gr.session_id, gr.game_id, gr.winner_id, gr.is_draw,
-		        gr.ended_by, gr.duration_secs, gr.created_at
+		        gr.ended_by, gr.duration_secs, gr.created_at,
+		        gr.team_outcome, gr.team_score, gr.team_max_score
 		 FROM game_results gr
 		 JOIN game_result_players grp ON grp.result_id = gr.id
 		 WHERE grp.player_id = $1
@@ -855,9 +894,12 @@ func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, lim
 	results := []GameResult{}
 	for rows.Next() {
 		var gr GameResult
-		if err := rows.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
+		var team teamColumns
+		if err := rows.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt,
+			&team.outcome, &team.score, &team.maxScore); err != nil {
 			return nil, fmt.Errorf("ListPlayerHistory scan: %w", err)
 		}
+		gr.Team = team.result()
 		results = append(results, gr)
 	}
 	return results, rows.Err()
@@ -867,7 +909,8 @@ func (s *PGStore) ListPlayerMatches(ctx context.Context, playerID uuid.UUID, lim
 	rows, err := s.pool.Query(ctx,
 		`SELECT gr.id, gr.session_id, gr.game_id, grp.outcome,
 		        gr.ended_by, gr.duration_secs, gr.created_at,
-		        op.id, op.username, op.is_bot, op.bot_profile
+		        op.id, op.username, op.is_bot, op.bot_profile,
+		        gr.team_outcome, gr.team_score, gr.team_max_score
 		 FROM game_results gr
 		 JOIN game_result_players grp ON grp.result_id = gr.id
 		 LEFT JOIN LATERAL (
@@ -891,12 +934,15 @@ func (s *PGStore) ListPlayerMatches(ctx context.Context, playerID uuid.UUID, lim
 	entries := []MatchHistoryEntry{}
 	for rows.Next() {
 		var e MatchHistoryEntry
+		var team teamColumns
 		if err := rows.Scan(
 			&e.ID, &e.SessionID, &e.GameID, &e.Outcome, &e.EndedBy, &e.DurationSecs, &e.CreatedAt,
 			&e.OpponentID, &e.OpponentUsername, &e.OpponentIsBot, &e.OpponentBotProfile,
+			&team.outcome, &team.score, &team.maxScore,
 		); err != nil {
 			return nil, fmt.Errorf("ListPlayerMatches scan: %w", err)
 		}
+		e.Team = team.result()
 		entries = append(entries, e)
 	}
 	return entries, rows.Err()

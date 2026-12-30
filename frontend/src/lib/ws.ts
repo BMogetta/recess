@@ -70,9 +70,11 @@ export interface WsPayloadMoveResult {
   state: { current_player_id: string; data: unknown }
   is_over: boolean
   result?: {
-    status?: 'win' | 'draw'
+    status?: 'win' | 'draw' | 'cooperative'
     winner_id?: string
     ended_by?: string
+    /** Set only for cooperative games: the result every player shares. */
+    team?: { outcome: 'victory' | 'defeat' | 'completed'; score: number; max_score: number }
   }
 }
 

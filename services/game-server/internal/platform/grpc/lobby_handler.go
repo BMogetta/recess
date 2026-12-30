@@ -2,6 +2,7 @@ package grpchandler
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,6 +35,14 @@ func NewLobbyHandler(lobbySvc *lobby.Service, st store.Store) *LobbyHandler {
 func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.CreateRankedRoomRequest) (*lobbyv1.CreateRankedRoomResponse, error) {
 	if req.PlayerAId == "" || req.PlayerBId == "" || req.GameId == "" {
 		return nil, status.Error(codes.InvalidArgument, "player_a_id, player_b_id, and game_id are required")
+	}
+
+	if err := h.lobbySvc.CheckRankable(req.GameId); err != nil {
+		if errors.Is(err, lobby.ErrCooperativeRanked) {
+			return nil, status.Errorf(codes.FailedPrecondition,
+				"game %q is cooperative and cannot be played ranked: set RANKED_GAME_ID to a competitive game", req.GameId)
+		}
+		return nil, status.Errorf(codes.NotFound, "game %q not found", req.GameId)
 	}
 
 	playerA, err := uuid.Parse(req.PlayerAId)

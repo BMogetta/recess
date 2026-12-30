@@ -19,6 +19,7 @@ func TestCleanupOrphanRooms_ReapsRankedRoomWithoutSession(t *testing.T) {
 		testutil.MigrationUserService,
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
+		testutil.MigrationCoopResults,
 	)
 	ctx := context.Background()
 	s, err := store.New(ctx, dsn)

@@ -1,0 +1,588 @@
+import type { TFunction } from 'i18next'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { testId } from '@/utils/testId'
+import styles from './ContainmentProtocol.module.css'
+import {
+  canDiscard,
+  clueOptions,
+  cluePayload,
+  groupDiscard,
+  teamRatingKey,
+  turnOrder,
+} from './logic'
+import { ModuleCard } from './ModuleCard'
+import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
+
+interface Props {
+  state: ContainmentProtocolState
+  currentPlayerId: string
+  localPlayerId: string
+  /** May return a promise of whether the server accepted the move. */
+  onMove: (payload: Record<string, unknown>) => Promise<boolean> | undefined
+  disabled: boolean
+  isOver: boolean
+  players?: PlayerInfo[]
+}
+
+/** Containment Protocol renderer. @package */
+export function ContainmentProtocol({
+  state,
+  currentPlayerId,
+  localPlayerId,
+  onMove,
+  disabled,
+  isOver,
+  players = [],
+}: Props) {
+  const { t } = useTranslation()
+  const isSpectator = !state.players.includes(localPlayerId)
+  const gameOver = isOver || state.phase === 'game_over'
+  const isMyTurn = !isSpectator && !disabled && !gameOver && currentPlayerId === localPlayerId
+
+  const [selectedCard, setSelectedCard] = useState<number | null>(null)
+  const [clueTarget, setClueTarget] = useState<string | null>(null)
+  const [clue, setClue] = useState<ClueChoice | null>(null)
+  const [pending, setPending] = useState(false)
+
+  // A new turn invalidates whatever the player was composing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every server turn
+  useEffect(() => {
+    setSelectedCard(null)
+    setClueTarget(null)
+    setClue(null)
+    setPending(false)
+  }, [state.turn, currentPlayerId])
+
+  const name = (id: string) =>
+    id === localPlayerId
+      ? t('containmentprotocol.you')
+      : (players.find(p => p.id === id)?.username ?? id.slice(0, 8))
+  const colorName = (c: string) => t(`containmentprotocol.colors.${c}`)
+  const teammates = isSpectator ? state.players : turnOrder(state.players, localPlayerId)
+
+  async function send(payload: Record<string, unknown>) {
+    if (!isMyTurn || pending) return
+    setPending(true)
+    const ok = await onMove(payload)
+    if (ok === false) setPending(false)
+  }
+
+  const targetHand = clueTarget ? (state.hands[clueTarget] ?? []) : []
+  const options = clueOptions(targetHand)
+  const preview = clue
+    ? (options.find(o => ('color' in clue ? o.key === clue.color : o.key === String(clue.value)))
+        ?.touched ?? [])
+    : []
+  const noClues = state.clues <= 0
+
+  return (
+    <div className={styles.root} {...testId('cp-board')}>
+      <StatusLine
+        t={t}
+        state={state}
+        currentPlayerId={currentPlayerId}
+        isMyTurn={isMyTurn}
+        gameOver={gameOver}
+        name={name}
+        colorName={colorName}
+      />
+
+      <div className={styles.table}>
+        <Supplies t={t} state={state} />
+        <Systems t={t} state={state} colorName={colorName} />
+      </div>
+
+      {/* A session the platform ended early (surrender, ready timeout) never
+          reaches game_over in the game state; the platform team result
+          banner covers it. */}
+      {state.phase === 'game_over' && <Debrief t={t} state={state} />}
+
+      <section className={styles.teammates} aria-label={t('containmentprotocol.teammates')}>
+        {teammates.map(pid => {
+          const hand = state.hands[pid] ?? []
+          const isTarget = clueTarget === pid
+          return (
+            <section
+              key={pid}
+              className={styles.player}
+              data-current={pid === currentPlayerId}
+              data-target={isTarget}
+              aria-label={t('containmentprotocol.handOf', { name: name(pid) })}
+              {...testId(`cp-hand-${pid}`)}
+            >
+              <header className={styles.playerHeader}>
+                <span className={styles.playerName}>
+                  {pid === currentPlayerId && (
+                    <span className={styles.turnMarker} aria-hidden='true'>
+                      ▶
+                    </span>
+                  )}
+                  {name(pid)}
+                  {players.find(p => p.id === pid)?.is_bot && (
+                    <span className={styles.botBadge}>{t('room.bot')}</span>
+                  )}
+                </span>
+                {isMyTurn && pid !== localPlayerId && (
+                  <button
+                    type='button'
+                    className='btn btn-ghost btn-sm'
+                    aria-pressed={isTarget}
+                    disabled={noClues || pending}
+                    onClick={() => {
+                      setClueTarget(isTarget ? null : pid)
+                      setClue(null)
+                      setSelectedCard(null)
+                    }}
+                    {...testId(`cp-clue-target-${pid}`)}
+                  >
+                    {isTarget
+                      ? t('containmentprotocol.cancelClue')
+                      : t('containmentprotocol.clueTo', { name: name(pid) })}
+                  </button>
+                )}
+              </header>
+              <div className={styles.cards}>
+                {hand.map((c, i) => (
+                  <ModuleCard
+                    key={c.id}
+                    color={c.color}
+                    value={c.value}
+                    knowledge={c.knowledge}
+                    colors={state.colors}
+                    highlighted={isTarget && preview.includes(c.id)}
+                    label={cardLabel(t, c, i, hand.length, colorName)}
+                    testIdValue={`cp-card-${c.id}`}
+                  />
+                ))}
+              </div>
+              {isTarget && (
+                <fieldset
+                  className={styles.cluePanel}
+                  aria-label={t('containmentprotocol.cluePanel', { name: name(pid) })}
+                  {...testId('cp-clue-panel')}
+                >
+                  <div className={styles.clueRow}>
+                    {options.map(o => {
+                      const chosen =
+                        clue !== null &&
+                        ('color' in clue ? o.key === clue.color : o.key === String(clue.value))
+                      const label =
+                        'color' in o.choice
+                          ? colorName(o.choice.color)
+                          : t('containmentprotocol.valueN', { n: o.choice.value })
+                      return (
+                        <button
+                          key={o.key}
+                          type='button'
+                          className={styles.clueOption}
+                          data-color={'color' in o.choice ? o.choice.color : undefined}
+                          aria-pressed={chosen}
+                          disabled={o.touched.length === 0 || pending}
+                          title={
+                            o.touched.length === 0
+                              ? t('containmentprotocol.clueTouchesNothing')
+                              : undefined
+                          }
+                          onClick={() => setClue(chosen ? null : o.choice)}
+                          {...testId(`cp-clue-${o.key}`)}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <button
+                    type='button'
+                    className='btn btn-primary btn-sm'
+                    disabled={!clue || pending}
+                    onClick={() => clue && send(cluePayload(pid, clue))}
+                    {...testId('cp-give-clue')}
+                  >
+                    {clue
+                      ? t('containmentprotocol.giveClueTouching', { count: preview.length })
+                      : t('containmentprotocol.pickClue')}
+                  </button>
+                </fieldset>
+              )}
+            </section>
+          )
+        })}
+      </section>
+
+      {!isSpectator && (
+        <OwnHand
+          t={t}
+          state={state}
+          hand={state.hands[localPlayerId] ?? []}
+          isCurrent={currentPlayerId === localPlayerId && !gameOver}
+          isMyTurn={isMyTurn}
+          pending={pending}
+          selected={selectedCard}
+          onSelect={id => {
+            setSelectedCard(selectedCard === id ? null : id)
+            setClueTarget(null)
+            setClue(null)
+          }}
+          onPlay={id => send({ action: 'play', card_id: id })}
+          onDiscard={id => send({ action: 'discard', card_id: id })}
+          colorName={colorName}
+        />
+      )}
+
+      <DiscardPile t={t} state={state} colorName={colorName} />
+
+      <p className={styles.rulesNote}>{t('containmentprotocol.communicationNote')}</p>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+type ColorName = (c: string) => string
+
+function cardLabel(
+  t: TFunction,
+  c: HandCard,
+  index: number,
+  size: number,
+  colorName: ColorName,
+): string {
+  const parts: string[] = []
+  if (c.color && c.value)
+    parts.push(t('containmentprotocol.cardFace', { color: colorName(c.color), value: c.value }))
+  else parts.push(t('containmentprotocol.cardHidden', { n: index + 1 }))
+  if (index === 0) parts.push(t('containmentprotocol.oldest'))
+  if (index === size - 1 && size > 1) parts.push(t('containmentprotocol.newest'))
+  const k = c.knowledge
+  if (k.touched || k.colors.length < 5 || k.values.length < 5) {
+    parts.push(
+      t('containmentprotocol.knows', {
+        colors: k.colors.map(colorName).join(', '),
+        values: k.values.join(', '),
+      }),
+    )
+  } else {
+    parts.push(t('containmentprotocol.noClues'))
+  }
+  return parts.join('. ')
+}
+
+function StatusLine({
+  t,
+  state,
+  currentPlayerId,
+  isMyTurn,
+  gameOver,
+  name,
+  colorName,
+}: {
+  t: TFunction
+  state: ContainmentProtocolState
+  currentPlayerId: string
+  isMyTurn: boolean
+  gameOver: boolean
+  name: (id: string) => string
+  colorName: ColorName
+}) {
+  const la = state.last_action
+  let last = ''
+  if (la) {
+    const who = name(la.player_id)
+    if (la.action === 'clue' && la.target) {
+      const what = la.color ? colorName(la.color) : t('containmentprotocol.valueN', { n: la.value })
+      last = t('containmentprotocol.last.clue', {
+        who,
+        target: name(la.target),
+        what,
+        count: la.touched?.length ?? 0,
+      })
+    } else if (la.card) {
+      const card = t('containmentprotocol.cardFace', {
+        color: colorName(la.card.color),
+        value: la.card.value,
+      })
+      if (la.action === 'discard') last = t('containmentprotocol.last.discard', { who, card })
+      else if (la.success) last = t('containmentprotocol.last.play', { who, card })
+      else last = t('containmentprotocol.last.fault', { who, card })
+    }
+    if (la.penalty) last = `${last} ${t('containmentprotocol.last.timeout')}`
+  }
+  let turn = ''
+  if (!gameOver) {
+    turn = isMyTurn
+      ? t('containmentprotocol.yourTurn')
+      : t('containmentprotocol.turnOf', { name: name(currentPlayerId) })
+  }
+  return (
+    <div className={styles.status} aria-live='polite' {...testId('cp-status')}>
+      {turn && <span className={styles.turn}>{turn}</span>}
+      {last && (
+        <span className={styles.lastAction} {...testId('cp-last-action')}>
+          {last}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState }) {
+  return (
+    <div className={styles.supplies} {...testId('cp-supplies')}>
+      <div
+        className={styles.tokenGroup}
+        role='img'
+        aria-label={t('containmentprotocol.scanTokens', { n: state.clues, max: state.max_clues })}
+        {...testId('cp-scan-tokens')}
+      >
+        <span className={styles.tokenLabel} aria-hidden='true'>
+          {t('containmentprotocol.scan')}
+        </span>
+        <span className={styles.tokens} aria-hidden='true'>
+          {Array.from({ length: state.max_clues }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional and identical
+            <span key={i} className={styles.scanToken} data-spent={i >= state.clues} />
+          ))}
+        </span>
+        <span className={styles.tokenCount} aria-hidden='true'>
+          {state.clues}/{state.max_clues}
+        </span>
+      </div>
+      <div
+        className={styles.tokenGroup}
+        role='img'
+        aria-label={t('containmentprotocol.faults', { n: state.faults, max: state.max_faults })}
+        {...testId('cp-faults')}
+      >
+        <span className={styles.tokenLabel} aria-hidden='true'>
+          {t('containmentprotocol.faultsShort')}
+        </span>
+        <span className={styles.tokens} aria-hidden='true'>
+          {Array.from({ length: state.max_faults }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional and identical
+            <span key={i} className={styles.faultToken} data-triggered={i < state.faults}>
+              ⚡
+            </span>
+          ))}
+        </span>
+      </div>
+      <div className={styles.deck} {...testId('cp-deck')}>
+        <span className={styles.deckCard} aria-hidden='true' />
+        <span>{t('containmentprotocol.deck', { count: state.deck_count })}</span>
+      </div>
+      {state.final_round && state.phase !== 'game_over' && (
+        <div className={styles.finalRound} role='status' {...testId('cp-final-round')}>
+          {t('containmentprotocol.finalRound', { count: state.final_turns_left })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Systems({
+  t,
+  state,
+  colorName,
+}: {
+  t: TFunction
+  state: ContainmentProtocolState
+  colorName: ColorName
+}) {
+  return (
+    <section className={styles.systems} aria-label={t('containmentprotocol.systems')}>
+      <ol className={styles.stackList}>
+        {state.colors.map(c => {
+          const h = state.stacks[c] ?? 0
+          return (
+            <li key={c} className={styles.stack} {...testId(`cp-stack-${c}`)}>
+              {h > 0 ? (
+                <ModuleCard
+                  color={c}
+                  value={h}
+                  label={t('containmentprotocol.stack', { color: colorName(c), n: h })}
+                />
+              ) : (
+                <span
+                  className={styles.emptyStack}
+                  data-color={c}
+                  role='img'
+                  aria-label={t('containmentprotocol.stack', { color: colorName(c), n: 0 })}
+                />
+              )}
+              <span className={styles.stackName} data-color={c} aria-hidden='true'>
+                {colorName(c)} {h}/5
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <p className={styles.score} {...testId('cp-score')}>
+        {t('containmentprotocol.score', { score: state.score, max: state.max_score })}
+      </p>
+    </section>
+  )
+}
+
+function OwnHand({
+  t,
+  state,
+  hand,
+  isCurrent,
+  isMyTurn,
+  pending,
+  selected,
+  onSelect,
+  onPlay,
+  onDiscard,
+  colorName,
+}: {
+  t: TFunction
+  state: ContainmentProtocolState
+  hand: HandCard[]
+  isCurrent: boolean
+  isMyTurn: boolean
+  pending: boolean
+  selected: number | null
+  onSelect: (id: number) => void
+  onPlay: (id: number) => void
+  onDiscard: (id: number) => void
+  colorName: ColorName
+}) {
+  const discardAllowed = canDiscard(state)
+  return (
+    <section
+      className={styles.ownHand}
+      data-current={isCurrent}
+      aria-label={t('containmentprotocol.yourHand')}
+      {...testId('cp-own-hand')}
+    >
+      <header className={styles.playerHeader}>
+        <span className={styles.playerName}>
+          {isCurrent && (
+            <span className={styles.turnMarker} aria-hidden='true'>
+              ▶
+            </span>
+          )}
+          {t('containmentprotocol.yourHand')}
+        </span>
+        <span className={styles.hint}>{t('containmentprotocol.ownHandHint')}</span>
+      </header>
+      <div className={styles.cards}>
+        {hand.map((c, i) => (
+          <ModuleCard
+            key={c.id}
+            color={c.color}
+            value={c.value}
+            knowledge={c.knowledge}
+            colors={state.colors}
+            selected={selected === c.id}
+            label={cardLabel(t, c, i, hand.length, colorName)}
+            onClick={isMyTurn ? () => onSelect(c.id) : undefined}
+            disabled={pending}
+            testIdValue={`cp-own-card-${c.id}`}
+          />
+        ))}
+      </div>
+      {isMyTurn && (
+        <div className={styles.actions}>
+          <button
+            type='button'
+            className='btn btn-primary btn-sm'
+            disabled={selected === null || pending}
+            onClick={() => selected !== null && onPlay(selected)}
+            {...testId('cp-play')}
+          >
+            {t('containmentprotocol.play')}
+          </button>
+          <button
+            type='button'
+            className='btn btn-ghost btn-sm'
+            disabled={selected === null || pending || !discardAllowed}
+            title={discardAllowed ? undefined : t('containmentprotocol.discardFull')}
+            onClick={() => selected !== null && onDiscard(selected)}
+            {...testId('cp-discard')}
+          >
+            {t('containmentprotocol.discard')}
+          </button>
+          {!discardAllowed && (
+            <span className={styles.hint}>{t('containmentprotocol.discardFull')}</span>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function DiscardPile({
+  t,
+  state,
+  colorName,
+}: {
+  t: TFunction
+  state: ContainmentProtocolState
+  colorName: ColorName
+}) {
+  const groups = groupDiscard(state.discard, state.colors)
+  return (
+    <section
+      className={styles.discard}
+      aria-label={t('containmentprotocol.discardPile')}
+      {...testId('cp-discard-pile')}
+    >
+      <h3 className={styles.sectionTitle}>
+        {t('containmentprotocol.discardPile')} ({state.discard.length})
+      </h3>
+      <ul className={styles.discardGroups}>
+        {groups.map(g => (
+          <li
+            key={g.color}
+            className={styles.discardGroup}
+            aria-label={t('containmentprotocol.discardGroup', {
+              color: colorName(g.color),
+              values: g.values.length ? g.values.join(', ') : t('containmentprotocol.none'),
+            })}
+          >
+            <span className={styles.discardColor} data-color={g.color} aria-hidden='true'>
+              {colorName(g.color)}
+            </span>
+            <span className={styles.discardValues} aria-hidden='true'>
+              {g.values.map((v, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: equal values repeat in a group
+                <ModuleCard key={i} color={g.color} value={v} size='sm' label='' />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Debrief({ t, state }: { t: TFunction; state: ContainmentProtocolState }) {
+  const outcome = state.outcome || 'completed'
+  return (
+    <section
+      className={styles.debrief}
+      data-outcome={outcome}
+      aria-labelledby='cp-debrief-title'
+      {...testId('cp-debrief')}
+    >
+      <h2 id='cp-debrief-title' className={styles.debriefTitle}>
+        {t(`containmentprotocol.outcome.${outcome}`)}
+      </h2>
+      <p className={styles.debriefScore}>
+        {t('containmentprotocol.finalScore', { score: state.score, max: state.max_score })}
+      </p>
+      <p className={styles.debriefRating} {...testId('cp-rating')}>
+        {t(teamRatingKey(state.score, state.max_score))}
+      </p>
+      {state.end_reason && (
+        <p className={styles.debriefReason}>
+          {t(`containmentprotocol.endReason.${state.end_reason}`)}
+        </p>
+      )}
+    </section>
+  )
+}

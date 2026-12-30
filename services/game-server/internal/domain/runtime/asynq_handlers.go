@@ -201,6 +201,7 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		if len(out.notReady) == 0 {
 			return errEveryoneReady
 		}
+		h.cooperativeReadyTimeout(session, players, &out)
 		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
 			SessionID: sessionID,
 			GameID:    session.GameID,
@@ -208,13 +209,14 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 			IsDraw:    out.isDraw,
 			EndedBy:   store.EndedByReadyTimeout,
 			Players:   out.players,
+			Team:      storeTeam(out.team),
 		})
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
 		// Published in every mode, like the other finish paths. rating-service
 		// and user-service treat ended_by=ready_timeout as aborted: not rated.
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult)
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -237,29 +239,67 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 	if h.svc != nil {
 		h.svc.relayOutboxEvent(ctx, outboxID)
 	}
+	result := map[string]any{
+		"winner_id": winnerID,
+		"is_draw":   isDraw,
+	}
+	if out.team != nil {
+		result["status"] = engine.ResultCooperative
+		result["team"] = out.team
+	}
 	if h.events != nil {
-		h.events.Append(ctx, sessionID, events.TypeGameOver, nil, map[string]any{
+		gameOver := map[string]any{
 			"winner_id": winnerID,
 			"is_draw":   isDraw,
 			"ended_by":  store.EndedByReadyTimeout,
-		})
+		}
+		if out.team != nil {
+			gameOver["team"] = out.team
+		}
+		h.events.Append(ctx, sessionID, events.TypeGameOver, nil, gameOver)
 		h.events.Persist(ctx, sessionID)
 	}
 
 	h.hub.Broadcast(ctx, session.RoomID, ws.Event{
 		Type: ws.EventGameOver,
 		Payload: map[string]any{
-			"session": publicSession(session),
-			"is_over": true,
-			"result": map[string]any{
-				"winner_id": winnerID,
-				"is_draw":   isDraw,
-			},
+			"session":  publicSession(session),
+			"is_over":  true,
+			"result":   result,
 			"ended_by": store.EndedByReadyTimeout,
 		},
 	})
 
 	slog.Info("turn timer: ready timeout ended session", "session_id", sessionID, "is_draw", isDraw, "not_ready_count", len(notReady))
+}
+
+// cooperativeReadyTimeout rewrites a ready-timeout outcome for a cooperative
+// game: nobody wins, every player gets the cooperative outcome and the team
+// result is the game's abandoned result. Competitive games are left as is.
+func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, players []store.RoomPlayer, out *readyOutcome) {
+	if h.reg == nil {
+		return
+	}
+	game, err := h.reg.Get(session.GameID)
+	if err != nil {
+		return
+	}
+	cg, ok := game.(engine.CooperativeGame)
+	if !ok {
+		return
+	}
+	var state engine.GameState
+	if err := json.Unmarshal(session.State, &state); err != nil {
+		slog.Error("turn timer: ready timeout unmarshal state failed", "session_id", session.ID, "error", err)
+	}
+	team := cg.AbandonedResult(state)
+	out.team = &team
+	out.winnerID = nil
+	out.isDraw = false
+	out.players = make([]store.GameResultPlayer, len(players))
+	for i, p := range players {
+		out.players[i] = store.GameResultPlayer{PlayerID: p.PlayerID, Seat: p.Seat, Outcome: store.OutcomeCooperative}
+	}
 }
 
 // errEveryoneReady rolls back a ready timeout whose session got its last
@@ -273,6 +313,8 @@ type readyOutcome struct {
 	winnerID *uuid.UUID
 	isDraw   bool
 	players  []store.GameResultPlayer
+	// team is set only for cooperative games.
+	team *engine.TeamResult
 }
 
 // readyTimeoutOutcome scores a ready timeout: players who did not ready up

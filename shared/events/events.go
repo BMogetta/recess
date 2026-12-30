@@ -40,7 +40,7 @@ type Meta struct {
 // Stream: game.session.finished
 // Published by: game-server when a session ends with a result.
 // Consumers:
-//   rating-service → update ratings + rating_history (ranked, not aborted)
+//   rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
 //   user-service   → achievement progress (not aborted)
 //   match-service  → clear the players' queue:in_session guard
 type GameSessionFinished struct {
@@ -56,7 +56,33 @@ type GameSessionFinished struct {
 	DurationSecs int            `json:"duration_secs"`
 	MoveCount    int             `json:"move_count"`
 	Players      []SessionPlayer `json:"players"`
+	// Cooperative marks a session of a cooperative game: every player was on
+	// one team against the game, WinnerID is empty, IsDraw is false, Team
+	// holds the shared result and each player's Outcome is
+	// OutcomeCooperative (OutcomeForfeit for one who surrendered). Omitted
+	// for competitive games, so consumers that predate it see an unknown
+	// outcome string and nothing else changes.
+	Cooperative bool        `json:"cooperative,omitempty"`
+	Team        *TeamResult `json:"team,omitempty"`
 }
+
+// TeamResult is the shared result of a cooperative session.
+type TeamResult struct {
+	Outcome  string `json:"outcome"` // "victory" | "defeat" | "completed"
+	Score    int    `json:"score"`
+	MaxScore int    `json:"max_score"`
+}
+
+// Per-player outcomes in SessionPlayer.Outcome.
+const (
+	OutcomeWin     = "win"
+	OutcomeLoss    = "loss"
+	OutcomeDraw    = "draw"
+	OutcomeForfeit = "forfeit"
+	// OutcomeCooperative: the player was on the team of a cooperative
+	// session. They did not win or lose on their own; see Team.
+	OutcomeCooperative = "cooperative"
+)
 
 // EndedByReadyTimeout marks a session that never started because not every
 // player readied up in time. Like an aborted game on chess sites or a match
@@ -67,10 +93,25 @@ const EndedByReadyTimeout = "ready_timeout"
 // Aborted reports whether the session ended before play started.
 func (e GameSessionFinished) Aborted() bool { return e.EndedBy == EndedByReadyTimeout }
 
+// IsCooperative reports whether the session was a cooperative game. It also
+// accepts an event that carries only cooperative outcomes, so a producer that
+// forgets the marker still cannot get a team session rated.
+func (e GameSessionFinished) IsCooperative() bool {
+	if e.Cooperative || e.Team != nil {
+		return true
+	}
+	for _, p := range e.Players {
+		if p.Outcome == OutcomeCooperative {
+			return true
+		}
+	}
+	return false
+}
+
 type SessionPlayer struct {
 	PlayerID string `json:"player_id"`
 	Seat     int    `json:"seat"`
-	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit"
+	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit" | "cooperative"
 }
 
 // Channel: game.move.applied

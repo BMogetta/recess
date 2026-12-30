@@ -20,6 +20,7 @@ func TestAddPlayerToRoomNextSeat(t *testing.T) {
 		testutil.MigrationUserService,
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
+		testutil.MigrationCoopResults,
 		testutil.Migration("012_room_players_unique_seat.up.sql"),
 	)
 	ctx := context.Background()
@@ -72,6 +73,7 @@ func TestMigration012_RenumbersDuplicateSeats(t *testing.T) {
 		testutil.MigrationUserService,
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
+		testutil.MigrationCoopResults,
 	)
 	ctx := context.Background()
 	s, err := store.New(ctx, dsn)

@@ -1,4 +1,5 @@
 import type { GameSession } from '@/lib/schema-generated.zod'
+import type { TeamResult } from '../team-result'
 
 /**
  * Unified cache shape for session queries written to the React Query cache
@@ -15,5 +16,7 @@ export interface SessionCache {
   result?: {
     winner_id?: string | null
     is_draw?: boolean
+    /** Set only for cooperative games. */
+    team?: TeamResult | null
   } | null
 }

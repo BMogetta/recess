@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/containmentprotocol_state.json",
+  "title": "ContainmentprotocolState",
+  "description": "Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards (every card, for a viewer who is not seated) keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.",
+  "type": "object",
+  "properties": {
+    "players": { "type": "array", "items": { "type": "string" } },
+    "variant": { "type": "string", "enum": ["base", "advanced"] },
+    "colors": {
+      "type": "array",
+      "description": "Cable colors in play, in stack order.",
+      "items": { "type": "string", "enum": ["RED", "BLUE", "GREEN", "YELLOW", "WHITE", "MULTI"] }
+    },
+    "hands": {
+      "type": "object",
+      "description": "Each player's hand, oldest card first.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer", "minimum": 0 },
+            "color": { "type": "string", "description": "Empty when the viewer cannot see the card." },
+            "value": { "type": "integer", "minimum": 0, "maximum": 5, "description": "0 when the viewer cannot see the card." },
+            "knowledge": {
+              "type": "object",
+              "description": "What the clues given so far say about the card. Public.",
+              "properties": {
+                "colors": { "type": "array", "items": { "type": "string" }, "description": "Colors still possible." },
+                "values": { "type": "array", "items": { "type": "integer" }, "description": "Values still possible." },
+                "color_clues": { "type": "array", "items": { "type": "string" }, "description": "Colors named by clues that pointed at the card." },
+                "value_clue": { "type": "integer", "minimum": 0, "maximum": 5, "description": "Value named by a clue that pointed at the card; 0 if none." },
+                "touched": { "type": "boolean" }
+              },
+              "required": ["colors", "values", "color_clues", "value_clue", "touched"]
+            }
+          },
+          "required": ["id", "color", "value", "knowledge"]
+        }
+      }
+    },
+    "deck": {
+      "type": "array",
+      "description": "Always empty for clients; use deck_count.",
+      "items": { "type": "object" }
+    },
+    "deck_count": { "type": "integer", "minimum": 0 },
+    "stacks": {
+      "type": "object",
+      "description": "Height of each system stack.",
+      "additionalProperties": { "type": "integer", "minimum": 0, "maximum": 5 }
+    },
+    "discard": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "color": { "type": "string" },
+          "value": { "type": "integer" }
+        },
+        "required": ["id", "color", "value"]
+      }
+    },
+    "clues": { "type": "integer", "minimum": 0, "maximum": 8 },
+    "max_clues": { "type": "integer" },
+    "faults": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "max_faults": { "type": "integer" },
+    "turn": { "type": "integer", "minimum": 0 },
+    "final_round": { "type": "boolean" },
+    "final_turns_left": { "type": "integer", "minimum": 0, "description": "Turns left in the final round; 0 before it starts." },
+    "phase": { "type": "string", "enum": ["playing", "game_over"] },
+    "outcome": { "type": "string", "enum": ["", "victory", "defeat", "completed"] },
+    "end_reason": { "type": "string", "enum": ["", "all_stacks_complete", "third_fault", "deck_exhausted", "abandoned"] },
+    "score": { "type": "integer", "minimum": 0 },
+    "max_score": { "type": "integer" },
+    "clue_log": {
+      "type": "array",
+      "description": "Every clue given, oldest first.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "turn": { "type": "integer" },
+          "giver": { "type": "string" },
+          "target": { "type": "string" },
+          "kind": { "type": "string", "enum": ["color", "value"] },
+          "color": { "type": "string" },
+          "value": { "type": "integer" },
+          "touched": { "type": "array", "items": { "type": "integer" } },
+          "newly_touched": { "type": "array", "items": { "type": "integer" } },
+          "chop": { "type": "integer", "description": "Target's oldest untouched card before the clue; -1 if none." },
+          "stacks": { "type": "object", "additionalProperties": { "type": "integer" } }
+        },
+        "required": ["turn", "giver", "target", "kind", "color", "value", "touched", "newly_touched", "chop", "stacks"]
+      }
+    },
+    "last_action": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "player_id": { "type": "string" },
+            "action": { "type": "string", "enum": ["clue", "play", "discard", "timeout"] },
+            "penalty": { "type": "string" },
+            "target": { "type": "string" },
+            "color": { "type": "string" },
+            "value": { "type": "integer" },
+            "touched": { "type": "array", "items": { "type": "integer" } },
+            "card": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "integer" },
+                "color": { "type": "string" },
+                "value": { "type": "integer" }
+              },
+              "required": ["id", "color", "value"]
+            },
+            "success": { "type": "boolean" },
+            "fault": { "type": "boolean" },
+            "bonus_clue": { "type": "boolean" },
+            "drew": { "type": "boolean" }
+          },
+          "required": ["player_id", "action", "success", "fault", "bonus_clue", "drew"]
+        }
+      ]
+    }
+  },
+  "required": [
+    "players", "variant", "colors", "hands", "deck_count", "stacks", "discard", "clues", "max_clues",
+    "faults", "max_faults", "turn", "final_round", "final_turns_left", "phase", "outcome", "end_reason",
+    "score", "max_score", "clue_log", "last_action"
+  ]
+}

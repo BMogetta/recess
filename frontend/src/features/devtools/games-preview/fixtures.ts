@@ -1,6 +1,7 @@
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
 import { borderwatchFixture } from './borderwatchFixtures'
 import { centralYardFixture } from './centralYardFixtures'
+import { protocolFixture } from './protocolFixtures'
 
 // ---------------------------------------------------------------------------
 // Static fixture states for the dev-only games preview. They mirror the
@@ -21,11 +22,22 @@ export const PREVIEW_SCENARIOS = [
   'ordersTargeting',
   'drawPhase',
   'scoutReturn',
+  'finalRound',
+  'victory',
+  'defeat',
 ] as const
 export type PreviewScenario = (typeof PREVIEW_SCENARIOS)[number]
 type CommonScenario = Exclude<
   PreviewScenario,
-  'sellBonus' | 'roundEnd' | 'claimable' | 'ordersTargeting' | 'drawPhase' | 'scoutReturn'
+  | 'sellBonus'
+  | 'roundEnd'
+  | 'claimable'
+  | 'ordersTargeting'
+  | 'drawPhase'
+  | 'scoutReturn'
+  | 'finalRound'
+  | 'victory'
+  | 'defeat'
 >
 
 export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
@@ -41,6 +53,9 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   ordersTargeting: 'Order targeting',
   drawPhase: 'Draw phase',
   scoutReturn: 'Scout return',
+  finalRound: 'Final round',
+  victory: 'Victory',
+  defeat: 'Defeat',
 }
 
 export interface PreviewPlayer {
@@ -59,6 +74,8 @@ export interface PreviewFixture<S> {
   isOver: boolean
   winnerId: string | null
   isSpectator: boolean
+  /** Team result of a finished cooperative game. */
+  team?: { outcome: 'victory' | 'defeat' | 'completed'; score: number; max_score: number }
 }
 
 export const LOCAL_ID = 'p-local'
@@ -367,7 +384,13 @@ function ticTacToeFixture(scenario: CommonScenario): PreviewFixture<TicTacToeSta
   }
 }
 
-export const PREVIEW_GAMES = ['rootaccess', 'tictactoe', 'centralyard', 'borderwatch'] as const
+export const PREVIEW_GAMES = [
+  'rootaccess',
+  'tictactoe',
+  'centralyard',
+  'borderwatch',
+  'containmentprotocol',
+] as const
 export type PreviewGame = (typeof PREVIEW_GAMES)[number]
 
 const COMMON_SCENARIOS: readonly CommonScenario[] = [
@@ -395,6 +418,7 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
     'opponentTurn',
     'spectator',
   ],
+  containmentprotocol: ['start', 'mid', 'finalRound', 'victory', 'defeat', 'spectator'],
 }
 
 type CentralYardScenario = Parameters<typeof centralYardFixture>[0]
@@ -409,6 +433,7 @@ export function getFixture(game: PreviewGame, scenario: PreviewScenario): Previe
   if (game === 'borderwatch') {
     return borderwatchFixture((offered ? scenario : 'mid') as BorderwatchScenario)
   }
+  if (game === 'containmentprotocol') return protocolFixture(offered ? scenario : 'mid')
   // Games without a scenario fall back to their mid-game fixture.
   const s = (GAME_SCENARIOS[game].includes(scenario) ? scenario : 'mid') as CommonScenario
   return game === 'rootaccess' ? rootAccessFixture(s) : ticTacToeFixture(s)

@@ -98,7 +98,7 @@ describe('useGameSession', () => {
 
     render()
 
-    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith('p1', false))
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith('p1', false, null))
   })
 
   it('calls onGameOver with draw', async () => {
@@ -115,7 +115,25 @@ describe('useGameSession', () => {
 
     render()
 
-    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, true))
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, true, null))
+  })
+
+  it('calls onGameOver with the team result of a cooperative game', async () => {
+    const team = { outcome: 'victory', score: 25, max_score: 25 }
+    mockGetSession.mockResolvedValue({
+      session: makeSession({ finished_at: new Date().toISOString() }),
+      state: {},
+      result: { is_draw: false, team },
+    })
+    mockGetRoom.mockResolvedValue({
+      room: { id: 'room-1' },
+      players: [],
+      settings: {},
+    })
+
+    render()
+
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, false, team))
   })
 
   it('does not call onGameOver when session is active', async () => {

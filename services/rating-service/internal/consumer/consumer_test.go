@@ -184,6 +184,21 @@ func TestConsumer_GroupDistributesAcrossReplicas(t *testing.T) {
 	}
 }
 
+// Cooperative sessions have no opponent to rate against and never reach the
+// rating engine, even if they claim to be ranked.
+func TestHandle_CooperativeIsNotRated(t *testing.T) {
+	mock := &mockProcessor{}
+	c := newHandlerOnly(mock)
+	payload := []byte(`{"session_id":"s1","mode":"ranked","ended_by":"win","cooperative":true,"team":{"outcome":"completed","score":18,"max_score":25},"players":[{"player_id":"p1","outcome":"cooperative"},{"player_id":"p2","outcome":"cooperative"}]}`)
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if n := mock.calls.Load(); n != 0 {
+		t.Fatalf("cooperative session reached the rating processor %d time(s)", n)
+	}
+}
+
 // Aborted sessions (nobody, or not everybody, readied up) must never reach
 // the rating engine, so a no-show cannot move anyone's MMR.
 func TestHandle_ReadyTimeoutIsNotRated(t *testing.T) {

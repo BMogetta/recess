@@ -68,3 +68,12 @@ type BotAdapter interface {
 	// The Personality field in BotConfig can inform heuristic weight.
 	RolloutPolicy(s BotGameState, moves []BotMove) BotMove
 }
+
+// Decider is an optional BotAdapter extension for games whose bot picks its
+// move with a direct policy instead of a tree search (for example a
+// cooperative game played by conventions). When an adapter implements it,
+// BotPlayer.DecideMove calls Decide and skips the search. Decide must only
+// use what playerID can see in s.
+type Decider interface {
+	Decide(s BotGameState, playerID engine.PlayerID) (BotMove, error)
+}

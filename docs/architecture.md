@@ -119,7 +119,7 @@ Relevant env vars (see `.env.example`):
 | `BACKFILL_ENABLED` | match-service | Toggle backfill detector (default off) |
 | `BACKFILL_THRESHOLD_SECS` | match-service | Wait time before backfill fires (default 15) |
 | `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
-| `RANKED_GAME_ID` | match-service | Game id used for ranked rooms |
+| `RANKED_GAME_ID` | match-service | Game id used for ranked rooms. Must be a competitive game: game-server refuses a cooperative one with `FailedPrecondition` |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
 
 ## Ratings
@@ -134,6 +134,9 @@ Which sessions are rated:
 - Only `mode = "ranked"`. Ranked rooms are created by match-service, which
   pairs two players, so ranked games are 1v1 today.
 - `ended_by = "ready_timeout"` is an aborted session and is skipped.
+- Cooperative sessions (`cooperative: true`) are skipped: the team wins or
+  loses together against the game, so there is no opponent to rate against.
+  game-server never starts a cooperative game in ranked mode anyway.
 - Forfeit and turn timeout are rated from the per-player outcome: the player
   with `forfeit` or `loss` takes a loss.
 - Bots are rated like humans (backfill needs their MMR to pick the closest

@@ -84,7 +84,13 @@ func (bp *BotPlayer) DecideMove(ctx context.Context, state engine.GameState) (ma
 		defer cancel()
 	}
 
-	move, err := bp.Search(ctx, botState, engine.PlayerID(bp.ID.String()), bp.Adapter, bp.Config)
+	var move BotMove
+	var err error
+	if d, ok := bp.Adapter.(Decider); ok {
+		move, err = d.Decide(botState, engine.PlayerID(bp.ID.String()))
+	} else {
+		move, err = bp.Search(ctx, botState, engine.PlayerID(bp.ID.String()), bp.Adapter, bp.Config)
+	}
 	if err != nil {
 		if errors.Is(err, ErrNoMoves) {
 			return nil, ErrNoMoves

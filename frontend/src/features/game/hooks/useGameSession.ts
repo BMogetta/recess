@@ -5,10 +5,11 @@ import type { GameData } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { GameSession } from '@/lib/schema-generated.zod'
+import { asTeamResult, type TeamResult } from '../team-result'
 
 interface UseGameSessionOptions {
   sessionId: string
-  onGameOver: (winnerId: string | null, isDraw: boolean) => void
+  onGameOver: (winnerId: string | null, isDraw: boolean, team: TeamResult | null) => void
 }
 
 interface UseGameSessionReturn {
@@ -57,7 +58,11 @@ export function useGameSession({
     // Guard: if result is absent, the WS game_over event already called
     // onGameOver with the correct winner. Do not overwrite it with null.
     if (!data?.result) return
-    onGameOver(data.result.winner_id ?? null, data.result.is_draw ?? false)
+    onGameOver(
+      data.result.winner_id ?? null,
+      data.result.is_draw ?? false,
+      asTeamResult(data.result.team),
+    )
   }, [data?.session?.finished_at, data?.result?.winner_id, data?.result, onGameOver])
 
   const { data: roomData } = useQuery({

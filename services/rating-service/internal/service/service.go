@@ -32,11 +32,20 @@ func New(st store.Store, engine *rating.Engine, log *slog.Logger) *Service {
 //	"loss"          → rank 2
 //	"forfeit"       → rank 2
 //
+// Cooperative sessions (evt.IsCooperative) are never rated.
+//
 // When GameSessionFinished gains explicit multi-team placement ranks, add a
 // Rank field to SessionPlayer and use it directly instead of outcomeToRank.
 func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessionFinished) error {
 	if evt.Mode != "ranked" {
 		s.log.DebugContext(ctx, "skipping non-ranked session", "session_id", evt.SessionID)
+		return nil
+	}
+	// A cooperative team wins or loses together against the game: there is
+	// no opponent to rate against. game-server never starts one ranked, so
+	// this only guards against a misconfigured producer.
+	if evt.IsCooperative() {
+		s.log.WarnContext(ctx, "skipping cooperative session", "session_id", evt.SessionID)
 		return nil
 	}
 	if len(evt.Players) < 2 {
