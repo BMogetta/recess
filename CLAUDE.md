@@ -404,19 +404,30 @@ opening the PR.
 
 ## Release flow (conventional commits)
 
-Releases are automated via [release-please](https://github.com/googleapis/release-please-action).
-Each deployable (8 services + frontend) has its own version, its own release
-PR, and its own tag — bumped only by commits that scope to that component.
+Releases are automated via [release-please](https://github.com/googleapis/release-please-action),
+configured by the root `release-please-config.json` and
+`.release-please-manifest.json`. Each deployable (8 services + frontend) has
+its own version, its own `CHANGELOG.md` in its directory and its own tag, but
+they share **one combined release PR** (`separate-pull-requests: false`).
+See `RELEASING.md` for the full flow.
 
-### Commit message scope
+### What triggers a release (path-based)
 
-Use conventional-commit format with a **component scope** matching the per-component
-release-please configs (`<component>/release-please-config.json`). Valid scopes:
+Release-please assigns a commit to every component whose package path
+(`services/<name>/` or `frontend/`) contains a file the commit changed. The
+commit scope does not decide which component is bumped; the touched paths do.
+A commit that only touches `shared/`, `docs/`, `.github/` or other non-package
+paths releases nothing. A component is released only when at least one of its
+commits is a changelog type (`feat`, `fix`, `perf`, `refactor`, `docs`) or a
+breaking change.
 
-| Scope | Bumps |
+Still use a **component scope** matching the directory you changed, so the
+changelog reads well:
+
+| Scope | Package path |
 |---|---|
-| `game-server`, `auth-service`, `user-service`, `chat-service`, `rating-service`, `match-service`, `notification-service`, `ws-gateway` | the matching Go service |
-| `frontend` | the React app |
+| `game-server`, `auth-service`, `user-service`, `chat-service`, `rating-service`, `match-service`, `notification-service`, `ws-gateway` | `services/<scope>/` |
+| `frontend` | `frontend/` |
 
 Examples:
 
@@ -426,9 +437,9 @@ fix(chat): dedupe dm_read notifications
 refactor(rating): move ELO to shared/domain
 ```
 
-Unscoped commits or commits scoped to anything outside the table above
-(`docs`, `ci`, `chore`, `build`, `shared`, ad-hoc scopes) **do not trigger a
-release**. They still follow conventional-commits so the changelog stays clean.
+Scopes outside the table (`ci`, `build`, `shared`, ad-hoc scopes) are fine
+for commits that do not touch a package path. A commit scoped to one component
+that also edits another component's directory shows up in both changelogs.
 
 ### Breaking changes
 
@@ -441,11 +452,25 @@ feat(game-server)!: remove deprecated /v1/rooms endpoint
 This bumps major even for `0.x` components (treating the component as "post-v1" for
 semver purposes).
 
+### Combined release PR and parallel releases
+
+Release-please keeps one PR, `chore: release main`, listing every component
+with unreleased changes. Merging it creates one `<component>-v<version>` tag
+per component (via a GitHub App token, so the tags fire `release.yml`), and
+the per-tag `release.yml` runs proceed in parallel: the recess-deploy
+image.tag push rebases and retries when another release pushed first.
+
+The combined PR is all or nothing. To cut a partial release, close it,
+temporarily set `"separate-pull-requests": true` in
+`release-please-config.json`, merge only the per-component PRs you want, then
+set it back to `false` and close the leftovers (steps in `RELEASING.md`).
+
 ### Tag format
 
 Release-please creates tags like `<component>-v<version>` (e.g., `game-server-v1.2.3`).
 The release workflow parses this tag and builds/publishes
-`ghcr.io/<owner>/recess-<component>:v<version>` (+ `vX.Y` + `latest` tags),
+`ghcr.io/<owner>/recess-<component>:v<version>` (+ `vX.Y` + `latest` tags)
+on a native arm64 runner (`ubuntu-24.04-arm`, no QEMU),
 then mints a GitHub App install token to push an image.tag bump to
 [`BMogetta/recess-deploy`](https://github.com/BMogetta/recess-deploy) so
 ArgoCD syncs the new tag onto the cluster.

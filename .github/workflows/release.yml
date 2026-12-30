@@ -20,7 +20,9 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # The cluster is arm64. Build on GitHub's native arm64 runner (free for
+    # public repos) instead of emulating arm64 with QEMU on x64.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,9 +55,6 @@ jobs:
 
           echo "Parsed tag: component=$component version=$version major_minor=$major_minor"
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3.9.0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -143,6 +142,23 @@ jobs:
           # The token only pushes the image.tag bump.
           permission-contents: write
 
+      # Pin yq instead of relying on whatever the runner image ships: the
+      # arm64 image is maintained separately from the x64 one.
+      - name: Install yq
+        env:
+          YQ_VERSION: v4.50.1
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64) asset=yq_linux_arm64; sha=cf0a663d8e4e00bb61507c5237b95b45a6aaa1fbedac77f4dc8abdadd5e2b745 ;;
+            x86_64)  asset=yq_linux_amd64; sha=c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4 ;;
+            *) echo "::error::unsupported runner arch $(uname -m)"; exit 1 ;;
+          esac
+          curl -sSfL -o "${RUNNER_TEMP}/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/${asset}"
+          echo "${sha}  ${RUNNER_TEMP}/yq" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/yq"
+          echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
+
       - name: Checkout recess-deploy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -179,4 +195,38 @@ jobs:
 
           git add "$values_file"
           git commit -m "chore(${COMPONENT}): bump image.tag to ${IMAGE_TAG} [skip ci]"
-          git push origin main
+
+          # Releases of different components run in parallel and all push to
+          # recess-deploy/main, so a push can lose the race. Each component
+          # only touches its own values file, so rebasing onto the new tip does
+          # not conflict across components (two releases of the same
+          # component can, and then the job stops instead of guessing).
+          # Retry with capped exponential backoff plus jitter so the losers do
+          # not collide again on the next attempt. Fetch and rebase are the two
+          # halves of `git pull --rebase`, split to report which one failed.
+          max_attempts=8
+          for attempt in $(seq 1 "$max_attempts"); do
+            if git push origin HEAD:main; then
+              echo "Pushed ${COMPONENT} ${IMAGE_TAG} on attempt ${attempt}/${max_attempts}"
+              exit 0
+            fi
+            if [ "$attempt" -eq "$max_attempts" ]; then
+              break
+            fi
+            delay=$(( (1 << attempt) < 30 ? (1 << attempt) : 30 ))
+            delay=$(( delay + RANDOM % 5 ))
+            echo "::notice title=Deploy bump retry::push rejected (attempt ${attempt}/${max_attempts}), rebasing onto recess-deploy/main in ${delay}s"
+            sleep "$delay"
+            if ! git fetch origin main; then
+              echo "::warning title=Deploy bump retry::fetch of recess-deploy/main failed (attempt ${attempt}/${max_attempts})"
+              continue
+            fi
+            if ! git rebase FETCH_HEAD; then
+              git rebase --abort || true
+              echo "::error title=Deploy bump failed::rebase of ${values_file} onto recess-deploy/main conflicted (another ${COMPONENT} release changed it). Check its image.tag and bump it by hand to ${IMAGE_TAG} if that is newer."
+              exit 1
+            fi
+          done
+
+          echo "::error title=Deploy bump failed::could not push ${values_file} (${IMAGE_TAG}) to recess-deploy/main after ${max_attempts} attempts. The image is published and signed: bump the values file by hand."
+          exit 1

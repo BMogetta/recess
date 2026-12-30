@@ -5,20 +5,23 @@ This document describes the end-to-end release flow for Recess deployables.
 ## Overview
 
 ```
-commit to main (feat/fix with component scope)
+commit to main (touching files under a component's directory)
            │
            ▼
-   release-please opens a release PR per affected component
+   release-please opens or updates ONE combined release PR covering
+   every component with unreleased changes
            │
            ▼
    merge the release PR
            │
            ▼
-   release-please creates a tag:  <component>-v<X.Y.Z>
+   release-please creates one tag per released component:
+   <component>-v<X.Y.Z>
            │
            ▼
-   .github/workflows/release.yml (in recess)
-     - builds arm64 image
+   .github/workflows/release.yml (in recess), one run per tag, in parallel
+     - builds the arm64 image natively on an ubuntu-24.04-arm runner
+       (no QEMU emulation)
      - scans with Trivy (HIGH/CRITICAL fail)
      - pushes vX.Y.Z + vX.Y + latest tags to ghcr.io
      - emits SLSA provenance + SPDX SBOM
@@ -26,6 +29,7 @@ commit to main (feat/fix with component scope)
      - mints a GitHub App install token (recess-deploy-bot)
      - bumps infra/k8s/charts/go-service/values/<component>.yaml
        in BMogetta/recess-deploy and pushes directly to its main
+       (rebase and retry with backoff if a parallel release won the push)
            │
            ▼
    ArgoCD (k3s cluster, watching recess-deploy)
@@ -34,95 +38,132 @@ commit to main (feat/fix with component scope)
      - rolling update on the cluster
 ```
 
-## Components and scopes
+## Components and tags
 
-| Component | Scope (in commit message) | Release tag format |
+| Component | Package path | Release tag format |
 |---|---|---|
-| game-server | `game-server` | `game-server-vX.Y.Z` |
-| auth-service | `auth-service` | `auth-service-vX.Y.Z` |
-| user-service | `user-service` | `user-service-vX.Y.Z` |
-| chat-service | `chat-service` | `chat-service-vX.Y.Z` |
-| rating-service | `rating-service` | `rating-service-vX.Y.Z` |
-| match-service | `match-service` | `match-service-vX.Y.Z` |
-| notification-service | `notification-service` | `notification-service-vX.Y.Z` |
-| ws-gateway | `ws-gateway` | `ws-gateway-vX.Y.Z` |
+| game-server | `services/game-server` | `game-server-vX.Y.Z` |
+| auth-service | `services/auth-service` | `auth-service-vX.Y.Z` |
+| user-service | `services/user-service` | `user-service-vX.Y.Z` |
+| chat-service | `services/chat-service` | `chat-service-vX.Y.Z` |
+| rating-service | `services/rating-service` | `rating-service-vX.Y.Z` |
+| match-service | `services/match-service` | `match-service-vX.Y.Z` |
+| notification-service | `services/notification-service` | `notification-service-vX.Y.Z` |
+| ws-gateway | `services/ws-gateway` | `ws-gateway-vX.Y.Z` |
 | frontend | `frontend` | `frontend-vX.Y.Z` |
+
+## How release-please assigns commits
+
+Release-please is **path-based**, not scope-based. A commit belongs to every
+component whose package path contains at least one file the commit changed.
+The commit scope only affects how the line reads in the changelog:
+
+- `feat(auth-service): ...` that also edits `services/game-server/...` shows
+  up in both changelogs and bumps both components.
+- A commit that only touches `shared/`, `docs/`, `.github/` or other paths
+  outside the package paths releases nothing, whatever its scope.
+- The commit type decides whether and how much to bump. A component is only
+  released when at least one of its commits lands in the changelog (`feat`,
+  `fix`, `perf`, `refactor`, `docs`, or any breaking change); `chore`, `ci`,
+  `test`, `build` and `style` commits alone release nothing. `feat` bumps
+  minor, the other changelog types bump patch, and `!` or a
+  `BREAKING CHANGE` footer bumps major, also for `0.x` versions.
 
 ## Architecture
 
-Each component has its own isolated release-please config and manifest under
-its own directory:
+One config and one manifest at the repo root cover all 9 components:
 
 ```
-services/<component>/release-please-config.json
-services/<component>/.release-please-manifest.json
-frontend/release-please-config.json
-frontend/.release-please-manifest.json
+release-please-config.json      # packages, release types, changelog sections
+.release-please-manifest.json   # current version of each package path
 ```
 
-The `release-please.yml` workflow runs one job per component (matrix), each
-operating only on its own files. **PRs are 100% independent** — merging one
-never blocks or invalidates another, so release PRs are mergeable in parallel
-in any order.
+`separate-pull-requests` is `false`, so release-please keeps a single release
+PR (branch `release-please--branches--main`) that bumps every component with
+unreleased changes. Each component keeps its own version, its own
+`CHANGELOG.md` in its directory (`services/<component>/CHANGELOG.md`,
+`frontend/CHANGELOG.md`) and its own tag (`include-component-in-tag: true`).
+The `release-please.yml` workflow is one job that runs on every push to
+`main`.
 
-## Initial versions
+The workflow uses a GitHub App token (not `GITHUB_TOKEN`) so that the tags it
+creates fire `release.yml`. Merging the combined PR creates every tag at once
+and starts one `release.yml` run per tag. Runs for different tags proceed in
+parallel (concurrency is per tag), and the recess-deploy push in each run
+rebases and retries when another release pushed first (see below), so a full
+9-component batch takes about as long as the slowest single release.
 
-Each component's manifest (`<component>/.release-please-manifest.json`) seeds
-that component independently. The first conventional commit with a component
-scope after that point triggers release-please to open a release PR.
+## Versions
 
-Until the repo reaches v1 for a component, breaking changes using `!` still
-bump minor (release-please convention for 0.x).
+The root manifest holds the version each component was last released at. The
+first commit after a release that touches a component's path makes
+release-please add that component to the combined PR. History is resolved
+from the latest `<component>-v*` release of each component, so no
+`bootstrap-sha` is configured. A new component needs a package entry in the
+config and a seed version in the manifest.
 
 ## Making a release
 
-1. Write commits with the right scope:
+1. Write conventional commits as usual (see "How release-please assigns
+   commits" above for what ends up in which component):
    ```
    feat(game-server): add ranked tiebreaker rule
    fix(chat-service): dedupe dm_read notifications
    feat(frontend)!: drop /legacy-room route
    ```
-   See `CLAUDE.md` → "Release flow (conventional commits)" for the full spec.
 
 2. Merge to `main`.
 
-3. Release-please opens (or updates) a PR titled
-   `chore(<component>): release <X.Y.Z>`. Review the changelog, then merge.
+3. Release-please opens (or updates) the PR titled `chore: release main`. Its
+   body has one collapsible section per component with the new version and
+   changelog. Review it, then merge.
 
 4. Merging the release PR triggers:
-   - release-please pushes a tag `<component>-v<X.Y.Z>`
-   - `.github/workflows/release.yml` builds and publishes the image
-   - An image.tag bump commits directly to `recess-deploy/main` with `[skip ci]`
+   - release-please creates a GitHub release and tag `<component>-v<X.Y.Z>`
+     for every component in the PR
+   - one `.github/workflows/release.yml` run per tag builds and publishes the
+     image
+   - each run commits an image.tag bump directly to `recess-deploy/main`
+     with `[skip ci]`
 
-5. ArgoCD picks up the bump on its next poll (~3 min) and syncs the new tag.
+5. ArgoCD picks up the bumps on its next poll (~3 min) and syncs the new tags.
 
-## Mass-merging release PRs
+Releases are safe to run in parallel. `release.yml` serializes runs only
+per tag; runs for different components race on the push to
+`recess-deploy/main`, and the bump step handles that: when the push is
+rejected it fetches and rebases onto the new tip (`git pull --rebase` in two
+steps) and retries with capped exponential backoff plus jitter (8 attempts
+over two to three minutes). Each component edits only its own values file, so
+releases of different components never conflict. Two releases of the same
+component in flight at once can: the later rebase stops with a `Deploy bump
+failed` error rather than overwrite the other tag. When the bump step fails,
+the image is already published and signed, so bump
+`infra/k8s/charts/go-service/values/<component>.yaml` in recess-deploy by
+hand. Prefer that over re-running the job, which rebuilds and re-pushes the
+version tag with a new digest.
 
-When many components accumulate changes at once (rebrand, shared refactor,
-cross-cutting dep bump), release-please opens a release PR per affected
-component — potentially all 9. Merge them in one shot with the label it
-attaches to every PR:
+If some tags are missing after merging the release PR (release-please creates
+them one by one and stops at the first error), re-run the Release Please
+workflow: it skips releases that already exist and creates the rest. Until
+then it does not open a new release PR.
 
-```bash
-gh pr list --label 'autorelease: pending' --json number --jq '.[].number' \
-  | xargs -n1 -I{} gh pr merge {} --squash --delete-branch
-```
+## Partial releases
 
-That merges every currently-pending release PR. Each merge fires its own
-`release.yml` run in parallel, so GHCR sees 9 simultaneous image pushes
-and 9 values.yaml bumps land on `recess-deploy/main` (all with
-`[skip ci]` so they don't retrigger CI).
+The combined PR is all or nothing: merging it releases every component it
+lists. Releasing a component whose only change is a changelog entry is
+harmless, so the normal answer is to merge the whole PR.
 
-For selective merges, list first and pass explicit numbers:
+If you ever need to ship only some components:
 
-```bash
-gh pr list --label 'autorelease: pending'
-for pr in 39 40 41; do gh pr merge "$pr" --squash --delete-branch; done
-```
-
-Use the selective form when you want to cut a version for just some
-components (e.g. only the services that had real code changes, skipping
-ones whose only change was a bumped shared dep).
+1. Close the combined release PR.
+2. In a PR, set `"separate-pull-requests": true` in
+   `release-please-config.json` and merge it. On that push release-please
+   opens one PR per component (`chore(main): release <component> <version>`).
+3. Merge only the per-component PRs you want; each fires its own
+   `release.yml` run.
+4. In a PR, set `"separate-pull-requests"` back to `false` and merge it.
+   Release-please opens a new combined PR for the remaining components.
+5. Close the leftover per-component PRs; the combined PR supersedes them.
 
 ## Rolling back
 
@@ -157,8 +198,10 @@ Never use `:latest` in k8s manifests — it defeats the whole point of pinning.
 ## Throwaway-history note
 
 This repo is throwaway at the git level. When the clean repo is forked, the
-final files (this doc, per-component `release-please-config.json` and
-`.release-please-manifest.json` under each component directory, workflows)
-come along, but the intermediate commit history does not. The first push of
-the clean repo re-seeds release-please from each manifest and starts
-accumulating real history from there.
+final files (this doc, the root `release-please-config.json` and
+`.release-please-manifest.json`, workflows) come along, but the intermediate
+commit history and release tags do not. Without prior releases,
+release-please would walk back through the new repo's history up to its
+commit search depth, so add a
+`bootstrap-sha` (the first commit of the clean repo) to the config before the
+first push, and it then seeds every component from the manifest.
