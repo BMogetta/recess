@@ -64,19 +64,23 @@ export function CardFace({ card, compact = false }: Props) {
       data-tier={tierOf(meta.value)}
       data-compact={compact || undefined}
     >
+      {/* The {' '} separators do not render (flex containers drop whitespace)
+          but keep the words apart in the text of a card button. */}
       <div className={styles.header}>
-        <span className={styles.value}>{meta.value}</span>
+        <span className={styles.value}>{meta.value}</span>{' '}
         <span className={styles.name}>{breakable(meta.label)}</span>
+      </div>{' '}
+      {!compact && <div className={styles.effect}>{meta.effect}</div>}{' '}
+      <div className={styles.footer}>
+        <span className={styles.valueLarge}>{meta.value}</span>
       </div>
+      {/* Last in the DOM, shown second (CSS order): a card button is named by
+          its face text, and the emblem's name must not split the printed text. */}
       <div className={styles.art} data-pattern={PATTERN[card]}>
         <span className={styles.sheen} aria-hidden='true' />
         <div className={styles.emblemBox}>
           <CardEmblem card={card} />
         </div>
-      </div>
-      {!compact && <div className={styles.effect}>{meta.effect}</div>}
-      <div className={styles.footer}>
-        <span className={styles.valueLarge}>{meta.value}</span>
       </div>
     </div>
   )

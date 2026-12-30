@@ -66,8 +66,9 @@ describe('CardZone', () => {
   it('respects per-card faceDown state', () => {
     renderTestZone()
     const cards = screen.getAllByTestId('card')
-    // First card is face-up
-    expect(cards[0]).toHaveAttribute('aria-label', 'Face-up card')
+    // First card is face-up: its face is readable content, not an image
+    expect(cards[0]).not.toHaveAttribute('aria-label')
+    expect(cards[0]).toHaveTextContent('Guard')
     // Second card has faceDown: true
     expect(cards[1]).toHaveAttribute('aria-label', 'Face-down card')
   })

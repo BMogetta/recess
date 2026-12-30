@@ -53,7 +53,8 @@
 }
 
 .turnTimerPaused {
-  opacity: 0.5;
+  /* Muted text instead of opacity, which would drop below AA contrast. */
+  color: var(--color-text-muted);
 }
 
 /* Board wrapper — takes the remaining vertical space left by the top bar so
@@ -237,7 +238,7 @@
   font-family: var(--font-display);
   font-size: var(--text-lg);
   letter-spacing: 0.15em;
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
   text-transform: uppercase;
 }
 

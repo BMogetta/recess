@@ -28,6 +28,7 @@ export function BotSection({
       <p className='label'>{t('room.addBot')}</p>
       <div className={styles.botRow}>
         <select
+          aria-label={t('room.addBot')}
           {...testId('add-bot-select')}
           className={styles.botSelect}
           value={selectedProfile}

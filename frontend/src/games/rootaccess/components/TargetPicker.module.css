@@ -19,7 +19,7 @@
 
 .hint {
   font-size: var(--text-xs);
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
   font-style: italic;
 }
 
@@ -102,4 +102,12 @@
 .guessSelect option {
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
+}
+
+/* Touch screens: 44px targets. */
+@media (pointer: coarse) {
+  .targetBtn,
+  .guessSelect {
+    min-height: 44px;
+  }
 }

@@ -12,21 +12,26 @@
 .pile {
   position: relative;
   display: block;
-  /* Button reset */
+}
+
+/* Transparent button over the pile, widened to cover the tilted cards. */
+.pileButton {
+  position: absolute;
+  inset: calc(-1 * var(--space-2));
+  z-index: var(--z-raised);
   appearance: none;
   border: none;
   background: transparent;
   padding: 0;
-  color: inherit;
   cursor: pointer;
   border-radius: calc(var(--radius-lg) + 4px);
 }
 
-.pile:disabled {
+.pileButton:disabled {
   cursor: default;
 }
 
-.pile:focus-visible {
+.pileButton:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }

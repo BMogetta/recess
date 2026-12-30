@@ -15,7 +15,7 @@
   --primitive-amber-900: #412402;
   --primitive-amber-800: #633806;
   --primitive-amber-700: #854f0b;
-  --primitive-amber-600: #a36610;
+  --primitive-amber-600: #c97711;
   --primitive-amber-500: #d4a853;
   --primitive-amber-400: #e8bc6a;
   --primitive-amber-300: #f0d090;
@@ -26,14 +26,16 @@
   --primitive-ink-900: #150d07;
   --primitive-ink-800: #2c1810;
   --primitive-ink-700: #4a2a1a;
-  --primitive-ink-600: #7b4f2e;
+  --primitive-ink-650: #553720;
+  --primitive-ink-600: #744a2b;
+  --primitive-ink-550: #6d4c36;
   --primitive-ink-500: #a07050;
   --primitive-ink-400: #c49878;
   --primitive-ink-glow: rgba(123, 79, 46, 0.15);
 
   /* Parchment ramp (light theme surfaces) */
   --primitive-parchment-900: #2c2318;
-  --primitive-parchment-800: #6b5a4e;
+  --primitive-parchment-800: #63503d;
   --primitive-parchment-700: #9c8878;
   --primitive-parchment-600: #b09880;
   --primitive-parchment-200: #e0d4c0;
@@ -50,8 +52,8 @@
 
   /* Neutral text ramp */
   --primitive-sand-100: #e8e4d9;
-  --primitive-sand-400: #7a7568;
-  --primitive-sand-700: #3d3c38;
+  --primitive-sand-400: #aba79c;
+  --primitive-sand-700: #8d8b82;
 
   /* Slate ramp (dark blue-grey surfaces) */
   --primitive-slate-900: #0b0d12;
@@ -63,6 +65,7 @@
   /* Indigo ramp (slate accent) */
   --primitive-indigo-500: #7b8cde;
   --primitive-indigo-400: #9aaae8;
+  --primitive-indigo-600: #838ec8;
   --primitive-indigo-700: #3d4a8a;
   --primitive-indigo-900: #1f2650;
   --primitive-indigo-glow: rgba(123, 140, 222, 0.15);
@@ -78,12 +81,13 @@
   --primitive-moss-600: #4a6741;
   --primitive-moss-700: #354d2f;
   --primitive-moss-500: #6b8f60;
+  --primitive-moss-550: #4c6645;
   --primitive-moss-glow: rgba(74, 103, 65, 0.12);
 
   /* Charcoal text (ivory skin) */
   --primitive-charcoal-800: #1e1e1e;
   --primitive-charcoal-600: #4a4a4a;
-  --primitive-charcoal-400: #888888;
+  --primitive-charcoal-400: #5f5f5f;
 
   /* Semantic fixed colors */
   /* Dice and coin skins (ui/dice kit) */
@@ -98,8 +102,8 @@
   --primitive-bronze-600: #8a5a2b;
   --primitive-silver-300: #c3c9de;
 
-  --primitive-danger: #c0392b;
-  --primitive-success: #2d6a4f;
+  --primitive-danger: #db695d;
+  --primitive-success: #429b73;
   --primitive-warning: #d4a853;
 }
 
@@ -117,7 +121,9 @@
   --color-bg-hover: var(--primitive-obsidian-600);
   --color-bg-overlay: rgba(0, 0, 0, 0.6);
 
-  /* Text */
+  /* Text. Every text token, the accent and the state colors reach 4.5:1 on
+     base, surface, elevated and hover in every skin (WCAG AA), so they also
+     hold on tinted chips and rows; a unit test checks it. */
   --color-text-primary: var(--primitive-sand-100);
   --color-text-secondary: var(--primitive-sand-400);
   --color-text-muted: var(--primitive-sand-700);
@@ -130,6 +136,8 @@
   --color-interactive: var(--primitive-amber-500);
   --color-interactive-hover: var(--primitive-amber-400);
   --color-interactive-dim: var(--primitive-amber-700);
+  /* Text-safe dim accent; -dim itself is for borders and fills. */
+  --color-interactive-muted: var(--primitive-amber-600);
   --color-interactive-glow: var(--primitive-amber-glow);
 
   /* Semantic states */
@@ -207,8 +215,8 @@
 
   /* Text */
   --color-text-primary: var(--primitive-ink-800);
-  --color-text-secondary: var(--primitive-ink-600);
-  --color-text-muted: var(--primitive-parchment-600);
+  --color-text-secondary: var(--primitive-ink-650);
+  --color-text-muted: var(--primitive-parchment-800);
 
   /* Borders */
   --color-border: rgba(123, 79, 46, 0.12);
@@ -218,6 +226,7 @@
   --color-interactive: var(--primitive-ink-600);
   --color-interactive-hover: var(--primitive-ink-700);
   --color-interactive-dim: var(--primitive-ink-500);
+  --color-interactive-muted: var(--primitive-ink-550);
   --color-interactive-glow: var(--primitive-ink-glow);
 
   /* Semantic states */
@@ -294,8 +303,8 @@
 
   /* Text */
   --color-text-primary: #dde2f0;
-  --color-text-secondary: #8892b0;
-  --color-text-muted: #4a5070;
+  --color-text-secondary: #a6aec4;
+  --color-text-muted: #8990b1;
 
   /* Borders */
   --color-border: rgba(123, 140, 222, 0.1);
@@ -305,10 +314,11 @@
   --color-interactive: var(--primitive-indigo-500);
   --color-interactive-hover: var(--primitive-indigo-400);
   --color-interactive-dim: var(--primitive-indigo-700);
+  --color-interactive-muted: var(--primitive-indigo-600);
   --color-interactive-glow: var(--primitive-indigo-glow);
 
   /* Semantic states */
-  --color-danger: #e05555;
+  --color-danger: #e46d6d;
   --color-success: #4caf82;
   --color-warning: #d4a853;
 
@@ -392,12 +402,13 @@
   --color-interactive: var(--primitive-moss-600);
   --color-interactive-hover: var(--primitive-moss-700);
   --color-interactive-dim: var(--primitive-moss-500);
+  --color-interactive-muted: var(--primitive-moss-550);
   --color-interactive-glow: var(--primitive-moss-glow);
 
   /* Semantic states */
   --color-danger: #b03020;
   --color-success: #2d6a4f;
-  --color-warning: #8a6a2e;
+  --color-warning: #765b27;
 
   /* Focus ring */
   --color-focus-ring: rgba(74, 103, 65, 0.35);
@@ -567,6 +578,13 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* viewport-fit=cover lets the app draw under the notch and home indicator;
+   keep content inside the safe area (zero on devices without insets). */
+#root {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 body {
@@ -784,7 +802,9 @@ input {
 }
 .badge-amber {
   background: var(--color-interactive-glow);
-  color: var(--color-interactive);
+  /* The hover accent moves away from the surface in every skin, which keeps
+     the text above AA on the glow tint. */
+  color: var(--color-interactive-hover);
   border: 1px solid var(--color-border-bright);
 }
 .badge-muted {

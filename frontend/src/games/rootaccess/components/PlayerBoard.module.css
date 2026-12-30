@@ -18,10 +18,6 @@
     box-shadow 240ms ease;
 }
 
-.eliminated {
-  opacity: 0.45;
-}
-
 .activeTurn {
   border-color: color-mix(in srgb, var(--color-interactive) 60%, transparent);
   box-shadow:
@@ -112,7 +108,8 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-text-muted);
+  /* Secondary, not muted: the chip's own tint lowers the contrast. */
+  color: var(--color-text-secondary);
   background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -124,7 +121,8 @@
 }
 
 .botBadgeProfile {
-  color: var(--color-interactive-dim);
+  /* Hover accent: moves away from the surface, so it holds AA on the chip tint. */
+  color: var(--color-interactive-hover);
 }
 
 /* Bot "thinking..." indicator — three dots that pulse sequentially. */
@@ -249,4 +247,21 @@
     gap: var(--space-1);
     min-width: 120px;
   }
+}
+
+/* Eliminated: fade only the decorative parts. Fading the whole panel would
+   drop its text below AA contrast. Kept last: it overrides the rules above. */
+.eliminated {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.eliminated .tokens,
+.eliminated .opponentHand,
+.eliminated .presenceDot {
+  opacity: 0.45;
+}
+
+.eliminated .username {
+  color: var(--color-text-muted);
 }

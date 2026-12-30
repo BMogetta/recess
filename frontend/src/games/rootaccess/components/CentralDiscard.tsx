@@ -38,26 +38,33 @@ export function CentralDiscard({
 
   return (
     <div className={styles.wrapper} data-empty={isEmpty} {...testId('central-discard')}>
-      <button
-        type='button'
-        disabled={isEmpty}
-        className={styles.pile}
-        onClick={() => !isEmpty && setShowHistory(true)}
-        aria-label={isEmpty ? t('rootaccess.discardEmpty') : t('rootaccess.openDiscardHistory')}
-      >
-        <CardZone
-          cards={entries}
-          renderCard={renderFace}
-          layout='pile'
-          label={t('rootaccess.discards')}
-          anchorName={anchorName}
-          acceptDrop={acceptDrop}
-          exitTo={DECK_ANCHOR}
-          maxVisible={4}
-          showCount={true}
-          emptyLabel={t('rootaccess.discards')}
+      {/* The button overlays the pile instead of wrapping it, so the cards'
+          printed text is not part of its name and the zone is not nested in
+          a control. */}
+      <div className={styles.pile}>
+        {/* Decorative here: the button opens the full history. */}
+        <div aria-hidden='true'>
+          <CardZone
+            cards={entries}
+            renderCard={renderFace}
+            layout='pile'
+            label={t('rootaccess.discards')}
+            anchorName={anchorName}
+            acceptDrop={acceptDrop}
+            exitTo={DECK_ANCHOR}
+            maxVisible={4}
+            showCount={true}
+            emptyLabel={t('rootaccess.discards')}
+          />
+        </div>
+        <button
+          type='button'
+          disabled={isEmpty}
+          className={styles.pileButton}
+          onClick={() => !isEmpty && setShowHistory(true)}
+          aria-label={isEmpty ? t('rootaccess.discardEmpty') : t('rootaccess.openDiscardHistory')}
         />
-      </button>
+      </div>
 
       {showHistory && total > 0 && (
         <ModalOverlay onClose={() => setShowHistory(false)}>

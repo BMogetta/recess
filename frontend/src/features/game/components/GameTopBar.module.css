@@ -81,4 +81,17 @@
     flex-wrap: wrap;
     row-gap: var(--space-1);
   }
+
+  /* Let the timer and turn count wrap instead of sliding under the actions. */
+  .meta {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+}
+
+/* Touch screens: 44px targets for the bar's buttons. */
+@media (pointer: coarse) {
+  .bar :global(.btn) {
+    min-height: 44px;
+  }
 }

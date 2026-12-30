@@ -110,6 +110,7 @@ function SettingControl({ setting, value, isPending, onChange }: ControlProps) {
     return (
       <select
         className={styles.select}
+        aria-label={setting.label}
         value={value}
         disabled={isPending}
         {...testId(`setting-select-${setting.key}`)}
@@ -129,6 +130,7 @@ function SettingControl({ setting, value, isPending, onChange }: ControlProps) {
       <input
         type='number'
         className={styles.input}
+        aria-label={setting.label}
         value={value}
         disabled={isPending}
         min={setting.min}

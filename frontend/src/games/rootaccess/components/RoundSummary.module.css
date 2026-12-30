@@ -70,7 +70,7 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-interactive-dim);
+  color: var(--color-interactive-muted);
 }
 
 .spyNames {

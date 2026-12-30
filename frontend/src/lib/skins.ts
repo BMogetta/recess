@@ -40,7 +40,7 @@ export const SKINS: Skin[] = [
     description: 'Illuminated manuscript',
     dataTheme: 'light',
     isLight: true,
-    preview: ['#f5f0e8', '#ede5d6', '#7b4f2e'],
+    preview: ['#f5f0e8', '#ede5d6', '#744a2b'],
   },
   {
     id: 'slate',

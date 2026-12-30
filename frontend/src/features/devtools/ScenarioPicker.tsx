@@ -155,6 +155,7 @@ export function ScenarioPicker() {
       {list.length > 0 && (
         <>
           <select
+            aria-label='Scenario'
             value={selectedId}
             onChange={e => setSelectedId(e.target.value)}
             style={styles.control}

@@ -15,10 +15,17 @@ import styles from './DMConversation.module.css'
 interface DMConversationProps {
   otherPlayerId: string
   otherUsername: string
+  /** Id for the username heading, so a containing dialog can be labelled by it. */
+  titleId?: string
   onBack: () => void
 }
 
-export function DMConversation({ otherPlayerId, otherUsername, onBack }: DMConversationProps) {
+export function DMConversation({
+  otherPlayerId,
+  otherUsername,
+  onBack,
+  titleId,
+}: DMConversationProps) {
   const player = useAppStore(s => s.player)!
   const gateway = useSocketStore(s => s.gateway)
   const toast = useToast()
@@ -105,7 +112,9 @@ export function DMConversation({ otherPlayerId, otherUsername, onBack }: DMConve
         >
           &#8592;
         </button>
-        <span className={styles.username}>{otherUsername}</span>
+        <span className={styles.username} id={titleId}>
+          {otherUsername}
+        </span>
         {!blocked && (
           <button
             type='button'

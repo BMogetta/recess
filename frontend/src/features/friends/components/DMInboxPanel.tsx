@@ -35,13 +35,14 @@ export function DMInboxPanel({ onClose, initialTarget }: DMInboxPanelProps) {
       'Player'
     return (
       <ModalOverlay onClose={onClose} className={styles.overlay}>
-        <div className={styles.panel} {...testId('dm-conversation-panel')}>
+        <ConversationDialog>
           <DMConversation
             otherPlayerId={selectedId}
             otherUsername={name}
+            titleId='dm-conversation-title'
             onBack={() => setSelectedId(null)}
           />
-        </div>
+        </ConversationDialog>
       </ModalOverlay>
     )
   }
@@ -125,4 +126,21 @@ function formatRelative(iso: string): string {
     return `${hours}h`
   }
   return `${Math.floor(hours / 24)}d`
+}
+
+/** The open thread as a modal dialog, with its own focus trap (mounted per view). */
+function ConversationDialog({ children }: { children: React.ReactNode }) {
+  const trapRef = useFocusTrap<HTMLDivElement>()
+  return (
+    <div
+      ref={trapRef}
+      className={styles.panel}
+      {...testId('dm-conversation-panel')}
+      role='dialog'
+      aria-modal='true'
+      aria-labelledby='dm-conversation-title'
+    >
+      {children}
+    </div>
+  )
 }

@@ -65,6 +65,7 @@ export function PlayersTab({ callerRole, callerID }: Props) {
                   {canChangeRole && p.id !== callerID ? (
                     <select
                       className={`input ${styles.roleSelect}`}
+                      aria-label={`Role for ${p.username}`}
                       value={p.role}
                       onChange={e =>
                         handleRoleChange(p.id, e.target.value as (typeof ROLES)[number])

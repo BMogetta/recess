@@ -102,7 +102,7 @@ describe('CardTable flights', () => {
   it('keeps a card identity when it moves from the hand to a zone and back', async () => {
     render(<Table />)
     expect(slotOf('Ace')).toHaveAttribute('data-enter', 'fresh')
-    act(() => screen.getAllByRole('button', { name: 'Face-up card' })[0].click())
+    act(() => screen.getByRole('button', { name: 'Ace' }).click())
     // Same id seen elsewhere: it travels instead of appearing.
     expect(slotOf('Ace', 'Board')).toHaveAttribute('data-enter', 'move')
     expect(slotOf('Ace', 'Board')).toHaveAttribute('data-flying', 'true')
@@ -125,7 +125,7 @@ describe('CardTable flights', () => {
 
   it('skips flights when reduced motion is on', () => {
     render(<Table reducedMotion='always' />)
-    act(() => screen.getAllByRole('button', { name: 'Face-up card' })[0].click())
+    act(() => screen.getByRole('button', { name: 'Ace' }).click())
     const slot = slotOf('Ace', 'Board')
     expect(slot).toHaveAttribute('data-enter', 'move')
     expect(slot).not.toHaveAttribute('data-flying')

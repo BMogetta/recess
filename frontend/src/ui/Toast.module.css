@@ -1,8 +1,8 @@
 /* Fixed bottom-right stack — below grain overlay (z-index 9999) */
 .container {
   position: fixed;
-  bottom: var(--space-6);
-  right: var(--space-6);
+  bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  right: calc(var(--space-6) + env(safe-area-inset-right));
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;

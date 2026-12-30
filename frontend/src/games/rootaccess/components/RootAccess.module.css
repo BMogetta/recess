@@ -83,17 +83,22 @@
   position: relative;
   width: 112px;
   height: 156px;
-  /* Button reset */
+}
+
+/* Transparent button over the fanned cards, widened to cover the fan. */
+.setAsideButton {
+  position: absolute;
+  inset: calc(-1 * var(--space-3));
+  z-index: var(--z-raised);
   appearance: none;
   border: none;
   background: transparent;
   padding: 0;
-  color: inherit;
   cursor: pointer;
   border-radius: var(--radius-lg);
 }
 
-.setAsideStack:focus-visible {
+.setAsideButton:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
@@ -226,7 +231,7 @@
 .localStripFixed {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: calc(100% - 2 * var(--space-3));
   max-width: 560px;
@@ -356,5 +361,27 @@
   .actions {
     gap: var(--space-2);
     flex-wrap: wrap;
+  }
+}
+
+/* Phone landscape: the viewport is too short for a strip pinned over the
+   table, so it joins the flow under the hand. */
+@media (max-height: 640px) and (orientation: landscape) {
+  .localArea {
+    padding-bottom: 0;
+  }
+
+  .localStripFixed {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* Touch screens: 44px targets for the play / cancel actions. */
+@media (pointer: coarse) {
+  .actionOverlay :global(.btn) {
+    min-height: 44px;
   }
 }

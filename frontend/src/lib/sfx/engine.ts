@@ -6,9 +6,13 @@
  * 2. The engine checks the browser Cache API (`tf-sfx-v1`) for the audio.
  *    - Cache hit  → decode + play instantly (no network).
  *    - Cache miss → fetch from CDN, store in cache, decode + play.
+ *    - No Cache API (insecure context such as plain http on a LAN IP, or a
+ *      browser that refuses storage) → plain fetch; the decoded buffer still
+ *      lives in the in-session cache below.
  * 3. Volume is resolved from the Zustand store settings:
  *    `volume_master * category_volume` (e.g. volume_sfx for game sounds).
- *    If `mute_all` is true or `notify_sound` is false, playback is skipped.
+ *    `mute_all` skips every sound; `notify_sound` false skips only the
+ *    notification and queue categories.
  *
  * ## Cache lifecycle
  * - Stored in Cache API under the name `tf-sfx-v1`.
@@ -47,9 +51,15 @@ const CATEGORY_MAP: Record<string, VolumeCategory> = {
   queue: 'volume_notifications',
 }
 
+// Categories silenced by the "Notification Sound" toggle (`notify_sound`).
+const NOTIFY_CATEGORIES = new Set(['notification', 'queue'])
+
+function categoryOf(id: SfxId): string {
+  return (id as string).split('.')[0]
+}
+
 function getCategoryVolume(id: SfxId): VolumeCategory {
-  const category = (id as string).split('.')[0]
-  return CATEGORY_MAP[category] ?? 'volume_sfx'
+  return CATEGORY_MAP[categoryOf(id)] ?? 'volume_sfx'
 }
 
 // -- Lazy AudioContext -------------------------------------------------------
@@ -134,15 +144,27 @@ function allUrls(id: SfxId): string[] {
 
 // -- Core --------------------------------------------------------------------
 
+/** The persistent cache, or null where the Cache API is missing or refused. */
+async function openCache(): Promise<Cache | null> {
+  // `caches` only exists in secure contexts (https, localhost).
+  if (typeof caches === 'undefined') return null
+  try {
+    return await caches.open(CACHE_NAME)
+  } catch {
+    return null
+  }
+}
+
 async function fetchAndCache(url: string): Promise<Response> {
-  const cache = await caches.open(CACHE_NAME)
-  const cached = await cache.match(url)
+  const cache = await openCache()
+  const cached = await cache?.match(url).catch(() => undefined)
   if (cached) return cached
 
   const res = await fetch(url, { mode: 'cors' })
-  if (res.ok) {
-    // Clone before consuming — one copy for cache, one for caller.
-    await cache.put(url, res.clone())
+  if (res.ok && cache) {
+    // Clone before consuming — one copy for cache, one for caller. A failed
+    // write (quota) must not stop this playback.
+    await cache.put(url, res.clone()).catch(() => {})
   }
   return res
 }
@@ -167,7 +189,8 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
 
 /**
  * Play a sound by catalog key. Non-blocking, never throws.
- * Respects mute_all, notify_sound, and per-category volume settings.
+ * Respects mute_all, notify_sound (notification and queue sounds only), and
+ * per-category volume settings.
  *
  * For multi-variant entries (arrays), pass `index` to select a specific
  * variant, or omit it for random selection with anti-repetition.
@@ -175,7 +198,8 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
 function play(id: SfxId, index?: number): void {
   const settings = useSettingsStore.getState().settings
 
-  if (settings.mute_all || !settings.notify_sound) return
+  if (settings.mute_all) return
+  if (!settings.notify_sound && NOTIFY_CATEGORIES.has(categoryOf(id))) return
 
   const masterVol = settings.volume_master
   const categoryVol = settings[getCategoryVolume(id)]
@@ -227,8 +251,8 @@ function preloadAll(): void {
  * or exposing a "clear cache" option in settings.
  */
 async function clearCache(): Promise<void> {
-  await caches.delete(CACHE_NAME)
   bufferCache.clear()
+  if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME)
 }
 
 export const sfx = { play, preload, preloadAll, clearCache } as const

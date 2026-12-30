@@ -63,6 +63,7 @@ export function AllowedEmailsTab({ callerRole }: Props) {
         {callerRole === PlayerRole.Owner && (
           <select
             className='input'
+            aria-label='Role'
             value={newRole}
             onChange={e => setNewRole(e.target.value as Exclude<PlayerRole, 'owner'>)}
             {...testId('email-role-select')}

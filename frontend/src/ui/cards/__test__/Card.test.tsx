@@ -48,12 +48,32 @@ describe('Card', () => {
     expect(onFlip).not.toHaveBeenCalled()
   })
 
-  it('sets aria-label based on faceDown state', () => {
+  it('names a static card by its face, or as a face-down image', () => {
     const { rerender } = render(<Card front={<span>Ace</span>} faceDown={true} />)
-    expect(screen.getByTestId('card')).toHaveAttribute('aria-label', 'Face-down card')
+    expect(screen.getByRole('img', { name: 'Face-down card' })).toBeInTheDocument()
 
     rerender(<Card front={<span>Ace</span>} faceDown={false} />)
-    expect(screen.getByTestId('card')).toHaveAttribute('aria-label', 'Face-up card')
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card')).toHaveTextContent('Ace')
+
+    rerender(<Card front={<span>A</span>} label='Ace of spades' />)
+    expect(screen.getByRole('img', { name: 'Ace of spades' })).toBeInTheDocument()
+  })
+
+  it('names a face-up button by its printed text first, then the label', () => {
+    const { rerender } = render(
+      <Card front={<span>1 PING</span>} label='low card' onClick={() => {}} />,
+    )
+    // Label in name (WCAG 2.5.3): the visible text leads the accessible name.
+    expect(screen.getByRole('button', { name: '1 PING low card' })).toBeInTheDocument()
+
+    rerender(<Card front={<span>1 PING</span>} onClick={() => {}} />)
+    expect(screen.getByRole('button', { name: '1 PING' })).toBeInTheDocument()
+
+    rerender(
+      <Card front={<span>1 PING</span>} label='low card' faceDown={true} onClick={() => {}} />,
+    )
+    expect(screen.getByRole('button', { name: 'Face-down card' })).toBeInTheDocument()
   })
 
   it('marks disabled via data attribute', () => {

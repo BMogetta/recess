@@ -85,6 +85,8 @@
   border: 1px solid color-mix(in srgb, var(--color-interactive) 24%, transparent);
   border-radius: var(--radius-md);
   background-color: color-mix(in srgb, var(--color-bg-base) 30%, transparent);
+  /* After the header, before the effect text (the DOM puts it last). */
+  order: 1;
 }
 
 .art[data-pattern="circuit"] {
@@ -203,6 +205,7 @@
 
 .effect {
   position: relative;
+  order: 2;
   flex: 1;
   min-height: 0;
   overflow: hidden;
