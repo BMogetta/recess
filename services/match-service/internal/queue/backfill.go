@@ -291,9 +291,8 @@ func (s *Service) humanWaitedLongEnough(ctx context.Context, humanID uuid.UUID, 
 // available or if the rating-service is unreachable for all candidates.
 //
 // The rating-service call is bounded — if it fails for a specific bot we
-// skip that candidate and keep looking. The matchmaker falls back to the
-// default MMR when the rating-service is entirely down, which would still
-// produce a usable (but suboptimal) pick here.
+// skip that candidate and keep looking. If it fails for every bot, no bot is
+// picked and the next tick tries again.
 func (s *Service) pickClosestBot(ctx context.Context, targetMMR float64) (uuid.UUID, error) {
 	available, err := s.rdb.SMembers(ctx, keyBotAvailable).Result()
 	if err != nil {

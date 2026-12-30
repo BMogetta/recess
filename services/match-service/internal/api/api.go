@@ -53,9 +53,11 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 
 // POST /api/v1/queue
 // Adds the authenticated player to the ranked matchmaking queue.
-// 503 if the ranked-matchmaking-disabled feature flag is ON (homelab/ops kill switch).
-// 429 if the player is currently banned from queueing.
-// 409 if the player is already in the queue or confirming a proposed match.
+// 503 if the ranked-matchmaking-enabled feature flag is OFF (ops kill switch).
+// 429 if the player is serving a queue ban (repeated declines or timeouts).
+// 409 if the player is already in the queue, confirming a proposed match, or
+// in a ranked session.
+// 503 if rating-service cannot provide the player's MMR.
 func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if flags != nil && !flags.IsEnabled(FlagRankedEnabled, true) {
@@ -92,6 +94,10 @@ func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.Handle
 			}
 			if errors.Is(err, queue.ErrInSession) {
 				writeError(w, http.StatusConflict, "already in a ranked game")
+				return
+			}
+			if errors.Is(err, queue.ErrRatingUnavailable) {
+				writeError(w, http.StatusServiceUnavailable, "rating unavailable")
 				return
 			}
 			writeError(w, http.StatusInternalServerError, "failed to join queue")

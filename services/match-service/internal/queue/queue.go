@@ -229,6 +229,7 @@ return 1
 // Returns ErrAlreadyQueued if the player is already in the queue.
 // Returns ErrMatchPending if the player is confirming a proposed match.
 // Returns ErrInSession if the player is still in a ranked session.
+// Returns ErrRatingUnavailable if rating-service cannot provide the MMR.
 func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePosition, error) {
 	// Check for active ban.
 	ban, err := s.BanStatus(ctx, playerID)
@@ -255,23 +256,15 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 		return QueuePosition{}, ErrMatchPending
 	}
 
-	// Fetch current rating for MMR score via rating-service gRPC.
-	mmr := rating.DefaultMMR
-	resp, err := s.ratingClient.GetRating(ctx, &ratingv1.GetRatingRequest{
-		PlayerId: playerID.String(),
-		GameId:   s.rankedGameID,
-	})
-	if err == nil {
-		mmr = resp.Mmr
+	// rating-service already answers DefaultMMR for a player with no rated
+	// games, so an error means it is down. Queueing at a guessed MMR would
+	// pair the player against the wrong bracket; refuse instead.
+	mmr, err := s.lookupMMR(ctx, playerID)
+	if err != nil {
+		return QueuePosition{}, fmt.Errorf("%w: %w", ErrRatingUnavailable, err)
 	}
 
-	res, err := enqueueScript.Run(ctx, s.rdb,
-		[]string{keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID), inSessionKey(playerID)},
-		playerID.String(),
-		strconv.FormatFloat(mmr, 'f', -1, 64),
-		time.Now().UTC().Format(time.RFC3339),
-		int(QueueMetaTTL.Seconds()),
-	).Int()
+	res, err := s.runEnqueue(ctx, playerID, mmr, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		return QueuePosition{}, fmt.Errorf("Enqueue: script: %w", err)
 	}
@@ -293,6 +286,32 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 		Position:         pos,
 		EstimatedWaitSec: estimatedWait(pos),
 	}, nil
+}
+
+// lookupMMR fetches the player's current MMR from rating-service.
+func (s *Service) lookupMMR(ctx context.Context, playerID uuid.UUID) (float64, error) {
+	resp, err := s.ratingClient.GetRating(ctx, &ratingv1.GetRatingRequest{
+		PlayerId: playerID.String(),
+		GameId:   s.rankedGameID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return resp.Mmr, nil
+}
+
+// runEnqueue runs enqueueScript for one player and returns its result code.
+func (s *Service) runEnqueue(ctx context.Context, playerID uuid.UUID, mmr float64, joinedAt string) (int, error) {
+	return enqueueScript.Run(ctx, s.rdb,
+		[]string{
+			keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID),
+			inSessionKey(playerID),
+		},
+		playerID.String(),
+		strconv.FormatFloat(mmr, 'f', -1, 64),
+		joinedAt,
+		int(QueueMetaTTL.Seconds()),
+	).Int()
 }
 
 // Dequeue removes a player from the ranked queue.
@@ -1046,6 +1065,7 @@ var (
 	ErrAlreadyQueued       = fmt.Errorf("player is already in the queue")
 	ErrMatchPending        = fmt.Errorf("player is confirming a proposed match")
 	ErrInSession           = fmt.Errorf("player is in a ranked session")
+	ErrRatingUnavailable   = fmt.Errorf("rating unavailable")
 	ErrMatchNotFound       = fmt.Errorf("match not found or already expired")
 	ErrNotMatchParticipant = fmt.Errorf("player is not a participant in this match")
 
