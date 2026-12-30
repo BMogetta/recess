@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.4.0-alpha.1...game-server-v0.5.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* add cooperative play and the Containment Protocol game ([#370](https://github.com/BMogetta/recess/issues/370)) ([ccbd5c1](https://github.com/BMogetta/recess/commit/ccbd5c14f55b41924ff997a4d52e777df5a8796c))
+
+
+### Bug Fixes
+
+* **game-server:** keep the raw session state out of game broadcasts ([#368](https://github.com/BMogetta/recess/issues/368)) ([549e569](https://github.com/BMogetta/recess/commit/549e569f094629c75f5dd494e1e8329f1295ef73))
+* **game-server:** repair bot search, room bots and ranked backfill ([#371](https://github.com/BMogetta/recess/issues/371)) ([351c5d6](https://github.com/BMogetta/recess/commit/351c5d6e85fec0c4dc7dcc5902ef1e4acd9593d2))
+
 ## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.3.3-alpha.1...game-server-v0.4.0-alpha.1) (2026-12-30)
 
 
