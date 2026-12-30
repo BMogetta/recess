@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -293,5 +294,73 @@ func TestRevokePlayerSessionIsScopedToOwner(t *testing.T) {
 	}
 	if _, err := env.store.GetSession(ctx, aliceSess); err == nil {
 		t.Fatal("own session still active after revoke")
+	}
+}
+
+// A first login whose username already belongs to someone must get a new
+// player, never the existing one. The old ON CONFLICT DO UPDATE linked the
+// new GitHub identity to the holder of the name: a GitHub login freed by a
+// rename, or "bot-easy-1" matching the seeded bot_easy_1, handed over that
+// account and its role.
+func TestUpsertOAuthIdentityNeverLinksByUsername(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	var victim uuid.UUID
+	if err := env.pool.QueryRow(ctx,
+		`INSERT INTO players (username, role) VALUES ('victim', 'owner') RETURNING id`,
+	).Scan(&victim); err != nil {
+		t.Fatalf("seed victim: %v", err)
+	}
+	env.seedAllowedEmail(t, "mallory@example.com", "player")
+
+	identity, err := env.store.UpsertOAuthIdentity(ctx, handler.UpsertOAuthParams{
+		Provider:   "github",
+		ProviderID: "gh-mallory",
+		Email:      "mallory@example.com",
+		Username:   "victim",
+	})
+	if err != nil {
+		t.Fatalf("UpsertOAuthIdentity: %v", err)
+	}
+	if identity.PlayerID == victim {
+		t.Fatal("new GitHub identity was linked to the existing player with the same username")
+	}
+	p, err := env.store.GetPlayer(ctx, identity.PlayerID)
+	if err != nil {
+		t.Fatalf("GetPlayer: %v", err)
+	}
+	if p.Role != "player" || p.Username == "victim" || !strings.HasPrefix(p.Username, "victim_") {
+		t.Fatalf("new player = %+v", p)
+	}
+}
+
+func TestUpsertOAuthIdentityLongLogin(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	env.seedAllowedEmail(t, "long@example.com", "player")
+
+	login := strings.Repeat("a", 39) // GitHub's maximum login length
+	identity, err := env.store.UpsertOAuthIdentity(ctx, handler.UpsertOAuthParams{
+		Provider: "github", ProviderID: "gh-long", Email: "long@example.com", Username: login,
+	})
+	if err != nil {
+		t.Fatalf("UpsertOAuthIdentity: %v", err)
+	}
+	p, _ := env.store.GetPlayer(ctx, identity.PlayerID)
+	if p.Username != login[:32] {
+		t.Fatalf("username = %q", p.Username)
+	}
+
+	// A second account whose login shares the first 32 characters.
+	env.seedAllowedEmail(t, "long2@example.com", "player")
+	second, err := env.store.UpsertOAuthIdentity(ctx, handler.UpsertOAuthParams{
+		Provider: "github", ProviderID: "gh-long2", Email: "long2@example.com", Username: login + "b",
+	})
+	if err != nil {
+		t.Fatalf("second UpsertOAuthIdentity: %v", err)
+	}
+	if second.PlayerID == identity.PlayerID {
+		t.Fatal("second long login linked to the first player")
 	}
 }

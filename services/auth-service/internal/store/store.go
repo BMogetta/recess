@@ -3,9 +3,12 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/auth-service/internal/handler"
 	"github.com/recess/shared/pgpool"
@@ -66,6 +69,9 @@ func (s *Store) UpsertOAuthIdentity(ctx context.Context, params handler.UpsertOA
 	).Scan(&playerID)
 
 	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return handler.OAuthIdentity{}, fmt.Errorf("find identity: %w", err)
+		}
 		// First login — create player then identity.
 		var initialRole string
 		err = tx.QueryRow(ctx,
@@ -76,15 +82,9 @@ func (s *Store) UpsertOAuthIdentity(ctx context.Context, params handler.UpsertOA
 			return handler.OAuthIdentity{}, fmt.Errorf("get initial role: %w", err)
 		}
 
-		err = tx.QueryRow(ctx,
-			`INSERT INTO players (username, role, avatar_url)
-			 VALUES ($1, $2::player_role, $3)
-			 ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username
-			 RETURNING id`,
-			params.Username, initialRole, params.AvatarURL,
-		).Scan(&playerID)
+		playerID, err = insertNewPlayer(ctx, tx, params.Username, initialRole, params.AvatarURL)
 		if err != nil {
-			return handler.OAuthIdentity{}, fmt.Errorf("insert player: %w", err)
+			return handler.OAuthIdentity{}, err
 		}
 
 		_, err = tx.Exec(ctx,
@@ -112,6 +112,52 @@ func (s *Store) UpsertOAuthIdentity(ctx context.Context, params handler.UpsertOA
 	}
 
 	return handler.OAuthIdentity{PlayerID: playerID}, nil
+}
+
+// maxUsernameLen matches players.username VARCHAR(32). GitHub logins go up
+// to 39 characters.
+const maxUsernameLen = 32
+
+// insertNewPlayer creates the player row for a first login. A taken username
+// gets a random suffix instead of linking to the player that holds it: that
+// player can be another person (a GitHub login freed by a rename and claimed
+// by someone else) or a bot, and linking would hand over their account.
+func insertNewPlayer(ctx context.Context, tx pgx.Tx, username, role string, avatarURL *string) (uuid.UUID, error) {
+	base := truncate(username, maxUsernameLen)
+	if base == "" {
+		base = "player"
+	}
+	const attempts = 5
+	for i := range attempts {
+		name := base
+		if i > 0 {
+			suffix := "_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:6]
+			name = truncate(base, maxUsernameLen-len(suffix)) + suffix
+		}
+		var id uuid.UUID
+		err := tx.QueryRow(ctx,
+			`INSERT INTO players (username, role, avatar_url)
+			 VALUES ($1, $2::player_role, $3)
+			 ON CONFLICT (username) DO NOTHING
+			 RETURNING id`,
+			name, role, avatarURL,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue // username taken
+		}
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("insert player: %w", err)
+		}
+		return id, nil
+	}
+	return uuid.Nil, fmt.Errorf("insert player: no free username for %q after %d attempts", base, attempts)
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
 }
 
 // CreateSession inserts a new row into player_sessions with device info
