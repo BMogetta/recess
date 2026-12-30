@@ -21,6 +21,8 @@ type mockStore struct {
 	leaderboard []*store.LeaderboardRow
 }
 
+func (m *mockStore) Ping(context.Context) error { return nil }
+
 func newMockStore() *mockStore {
 	return &mockStore{ratings: make(map[string]*store.PlayerRating)}
 }

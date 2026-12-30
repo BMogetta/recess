@@ -25,6 +25,7 @@ import (
 	"github.com/recess/rating-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	"github.com/recess/shared/domain/rating"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
@@ -117,13 +118,7 @@ func main() {
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
-	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
-		if err := rdb.Ping(r.Context()).Err(); err != nil {
-			http.Error(w, "redis not ready", http.StatusServiceUnavailable)
-			return
-		}
-		w.Write([]byte("ok"))
-	})
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
 	r.Group(func(r chi.Router) {

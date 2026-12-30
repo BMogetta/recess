@@ -21,6 +21,8 @@ type mockStore struct {
 	seenSessions map[string]bool // key: "sessionID:playerID"
 }
 
+func (m *mockStore) Ping(context.Context) error { return nil }
+
 func newMockStore() *mockStore {
 	return &mockStore{ratings: make(map[string]*store.PlayerRating)}
 }

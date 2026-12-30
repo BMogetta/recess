@@ -30,6 +30,7 @@ import (
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
@@ -206,7 +207,7 @@ func main() {
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           handler,
+		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

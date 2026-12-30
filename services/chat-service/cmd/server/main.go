@@ -14,6 +14,7 @@ import (
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/taskoutbox"
@@ -99,7 +100,7 @@ func main() {
 	addr := config.Env("HTTP_ADDR", ":8083")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           handler,
+		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

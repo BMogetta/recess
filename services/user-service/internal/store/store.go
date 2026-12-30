@@ -278,3 +278,8 @@ func New(ctx context.Context, connStr string) (*pgStore, error) {
 func (s *pgStore) Close() {
 	s.db.Close()
 }
+
+// Ping checks that the database answers, for the readiness probe.
+func (s *pgStore) Ping(ctx context.Context) error {
+	return s.db.Ping(ctx)
+}
