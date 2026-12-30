@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/borderwatch_state.json",
+  "title": "BorderwatchState",
+  "description": "Filtered view of Borderwatch engine state sent to clients. The opponent's hand, both deck orders, the opponent's Scout Report draws and deck knowledge are server-filtered; counts stay visible.",
+  "type": "object",
+  "properties": {
+    "players": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "base",
+        "orders"
+      ]
+    },
+    "hand_limit": {
+      "type": "integer",
+      "minimum": 6,
+      "maximum": 7
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "claim",
+        "draw",
+        "scout_draw",
+        "scout_return",
+        "game_over"
+      ],
+      "description": "Step of the current player's turn: claim (start of turn: claim, then play or pass), draw (pick a deck), scout_draw, scout_return."
+    },
+    "turn": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "posts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string",
+            "description": "Player who secured the post; empty while contested."
+          },
+          "blizzard": {
+            "type": "boolean"
+          },
+          "trench": {
+            "type": "boolean"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 4
+          },
+          "sides": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "cards": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Cards on this side in play order: troop ids like CRIMSON_5 or wild order ids."
+                },
+                "filled_at": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Play sequence number when the side became full; 0 while not full. Lower wins full ties."
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "formation": {
+                  "type": "object",
+                  "properties": {
+                    "tier": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "sum",
+                        "run",
+                        "color",
+                        "same_value",
+                        "color_run"
+                      ],
+                      "description": "Best formation tier the side can still reach from public cards (its actual tier once complete). Empty when no completion exists."
+                    },
+                    "sum": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "tier",
+                    "sum"
+                  ]
+                }
+              },
+              "required": [
+                "cards",
+                "filled_at",
+                "complete",
+                "formation"
+              ]
+            },
+            "description": "Each player's side, keyed by player id."
+          },
+          "claimable_by": {
+            "type": "string",
+            "description": "Player who may claim this post right now (server-computed from public information); empty if nobody."
+          }
+        },
+        "required": [
+          "owner",
+          "blizzard",
+          "trench",
+          "capacity",
+          "sides",
+          "claimable_by"
+        ]
+      },
+      "minItems": 9,
+      "maxItems": 9,
+      "description": "Border Posts 1 to 9 in order; payloads use 0-based indices."
+    },
+    "hands": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "Card ids per player. Only the viewer's own hand is filled; other hands are empty arrays."
+    },
+    "hand_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "hand_orders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Order cards in each hand. Public: every draw names its deck."
+    },
+    "decks": {
+      "type": "object",
+      "properties": {
+        "troop": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "troop",
+        "order"
+      ],
+      "description": "Always empty for clients; use troop_count and order_count."
+    },
+    "troop_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "order_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "discard": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Face-up discard pile, oldest first."
+    },
+    "orders_played": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "champion_played": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "scout_left": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Scout Report draws still to take."
+    },
+    "scout_drawn": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Cards the current player drew with a Scout Report this turn; empty for everyone else."
+    },
+    "known_top": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "troop": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "troop",
+          "order"
+        ]
+      },
+      "description": "Deck tops the viewer put back with a Scout Report, top first. Empty for other players."
+    },
+    "passes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "last_action": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "player_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "claim",
+                "play",
+                "pass",
+                "draw",
+                "scout_draw",
+                "scout_return",
+                "timeout"
+              ]
+            },
+            "card": {
+              "type": "string"
+            },
+            "post": {
+              "type": "integer"
+            },
+            "target": {
+              "type": "string"
+            },
+            "to_post": {
+              "type": "integer",
+              "description": "-1 when Redeploy discarded the card."
+            },
+            "deck": {
+              "type": "string",
+              "enum": [
+                "troop",
+                "order"
+              ]
+            },
+            "decks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "troop",
+                  "order"
+                ]
+              },
+              "description": "Decks that received the cards a Scout Report put back."
+            },
+            "penalty": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "player_id",
+            "action"
+          ]
+        }
+      ]
+    },
+    "winner_id": {
+      "type": "string",
+      "description": "Empty while playing, and after a drawn stalemate."
+    },
+    "win_reason": {
+      "type": "string",
+      "enum": [
+        "",
+        "line",
+        "majority",
+        "stalemate",
+        "forfeit"
+      ]
+    }
+  },
+  "required": [
+    "players",
+    "mode",
+    "hand_limit",
+    "phase",
+    "turn",
+    "posts",
+    "hands",
+    "hand_counts",
+    "hand_orders",
+    "troop_count",
+    "order_count",
+    "discard",
+    "orders_played",
+    "champion_played",
+    "scout_left",
+    "scout_drawn",
+    "known_top",
+    "winner_id",
+    "win_reason"
+  ]
+}
