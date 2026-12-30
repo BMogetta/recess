@@ -57,16 +57,17 @@ type fakeAPI struct {
 	// deterministic on a loaded machine.
 	lateRoomSubscribe time.Duration
 
-	mu         sync.Mutex
-	ready      []string
-	state      engine.GameState
-	over       bool
-	player     *wsConn
-	room       *wsConn
-	roomJoined chan struct{} // closed once room is set
-	leaves     int
-	moveCalls  int
-	gameOver   chan struct{}
+	mu           sync.Mutex
+	ready        []string
+	state        engine.GameState
+	over         bool
+	player       *wsConn
+	room         *wsConn
+	roomJoined   chan struct{} // closed once room is set
+	playerJoined chan struct{} // closed once player is set
+	leaves       int
+	moveCalls    int
+	gameOver     chan struct{}
 }
 
 type wsConn struct {
@@ -90,7 +91,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	}
 	return &fakeAPI{
 		t: t, game: g, botID: uuid.NewString(), humanID: uuid.NewString(),
-		gameOver: make(chan struct{}), roomJoined: make(chan struct{}),
+		gameOver: make(chan struct{}), roomJoined: make(chan struct{}), playerJoined: make(chan struct{}),
 	}
 }
 
@@ -112,7 +113,7 @@ func (f *fakeAPI) start() *httptest.Server {
 	mux.HandleFunc("POST /api/v1/queue", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		if !f.noMatch {
-			go f.playerConn().send(evtMatchFound, map[string]any{"match_id": "m1"})
+			go f.sendToPlayer(evtMatchFound, map[string]any{"match_id": "m1"})
 		}
 	})
 	mux.HandleFunc("DELETE /api/v1/queue", func(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +124,7 @@ func (f *fakeAPI) start() *httptest.Server {
 	})
 	mux.HandleFunc("POST /api/v1/queue/accept", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
-		go f.playerConn().send(evtMatchReady, map[string]any{"room_id": "r1", "session_id": "s1"})
+		go f.sendToPlayer(evtMatchReady, map[string]any{"room_id": "r1", "session_id": "s1"})
 	})
 	mux.HandleFunc("POST /api/v1/sessions/s1/ready", func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -201,6 +202,7 @@ func (f *fakeAPI) start() *httptest.Server {
 		}
 		f.mu.Lock()
 		f.player = &wsConn{c: c}
+		close(f.playerJoined)
 		f.mu.Unlock()
 		drain(c)
 	})
@@ -246,6 +248,19 @@ func (f *fakeAPI) awaitRoomSubscription() {
 	case <-time.After(5 * time.Second):
 		f.t.Error("the bot never opened its room socket")
 	}
+}
+
+// sendToPlayer waits for the bot's player socket to be registered: the
+// handshake response reaches the bot before the handler stores the conn, so
+// an immediate enqueue could otherwise send match_found to no socket.
+func (f *fakeAPI) sendToPlayer(event string, payload map[string]any) {
+	select {
+	case <-f.playerJoined:
+	case <-time.After(5 * time.Second):
+		f.t.Error("the bot never opened its player socket")
+		return
+	}
+	f.playerConn().send(event, payload)
 }
 
 func (f *fakeAPI) playerConn() *wsConn { f.mu.Lock(); defer f.mu.Unlock(); return f.player }
@@ -372,9 +387,9 @@ func shortMatchWait(t *testing.T, d time.Duration) {
 // The match wait bounds only the handshake. A game that runs longer than it
 // must be played to the end, not abandoned mid-way.
 func TestBackfill_GameOutlastsMatchWait(t *testing.T) {
-	shortMatchWait(t, 300*time.Millisecond)
+	shortMatchWait(t, time.Second)
 	f := newFakeAPI(t)
-	f.humanDelay = 150 * time.Millisecond // 4+ human moves: the game takes > 600ms
+	f.humanDelay = 400 * time.Millisecond // 4+ human moves: the game takes > 1.6s
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
