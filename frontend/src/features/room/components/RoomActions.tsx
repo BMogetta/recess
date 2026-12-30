@@ -26,15 +26,29 @@ export function RoomActions({
   onLeave,
 }: RoomActionsProps) {
   const { t } = useTranslation()
+  const leave = (
+    <button
+      type='button'
+      className='btn btn-danger'
+      onClick={onLeave}
+      {...testId('leave-room-btn')}
+    >
+      {t('room.leaveRoom')}
+    </button>
+  )
   return (
-    <>
+    <div className={styles.actionBar}>
+      {/* Everything sits on the right: the bottom-left corner belongs to the
+          floating Friends button. */}
       <div className={styles.actions}>
         {isSpectator ? (
-          <button type='button' className='btn btn-danger' onClick={onLeave}>
-            {t('room.leaveRoom')}
-          </button>
+          <>
+            <p className={styles.waitingHost}>{t('room.spectatingHint')}</p>
+            {leave}
+          </>
         ) : isOwner ? (
           <>
+            {leave}
             <button
               type='button'
               {...testId('start-game-btn')}
@@ -49,20 +63,15 @@ export function RoomActions({
                   ? t('room.startGame')
                   : t('room.needMorePlayers', { count: playersNeeded })}
             </button>
-            <button type='button' className='btn btn-danger' onClick={onLeave}>
-              {t('room.leaveRoom')}
-            </button>
           </>
         ) : (
           <>
             <p className={styles.waitingHost}>{t('room.waitingForHost')}</p>
-            <button type='button' className='btn btn-danger' onClick={onLeave}>
-              {t('room.leaveRoom')}
-            </button>
+            {leave}
           </>
         )}
       </div>
       <ErrorMessage error={startError} />
-    </>
+    </div>
   )
 }

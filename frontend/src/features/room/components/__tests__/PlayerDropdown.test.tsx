@@ -19,6 +19,7 @@ function renderDropdown(
     onUnmute: () => void
     onBlock: () => void
     onUnblock: () => void
+    onClose: () => void
   }>,
 ) {
   const props = {
@@ -76,5 +77,27 @@ describe('PlayerDropdown', () => {
     const { onSendDM } = renderDropdown()
     fireEvent.click(screen.getByText(/Send DM/))
     expect(onSendDM).toHaveBeenCalledTimes(1)
+  })
+
+  it('focuses the first item and moves with the arrow keys', () => {
+    renderDropdown()
+    const items = screen.getAllByRole('menuitem')
+    expect(items[0]).toHaveFocus()
+    fireEvent.keyDown(items[0], { key: 'ArrowDown' })
+    expect(items[1]).toHaveFocus()
+    fireEvent.keyDown(items[1], { key: 'ArrowUp' })
+    fireEvent.keyDown(items[0], { key: 'ArrowUp' })
+    expect(items[items.length - 1]).toHaveFocus()
+  })
+
+  it('closes on Escape without letting the key reach the page', () => {
+    const onClose = vi.fn()
+    const onPage = vi.fn()
+    document.addEventListener('keydown', onPage)
+    renderDropdown({ onClose })
+    fireEvent.keyDown(screen.getAllByRole('menuitem')[0], { key: 'Escape' })
+    document.removeEventListener('keydown', onPage)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onPage).not.toHaveBeenCalled()
   })
 })

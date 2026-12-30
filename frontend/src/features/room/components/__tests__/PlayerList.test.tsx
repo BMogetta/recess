@@ -64,6 +64,13 @@ describe('PlayerList', () => {
     expect(screen.getByText(/host/i)).toBeInTheDocument()
   })
 
+  it('marks the host seat with a host badge inside its row', () => {
+    render(<PlayerList {...baseProps} />)
+    const badge = screen.getByTestId('host-badge')
+    expect(badge).toHaveTextContent(/^Host$/)
+    expect(screen.getByTestId('player-row-p1')).toContainElement(badge)
+  })
+
   it('shows "you" badge for current player', () => {
     render(<PlayerList {...baseProps} />)
     expect(screen.getByText(/you/i)).toBeInTheDocument()

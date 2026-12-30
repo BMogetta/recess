@@ -17,7 +17,7 @@ export const ROUTES: Route[] = [
   ['GET', /^\/api\/v1\/games$/, () => F.GAMES],
   ['GET', /^\/api\/v1\/bots\/profiles$/, () => F.BOT_PROFILES],
   ['GET', new RegExp(`^/api/v1/rooms/${id}/messages`), () => F.ROOM_MESSAGES],
-  ['GET', new RegExp(`^/api/v1/rooms/${id}$`), () => F.ROOM],
+  ['GET', new RegExp(`^/api/v1/rooms/${id}$`), () => F.currentRoom()],
   ['GET', /^\/api\/v1\/rooms(\?|$)/, () => F.ROOMS],
   [
     'GET',

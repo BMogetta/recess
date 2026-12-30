@@ -4,19 +4,23 @@ import { setupRoom } from './helpers'
 
 const chatInput = 'input[placeholder="Message or /command..."]'
 
-/** Open the chat popover for a page via the toolbar button. */
+/**
+ * Make sure the chat is open. Wide screens dock it beside the seats; the
+ * stacked layout (1024px and below) opens it from the toolbar as a sheet.
+ */
 async function openChat(page: Page) {
-  await page.getByTestId('toolbar-chat').click()
+  const toggle = page.getByTestId('toolbar-chat')
+  if (await toggle.isVisible()) await toggle.click()
   await expect(page.locator(chatInput)).toBeVisible({ timeout: 5000 })
 }
 
-/** Close the chat panel with Escape (every room panel closes on Escape). */
+/** Close the chat sheet (stacked layout) with Escape; every room panel closes on Escape. */
 async function closeChat(page: Page) {
   await page.keyboard.press('Escape')
   await expect(page.locator(chatInput)).not.toBeVisible({ timeout: 5000 })
 }
 
-// Scoped locator for message bubbles inside the chat popover.
+// Scoped locator for message bubbles inside the chat.
 function chatMessage(page: Page, text: string) {
   return page.locator('[class*="messages"]').locator(`text=${text}`)
 }
@@ -62,9 +66,12 @@ test.describe('Room chat', () => {
     await expect(chatMessage(p2, 'msg-beta')).toBeVisible()
   })
 
-  test('chat popover can be toggled open and closed', async ({ players }) => {
+  test('chat sheet can be toggled open and closed', async ({ players }) => {
     const { p1, p2 } = players
     await setupRoom(p1, p2)
+    // Only the stacked layout has a chat sheet; wide screens dock the chat.
+    await p1.setViewportSize({ width: 768, height: 1024 })
+    await expect(p1.getByTestId('toolbar-chat')).toBeVisible()
 
     await openChat(p1)
     await closeChat(p1)

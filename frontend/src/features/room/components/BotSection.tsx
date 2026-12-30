@@ -45,7 +45,6 @@ export function BotSection({
 
   return (
     <section className={styles.popoverSection}>
-      <h2 className={styles.popoverTitle}>{t('room.addBot')}</h2>
       <label className='label' htmlFor={selectId}>
         {t('room.botDifficulty')}
       </label>

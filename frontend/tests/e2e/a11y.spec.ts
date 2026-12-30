@@ -133,6 +133,9 @@ test.describe('Accessibility', () => {
     await settle(p1)
     await expectNoNewA11yViolations(p1, 'room', testInfo)
 
+    // Wide screens dock the chat, so the scan above covers it. The stacked
+    // layout opens it from the toolbar as a sheet; scan that too.
+    await p1.setViewportSize({ width: 768, height: 1024 })
     await p1.getByTestId('toolbar-chat').click()
     await expect(p1.locator('input[placeholder="Message or /command..."]')).toBeVisible()
     await settle(p1)

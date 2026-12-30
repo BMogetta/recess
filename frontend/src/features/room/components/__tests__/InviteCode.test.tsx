@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { InviteCode } from '../InviteCode'
 
+vi.mock('@/ui/Toast', () => ({
+  useToast: () => ({ showInfo: vi.fn(), showError: vi.fn() }),
+}))
+
 describe('InviteCode', () => {
   it('shows the room code', () => {
     render(<InviteCode code='ABC123' isPrivate={false} />)

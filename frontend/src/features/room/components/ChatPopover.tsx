@@ -22,6 +22,8 @@ interface Props {
   onMuteAll: () => void
   onUnmuteAll: () => void
   roomPlayers: RoomPlayer[]
+  /** Docked in the side column: fills its container and keeps its own header. */
+  docked?: boolean
 }
 
 interface SystemMessage {
@@ -52,6 +54,7 @@ export function ChatPopover({
   onMuteAll,
   onUnmuteAll,
   roomPlayers,
+  docked = false,
 }: Props) {
   const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
@@ -70,7 +73,7 @@ export function ChatPopover({
 
   const [draft, setDraft] = useState('')
   const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([])
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const { data: blockedList = [] } = useQuery({
@@ -123,14 +126,11 @@ export function ChatPopover({
     return () => off()
   }, [gateway, roomId, qc, player.id])
 
+  // Auto-focus input when the chat opens as a panel. Docked chat is always on
+  // screen and must not steal focus when the room loads.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [])
-
-  // Auto-focus input when popover opens.
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
+    if (!docked) inputRef.current?.focus()
+  }, [docked])
 
   const sendMessage = useMutation({
     mutationFn: (content: string) => rooms.sendMessage(roomId, player.id, content),
@@ -273,14 +273,29 @@ export function ChatPopover({
     return true
   })
 
-  return (
-    <div className={styles.chat}>
-      <div className={styles.chatHeader}>
-        <span className={styles.chatTitle}>{t('room.roomChat')}</span>
-        <span className={styles.chatCount}>{visibleMessages.length}</span>
-      </div>
+  // Keep the newest line in view. Scrolls the list itself rather than calling
+  // scrollIntoView, which would also scroll the page around a docked chat.
+  const lineCount = visibleMessages.length + systemMessages.length
+  useEffect(() => {
+    const list = messagesRef.current
+    if (list && lineCount >= 0) list.scrollTop = list.scrollHeight
+  }, [lineCount])
 
-      <div className={styles.messages} aria-live='polite' aria-relevant='additions'>
+  return (
+    <div className={`${styles.chat} ${docked ? styles.docked : ''}`}>
+      {docked && (
+        <div className={styles.chatHeader}>
+          <h2 className={styles.chatTitle}>{t('room.roomChat')}</h2>
+          <span className={styles.chatCount}>{visibleMessages.length}</span>
+        </div>
+      )}
+
+      <div
+        ref={messagesRef}
+        className={styles.messages}
+        aria-live='polite'
+        aria-relevant='additions'
+      >
         {visibleMessages.length === 0 && systemMessages.length === 0 ? (
           <p className={styles.empty}>{t('room.noMessages')}</p>
         ) : (
@@ -301,7 +316,6 @@ export function ChatPopover({
             ))}
           </>
         )}
-        <div ref={bottomRef} />
       </div>
 
       {chatEnabled ? (
