@@ -35,8 +35,18 @@ type fakeAPI struct {
 	readyTimeout   bool          // answer the ready vote with game_over
 	failFirstMoves int           // answer this many move submissions with 500
 	humanDelay     time.Duration // pause before the human's reply
+	botFirst       bool          // the bot opens the game
+	// readyRace: the human readied (and the server auto-confirmed the bot)
+	// before the bot's room socket listened, so game_ready is never seen.
+	readyRace bool
+	// lateReady: the human readies after the bot, but the game_ready
+	// broadcast is lost.
+	lateReady bool
+	// dropHumanMoves: this many human move_applied broadcasts are lost.
+	dropHumanMoves int
 
 	mu        sync.Mutex
+	ready     []string
 	state     engine.GameState
 	over      bool
 	player    *wsConn
@@ -73,7 +83,11 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 
 func (f *fakeAPI) start() *httptest.Server {
 	// The human moves first so the bot reacts to move_applied events.
-	st, err := f.game.Init([]engine.Player{{ID: engine.PlayerID(f.humanID)}, {ID: engine.PlayerID(f.botID)}})
+	seats := []engine.Player{{ID: engine.PlayerID(f.humanID)}, {ID: engine.PlayerID(f.botID)}}
+	if f.botFirst {
+		seats[0], seats[1] = seats[1], seats[0]
+	}
+	st, err := f.game.Init(seats)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -99,7 +113,23 @@ func (f *fakeAPI) start() *httptest.Server {
 		go f.playerConn().send(evtMatchReady, map[string]any{"room_id": "r1", "session_id": "s1"})
 	})
 	mux.HandleFunc("POST /api/v1/sessions/s1/ready", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
+		switch {
+		case f.readyRace:
+			f.setReady(f.botID, f.humanID)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ready_players": f.readyList(), "required": 2, "all_ready": false})
+			go f.humanMove()
+			return
+		case f.lateReady:
+			f.setReady(f.botID)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ready_players": f.readyList(), "required": 2, "all_ready": false})
+			go func() {
+				time.Sleep(300 * time.Millisecond)
+				f.setReady(f.botID, f.humanID)
+				f.humanMove()
+			}()
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"ready_players": []string{f.botID}, "required": 2, "all_ready": false})
 		if f.readyTimeout {
 			go f.roomConn().send(evtGameOver, map[string]any{"is_over": true, "ended_by": "ready_timeout"})
 			return
@@ -112,7 +142,12 @@ func (f *fakeAPI) start() *httptest.Server {
 	mux.HandleFunc("GET /api/v1/sessions/s1", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		_ = json.NewEncoder(w).Encode(map[string]any{"state": f.state})
+		body := map[string]any{"state": f.state, "session": map[string]any{"ready_players": f.ready}}
+		if f.over {
+			_, res := f.game.IsOver(f.state)
+			body["result"] = res
+		}
+		_ = json.NewEncoder(w).Encode(body)
 	})
 	mux.HandleFunc("POST /api/v1/sessions/s1/move", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
@@ -168,6 +203,9 @@ func drain(c *websocket.Conn) {
 	}
 }
 
+func (f *fakeAPI) setReady(ids ...string) { f.mu.Lock(); f.ready = ids; f.mu.Unlock() }
+func (f *fakeAPI) readyList() []string    { f.mu.Lock(); defer f.mu.Unlock(); return f.ready }
+
 func (f *fakeAPI) playerConn() *wsConn { f.mu.Lock(); defer f.mu.Unlock(); return f.player }
 func (f *fakeAPI) roomConn() *wsConn   { f.mu.Lock(); defer f.mu.Unlock(); return f.room }
 
@@ -195,6 +233,10 @@ func (f *fakeAPI) apply(player string, payload map[string]any) error {
 		evt = evtGameOver
 		body["result"] = res
 		close(f.gameOver)
+	}
+	if player == f.humanID && f.dropHumanMoves > 0 && !over {
+		f.dropHumanMoves--
+		return nil
 	}
 	go f.room.send(evt, body)
 	return nil
@@ -332,6 +374,72 @@ func TestBackfill_RetriesAFailedMove(t *testing.T) {
 	r := newFakeRunner(t, f, srv)
 
 	if err := runBackfillGame(t, r, srv, 20*time.Second); err != nil {
+		t.Fatalf("backfill game failed: %v", err)
+	}
+	select {
+	case <-f.gameOver:
+	default:
+		t.Fatal("the game did not reach game_over")
+	}
+}
+
+func shortPoll(t *testing.T) {
+	old := statePollInterval
+	statePollInterval = 100 * time.Millisecond
+	t.Cleanup(func() { statePollInterval = old })
+}
+
+// The server auto-confirms bots, so a human who readies first starts the
+// game before the bot's room socket listens and game_ready is lost. The bot
+// must still open the game instead of losing it to the turn timer.
+func TestBackfill_OpensTheGameWhenGameReadyWasMissed(t *testing.T) {
+	shortPoll(t)
+	f := newFakeAPI(t)
+	f.botFirst = true
+	f.readyRace = true
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+		t.Fatalf("backfill game failed: %v", err)
+	}
+	select {
+	case <-f.gameOver:
+	default:
+		t.Fatal("the game did not reach game_over")
+	}
+}
+
+// A human who readies after the bot with the game_ready broadcast lost: the
+// poll must notice the game started.
+func TestBackfill_NoticesALateStartWithoutGameReady(t *testing.T) {
+	shortPoll(t)
+	f := newFakeAPI(t)
+	f.botFirst = true
+	f.lateReady = true
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+		t.Fatalf("backfill game failed: %v", err)
+	}
+	select {
+	case <-f.gameOver:
+	default:
+		t.Fatal("the game did not reach game_over")
+	}
+}
+
+// A lost move_applied must not leave the bot waiting for an event that never
+// comes while its turn clock runs.
+func TestBackfill_PlaysOnAfterAMissedMoveEvent(t *testing.T) {
+	shortPoll(t)
+	f := newFakeAPI(t)
+	f.dropHumanMoves = 2
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {

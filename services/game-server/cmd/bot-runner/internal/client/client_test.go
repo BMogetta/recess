@@ -88,7 +88,7 @@ func TestClient_ReloginOnExpiredToken(t *testing.T) {
 	calls := map[string]func() error{
 		"JoinQueue":  func() error { return c.JoinQueue(ctx) },
 		"LeaveQueue": func() error { return c.LeaveQueue(ctx) },
-		"MarkReady":  func() error { return c.MarkReady(ctx, "s1") },
+		"MarkReady":  func() error { _, err := c.MarkReady(ctx, "s1"); return err },
 		"GetSession": func() error { _, err := c.GetSession(ctx, "s1"); return err },
 		"Move": func() error {
 			err := c.Move(ctx, "s1", map[string]any{"cell": 1})

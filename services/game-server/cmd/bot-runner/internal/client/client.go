@@ -159,11 +159,37 @@ func (c *Client) Move(ctx context.Context, sessionID string, payload map[string]
 	return c.postJSON(ctx, "/api/v1/sessions/"+sessionID+"/move", body, http.StatusOK)
 }
 
+// ReadyResult is the answer to a ready vote.
+type ReadyResult struct {
+	ReadyPlayers []string `json:"ready_players"`
+	Required     int      `json:"required"`
+	AllReady     bool     `json:"all_ready"`
+}
+
+// Started reports whether every participant is ready, so the game is on.
+// all_ready is only true for the vote that completed the set; a vote cast
+// after it still sees every player in ready_players.
+func (r ReadyResult) Started() bool {
+	return r.AllReady || (r.Required > 0 && len(r.ReadyPlayers) >= r.Required)
+}
+
 // MarkReady votes the bot ready on the session. The game only starts once all
 // participants have voted; the ready timeout aborts the session if someone
 // misses it. In Phase 1 the bot votes immediately after joining the room.
-func (c *Client) MarkReady(ctx context.Context, sessionID string) error {
-	return c.postNoBody(ctx, "/api/v1/sessions/"+sessionID+"/ready")
+func (c *Client) MarkReady(ctx context.Context, sessionID string) (ReadyResult, error) {
+	var out ReadyResult
+	resp, err := c.do(ctx, http.MethodPost, "/api/v1/sessions/"+sessionID+"/ready", nil)
+	if err != nil {
+		return out, fmt.Errorf("ready: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return out, fmt.Errorf("ready: status %d", resp.StatusCode)
+	}
+	// An unreadable body only loses the shortcut; the caller still waits
+	// for game_ready.
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return out, nil
 }
 
 // GetSession returns the current session envelope (session + state + result)

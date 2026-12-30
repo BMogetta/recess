@@ -139,6 +139,11 @@ How bot-runner plays an activation:
   timeout (Asynq default, 30 minutes) does.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
+- It does not rely on room events alone. game-server auto-confirms bots, so a
+  human who readies before the bot's room socket is subscribed starts the
+  game unseen: the bot treats a ready vote that lists every player as the
+  start, and polls the session every 3s for a missed `game_ready` or
+  `move_applied`.
 - A session that ends before it starts (the ready timeout sends `game_over`
   instead of `game_ready`) ends the activation, and the bot goes back to
   `bot:available` either way.
