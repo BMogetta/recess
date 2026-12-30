@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/chat-service-v0.3.3-alpha.1...chat-service-v0.4.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* propagate traces across async hops, correlate logs and add queue metrics ([#351](https://github.com/BMogetta/recess/issues/351)) ([4355944](https://github.com/BMogetta/recess/commit/4355944f7316b2f9e02e552b29c3e2ebe1dedb7f))
+
+
+### Bug Fixes
+
+* presence, queue, chat, achievements, friends and game-server races ([#352](https://github.com/BMogetta/recess/issues/352)) ([8a8cd62](https://github.com/BMogetta/recess/commit/8a8cd62c64d3bf5e5cb50f35163dd3164bc2d36f))
+
 ## [0.3.3-alpha.1](https://github.com/BMogetta/recess/compare/chat-service-v0.3.2-alpha.1...chat-service-v0.3.3-alpha.1) (2026-12-30)
 
 
