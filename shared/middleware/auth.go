@@ -75,13 +75,13 @@ var ErrTokenExpired = errors.New("token expired")
 
 // VerifyToken parses and validates a JWT string, returning the claims.
 // Returns ErrTokenExpired when the token is well-formed but expired.
+//
+// Only HS256 is accepted (auth-service signs nothing else) and exp is
+// mandatory: a token without it would otherwise never expire.
 func VerifyToken(secret []byte, raw string) (*Claims, error) {
 	tok, err := jwt.ParseWithClaims(raw, &Claims{}, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected signing method")
-		}
 		return secret, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
 			return nil, ErrTokenExpired
