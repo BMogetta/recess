@@ -26,6 +26,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `queue:ban:`      | STRING        | ban duration | queue            |
 | `queue:banned:`   | STRING        | min(ban, 15m)| queue            |
 | `queue:lock`      | STRING        | 4s           | queue            |
+| `queue:backfill:` | STRING       | 2m           | bot backfill     |
 | `bot:known`       | SET           | none         | bot backfill     |
 | `bot:available`   | SET           | none         | bot backfill     |
 | `ws:room:`        | PUB/SUB chan  | ephemeral    | ws hub           |
@@ -318,6 +319,20 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Invariant:** `bot:available ⊆ bot:known`. A bot is never in `available`
   without also being in `known`; the scan relies on this to count active bots
   as `SCARD(known) - SCARD(available)`.
+
+---
+
+### `queue:backfill:{bot_id}`
+- **Type:** STRING
+- **Value:** `{human_id}` the bot was activated for
+- **TTL:** 2 minutes, the activation task's timeout (bot-runner itself drops
+  an activation that waited more than 30s before it ran)
+- **Set by:** `BackfillScan`, right after claiming the bot and before
+  enqueueing its activation (deleted again if the enqueue fails)
+- **Deleted by:** the matchmaking tick once it proposes that pair
+- **Read by:** the matchmaking tick, for each player left unmatched by the
+  matchmaker: a bot with this key is proposed against its human, if the
+  human is unmatched too, without the spread check.
 
 ---
 

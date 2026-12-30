@@ -784,6 +784,7 @@ func (s *Service) proposeMatches(ctx context.Context) {
 
 	// Rebuild the in-memory matchmaker from the Redis snapshot.
 	mm := matchmaking.NewMatchmaker(s.queueCfg)
+	snapshot := make(map[string]float64, len(members))
 
 	for _, z := range members {
 		playerIDStr := z.Member.(string)
@@ -806,6 +807,7 @@ func (s *Service) proposeMatches(ctx context.Context) {
 		p := rating.NewPlayer(playerIDStr)
 		p.MMR = mmr
 		mm.EnqueueAt(p, joinedAt)
+		snapshot[playerIDStr] = mmr
 	}
 
 	if mm.QueueSize() < 2 {
@@ -822,62 +824,123 @@ func (s *Service) proposeMatches(ctx context.Context) {
 			slog.Warn("queue: unexpected match shape, skipping")
 			continue
 		}
-
-		pAStr := match.Teams[0][0].ID
-		pBStr := match.Teams[1][0].ID
-		mmrA := match.Teams[0][0].MMR
-		mmrB := match.Teams[1][0].MMR
-
-		pA, err := uuid.Parse(pAStr)
-		if err != nil {
-			continue
-		}
-		pB, err := uuid.Parse(pBStr)
-		if err != nil {
-			continue
-		}
-
-		matchID := uuid.New()
-		claimed, err := proposeScript.Run(ctx, s.rdb,
-			[]string{
-				keyQueueSortedSet, metaKey(pA), metaKey(pB),
-				pendingKey(matchID), shadowKey(matchID),
-				playerMatchKey(pA), playerMatchKey(pB),
-			},
-			pAStr, pBStr, matchID.String(),
-			strconv.FormatFloat(mmrA, 'f', -1, 64),
-			strconv.FormatFloat(mmrB, 'f', -1, 64),
-			ConfirmationWindowSecs, int(shadowTTL.Seconds()), int(playerMatchTTL.Seconds()),
-		).Int()
-		if err != nil {
-			slog.Error("queue: propose match", "match_id", matchID, "error", err)
-			continue
-		}
-		if claimed == 0 {
-			// One of the players left the queue (or was claimed elsewhere)
-			// after the snapshot. The other stays queued for the next tick.
-			slog.Info("queue: proposal skipped, player no longer queued",
-				"player_a", pAStr, "player_b", pBStr)
-			continue
-		}
-
-		payload := map[string]any{
-			"match_id": matchID,
-			"quality":  match.Quality,
-			"timeout":  ConfirmationWindowSecs,
-		}
-		s.scheduleExpiry(matchID)
-
-		s.publishToPlayer(ctx, pA, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
-		s.publishToPlayer(ctx, pB, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
-
-		slog.Info("queue: proposed match",
-			"match_id", matchID,
-			"player_a", pAStr,
-			"player_b", pBStr,
-			"quality", match.Quality,
-		)
+		a, b := match.Teams[0][0], match.Teams[1][0]
+		delete(snapshot, a.ID)
+		delete(snapshot, b.ID)
+		s.propose(ctx, a.ID, b.ID, a.MMR, b.MMR, match.Quality)
 	}
+
+	s.proposeBackfillPairs(ctx, snapshot)
+}
+
+// proposeBackfillPairs pairs each backfill bot left unmatched with the human
+// it was activated for, when that human is unmatched too. This pair skips the
+// spread: the bot was picked as the closest MMR available, and a lone human
+// waiting past the backfill threshold should get that game even when the gap
+// is wider than the bot's zero-wait spread. Human-human pairs went through the
+// matchmaker first, so a human who fits another human is never given a bot.
+// left maps the unmatched player IDs to their MMR.
+func (s *Service) proposeBackfillPairs(ctx context.Context, left map[string]float64) {
+	if len(left) < 2 {
+		return
+	}
+	bots, err := s.rdb.SMembers(ctx, keyBotKnown).Result()
+	if err != nil {
+		slog.Error("queue: backfill pair bot lookup", "error", err)
+		return
+	}
+	for _, botID := range bots {
+		botMMR, ok := left[botID]
+		if !ok {
+			continue
+		}
+		humanID, err := s.rdb.Get(ctx, keyBackfillPair+botID).Result()
+		if errors.Is(err, redis.Nil) {
+			continue
+		}
+		if err != nil {
+			slog.Error("queue: backfill pair lookup", "bot", botID, "error", err)
+			continue
+		}
+		humanMMR, ok := left[humanID]
+		if !ok {
+			// The human was matched this tick, or left the queue.
+			continue
+		}
+		if !s.propose(ctx, humanID, botID, humanMMR, botMMR, s.pairQuality(humanMMR, botMMR)) {
+			continue
+		}
+		delete(left, humanID)
+		delete(left, botID)
+		if err := s.rdb.Del(ctx, keyBackfillPair+botID).Err(); err != nil {
+			slog.Warn("queue: clear backfill pair", "bot", botID, "error", err)
+		}
+	}
+}
+
+// pairQuality scores a 1v1 pair the matchmaker did not form, against the
+// zero-wait spread, so match_found carries a comparable quality.
+func (s *Service) pairQuality(mmrA, mmrB float64) float64 {
+	if s.queueCfg.BaseSpread <= 0 {
+		return 0
+	}
+	return max(0, min(1, 1-math.Abs(mmrA-mmrB)/s.queueCfg.BaseSpread))
+}
+
+// propose claims two queued players for a match, schedules its expiry and
+// sends match_found to both. It returns false when either player was gone
+// or the claim failed.
+func (s *Service) propose(ctx context.Context, pAStr, pBStr string, mmrA, mmrB, quality float64) bool {
+	pA, err := uuid.Parse(pAStr)
+	if err != nil {
+		return false
+	}
+	pB, err := uuid.Parse(pBStr)
+	if err != nil {
+		return false
+	}
+
+	matchID := uuid.New()
+	claimed, err := proposeScript.Run(ctx, s.rdb,
+		[]string{
+			keyQueueSortedSet, metaKey(pA), metaKey(pB),
+			pendingKey(matchID), shadowKey(matchID),
+			playerMatchKey(pA), playerMatchKey(pB),
+		},
+		pAStr, pBStr, matchID.String(),
+		strconv.FormatFloat(mmrA, 'f', -1, 64),
+		strconv.FormatFloat(mmrB, 'f', -1, 64),
+		ConfirmationWindowSecs, int(shadowTTL.Seconds()), int(playerMatchTTL.Seconds()),
+	).Int()
+	if err != nil {
+		slog.Error("queue: propose match", "match_id", matchID, "error", err)
+		return false
+	}
+	if claimed == 0 {
+		// One of the players left the queue (or was claimed elsewhere)
+		// after the snapshot. The other stays queued for the next tick.
+		slog.Info("queue: proposal skipped, player no longer queued",
+			"player_a", pAStr, "player_b", pBStr)
+		return false
+	}
+
+	payload := map[string]any{
+		"match_id": matchID,
+		"quality":  quality,
+		"timeout":  ConfirmationWindowSecs,
+	}
+	s.scheduleExpiry(matchID)
+
+	s.publishToPlayer(ctx, pA, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
+	s.publishToPlayer(ctx, pB, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
+
+	slog.Info("queue: proposed match",
+		"match_id", matchID,
+		"player_a", pAStr,
+		"player_b", pBStr,
+		"quality", quality,
+	)
+	return true
 }
 
 // proposeScript claims both players for a match in one atomic step: it

@@ -87,6 +87,15 @@ const (
 	// taskTypeBotActivatePrefix is the literal prefix all bot-activate task
 	// types share. The full type is taskTypeBotActivatePrefix + botID.
 	taskTypeBotActivatePrefix = "bot:activate:"
+
+	// keyBackfillPair prefixes the STRING bot ID -> human ID written when a
+	// bot is activated for a lone human. The matchmaking tick pairs the two
+	// without the spread check once both are queued and unmatched.
+	keyBackfillPair = "queue:backfill:"
+
+	// backfillPairTTL bounds keyBackfillPair. An activation that has not put
+	// the bot in the queue by then is dropped by bot-runner anyway.
+	backfillPairTTL = 2 * time.Minute
 )
 
 // BotActivateTaskType returns the Asynq task type used to activate a
@@ -244,6 +253,13 @@ func (s *Service) BackfillScan(ctx context.Context) {
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return
 	}
+	// Record the pairing before the bot can join, so the first tick that
+	// sees it queued already knows who it was activated for.
+	if err := s.rdb.Set(ctx, keyBackfillPair+botID.String(), humanID.String(), backfillPairTTL).Err(); err != nil {
+		slog.Error("backfill: record pair", "bot", botID, "error", err)
+		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
+		return
+	}
 	payload, _ := json.Marshal(activatePayload{
 		PlayerID: botID.String(),
 		HumanID:  humanID.String(),
@@ -256,6 +272,7 @@ func (s *Service) BackfillScan(ctx context.Context) {
 		asynq.Retention(2*time.Minute),
 	); err != nil {
 		slog.Error("backfill: enqueue activate", "bot", botID, "error", err)
+		_ = s.rdb.Del(ctx, keyBackfillPair+botID.String()).Err()
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return
 	}

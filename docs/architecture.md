@@ -131,8 +131,13 @@ whose MMR is closest, claims it with `SREM`, and enqueues an Asynq task
 `--mode=backfill`, drops an activation older than 30s or whose human is no
 longer queued; otherwise the bot authenticates via `POST /auth/bot-login`
 (header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the ranked queue and
-accepts its proposal. The regular proposal / accept / session flow takes over
-from there. A bot is never re-queued by match-service: if its proposal falls
+accepts its proposal. match-service records the pairing in
+`queue:backfill:<botID>` (TTL 2 minutes), and the next tick proposes that
+human and that bot once both are queued and unmatched, without the spread
+check: the bot was already the closest MMR available. Human-human pairs go
+through the matchmaker first and keep the normal spread, so a human who fits
+another human in the same tick is paired with them and the bot is left to
+time out. The regular accept / session flow takes over from there. A bot is never re-queued by match-service: if its proposal falls
 through it gets `match_cancelled` and bot-runner returns it to
 `bot:available`.
 
