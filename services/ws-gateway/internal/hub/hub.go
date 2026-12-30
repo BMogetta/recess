@@ -15,9 +15,10 @@
 //
 // Envelope format for room channels:
 //
-//	{ "s": bool, "d": <raw event JSON> }
-//	s=false → deliver to all clients (players + spectators)
-//	s=true  → deliver to spectators only
+//	{ "s": bool, "p": bool, "d": <raw event JSON> }
+//	s=false, p=false → deliver to all clients (players + spectators)
+//	s=true           → deliver to spectators only
+//	p=true           → deliver to participants only
 //
 // Player channel messages are raw event JSON (no envelope wrapper), optionally
 // led by a "_trace" key that the hub strips before delivery.
@@ -267,6 +268,19 @@ func (h *Hub) Publish(ctx context.Context, roomID uuid.UUID, event Event) {
 	}
 }
 
+// PublishParticipants publishes an event that only the room's participants
+// receive, never its spectators.
+func (h *Hub) PublishParticipants(ctx context.Context, roomID uuid.UUID, event Event) {
+	env, err := sharedws.NewParticipantsRoomMessage(ctx, event)
+	if err != nil {
+		slog.ErrorContext(ctx, "hub: marshal room message", "error", err)
+		return
+	}
+	if err := h.rdb.Publish(ctx, sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
+		slog.Error("hub: redis publish room", "room_id", roomID, "error", err)
+	}
+}
+
 // PublishToPlayer publishes an event to a player's personal channel via Redis.
 func (h *Hub) PublishToPlayer(ctx context.Context, playerID uuid.UUID, event Event) {
 	data, err := sharedws.NewPlayerMessage(ctx, event)
@@ -310,9 +324,12 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			span := startFanoutSpan(ctx, env.Trace, "ws:room",
 				attribute.String("room_id", roomID.String()),
 				attribute.String("event_type", string(header.Type)))
-			if env.Spectators {
+			switch {
+			case env.Spectators:
 				h.fanoutSpectatorsOnly(roomID, header.Type, env.Data)
-			} else {
+			case env.Participants:
+				h.fanoutParticipantsOnly(roomID, header.Type, env.Data)
+			default:
 				h.fanout(roomID, header.Type, env.Data)
 			}
 			span.End()
@@ -480,6 +497,19 @@ func (h *Hub) fanoutSpectatorsOnly(roomID uuid.UUID, eventType EventType, data [
 			wsMessagesDelivered.WithLabelValues(string(eventType)).Inc()
 		} else {
 			slog.Warn("hub: dropping slow spectator", "room_id", roomID)
+		}
+	}
+}
+
+func (h *Hub) fanoutParticipantsOnly(roomID uuid.UUID, eventType EventType, data []byte) {
+	for _, c := range h.roomClients(roomID) {
+		if c.IsSpectator() {
+			continue
+		}
+		if c.trySend(data) {
+			wsMessagesDelivered.WithLabelValues(string(eventType)).Inc()
+		} else {
+			slog.Warn("hub: dropping slow client", "room_id", roomID)
 		}
 	}
 }

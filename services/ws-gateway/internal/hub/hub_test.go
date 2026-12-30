@@ -271,6 +271,31 @@ func TestFanout_DropsSlowClient(t *testing.T) {
 	}
 }
 
+// Presence of a player who hides their online status reaches the players
+// seated with them, never spectators.
+func TestFanoutParticipantsOnly(t *testing.T) {
+	h := New(nil)
+	roomID := uuid.New()
+
+	participant := newTestClient(h, roomID, uuid.New(), false)
+	spectator := newTestClient(h, roomID, uuid.New(), true)
+	h.SubscribeRoom(roomID, participant)
+	h.SubscribeRoom(roomID, spectator)
+
+	h.fanoutParticipantsOnly(roomID, "presence_update", []byte(`{"type":"presence_update"}`))
+
+	select {
+	case <-participant.send:
+	default:
+		t.Error("participant should receive the message")
+	}
+	select {
+	case <-spectator.send:
+		t.Error("spectator must not receive a participants-only message")
+	default:
+	}
+}
+
 func TestFanoutSpectatorsOnly(t *testing.T) {
 	h := New(nil)
 	roomID := uuid.New()

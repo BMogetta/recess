@@ -182,6 +182,30 @@ One player can hold at most 16 sockets per gateway replica
 capped at 512 bytes and a client whose 64-message send buffer fills is
 disconnected.
 
+### Presence privacy
+
+A player who turns "show online status" off (`show_online_status: false`
+in their settings) is shown offline to everyone, with one exception: the
+players seated in the same room still see their room presence, because
+presence is part of play there.
+
+- `GET /api/v1/presence` reports such a player offline to every viewer but
+  themselves.
+- Room `presence_update` events about them are published participants-only
+  (envelope flag `p`), so spectators never receive them. The snapshot a
+  participant gets on joining a room lists only that room's players and
+  ignores the setting.
+
+ws-gateway reads the setting from user-service
+(`user.v1.UserService/GetPresenceVisibility`) through a per-replica cache
+(5s TTL, at most 10,000 entries), so a change applies within a few seconds.
+When the setting cannot be read (RPC error or timeout, or a player missing
+from the answer) the player is treated as hidden: failing closed costs a
+grey dot, failing open would expose someone who asked not to be seen.
+Failed lookups are not cached and are counted in
+`recess_ws_presence_visibility_failures_total`. The `presence:{player_id}`
+key itself is written regardless of the setting.
+
 ## Ownership Checks (Broken Access Control prevention)
 
 Every endpoint that takes `{playerID}` in the URL **must** verify the caller owns the resource:

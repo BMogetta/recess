@@ -81,13 +81,18 @@ type Event struct {
 
 // FilteredEnvelope is the Redis message wrapper for room channels.
 // Spectators is true when the message should be delivered to spectators only.
+// Participants is true when it should be delivered to participants (seated
+// players) only, never to spectators: ws-gateway uses it for presence of a
+// player who hides their online status. A gateway that predates the field
+// delivers such a message to everyone.
 // Trace optionally carries the publisher's W3C trace context (see
 // shared/tracing); ws-gateway uses it to continue the trace and never
 // forwards it to clients.
 type FilteredEnvelope struct {
-	Spectators bool              `json:"s,omitempty"`
-	Data       json.RawMessage   `json:"d"`
-	Trace      map[string]string `json:"t,omitempty"`
+	Spectators   bool              `json:"s,omitempty"`
+	Participants bool              `json:"p,omitempty"`
+	Data         json.RawMessage   `json:"d"`
+	Trace        map[string]string `json:"t,omitempty"`
 }
 
 // RoomChannelKey returns the Redis pub/sub channel for room-scoped events.

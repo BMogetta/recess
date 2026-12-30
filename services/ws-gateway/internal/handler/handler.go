@@ -4,6 +4,8 @@
 //   - game.v1.GameService/IsParticipant — participant vs spectator check
 //   - game.v1.GameService/GetRoomPlayers — presence snapshot on connect
 //   - user.v1.UserService/CheckBan — ban check
+//   - user.v1.UserService/GetPresenceVisibility, through presence.Visibility:
+//     who may be shown online
 package handler
 
 import (
@@ -73,7 +75,7 @@ var upgrader = websocket.Upgrader{
 
 // RoomHandler upgrades a WebSocket connection for a room.
 // Determines participant vs spectator status via game.v1.IsParticipant gRPC.
-func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc gamev1.GameServiceClient) http.HandlerFunc {
+func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc userv1.UserServiceClient, gc gamev1.GameServiceClient) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
 		if err != nil {
@@ -145,15 +147,10 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 			_ = ps.Set(ctx, playerID)
 
 			// Publish presence_on to the room channel.
-			h.Publish(ctx, roomID, hub.Event{
-				Type: sharedws.EventPresenceUpdate,
-				Payload: map[string]any{
-					"player_id": playerID.String(),
-					"online":    true,
-				},
-			})
+			publishPresence(ctx, h, vis, roomID, playerID, true)
 
-			// Send presence snapshot directly to this client.
+			// Send presence snapshot directly to this client. Everyone in it
+			// is seated with this participant, so it ignores the setting.
 			roomPlayerIDs, _ := getRoomPlayerIDs(ctx, gc, roomID)
 			if onlineMap, err := ps.ListOnline(ctx, roomPlayerIDs); err == nil {
 				for id, online := range onlineMap {
@@ -172,7 +169,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 		go func() {
 			c.ReadPump()
 			h.ReleaseConn(playerID)
-			publishRoomLeave(h, ps, roomID, playerID, spectator)
+			publishRoomLeave(h, ps, vis, roomID, playerID, spectator)
 		}()
 		go c.WritePump()
 	}
@@ -182,7 +179,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 // Starts with player-scoped events only (DMs, notifications, queue). The client
 // can dynamically subscribe to a room channel by sending a subscribe_room
 // control message — this replaces opening a separate RoomSocket connection.
-func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc gamev1.GameServiceClient) http.HandlerFunc {
+func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc userv1.UserServiceClient, gc gamev1.GameServiceClient) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, ok := middleware.PlayerIDFromContext(r.Context())
 		if !ok {
@@ -253,13 +250,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 			if !spectator && ps != nil {
 				_ = ps.Set(rctx, c.PlayerID)
-				h.Publish(rctx, roomID, hub.Event{
-					Type: sharedws.EventPresenceUpdate,
-					Payload: map[string]any{
-						"player_id": c.PlayerID.String(),
-						"online":    true,
-					},
-				})
+				publishPresence(rctx, h, vis, roomID, c.PlayerID, true)
 				roomPlayerIDs, _ := getRoomPlayerIDs(rctx, gc, roomID)
 				if onlineMap, err := ps.ListOnline(rctx, roomPlayerIDs); err == nil {
 					for id, online := range onlineMap {
@@ -294,7 +285,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			if !spectator && ps != nil && !h.HasParticipant(roomID, c.PlayerID) {
 				_ = ps.Del(context.Background(), c.PlayerID)
 			}
-			publishRoomLeave(h, ps, roomID, c.PlayerID, spectator)
+			publishRoomLeave(h, ps, vis, roomID, c.PlayerID, spectator)
 
 			c.RoomID = uuid.Nil
 			c.SetSpectator(false)
@@ -310,7 +301,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			// the rest of the room still has to learn that this player (or
 			// spectator) is gone.
 			if roomID := c.CurrentRoom(); roomID != uuid.Nil {
-				publishRoomLeave(h, ps, roomID, c.PlayerID, c.IsSpectator())
+				publishRoomLeave(h, ps, vis, roomID, c.PlayerID, c.IsSpectator())
 			}
 		}()
 		go c.WritePump()
@@ -330,7 +321,7 @@ func setSession(c *hub.Client, r *http.Request) {
 // run after the client is removed from the room index so the count is right.
 // It uses a background context because the HTTP request context is gone by
 // the time a socket closes.
-func publishRoomLeave(h *hub.Hub, ps *presence.Store, roomID, playerID uuid.UUID, spectator bool) {
+func publishRoomLeave(h *hub.Hub, ps *presence.Store, vis presence.Visibility, roomID, playerID uuid.UUID, spectator bool) {
 	ctx := context.Background()
 	if spectator {
 		h.Publish(ctx, roomID, hub.Event{
@@ -344,18 +335,37 @@ func publishRoomLeave(h *hub.Hub, ps *presence.Store, roomID, playerID uuid.UUID
 	if ps == nil || h.HasParticipant(roomID, playerID) {
 		return
 	}
-	h.Publish(ctx, roomID, hub.Event{
+	publishPresence(ctx, h, vis, roomID, playerID, false)
+}
+
+// publishPresence tells a room that a participant came online or went
+// offline. Players seated together always see each other: presence is part
+// of play there. Spectators only see players who show their online status;
+// for anyone else, or when visibility cannot be determined (or vis is nil),
+// the event goes to participants only.
+func publishPresence(ctx context.Context, h *hub.Hub, vis presence.Visibility, roomID, playerID uuid.UUID, online bool) {
+	event := hub.Event{
 		Type: sharedws.EventPresenceUpdate,
 		Payload: map[string]any{
 			"player_id": playerID.String(),
-			"online":    false,
+			"online":    online,
 		},
-	})
+	}
+	if vis != nil && vis.Visible(ctx, []uuid.UUID{playerID})[playerID] {
+		h.Publish(ctx, roomID, event)
+		return
+	}
+	h.PublishParticipants(ctx, roomID, event)
 }
 
 // PresenceHandler returns the online/offline status for a list of player IDs.
 // GET /api/v1/presence?ids=uuid1,uuid2,...
-func PresenceHandler(ps *presence.Store) http.HandlerFunc {
+//
+// A player who turned "show online status" off is reported offline to
+// everyone but themselves, as is one whose visibility cannot be determined
+// (vis fails closed). Seated players see each other through room presence
+// events instead.
+func PresenceHandler(ps *presence.Store, vis presence.Visibility) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		idsParam := r.URL.Query().Get("ids")
 		if idsParam == "" {
@@ -389,9 +399,21 @@ func PresenceHandler(ps *presence.Store) http.HandlerFunc {
 			return
 		}
 
+		viewer, _ := middleware.PlayerIDFromContext(r.Context())
+		var others []uuid.UUID
+		for id, ok := range online {
+			if ok && id != viewer {
+				others = append(others, id)
+			}
+		}
+		visible := map[uuid.UUID]bool{}
+		if vis != nil && len(others) > 0 {
+			visible = vis.Visible(r.Context(), others)
+		}
+
 		result := make(map[string]bool, len(online))
 		for id, ok := range online {
-			result[id.String()] = ok
+			result[id.String()] = ok && (id == viewer || visible[id])
 		}
 
 		w.Header().Set("Content-Type", "application/json")

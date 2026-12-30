@@ -27,7 +27,7 @@ import (
 func sessionServer(t *testing.T, h *hub.Hub, playerID uuid.UUID) string {
 	t.Helper()
 	rdb, _ := testutil.NewTestRedis(t)
-	handler := PlayerHandler(h, presence.New(rdb), nil, &fakeGameClient{})
+	handler := PlayerHandler(h, presence.New(rdb), allVisible{}, nil, &fakeGameClient{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		exp, err := time.Parse(time.RFC3339Nano, r.Header.Get("X-Test-Exp"))
 		if err != nil {
@@ -160,7 +160,7 @@ func TestHandshake_RevokedSessionRefused(t *testing.T) {
 	rdb, _ := testutil.NewTestRedis(t)
 	r := chi.NewRouter()
 	r.With(middleware.Require(secret, setDenylist{revoked: true})).
-		Get("/ws/players/{playerID}", PlayerHandler(h, presence.New(rdb), nil, &fakeGameClient{}))
+		Get("/ws/players/{playerID}", PlayerHandler(h, presence.New(rdb), allVisible{}, nil, &fakeGameClient{}))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 

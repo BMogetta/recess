@@ -40,7 +40,12 @@ func (f *fakeGameClient) GetRoomPlayers(_ context.Context, _ *gamev1.GetRoomPlay
 // waits for the room_subscribed ack.
 func connectAndSubscribe(t *testing.T, gc gamev1.GameServiceClient, ps *presence.Store, h *hub.Hub, playerID, roomID uuid.UUID) *websocket.Conn {
 	t.Helper()
-	handler := PlayerHandler(h, ps, nil, gc)
+	return connectAndSubscribeVis(t, gc, ps, allVisible{}, h, playerID, roomID)
+}
+
+func connectAndSubscribeVis(t *testing.T, gc gamev1.GameServiceClient, ps *presence.Store, vis presence.Visibility, h *hub.Hub, playerID, roomID uuid.UUID) *websocket.Conn {
+	t.Helper()
+	handler := PlayerHandler(h, ps, vis, nil, gc)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler(w, r.WithContext(middleware.ContextWithPlayer(r.Context(), playerID, "p", "user")))
 	}))
@@ -68,6 +73,13 @@ func connectAndSubscribe(t *testing.T, gc gamev1.GameServiceClient, ps *presence
 // nextRoomEvent reads room-channel envelopes until one of the wanted type arrives.
 func nextRoomEvent(t *testing.T, ch <-chan *redisMessage, want sharedws.EventType) map[string]any {
 	t.Helper()
+	p, _ := nextRoomEnvelope(t, ch, want)
+	return p
+}
+
+// nextRoomEnvelope is nextRoomEvent that also returns the envelope.
+func nextRoomEnvelope(t *testing.T, ch <-chan *redisMessage, want sharedws.EventType) (map[string]any, sharedws.FilteredEnvelope) {
+	t.Helper()
 	deadline := time.After(5 * time.Second)
 	for {
 		select {
@@ -84,11 +96,11 @@ func nextRoomEvent(t *testing.T, ch <-chan *redisMessage, want sharedws.EventTyp
 				t.Fatalf("event: %v", err)
 			}
 			if ev.Type == want {
-				return ev.Payload
+				return ev.Payload, env
 			}
 		case <-deadline:
 			t.Fatalf("no %s event published", want)
-			return nil
+			return nil, sharedws.FilteredEnvelope{}
 		}
 	}
 }
@@ -132,6 +144,38 @@ func TestPlayerHandler_ParticipantCloseBroadcastsOffline(t *testing.T) {
 	p := nextRoomEvent(t, ch, sharedws.EventPresenceUpdate)
 	if p["online"] != false || p["player_id"] != playerID.String() {
 		t.Fatalf("expected presence offline for %s, got %v", playerID, p)
+	}
+}
+
+// Room presence of a player who hides their online status still reaches the
+// players seated with them, but is published participants-only so spectators
+// never see it. A visible player's presence goes to everyone.
+func TestPlayerHandler_HiddenPresenceIsParticipantsOnly(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	h := hub.New(rdb)
+	ps := presence.New(rdb)
+	shy, open, roomID := uuid.New(), uuid.New(), uuid.New()
+	gc := &fakeGameClient{participant: true, players: []string{shy.String(), open.String()}}
+	vis := hiddenSet{shy: true}
+
+	ch := watchRoom(t, rdb, roomID)
+
+	shyConn := connectAndSubscribeVis(t, gc, ps, vis, h, shy, roomID)
+	p, env := nextRoomEnvelope(t, ch, sharedws.EventPresenceUpdate)
+	if p["player_id"] != shy.String() || p["online"] != true || !env.Participants {
+		t.Fatalf("hidden player's presence must be participants-only, got %v participants=%v", p, env.Participants)
+	}
+
+	_ = connectAndSubscribeVis(t, gc, ps, vis, h, open, roomID)
+	p, env = nextRoomEnvelope(t, ch, sharedws.EventPresenceUpdate)
+	if p["player_id"] != open.String() || env.Participants {
+		t.Fatalf("visible player's presence must reach everyone, got %v participants=%v", p, env.Participants)
+	}
+
+	_ = shyConn.Close()
+	p, env = nextRoomEnvelope(t, ch, sharedws.EventPresenceUpdate)
+	if p["player_id"] != shy.String() || p["online"] != false || !env.Participants {
+		t.Fatalf("hidden player's offline event must be participants-only, got %v participants=%v", p, env.Participants)
 	}
 }
 
