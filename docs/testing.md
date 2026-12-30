@@ -183,7 +183,7 @@ For those, use the full E2E suite.
 ### Setup
 
 ```bash
-make up-test       # starts all services with TEST_MODE=true
+make up-test       # starts all services with TEST_MODE=true (HTTPS on 127.0.0.1:58443, not host 443)
 make seed-test     # creates 30 test players -> frontend/tests/e2e/.players.json
 ```
 
