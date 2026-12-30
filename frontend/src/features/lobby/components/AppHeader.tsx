@@ -88,12 +88,6 @@ export function AppHeader({ onLogout }: Props) {
             {...testId('notifications-btn')}
             id={NOTIFICATIONS_ANCHOR_ID}
             title={t('header.notifications')}
-            // The visible count must be part of the accessible name (WCAG 2.5.3).
-            aria-label={
-              unreadNotifs > 0
-                ? `${t('header.notifications')} (${unreadNotifs > 9 ? '9+' : unreadNotifs})`
-                : t('header.notifications')
-            }
             {...notifPopover.triggerProps}
           >
             <svg
@@ -108,6 +102,9 @@ export function AppHeader({ onLogout }: Props) {
               <path d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' />
               <path d='M13.73 21a2 2 0 0 1-3.46 0' />
             </svg>
+            {/* Name from content (label + visible count), so the badge is part of the
+                accessible name and axe's label-content-name-mismatch holds. */}
+            <span className={styles.srOnly}>{t('header.notifications')}</span>
             {unreadNotifs > 0 && (
               <span className={styles.badge}>{unreadNotifs > 9 ? '9+' : unreadNotifs}</span>
             )}
@@ -120,11 +117,6 @@ export function AppHeader({ onLogout }: Props) {
             {...testId('dm-envelope-btn')}
             id={DM_INBOX_ANCHOR_ID}
             title={t('header.messages')}
-            aria-label={
-              unreadDMCount > 0
-                ? `${t('header.messages')} (${unreadDMCount > 9 ? '9+' : unreadDMCount})`
-                : t('header.messages')
-            }
             aria-haspopup='dialog'
             aria-expanded={dmTarget !== null}
             onClick={() => {
@@ -144,6 +136,9 @@ export function AppHeader({ onLogout }: Props) {
               <rect x='2' y='4' width='20' height='16' rx='2' />
               <path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7' />
             </svg>
+            {/* Name from content (label + visible count), so the badge is part of the
+                accessible name and axe's label-content-name-mismatch holds. */}
+            <span className={styles.srOnly}>{t('header.messages')}</span>
             {unreadDMCount > 0 && (
               <span className={styles.badge}>{unreadDMCount > 9 ? '9+' : unreadDMCount}</span>
             )}
