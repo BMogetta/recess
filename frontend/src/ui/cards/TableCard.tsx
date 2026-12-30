@@ -68,11 +68,24 @@ type Rect = LastSeen['rect']
 
 const now = () => performance.now()
 
+/**
+ * On-screen scale of an element's coordinate space relative to the viewport:
+ * not 1 inside a scaled ancestor (a zoomed BoardStage). Measured on elements
+ * without a rotation of their own, so width ratio is the scale.
+ */
+function screenScale(el: HTMLElement | null): number {
+  if (!el || el.offsetWidth === 0) return 1
+  const s = el.getBoundingClientRect().width / el.offsetWidth
+  return s > 0 && Number.isFinite(s) ? s : 1
+}
+
 function snapshot(el: HTMLElement): { rect: Rect; width: number } {
   const r = el.getBoundingClientRect()
   return {
     rect: { left: r.left, top: r.top, width: r.width, height: r.height },
-    width: el.offsetWidth,
+    // Visual width: the pose may be rotated, so scale its layout width by
+    // its parent's on-screen scale instead of reading the rotated rect.
+    width: el.offsetWidth * screenScale(el.parentElement),
   }
 }
 
@@ -108,7 +121,8 @@ function recentlySeen(registry: CardRegistry, id: string): LastSeen | null {
 /** Width of one card inside an anchor (an anchor may hold a whole fan). */
 function anchorCardWidth(el: HTMLElement): number {
   const card = el.querySelector<HTMLElement>('[data-card-pose]')
-  return card?.offsetWidth ?? el.offsetWidth
+  if (card) return card.offsetWidth * screenScale(card.parentElement)
+  return el.offsetWidth * screenScale(el)
 }
 
 // Claims made during render, so an exiting instance elsewhere can tell that
@@ -253,11 +267,14 @@ export function TableCard({
 
     if (source && !reduced) {
       const mine = flightEl.getBoundingClientRect()
+      // Deltas are in screen pixels; the flight transform is in this card's
+      // own space, which a zoomed ancestor scales.
+      const k = screenScale(flightEl)
       const d = centerDelta(mine, source.rect)
       const scale =
-        source.width > 0 && poseEl.offsetWidth > 0 ? source.width / poseEl.offsetWidth : 1
-      fx.set(d.x)
-      fy.set(d.y)
+        source.width > 0 && poseEl.offsetWidth > 0 ? source.width / (poseEl.offsetWidth * k) : 1
+      fx.set(d.x / k)
+      fy.set(d.y / k)
       fs.set(Math.min(3, Math.max(0.3, scale)))
       const travels = Math.abs(d.x) > 1 || Math.abs(d.y) > 1
       if (travels) setFlying(true)
@@ -308,12 +325,13 @@ export function TableCard({
       const anchor = anchorName ? registry.anchors.get(anchorName) : undefined
       const el = slotRef.current
       if (!reduced && anchor?.el.isConnected && el) {
+        const k = screenScale(el)
         const d = centerDelta(el.getBoundingClientRect(), anchor.el.getBoundingClientRect())
         const w = anchorCardWidth(anchor.el)
-        const s = el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / el.offsetWidth)) : 1
+        const s = el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / (el.offsetWidth * k))) : 1
         return {
-          x: d.x,
-          y: d.y,
+          x: d.x / k,
+          y: d.y / k,
           scale: s,
           opacity: [1, 1, 0],
           transition: { ...flightSpring, opacity: { duration: 0.5, times: [0, 0.75, 1] } },
