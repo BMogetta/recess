@@ -36,7 +36,7 @@ frontend/src/
 
 | File | Path | Purpose |
 |------|------|---------|
-| `__root.tsx` | -- | Root layout, auth check, friends panel, DM inbox |
+| `__root.tsx` | -- | Root layout, auth check, friends entry and panel, DM inbox |
 | `index.tsx` | `/` | Lobby (room list, create game, leaderboard) |
 | `login.tsx` | `/login` | GitHub OAuth login |
 | `rooms.$roomId.tsx` | `/rooms/:roomId` | Room view (player list, chat, settings) |
@@ -91,7 +91,7 @@ off) until a service creates game invites, so it never offers a choice that
 blocks nothing.
 
 The Settings dialog (`src/ui/Settings.tsx`) groups the settings into six
-categories: Appearance (theme, accent, density, language), Accessibility
+categories: Appearance (theme, accent, density, friends entry, language), Accessibility
 (font, font size, high contrast, color vision, animation speed, reduce
 motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
 and the volume channels), Notifications (notification toggles and sound, do
@@ -105,6 +105,21 @@ live summary each (`categorySummaries`), a tap drills in and Back returns,
 focusing the category that was open. A new setting goes into one category's
 group in `renderCategory`, and into that category's summary when it is one
 players check at a glance.
+
+The friends entry setting (`friends_entry`: `floating` by default, or
+`header`) picks where friends open from. `FriendsLayer`
+(`src/features/friends/components/FriendsLayer.tsx`, mounted by the root
+layout) renders the floating button at the bottom left and the friends panel;
+with `header`, `AppHeader` renders a friends icon button between the messages
+envelope and the settings gear instead, with the pending request count as its
+badge and its accessible name from content like the bell and the envelope.
+Only one entry renders at a time. Both toggle `friendsOpen` in the app store
+and share the `friends-entry-btn` DOM id the panel anchors to, so the panel
+is the same whichever entry opens it: it opens upward from the floating
+button and downward from the header. Switching the setting moves the entry
+at once and closes an open panel, since its anchor is gone. At 640px and
+below, header placement tightens the header icon gaps and visually hides the
+RECESS wordmark so the row still fits a 320px phone.
 
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 

@@ -17,6 +17,7 @@
       "enum": ["default", "protanopia", "deuteranopia", "tritanopia"]
     },
     "animation_speed": { "type": "string", "enum": ["normal", "fast", "none"] },
+    "friends_entry": { "type": "string", "enum": ["floating", "header"] },
     "notify_dm": { "type": "boolean" },
     "notify_game_invite": { "type": "boolean" },
     "notify_friend_request": { "type": "boolean" },

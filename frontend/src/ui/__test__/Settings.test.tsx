@@ -564,6 +564,21 @@ describe('preferences', () => {
     expect(useSettingsStore.getState().settings.allow_game_invites).toBe('friends_only')
   })
 
+  it('the friends entry defaults to the floating button and can move to the header', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    vi.mocked(playerSettings.update).mockClear()
+    renderAt('Appearance')
+    const select = screen.getByTestId('settings-friends-entry')
+    expect(select).toBe(screen.getByRole('combobox', { name: 'Friends location' }))
+    expect(select).toHaveValue('floating')
+    fireEvent.change(select, { target: { value: 'header' } })
+    expect(useSettingsStore.getState().settings.friends_entry).toBe('header')
+    expect(playerSettings.update).toHaveBeenCalledWith(
+      'player-1',
+      expect.objectContaining({ friends_entry: 'header' }),
+    )
+  })
+
   it('says there is no quiet window when start and end match', () => {
     renderAt('Notifications')
     fireEvent.click(screen.getByRole('switch', { name: 'Do Not Disturb' }))

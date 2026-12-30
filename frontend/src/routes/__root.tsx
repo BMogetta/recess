@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { createRootRoute, Outlet } from '@tanstack/react-router'
-import { Component, type ReactNode, useEffect, useId, useState } from 'react'
+import { Component, type ReactNode, useEffect } from 'react'
 import { ErrorScreen } from '@/features/errors/ErrorScreen'
 import { NotFound } from '@/features/errors/NotFound'
 import { Splash } from '@/features/errors/Splash'
-import { friends } from '@/features/friends/api'
 import { DMInboxPanel } from '@/features/friends/components/DMInboxPanel'
-import { FriendsButton, FriendsPanel } from '@/features/friends/components/FriendsPanel'
+import { FriendsLayer } from '@/features/friends/components/FriendsLayer'
 import { AppHeader } from '@/features/lobby/components/AppHeader'
 import { useQueueEvents } from '@/features/lobby/hooks/useQueueEvents'
 import { BroadcastBanners } from '@/features/system-status/BroadcastBanners'
@@ -14,7 +12,6 @@ import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
-import { keys } from '@/lib/queryClient'
 import { sfx } from '@/lib/sfx'
 import { emitErrorLog } from '@/lib/telemetry'
 import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
@@ -75,8 +72,6 @@ function RootComponent() {
   const setDmTarget = useAppStore(s => s.setDmTarget)
   const gateway = useSocketStore(s => s.gateway)
   const disconnectGateway = useSocketStore(s => s.disconnectGateway)
-  const [friendsOpen, setFriendsOpen] = useState(false)
-  const friendsPanelId = useId()
   // The inbox is open while a DM target is set (the header envelope sets
   // '__inbox__', player menus and the friends list set a player id).
   const dmInboxOpen = dmTarget !== null
@@ -118,15 +113,6 @@ function RootComponent() {
     window.location.href = '/login'
   }
 
-  const { data: pendingRequests = [] } = useQuery({
-    queryKey: keys.friendsPending(player?.id ?? ''),
-    queryFn: () => friends.pending(player!.id),
-    enabled: !!player,
-    refetchInterval: 30_000,
-  })
-
-  const pendingCount = (pendingRequests ?? []).length
-
   return (
     <ToastProvider>
       <GatewayNotices />
@@ -144,23 +130,7 @@ function RootComponent() {
 
         {player && (
           <>
-            <FriendsButton
-              pendingCount={pendingCount}
-              onClick={() => setFriendsOpen(o => !o)}
-              expanded={friendsOpen}
-              controls={friendsPanelId}
-            />
-
-            {friendsOpen && (
-              <FriendsPanel
-                id={friendsPanelId}
-                onClose={() => setFriendsOpen(false)}
-                onOpenDM={id => {
-                  setFriendsOpen(false)
-                  setDmTarget(id)
-                }}
-              />
-            )}
+            <FriendsLayer />
 
             {dmInboxOpen && (
               <DMInboxPanel

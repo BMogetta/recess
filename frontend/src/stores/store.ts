@@ -16,6 +16,10 @@ interface AppState {
   /** When set, the DM overlay opens a conversation with this player. */
   dmTarget: string | null
   setDmTarget: (id: string | null) => void
+
+  /** Whether the friends panel is open, from either friends entry. */
+  friendsOpen: boolean
+  setFriendsOpen: (open: boolean) => void
 }
 
 export const useAppStore = create<AppState>(set => ({
@@ -24,4 +28,7 @@ export const useAppStore = create<AppState>(set => ({
 
   dmTarget: null,
   setDmTarget: id => set({ dmTarget: id }),
+
+  friendsOpen: false,
+  setFriendsOpen: open => set({ friendsOpen: open }),
 }))

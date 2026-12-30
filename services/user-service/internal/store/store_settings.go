@@ -31,6 +31,9 @@ type PlayerSettingMap struct {
 	ColorVision  *string `json:"color_vision,omitempty"`
 	// AnimationSpeed "none" implies reduce motion on every client.
 	AnimationSpeed *string `json:"animation_speed,omitempty"`
+	// FriendsEntry places the friends entry: "floating" (the bottom-left
+	// button) or "header" (an item in the app header).
+	FriendsEntry *string `json:"friends_entry,omitempty"`
 
 	// Notifications
 	NotifyDM            *bool `json:"notify_dm,omitempty"`
@@ -97,6 +100,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	comfortable := "comfortable"
 	defaultVision := "default"
 	normal := "normal"
+	floating := "floating"
 	dndStart := "22:00"
 	dndEnd := "08:00"
 	deviceZone := ""
@@ -113,6 +117,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		HighContrast:        &f,
 		ColorVision:         &defaultVision,
 		AnimationSpeed:      &normal,
+		FriendsEntry:        &floating,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
 		NotifyFriendRequest: &t,
@@ -242,6 +247,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.HighContrast, stored.HighContrast)
 	mergePtr(&m.ColorVision, stored.ColorVision)
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
+	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
 	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
 	mergePtr(&m.DNDStart, stored.DNDStart)
 	mergePtr(&m.DNDEnd, stored.DNDEnd)

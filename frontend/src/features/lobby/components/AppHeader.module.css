@@ -168,6 +168,22 @@
     display: none;
   }
 
+  /* With the friends entry in the header the row holds six icons and the
+     avatar: tighter gaps and a visually hidden wordmark (still the link's
+     accessible name) keep it on one row down to 320px. */
+  .header[data-friends-entry="header"] .actions {
+    gap: var(--space-1);
+  }
+
+  .header[data-friends-entry="header"] .logoText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
   .modalOverlay {
     padding: 48px var(--space-2) var(--space-2);
     justify-content: center;

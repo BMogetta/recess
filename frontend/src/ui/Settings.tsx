@@ -14,6 +14,7 @@ import {
   ColorVision,
   Density,
   FontFamily,
+  FriendsEntry,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
@@ -322,6 +323,17 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('density', v as Density)}
                 tid='settings-density'
+              />
+              <SelectRow
+                label={t('settings.friendsEntry')}
+                description={t('settings.friendsEntryDescription')}
+                value={settings.friends_entry}
+                options={[
+                  { value: FriendsEntry.Floating, label: t('settings.friendsEntryFloating') },
+                  { value: FriendsEntry.Header, label: t('settings.friendsEntryHeader') },
+                ]}
+                onChange={v => change('friends_entry', v as FriendsEntry)}
+                tid='settings-friends-entry'
               />
               <SelectRow
                 label={t('settings.language')}
