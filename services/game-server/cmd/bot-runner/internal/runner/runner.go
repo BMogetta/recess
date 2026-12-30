@@ -497,6 +497,9 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID
 }
 
 func outcomeFromResult(result *engine.Result, bot engine.PlayerID) string {
+	if result != nil && result.Team != nil {
+		return "team_" + string(result.Team.Outcome)
+	}
 	if result == nil || result.WinnerID == nil {
 		return "draw"
 	}
