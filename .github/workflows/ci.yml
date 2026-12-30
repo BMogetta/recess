@@ -229,6 +229,18 @@ jobs:
       - name: i18n key coverage
         continue-on-error: true
         run: node ../scripts/check-i18n.mjs --warn
+      # Layout fit checks (npm run test:fit): every game scenario of /dev/games
+      # at desktop, tablet and phone sizes, plus every card's text at every
+      # card size. Runs against a local Vite with fixtures, no backend.
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Layout and card text fit
+        run: npm run test:fit
       - name: Upload production bundle
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
