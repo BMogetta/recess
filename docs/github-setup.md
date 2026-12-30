@@ -398,7 +398,13 @@ Open the project (Your profile > Projects > Recess) and:
    On a paid plan, duplicate the workflow for `recess-deploy` with the same
    filter. Auto-add only picks up items created or updated after it is
    turned on.
-7. **Optional**: Settings > Actions > General > Fork pull request workflows
+7. **Codecov GitHub App.** Install https://github.com/apps/codecov on the
+   owner account with *Only select repositories* > `recess` (not
+   `recess-deploy`, which uploads no coverage). Uploads work with
+   `CODECOV_TOKEN` alone, but without the app Codecov warns on every PR and
+   cannot reliably post its comments and statuses. Apps cannot be installed
+   from a script.
+8. **Optional**: Settings > Actions > General > Fork pull request workflows
    > "Require approval for all external contributors", then set
    `approval_policy` to `all_external_contributors` in
    `actions-settings.json`.
