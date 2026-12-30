@@ -609,6 +609,10 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			return
 		}
 		if err != nil {
+			if errors.Is(err, runtime.ErrForceCloseNotApplied) {
+				// Nothing was written: the admin's rate-limit token comes back.
+				sharedmw.MarkRefundable(r)
+			}
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -983,5 +984,57 @@ func TestForceCloseSession_RateLimited(t *testing.T) {
 	}
 	if s.Sessions[uuid.MustParse(second)].FinishedAt != nil {
 		t.Fatal("a rate-limited force-close must leave the session running")
+	}
+}
+
+// forceCloseFailStore fails a force-close either before any write (loading
+// the room's players) or at the transaction, where the outcome is unknown.
+type forceCloseFailStore struct {
+	*fakeStore
+	listErr error
+	txErr   error
+}
+
+func (f *forceCloseFailStore) ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]store.RoomPlayer, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	return f.fakeStore.ListRoomPlayers(ctx, roomID)
+}
+
+func (f *forceCloseFailStore) WithTx(ctx context.Context, fn func(store.Store) error) error {
+	if f.txErr != nil {
+		return f.txErr
+	}
+	return f.fakeStore.WithTx(ctx, fn)
+}
+
+// Only a failure before any write gives the admin's token back; a failed
+// transaction (the commit may have happened) spends it.
+func TestForceCloseSession_RateLimitRefund(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_FORCE_CLOSE_PER_HOUR", "1")
+	rdb, _ := sharedtestutil.NewTestRedis(t)
+	s := newFakeStore()
+	failing := &forceCloseFailStore{fakeStore: s, listErr: errors.New("db down")}
+	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
+	rt := runtime.New(failing, reg, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, rdb, nil)
+	_, _, sessionID := setupActiveSession(t, router, s)
+	admin := uuid.New()
+
+	for i := range 3 {
+		if w := forceCloseAs(t, router, sessionID, admin, "manager"); w.Code != http.StatusInternalServerError {
+			t.Fatalf("pre-check failure %d: got %d, want 500 (never 429)", i+1, w.Code)
+		}
+	}
+
+	failing.listErr = nil
+	failing.txErr = errors.New("connection reset during commit")
+	if w := forceCloseAs(t, router, sessionID, admin, "manager"); w.Code != http.StatusInternalServerError {
+		t.Fatalf("transaction failure: got %d, want 500", w.Code)
+	}
+	failing.txErr = nil
+	if w := forceCloseAs(t, router, sessionID, admin, "manager"); w.Code != http.StatusTooManyRequests {
+		t.Fatalf("after an ambiguous failure the token is spent: got %d, want 429", w.Code)
 	}
 }
