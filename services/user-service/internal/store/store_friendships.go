@@ -70,17 +70,87 @@ func (s *pgStore) ListPendingFriendRequests(ctx context.Context, playerID uuid.U
 	return scanFriendshipViews(rows)
 }
 
+// SendFriendRequest creates a pending request from requester to addressee,
+// looking at rows in both directions first:
+//   - a block either way returns ErrFriendshipBlocked;
+//   - an accepted friendship either way returns ErrAlreadyFriends;
+//   - a pending request from requester returns ErrFriendRequestPending;
+//   - a pending request from addressee is accepted instead (both players
+//     asked, so they are friends) and the accepted row is returned, with the
+//     addressee as its requester.
+//
+// The pair is serialized with an advisory lock, so two players asking each
+// other at the same time end up friends instead of with two pending rows.
 func (s *pgStore) SendFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error) {
-	row := s.db.QueryRow(ctx, `
-		INSERT INTO users.friendships (requester_id, addressee_id, status)
-		VALUES ($1, $2, 'pending')
-		ON CONFLICT (requester_id, addressee_id) DO NOTHING
-		RETURNING requester_id, addressee_id, status, note, created_at, updated_at
-	`, requesterID, addresseeID)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Friendship{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
 
+	lo, hi := requesterID.String(), addresseeID.String()
+	if hi < lo {
+		lo, hi = hi, lo
+	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "friendship:"+lo+":"+hi); err != nil {
+		return Friendship{}, err
+	}
+
+	rows, err := tx.Query(ctx, `
+		SELECT requester_id, addressee_id, status, note, created_at, updated_at
+		FROM users.friendships
+		WHERE (requester_id = $1 AND addressee_id = $2)
+		   OR (requester_id = $2 AND addressee_id = $1)
+	`, requesterID, addresseeID)
+	if err != nil {
+		return Friendship{}, err
+	}
+	existing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Friendship, error) {
+		var f Friendship
+		err := row.Scan(&f.RequesterID, &f.AddresseeID, &f.Status, &f.Note, &f.CreatedAt, &f.UpdatedAt)
+		return f, err
+	})
+	if err != nil {
+		return Friendship{}, err
+	}
+
+	reversePending := false
+	for _, f := range existing {
+		switch {
+		case f.Status == FriendshipStatusBlocked:
+			return Friendship{}, ErrFriendshipBlocked
+		case f.Status == FriendshipStatusAccepted:
+			return Friendship{}, ErrAlreadyFriends
+		case f.Status == FriendshipStatusPending && f.RequesterID == requesterID:
+			return Friendship{}, ErrFriendRequestPending
+		case f.Status == FriendshipStatusPending:
+			reversePending = true
+		}
+	}
+
+	var row pgx.Row
+	if reversePending {
+		row = tx.QueryRow(ctx, `
+			UPDATE users.friendships
+			SET status = 'accepted', updated_at = NOW()
+			WHERE requester_id = $1 AND addressee_id = $2 AND status = 'pending'
+			RETURNING requester_id, addressee_id, status, note, created_at, updated_at
+		`, addresseeID, requesterID)
+	} else {
+		row = tx.QueryRow(ctx, `
+			INSERT INTO users.friendships (requester_id, addressee_id, status)
+			VALUES ($1, $2, 'pending')
+			RETURNING requester_id, addressee_id, status, note, created_at, updated_at
+		`, requesterID, addresseeID)
+	}
 	var f Friendship
-	err := row.Scan(&f.RequesterID, &f.AddresseeID, &f.Status, &f.Note, &f.CreatedAt, &f.UpdatedAt)
-	return f, err
+	if err := row.Scan(&f.RequesterID, &f.AddresseeID, &f.Status, &f.Note, &f.CreatedAt, &f.UpdatedAt); err != nil {
+		return Friendship{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Friendship{}, err
+	}
+	return f, nil
 }
 
 func (s *pgStore) AcceptFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error) {

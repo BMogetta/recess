@@ -157,6 +157,9 @@ type Store interface {
 	GetFriendship(ctx context.Context, playerA, playerB uuid.UUID) (Friendship, error)
 	ListFriends(ctx context.Context, playerID uuid.UUID) ([]FriendshipView, error)
 	ListPendingFriendRequests(ctx context.Context, playerID uuid.UUID) ([]FriendshipView, error)
+	// SendFriendRequest returns a pending row, or the accepted row when the
+	// addressee had already asked the requester. See the pgStore method for
+	// the error cases.
 	SendFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error)
 	AcceptFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error)
 	DeclineFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error

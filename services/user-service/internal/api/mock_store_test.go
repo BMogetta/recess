@@ -106,8 +106,26 @@ func (m *mockStore) SendFriendRequest(_ context.Context, requesterID, addresseeI
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	key := friendKey(requesterID, addresseeID)
-	if _, ok := m.friendships[key]; ok {
-		return store.Friendship{}, store.ErrConflict
+	revKey := friendKey(addresseeID, requesterID)
+	for _, k := range []string{key, revKey} {
+		f, ok := m.friendships[k]
+		if !ok {
+			continue
+		}
+		switch {
+		case f.Status == store.FriendshipStatusBlocked:
+			return store.Friendship{}, store.ErrFriendshipBlocked
+		case f.Status == store.FriendshipStatusAccepted:
+			return store.Friendship{}, store.ErrAlreadyFriends
+		case k == key:
+			return store.Friendship{}, store.ErrFriendRequestPending
+		}
+	}
+	if rev, ok := m.friendships[revKey]; ok {
+		rev.Status = store.FriendshipStatusAccepted
+		rev.UpdatedAt = time.Now()
+		m.friendships[revKey] = rev
+		return rev, nil
 	}
 	f := store.Friendship{
 		RequesterID: requesterID,

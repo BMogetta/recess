@@ -109,11 +109,29 @@ func handleSendFriendRequest(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 		friendship, err := st.SendFriendRequest(r.Context(), requesterID, targetID)
-		if err != nil {
+		switch {
+		case errors.Is(err, store.ErrFriendshipBlocked):
+			writeError(w, http.StatusForbidden, "cannot send a friend request to this player")
+			return
+		case errors.Is(err, store.ErrAlreadyFriends):
+			writeError(w, http.StatusConflict, "already friends")
+			return
+		case errors.Is(err, store.ErrFriendRequestPending):
+			writeError(w, http.StatusConflict, "friend request already sent")
+			return
+		case err != nil:
 			writeError(w, http.StatusInternalServerError, "failed to send friend request")
 			return
 		}
 		username, _ := sharedmw.UsernameFromContext(r.Context())
+		if friendship.Status == store.FriendshipStatusAccepted {
+			// The target had already asked us: the store accepted their
+			// request, so tell them it was accepted instead of sending a
+			// second request the other way.
+			pub.PublishFriendshipAccepted(r.Context(), friendship, username)
+			writeJSON(w, http.StatusOK, friendship)
+			return
+		}
 		pub.PublishFriendshipRequested(r.Context(), requesterID.String(), username, targetID.String())
 		writeJSON(w, http.StatusCreated, friendship)
 	}
