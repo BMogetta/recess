@@ -241,7 +241,7 @@
 }
 
 .pickerCaret {
-  font-size: var(--text-2xs);
+  display: inline-flex;
   color: var(--color-text-secondary);
   transition: transform var(--transition);
 }

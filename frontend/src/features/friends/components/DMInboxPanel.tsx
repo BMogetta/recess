@@ -4,6 +4,7 @@ import { type DMConversation as DMConversationType, dmConversations } from '@/fe
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
+import { Icon } from '@/ui/icons'
 import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
 import { testId } from '@/utils/testId'
 import { DMConversation } from './DMConversation'
@@ -92,7 +93,7 @@ export function DMInboxPanel({
           }}
           aria-label='Close messages'
         >
-          ×
+          <Icon name='close' />
         </button>
       </div>
 

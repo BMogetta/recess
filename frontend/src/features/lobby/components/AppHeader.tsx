@@ -3,11 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
-import {
-  FRIENDS_ANCHOR_ID,
-  FRIENDS_PANEL_ID,
-  FriendsIcon,
-} from '@/features/friends/components/FriendsPanel'
+import { FRIENDS_ANCHOR_ID, FRIENDS_PANEL_ID } from '@/features/friends/components/FriendsPanel'
 import { usePendingFriendCount } from '@/features/friends/hooks/usePendingFriendCount'
 import { notifications } from '@/features/notifications/api'
 import { NotificationsPanel } from '@/features/notifications/components/NotificationsPanel'
@@ -18,6 +14,7 @@ import { keys } from '@/lib/queryClient'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
+import { Icon } from '@/ui/icons'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
 import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
@@ -81,18 +78,7 @@ export function AppHeader({ onLogout }: Props) {
             onClick={() => setRulesOpen(true)}
             {...testId('rules-btn')}
           >
-            <svg
-              aria-hidden='true'
-              width='16'
-              height='16'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-            >
-              <path d='M4 19.5A2.5 2.5 0 0 1 6.5 17H20' />
-              <path d='M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' />
-            </svg>
+            <Icon name='book' />
           </button>
 
           {/* Notifications bell */}
@@ -104,18 +90,7 @@ export function AppHeader({ onLogout }: Props) {
             title={t('header.notifications')}
             {...notifPopover.triggerProps}
           >
-            <svg
-              aria-hidden='true'
-              width='16'
-              height='16'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-            >
-              <path d='M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9' />
-              <path d='M13.73 21a2 2 0 0 1-3.46 0' />
-            </svg>
+            <Icon name='bell' />
             {/* Name from content (label + visible count), so the badge is part of the
                 accessible name and axe's label-content-name-mismatch holds. */}
             <span className={styles.srOnly}>{t('header.notifications')}</span>
@@ -138,18 +113,7 @@ export function AppHeader({ onLogout }: Props) {
               setDmTarget(current === null ? '__inbox__' : null)
             }}
           >
-            <svg
-              aria-hidden='true'
-              width='16'
-              height='16'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-            >
-              <rect x='2' y='4' width='20' height='16' rx='2' />
-              <path d='m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7' />
-            </svg>
+            <Icon name='mail' />
             {/* Name from content (label + visible count), so the badge is part of the
                 accessible name and axe's label-content-name-mismatch holds. */}
             <span className={styles.srOnly}>{t('header.messages')}</span>
@@ -174,7 +138,7 @@ export function AppHeader({ onLogout }: Props) {
                 setFriendsOpen(!open)
               }}
             >
-              <FriendsIcon size={16} />
+              <Icon name='users' />
               {/* Name from content (label + visible count), like the bell. */}
               <span className={styles.srOnly}>{t('friends.title')}</span>
               {pendingFriendCount > 0 && (
@@ -193,18 +157,7 @@ export function AppHeader({ onLogout }: Props) {
             onClick={() => setSettingsOpen(true)}
             {...testId('settings-btn')}
           >
-            <svg
-              aria-hidden='true'
-              width='16'
-              height='16'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-            >
-              <circle cx='12' cy='12' r='3' />
-              <path d='M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z' />
-            </svg>
+            <Icon name='settings' />
           </button>
 
           <div className={styles.divider} />

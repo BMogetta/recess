@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
+import { Icon } from '../icons'
 import { ModalOverlay } from '../ModalOverlay'
 import { Popover, usePopover } from '../popover'
 import { Avatar } from './Avatar'
@@ -102,7 +103,7 @@ export function AvatarBuilder({ playerId, initial, onSave, onClose, saving, erro
             aria-label={t('common.close')}
             {...testId('avatar-builder-close')}
           >
-            ✕
+            <Icon name='close' />
           </button>
         </header>
 

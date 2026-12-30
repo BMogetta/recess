@@ -5,6 +5,7 @@ import { notifications } from '@/features/notifications/api'
 import type { Notification } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
+import { Icon } from '@/ui/icons'
 import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
@@ -110,7 +111,7 @@ export function NotificationsPanel({ items, onClose, anchor, id }: Notifications
           }}
           aria-label={t('common.closeDialog')}
         >
-          ×
+          <Icon name='close' />
         </button>
       </div>
 

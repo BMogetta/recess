@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useClipboard } from '@/hooks/useClipboard'
+import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { testId } from '@/utils/testId'
 import styles from '../Room.module.css'
@@ -82,32 +83,6 @@ export function RoomHeader({
   )
 }
 
-const CopyIcon = (
-  <svg
-    aria-hidden='true'
-    width='16'
-    height='16'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='1.6'
-  >
-    <rect x='9' y='9' width='12' height='12' rx='2' />
-    <path d='M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1' />
-  </svg>
-)
+const CopyIcon = <Icon name='copy' />
 
-const CheckIcon = (
-  <svg
-    aria-hidden='true'
-    width='16'
-    height='16'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='2'
-    strokeLinecap='round'
-  >
-    <path d='M5 12.5l4.5 4.5L19 7.5' />
-  </svg>
-)
+const CheckIcon = <Icon name='check' />

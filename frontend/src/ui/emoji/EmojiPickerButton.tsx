@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { usePlayerSettingChange } from '@/hooks/usePlayerSettingChange'
 import type { EmojiSkinTone } from '@/lib/preferences'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { Icon } from '@/ui/icons'
 import { Popover, usePopover } from '@/ui/popover'
 import { testId } from '@/utils/testId'
 import styles from './EmojiPicker.module.css'
@@ -77,21 +78,7 @@ export function EmojiPickerButton({ onSelect, testId: tid, disabled }: Props) {
         disabled={disabled}
         {...testId(tid)}
       >
-        <svg
-          aria-hidden='true'
-          width='16'
-          height='16'
-          viewBox='0 0 24 24'
-          fill='none'
-          stroke='currentColor'
-          strokeWidth='1.5'
-          strokeLinecap='round'
-        >
-          <circle cx='12' cy='12' r='10' />
-          <path d='M8 14s1.5 2 4 2 4-2 4-2' />
-          <line x1='9' y1='9' x2='9.01' y2='9' />
-          <line x1='15' y1='9' x2='15.01' y2='9' />
-        </svg>
+        <Icon name='smile' />
       </button>
       <Popover
         {...pop.popoverProps}

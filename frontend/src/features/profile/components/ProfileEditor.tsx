@@ -9,6 +9,7 @@ import {
   gameIdSchema,
   type PlayerProfile,
 } from '@/lib/schema-generated.zod'
+import { Icon } from '@/ui/icons'
 import { ModalOverlay } from '@/ui/ModalOverlay'
 import { testId } from '@/utils/testId'
 import { BANNER_COLORS, bannerToken } from '../banner'
@@ -93,7 +94,7 @@ export function ProfileEditor({ profile, onClose }: Props) {
             onClick={onClose}
             aria-label={t('common.close')}
           >
-            ✕
+            <Icon name='close' />
           </button>
         </header>
 

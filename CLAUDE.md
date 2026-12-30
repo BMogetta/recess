@@ -271,6 +271,35 @@ Components never read these settings.
   outside-click and focus-out to close, `aria-expanded` / `aria-controls` on
   the trigger. Full dialogs stay on `ModalOverlay`.
 
+##### Icons
+
+- Every UI icon comes from the shared set in `src/ui/icons`:
+  `<Icon name='settings' />`. Never draw a UI icon as inline `<svg>` or keep
+  a local icon helper in a component. Game art (card emblems, heraldry,
+  placards, ink drawings, dice and coin faces, board graphics, avatar art) is
+  illustration, not a UI icon, and stays in the game's own components.
+- The set is backed by `lucide-react` (pinned exact version). Icons are
+  imported by name in `src/ui/icons/icons.ts`; the package has no side
+  effects, so production builds tree-shake it to the icons listed there.
+- Sizes are fixed: `size='xs' | 'sm' | 'md' | 'lg' | 'xl'` (default `md`),
+  mapped to the `--size-icon-*` tokens in `global.css` (10, 14, 16, 20, 24px).
+  They are px, not scaled by `--font-scale`, so icons keep their size on
+  phones. Stroke width comes from the `--icon-stroke*` tokens (heavier at
+  `xs` and `sm`). Do not set an icon's stroke from a component's CSS, and
+  pick a `size` rather than a custom width; a wrapper with its own fixed box
+  may make the icon fill it (`width: 100%`).
+- Icons draw in `currentColor`: colour them by setting `color` on the icon
+  (`className`) or its parent, with semantic tokens.
+- Icons are `aria-hidden` by default. A button with only an icon keeps its
+  `aria-label` (and `title`) on the button. Pass `label` only when the icon
+  itself carries meaning with nothing labelling it; it then renders as
+  `role='img'` with that name.
+- Adding an icon: pick it on lucide.dev, import it by name in
+  `src/ui/icons/icons.ts` and add it to `ICONS` under a kebab-case name that
+  says what it means in the UI (`close`, `fit`), not what it draws. A mark
+  Lucide does not have (brand logos) is added in `src/ui/icons` with
+  `createLucideIcon`, like `GithubMark`.
+
 ##### Conventions
 
 - CSS Modules for all page and component styles

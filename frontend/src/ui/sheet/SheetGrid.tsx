@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
+import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import { Mark, type MarkShape } from './Mark'
 import styles from './Sheet.module.css'
@@ -195,10 +196,7 @@ export function SheetGrid({
                     />
                     {cell.state === 'locked' && (
                       <span className={styles.lockGlyph} aria-hidden='true'>
-                        <svg viewBox='0 0 20 20' aria-hidden='true'>
-                          <rect x='5' y='9' width='10' height='8' rx='1.5' />
-                          <path d='M7 9V7a3 3 0 0 1 6 0v2' />
-                        </svg>
+                        <Icon name='lock' />
                       </span>
                     )}
                   </button>

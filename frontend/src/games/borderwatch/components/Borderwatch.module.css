@@ -282,15 +282,6 @@
   cursor: pointer;
 }
 
-.notesToggle svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
 .notesToggle:hover,
 .notesToggle[aria-expanded="true"] {
   color: var(--color-text-primary);

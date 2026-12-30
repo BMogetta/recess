@@ -11,6 +11,7 @@ import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { EmojiPickerButton, useInsertAtCaret } from '@/ui/emoji'
+import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -346,18 +347,7 @@ export function ChatPopover({
             disabled={!draft.trim() || sendMessage.isPending}
             title={t('room.send')}
           >
-            <svg
-              aria-hidden='true'
-              width='14'
-              height='14'
-              viewBox='0 0 24 24'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='1.5'
-            >
-              <line x1='22' y1='2' x2='11' y2='13' />
-              <polygon points='22 2 15 22 11 13 2 9 22 2' />
-            </svg>
+            <Icon name='send' size='sm' />
           </button>
         </div>
       ) : (
