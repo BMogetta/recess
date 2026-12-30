@@ -6,10 +6,12 @@ import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
 import { notifications } from '@/features/notifications/api'
 import { NotificationsPanel } from '@/features/notifications/components/NotificationsPanel'
 import { dm } from '@/features/room/api'
+import { GAME_RULES } from '@/games/registry'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
 import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/ui/popover'
 import { RulesModal } from '@/ui/RulesModal'
+import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
 import { SettingsDialog } from '@/ui/Settings'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
@@ -28,6 +30,9 @@ export function AppHeader({ onLogout }: Props) {
   const notifPopover = usePopover()
   const dmTarget = useAppStore(s => s.dmTarget)
   const [rulesOpen, setRulesOpen] = useState(false)
+  // Read when the rulebook opens: the game of the current page (game, replay
+  // or room) wins over the last one viewed this session.
+  const rulesContextGameId = useRulesContextGameId()
 
   const { data: notifData } = useQuery({
     queryKey: keys.notifications(player.id),
@@ -216,7 +221,17 @@ export function AppHeader({ onLogout }: Props) {
       )}
 
       {/* Rules modal */}
-      {rulesOpen && <RulesModal onClose={() => setRulesOpen(false)} />}
+      {rulesOpen && (
+        <RulesModal
+          initialGameId={pickRulesGame({
+            available: GAME_RULES.map(e => e.id),
+            contextGameId: rulesContextGameId,
+            lastViewed: readLastRulesGame(),
+          })}
+          contextGameId={rulesContextGameId}
+          onClose={() => setRulesOpen(false)}
+        />
+      )}
 
       {/* Settings modal */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}

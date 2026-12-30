@@ -3,9 +3,13 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useRoomStore } from '@/stores/roomStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { ToastProvider } from '@/ui/Toast'
 import { AppHeader } from '../components/AppHeader'
+
+const mockPath = vi.hoisted(() => ({ current: '/' }))
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
@@ -22,7 +26,8 @@ vi.mock('@tanstack/react-router', () => ({
       {children}
     </a>
   ),
-  useRouterState: () => '/',
+  useRouterState: ({ select }: { select: (s: { location: { pathname: string } }) => unknown }) =>
+    select({ location: { pathname: mockPath.current } }),
 }))
 
 vi.mock('@/features/notifications/api', () => ({
@@ -60,6 +65,12 @@ describe('AppHeader overlays', () => {
       player: { id: 'p-me', username: 'mogwai', role: 'owner', is_bot: false, created_at: '' },
       dmTarget: null,
     })
+    useSettingsStore.setState({
+      settings: { ...useSettingsStore.getState().settings, show_move_hints: true },
+    })
+    useRoomStore.setState({ view: null })
+    window.sessionStorage.clear()
+    mockPath.current = '/'
   })
 
   it('opens the user menu as a floating menu outside the header', async () => {
@@ -100,5 +111,32 @@ describe('AppHeader overlays', () => {
     expect(envelope).toHaveAttribute('aria-expanded', 'true')
     await userEvent.click(envelope)
     expect(useAppStore.getState().dmTarget).toBeNull()
+  })
+
+  it('opens the rulebook on the game of the room being viewed', async () => {
+    mockPath.current = '/rooms/r-1'
+    useRoomStore.setState({
+      view: {
+        room: { id: 'r-1', game_id: 'borderwatch' },
+        players: [],
+        settings: {},
+      } as unknown as ReturnType<typeof useRoomStore.getState>['view'],
+    })
+    renderHeader()
+    await userEvent.click(screen.getByTestId('rules-btn'))
+    expect(screen.getByRole('tab', { name: /Borderwatch/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('opens the rulebook on the last viewed game outside a game or room', async () => {
+    window.sessionStorage.setItem('recess.rules.lastGame', 'centralyard')
+    renderHeader()
+    await userEvent.click(screen.getByTestId('rules-btn'))
+    expect(screen.getByRole('tab', { name: 'Central Yard' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   })
 })
