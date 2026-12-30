@@ -17,6 +17,8 @@ an expired one still logs out.
 
 A ban revokes every refresh session of the player and disconnects their
 WebSockets (`player.banned` -> auth-service -> `player.session.revoked`).
+While the ban lasts, GitHub login, bot login, refresh and the WebSocket
+handshake all refuse the player.
 Access tokens are not checked against the database, so one issued before
 the ban keeps working on REST endpoints until it expires (at most 15 min).
 

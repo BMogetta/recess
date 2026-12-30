@@ -70,6 +70,16 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not a bot", http.StatusForbidden)
 		return
 	}
+	banned, err := h.store.CheckActiveBan(r.Context(), player.ID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "auth: check ban on bot-login", "player_id", player.ID, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	if banned {
+		http.Error(w, "account banned", http.StatusForbidden)
+		return
+	}
 
 	sessionID, err := h.store.CreateSession(r.Context(), CreateSessionParams{
 		PlayerID:       player.ID,

@@ -193,6 +193,20 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A ban revokes every refresh session, but the player could otherwise
+	// sign in again and get fresh tokens.
+	banned, err := h.store.CheckActiveBan(ctx, player.ID)
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: check ban on login", "player_id", player.ID, "error", err)
+		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
+		return
+	}
+	if banned {
+		slog.WarnContext(ctx, "auth: login refused for banned player", "player_id", player.ID)
+		http.Redirect(w, r, "/?error=account_banned", http.StatusTemporaryRedirect)
+		return
+	}
+
 	// Create session row for refresh token rotation. It comes first so the
 	// access token can carry its ID (sid) for logout.
 	sessionID, err := h.store.CreateSession(ctx, CreateSessionParams{
