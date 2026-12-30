@@ -203,8 +203,7 @@
     "roomFull": "The room is full",
     "settings": "Settings",
     "gameSettings": "Game Settings",
-    "roomTools": "Room",
-    "hostControls": "Host controls",
+    "roomTools": "Room tools",
     "settingsHostOnly": "Only the host can change these settings.",
     "saving": "Saving...",
     "chat": "Chat",
@@ -246,7 +245,16 @@
     "chatErrSelf": "[Error] You cannot {{action}} yourself.",
     "chatErrUnknown": "[Error] Unknown command \"/{{cmd}}\". Type /help for available commands.",
     "chatPaused": "Chat is temporarily disabled.",
-    "accessLost": "You no longer have access to that room, so you are back in the lobby."
+    "accessLost": "You no longer have access to that room, so you are back in the lobby.",
+    "invite": "Invite",
+    "invitePlayers": "Invite players",
+    "inviteHint": "Friends can join from the lobby with this code.",
+    "copyCode": "Copy room code",
+    "copied": "Copied",
+    "publicBadge": "Public",
+    "privateBadge": "Private",
+    "cooperative": "Co-op",
+    "spectatingHint": "You are watching. The host starts the game."
   },
   "game": {
     "closedByAdmin": "An administrator closed this game. It does not count for anyone.",

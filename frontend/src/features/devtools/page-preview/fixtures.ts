@@ -80,6 +80,25 @@ export const GAMES: GameInfo[] = [
     cooperative: true,
   },
   { id: 'tictactoe', name: 'TicTacToe', min_players: 2, max_players: 2, settings: [] },
+  {
+    id: 'centralyard',
+    name: 'Central Yard',
+    min_players: 2,
+    max_players: 5,
+    settings: [
+      {
+        key: 'first_mover_policy',
+        label: 'First player',
+        description: 'Who takes the first turn.',
+        type: 'select',
+        default: 'random',
+        options: [
+          { value: 'random', label: 'Random' },
+          { value: 'fixed', label: 'Fixed seat' },
+        ],
+      },
+    ],
+  },
 ]
 
 function roomPlayer(
@@ -130,6 +149,67 @@ export const ROOM: GetRoomResponse = {
     roomPlayer({ id: 'p-bot', username: 'sentinel' }, 2, { is_bot: true, bot_profile: 'hard' }),
   ],
   settings: { turn_timeout: '60', tokens_to_win: '7' },
+}
+
+/** Room states the dev preview can show, picked with the preview's Room control. */
+export const ROOM_SCENARIOS = [
+  'host',
+  'guest',
+  'private',
+  'alone',
+  'full',
+  'five',
+  'spectator',
+] as const
+export type RoomScenario = (typeof ROOM_SCENARIOS)[number]
+
+const roomScenarios: Record<RoomScenario, () => GetRoomResponse> = {
+  host: () => ROOM,
+  guest: () => ({
+    ...ROOM,
+    room: { ...ROOM.room, owner_id: PEOPLE[0].id },
+    players: [
+      roomPlayer(PEOPLE[0], 0, { role: 'owner' }),
+      roomPlayer({ id: ME.id, username: ME.username }, 1),
+      roomPlayer({ id: 'p-bot', username: 'sentinel' }, 2, { is_bot: true, bot_profile: 'hard' }),
+    ],
+  }),
+  private: () => ({ ...ROOM, settings: { ...ROOM.settings, room_visibility: 'private' } }),
+  alone: () => ({ ...ROOM, players: [ROOM.players[0]] }),
+  full: () => ({
+    room: { ...ROOM.room, game_id: 'tictactoe', max_players: 2 },
+    players: [
+      ROOM.players[0],
+      roomPlayer({ id: 'p-bot', username: 'sentinel' }, 1, { is_bot: true, bot_profile: 'easy' }),
+    ],
+    settings: {},
+  }),
+  five: () => ({
+    room: { ...ROOM.room, game_id: 'centralyard', max_players: 5 },
+    players: [
+      ROOM.players[0],
+      roomPlayer(PEOPLE[0], 1),
+      roomPlayer({ id: 'p-longname', username: 'theverylongusername_42' }, 2),
+      roomPlayer({ id: 'p-bot', username: 'sentinel' }, 3, { is_bot: true, bot_profile: 'medium' }),
+    ],
+    settings: { first_mover_policy: 'random' },
+  }),
+  spectator: () => ({
+    ...ROOM,
+    room: { ...ROOM.room, owner_id: PEOPLE[0].id },
+    players: [roomPlayer(PEOPLE[0], 0, { role: 'owner' }), roomPlayer(PEOPLE[2], 1)],
+  }),
+}
+
+let roomScenario: RoomScenario = 'host'
+
+export function setRoomScenario(scenario: RoomScenario) {
+  roomScenario = scenario
+}
+
+/** The room the mock server answers with, per the selected scenario. */
+export function currentRoom(): GetRoomResponse {
+  return roomScenarios[roomScenario]()
 }
 
 export const ROOMS: { items: GetRoomResponse[]; total: number } = {

@@ -8,14 +8,6 @@
   gap: var(--space-3);
 }
 
-.title {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: var(--font-weight-normal);
-  letter-spacing: 0.08em;
-  color: var(--color-text-primary);
-}
-
 .hostOnly {
   display: flex;
   align-items: center;

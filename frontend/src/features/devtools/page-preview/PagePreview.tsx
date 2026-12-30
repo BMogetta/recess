@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Admin } from '@/features/admin/Admin'
 import { Login } from '@/features/auth/Login'
 import { DMInboxPanel } from '@/features/friends/components/DMInboxPanel'
@@ -14,14 +15,23 @@ import { useAppStore } from '@/stores/store'
 import { SettingsDialog } from '@/ui/Settings'
 import { testId } from '@/utils/testId'
 import {
+  PREVIEW_LANGS,
   PREVIEW_THEMES,
+  type PreviewLang,
   type PreviewTheme,
   Segmented,
   THEME_LABELS,
   usePreviewTheme,
 } from '../games-preview/GamesPreview'
 import styles from '../games-preview/GamesPreview.module.css'
-import { ME, NOTIFICATIONS, ROOM_ID } from './fixtures'
+import {
+  ME,
+  NOTIFICATIONS,
+  ROOM_ID,
+  ROOM_SCENARIOS,
+  type RoomScenario,
+  setRoomScenario,
+} from './fixtures'
 import { installMockServer } from './mockServer'
 
 export const PREVIEW_PAGES = [
@@ -52,6 +62,34 @@ const PAGE_LABELS: Record<PreviewPage, string> = {
 export interface PagePreviewSelection {
   page: PreviewPage
   theme: PreviewTheme
+  /** Which room state the Room page shows. */
+  room?: RoomScenario
+  lang?: PreviewLang
+}
+
+const ROOM_LABELS: Record<RoomScenario, string> = {
+  host: 'Host',
+  guest: 'Guest',
+  private: 'Private',
+  alone: 'Alone',
+  full: 'Full 2/2',
+  five: '5 seats',
+  spectator: 'Spectator',
+}
+
+/** Switches the UI language for the preview and restores it on unmount. */
+function usePreviewLang(lang: PreviewLang | undefined) {
+  const { i18n } = useTranslation()
+  const initial = useRef(i18n.language)
+  useEffect(() => {
+    const previous = initial.current
+    return () => {
+      void i18n.changeLanguage(previous)
+    }
+  }, [i18n])
+  useEffect(() => {
+    if (lang) void i18n.changeLanguage(lang)
+  }, [lang, i18n])
 }
 
 interface Props extends PagePreviewSelection {
@@ -63,8 +101,9 @@ interface Props extends PagePreviewSelection {
  * fixtures and sockets open but stay silent, so the real page components
  * render unchanged without a server.
  */
-export function PagePreview({ page, theme, onChange }: Props) {
+export function PagePreview({ page, theme, room = 'host', lang, onChange }: Props) {
   usePreviewTheme(theme)
+  usePreviewLang(lang)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
@@ -112,19 +151,39 @@ export function PagePreview({ page, theme, onChange }: Props) {
           onSelect={t => onChange({ theme: t })}
           idPrefix='preview-theme'
         />
+        <Segmented
+          label='Language'
+          options={PREVIEW_LANGS}
+          value={lang ?? 'en'}
+          getLabel={l => l.toUpperCase()}
+          onSelect={l => onChange({ lang: l })}
+          idPrefix='preview-lang'
+        />
+        {page === 'room' && (
+          <Segmented
+            label='Room'
+            options={ROOM_SCENARIOS}
+            value={room}
+            getLabel={r => ROOM_LABELS[r]}
+            onSelect={r => onChange({ room: r })}
+            idPrefix='preview-room'
+          />
+        )}
       </div>
-      {ready && <PageBody key={page} page={page} />}
+      {ready && <PageBody key={`${page}-${room}`} page={page} room={room} />}
     </div>
   )
 }
 
 function noop() {}
 
-function PageBody({ page }: { page: PreviewPage }) {
+function PageBody({ page, room }: { page: PreviewPage; room: RoomScenario }) {
   switch (page) {
     case 'lobby':
       return <Lobby />
     case 'room':
+      // Set before the room mounts and fetches, so the first response matches.
+      setRoomScenario(room)
       return <Room roomId={ROOM_ID} />
     case 'profile':
       return <Profile playerId={ME.id} />

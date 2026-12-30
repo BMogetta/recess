@@ -28,50 +28,42 @@ describe('RoomToolbar', () => {
     const onToggle = vi.fn()
     render(<RoomToolbar items={baseItems} activePopover={null} onToggle={onToggle} />)
     fireEvent.click(screen.getByTitle('Settings'))
-    expect(onToggle).toHaveBeenCalledWith('settings')
+    expect(onToggle).toHaveBeenCalledWith('settings', screen.getByTitle('Settings'))
+  })
+
+  it('does not toggle a disabled item but keeps it focusable', () => {
+    const onToggle = vi.fn()
+    const items = [
+      {
+        id: 'bot' as const,
+        label: 'Add Bot',
+        icon: SettingsIcon,
+        visible: true,
+        disabled: true,
+        disabledReason: 'The room is full',
+      },
+    ]
+    render(<RoomToolbar items={items} activePopover={null} onToggle={onToggle} />)
+    const btn = screen.getByRole('button', { name: 'Add Bot. The room is full' })
+    fireEvent.click(btn)
+    expect(onToggle).not.toHaveBeenCalled()
+    expect(btn).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('points the active button at the open panel', () => {
+    render(
+      <RoomToolbar items={baseItems} activePopover='settings' onToggle={vi.fn()} panelId='p1' />,
+    )
+    expect(screen.getByTitle('Settings')).toHaveAttribute('aria-controls', 'p1')
+    expect(screen.getByTitle('Settings')).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTitle('Chat')).not.toHaveAttribute('aria-controls')
   })
 
   it('applies active style to active popover button', () => {
-    render(
-      <RoomToolbar items={baseItems} activePopover='settings' onToggle={vi.fn()}>
-        <div>popover content</div>
-      </RoomToolbar>,
-    )
+    render(<RoomToolbar items={baseItems} activePopover='settings' onToggle={vi.fn()} />)
     // Active button should have the active class
     const btn = screen.getByTitle('Settings')
     expect(btn.className).toContain('Active')
-  })
-
-  it('renders popover content when activePopover is set', () => {
-    render(
-      <RoomToolbar items={baseItems} activePopover='settings' onToggle={vi.fn()}>
-        <div>Settings Panel</div>
-      </RoomToolbar>,
-    )
-    expect(screen.getByText('Settings Panel')).toBeInTheDocument()
-  })
-
-  it('does not render popover when activePopover is null', () => {
-    render(
-      <RoomToolbar items={baseItems} activePopover={null} onToggle={vi.fn()}>
-        <div>Settings Panel</div>
-      </RoomToolbar>,
-    )
-    expect(screen.queryByText('Settings Panel')).not.toBeInTheDocument()
-  })
-
-  it('closes popover when backdrop is clicked', () => {
-    const onToggle = vi.fn()
-    const { container } = render(
-      <RoomToolbar items={baseItems} activePopover='chat' onToggle={onToggle}>
-        <div>Chat Content</div>
-      </RoomToolbar>,
-    )
-    // The backdrop is a div with popoverBackdrop class
-    const backdrop = container.querySelector('[class*="popoverBackdrop"]')
-    expect(backdrop).toBeInTheDocument()
-    fireEvent.click(backdrop!)
-    expect(onToggle).toHaveBeenCalledWith('chat')
   })
 
   it('shows badge when provided', () => {

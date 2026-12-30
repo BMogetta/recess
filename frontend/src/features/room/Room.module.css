@@ -1,7 +1,28 @@
+/* ===========================================================================
+   Room: a waiting room laid out like a table.
+   Header band (game, code, state) over a two-column workspace: the seats on
+   a felt table with the start/leave bar under it, and a side column with the
+   settings summary and docked chat. Tool panels overlay the side column (or
+   rise as a sheet on small screens) and never move the seats.
+   =========================================================================== */
+
 .root {
+  --room-aside-width: clamp(300px, 26vw, 380px);
+  /* Layout sizes, kept here so the rules below read in tokens. */
+  --room-seats-max: 1040px;
+  --room-row-max: 240px;
+  --room-start-min: 280px;
+  --room-sheet-max: 640px;
+
+  /* Avatars and seals grow a little with the viewport height on desktop. */
+  --room-avatar: clamp(48px, 6.5vh, 76px);
+
   flex: 1;
   display: flex;
   flex-direction: column;
+  /* The bottom gutter keeps the floating version badge clear of the
+     action bar once the page is scrolled to the end. */
+  padding: var(--space-5) var(--space-6) var(--space-12);
 }
 
 .loading {
@@ -13,57 +34,214 @@
   letter-spacing: 0.1em;
 }
 
-.panel {
+.frame {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
   width: 100%;
-  max-width: 560px;
-  margin: var(--space-8) auto;
-  padding: var(--space-6) var(--space-6) var(--space-5);
-  align-self: flex-start;
-  background:
-    radial-gradient(ellipse at 50% 0%, var(--color-table) 0%, transparent 70%),
-    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 50%);
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius-lg) * 2);
-  box-shadow: var(--shadow-card-raised);
+  max-width: var(--layout-game-max);
+  margin: 0 auto;
+  min-height: 0;
 }
 
-/* ---------------------------------------------------------------------------
-   Toolbar: labelled tool buttons in two groups. Room tools are for everyone;
-   host controls sit apart, behind a divider and their own heading.
-   --------------------------------------------------------------------------- */
+/* --- Header band ---------------------------------------------------------- */
 
-.toolbar {
+.header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--space-4) var(--space-8);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.toolbarGroup {
+.identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* A wax-seal token with the game's initial. */
+.seal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--room-avatar);
+  height: var(--room-avatar);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  color: var(--color-interactive);
+  background:
+    radial-gradient(circle at 35% 30%, var(--color-interactive-glow) 0%, transparent 65%),
+    var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 4px var(--color-bg-surface),
+    inset 0 0 0 5px var(--color-border),
+    var(--shadow-card);
+}
+
+.titleBlock {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.gameName {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  color: var(--color-text-primary);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gamePlayers {
+  margin-right: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.codeBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: var(--space-1);
 }
 
-.toolbarGroup[data-group="host"] {
-  padding-left: var(--space-5);
-  border-left: 1px solid var(--color-border-bright);
+.codeLabel {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
-.toolbarGroupLabel {
-  font-size: var(--text-2xs);
-  letter-spacing: 0.08em;
-  color: var(--color-text-muted);
+.codeRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.toolbarGroup[data-group="host"] .toolbarGroupLabel {
+.code {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  letter-spacing: 0.25em;
+  /* Letter spacing trails the last glyph; pull it back so the code aligns. */
+  margin-right: -0.25em;
+  padding-right: var(--space-2);
   color: var(--color-interactive);
+  text-shadow: 0 0 18px var(--color-interactive-glow);
 }
 
-.toolbarButtons {
+.copiedNote {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  font-size: var(--text-2xs);
+  color: var(--color-success);
+  white-space: nowrap;
+}
+
+/* Square icon button: copy, close. */
+.iconBtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    color var(--transition),
+    border-color var(--transition),
+    background var(--transition);
+}
+
+.iconBtn:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-bright);
+  background: var(--color-bg-hover);
+}
+
+.iconBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.iconBtn[data-copied] {
+  color: var(--color-success);
+  border-color: color-mix(in srgb, var(--color-success) 40%, transparent);
+}
+
+/* --- Workspace ------------------------------------------------------------ */
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--room-aside-width);
+  gap: var(--space-6);
+  min-height: 0;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.playersSection {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+/* Heading and tools share one row. */
+.tableBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  min-height: calc(var(--space-8) + var(--space-1));
+}
+
+.sectionTitle,
+.asideTitle,
+.panelTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
+}
+
+.asideTitle,
+.panelTitle {
+  font-size: var(--text-base);
+}
+
+/* --- Toolbar -------------------------------------------------------------- */
+
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -74,15 +252,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  min-height: calc(var(--space-8) + var(--space-1));
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
+  color: var(--color-text-secondary);
   background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  color: var(--color-text-secondary);
   cursor: pointer;
   transition:
     color var(--transition),
@@ -90,18 +268,15 @@
     background var(--transition);
 }
 
+/* Host tools carry the accent so the host spots what only they can do. */
+.toolbarBtn[data-host-only] {
+  color: var(--color-interactive-hover);
+  border-color: var(--color-border-bright);
+}
+
 .toolbarBtn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-/* Muted text instead of opacity keeps the label readable while disabled. */
-.toolbarBtn[aria-disabled="true"] {
-  color: var(--color-text-muted);
-  background: transparent;
-  border-style: dashed;
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 .toolbarBtn:hover:not([aria-disabled="true"]) {
@@ -110,7 +285,18 @@
   background: var(--color-bg-hover);
 }
 
-.toolbarBtnActive {
+/* Muted text instead of opacity keeps the label readable while disabled. */
+.toolbarBtn[aria-disabled="true"] {
+  color: var(--color-text-muted);
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--color-border);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.toolbarBtnActive,
+.toolbarBtnActive[data-host-only] {
   color: var(--color-interactive);
   border-color: var(--color-interactive-dim);
   background: var(--color-interactive-glow);
@@ -120,174 +306,102 @@
   position: absolute;
   top: calc(var(--space-1) * -1);
   right: calc(var(--space-1) * -1);
-  min-width: 16px;
-  height: 16px;
+  min-width: var(--space-4);
+  height: var(--space-4);
   padding: 0 var(--space-1);
   font-size: var(--text-2xs);
   font-weight: var(--font-weight-bold);
-  line-height: 16px;
+  line-height: var(--space-4);
   text-align: center;
   color: var(--color-bg-base);
   background: var(--color-interactive);
   border-radius: 999px;
 }
 
-/* ---------------------------------------------------------------------------
-   Popover — floating panel anchored below toolbar
-   --------------------------------------------------------------------------- */
+/* --- The table and its seats ---------------------------------------------- */
 
-.popoverWrap {
-  position: relative;
-}
-
-/* Panels open inline under the toolbar and push the seat list down, so they
-   never cover a seat. They sit above the click-away backdrop. */
-.popover {
-  position: relative;
-  margin-top: var(--space-3);
-  z-index: var(--z-dropdown);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-bright);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card-raised);
-  padding: var(--space-4);
-  animation: popoverIn 0.15s ease;
-}
-
-@keyframes popoverIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.popoverBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--z-dropdown) - 1);
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: default;
-}
-
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.titleBlock {
+/* The felt: the one decorated surface on the page. */
+.table {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background:
+    radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 75%),
+    color-mix(in srgb, var(--color-bg-base) 55%, var(--color-bg-surface));
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow:
+    inset 0 0 0 6px color-mix(in srgb, var(--color-bg-surface) 70%, transparent),
+    inset 0 0 0 7px var(--color-border),
+    inset 0 12px 40px -24px var(--color-shadow);
 }
 
-.gameLabel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
-
-.gameName {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  letter-spacing: 0.06em;
-  color: var(--color-text-primary);
-}
-
-.gamePlayers {
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-}
-
-.headerBadges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-/* Popover contents: one titled section per panel. */
-.popoverSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.popoverTitle,
-.sectionTitle {
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  font-weight: var(--font-weight-normal);
-  letter-spacing: 0.08em;
-  color: var(--color-text-primary);
-}
-
-.popoverTitle {
-  margin-bottom: var(--space-1);
-}
-
-.code {
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  letter-spacing: 0.25em;
-  color: var(--color-interactive);
-  text-shadow: 0 0 18px var(--color-interactive-glow);
-}
-
-.playersSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.playerList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.seatGrid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Rows share the table's height, so seats grow on tall screens instead of
+     floating in empty felt; max-height stops one row turning into towers. */
+  grid-auto-rows: minmax(calc(var(--space-12) * 3), 1fr);
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--room-seats-max);
+  margin: auto;
   list-style: none;
 }
 
-.seatNumber {
-  flex: none;
-  width: var(--space-5);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  color: var(--color-text-muted);
+.seatGrid[data-rows="1"] {
+  max-height: var(--room-row-max);
 }
 
-.botMark {
-  display: inline-flex;
-  flex: none;
-  color: var(--color-interactive);
+.seatGrid[data-rows="2"] {
+  max-height: calc(var(--room-row-max) * 2 + var(--space-4));
 }
 
-/* The viewer's own seat gets a quiet accent edge. */
-.playerRow[data-self] {
-  border-left: 2px solid var(--color-interactive);
+.seatGrid[data-rows="3"] {
+  max-height: calc(var(--room-row-max) * 3 + var(--space-4) * 2);
 }
 
-/* Player row — filled slot */
-.playerRow {
+.seatGrid[data-cols="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.seatGrid[data-cols="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* A place card: avatar, name and tags, centred. */
+.seat {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  min-height: 44px;
-  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  text-align: center;
   background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
-  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   animation: seatIn 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* An open menu lifts its seat above the neighbours it overlaps. */
+.seat[data-menu-open] {
+  z-index: var(--z-raised);
+}
+
+/* The viewer's own seat. */
+.seat[data-self] {
+  border-color: var(--color-interactive-dim);
+  box-shadow:
+    inset 0 2px 0 var(--color-interactive),
+    var(--shadow-card);
 }
 
 @keyframes seatIn {
@@ -297,8 +411,8 @@
   }
 }
 
-/* Empty seat: an inset well with a slow breathing dot. */
-.playerRow.empty {
+/* Empty seat: an inset well that invites someone to sit. */
+.seat.empty {
   background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
   border-style: dashed;
   border-color: var(--color-border-bright);
@@ -307,29 +421,67 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .playerRow {
+  .seat {
     animation: none;
   }
 }
 
+.seatNumber {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.avatarWrap {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
 .avatar {
-  width: 24px;
-  height: 24px;
+  display: grid;
+  place-items: center;
+  width: var(--room-avatar);
+  height: var(--room-avatar);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+  border: 1px solid var(--color-border-bright);
   border-radius: 50%;
+  object-fit: cover;
+}
+
+.seat[data-self] .avatar {
+  color: var(--color-interactive);
+  border-color: var(--color-interactive-dim);
+}
+
+.seat[data-bot] .avatar {
+  color: var(--color-interactive);
+  background: var(--color-interactive-glow);
 }
 
 .emptySlot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--room-avatar);
+  height: var(--room-avatar);
+  font-size: var(--text-xl);
+  color: var(--color-interactive-muted);
   border: 1px dashed var(--color-border-bright);
-  background: radial-gradient(circle, var(--color-interactive-dim) 0 2px, transparent 3px);
+  border-radius: 50%;
   animation: seatBreathe 2.4s ease-in-out infinite;
 }
 
 @keyframes seatBreathe {
   50% {
-    opacity: 0.4;
+    opacity: 0.45;
   }
 }
 
@@ -339,27 +491,214 @@
   }
 }
 
-.playerName {
-  flex: 1;
+.seatInfo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
+  max-width: 100%;
+}
+
+.playerName,
+.playerNameText {
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  color: var(--color-text-primary);
+}
+
+.seatTags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--space-5);
 }
 
 .waitingText {
-  flex: 1;
   font-size: var(--text-sm);
   color: var(--color-text-muted);
   font-style: italic;
 }
 
+.seatAddBot {
+  margin-top: var(--space-1);
+}
+
 .spectatorCount {
-  margin-top: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   font-size: var(--text-sm);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   letter-spacing: 0.02em;
+}
+
+/* --- Action bar ----------------------------------------------------------- */
+
+.actionBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.startBtn {
+  min-width: min(100%, var(--room-start-min));
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  font-size: var(--text-base);
+}
+
+.waitingHost {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+/* --- Side column ---------------------------------------------------------- */
+
+/* Positioned so tool panels can cover it exactly. */
+.aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.summaryList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.summaryRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.summaryRow dt {
+  color: var(--color-text-secondary);
+}
+
+.summaryRow dd {
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The dock is sized by the grid row; the chat fills it without growing it. */
+.chatDock {
+  position: relative;
+  flex: 1;
+  min-height: calc(var(--space-12) * 6);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.chatDock > * {
+  position: absolute;
+  inset: 0;
+}
+
+/* --- Tool panel ------------------------------------------------------------ */
+
+/* Wide screens: covers the side column, never the seats. */
+.popover {
+  position: absolute;
+  inset: 0 0 auto;
+  max-height: 100%;
+  /* Under the sticky app header (z-dropdown) when the page scrolls. */
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-raised);
+  animation: panelIn 0.16s ease;
+}
+
+.popover:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--color-focus-ring),
+    var(--shadow-card-raised);
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panelBody {
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+/* Transparent click-away layer under the panel. */
+.popoverBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-raised) - 1);
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: default;
+}
+
+/* Panel contents: one section per panel. */
+.popoverSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .shareSection {
@@ -388,36 +727,16 @@
   border-radius: var(--radius-md);
 }
 
+.copiedInline {
+  font-size: var(--text-2xs);
+  color: var(--color-success);
+}
+
 .codeDisplay {
   font-family: var(--font-mono);
   font-size: var(--text-xl);
   letter-spacing: 0.25em;
   color: var(--color-interactive);
-}
-
-.actions {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
-}
-
-.startBtn {
-  flex: 1;
-}
-
-.waitingHost {
-  flex: 1;
-  font-size: var(--text-sm);
-  color: var(--color-text-muted);
-  font-style: italic;
-}
-
-.error {
-  margin-top: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--color-danger);
 }
 
 /* ---------------------------------------------------------------------------
@@ -491,11 +810,14 @@
 
 /* Presence dot — online/offline indicator for each player */
 .presenceDot {
-  width: 7px;
-  height: 7px;
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: var(--space-3);
+  height: var(--space-3);
   border-radius: 50%;
   background: var(--color-text-muted);
-  flex-shrink: 0;
+  border: 2px solid var(--color-bg-surface);
   transition: background 0.3s;
 }
 
@@ -538,9 +860,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  margin-left: auto;
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: var(--space-7);
+  height: var(--space-7);
   background: none;
   border: 1px solid transparent;
   color: var(--color-text-muted);
@@ -575,26 +899,37 @@
 
 .playerNameWrapper {
   position: relative;
-  flex: 1;
   min-width: 0;
+  max-width: 100%;
 }
 
 .playerNameBtn {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--text-sm);
+  max-width: 100%;
+  padding: 0 var(--space-1);
   color: var(--color-text-primary);
   cursor: pointer;
   background: none;
   border: none;
-  padding: 0;
-  text-align: left;
+  border-radius: var(--radius-md);
   transition: color var(--transition);
 }
 
-.playerNameBtn:hover {
+.playerNameBtn:hover .playerNameText,
+.playerNameBtn[aria-expanded="true"] .playerNameText {
   color: var(--color-interactive);
+}
+
+.playerNameBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.caret {
+  flex: none;
+  color: var(--color-text-muted);
 }
 
 .mutedIndicator {
@@ -606,15 +941,22 @@
 .dropdown {
   position: absolute;
   top: calc(100% + var(--space-1));
-  left: 0;
+  left: 50%;
+  translate: -50% 0;
+  text-align: left;
   z-index: var(--z-dropdown);
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-border-bright);
   border-radius: var(--radius);
   min-width: 180px;
   padding: var(--space-1) 0;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-card-raised);
   animation: fadeIn 120ms ease forwards;
+}
+
+.dropdown[data-placement="top"] {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
 }
 
 @keyframes fadeIn {
@@ -644,6 +986,13 @@
     color var(--transition);
 }
 
+.dropdownItem:focus-visible {
+  outline: none;
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+  box-shadow: inset 2px 0 0 var(--color-interactive);
+}
+
 .dropdownItem:hover:not(:disabled) {
   background: var(--color-bg-hover);
   color: var(--color-text-primary);
@@ -662,14 +1011,97 @@
 
 /* --- Responsive ------------------------------------------------------------ */
 
-@media (max-width: 768px) {
-  .panel {
-    padding: var(--space-6) var(--space-4);
+@media (max-width: 1280px) {
+  .root {
+    padding-left: var(--space-5);
+    padding-right: var(--space-5);
   }
 
-  .code {
-    font-size: var(--text-xl);
-    letter-spacing: 0.2em;
+  .workspace {
+    gap: var(--space-5);
+  }
+}
+
+/* Stacked: one column, chat moves into the toolbar as a sheet. */
+@media (max-width: 1024px) {
+  .root {
+    --room-avatar: calc(var(--space-12) + var(--space-2));
+  }
+
+  /* Content height only: nothing stretches to fill the viewport. */
+  .workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .playersSection,
+  .table {
+    flex: none;
+  }
+
+  .seatGrid,
+  .seatGrid[data-rows] {
+    flex: none;
+    grid-auto-rows: minmax(calc(var(--space-12) * 3), auto);
+    max-height: none;
+  }
+
+  /* The sheet rises from the bottom edge in the modal layer. */
+  .popover {
+    position: fixed;
+    inset: auto 0 0;
+    max-height: 85dvh;
+    z-index: var(--z-modal);
+    border-bottom: none;
+    border-radius: calc(var(--radius-lg) * 2) calc(var(--radius-lg) * 2) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: sheetIn;
+  }
+
+  .popoverBackdrop {
+    z-index: calc(var(--z-modal) - 1);
+    background: var(--color-bg-overlay);
+  }
+
+  @keyframes sheetIn {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
+
+  .panelBody {
+    max-width: var(--room-sheet-max);
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 768px) {
+  .root {
+    padding: var(--space-4) var(--space-4) var(--space-12);
+  }
+
+  .header {
+    align-items: flex-start;
+  }
+
+  .codeBlock {
+    align-items: flex-start;
+  }
+
+  .table {
+    padding: var(--space-4);
+  }
+
+  .seatGrid[data-cols="3"],
+  .seatGrid[data-cols="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .copiedInline {
+    font-size: var(--text-2xs);
+    color: var(--color-success);
   }
 
   .codeDisplay {
@@ -678,39 +1110,114 @@
   }
 }
 
+/* Phones: seats become rows. */
 @media (max-width: 640px) {
-  .toolbarGroup[data-group="host"] {
-    padding-left: 0;
-    border-left: none;
+  .root {
+    --room-avatar: var(--space-10);
+
+    padding-left: var(--space-3);
+    padding-right: var(--space-3);
+  }
+
+  .seal {
+    font-size: var(--text-xl);
+  }
+
+  .gameName,
+  .code {
+    font-size: var(--text-xl);
+  }
+
+  .code {
+    letter-spacing: 0.18em;
+    margin-right: -0.18em;
+  }
+
+  .table {
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+    box-shadow: inset 0 12px 40px -24px var(--color-shadow);
+  }
+
+  .seatGrid[data-rows],
+  .seatGrid[data-cols="3"],
+  .seatGrid[data-cols="4"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: var(--space-2);
+  }
+
+  .seat {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-10) var(--space-3) var(--space-3);
+    text-align: left;
+  }
+
+  .seat[data-self] {
+    box-shadow:
+      inset 2px 0 0 var(--color-interactive),
+      var(--shadow-card);
+  }
+
+  .seatNumber {
+    position: static;
+    width: var(--space-3);
+    flex: none;
+    text-align: center;
+  }
+
+  .seatInfo {
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+
+  .seatTags {
+    justify-content: flex-start;
+    min-height: 0;
+  }
+
+  .seatAddBot {
+    margin-top: 0;
+  }
+
+  .removeBotBtn {
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  .dropdown {
+    left: 0;
+    translate: none;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+
+  .actions > * {
+    flex: 1 1 auto;
+  }
+
+  .startBtn {
+    min-width: 0;
+  }
+
+  .waitingHost {
+    flex-basis: 100%;
   }
 
   .botRow {
     flex-direction: column;
   }
 
-  .panel {
-    gap: var(--space-4);
-    margin: var(--space-3);
-    padding: var(--space-4) var(--space-3);
-    max-width: none;
-    width: auto;
-    align-self: stretch;
-  }
-
-  .code {
-    font-size: var(--text-xl);
-    letter-spacing: 0.15em;
+  .copiedInline {
+    font-size: var(--text-2xs);
+    color: var(--color-success);
   }
 
   .codeDisplay {
     font-size: var(--text-base);
-  }
-
-  .popover {
-    padding: var(--space-3);
-  }
-
-  .actions {
-    flex-wrap: wrap;
   }
 }

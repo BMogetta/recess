@@ -203,8 +203,7 @@
     "roomFull": "La sala está llena",
     "settings": "Configuración",
     "gameSettings": "Configuración de partida",
-    "roomTools": "Sala",
-    "hostControls": "Controles del anfitrión",
+    "roomTools": "Herramientas de la sala",
     "settingsHostOnly": "Solo el anfitrión puede cambiar esta configuración.",
     "saving": "Guardando...",
     "chat": "Chat",
@@ -246,7 +245,16 @@
     "chatErrSelf": "[Error] No podés {{action}} a vos mismo.",
     "chatErrUnknown": "[Error] Comando \"/{{cmd}}\" desconocido. Escribí /help para ver los comandos.",
     "chatPaused": "El chat está temporalmente desactivado.",
-    "accessLost": "Ya no tienes acceso a esa sala, así que volviste al lobby."
+    "accessLost": "Ya no tienes acceso a esa sala, así que volviste al lobby.",
+    "invite": "Invitar",
+    "invitePlayers": "Invitar jugadores",
+    "inviteHint": "Tus amigos pueden entrar desde el lobby con este código.",
+    "copyCode": "Copiar código de la sala",
+    "copied": "Copiado",
+    "publicBadge": "Pública",
+    "privateBadge": "Privada",
+    "cooperative": "Cooperativo",
+    "spectatingHint": "Estás mirando. El anfitrión inicia la partida."
   },
   "game": {
     "closedByAdmin": "Un administrador cerró esta partida. No cuenta para nadie.",

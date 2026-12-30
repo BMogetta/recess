@@ -8,6 +8,12 @@
   /* Negate parent popover padding so chat fills the popover edge-to-edge */
 }
 
+/* Docked in the room's side column: fills the card that holds it. */
+.docked {
+  height: 100%;
+  margin: 0;
+}
+
 .chatHeader {
   display: flex;
   align-items: center;
@@ -18,10 +24,10 @@
 
 .chatTitle {
   font-family: var(--font-display);
-  font-size: var(--text-xs);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.06em;
+  color: var(--color-text-primary);
 }
 
 .chatCount {

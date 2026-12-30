@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { gameRegistry } from '@/features/lobby/api'
 import { bots, rooms } from '@/features/room/api'
@@ -18,11 +18,20 @@ import { ConnectionBanner } from './components/ConnectionBanner'
 import { InviteCode } from './components/InviteCode'
 import { PlayerList } from './components/PlayerList'
 import { RoomActions } from './components/RoomActions'
+import { RoomHeader } from './components/RoomHeader'
+import { RoomPanel } from './components/RoomPanel'
 import { RoomSettings } from './components/RoomSettings'
-import { BotIcon, ChatIcon, InviteIcon, RoomToolbar, SettingsIcon } from './components/RoomToolbar'
+import {
+  BotIcon,
+  ChatIcon,
+  InviteIcon,
+  type PanelId,
+  RoomToolbar,
+  SettingsIcon,
+} from './components/RoomToolbar'
+import { SettingsSummary } from './components/SettingsSummary'
 import styles from './Room.module.css'
-
-type PopoverId = 'settings' | 'bot' | 'invite' | 'chat'
+import { useCompactLayout } from './useCompactLayout'
 
 export function Room({ roomId }: { roomId: string }) {
   const { t } = useTranslation()
@@ -44,7 +53,16 @@ export function Room({ roomId }: { roomId: string }) {
   const [startError, setStartError] = useState<AppError | null>(null)
   const [settingDescriptors, setSettingDescriptors] = useState<LobbySetting[]>([])
   const [gameInfo, setGameInfo] = useState<GameInfo | null>(null)
-  const [activePopover, setActivePopover] = useState<PopoverId | null>(null)
+  const [panelState, setActivePopover] = useState<PanelId | null>(null)
+  // The control that opened the panel; keyboard closes return focus to it.
+  const panelTriggerRef = useRef<HTMLElement | null>(null)
+  const panelId = useId()
+  const compact = useCompactLayout()
+  // Chat only opens as a panel in the stacked layout; on wide screens it is
+  // docked. Derived, so a resize never mounts the chat twice.
+  const activePopover = !compact && panelState === 'chat' ? null : panelState
+  const activePopoverRef = useRef(activePopover)
+  activePopoverRef.current = activePopover
 
   // --- Bot state --------------------------------------------------------------
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([])
@@ -238,7 +256,13 @@ export function Room({ roomId }: { roomId: string }) {
       setBotError(err)
     } else {
       refreshRef.current()
-      setActivePopover(null)
+      // Only close the add-bot panel, not one the host opened meanwhile.
+      if (activePopoverRef.current === 'bot') {
+        // The empty seat that opened it is about to be filled and unmounted,
+        // so hand focus to the toolbar button instead.
+        panelTriggerRef.current = null
+        closePanel(true)
+      }
     }
     setAddingBot(false)
   }
@@ -263,9 +287,33 @@ export function Room({ roomId }: { roomId: string }) {
     useRoomStore.getState().updateSetting(key, value)
   }
 
-  function togglePopover(id: PopoverId) {
-    setActivePopover(prev => (prev === id ? null : id))
+  function openPanel(id: PanelId, trigger: HTMLElement) {
+    panelTriggerRef.current = trigger
+    setActivePopover(id)
   }
+
+  function togglePanel(id: PanelId, trigger: HTMLElement) {
+    if (activePopover === id) closePanel(true)
+    else openPanel(id, trigger)
+  }
+
+  const closePanel = useCallback((returnFocus: boolean) => {
+    const id = activePopoverRef.current
+    setActivePopover(null)
+    if (!returnFocus || !id) return
+    // The opener can be gone (an empty seat that a bot just filled); fall
+    // back to the panel's toolbar button.
+    const trigger = panelTriggerRef.current
+    const target = trigger?.isConnected
+      ? trigger
+      : document.querySelector<HTMLElement>(`[data-panel="${id}"]`)
+    target?.focus()
+  }, [])
+
+  // Forget a chat panel left open when the screen widens.
+  useEffect(() => {
+    if (!compact && panelState === 'chat') setActivePopover(null)
+  }, [compact, panelState])
 
   // --- Render ----------------------------------------------------------------
 
@@ -315,11 +363,17 @@ export function Room({ roomId }: { roomId: string }) {
 
   const toolbarItems = [
     {
+      id: 'invite' as const,
+      label: t('room.invite'),
+      icon: InviteIcon,
+      visible: isParticipant,
+    },
+    {
       id: 'settings' as const,
       label: t('room.settings'),
       icon: SettingsIcon,
       visible: hasSettings,
-      group: isOwner ? ('host' as const) : ('room' as const),
+      hostOnly: isOwner,
     },
     {
       id: 'bot' as const,
@@ -328,18 +382,30 @@ export function Room({ roomId }: { roomId: string }) {
       visible: showBotButton,
       disabled: !hasOpenSlot,
       disabledReason: t('room.roomFull'),
-      group: 'host' as const,
+      hostOnly: true,
     },
-    {
-      id: 'invite' as const,
-      label: t('room.inviteCode'),
-      icon: InviteIcon,
-      visible: isParticipant,
-    },
-    { id: 'chat' as const, label: t('room.chat'), icon: ChatIcon, visible: true },
+    { id: 'chat' as const, label: t('room.chat'), icon: ChatIcon, visible: compact },
   ]
 
-  const popoverContent = (() => {
+  const panelTitles: Record<PanelId, string> = {
+    settings: t('room.gameSettings'),
+    bot: t('room.addBot'),
+    invite: t('room.invitePlayers'),
+    chat: t('room.roomChat'),
+  }
+
+  const chatProps = {
+    roomId,
+    mutedIds,
+    muteAll,
+    onMute: handleMute,
+    onUnmute: handleUnmute,
+    onMuteAll: handleMuteAll,
+    onUnmuteAll: handleUnmuteAll,
+    roomPlayers: displayPlayers,
+  }
+
+  const panelContent = (() => {
     switch (activePopover) {
       case 'settings':
         return (
@@ -366,82 +432,87 @@ export function Room({ roomId }: { roomId: string }) {
       case 'invite':
         return <InviteCode code={room.code} isPrivate={isPrivate} />
       case 'chat':
-        return (
-          <ChatPopover
-            roomId={roomId}
-            mutedIds={mutedIds}
-            muteAll={muteAll}
-            onMute={handleMute}
-            onUnmute={handleUnmute}
-            onMuteAll={handleMuteAll}
-            onUnmuteAll={handleUnmuteAll}
-            roomPlayers={displayPlayers}
-          />
-        )
+        return <ChatPopover {...chatProps} />
       default:
         return null
     }
   })()
 
   return (
-    <div className={`${styles.root} page-enter`} {...testAttr('socket-status', socketStatus)}>
+    <div className={styles.root} {...testAttr('socket-status', socketStatus)}>
       <ConnectionBanner status={socketStatus} />
 
-      <div className={styles.panel}>
-        <header className={styles.header}>
-          <div className={styles.titleBlock}>
-            <p className={styles.gameLabel} {...testId('room-game')}>
-              <span className={styles.gameName}>{gameName}</span>
-              {gameInfo && (
-                <span className={styles.gamePlayers}>
-                  {formatPlayerCount(t, gameInfo.min_players, gameInfo.max_players)}
-                </span>
-              )}
-            </p>
-            <h1 {...testId('room-code')} className={styles.code}>
-              {room.code}
-            </h1>
-          </div>
-          <div className={styles.headerBadges}>
-            <span className='badge badge-amber'>{t('room.waiting')}</span>
-            {isSpectator && <span className='badge badge-muted'>{t('room.spectating')}</span>}
-          </div>
-        </header>
-
-        <RoomToolbar
-          items={toolbarItems}
-          activePopover={activePopover}
-          onToggle={togglePopover}
-          groupLabels={{ room: t('room.roomTools'), host: t('room.hostControls') }}
-        >
-          {popoverContent}
-        </RoomToolbar>
-
-        <PlayerList
-          players={displayPlayers}
-          maxPlayers={room.max_players}
-          ownerId={ownerId}
-          currentPlayerId={player.id}
-          isOwner={isOwner}
-          mutedIds={mutedIds}
-          spectatorCount={spectatorCount}
-          removingBotId={removingBotId}
-          onMute={handleMute}
-          onUnmute={handleUnmute}
-          onRemoveBot={handleRemoveBot}
-          onAddBot={showBotButton && hasOpenSlot ? () => setActivePopover('bot') : undefined}
-        />
-
-        <RoomActions
+      <div className={styles.frame}>
+        <RoomHeader
+          gameName={gameName}
+          playerRange={
+            gameInfo ? formatPlayerCount(t, gameInfo.min_players, gameInfo.max_players) : null
+          }
+          code={room.code}
+          isPrivate={isPrivate}
+          isCooperative={gameInfo?.cooperative === true}
           isSpectator={isSpectator}
-          isOwner={isOwner}
-          canStart={canStart}
-          starting={starting}
-          startError={startError}
-          playersNeeded={minPlayers - view.players.length}
-          onStart={handleStart}
-          onLeave={handleLeave}
         />
+
+        <div className={styles.workspace}>
+          <div className={styles.main}>
+            <PlayerList
+              players={displayPlayers}
+              maxPlayers={room.max_players}
+              ownerId={ownerId}
+              currentPlayerId={player.id}
+              isOwner={isOwner}
+              mutedIds={mutedIds}
+              spectatorCount={spectatorCount}
+              removingBotId={removingBotId}
+              onMute={handleMute}
+              onUnmute={handleUnmute}
+              onRemoveBot={handleRemoveBot}
+              onAddBot={
+                showBotButton && hasOpenSlot ? trigger => openPanel('bot', trigger) : undefined
+              }
+              toolbar={
+                <RoomToolbar
+                  items={toolbarItems}
+                  activePopover={activePopover}
+                  onToggle={togglePanel}
+                  panelId={panelId}
+                  label={t('room.roomTools')}
+                />
+              }
+            />
+
+            <RoomActions
+              isSpectator={isSpectator}
+              isOwner={isOwner}
+              canStart={canStart}
+              starting={starting}
+              startError={startError}
+              playersNeeded={minPlayers - view.players.length}
+              onStart={handleStart}
+              onLeave={handleLeave}
+            />
+          </div>
+
+          <aside className={styles.aside} {...testId('room-aside')}>
+            <SettingsSummary descriptors={visibleDescriptors} values={settings} />
+            {!compact && (
+              <div className={styles.chatDock}>
+                <ChatPopover {...chatProps} docked={true} />
+              </div>
+            )}
+            {activePopover && (
+              <RoomPanel
+                id={panelId}
+                title={panelTitles[activePopover]}
+                onClose={closePanel}
+                modal={compact}
+              >
+                {panelContent}
+              </RoomPanel>
+            )}
+          </aside>
+        </div>
       </div>
     </div>
   )

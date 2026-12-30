@@ -42,7 +42,6 @@ export function RoomSettings({ roomId, isOwner, descriptors, values, onSettingCh
 
   return (
     <section className={styles.root} {...testId('lobby-settings')}>
-      <h2 className={styles.title}>{t('room.gameSettings')}</h2>
       {!isOwner && (
         <p className={styles.hostOnly} {...testId('settings-host-only')}>
           {t('room.settingsHostOnly')}

@@ -1,5 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { PREVIEW_THEMES, type PreviewTheme } from '@/features/devtools/games-preview/GamesPreview'
+import {
+  PREVIEW_LANGS,
+  PREVIEW_THEMES,
+  type PreviewLang,
+  type PreviewTheme,
+} from '@/features/devtools/games-preview/GamesPreview'
+import { ROOM_SCENARIOS, type RoomScenario } from '@/features/devtools/page-preview/fixtures'
 import {
   PagePreview,
   type PagePreviewSelection,
@@ -20,6 +26,8 @@ export const Route = createFileRoute('/dev/preview')({
   validateSearch: (search: Record<string, unknown>): PagePreviewSelection => ({
     page: pick<PreviewPage>(PREVIEW_PAGES, search.page, 'lobby'),
     theme: pick<PreviewTheme>(PREVIEW_THEMES, search.theme, 'dark'),
+    room: pick<RoomScenario>(ROOM_SCENARIOS, search.room, 'host'),
+    lang: pick<PreviewLang>(PREVIEW_LANGS, search.lang, 'en'),
   }),
   component: PagePreviewRoute,
 })
