@@ -37,6 +37,11 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	}))
 	slog.SetDefault(slog.New(textHandler))
 
+	// The propagator is installed even when the collector is unreachable:
+	// inbound and async trace context must still flow through this service
+	// so downstream services that do export keep one trace per request.
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+
 	res, err := resource.New(ctx,
 		resource.WithAttributes(semconv.ServiceName(serviceName)),
 	)
@@ -62,7 +67,6 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 		sdktrace.WithResource(res),
 	)
 	otel.SetTracerProvider(tracerProvider)
-	otel.SetTextMapPropagator(propagation.TraceContext{})
 
 	// ── Metrics ───────────────────────────────────────────────────────────────
 	metricExporter, err := otlpmetricgrpc.New(ctx,

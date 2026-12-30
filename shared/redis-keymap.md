@@ -14,6 +14,8 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `timer:session:`  | STRING        | = turn limit | runtime          |
 | `timer:ready:`    | STRING        | 60s          | runtime          |
 | `events:session:` | STREAM        | none (manual)| events           |
+| `game.session.finished`, `player.banned` | STREAM | MAXLEN ~10000 | shared/streams |
+| `{stream}.dlq`    | STREAM        | MAXLEN ~10000| shared/streams (see contracts.md, "Queue and DLQ visibility") |
 | `queue:ranked`    | ZSET          | none         | queue            |
 | `queue:meta:`     | HASH          | none         | queue            |
 | `queue:pending:`  | HASH          | ~30s         | queue            |

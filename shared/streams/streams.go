@@ -36,9 +36,20 @@
 //
 // # Stream payload format
 //
-// XADD entry has a single field "payload" containing JSON-marshaled bytes
-// of whatever the publisher passed to Producer.Publish. Consumers receive
-// raw []byte and unmarshal into the expected event struct themselves.
+// XADD entry has a field "payload" containing JSON-marshaled bytes of
+// whatever the publisher passed to Producer.Publish. Consumers receive raw
+// []byte and unmarshal into the expected event struct themselves.
+//
+// When the publisher had an active span, the entry also carries the W3C
+// trace context as fields "traceparent" (and "tracestate" when set). The
+// Worker extracts them and runs the handler inside a consumer span that is
+// a child of the producer span, so the handler's ctx carries the trace.
+// Entries without those fields (older publishers) start a new trace.
+//
+// # Metrics
+//
+// The Worker exports Prometheus metrics on the default registry (served by
+// every service's /metrics). See metrics.go for names and labels.
 package streams
 
 import (

@@ -270,6 +270,86 @@ to that replica. Every ws-gateway replica must broadcast independently.
 (room messages, DMs), notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
 
+### Trace context on async hops
+
+The async transports carry the publisher's W3C trace context so a trace
+started by an HTTP or gRPC request continues through its consumers. Helpers
+live in `shared/tracing` (`Inject`, `StartConsumer`); all fields are
+optional and consumers MUST accept messages without them (older builds,
+untraced callers). Consumers then start a new root trace.
+
+| Transport | Where the context travels | Producer helper | Consumer side |
+|---|---|---|---|
+| Redis Streams | extra entry fields `traceparent`, `tracestate` next to `payload` | `streams.Producer.Publish` | `streams.Worker` (span `process <stream>`) |
+| Asynq | task headers `traceparent`, `tracestate` (payload unchanged) | `asynqx.NewTask(ctx, ...)` | `mux.Use(asynqx.Middleware())` (span `process <queue>`) |
+| Pub/Sub service events | `trace` object in the event `Meta` (`events.Meta.Trace`) | set `Meta.Trace = tracing.Inject(ctx)` | ws-gateway consumer |
+| Room channels `ws:room:*` | envelope field `t` (`ws.FilteredEnvelope.Trace`) | `ws.NewRoomMessage` | ws-gateway hub (span `process ws:room`) |
+| Player channels `ws:player:*` | leading `_trace` key in the event JSON | `ws.NewPlayerMessage` | ws-gateway hub strips it (`ws.DecodePlayerMessage`), span `process ws:player` |
+
+The current ws-gateway never forwards trace fields to browsers. A gateway
+build older than the publisher forwards `_trace` as an unknown key, which
+clients ignore.
+
+Known gaps (producers that do not inject yet, so their consumers start a new
+trace): game-server turn/ready timers and match-service match expiry (the
+enqueue sites and the timer handlers have no request context to pass),
+match-service `bot:activate:*` (enqueued from a background tick; bot-runner
+runs no tracing), chat-service player-channel events (their envelope is
+forwarded to clients as is), and the ws-gateway `ws.connection` span, which
+is not linked to the upgrade request.
+
+### Queue and DLQ visibility
+
+Every service that runs a `streams.Worker` or owns an Asynq queue exposes
+these on its `/metrics` endpoint. Names are stable: dashboards and alert
+rules depend on them.
+
+**Redis Streams** (labels `stream`, `group`; gauges refreshed every 15s):
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `recess_stream_messages_processed_total{result}` | counter | entries handled; `result` = `ok`, `retry`, `dlq`, `skipped`, `malformed` |
+| `recess_stream_handler_duration_seconds` | histogram | handler time per entry |
+| `recess_stream_group_pending` | gauge | delivered but not acked (XINFO GROUPS `pending`) |
+| `recess_stream_group_lag` | gauge | not yet delivered to the group (XINFO GROUPS `lag`; -1 when Redis cannot compute it) |
+| `recess_stream_group_oldest_pending_age_seconds` | gauge | seconds since the oldest pending entry was produced (ID timestamp, not delivery time) |
+| `recess_stream_dlq_length{stream,dlq}` | gauge | XLEN of `{stream}.dlq` |
+
+**Asynq** (label `queue`; read from Redis at scrape time by the service that
+runs the queue's server: game-server `game`, match-service `match`,
+notification-service `notification`):
+
+| Metric | Type | Meaning |
+|---|---|---|
+| `recess_asynq_queue_size{state}` | gauge | tasks by state: `pending`, `active`, `scheduled`, `retry`, `archived`, `completed`, `aggregating` |
+| `recess_asynq_queue_latency_seconds` | gauge | age of the oldest pending task |
+| `recess_asynq_tasks_processed_total` | counter | processed tasks (cumulative, stored in Redis) |
+| `recess_asynq_tasks_failed_total` | counter | failed handler runs (cumulative, stored in Redis) |
+| `recess_asynq_queue_paused` | gauge | 1 when the queue is paused |
+
+Asynq values come from Redis, so every replica reports the same
+cluster-wide numbers: aggregate with `max by (queue)`, never `sum`. The
+same applies to the Streams gauges. The per-bot `bot-activate:<botID>`
+queues are not collected (one queue per bot, short retention).
+
+**Inspecting by hand** (`redis-cli` against the shared Redis):
+
+```bash
+# Streams: group state, pending entries, DLQ contents
+XINFO GROUPS game.session.finished
+XPENDING game.session.finished rating-service - + 10
+XRANGE game.session.finished.dlq - + COUNT 10
+```
+
+A DLQ entry has fields `payload`, `original_id`, `group` (the consumer
+group that gave up), `error`, `failed_at`, and the original `traceparent`
+when the event was traced, so the failed trace can be opened in Tempo.
+To replay one, XADD its `payload` back to the source stream and XDEL it
+from the DLQ. Replay reaches every consumer group on that stream, not only
+the one named in `group` (which only records who gave up); it relies on
+each consumer being idempotent on `event_id`. Asynq archived tasks are listed with the `asynq` CLI
+(`asynq task ls --queue=<queue> --state=archived`) or Asynqmon.
+
 ---
 
 ## What stays internal (no contract needed)
