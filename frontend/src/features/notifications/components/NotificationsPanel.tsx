@@ -70,8 +70,18 @@ export function NotificationsPanel({ items, onClose, anchor, id }: Notifications
     declineMut.mutate(id)
   }
 
+  // Refresh the list (and the bell's unread badge) once the panel goes away,
+  // however it closes: the bell toggling it shut never calls onClose.
+  const invalidateRef = useRef(invalidate)
+  invalidateRef.current = invalidate
+  useEffect(
+    () => () => {
+      void invalidateRef.current()
+    },
+    [],
+  )
+
   function handleClose() {
-    invalidate()
     onClose()
   }
 

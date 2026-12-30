@@ -99,14 +99,6 @@
   box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
-.avatarTrigger:hover .avatar,
-.avatarTrigger[aria-expanded="true"] .avatar,
-.avatarTrigger:hover .avatarFallback,
-.avatarTrigger[aria-expanded="true"] .avatarFallback {
-  border-color: var(--color-interactive);
-  box-shadow: 0 0 0 2px var(--color-interactive-glow);
-}
-
 .avatar {
   display: block;
   width: 32px;
@@ -133,6 +125,14 @@
   transition:
     border-color var(--transition),
     box-shadow var(--transition);
+}
+
+.avatarTrigger:hover .avatar,
+.avatarTrigger[aria-expanded="true"] .avatar,
+.avatarTrigger:hover .avatarFallback,
+.avatarTrigger[aria-expanded="true"] .avatarFallback {
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 0 2px var(--color-interactive-glow);
 }
 
 /* User menu (ui/popover Menu): a little wider than the default. */

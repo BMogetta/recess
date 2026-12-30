@@ -3,6 +3,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { notifications } from '@/features/notifications/api'
 import { useRoomStore } from '@/stores/roomStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
@@ -98,8 +99,13 @@ describe('AppHeader overlays', () => {
     expect(bell).toHaveAttribute('aria-expanded', 'true')
     expect(bell).toHaveAttribute('aria-controls', panel.id)
     expect(container.contains(panel)).toBe(false)
+    const callsBeforeClose = vi.mocked(notifications.list).mock.calls.length
     await userEvent.click(bell)
     expect(screen.queryByTestId('notifications-panel')).toBeNull()
+    // Closing from the bell still refreshes the list and its unread badge.
+    await vi.waitFor(() =>
+      expect(vi.mocked(notifications.list).mock.calls.length).toBeGreaterThan(callsBeforeClose),
+    )
   })
 
   it('reflects the DM inbox state on the envelope and toggles it', async () => {
