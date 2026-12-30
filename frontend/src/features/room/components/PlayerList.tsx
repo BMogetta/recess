@@ -85,7 +85,9 @@ export function PlayerList({
         {t('room.playersCount', { current: players.length, max: maxPlayers })}
       </h2>
       {/* Players joining and leaving are announced. */}
-      <ol className={styles.playerList} aria-live='polite'>
+      {/* role keeps list semantics in Safari, which drops them with list-style: none. */}
+      {/* biome-ignore lint/a11y/noRedundantRoles: see above */}
+      <ol className={styles.playerList} role='list' aria-live='polite'>
         {players.map((p, seatIndex) => {
           const isSelf = p.id === currentPlayerId
           const isDropdownOpen = openDropdownId === p.id
@@ -223,6 +225,7 @@ export function PlayerList({
                 type='button'
                 className='btn btn-ghost btn-sm'
                 onClick={onAddBot}
+                aria-label={t('room.addBotToSeat', { n: players.length + i + 1 })}
                 {...testId(`empty-seat-add-bot-${i}`)}
               >
                 {t('room.addBot')}

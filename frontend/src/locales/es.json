@@ -161,6 +161,7 @@
     "leaveRoom": "Salir",
     "roomCode": "Código de sala",
     "addBot": "Agregar bot",
+    "addBotToSeat": "Agregar bot al asiento {{n}}",
     "addingBot": "Agregando...",
     "removeBot": "Quitar bot",
     "removeBotNamed": "Quitar a {{name}}",

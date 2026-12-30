@@ -41,7 +41,8 @@ export function RoomToolbar({ items, activePopover, onToggle, groupLabels, child
   useEffect(() => {
     if (!activePopover) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // Inner handlers (menus, IME composition) get the key first.
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
       onToggle(activePopover)
       toolbarRef.current
         ?.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(popoverId)}"]`)
@@ -74,7 +75,9 @@ export function RoomToolbar({ items, activePopover, onToggle, groupLabels, child
                   type='button'
                   key={item.id}
                   className={`${styles.toolbarBtn} ${activePopover === item.id ? styles.toolbarBtnActive : ''}`}
-                  onClick={() => onToggle(item.id)}
+                  onClick={() => {
+                    if (!item.disabled) onToggle(item.id)
+                  }}
                   title={item.disabled && item.disabledReason ? item.disabledReason : item.label}
                   aria-label={
                     item.disabled && item.disabledReason
@@ -83,7 +86,9 @@ export function RoomToolbar({ items, activePopover, onToggle, groupLabels, child
                   }
                   aria-expanded={activePopover === item.id}
                   aria-controls={activePopover === item.id ? popoverId : undefined}
-                  disabled={item.disabled}
+                  // aria-disabled keeps the button focusable, so keyboard
+                  // users still reach it and hear why it is unavailable.
+                  aria-disabled={item.disabled || undefined}
                   {...testId(`toolbar-${item.id}`)}
                 >
                   {item.icon}

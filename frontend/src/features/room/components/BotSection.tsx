@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BotProfile } from '@/lib/schema-generated.zod'
 import { ErrorMessage } from '@/ui/ErrorMessage'
@@ -31,6 +31,11 @@ export function BotSection({
 }: BotSectionProps) {
   const { t } = useTranslation()
   const selectId = useId()
+  const selectRef = useRef<HTMLSelectElement>(null)
+  // The panel opens from the toolbar or an empty seat; start on its control.
+  useEffect(() => {
+    selectRef.current?.focus()
+  }, [])
   const hintId = useId()
   const profileName = (name: string) =>
     KNOWN_PROFILES.has(name)
@@ -47,6 +52,7 @@ export function BotSection({
       <div className={styles.botRow}>
         <select
           id={selectId}
+          ref={selectRef}
           {...testId('add-bot-select')}
           className={`input ${styles.select}`}
           value={selectedProfile}

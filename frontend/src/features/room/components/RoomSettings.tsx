@@ -117,11 +117,10 @@ function SettingRow({ setting, value, isOwner, isPending, error, onChange }: Row
         ) : (
           <ReadonlyValue setting={setting} value={value} />
         )}
-        {isPending && (
-          <span className={styles.pending} role='status'>
-            {t('room.saving')}
-          </span>
-        )}
+        {/* Always mounted so screen readers announce the text change. */}
+        <span className={styles.pending} role='status'>
+          {isPending ? t('room.saving') : ''}
+        </span>
         {error && (
           <span id={errorId} className={styles.error} role='alert'>
             {error}

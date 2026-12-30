@@ -286,7 +286,8 @@ export function Room({ roomId }: { roomId: string }) {
   const isOwner = !isSpectator && ownerId === player.id
   // Every game needs at least two seats filled, and some need more.
   const minPlayers = Math.max(2, gameInfo?.min_players ?? 2)
-  const canStart = isOwner && view.players.length >= minPlayers
+  // Until the game's minimum is known, do not offer a start the server may refuse.
+  const canStart = isOwner && gameInfo !== null && view.players.length >= minPlayers
   const gameName = t(`lobby.gameNames.${room.game_id}`, {
     defaultValue: gameInfo?.name ?? room.game_id,
   })
@@ -301,7 +302,16 @@ export function Room({ roomId }: { roomId: string }) {
   const hasSettings = visibleDescriptors.length > 0
 
   const showBotButton = isOwner && gameHasBotAdapter && botProfiles.length > 0
-  const nextBotNumber = botNumbers(view.players).size + 1
+  // The server seats a new bot at the lowest free seat, and bots are
+  // numbered by seat, so preview the number it will get there.
+  const takenSeats = new Set(view.players.map((p, i) => p.seat ?? i))
+  let freeSeat = 0
+  while (takenSeats.has(freeSeat)) freeSeat++
+  const nextBotNumber =
+    botNumbers([
+      ...view.players,
+      { id: '__next_bot__', username: '', is_bot: true, seat: freeSeat },
+    ]).get('__next_bot__') ?? 1
 
   const toolbarItems = [
     {

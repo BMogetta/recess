@@ -96,7 +96,7 @@
 }
 
 /* Muted text instead of opacity keeps the label readable while disabled. */
-.toolbarBtn:disabled {
+.toolbarBtn[aria-disabled="true"] {
   color: var(--color-text-muted);
   background: transparent;
   border-style: dashed;
@@ -104,7 +104,7 @@
   cursor: not-allowed;
 }
 
-.toolbarBtn:hover:not(:disabled) {
+.toolbarBtn:hover:not([aria-disabled="true"]) {
   color: var(--color-text-primary);
   border-color: var(--color-border-bright);
   background: var(--color-bg-hover);
