@@ -2,8 +2,14 @@
    token; the letter in the corner repeats it for color-blind players. */
 
 .slot {
-  --cp-card-w: 64px;
-  --cp-card-h: 90px;
+  /* Height comes from --cp-card-size, which each board region sets from
+     the space it has (container query units); the width follows. */
+  --cp-card-h: var(--cp-card-size, 90px);
+  --cp-card-w: calc(var(--cp-card-h) * 0.71);
+  /* The clue pips under the card adapt to its width. */
+  container: cp-slot / inline-size;
+  width: var(--cp-card-w);
+  flex: none;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -16,8 +22,7 @@
 }
 
 .slot[data-size="sm"] {
-  --cp-card-w: 40px;
-  --cp-card-h: 56px;
+  --cp-card-h: calc(var(--cp-card-size, 90px) * 0.62);
 }
 
 button.slot {
@@ -36,6 +41,7 @@ button.slot:focus-visible {
 
 .card {
   --cp-tint: var(--color-text-secondary);
+  container: cp-card / inline-size;
   position: relative;
   display: flex;
   align-items: center;
@@ -209,13 +215,35 @@ button.slot:focus-visible {
   text-decoration: line-through;
 }
 
-@media (max-width: 640px) {
-  .slot {
-    --cp-card-w: 46px;
-    --cp-card-h: 66px;
+/* Narrow cards: pips and digits shrink so the knowledge rows never get
+   wider than the card. */
+@container cp-slot (max-width: 52px) {
+  .knowRow {
+    gap: 1px;
   }
+  .knowPip {
+    width: 5px;
+    height: 5px;
+  }
+  .knowValue {
+    font-size: var(--text-3xs);
+  }
+}
 
-  .value {
-    font-size: var(--text-xl);
+/* Small cards: smaller numerals. */
+@container cp-card (max-width: 48px) {
+  .value,
+  .backValue {
+    font-size: var(--text-lg);
+  }
+  .corner {
+    font-size: var(--text-2xs);
+  }
+}
+
+@container cp-card (max-width: 34px) {
+  .value,
+  .backValue {
+    font-size: var(--text-base);
   }
 }

@@ -616,6 +616,7 @@
     "stack": "Sistema {{color}}: {{n}} de 5",
     "score": "Puntaje {{score}}/{{max}}",
     "discardPile": "Descarte",
+    "sidePanel": "Descartes",
     "discardGroup": "{{color}}: {{values}}",
     "none": "ninguna",
     "communicationNote": "Solo los escaneos pueden compartir lo que hay en una mano: nada de pistas por chat ni por otro medio.",
