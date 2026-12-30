@@ -1,0 +1,210 @@
+import { describe, expect, it } from 'vitest'
+import { Accent, ColorVision } from '@/lib/preferences'
+import { hasRule, type Prefs, prefColor, tokenValue } from './preferenceTokens'
+import { contrast, over, type RGBA, THEMES } from './themeTokens'
+
+// Every preference that touches colour must keep WCAG AA in every theme:
+// 4.5:1 for text, 3:1 for the focus ring and for borders (non-text
+// contrast). These read the palettes from the CSS, so a token edit that
+// breaks contrast fails here.
+
+const SURFACES = [
+  '--color-bg-base',
+  '--color-bg-surface',
+  '--color-bg-elevated',
+  '--color-bg-hover',
+]
+const TEXT_TOKENS = [
+  '--color-text-primary',
+  '--color-text-secondary',
+  '--color-text-muted',
+  '--color-interactive',
+  '--color-interactive-muted',
+  '--color-danger',
+  '--color-success',
+  '--color-warning',
+]
+const ACCENTS = Object.values(Accent)
+
+function accentPrefs(accent: string): Prefs {
+  return accent === Accent.Default ? {} : { accent }
+}
+
+function minOnSurfaces(theme: string, token: string, prefs: Prefs): number {
+  const fg = prefColor(theme, token, prefs)
+  return Math.min(...SURFACES.map(s => contrast(fg, prefColor(theme, s, prefs))))
+}
+
+/** Contrast of a translucent ring or border against the surface it sits on. */
+function minOverlayOnSurfaces(theme: string, token: string, prefs: Prefs): number {
+  const top = prefColor(theme, token, prefs)
+  return Math.min(
+    ...SURFACES.map(s => {
+      const base = prefColor(theme, s, prefs)
+      return contrast(over(top, base), base)
+    }),
+  )
+}
+
+describe('accent colours', () => {
+  for (const theme of Object.keys(THEMES)) {
+    for (const accent of ACCENTS) {
+      for (const highContrast of [false, true]) {
+        const prefs: Prefs = {
+          ...accentPrefs(accent),
+          ...(highContrast ? { contrast: 'high' } : {}),
+        }
+        const label = `${theme} / ${accent}${highContrast ? ' / high contrast' : ''}`
+
+        it(`${label}: accent text reads on every surface (>= 4.5:1)`, () => {
+          for (const token of ['--color-interactive', '--color-interactive-muted']) {
+            expect(minOnSurfaces(theme, token, prefs), token).toBeGreaterThanOrEqual(4.5)
+          }
+        })
+
+        it(`${label}: page background reads on the accent fills (>= 4.5:1)`, () => {
+          const base = prefColor(theme, '--color-bg-base', prefs)
+          for (const fill of ['--color-interactive', '--color-interactive-hover']) {
+            expect(contrast(base, prefColor(theme, fill, prefs)), fill).toBeGreaterThanOrEqual(4.5)
+          }
+        })
+
+        it(`${label}: the focus ring stands out from every surface (>= 3:1)`, () => {
+          expect(minOverlayOnSurfaces(theme, '--color-focus-ring', prefs)).toBeGreaterThanOrEqual(3)
+        })
+      }
+    }
+  }
+
+  it('defines every accent for every theme', () => {
+    for (const theme of ['dark', 'light', 'slate', 'ivory']) {
+      for (const accent of ACCENTS.filter(a => a !== Accent.Default)) {
+        expect(hasRule({ theme, accent }), `${theme} / ${accent}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('high contrast', () => {
+  const prefs: Prefs = { contrast: 'high' }
+  for (const theme of Object.keys(THEMES)) {
+    it(`${theme}: every text token still reads on every surface (>= 4.5:1)`, () => {
+      for (const token of TEXT_TOKENS) {
+        expect(minOnSurfaces(theme, token, prefs), token).toBeGreaterThanOrEqual(4.5)
+      }
+    })
+
+    it(`${theme}: secondary and muted text are stronger (>= 7:1)`, () => {
+      for (const token of ['--color-text-secondary', '--color-text-muted']) {
+        expect(minOnSurfaces(theme, token, prefs), token).toBeGreaterThanOrEqual(7)
+      }
+    })
+
+    it(`${theme}: borders are opaque and reach 3:1 on every surface`, () => {
+      for (const token of ['--color-border', '--color-border-bright', '--color-card-border']) {
+        expect(prefColor(theme, token, prefs)[3], `${token} alpha`).toBe(1)
+        expect(minOnSurfaces(theme, token, prefs), token).toBeGreaterThanOrEqual(3)
+      }
+    })
+
+    it(`${theme}: no translucent backdrop or grain`, () => {
+      expect(prefColor(theme, '--color-bg-overlay', prefs)[3]).toBe(1)
+      expect(tokenValue(theme, '--noise-opacity', prefs)).toBe('0')
+    })
+
+    it(`${theme}: high contrast also wins over an accent's tinted borders`, () => {
+      const withAccent = prefColor(theme, '--color-border', { ...prefs, accent: Accent.Teal })
+      expect(withAccent).toEqual(prefColor(theme, '--color-border', prefs))
+    })
+  }
+})
+
+// --- Colour vision ---------------------------------------------------------
+
+// Machado, Oliveira and Fernandes (2009), severity 1.0, applied to linear RGB.
+const CVD: Record<string, number[][]> = {
+  protanopia: [
+    [0.152_286, 1.052_583, -0.204_868],
+    [0.114_503, 0.786_281, 0.099_216],
+    [-0.003_882, -0.048_116, 1.051_998],
+  ],
+  deuteranopia: [
+    [0.367_322, 0.860_646, -0.227_968],
+    [0.280_085, 0.672_501, 0.047_413],
+    [-0.011_82, 0.042_94, 0.968_881],
+  ],
+  tritanopia: [
+    [1.255_528, -0.076_749, -0.178_779],
+    [-0.078_411, 0.930_809, 0.147_602],
+    [0.004_733, 0.691_367, 0.3039],
+  ],
+}
+
+const toLinear = (c: number) => {
+  const s = c / 255
+  return s <= 0.040_45 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+}
+
+/** OKLab coordinates of a colour as a viewer with `type` would see it. */
+function seenAs([r, g, b]: RGBA, type: string): [number, number, number] {
+  const lin = [r, g, b].map(toLinear)
+  const [lr, lg, lb] = CVD[type].map(row =>
+    Math.min(1, Math.max(0, row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2])),
+  )
+  const l = Math.cbrt(0.412_221_470_8 * lr + 0.536_332_536_3 * lg + 0.051_445_992_9 * lb)
+  const m = Math.cbrt(0.211_903_498_2 * lr + 0.680_699_545_1 * lg + 0.107_396_956_6 * lb)
+  const s = Math.cbrt(0.088_302_461_9 * lr + 0.281_718_837_6 * lg + 0.629_978_700_5 * lb)
+  return [
+    0.210_454_255_3 * l + 0.793_617_785 * m - 0.004_072_046_8 * s,
+    1.977_998_495_1 * l - 2.428_592_205 * m + 0.450_593_709_9 * s,
+    0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766 * s,
+  ]
+}
+
+function distance(theme: string, a: string, b: string, type: string, prefs: Prefs): number {
+  const p = seenAs(prefColor(theme, a, prefs), type)
+  const q = seenAs(prefColor(theme, b, prefs), type)
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+}
+
+describe('colour vision palettes', () => {
+  const types = Object.values(ColorVision).filter(v => v !== ColorVision.Default)
+  for (const theme of Object.keys(THEMES)) {
+    for (const type of types) {
+      const prefs: Prefs = { cvd: type }
+
+      it(`${theme} / ${type}: state colours read as text (>= 4.5:1)`, () => {
+        for (const token of ['--color-danger', '--color-success', '--color-warning']) {
+          expect(minOnSurfaces(theme, token, prefs), token).toBeGreaterThanOrEqual(4.5)
+        }
+        const base = prefColor(theme, '--color-bg-base', prefs)
+        expect(contrast(base, prefColor(theme, '--color-danger', prefs))).toBeGreaterThanOrEqual(
+          4.5,
+        )
+      })
+
+      // OKLab distance as the viewer sees it: 0.15 keeps danger and success
+      // clearly apart (the default palette sits near 0.05 for red-green
+      // deficiencies), 0.1 keeps warning apart from both.
+      it(`${theme} / ${type}: danger, success and warning stay apart for that viewer`, () => {
+        expect(
+          distance(theme, '--color-danger', '--color-success', type, prefs),
+        ).toBeGreaterThanOrEqual(0.15)
+        expect(
+          distance(theme, '--color-danger', '--color-warning', type, prefs),
+        ).toBeGreaterThanOrEqual(0.1)
+        expect(
+          distance(theme, '--color-success', '--color-warning', type, prefs),
+        ).toBeGreaterThanOrEqual(0.1)
+      })
+    }
+
+    it(`${theme}: the red-green palettes separate danger from success better than the default`, () => {
+      for (const type of ['protanopia', 'deuteranopia']) {
+        expect(
+          distance(theme, '--color-danger', '--color-success', type, { cvd: type }),
+        ).toBeGreaterThan(distance(theme, '--color-danger', '--color-success', type, {}))
+      }
+    })
+  }
+})

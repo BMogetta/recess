@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import type { CSSProperties } from 'react'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import { poseSpring } from './animations'
 import { Card } from './Card'
@@ -26,6 +27,7 @@ export function CardPile<T>({
   size = 'md',
 }: CardPileProps<T>) {
   const anchorRef = useAnchor(anchorName, faceDown)
+  const motionScale = useMotionScale()
   const isEmpty = count === 0
   const layers = Math.min(count, MAX_LAYERS)
   // Edge thickness under the top card, 1px per ~3 cards, capped.
@@ -55,7 +57,7 @@ export function CardPile<T>({
             className={styles.layer}
             initial={false}
             animate={{ x: -depth * 2, y: depth * 2 }}
-            transition={poseSpring}
+            transition={scaleTransition(poseSpring, motionScale)}
             style={{ zIndex: i }}
           >
             <Card

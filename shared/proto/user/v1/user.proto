@@ -4,6 +4,7 @@
 //                        friendship status for DM/room join validation)
 //          notification-service (accept friend request on notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
+//          any service that creates game invites (CanInviteToGame)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -37,6 +38,13 @@ service UserService {
   // ws-gateway before it exposes presence. Unknown player IDs are reported
   // visible: they have no setting and no presence key either.
   rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse);
+
+  // CanInviteToGame decides whether inviter may send invitee a game invite:
+  // never across a block, and only between friends when the invitee set
+  // allow_game_invites=friends_only. Whichever service creates game invites
+  // must call it and drop the invite when allowed=false; user-service owns
+  // both inputs, so callers never read them directly.
+  rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -90,4 +98,16 @@ message GetPresenceVisibilityRequest {
 
 message GetPresenceVisibilityResponse {
   map<string, bool> visible = 1; // player UUID -> show_online_status
+}
+
+// --- Game invites ------------------------------------------------------------
+
+message CanInviteToGameRequest {
+  string inviter_id = 1; // UUID
+  string invitee_id = 2; // UUID
+}
+
+message CanInviteToGameResponse {
+  bool   allowed = 1;
+  string reason  = 2; // "" when allowed | "blocked" | "friends_only"
 }

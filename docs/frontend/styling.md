@@ -57,6 +57,38 @@ Four built-in themes, switchable at runtime via `data-theme` attribute on `<html
 | Slate | `data-theme="slate"` | Indigo on cold blue-grey ("Strategy Room") |
 | Ivory | `data-theme="ivory"` | Moss green on clean white ("Academy Hall") |
 
+### 4. Player preferences
+
+Settings > Appearance adds preferences on top of the theme.
+`lib/preferences.ts` (`applyPreferences`, called by the settings store) mirrors
+each one onto an attribute of `<html>`, and `styles/preferences.css`, loaded
+after `global.css`, maps the attributes to token values. Components never read
+the settings: they use the tokens, so every preference works in every theme
+and in every component that follows these rules.
+
+| Preference | Attribute | Tokens it moves |
+|------------|-----------|-----------------|
+| Font family | `data-font` | `--font-body` (and `--font-display` for Atkinson Hyperlegible and OpenDyslexic) |
+| Font size | `data-font-size` | root `font-size` (87.5% / 112.5%), so every `rem` token follows |
+| Accent colour | `data-accent` | `--color-interactive*`, glow, borders; the focus ring is mixed from the accent |
+| Density | `data-density` | `--density`, the multiplier inside every `--space-N` |
+| High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain |
+| Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
+| Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |
+
+`styles/__tests__/preferences-contrast.test.ts` parses `preferences.css` and
+checks, for every theme: accent text and fills at 4.5:1 and the focus ring at
+3:1 for each accent; high contrast text and borders; colour vision palettes
+at 4.5:1 that stay apart when the deficiency is simulated. A new token that
+one of these preferences should move goes into `preferences.css` for all four
+themes, and the test keeps it honest.
+
+Colour vision palettes only make colour a better cue; it is never the only
+one. Game factions, cable colours and goods also differ by glyph, letter or
+shape (Borderwatch faction glyphs, Containment Protocol letters and pip
+shapes, Central Yard token outlines). Follow that for any new colour-coded
+piece.
+
 ## Spacing
 
 Always use `--space-N` tokens. Never hardcode pixel values for spacing.
@@ -68,16 +100,41 @@ Always use `--space-N` tokens. Never hardcode pixel values for spacing.
 --space-4: 16px   --space-8: 32px
 ```
 
+Each value is multiplied by `--density` (1, or 0.75 with the compact density
+preference), so spacing written with the tokens follows the preference.
+
 ## Typography
 
 ```css
 --font-display: "Cinzel"        /* headings, serif */
---font-mono: "JetBrains Mono"   /* code, monospace */
+--font-mono: "JetBrains Mono"   /* the house face, monospace */
+--font-body: var(--font-mono)   /* body and control text; the font preference swaps it */
 
 --text-xs through --text-2xl    /* all rem-based, scaled by --font-scale */
 ```
 
-`--font-scale` is a unitless multiplier (default `1`). Users can change it at runtime. All `--text-*` tokens are pre-multiplied -- never multiply by `--font-scale` again.
+Use `--font-body` for text and form controls, so the font family preference
+reaches it. The preference faces (Atkinson Hyperlegible, OpenDyslexic, Libre
+Baskerville) are self-hosted under `public/fonts/<family>/` with their SIL
+OFL licence file, declared in `styles/fonts.css` and never preloaded: a
+browser fetches a face only once text uses it, so only the chosen one loads.
+
+`--font-scale` is a unitless multiplier (default `1`) for the viewport steps
+below. All `--text-*` tokens are pre-multiplied -- never multiply by
+`--font-scale` again. The font size preference scales the root font size
+instead, so it composes with these steps.
+
+## Motion
+
+Write every CSS duration as `calc(<time> * var(--motion-scale))` (or use
+`--transition`, which already is), so the animation speed preference reaches
+it. Motion (the `motion` package) has no global multiplier: with speed none
+or reduce motion, `MotionGlobalConfig.skipAnimations` finishes every
+animation instantly; for speed fast, wrap a transition in `scaleTransition(t,
+useMotionScale())` (`hooks/useMotionPreference`). Use
+`useReducedMotionPreference()` instead of Motion's `useReducedMotion()`,
+which only reads the OS setting. Timings that gate game logic (dice roll
+timers) keep their speed and only honour reduce motion.
 
 ## Z-Index Scale
 
@@ -180,7 +237,8 @@ Never use `min-width` unless building a genuinely mobile-first component. For fo
 
 - Semantic elements: `<button>` for actions, `<a>` for navigation
 - Every `<input>` needs `<label>` via `htmlFor` or `aria-label`
-- Focus rings: never `outline: none` without `box-shadow` using `var(--color-focus-ring)`
+- Focus rings: never `outline: none` without `box-shadow` using `var(--color-focus-ring)` (mixed from the accent, 3:1 on every surface)
+- Colour is never the only cue: pair it with a glyph, letter, shape or pattern
 - Dynamic content: `aria-live="polite"` on game state, chat, turn changes
 - Game boards: `role` + `aria-label` on non-native elements
 - Modals: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`

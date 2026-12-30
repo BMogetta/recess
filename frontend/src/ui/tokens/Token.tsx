@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import { getClaimVariants, tokenSpring } from './animations'
 import styles from './Token.module.css'
@@ -14,6 +15,7 @@ export function Token({
   motionProps,
 }: TokenProps) {
   const isClaimed = claimedBy !== null
+  const motionScale = useMotionScale()
   const isClickable = !disabled && !!onClick
 
   const variants = getClaimVariants(DEFAULT_CLAIM_OFFSET)
@@ -32,7 +34,7 @@ export function Token({
       data-disabled={disabled}
       variants={variants}
       animate={animateState}
-      transition={tokenSpring}
+      transition={scaleTransition(tokenSpring, motionScale)}
       onClick={isClickable ? onClick : undefined}
       aria-label={isClaimed ? `Token claimed by ${claimedBy}` : 'Unclaimed token'}
       {...testId('token')}

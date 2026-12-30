@@ -202,12 +202,17 @@ Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scr
 
 ##### Typography & Units
 
-- `--font-scale` is a **unitless multiplier** (default `1`). Users can change it
-  at runtime via JS (`document.documentElement.style.setProperty('--font-scale', n)`).
+- `--font-scale` is a **unitless multiplier** (default `1`) for the viewport
+  steps (see Responsive). The player's font size preference scales the root
+  font size instead (`data-font-size` on `<html>`), so the two compose.
 - All `--text-*` tokens are already pre-multiplied: `calc(Nrem * var(--font-scale))`.
   Never multiply by `--font-scale` again at the usage site.
+- Text and form controls use `--font-body` (the house face, JetBrains Mono, by
+  default); the font family preference swaps it. `--font-mono` is only for
+  text that must stay monospace.
 - Typography → always `rem`-based tokens (`--text-sm`, `--text-base`, etc.)
-- Component spacing → `--space-N` tokens (px internally, scale with layout not font)
+- Component spacing → `--space-N` tokens (px internally, scale with layout not font,
+  and multiplied by `--density` for the density preference)
 - Borders, radius, shadows → raw `px` values, they do not scale with font
 - Never hardcode color values in component rules — always use semantic tokens
   (`--color-interactive-glow`, not `rgba(212, 168, 83, 0.2)`)
@@ -218,6 +223,33 @@ Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scr
 - Spacing only via `--space-N` tokens, never hardcoded pixel values
 - Z-index only via `--z-*` scale tokens (`--z-dropdown`, `--z-modal`, `--z-toast`, etc.)
 - For themes, the accent color is always `--color-interactive`
+- CSS durations: `calc(<time> * var(--motion-scale))` or `var(--transition)`, so the
+  animation speed preference (1, 0.5, 0) reaches them
+
+##### Player preferences
+
+Settings > Appearance preferences (font family and size, accent, density,
+high contrast, colour vision palette, animation speed) apply through tokens
+only: `applyPreferences` (`src/lib/preferences.ts`) mirrors each one onto a
+`data-*` attribute of `<html>`, and `src/styles/preferences.css` (loaded after
+`global.css`) maps the attributes to token values for each of the four themes.
+Components never read these settings.
+
+- A token one of these preferences should move gets a value in
+  `preferences.css` for every theme. `styles/__tests__/preferences-contrast.test.ts`
+  checks every accent (text and fills 4.5:1, focus ring 3:1), high contrast
+  (secondary and muted text 7:1, opaque borders 3:1) and colour vision palette
+  (4.5:1, and apart under a simulated deficiency) in every theme.
+- Colour is never the only cue: factions, cable colours and other colour-coded
+  pieces also differ by glyph, letter, shape or pattern.
+- Motion (the `motion` package): use `useReducedMotionPreference()` instead of
+  `useReducedMotion()` (it adds the player's reduce motion and speed none), and
+  `scaleTransition(t, useMotionScale())` for the fast speed. Speed none sets
+  `MotionGlobalConfig.skipAnimations`. Timings that gate game logic keep their
+  speed.
+- Preference fonts are self-hosted under `public/fonts/<family>/` with their
+  OFL licence file and declared in `styles/fonts.css` without preloading, so
+  only the chosen face downloads. No third-party font host.
 
 ##### Components
 

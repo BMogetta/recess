@@ -77,6 +77,16 @@ State is split across five domain-focused Zustand stores under `src/stores/`:
 | `useQueueStore` | `queueStore.ts` | Matchmaking status (`idle` / `queued` / `match_found`) |
 | `useSettingsStore` | `settingsStore.ts` | Resolved player settings with localStorage cache + backend sync |
 
+Every settings change goes through `applyPreferences` (`src/lib/preferences.ts`),
+which mirrors the visual preferences onto `<html>` attributes that
+`styles/preferences.css` turns into tokens (see `docs/frontend/styling.md`,
+"Player preferences"). The do-not-disturb window is checked on the client by
+`isQuietHours` (`src/lib/quietHours.ts`): notifications keep arriving and are
+stored, and while the window is on the SFX engine plays no notification sound.
+Any future toast for an incoming notification must check it too. The "game
+invites from non-friends" preference is enforced by user-service
+(`CanInviteToGame` gRPC, see `shared/contracts.md`), not by the client.
+
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 
 ### WebSocket

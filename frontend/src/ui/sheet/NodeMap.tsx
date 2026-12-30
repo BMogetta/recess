@@ -1,5 +1,6 @@
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
+import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import { Mark } from './Mark'
 import styles from './Sheet.module.css'
@@ -55,7 +56,8 @@ export function NodeMap({
   onActivate,
   onErase,
 }: NodeMapProps) {
-  const reduced = useReducedMotion() ?? false
+  const reduced = useReducedMotionPreference()
+  const motionScale = useMotionScale()
   const byId = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes])
   const [focusId, setFocusId] = useState<string | null>(null)
   const refs = useRef(new Map<string, HTMLButtonElement>())
@@ -120,7 +122,10 @@ export function NodeMap({
                   y2={b.y}
                   initial={reduced ? false : { pathLength: 0 }}
                   animate={{ pathLength: 1 }}
-                  transition={{ duration: reduced ? 0 : 0.45, ease: [0.4, 0, 0.2, 1] }}
+                  transition={{
+                    duration: reduced ? 0 : 0.45 * motionScale,
+                    ease: [0.4, 0, 0.2, 1],
+                  }}
                 />
               )}
             </g>

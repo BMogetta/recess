@@ -1,0 +1,281 @@
+/* =============================================================================
+   PLAYER PREFERENCES
+   Settings > Appearance. lib/preferences.ts mirrors each preference onto an
+   attribute of <html> (data-font, data-font-size, data-accent, data-density,
+   data-contrast, data-cvd, data-motion); the rules below turn those
+   attributes into token values, so components only ever read tokens.
+   Loaded after global.css: a rule here beats the theme block it overrides by
+   source order or by specificity. High contrast comes last so it wins over
+   the accent borders. Unit tests (styles/__tests__) parse this file and check
+   the contrast of every accent, high contrast and colour vision palette in
+   every theme.
+   ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   Font family and size
+   The faces are declared in fonts.css and download only once used. The two
+   legibility faces also replace the display face (Cinzel's capitals are hard
+   to read for the players who pick them); the classic serif keeps it.
+   Font size scales the root font size, so every rem token follows it and
+   the --font-scale viewport steps in global.css still apply on top.
+   ----------------------------------------------------------------------------- */
+
+[data-font="atkinson"] {
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-display: var(--font-body);
+}
+
+[data-font="opendyslexic"] {
+  --font-body: "OpenDyslexic", system-ui, sans-serif;
+  --font-display: var(--font-body);
+}
+
+[data-font="serif"] {
+  --font-body: "Libre Baskerville", Georgia, serif;
+}
+
+[data-font-size="small"] {
+  font-size: 87.5%;
+}
+
+[data-font-size="large"] {
+  font-size: 112.5%;
+}
+
+/* -----------------------------------------------------------------------------
+   Density: spacing tokens multiply by --density; type is untouched.
+   ----------------------------------------------------------------------------- */
+
+[data-density="compact"] {
+  --density: 0.75;
+}
+
+/* -----------------------------------------------------------------------------
+   Animation speed. "none" is also what reduce motion maps to.
+   ----------------------------------------------------------------------------- */
+
+[data-motion="fast"] {
+  --motion-scale: 0.5;
+}
+
+[data-motion="none"] {
+  --motion-scale: 0;
+}
+
+/* -----------------------------------------------------------------------------
+   Accent colours: one curated set, tuned per theme. Each value reads at
+   4.5:1 on every surface of its theme, the page background reads at 4.5:1 on
+   the accent and hover fills, and the focus ring (mixed from the accent in
+   global.css) reaches 3:1. Borders and glow follow the accent.
+   ----------------------------------------------------------------------------- */
+
+[data-accent="rose"],
+[data-accent="teal"],
+[data-accent="azure"],
+[data-accent="violet"] {
+  --color-interactive-glow: color-mix(in srgb, var(--color-interactive) 15%, transparent);
+  --color-border: color-mix(in srgb, var(--color-interactive) 12%, transparent);
+  --color-border-bright: color-mix(in srgb, var(--color-interactive) 35%, transparent);
+  --color-card-border: color-mix(in srgb, var(--color-interactive) 22%, transparent);
+}
+
+/* Obsidian */
+[data-theme="dark"][data-accent="rose"] {
+  --color-interactive: #d0717f;
+  --color-interactive-hover: #e88794;
+  --color-interactive-dim: #66232f;
+  --color-interactive-muted: #c2767f;
+}
+[data-theme="dark"][data-accent="teal"] {
+  --color-interactive: #009e98;
+  --color-interactive-hover: #00b4ad;
+  --color-interactive-dim: #00423f;
+  --color-interactive-muted: #2c9a94;
+}
+[data-theme="dark"][data-accent="azure"] {
+  --color-interactive: #4694d2;
+  --color-interactive-hover: #5daae9;
+  --color-interactive-dim: #003c67;
+  --color-interactive-muted: #5691c1;
+}
+[data-theme="dark"][data-accent="violet"] {
+  --color-interactive: #a27dcb;
+  --color-interactive-hover: #b892e3;
+  --color-interactive-dim: #482c63;
+  --color-interactive-muted: #9b7ebd;
+}
+
+/* Parchment */
+[data-theme="light"][data-accent="rose"] {
+  --color-interactive: #873745;
+  --color-interactive-hover: #712332;
+  --color-interactive-dim: #be7881;
+  --color-interactive-muted: #804049;
+}
+[data-theme="light"][data-accent="teal"] {
+  --color-interactive: #005c58;
+  --color-interactive-hover: #004844;
+  --color-interactive-dim: #35948f;
+  --color-interactive-muted: #005f5a;
+}
+[data-theme="light"][data-accent="azure"] {
+  --color-interactive: #005589;
+  --color-interactive-hover: #004174;
+  --color-interactive-dim: #5b90bd;
+  --color-interactive-muted: #215780;
+}
+[data-theme="light"][data-accent="violet"] {
+  --color-interactive: #624284;
+  --color-interactive-hover: #4f2e6f;
+  --color-interactive-dim: #9a80b9;
+  --color-interactive-muted: #61487c;
+}
+
+/* Slate */
+[data-theme="slate"][data-accent="rose"] {
+  --color-interactive: #d97986;
+  --color-interactive-hover: #f18e9b;
+  --color-interactive-dim: #6d2a36;
+  --color-interactive-muted: #c97c85;
+}
+[data-theme="slate"][data-accent="teal"] {
+  --color-interactive: #00a69f;
+  --color-interactive-hover: #1dbcb5;
+  --color-interactive-dim: #004946;
+  --color-interactive-muted: #37a29c;
+}
+[data-theme="slate"][data-accent="azure"] {
+  --color-interactive: #4d9ad8;
+  --color-interactive-hover: #63b1f0;
+  --color-interactive-dim: #00426d;
+  --color-interactive-muted: #5c97c8;
+}
+[data-theme="slate"][data-accent="violet"] {
+  --color-interactive: #aa84d4;
+  --color-interactive-hover: #c09aeb;
+  --color-interactive-dim: #4e336b;
+  --color-interactive-muted: #a386c5;
+}
+
+/* Ivory */
+[data-theme="ivory"][data-accent="rose"] {
+  --color-interactive: #944250;
+  --color-interactive-hover: #7d2e3d;
+  --color-interactive-dim: #cb848d;
+  --color-interactive-muted: #8c4b54;
+}
+[data-theme="ivory"][data-accent="teal"] {
+  --color-interactive: #006763;
+  --color-interactive-hover: #00534f;
+  --color-interactive-dim: #43a09b;
+  --color-interactive-muted: #006a66;
+}
+[data-theme="ivory"][data-accent="azure"] {
+  --color-interactive: #156195;
+  --color-interactive-hover: #004d80;
+  --color-interactive-dim: #679dca;
+  --color-interactive-muted: #2d628c;
+}
+[data-theme="ivory"][data-accent="violet"] {
+  --color-interactive: #6f4e92;
+  --color-interactive-hover: #5b3b7c;
+  --color-interactive-dim: #a88ec7;
+  --color-interactive-muted: #6d548a;
+}
+
+/* -----------------------------------------------------------------------------
+   Colour vision palettes: the state colours (danger, success, warning) and
+   the sheet tints move to hues the chosen deficiency still tells apart
+   (based on the Okabe-Ito set, tuned for 4.5:1 text contrast per theme). A
+   unit test simulates each deficiency and checks the colours stay apart.
+   Protanopia and deuteranopia confuse the same red-green axis and share a
+   palette. Colour is never the only cue: game factions and colour-coded
+   pieces also differ by glyph, letter or shape.
+   ----------------------------------------------------------------------------- */
+
+[data-theme="dark"][data-cvd="protanopia"],
+[data-theme="dark"][data-cvd="deuteranopia"],
+[data-theme="slate"][data-cvd="protanopia"],
+[data-theme="slate"][data-cvd="deuteranopia"] {
+  --color-danger: #f08040;
+  --color-success: #4aa3f0;
+  --color-warning: #ece05a;
+  --color-sheet-tint-blue: #c79bff;
+  --color-sheet-tint-green: #4aa3f0;
+}
+
+[data-theme="light"][data-cvd="protanopia"],
+[data-theme="light"][data-cvd="deuteranopia"],
+[data-theme="ivory"][data-cvd="protanopia"],
+[data-theme="ivory"][data-cvd="deuteranopia"] {
+  --color-danger: #6a1200;
+  --color-success: #00508f;
+  --color-warning: #6e5000;
+  --color-sheet-tint-blue: #5a3aa8;
+  --color-sheet-tint-green: #00508f;
+}
+
+[data-theme="dark"][data-cvd="tritanopia"],
+[data-theme="slate"][data-cvd="tritanopia"] {
+  --color-danger: #ff6688;
+  --color-success: #2fb5ac;
+  --color-warning: #ffc9a0;
+  --color-sheet-tint-blue: #8fd8ff;
+  --color-sheet-tint-green: #2fb5ac;
+}
+
+[data-theme="light"][data-cvd="tritanopia"],
+[data-theme="ivory"][data-cvd="tritanopia"] {
+  --color-danger: #9a1038;
+  --color-success: #00555e;
+  --color-warning: #5a4a00;
+  --color-sheet-tint-blue: #4a2a9a;
+  --color-sheet-tint-green: #00555e;
+}
+
+/* -----------------------------------------------------------------------------
+   High contrast: secondary and muted text reach 7:1 on every surface,
+   borders become opaque and reach 3:1, and the translucent layers (modal
+   backdrop, grain overlay) turn opaque or off.
+   ----------------------------------------------------------------------------- */
+
+[data-contrast="high"] {
+  --color-bg-overlay: var(--color-bg-base);
+  --noise-opacity: 0;
+}
+
+[data-theme="dark"][data-contrast="high"] {
+  --color-text-secondary: #dcd8cd;
+  --color-text-muted: #c9c5ba;
+  --color-border: #8d8b82;
+  --color-border-bright: #c9c5ba;
+  --color-card-border: #aba79c;
+  --color-sheet-line: #8d8b82;
+}
+
+[data-theme="slate"][data-contrast="high"] {
+  --color-text-secondary: #d2d8e8;
+  --color-text-muted: #bfc6db;
+  --color-border: #8990b1;
+  --color-border-bright: #bfc6db;
+  --color-card-border: #a6aec4;
+  --color-sheet-line: #8990b1;
+}
+
+[data-theme="light"][data-contrast="high"] {
+  --color-text-secondary: #2c1810;
+  --color-text-muted: #3d2a1c;
+  --color-border: #6d5a48;
+  --color-border-bright: #3d2a1c;
+  --color-card-border: #553720;
+  --color-sheet-line: #6d5a48;
+}
+
+[data-theme="ivory"][data-contrast="high"] {
+  --color-text-secondary: #1e1e1e;
+  --color-text-muted: #333333;
+  --color-border: #6a6a62;
+  --color-border-bright: #333333;
+  --color-card-border: #4a4a4a;
+  --color-sheet-line: #6a6a62;
+}

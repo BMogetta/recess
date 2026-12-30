@@ -135,7 +135,7 @@
   border: 1.5px solid var(--color-border-bright);
   border-top-color: var(--color-interactive);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin calc(0.8s * var(--motion-scale)) linear infinite;
   flex-shrink: 0;
 }
 

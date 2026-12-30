@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { centerDelta, drawSpring, flightSpring, poseSpring, reflowSpring } from './animations'
 import { Card } from './Card'
 import styles from './TableCard.module.css'
@@ -169,6 +170,7 @@ export function TableCard({
 }: TableCardProps) {
   const registry = useCardRegistry()
   const reduced = useReducedCardMotion()
+  const motionScale = useMotionScale()
   const instanceKey = useId()
   const slotRef = useRef<HTMLDivElement | null>(null)
   const flightRef = useRef<HTMLDivElement | null>(null)
@@ -280,7 +282,10 @@ export function TableCard({
       if (travels) setFlying(true)
       // Nothing to watch travel: show the face right away.
       else setHoldFaceDown(false)
-      const spring = origin.enter === 'anchor' ? drawSpring : flightSpring
+      const spring = scaleTransition(
+        origin.enter === 'anchor' ? drawSpring : flightSpring,
+        motionScale,
+      )
       controls.push(animate(fx, 0, spring), animate(fy, 0, spring), animate(fs, 1, spring))
       Promise.all(controls).then(() => {
         setFlying(false)
@@ -334,12 +339,20 @@ export function TableCard({
           y: d.y / k,
           scale: s,
           opacity: [1, 1, 0],
-          transition: { ...flightSpring, opacity: { duration: 0.5, times: [0, 0.75, 1] } },
+          transition: scaleTransition(
+            { ...flightSpring, opacity: { duration: 0.5, times: [0, 0.75, 1] } },
+            motionScale,
+          ),
         }
       }
-      return { opacity: 0, scale: 0.86, y: 14, transition: { duration: reduced ? 0 : 0.22 } }
+      return {
+        opacity: 0,
+        scale: 0.86,
+        y: 14,
+        transition: { duration: reduced ? 0 : 0.22 * motionScale },
+      }
     },
-    [registry, id, instanceKey, reduced],
+    [registry, id, instanceKey, reduced, motionScale],
   )
 
   const setSlotRef = useCallback(
@@ -392,7 +405,7 @@ export function TableCard({
       initial={plainEnter ? { opacity: 0, scale: 0.9, y: 12 } : false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit='exit'
-      transition={{ ...poseSpring, layout: reflowSpring }}
+      transition={scaleTransition({ ...poseSpring, layout: reflowSpring }, motionScale)}
       {...slotProps}
     >
       <motion.div
@@ -420,8 +433,8 @@ export function TableCard({
           const point = { x: event.clientX, y: event.clientY }
           const accepted = drag?.onDrop(findDropTarget(registry, point), point) ?? false
           if (!accepted) {
-            animate(fx, 0, poseSpring)
-            animate(fy, 0, poseSpring)
+            animate(fx, 0, scaleTransition(poseSpring, motionScale))
+            animate(fy, 0, scaleTransition(poseSpring, motionScale))
           }
           // A click may still follow pointerup; let it through on the next tick.
           window.setTimeout(() => {
@@ -436,7 +449,7 @@ export function TableCard({
           data-size={size}
           initial={{ ...target, rotate: origin.rotate }}
           animate={target}
-          transition={poseSpring}
+          transition={scaleTransition(poseSpring, motionScale)}
         >
           {decorate ? decorate(card) : card}
         </motion.div>

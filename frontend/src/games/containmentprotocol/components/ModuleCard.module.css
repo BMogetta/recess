@@ -56,8 +56,8 @@ button.slot:focus-visible {
   color: var(--color-text-primary);
   box-shadow: 0 2px 4px var(--color-shadow);
   transition:
-    transform 150ms ease,
-    box-shadow 150ms ease;
+    transform calc(150ms * var(--motion-scale)) ease,
+    box-shadow calc(150ms * var(--motion-scale)) ease;
 }
 
 .card[data-color="RED"],
@@ -196,6 +196,42 @@ button.slot:focus-visible {
   border-radius: 50%;
   background: var(--cp-tint);
   border: 1px solid var(--color-border-bright);
+}
+
+/* The pips carry no letter, so each cable color also has its own shape:
+   circle (red), square (blue), triangle (green), diamond (yellow), ring
+   (white) and cross (multi). Color is never the only cue. */
+.knowPip[data-color="BLUE"] {
+  border-radius: 1px;
+}
+.knowPip[data-color="GREEN"] {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.knowPip[data-color="YELLOW"] {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.knowPip[data-color="WHITE"] {
+  background: transparent;
+  border: 2px solid var(--cp-tint);
+}
+.knowPip[data-color="MULTI"] {
+  border-radius: 0;
+  clip-path: polygon(
+    35% 0,
+    65% 0,
+    65% 35%,
+    100% 35%,
+    100% 65%,
+    65% 65%,
+    65% 100%,
+    35% 100%,
+    35% 65%,
+    0 65%,
+    0 35%,
+    35% 35%
+  );
 }
 
 .knowPip[data-possible="false"] {

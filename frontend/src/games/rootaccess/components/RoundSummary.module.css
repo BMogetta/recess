@@ -20,7 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  animation: slideUp 200ms ease forwards;
+  animation: slideUp calc(200ms * var(--motion-scale)) ease forwards;
 }
 
 @keyframes slideUp {
@@ -169,5 +169,5 @@
 .progressFill {
   height: 100%;
   background: var(--color-interactive-dim);
-  transition: width 100ms linear;
+  transition: width calc(100ms * var(--motion-scale)) linear;
 }

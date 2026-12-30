@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: fadeIn 150ms ease forwards;
+  animation: fadeIn calc(150ms * var(--motion-scale)) ease forwards;
 }
 
 @keyframes fadeIn {

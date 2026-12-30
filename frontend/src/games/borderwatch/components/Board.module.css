@@ -121,7 +121,7 @@ button.side:hover {
   color: inherit;
   font: inherit;
   transform: translateY(var(--y));
-  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  transition: transform calc(220ms * var(--motion-scale)) cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 /* Opponent side: the cascade sits against the marker, newest nearest it. */
@@ -157,7 +157,7 @@ span.item {
 button.item {
   cursor: pointer;
   box-shadow: 0 0 0 2px var(--color-interactive);
-  animation: bw-pulse 1.6s ease-in-out infinite;
+  animation: bw-pulse calc(1.6s * var(--motion-scale)) ease-in-out infinite;
 }
 
 @keyframes bw-pulse {
@@ -336,7 +336,7 @@ button.marker[data-claim] {
   border-style: solid;
   background: var(--color-interactive);
   color: var(--color-bg-base);
-  animation: bw-pulse 1.6s ease-in-out infinite;
+  animation: bw-pulse calc(1.6s * var(--motion-scale)) ease-in-out infinite;
 }
 
 button.marker[data-claim]:hover {

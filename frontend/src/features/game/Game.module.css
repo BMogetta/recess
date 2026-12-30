@@ -39,7 +39,7 @@
 .turnTimerUrgent {
   color: var(--color-danger);
   border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
-  animation: pulse-timer 1s ease-in-out infinite;
+  animation: pulse-timer calc(1s * var(--motion-scale)) ease-in-out infinite;
 }
 
 @keyframes pulse-timer {
@@ -105,7 +105,7 @@
   font-family: var(--font-display);
   font-size: 52px;
   line-height: 1;
-  animation: symbolIn 200ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: symbolIn calc(200ms * var(--motion-scale)) cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
 @keyframes symbolIn {
@@ -189,7 +189,7 @@
   background: var(--color-bg-elevated);
   border: 1px solid color-mix(in srgb, var(--color-interactive) 20%, transparent);
   border-radius: var(--radius);
-  animation: fadeIn 200ms ease forwards;
+  animation: fadeIn calc(200ms * var(--motion-scale)) ease forwards;
 }
 
 @keyframes fadeIn {
@@ -232,7 +232,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   text-align: center;
-  animation: fadeIn 250ms ease forwards;
+  animation: fadeIn calc(250ms * var(--motion-scale)) ease forwards;
 }
 
 .suspendedIcon {

@@ -22,6 +22,17 @@ type mockStore struct {
 	acceptErr   error
 	username    string
 	hidden      map[uuid.UUID]bool
+	// allowInvites is the invitee's stored allow_game_invites; "" = never set.
+	allowInvites string
+}
+
+func (m *mockStore) GetPlayerSettings(_ context.Context, playerID uuid.UUID) (store.PlayerSettings, error) {
+	var settings store.PlayerSettingMap
+	if m.allowInvites != "" {
+		v := m.allowInvites
+		settings.AllowGameInvites = &v
+	}
+	return store.PlayerSettings{PlayerID: playerID, Settings: settings}, nil
 }
 
 func (m *mockStore) GetPresenceVisibility(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -380,5 +391,59 @@ func TestGetPresenceVisibility_InvalidInput(t *testing.T) {
 	_, err = s.GetPresenceVisibility(context.Background(), &userv1.GetPresenceVisibilityRequest{PlayerIds: ids})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Fatalf("too many ids: got %v, want InvalidArgument", err)
+	}
+}
+
+// --- CanInviteToGame ---------------------------------------------------------
+
+func TestCanInviteToGame(t *testing.T) {
+	inviter, invitee := uuid.New(), uuid.New()
+	friends := store.Friendship{RequesterID: inviter, AddresseeID: invitee, Status: store.FriendshipStatusAccepted}
+	pending := store.Friendship{RequesterID: inviter, AddresseeID: invitee, Status: store.FriendshipStatusPending}
+	blocked := store.Friendship{RequesterID: invitee, AddresseeID: inviter, Status: store.FriendshipStatusBlocked}
+
+	cases := []struct {
+		name        string
+		friendship  store.Friendship
+		allow       string
+		wantAllowed bool
+		wantReason  string
+	}{
+		{"default lets strangers invite", store.Friendship{}, "", true, ""},
+		{"anyone lets strangers invite", store.Friendship{}, store.AllowGameInvitesAnyone, true, ""},
+		{"friends_only refuses strangers", store.Friendship{}, store.AllowGameInvitesFriendsOnly, false, InviteDeniedFriendsOnly},
+		{"friends_only refuses a pending request", pending, store.AllowGameInvitesFriendsOnly, false, InviteDeniedFriendsOnly},
+		{"friends_only lets friends invite", friends, store.AllowGameInvitesFriendsOnly, true, ""},
+		{"a block refuses even when anyone may invite", blocked, store.AllowGameInvitesAnyone, false, InviteDeniedBlocked},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewServer(&mockStore{friendship: tc.friendship, allowInvites: tc.allow}, &mockPublisher{})
+			resp, err := s.CanInviteToGame(context.Background(), &userv1.CanInviteToGameRequest{
+				InviterId: inviter.String(),
+				InviteeId: invitee.String(),
+			})
+			if err != nil {
+				t.Fatalf("CanInviteToGame: %v", err)
+			}
+			if resp.Allowed != tc.wantAllowed || resp.Reason != tc.wantReason {
+				t.Fatalf("got allowed=%v reason=%q, want allowed=%v reason=%q",
+					resp.Allowed, resp.Reason, tc.wantAllowed, tc.wantReason)
+			}
+		})
+	}
+}
+
+func TestCanInviteToGame_InvalidInput(t *testing.T) {
+	s := NewServer(&mockStore{}, &mockPublisher{})
+	id := uuid.NewString()
+	for name, req := range map[string]*userv1.CanInviteToGameRequest{
+		"bad inviter": {InviterId: "nope", InviteeId: id},
+		"bad invitee": {InviterId: id, InviteeId: "nope"},
+		"self invite": {InviterId: id, InviteeId: id},
+	} {
+		if _, err := s.CanInviteToGame(context.Background(), req); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: got %v, want InvalidArgument", name, err)
+		}
 	}
 }

@@ -1,5 +1,6 @@
 import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { useRoomStore } from '@/stores/roomStore'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
@@ -103,6 +104,7 @@ export function TicTacToeBoard({
   const isMyTurn = currentPlayerId === localPlayerId && !disabled
   const presenceMap = useRoomStore(s => s.presenceMap)
   const { t } = useTranslation()
+  const motionScale = useMotionScale()
 
   const opponent = players.find(p => p.id !== localPlayerId) ?? null
   const opponentIsBot = opponent?.is_bot ?? false
@@ -154,7 +156,10 @@ export function TicTacToeBoard({
                     y2='286'
                     initial={{ pathLength: 0 }}
                     animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.5, delay: k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                    transition={scaleTransition(
+                      { duration: 0.5, delay: k * 0.08, ease: [0.3, 0.7, 0.2, 1] },
+                      motionScale,
+                    )}
                   />
                   <motion.line
                     x1='14'
@@ -163,7 +168,10 @@ export function TicTacToeBoard({
                     y2={p}
                     initial={{ pathLength: 0 }}
                     animate={{ pathLength: 1 }}
-                    transition={{ duration: 0.5, delay: 0.16 + k * 0.08, ease: [0.3, 0.7, 0.2, 1] }}
+                    transition={scaleTransition(
+                      { duration: 0.5, delay: 0.16 + k * 0.08, ease: [0.3, 0.7, 0.2, 1] },
+                      motionScale,
+                    )}
                   />
                 </g>
               ))}
@@ -211,7 +219,10 @@ export function TicTacToeBoard({
                   y2={cellCenter(win[2]).y}
                   initial={{ pathLength: 0, opacity: 0 }}
                   animate={{ pathLength: 1, opacity: 1 }}
-                  transition={{ duration: 0.45, delay: 0.25, ease: [0.3, 0.7, 0.2, 1] }}
+                  transition={scaleTransition(
+                    { duration: 0.45, delay: 0.25, ease: [0.3, 0.7, 0.2, 1] },
+                    motionScale,
+                  )}
                 />
               </svg>
             )}

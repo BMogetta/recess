@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/lib/api'
+import { applyPreferences } from '@/lib/preferences'
 import { applySkin, SKINS } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
@@ -197,8 +198,7 @@ describe('SelectRow', () => {
 
   it('optimistically updates store on change', () => {
     renderSettings()
-    // Find the Allow DMs select by its current value.
-    const select = screen.getByDisplayValue('Anyone')
+    const select = screen.getByRole('combobox', { name: 'Allow DMs' })
     fireEvent.change(select, { target: { value: 'nobody' } })
     expect(useSettingsStore.getState().settings.allow_dms).toBe('nobody')
   })
@@ -256,5 +256,81 @@ describe('backend sync', () => {
     })
 
     expect(playerSettings.update).toHaveBeenCalledOnce()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Appearance, notification and privacy preferences
+// ---------------------------------------------------------------------------
+
+describe('preferences', () => {
+  afterEach(() => {
+    // Resets every <html> attribute and Motion's skipAnimations.
+    applyPreferences(DEFAULT_SETTINGS)
+  })
+
+  it('offers every accent of the current theme and applies the chosen one', () => {
+    renderSettings()
+    for (const name of ['Theme default', 'Rose', 'Teal', 'Azure', 'Violet']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: 'Theme default' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Teal' }))
+    expect(useSettingsStore.getState().settings.accent).toBe('teal')
+    expect(document.documentElement).toHaveAttribute('data-accent', 'teal')
+  })
+
+  it.each([
+    ['Font', 'opendyslexic', 'font_family', 'data-font'],
+    ['Density', 'compact', 'density', 'data-density'],
+    ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd'],
+    ['Animation Speed', 'fast', 'animation_speed', 'data-motion'],
+  ] as const)('the %s select stores %s and mirrors it on <html>', (name, value, key, attr) => {
+    renderSettings()
+    fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } })
+    expect(useSettingsStore.getState().settings[key]).toBe(value)
+    expect(document.documentElement).toHaveAttribute(attr, value)
+  })
+
+  it('high contrast toggles the contrast attribute', () => {
+    renderSettings()
+    fireEvent.click(screen.getByRole('switch', { name: 'High Contrast' }))
+    expect(useSettingsStore.getState().settings.high_contrast).toBe(true)
+    expect(document.documentElement).toHaveAttribute('data-contrast', 'high')
+  })
+
+  it('animation speed none turns reduce motion on and locks it', () => {
+    renderSettings()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Animation Speed' }), {
+      target: { value: 'none' },
+    })
+    const reduce = screen.getByRole('switch', { name: 'Reduce Motion' })
+    expect(reduce).toHaveAttribute('aria-checked', 'true')
+    expect(reduce).toBeDisabled()
+    expect(document.documentElement).toHaveAttribute('data-motion', 'none')
+  })
+
+  it('do not disturb pins the device time zone and enables its window', () => {
+    renderSettings()
+    const start = screen.getByLabelText('From')
+    expect(start).toBeDisabled()
+    fireEvent.click(screen.getByRole('switch', { name: 'Do Not Disturb' }))
+    const s = useSettingsStore.getState().settings
+    expect(s.dnd_enabled).toBe(true)
+    expect(s.time_zone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    expect(start).not.toBeDisabled()
+    fireEvent.change(start, { target: { value: '23:15' } })
+    expect(useSettingsStore.getState().settings.dnd_start).toBe('23:15')
+  })
+
+  it('game invites can be limited to friends', () => {
+    renderSettings()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Game Invites' }), {
+      target: { value: 'friends_only' },
+    })
+    expect(useSettingsStore.getState().settings.allow_game_invites).toBe('friends_only')
   })
 })

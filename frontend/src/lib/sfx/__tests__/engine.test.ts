@@ -126,6 +126,26 @@ describe('sfx engine settings', () => {
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
   })
 
+  it('silences notification sounds, and only those, during do not disturb', async () => {
+    // A window that covers the whole day except the minute after it ends.
+    const now = new Date()
+    const hhmm = (d: Date) =>
+      `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    setSettings({
+      dnd_enabled: true,
+      dnd_start: hhmm(now),
+      dnd_end: hhmm(new Date(now.getTime() - 60_000)),
+      time_zone: '',
+    })
+    sfx.play('notification.dm')
+    sfx.play('queue.match_found')
+    sfx.play('card.play')
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
+    await flush()
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(fetchMock).not.toHaveBeenCalledWith('https://cdn.test/dm.mp3', { mode: 'cors' })
+  })
+
   it('silences every category with mute all', async () => {
     setSettings({ mute_all: true, notify_sound: true })
     sfx.play('card.play')

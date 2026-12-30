@@ -17,7 +17,7 @@ function block(selector: string): string {
   return css.slice(open + 1, close)
 }
 
-const primitives = block(':root {')
+export const primitives = block(':root {')
 
 export const THEMES: Record<string, string> = {
   obsidian: block('[data-theme="dark"]'),
@@ -26,7 +26,7 @@ export const THEMES: Record<string, string> = {
   ivory: block('[data-theme="ivory"]'),
 }
 
-function raw(scope: string, name: string): string | null {
+export function raw(scope: string, name: string): string | null {
   const m = scope.match(new RegExp(`${name}:\\s*([^;]+);`))
   return m ? m[1].trim() : null
 }
@@ -38,7 +38,7 @@ function resolveVar(theme: string, name: string): string {
   return ref ? resolveVar(theme, ref[1]) : value
 }
 
-function parse(color: string): RGBA {
+export function parse(color: string): RGBA {
   const hex = color.match(/^#([0-9a-f]{6})$/i)
   if (hex) {
     const n = Number.parseInt(hex[1], 16)

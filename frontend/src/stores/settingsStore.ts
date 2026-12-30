@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { PlayerSettingMap, PlayerSettings } from '@/lib/api'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
-import { applyFontSize, applySkin, type FontSize, type SkinId } from '@/lib/skins'
+import { applyPreferences } from '@/lib/preferences'
 
 /** All keys guaranteed non-optional after merging stored values over defaults. */
 export type ResolvedSettings = Required<PlayerSettingMap>
@@ -20,25 +20,34 @@ interface SettingsState {
   setSettings: (settings: ResolvedSettings) => void
 }
 
-export const useSettingsStore = create<SettingsState>(set => ({
+/** Applies everything that lives outside the store: tokens and language. */
+function applyAll(settings: ResolvedSettings, prevLanguage?: string) {
+  applyPreferences(settings)
+  if (settings.language && settings.language !== prevLanguage) {
+    i18n.changeLanguage(settings.language)
+  }
+}
+
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
 
   hydrateSettings: (raw: PlayerSettings) => {
     const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...raw.settings }
     set({ settings: merged })
-    if (merged.theme) applySkin(merged.theme as SkinId)
-    if (merged.font_size) applyFontSize(merged.font_size as FontSize)
-    if (merged.language) i18n.changeLanguage(merged.language)
+    applyAll(merged)
   },
 
   updateSetting: (key, value) => {
-    set(state => ({
-      settings: { ...state.settings, [key]: value },
-    }))
-    if (key === 'theme') applySkin(value as SkinId)
-    if (key === 'font_size') applyFontSize(value as FontSize)
-    if (key === 'language') i18n.changeLanguage(value as string)
+    const prev = get().settings
+    const next = { ...prev, [key]: value }
+    set({ settings: next })
+    applyAll(next, prev.language)
   },
 
-  setSettings: settings => set({ settings }),
+  // Cached settings may predate newer keys: merge them over the defaults.
+  setSettings: settings => {
+    const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...settings }
+    set({ settings: merged })
+    applyAll(merged)
+  },
 }))

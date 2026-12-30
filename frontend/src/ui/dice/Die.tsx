@@ -1,5 +1,6 @@
-import { motion, type TargetAndTransition, type Transition, useReducedMotion } from 'motion/react'
+import { motion, type TargetAndTransition, type Transition } from 'motion/react'
 import { useMemo } from 'react'
+import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import styles from './Dice.module.css'
 import type { DieProps, DieSides } from './types'
@@ -149,7 +150,7 @@ export function Die({
   delayMs = 0,
   tossScale = 1,
 }: DieProps) {
-  const reduced = useReducedMotion() ?? false
+  const reduced = useReducedMotionPreference()
   const { phase, settledValue, rollId } = useRoll({ value, rollKey, reduced, delayMs, onSettled })
   const moving = phase === 'tumbling' || phase === 'landing'
   const flicker = useTumbleFace(moving, sides)

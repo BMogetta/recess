@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
@@ -55,5 +57,55 @@ func TestUpsertAndGetPlayerSettings(t *testing.T) {
 	settings := decodeResponse[store.PlayerSettings](t, rec)
 	if settings.Settings.Theme == nil || *settings.Settings.Theme != "light" {
 		t.Fatalf("expected theme=light, got %v", settings.Settings.Theme)
+	}
+}
+
+// The upsert route validates against shared/schemas, so each preference key
+// only accepts the values its enum, pattern or length allows.
+func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
+	reg, err := sharedmw.NewSchemaRegistry()
+	if err != nil {
+		t.Fatalf("NewSchemaRegistry: %v", err)
+	}
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(newMockStore(), stubPublisher(), noopAuth, reg, nil)
+	player := uuid.New()
+	path := fmt.Sprintf("/api/v1/players/%s/settings", player)
+
+	put := func(body string) int {
+		req := httptest.NewRequest(http.MethodPut, path, bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json")
+		req = withAuth(req, player, sharedmw.RolePlayer)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	valid := `{"font_family":"opendyslexic","accent":"teal","density":"compact",` +
+		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
+		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
+		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only"}`
+	if code := put(valid); code != http.StatusOK {
+		t.Fatalf("valid preferences: got %d, want 200", code)
+	}
+	if code := put(`{"time_zone":""}`); code != http.StatusOK {
+		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
+	}
+
+	for _, body := range []string{
+		`{"font_family":"comic-sans"}`,
+		`{"accent":"#ff0000"}`,
+		`{"density":"spacious"}`,
+		`{"high_contrast":"yes"}`,
+		`{"color_vision":"achromatopsia"}`,
+		`{"animation_speed":"slow"}`,
+		`{"dnd_start":"24:00"}`,
+		`{"dnd_end":"7:00"}`,
+		`{"time_zone":"../etc/passwd"}`,
+		`{"allow_game_invites":"nobody"}`,
+	} {
+		if code := put(body); code != http.StatusBadRequest {
+			t.Errorf("%s: got %d, want 400", body, code)
+		}
 	}
 }

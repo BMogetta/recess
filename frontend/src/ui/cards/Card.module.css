@@ -37,7 +37,7 @@
   transform-style: preserve-3d;
   border-radius: var(--card-radius);
   box-shadow: var(--shadow-card);
-  transition: box-shadow 220ms ease;
+  transition: box-shadow calc(220ms * var(--motion-scale)) ease;
 }
 
 button.card {

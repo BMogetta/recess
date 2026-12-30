@@ -13,8 +13,8 @@
   padding: var(--space-2);
   border-radius: calc(var(--radius-lg) + 4px);
   transition:
-    background 200ms ease,
-    box-shadow 200ms ease;
+    background calc(200ms * var(--motion-scale)) ease,
+    box-shadow calc(200ms * var(--motion-scale)) ease;
 }
 
 .zone[data-size="sm"] {

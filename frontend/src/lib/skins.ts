@@ -71,13 +71,3 @@ export function applySkin(id: SkinId): void {
   const skin = getSkin(id)
   document.documentElement.setAttribute('data-theme', skin.dataTheme)
 }
-
-const FONT_SCALE: Record<FontSize, string> = {
-  small: '14px',
-  medium: '16px',
-  large: '18px',
-}
-
-export function applyFontSize(size: FontSize): void {
-  document.documentElement.style.setProperty('--font-scale', String(FONT_SCALE[size]))
-}

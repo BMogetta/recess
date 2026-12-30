@@ -172,7 +172,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   overflow: hidden;
-  animation: fadeSlideIn 0.2s ease both;
+  animation: fadeSlideIn calc(0.2s * var(--motion-scale)) ease both;
   transition:
     border-color var(--transition),
     background var(--transition);

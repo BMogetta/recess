@@ -1,4 +1,9 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  scaleTransition,
+  useMotionScale,
+  useReducedMotionPreference,
+} from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import styles from './Sheet.module.css'
 
@@ -14,7 +19,8 @@ export interface Bonus {
  * announced through a live region; the flourish is decoration only.
  */
 export function BonusCallout({ bonus }: { bonus: Bonus | null }) {
-  const reduced = useReducedMotion() ?? false
+  const reduced = useReducedMotionPreference()
+  const motionScale = useMotionScale()
   return (
     <div className={styles.bonusHost}>
       <div className={styles.srOnly} aria-live='polite' {...testId('bonus-announcement')}>
@@ -30,7 +36,9 @@ export function BonusCallout({ bonus }: { bonus: Bonus | null }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
             transition={
-              reduced ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 22 }
+              reduced
+                ? { duration: 0.15 }
+                : scaleTransition({ type: 'spring', stiffness: 380, damping: 22 }, motionScale)
             }
           >
             <span className={styles.bonusBurst} />

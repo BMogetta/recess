@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { useId } from 'react'
+import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { testId } from '@/utils/testId'
 import { flipTransition, flipVariants, liftWhileHover } from './animations'
 import styles from './Card.module.css'
@@ -31,6 +32,7 @@ export function Card({
   buttonProps,
 }: CardProps) {
   const reduced = useReducedCardMotion()
+  const motionScale = useMotionScale()
   const interactive = Boolean(onClick || onFlip)
 
   function handleClick() {
@@ -50,7 +52,7 @@ export function Card({
     variants: flipVariants,
     initial: startFace ? 'faceDown' : 'faceUp',
     animate: faceDown ? 'faceDown' : 'faceUp',
-    transition: reduced ? { duration: 0 } : flipTransition,
+    transition: reduced ? { duration: 0 } : scaleTransition(flipTransition, motionScale),
     ...testId('card'),
   } as const
 

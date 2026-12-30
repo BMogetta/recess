@@ -1,5 +1,6 @@
-import { MotionConfig, useReducedMotion } from 'motion/react'
+import { MotionConfig } from 'motion/react'
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useRef } from 'react'
+import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
 
 // ---------------------------------------------------------------------------
 // Card table registry
@@ -104,7 +105,7 @@ export function useCardRegistry(): CardRegistry {
 /** True when card motion should be replaced by instant changes. */
 export function useReducedCardMotion(): boolean {
   const setting = useContext(TableContext)?.reducedMotion ?? 'user'
-  const prefers = useReducedMotion() ?? false
+  const prefers = useReducedMotionPreference()
   if (setting === 'always') return true
   if (setting === 'never') return false
   return prefers

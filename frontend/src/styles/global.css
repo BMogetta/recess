@@ -145,8 +145,10 @@
   --color-success: var(--primitive-success);
   --color-warning: var(--primitive-warning);
 
-  /* Focus ring */
-  --color-focus-ring: rgba(212, 168, 83, 0.4);
+  /* Focus ring. Mixed from the accent, so it follows the accent preference,
+     and opaque enough to reach 3:1 on every surface (WCAG 1.4.11); a unit
+     test checks every theme and accent. */
+  --color-focus-ring: color-mix(in srgb, var(--color-interactive) 70%, transparent);
 
   /* Card surfaces (ui/cards kit) */
   --color-card-face: var(--primitive-obsidian-700);
@@ -235,7 +237,7 @@
   --color-warning: var(--primitive-ink-600);
 
   /* Focus ring */
-  --color-focus-ring: rgba(123, 79, 46, 0.4);
+  --color-focus-ring: color-mix(in srgb, var(--color-interactive) 80%, transparent);
 
   /* Card surfaces (ui/cards kit) */
   --color-card-face: var(--primitive-parchment-25);
@@ -323,7 +325,7 @@
   --color-warning: #d4a853;
 
   /* Focus ring */
-  --color-focus-ring: rgba(123, 140, 222, 0.35);
+  --color-focus-ring: color-mix(in srgb, var(--color-interactive) 70%, transparent);
 
   /* Card surfaces (ui/cards kit) */
   --color-card-face: var(--primitive-slate-700);
@@ -411,7 +413,7 @@
   --color-warning: #765b27;
 
   /* Focus ring */
-  --color-focus-ring: rgba(74, 103, 65, 0.35);
+  --color-focus-ring: color-mix(in srgb, var(--color-interactive) 80%, transparent);
 
   /* Card surfaces (ui/cards kit) */
   --color-card-face: var(--primitive-ivory-0);
@@ -469,16 +471,19 @@
    ----------------------------------------------------------------------------- */
 
 :root {
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 28px;
-  --space-8: 32px;
-  --space-10: 40px;
-  --space-12: 48px;
+  /* Density preference multiplier (preferences.css): spacing scales, type
+     does not. */
+  --density: 1;
+  --space-1: calc(4px * var(--density));
+  --space-2: calc(8px * var(--density));
+  --space-3: calc(12px * var(--density));
+  --space-4: calc(16px * var(--density));
+  --space-5: calc(20px * var(--density));
+  --space-6: calc(24px * var(--density));
+  --space-7: calc(28px * var(--density));
+  --space-8: calc(32px * var(--density));
+  --space-10: calc(40px * var(--density));
+  --space-12: calc(48px * var(--density));
 }
 
 /* -----------------------------------------------------------------------------
@@ -488,6 +493,9 @@
 :root {
   --font-display: "Cinzel", serif;
   --font-mono: "JetBrains Mono", monospace;
+  /* Body and control text. The house face is the mono; the font family
+     preference (preferences.css) swaps it. */
+  --font-body: var(--font-mono);
 
   --font-scale: 1;
 
@@ -517,7 +525,11 @@
   --radius: 2px;
   --radius-md: 4px;
   --radius-lg: 8px;
-  --transition: 150ms ease;
+  /* Animation speed preference multiplier (preferences.css): 1 normal,
+     0.5 fast, 0 none. CSS durations are written as
+     calc(<time> * var(--motion-scale)) so the preference reaches them. */
+  --motion-scale: 1;
+  --transition: calc(150ms * var(--motion-scale)) ease;
 
   /* Elevation shadows (light theme only — dark uses borders) */
   --shadow-sm: 0 1px 3px rgba(44, 24, 16, 0.08);
@@ -602,7 +614,7 @@ body,
 body {
   background: var(--color-bg-base);
   color: var(--color-text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: var(--line-height-base);
   -webkit-font-smoothing: antialiased;
@@ -648,14 +660,14 @@ a {
 }
 
 button {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
   cursor: pointer;
   border: none;
   background: none;
 }
 
 input {
-  font-family: var(--font-mono);
+  font-family: var(--font-body);
 }
 
 /* Scrollbar */
@@ -691,7 +703,7 @@ input {
     border-color var(--transition),
     color var(--transition),
     box-shadow var(--transition),
-    transform 80ms ease;
+    transform calc(80ms * var(--motion-scale)) ease;
   cursor: pointer;
 }
 
@@ -870,7 +882,7 @@ input {
 }
 
 .page-enter {
-  animation: fadeIn 300ms ease forwards;
+  animation: fadeIn calc(300ms * var(--motion-scale)) ease forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -880,7 +892,7 @@ input {
 }
 
 .pulse {
-  animation: pulse 2s ease infinite;
+  animation: pulse calc(2s * var(--motion-scale)) ease infinite;
 }
 
 /* Skeleton shimmer — use on placeholder elements while loading.
@@ -903,7 +915,7 @@ input {
     var(--color-bg-elevated) 75%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s ease infinite;
+  animation: shimmer calc(1.5s * var(--motion-scale)) ease infinite;
   border-radius: var(--radius);
 }
 

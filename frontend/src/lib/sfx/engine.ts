@@ -12,7 +12,8 @@
  * 3. Volume is resolved from the Zustand store settings:
  *    `volume_master * category_volume` (e.g. volume_sfx for game sounds).
  *    `mute_all` skips every sound; `notify_sound` false skips only the
- *    notification and queue categories.
+ *    notification and queue categories; the do-not-disturb window
+ *    (lib/quietHours) skips notification sounds.
  *
  * ## Cache lifecycle
  * - Stored in Cache API under the name `tf-sfx-v1`.
@@ -30,6 +31,7 @@
  * (never the same variant twice in a row for a given key).
  */
 
+import { isQuietHours } from '@/lib/quietHours'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { CATALOG, type CatalogEntry, type SfxId } from './catalog'
 
@@ -189,8 +191,9 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
 
 /**
  * Play a sound by catalog key. Non-blocking, never throws.
- * Respects mute_all, notify_sound (notification and queue sounds only), and
- * per-category volume settings.
+ * Respects mute_all, notify_sound (notification and queue sounds only), the
+ * do-not-disturb window (notification sounds only) and per-category volume
+ * settings.
  *
  * For multi-variant entries (arrays), pass `index` to select a specific
  * variant, or omit it for random selection with anti-repetition.
@@ -200,6 +203,9 @@ function play(id: SfxId, index?: number): void {
 
   if (settings.mute_all) return
   if (!settings.notify_sound && NOTIFY_CATEGORIES.has(categoryOf(id))) return
+  // Queue sounds (a match found) answer the player's own action, so do not
+  // disturb leaves them on.
+  if (categoryOf(id) === 'notification' && isQuietHours(settings)) return
 
   const masterVol = settings.volume_master
   const categoryVol = settings[getCategoryVolume(id)]
