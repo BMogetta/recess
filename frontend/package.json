@@ -8,7 +8,8 @@
     "build": "tsc -p tsconfig.build.json && vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "test:fit": "playwright test -c playwright.fit.config.ts"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",
