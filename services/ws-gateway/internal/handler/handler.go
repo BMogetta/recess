@@ -228,7 +228,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 			spectator := !isParticipant
 			c.RoomID = roomID
-			c.Spectator = spectator
+			c.SetSpectator(spectator)
 
 			if !spectator {
 				c.SetPresence(ps)
@@ -280,7 +280,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 		c.OnRoomUnsubscribe = func(c *hub.Client) {
 			roomID := c.RoomID
-			spectator := c.Spectator
+			spectator := c.IsSpectator()
 
 			h.UnsubscribeRoom(roomID, c)
 
@@ -302,7 +302,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			}
 
 			c.RoomID = uuid.Nil
-			c.Spectator = false
+			c.SetSpectator(false)
 			c.SetPresence(nil)
 		}
 

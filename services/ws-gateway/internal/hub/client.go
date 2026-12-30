@@ -30,10 +30,13 @@ type Client struct {
 	PlayerID uuid.UUID
 	conn     *websocket.Conn
 	send     chan []byte
-	presence *presence.Store // nil for spectators and player-channel clients
 
-	// Spectator is true when the client is watching but not a participant.
-	Spectator bool
+	// stateMu guards spectator and presence. A player-channel client changes
+	// them from ReadPump (subscribe_room) while WritePump and the hub's
+	// fan-out goroutines read them.
+	stateMu   sync.RWMutex
+	presence  *presence.Store // nil for spectators and player-channel clients
+	spectator bool            // true when watching but not a participant
 
 	// OnRoomSubscribe is called when the client sends a subscribe_room control
 	// message. Set by the handler that created the client. Nil means room
@@ -98,7 +101,29 @@ func (c *Client) trySendOrDrop(data []byte) {
 // SetPresence updates the presence store for this client. Used when a
 // player-only connection dynamically subscribes to a room.
 func (c *Client) SetPresence(ps *presence.Store) {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
 	c.presence = ps
+}
+
+func (c *Client) presenceStore() *presence.Store {
+	c.stateMu.RLock()
+	defer c.stateMu.RUnlock()
+	return c.presence
+}
+
+// SetSpectator marks the client as a spectator (true) or a participant.
+func (c *Client) SetSpectator(spectator bool) {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	c.spectator = spectator
+}
+
+// IsSpectator reports whether the client is watching but not a participant.
+func (c *Client) IsSpectator() bool {
+	c.stateMu.RLock()
+	defer c.stateMu.RUnlock()
+	return c.spectator
 }
 
 func NewClient(hub *Hub, roomID, playerID uuid.UUID, conn *websocket.Conn, spectator bool, ps *presence.Store) *Client {
@@ -108,7 +133,7 @@ func NewClient(hub *Hub, roomID, playerID uuid.UUID, conn *websocket.Conn, spect
 		PlayerID:  playerID,
 		conn:      conn,
 		send:      make(chan []byte, 64),
-		Spectator: spectator,
+		spectator: spectator,
 		presence:  ps,
 	}
 }
@@ -129,7 +154,7 @@ func (c *Client) ReadPump() {
 		trace.WithAttributes(
 			attribute.String("player_id", c.PlayerID.String()),
 			attribute.String("room_id", c.RoomID.String()),
-			attribute.Bool("spectator", c.Spectator),
+			attribute.Bool("spectator", c.IsSpectator()),
 		),
 	)
 	defer span.End()
@@ -140,12 +165,12 @@ func (c *Client) ReadPump() {
 		if c.RoomID != uuid.Nil {
 			c.hub.UnsubscribeRoom(c.RoomID, c)
 		}
-		if !c.Spectator {
-			c.hub.UnsubscribePlayer(c.PlayerID, c)
-		}
+		// Every client is in the player index (spectators included), so
+		// always remove it or its listener goroutine leaks.
+		c.hub.UnsubscribePlayer(c.PlayerID, c)
 		_ = c.conn.Close()
-		if !c.Spectator && c.presence != nil {
-			_ = c.presence.Del(context.Background(), c.PlayerID)
+		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() {
+			_ = ps.Del(context.Background(), c.PlayerID)
 		}
 	}()
 
@@ -204,18 +229,13 @@ func (c *Client) WritePump() {
 		_ = c.conn.Close()
 	}()
 
-	var heartbeat *time.Ticker
-	if !c.Spectator && c.presence != nil {
-		heartbeat = time.NewTicker(heartbeatPeriod)
-		defer heartbeat.Stop()
-	}
+	// The heartbeat always ticks: a player-channel client only gets a
+	// presence store once it subscribes to a room, which happens after
+	// WritePump has started.
+	heartbeat := time.NewTicker(heartbeatPeriod)
+	defer heartbeat.Stop()
 
 	for {
-		var heartbeatC <-chan time.Time
-		if heartbeat != nil {
-			heartbeatC = heartbeat.C
-		}
-
 		select {
 		case msg, ok := <-c.send:
 			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
@@ -234,9 +254,13 @@ func (c *Client) WritePump() {
 				return
 			}
 
-		case <-heartbeatC:
+		case <-heartbeat.C:
+			ps := c.presenceStore()
+			if ps == nil || c.IsSpectator() {
+				continue
+			}
 			go func() {
-				if err := c.presence.Set(context.Background(), c.PlayerID); err != nil {
+				if err := ps.Set(context.Background(), c.PlayerID); err != nil {
 					slog.Error("ws: presence heartbeat", "error", err)
 				}
 			}()

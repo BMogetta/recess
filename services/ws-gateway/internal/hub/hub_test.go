@@ -13,7 +13,7 @@ func newTestClient(h *Hub, roomID, playerID uuid.UUID, spectator bool) *Client {
 		RoomID:    roomID,
 		PlayerID:  playerID,
 		send:      make(chan []byte, 64),
-		Spectator: spectator,
+		spectator: spectator,
 	}
 }
 
@@ -596,7 +596,7 @@ func TestFanoutSpectatorsOnly_DropsSlowSpectator(t *testing.T) {
 		RoomID:    roomID,
 		PlayerID:  uuid.New(),
 		send:      make(chan []byte), // unbuffered — will block
-		Spectator: true,
+		spectator: true,
 	}
 
 	h.SubscribeRoom(roomID, fast)
