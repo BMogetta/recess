@@ -18,7 +18,7 @@
 # the manifest matching $TARGETPLATFORM (arm64 on the Pi). Pinning to
 # $BUILDPLATFORM here was a bug: it pulled the runner-native amd64 binary
 # even when targeting arm64, producing "exec format error" at runtime.
-FROM migrate/migrate:v4.19.1@sha256:cc4ad8e19d66791e3689405d9a028ce6e9614f32032db14acda1469f7201d6e4 AS migrate-bin
+FROM migrate/migrate:v4.20.1@sha256:76cc2074cb6642631f34a898ced71e6aeaa6b1a4d78c4daa743275a22e0c5be7 AS migrate-bin
 
 # Stage 2: minimal runtime with psql + the migrate binary.
 FROM alpine:3.23@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
