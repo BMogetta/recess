@@ -303,6 +303,9 @@ Target: WCAG 2.1 AA compliance.
 - Game board elements without native HTML equivalent must have `role` + `aria-label`
 - Modals/panels must have `role="dialog"`, `aria-modal="true"`, and `aria-labelledby`
   linking to their heading
+- Build modal dialogs on `ModalOverlay`: it traps focus (Tab and Shift+Tab wrap,
+  focus moves in on open and back to the opener on close), so the dialog needs
+  no focus trap of its own. Popovers opened inside it count as inside.
 - Avoid `div`/`span` with `onClick` — always use `button` or anchor
 
 #### JSON Schema & Zod

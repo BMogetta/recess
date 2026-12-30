@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { testId } from '@/utils/testId'
 import { ModalOverlay } from '../ModalOverlay'
 import { Popover, usePopover } from '../popover'
@@ -75,7 +74,6 @@ interface Props {
  */
 export function AvatarBuilder({ playerId, initial, onSave, onClose, saving, error }: Props) {
   const { t } = useTranslation()
-  const trapRef = useFocusTrap<HTMLDivElement>()
   const uid = useId()
   const [draft, setDraft] = useState<AvatarSpec>(initial)
 
@@ -87,7 +85,6 @@ export function AvatarBuilder({ playerId, initial, onSave, onClose, saving, erro
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        ref={trapRef}
         className={styles.modal}
         role='dialog'
         aria-modal='true'

@@ -88,7 +88,12 @@ export function CentralDiscard({
                 ✕
               </button>
             </header>
-            <div className={styles.historyBody}>
+            <section
+              className={styles.historyBody}
+              aria-labelledby='discard-history-title'
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable with nothing focusable inside, so keyboard users focus it to scroll
+              tabIndex={0}
+            >
               {Object.entries(discardPiles)
                 .filter(([, cards]) => cards.length > 0)
                 .map(([playerId, cards]) => (
@@ -107,7 +112,7 @@ export function CentralDiscard({
                     </div>
                   </div>
                 ))}
-            </div>
+            </section>
           </div>
         </ModalOverlay>
       )}
