@@ -1,13 +1,7 @@
-.stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .opponentStrip {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
   font-size: var(--text-xs);
   color: var(--color-text-muted);
@@ -56,9 +50,12 @@
 }
 
 .board {
+  /* Square that fills the shorter side of the GameViewport board region,
+     up to a comfortable maximum. */
+  --ttt-size: calc(min(100cqmin, 520px) - var(--space-2) * 2 - 2px);
   position: relative;
-  width: 300px;
-  height: 300px;
+  width: var(--ttt-size);
+  height: var(--ttt-size);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(3, 1fr);
@@ -185,20 +182,4 @@
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-/* --- Responsive ------------------------------------------------------------ */
-
-@media (max-width: 768px) {
-  .board {
-    width: 260px;
-    height: 260px;
-  }
-}
-
-@media (max-width: 640px) {
-  .board {
-    width: min(280px, calc(100vw - var(--space-8) * 2));
-    height: min(280px, calc(100vw - var(--space-8) * 2));
-  }
 }
