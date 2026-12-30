@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -194,8 +195,18 @@ func handleSetPlayerRole(st store.Store) http.HandlerFunc {
 			}
 		}
 
-		if err := st.SetPlayerRole(r.Context(), playerID, req.Role); err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
+		err = st.SetPlayerRole(r.Context(), playerID, req.Role)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "player not found")
+			return
+		}
+		if errors.Is(err, store.ErrForbidden) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		if err != nil {
+			slog.ErrorContext(r.Context(), "admin: set player role", "player_id", playerID, "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to set role")
 			return
 		}
 		_ = st.LogAction(r.Context(), callerID, "role_changed", "player", playerID.String(), map[string]any{

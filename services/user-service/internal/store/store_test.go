@@ -767,8 +767,28 @@ func TestSetPlayerRoleCannotDemoteOwner(t *testing.T) {
 	}
 
 	err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer)
-	if err == nil {
-		t.Error("expected error when demoting owner")
+	if !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("expected ErrForbidden when demoting owner, got %v", err)
+	}
+}
+
+func TestSetPlayerRole_TypedErrors(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	if err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("missing player: expected ErrNotFound, got %v", err)
+	}
+
+	bot := env.seedPlayer(t, "rolebot")
+	if _, err := env.pool.Exec(ctx, `UPDATE players SET is_bot = true WHERE id = $1`, bot); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.store.SetPlayerRole(ctx, bot, store.RoleManager); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("bot to manager: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer); err != nil {
+		t.Errorf("bot to player: %v", err)
 	}
 }
 

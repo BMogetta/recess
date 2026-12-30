@@ -380,3 +380,38 @@ func TestSetPlayerRole_MissingRole(t *testing.T) {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// Role-change failures must map to generic responses: the handler used to
+// return the raw store error text with a 500.
+func TestSetPlayerRole_GenericErrors(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	owner := st.addPlayer(store.RoleOwner)
+	otherOwner := st.addPlayer(store.RoleOwner)
+	bot := st.addPlayer(store.RolePlayer)
+	st.markBot(bot)
+
+	cases := []struct {
+		name   string
+		target uuid.UUID
+		role   string
+		want   int
+		body   string
+	}{
+		{"missing player", uuid.New(), "manager", http.StatusNotFound, "player not found"},
+		{"demote another owner", otherOwner, "player", http.StatusForbidden, "forbidden"},
+		{"promote a bot", bot, "manager", http.StatusForbidden, "forbidden"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := fmt.Sprintf("/api/v1/admin/players/%s/role", c.target)
+			rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{"role": c.role})
+			if rec.Code != c.want {
+				t.Fatalf("expected %d, got %d: %s", c.want, rec.Code, rec.Body.String())
+			}
+			if got := decodeResponse[map[string]string](t, rec)["error"]; got != c.body {
+				t.Fatalf("expected error %q, got %q", c.body, got)
+			}
+		})
+	}
+}

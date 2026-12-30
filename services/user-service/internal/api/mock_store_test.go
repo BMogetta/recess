@@ -502,6 +502,9 @@ func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role st
 	defer m.mu.Unlock()
 	for i, p := range m.players {
 		if p.ID == playerID {
+			if (p.Role == store.RoleOwner && role != store.RoleOwner) || (p.IsBot && role != store.RolePlayer) {
+				return store.ErrForbidden
+			}
 			m.players[i].Role = role
 			return nil
 		}

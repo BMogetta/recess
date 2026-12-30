@@ -80,32 +80,34 @@ func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player,
 	return players, rows.Err()
 }
 
-// SetPlayerRole updates the role of a player.
-// Returns an error if the target is an owner (owners can only be changed directly in the DB).
+// SetPlayerRole updates the role of a player. It returns ErrNotFound for a
+// missing or deleted player and ErrForbidden when the change is not allowed:
+// demoting an owner (owners can only be changed directly in the DB) or
+// raising a bot above player (bot-runner would get an elevated token).
 func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) error {
-	var currentRole PlayerRole
-	err := s.db.QueryRow(ctx,
-		`SELECT role FROM players WHERE id = $1 AND deleted_at IS NULL`,
-		playerID,
-	).Scan(&currentRole)
-	if err != nil {
-		return fmt.Errorf("SetPlayerRole get current: %w", err)
-	}
-	if currentRole == RoleOwner && role != RoleOwner {
-		return fmt.Errorf("SetPlayerRole: cannot demote an owner")
-	}
-
 	tag, err := s.db.Exec(ctx,
-		`UPDATE players SET role = $1 WHERE id = $2 AND deleted_at IS NULL`,
+		`UPDATE players SET role = $1::player_role
+		 WHERE id = $2 AND deleted_at IS NULL
+		   AND (role <> 'owner' OR $1::player_role = 'owner')
+		   AND (NOT is_bot OR $1::player_role = 'player')`,
 		role, playerID,
 	)
 	if err != nil {
 		return fmt.Errorf("SetPlayerRole: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("SetPlayerRole: player not found")
+	if tag.RowsAffected() > 0 {
+		return nil
 	}
-	return nil
+	var exists bool
+	if err := s.db.QueryRow(ctx,
+		`SELECT EXISTS(SELECT 1 FROM players WHERE id = $1 AND deleted_at IS NULL)`, playerID,
+	).Scan(&exists); err != nil {
+		return fmt.Errorf("SetPlayerRole: %w", err)
+	}
+	if exists {
+		return ErrForbidden
+	}
+	return ErrNotFound
 }
 
 // GetPlayerRole returns the current role of a player, or ErrNotFound.

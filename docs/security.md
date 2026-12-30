@@ -43,6 +43,8 @@ What each role may do to others:
 
 - Role changes are owner-only. Nobody can demote an owner through the API
   (only directly in the database), so owners cannot demote themselves either.
+  A bot can only hold the `player` role: bot-runner signs in as the bot and
+  would otherwise get an elevated token.
 - Bans: the caller's role must be strictly above the target's, owners can
   never be banned and nobody can ban themselves. The ban SQL enforces this
   against the stored roles too.
