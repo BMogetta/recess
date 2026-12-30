@@ -114,7 +114,7 @@ func main() {
 	})
 
 	r.Group(func(r chi.Router) {
-		r.Use(sharedmw.Require([]byte(config.MustEnv("JWT_SECRET"))))
+		r.Use(sharedmw.Require([]byte(config.MustEnv("JWT_SECRET")), sharedmw.NewRedisDenylist(rdb)))
 		handler.RegisterRoutes(r)
 	})
 

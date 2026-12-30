@@ -76,7 +76,7 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	h := handler.New(st, clientID, clientSecret, jwtSecret, secure, flags)
-	authMW := sharedmw.Require([]byte(jwtSecret))
+	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
 
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)

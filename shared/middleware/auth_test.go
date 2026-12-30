@@ -29,7 +29,8 @@ func validClaims(playerID uuid.UUID) Claims {
 	return Claims{
 		PlayerID: playerID,
 		Username: "testuser",
-		Role:     RolePlayer,
+		Role:      RolePlayer,
+		SessionID: uuid.NewString(),
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(JWTTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -144,7 +145,7 @@ func TestRequire_ValidCookie(t *testing.T) {
 
 	var gotPID uuid.UUID
 	var gotUsername, gotRole string
-	handler := Require(testSecret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPID, _ = PlayerIDFromContext(r.Context())
 		gotUsername, _ = UsernameFromContext(r.Context())
 		gotRole, _ = RoleFromContext(r.Context())
@@ -171,7 +172,7 @@ func TestRequire_ValidCookie(t *testing.T) {
 }
 
 func TestRequire_MissingCookie(t *testing.T) {
-	handler := Require(testSecret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called without cookie")
 	}))
 
@@ -189,7 +190,7 @@ func TestRequire_ExpiredToken_ReturnsJSON(t *testing.T) {
 	claims.ExpiresAt = jwt.NewNumericDate(time.Now().Add(-1 * time.Hour))
 	raw := signToken(t, claims, testSecret)
 
-	handler := Require(testSecret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called with expired token")
 	}))
 
@@ -212,7 +213,7 @@ func TestRequire_ExpiredToken_ReturnsJSON(t *testing.T) {
 }
 
 func TestRequire_InvalidToken(t *testing.T) {
-	handler := Require(testSecret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := Require(testSecret, nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("handler should not be called with invalid token")
 	}))
 

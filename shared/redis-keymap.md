@@ -35,6 +35,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `rl:`             | ZSET          | sliding      | ratelimit        |
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
+| `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
 | `session:active:` | STRING        | = JWT expiry | auth (NEW)       |
 
 ---
@@ -397,6 +398,27 @@ see `shared/contracts.md`.
   - `rl:move:{ip}` — per-IP limit on game move submissions
 - **Headers set on response:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
   `X-RateLimit-Reset`
+
+---
+
+### `session:revoked:{sid}`
+- **Type:** STRING
+- **Value:** `"1"`
+- **TTL:** `middleware.RevokedSessionTTL` (17 min): the access token lifetime
+  (15 min) plus a margin for a token signed while the revocation committed and
+  for clock skew between Redis and the services. A revoked family mints no new
+  access token, so after that every token carrying the `sid` has expired.
+- **Set by:** `middleware.RedisDenylist.Revoke()` whenever a refresh token
+  family is revoked: auth-service on logout, on refresh token reuse and on
+  `player.banned` (every family of the player); user-service on a role change
+  (every family of the target).
+- **Read by:** `middleware.Require` (`EXISTS`) on every authenticated request
+  in every service, and so on every WebSocket handshake. A hit answers 401
+  `{"error":"session_revoked"}`. A Redis error answers 503
+  `{"error":"session_check_unavailable"}` (fail closed).
+- **Purpose:** Immediate revocation. Without it an access token keeps working
+  until it expires even after its family was revoked in `player_sessions`.
+- **Example:** `session:revoked:2f0c6c8e-5d0a-4a43-9e57-0b1f8f7f5b11`
 
 ---
 

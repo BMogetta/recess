@@ -134,7 +134,7 @@ All requests go through shared middleware (`shared/middleware/`):
 
 | Middleware | Purpose |
 |-----------|---------|
-| `auth.go` | JWT verification, context injection (PlayerID, Username, Role) |
+| `auth.go` | JWT verification, session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Redis is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
 | `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
