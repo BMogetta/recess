@@ -36,7 +36,6 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
 | `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
-| `session:active:` | STRING        | = JWT expiry | auth (NEW)       |
 
 ---
 
@@ -419,23 +418,6 @@ see `shared/contracts.md`.
 - **Purpose:** Immediate revocation. Without it an access token keeps working
   until it expires even after its family was revoked in `player_sessions`.
 - **Example:** `session:revoked:2f0c6c8e-5d0a-4a43-9e57-0b1f8f7f5b11`
-
----
-
-### `session:active:{player_id}` — NEW, not yet implemented
-- **Type:** STRING
-- **Value:** `"{session_id}"` (UUID of the active player_sessions row)
-- **TTL:** Matches JWT expiry
-- **Set by:** Auth service on login — after inserting to `player_sessions`
-- **Deleted by:** Auth service on logout
-- **Overwritten by:** Next login (automatically revokes previous session)
-- **Read by:** Auth middleware on every authenticated request
-- **Purpose:** Enforces single active session per player. Auth middleware
-  validates that the `session_id` claim in the JWT matches this value.
-  Mismatch → 401 (logged in elsewhere).
-- **Redis vs DB:** Redis is the hot path check (every request). Postgres
-  `player_sessions` is the audit log and the source of truth for the
-  "active sessions" UI screen.
 
 ---
 
