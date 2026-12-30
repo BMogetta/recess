@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.4.1-alpha.1...auth-service-v0.4.2-alpha.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* refresh base images and Go dependencies so releases ship again ([#329](https://github.com/BMogetta/recess/issues/329)) ([3fa481a](https://github.com/BMogetta/recess/commit/3fa481a06ebe4ef46ef3766f7dbe7df01534c800))
+
 ## [0.4.1-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.4.0-alpha.1...auth-service-v0.4.1-alpha.1) (2026-07-24)
 
 
