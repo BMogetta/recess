@@ -23,6 +23,7 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { testId } from '@/utils/testId'
 import { Avatar } from './avatar'
 import { SKIN_TONE_LABEL_KEYS, SKIN_TONE_OPTIONS } from './emoji/skinTone'
+import { Icon, type IconName } from './icons'
 import { ModalOverlay } from './ModalOverlay'
 import styles from './Settings.module.css'
 
@@ -35,11 +36,11 @@ export type SettingsCategory =
 
 const CATEGORIES: { id: SettingsCategory; labelKey: string; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.appearance', icon: 'palette' },
-  { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'access' },
+  { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'accessibility' },
   { id: 'gameplay', labelKey: 'settings.gameplay', icon: 'dice' },
-  { id: 'sound', labelKey: 'settings.sound', icon: 'sound' },
+  { id: 'sound', labelKey: 'settings.sound', icon: 'volume' },
   { id: 'notifications', labelKey: 'notifications.title', icon: 'bell' },
-  { id: 'privacy', labelKey: 'settings.privacy', icon: 'shield' },
+  { id: 'privacy', labelKey: 'settings.privacy', icon: 'shield-check' },
 ]
 
 // Same breakpoint as the phone rules in Settings.module.css: below it the
@@ -619,7 +620,7 @@ export function Settings({ onClose }: Props) {
             onClick={onClose}
             aria-label={t('common.close')}
           >
-            ✕
+            <Icon name='close' />
           </button>
         )}
       </header>
@@ -648,7 +649,7 @@ export function Settings({ onClose }: Props) {
                   {...testId(`settings-category-${c.id}`)}
                 >
                   <span className={styles.categoryIcon}>
-                    <Icon name={c.icon} />
+                    <Icon name={c.icon} size='lg' />
                   </span>
                   <span className={styles.categoryText}>
                     <span id={labelId}>{t(c.labelKey)}</span>
@@ -664,7 +665,7 @@ export function Settings({ onClose }: Props) {
                   </span>
                   {isPhone && (
                     <span className={styles.listChevron}>
-                      <Icon name='right' />
+                      <Icon name='chevron-right' />
                     </span>
                   )}
                 </button>
@@ -688,7 +689,7 @@ export function Settings({ onClose }: Props) {
                   onClick={backToList}
                   {...testId('settings-back')}
                 >
-                  <Icon name='left' />
+                  <Icon name='chevron-left' />
                   {t('settings.back')}
                 </button>
               )}
@@ -705,66 +706,6 @@ export function Settings({ onClose }: Props) {
         )}
       </div>
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Icons: line icons drawn in currentColor
-// ---------------------------------------------------------------------------
-
-type IconName = 'palette' | 'access' | 'dice' | 'sound' | 'bell' | 'shield' | 'right' | 'left'
-
-const ICON_PATHS: Record<IconName, React.ReactNode> = {
-  palette: (
-    <>
-      <path d='M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5H16a5 5 0 0 0 5-5C21 6.5 17 3 12 3z' />
-      <circle cx='7.5' cy='11' r='1' />
-      <circle cx='10' cy='7' r='1' />
-      <circle cx='15' cy='7.5' r='1' />
-    </>
-  ),
-  access: (
-    <>
-      <circle cx='12' cy='4.5' r='1.6' />
-      <path d='M5 8.5l7 1.5 7-1.5M12 10v4.5m0 0-3 5.5m3-5.5 3 5.5' />
-    </>
-  ),
-  dice: (
-    <>
-      <rect x='4' y='4' width='16' height='16' rx='3' />
-      <circle cx='9' cy='9' r='.9' />
-      <circle cx='15' cy='15' r='.9' />
-      <circle cx='15' cy='9' r='.9' />
-      <circle cx='9' cy='15' r='.9' />
-    </>
-  ),
-  sound: (
-    <>
-      <path d='M4 9v6h4l5 4V5L8 9H4z' />
-      <path d='M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12' />
-    </>
-  ),
-  bell: (
-    <>
-      <path d='M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15L6 16z' />
-      <path d='M10 20.5a2 2 0 0 0 4 0' />
-    </>
-  ),
-  shield: (
-    <>
-      <path d='M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z' />
-      <path d='M9 12l2 2 4-4' />
-    </>
-  ),
-  right: <path d='M9 6l6 6-6 6' />,
-  left: <path d='M15 6l-6 6 6 6' />,
-}
-
-function Icon({ name }: { name: IconName }) {
-  return (
-    <svg className={styles.icon} viewBox='0 0 24 24' aria-hidden='true' focusable='false'>
-      {ICON_PATHS[name]}
-    </svg>
   )
 }
 

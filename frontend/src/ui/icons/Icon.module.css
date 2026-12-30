@@ -1,0 +1,30 @@
+/* Size and stroke come from tokens, not from the width/height/stroke-width
+   attributes the icon library writes, so every icon in the app matches. */
+.icon {
+  --icon-size: var(--size-icon-md);
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  stroke-width: var(--icon-stroke);
+  vertical-align: middle;
+}
+
+/* The stroke is drawn in the 24-unit viewBox and scales down with the icon,
+   so small sizes get a heavier stroke to keep roughly the same line on screen. */
+.icon[data-size="xs"] {
+  --icon-size: var(--size-icon-xs);
+  stroke-width: var(--icon-stroke-xs);
+}
+
+.icon[data-size="sm"] {
+  --icon-size: var(--size-icon-sm);
+  stroke-width: var(--icon-stroke-sm);
+}
+
+.icon[data-size="lg"] {
+  --icon-size: var(--size-icon-lg);
+}
+
+.icon[data-size="xl"] {
+  --icon-size: var(--size-icon-xl);
+}

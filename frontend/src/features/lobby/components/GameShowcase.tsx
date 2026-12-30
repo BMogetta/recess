@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { GAME_LOBBY_PREVIEWS, type LobbyPreviewVariant } from '@/games/registry'
 import type { GameInfo } from '@/lib/schema-generated.zod'
+import { Icon } from '@/ui/icons'
 import { formatPlayerCount } from '@/utils/playerCount'
 import { testId } from '@/utils/testId'
 import { GAME_SHOWCASE, RANKED_GAME_ID } from '../gameShowcase'
@@ -122,7 +123,7 @@ export function GameShowcase({ games, selectedId, onSelect, children }: Props) {
                 aria-controls={panelId}
                 {...testId('showcase-prev')}
               >
-                <Chevron dir='left' />
+                <Icon name='chevron-left' size='sm' />
               </button>
               <button
                 type='button'
@@ -133,7 +134,7 @@ export function GameShowcase({ games, selectedId, onSelect, children }: Props) {
                 aria-controls={panelId}
                 {...testId('showcase-next')}
               >
-                <Chevron dir='right' />
+                <Icon name='chevron-right' size='sm' />
               </button>
             </>
           )}
@@ -146,12 +147,12 @@ export function GameShowcase({ games, selectedId, onSelect, children }: Props) {
           {pitch && <p className={styles.pitch}>{pitch}</p>}
           <ul className={styles.facts}>
             <li className={styles.fact}>
-              <PeopleIcon />
+              <Icon name='users' size='sm' className={styles.factIcon} />
               {formatPlayerCount(t, game.min_players, game.max_players)}
             </li>
             {info?.minutes && (
               <li className={styles.fact}>
-                <ClockIcon />
+                <Icon name='clock' size='sm' className={styles.factIcon} />
                 {t('lobby.showcase.minutes', { min: info.minutes[0], max: info.minutes[1] })}
               </li>
             )}
@@ -250,32 +251,5 @@ function Preview({ game, variant }: { game: GameInfo; variant: LobbyPreviewVaria
         </span>
       )}
     </span>
-  )
-}
-
-function Chevron({ dir }: { dir: 'left' | 'right' }) {
-  return (
-    <svg viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' className={styles.icon}>
-      <path d={dir === 'left' ? 'M10 3L5 8l5 5' : 'M6 3l5 5-5 5'} />
-    </svg>
-  )
-}
-
-function PeopleIcon() {
-  return (
-    <svg viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' className={styles.icon}>
-      <circle cx='6' cy='5' r='2.5' />
-      <path d='M1.5 14c0-2.8 2-4.5 4.5-4.5s4.5 1.7 4.5 4.5' />
-      <path d='M11 2.8a2.3 2.3 0 010 4.4M12 9.7c1.6.5 2.5 2 2.5 4.3' />
-    </svg>
-  )
-}
-
-function ClockIcon() {
-  return (
-    <svg viewBox='0 0 16 16' width='14' height='14' aria-hidden='true' className={styles.icon}>
-      <circle cx='8' cy='8' r='6' />
-      <path d='M8 4.5V8l2.5 1.5' />
-    </svg>
   )
 }

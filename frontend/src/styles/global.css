@@ -658,10 +658,19 @@
   --layout-navbar-height: 56px;
   --layout-content-max: 1200px;
 
-  /* Icon sizes */
+  /* Icon sizes (ui/icons). Fixed px like spacing: the phone breakpoints lower
+     --font-scale, and icons must not shrink on the screens with the smallest
+     touch targets. */
+  --size-icon-xs: 10px;
   --size-icon-sm: 14px;
   --size-icon-md: 16px;
   --size-icon-lg: 20px;
+  --size-icon-xl: 24px;
+  /* Icon stroke, in the icon's 24-unit viewBox. Small sizes draw heavier so the
+     line on screen stays about 1px. */
+  --icon-stroke: 1.75;
+  --icon-stroke-sm: 2;
+  --icon-stroke-xs: 2.5;
 }
 
 /* -----------------------------------------------------------------------------

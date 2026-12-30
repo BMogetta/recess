@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import { Icon } from '@/ui/icons'
 import { GameTable } from '@/ui/layout'
 import {
   BoardStage,
@@ -770,10 +771,7 @@ function NotesToggle({
         onClick={() => setOpen(o => !o)}
         {...testId('bw-notes-toggle')}
       >
-        <svg viewBox='0 0 24 24' aria-hidden='true'>
-          <circle cx='12' cy='12' r='9' />
-          <path d='M12 11v6M12 7.5v.5' />
-        </svg>
+        <Icon name='info' size='lg' />
       </button>
       <section
         id={panelId}

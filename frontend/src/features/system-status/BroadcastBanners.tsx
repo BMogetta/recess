@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSocketStore } from '@/stores/socketStore'
+import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import styles from './banners.module.css'
 
@@ -76,7 +77,7 @@ export function BroadcastBanners() {
             aria-label={t('common.close')}
             onClick={() => setBroadcasts(prev => prev.filter(x => x.id !== b.id))}
           >
-            ×
+            <Icon name='close' />
           </button>
         </div>
       ))}

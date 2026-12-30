@@ -82,7 +82,7 @@ describe('BroadcastBanners', () => {
     expect(screen.getByRole('alert')).toHaveAttribute('data-severity', 'info')
   })
 
-  it('dismisses a banner when the × button is clicked', () => {
+  it('dismisses a banner when its close button is clicked', () => {
     render(<BroadcastBanners />)
 
     emitBroadcast('ephemeral', 'info')
@@ -107,9 +107,7 @@ describe('BroadcastBanners', () => {
     act(() => buttons[1].click())
 
     const remaining = screen.getAllByRole('alert')
-    expect(remaining.map(a => a.textContent)).toEqual(
-      expect.arrayContaining(['keep-a×', 'keep-b×']),
-    )
+    expect(remaining.map(a => a.textContent)).toEqual(expect.arrayContaining(['keep-a', 'keep-b']))
     expect(remaining).toHaveLength(2)
   })
 })

@@ -6,6 +6,7 @@ import type { RoomPlayer } from '@/lib/schema-generated.zod'
 import { useRoomStore } from '@/stores/roomStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar } from '@/ui/avatar'
+import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError, error, ok } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -181,18 +182,7 @@ export function PlayerList({
                             🔇
                           </span>
                         )}
-                        <svg
-                          aria-hidden='true'
-                          className={styles.caret}
-                          width='10'
-                          height='10'
-                          viewBox='0 0 24 24'
-                          fill='none'
-                          stroke='currentColor'
-                          strokeWidth='2.5'
-                        >
-                          <path d='M6 9l6 6 6-6' />
-                        </svg>
+                        <Icon name='chevron-down' size='xs' className={styles.caret} />
                       </button>
 
                       {isDropdownOpen && (
@@ -254,18 +244,7 @@ export function PlayerList({
                     title={t('room.removeBotNamed', { name: p.username })}
                     aria-label={t('room.removeBotNamed', { name: p.username })}
                   >
-                    <svg
-                      aria-hidden='true'
-                      width='14'
-                      height='14'
-                      viewBox='0 0 24 24'
-                      fill='none'
-                      stroke='currentColor'
-                      strokeWidth='2'
-                      strokeLinecap='round'
-                    >
-                      <path d='M6 6l12 12M18 6L6 18' />
-                    </svg>
+                    <Icon name='close' size='sm' />
                   </button>
                 )}
               </li>
@@ -313,34 +292,6 @@ export function PlayerList({
   )
 }
 
-const EyeGlyph = (
-  <svg
-    aria-hidden='true'
-    width='14'
-    height='14'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='1.6'
-  >
-    <path d='M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z' />
-    <circle cx='12' cy='12' r='3' />
-  </svg>
-)
+const EyeGlyph = <Icon name='eye' size='sm' />
 
-const BotGlyph = (
-  <svg
-    aria-hidden='true'
-    width='24'
-    height='24'
-    viewBox='0 0 24 24'
-    fill='none'
-    stroke='currentColor'
-    strokeWidth='1.6'
-  >
-    <rect x='4' y='8' width='16' height='11' rx='2' />
-    <circle cx='9' cy='13.5' r='1.3' />
-    <circle cx='15' cy='13.5' r='1.3' />
-    <path d='M12 4v4' />
-  </svg>
-)
+const BotGlyph = <Icon name='bot' size='sm' />

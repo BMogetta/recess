@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { setMaintenanceHandler } from '@/lib/api'
 import type { AppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
+import { Icon } from './icons'
 import styles from './Toast.module.css'
 
 // ---------------------------------------------------------------------------
@@ -180,7 +181,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: str
         onClick={dismiss}
         aria-label='Dismiss notification'
       >
-        ×
+        <Icon name='close' size='sm' />
       </button>
       <div className={styles.progress}>
         <div className={styles.progressBar} style={{ animationDuration: `${AUTO_DISMISS_MS}ms` }} />

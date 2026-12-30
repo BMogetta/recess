@@ -17,6 +17,7 @@ import {
   useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import styles from './BoardStage.module.css'
 import {
@@ -678,9 +679,7 @@ function ZoomControls({
         title={t('boardStage.zoomOut')}
         {...testId(`${tid}-zoom-out`)}
       >
-        <svg viewBox='0 0 24 24' aria-hidden='true'>
-          <path d='M6 12h12' />
-        </svg>
+        <Icon name='minus' />
       </button>
       <button
         type='button'
@@ -691,9 +690,7 @@ function ZoomControls({
         title={t('boardStage.fit')}
         {...testId(`${tid}-fit`)}
       >
-        <svg viewBox='0 0 24 24' aria-hidden='true'>
-          <path d='M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' />
-        </svg>
+        <Icon name='fit' />
       </button>
       <button
         type='button'
@@ -704,9 +701,7 @@ function ZoomControls({
         title={t('boardStage.zoomIn')}
         {...testId(`${tid}-zoom-in`)}
       >
-        <svg viewBox='0 0 24 24' aria-hidden='true'>
-          <path d='M6 12h12M12 6v12' />
-        </svg>
+        <Icon name='plus' />
       </button>
     </div>
   )

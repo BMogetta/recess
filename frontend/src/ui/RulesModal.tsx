@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { GAME_RULES } from '@/games/registry'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { testId } from '@/utils/testId'
+import { Icon } from './icons'
 import { ModalOverlay } from './ModalOverlay'
 import { Popover, usePopover } from './popover'
 import styles from './RulesModal.module.css'
@@ -85,7 +86,7 @@ export function RulesModal({ initialGameId, contextGameId, handCards, onClose }:
             onClick={onClose}
             aria-label={t('common.close')}
           >
-            ✕
+            <Icon name='close' />
           </button>
         </header>
 
@@ -337,7 +338,7 @@ function GamePicker({ entries, activeId, activeName, contextGameId, onSelect }: 
           {t('rules.position', { current: position, total: entries.length })}
         </span>
         <span aria-hidden='true' className={styles.pickerCaret}>
-          ▾
+          <Icon name='chevron-down' size='xs' />
         </span>
       </button>
       <Popover

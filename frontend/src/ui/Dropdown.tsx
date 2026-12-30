@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { testId as makeTestId } from '@/utils/testId'
 import styles from './Dropdown.module.css'
+import { Icon } from './icons'
 
 type Align = 'start' | 'end'
 
@@ -70,7 +71,7 @@ export function Dropdown({
         {trigger}
         {!hideCaret && (
           <span aria-hidden='true' className={styles.caret}>
-            ▾
+            <Icon name='chevron-down' size='xs' />
           </span>
         )}
       </button>

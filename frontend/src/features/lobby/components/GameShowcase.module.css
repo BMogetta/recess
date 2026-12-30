@@ -115,15 +115,6 @@
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
-.icon {
-  flex: none;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* --- Info column ---------------------------------------------------------- */
 
 .info {
@@ -166,7 +157,7 @@
   color: var(--color-text-secondary);
 }
 
-.fact .icon {
+.factIcon {
   color: var(--game-accent);
 }
 

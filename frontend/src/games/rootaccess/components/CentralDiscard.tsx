@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, CardZone } from '@/ui/cards'
+import { Icon } from '@/ui/icons'
 import { ModalOverlay } from '@/ui/ModalOverlay'
 import { testId } from '@/utils/testId'
 import type { CardName } from './CardDisplay'
@@ -85,7 +86,7 @@ export function CentralDiscard({
                 onClick={() => setShowHistory(false)}
                 aria-label={t('common.closeDialog')}
               >
-                ✕
+                <Icon name='close' />
               </button>
             </header>
             <section

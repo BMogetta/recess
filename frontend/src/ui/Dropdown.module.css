@@ -37,8 +37,7 @@
 }
 
 .caret {
-  font-size: 9px;
-  line-height: 1;
+  display: inline-flex;
   opacity: 0.7;
   transition: transform var(--transition);
 }

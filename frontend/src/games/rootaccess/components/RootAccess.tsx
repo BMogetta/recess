@@ -6,6 +6,7 @@ import { sfx } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { Card, CardPile, CardTable } from '@/ui/cards'
+import { Icon } from '@/ui/icons'
 import { GameViewport } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
 import { testId } from '@/utils/testId'
@@ -635,7 +636,7 @@ export function RootAccess({
                 onClick={() => setShowSetAside(false)}
                 aria-label={t('common.closeDialog')}
               >
-                ✕
+                <Icon name='close' />
               </button>
             </header>
             <div className={styles.setAsideBody}>

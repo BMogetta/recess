@@ -1,6 +1,7 @@
 import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, TableCard } from '@/ui/cards'
+import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
 import { CardFace, useCardName } from './CardFace'
@@ -330,22 +331,12 @@ const ICON_PROPS = {
 
 /** Shield with a check: the post is secured. */
 function SecuredIcon() {
-  return (
-    <svg {...ICON_PROPS} aria-hidden='true'>
-      <path d='M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z' />
-      <path d='M9 12l2 2 4-4' />
-    </svg>
-  )
+  return <Icon name='shield-check' />
 }
 
 /** Flag: the post can be claimed now. */
 function ClaimIcon() {
-  return (
-    <svg {...ICON_PROPS} aria-hidden='true'>
-      <path d='M5 21V4' />
-      <path d='M5 4h11l-2 4 2 4H5' />
-    </svg>
-  )
+  return <Icon name='flag' />
 }
 
 function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
