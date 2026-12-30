@@ -4,18 +4,19 @@ import { GameTopBar } from '@/features/game/components/GameTopBar'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
-import type { RootAccessState, TicTacToeState } from '@/games/registry'
+import type { CentralYardState, RootAccessState, TicTacToeState } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import { testId } from '@/utils/testId'
+import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
 import { DicePreview } from './DicePreview'
 import {
   applyRootAccessDraw,
   applyRootAccessPlay,
   applyTicTacToeMove,
+  GAME_SCENARIOS,
   getFixture,
   LOCAL_ID,
   PREVIEW_GAMES,
-  PREVIEW_SCENARIOS,
   type PreviewFixture,
   type PreviewGame,
   type PreviewScenario,
@@ -54,6 +55,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   replay: 'Replay',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
+  centralyard: 'Central Yard',
 }
 
 export interface GamesPreviewSelection {
@@ -118,7 +120,7 @@ export function GamesPreview({ game, scenario, theme, onChange }: Props) {
         {isGameView(game) && (
           <Segmented
             label='Scenario'
-            options={PREVIEW_SCENARIOS}
+            options={GAME_SCENARIOS[game]}
             value={scenario}
             getLabel={s => SCENARIO_LABELS[s]}
             onSelect={s => onChange({ scenario: s })}
@@ -152,9 +154,13 @@ function isGameView(view: PreviewView): view is PreviewGame {
   return (PREVIEW_GAMES as readonly string[]).includes(view)
 }
 
+/** Games with fixture move histories for the replay view. */
+const REPLAY_GAMES = ['rootaccess', 'tictactoe'] as const
+type ReplayGame = (typeof REPLAY_GAMES)[number]
+
 /** The real replay view, fed with fixture move histories. */
 function ReplayPreview() {
-  const [game, setGame] = useState<PreviewGame>('rootaccess')
+  const [game, setGame] = useState<ReplayGame>('rootaccess')
   const moves = useMemo(
     () => (game === 'rootaccess' ? rootAccessReplayMoves() : ticTacToeReplayMoves()),
     [game],
@@ -163,7 +169,7 @@ function ReplayPreview() {
     <div className={styles.replayStage} {...testId('preview-replay')}>
       <Segmented
         label='Replay game'
-        options={PREVIEW_GAMES}
+        options={REPLAY_GAMES}
         value={game}
         getLabel={g => VIEW_LABELS[g]}
         onSelect={setGame}
@@ -267,6 +273,20 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
     return () => window.clearTimeout(t)
   }, [live, game, fixture])
 
+  // Central Yard preview opponent: one simple move after a short pause.
+  useEffect(() => {
+    if (!live || game !== 'centralyard' || fixture.isOver || fixture.isSpectator) return
+    if (fixture.currentPlayerId === fixture.localPlayerId) return
+    const t = window.setTimeout(() => {
+      setFixture(f => {
+        const s = f.state as CentralYardState
+        const next = applyCentralYardMove(s, f.currentPlayerId, centralYardOpponentMove(s))
+        return { ...f, state: next, currentPlayerId: f.localPlayerId, disabled: false }
+      })
+    }, OPPONENT_THINK_MS * 1.4)
+    return () => window.clearTimeout(t)
+  }, [live, game, fixture])
+
   function handleMove(payload: Record<string, unknown>): Promise<boolean> {
     if (rejectNext) {
       // Simulates the server refusing the move: nothing changes.
@@ -297,6 +317,15 @@ function GameStage({ game, scenario }: { game: PreviewGame; scenario: PreviewSce
           })
         }, OPPONENT_THINK_MS),
       )
+      return
+    }
+
+    if (game === 'centralyard') {
+      setFixture(f => {
+        const s = applyCentralYardMove(f.state as CentralYardState, f.localPlayerId, payload)
+        const opp = f.players.find(p => p.id !== f.localPlayerId)?.id ?? f.currentPlayerId
+        return { ...f, state: s, currentPlayerId: opp, disabled: true }
+      })
       return
     }
 

@@ -26,7 +26,7 @@ describe('GameTopBar', () => {
 
   it('renders game id and turn count', () => {
     render(<GameTopBar {...defaults} />)
-    expect(screen.getByText('tictactoe')).toBeInTheDocument()
+    expect(screen.getByText('TicTacToe')).toBeInTheDocument()
     expect(screen.getByText('Turn 5')).toBeInTheDocument()
   })
 

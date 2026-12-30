@@ -40,6 +40,24 @@ function SelectableHand({
   )
 }
 
+/** Hand with a multi-selection owned by the test. */
+function MultiHand({ onPlay }: { onPlay: () => void }) {
+  const [ids, setIds] = useState<string[]>([])
+  return (
+    <CardHand
+      cards={cards}
+      renderCard={renderCard}
+      selectedIds={ids}
+      onSelect={e =>
+        setIds(prev =>
+          !e ? [] : prev.includes(e.id) ? prev.filter(i => i !== e.id) : [...prev, e.id],
+        )
+      }
+      onPlay={onPlay}
+    />
+  )
+}
+
 function buttons() {
   return screen.getAllByRole('button')
 }
@@ -121,5 +139,20 @@ describe('CardHand', () => {
     expect(screen.getAllByText('must play')).toHaveLength(2)
     rerender(<CardHand cards={[]} renderCard={renderCard} emptyLabel='No cards' />)
     expect(screen.getByText('No cards')).toBeInTheDocument()
+  })
+
+  it('supports multi-select through selectedIds', async () => {
+    const user = userEvent.setup()
+    const onPlay = vi.fn()
+    render(<MultiHand onPlay={onPlay} />)
+    await user.click(buttons()[0])
+    await user.click(buttons()[2])
+    expect(buttons().map(b => b.getAttribute('aria-pressed'))).toEqual(['true', null, 'true'])
+    // Activating a selected card toggles it off instead of playing it.
+    await user.click(buttons()[0])
+    expect(buttons()[0]).not.toHaveAttribute('aria-pressed')
+    expect(onPlay).not.toHaveBeenCalled()
+    fireEvent.keyDown(buttons()[2], { key: 'Escape' })
+    expect(buttons()[2]).not.toHaveAttribute('aria-pressed')
   })
 })

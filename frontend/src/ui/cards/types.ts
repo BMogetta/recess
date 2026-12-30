@@ -72,6 +72,12 @@ export interface CardHandProps<T> {
   spreadAngle?: number
   selectedId?: string | null
   /**
+   * Multi-select: these cards render selected (lifted, aria-pressed). Each
+   * activation calls `onSelect` with the card, and Escape calls it with null,
+   * so the game keeps the set.
+   */
+  selectedIds?: readonly string[]
+  /**
    * Called when a card is activated (click, Enter, Space). With `onSelect`
    * the first activation selects and activating the selected card plays it.
    * Without `onSelect`, activation plays directly.
