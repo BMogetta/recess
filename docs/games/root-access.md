@@ -158,7 +158,7 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 ## 8. End of game and scoring
 - Scoring is tokens only. Rounds themselves carry no points.
 - **Victory:** the game ends as soon as a player has at least the tokens-to-win target for the player count (section 2). That player is the winner.
-- If two players cross the target in the same round (for example one by the Backdoor bonus and another by winning the round), the first of them in seat order wins.
+- **Shared goal:** if two players reach the target in the same round (the Backdoor bonus holder and the round winner), the one with **more tokens** wins the match. If they are tied on tokens, the **round winner** wins. Seat order is not used to choose between the players who reached the goal (it only breaks a full empty-deck tie for the round win, section 7).
 - A game result with no winner (a draw) is handled by the engine but cannot be reached in normal play.
 - There is no separate round-over phase: the engine moves straight from a finished round to the next deal or to `game_over`. The state phases are `playing`, `debugger_pending` and `game_over`. Clients detect a finished round from the round number and `round_winner_id`.
 
@@ -184,7 +184,8 @@ A Backdoor counts only when it was **played** or **discarded by elimination**. A
 9. **Do I draw if the deck is empty on my turn?** No; the round ends instead and the highest card wins.
 10. **Who sees a Sniffer result?** Only the player who played the Sniffer.
 11. **How are hands shown to spectators?** Hands are empty for spectators; only hand sizes are visible (section 11).
-12. **What if my turn timer runs out while my Debugger is pending?** The Debugger is settled as if you kept your own card, the drawn cards go back under the deck unseen, and you are eliminated from the round (section 6).
+12. **Who wins if the Backdoor bonus and the round win both reach the token goal in the same round?** The player with more tokens; if tied, the round winner (section 8).
+13. **What if my turn timer runs out while my Debugger is pending?** The Debugger is settled as if you kept your own card, the drawn cards go back under the deck unseen, and you are eliminated from the round (section 6).
 
 ---
 
@@ -203,10 +204,9 @@ The text leaves room for the readings below. Each is what the code does; please 
 7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. A targeted card is never offered without a target while a target exists, matching the engine rule (section 5).
 
 ### Rules readings and mismatches
-8. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
-9. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
-10. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
-11. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+8. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
+9. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
+10. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
 
 ---
 

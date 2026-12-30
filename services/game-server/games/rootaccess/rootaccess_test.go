@@ -911,6 +911,30 @@ func TestRoundResolution_GameOver_WhenTokenThresholdReached(t *testing.T) {
 	}
 }
 
+// p1 plays Root and is eliminated: their Backdoor, discarded by elimination,
+// earns the bonus that takes them to the goal, while p2 reaches it by winning
+// the round. Tied on tokens, the round winner takes the match even though p1
+// sits first.
+func TestRoundResolution_SharedGoal_TiedGoesToRoundWinner(t *testing.T) {
+	state := mustInit(t, "p1", "p2")
+	state.Data["tokens"] = map[string]any{"p1": 6, "p2": 6}
+	state = setHand(state, "p1", "root", "backdoor")
+	state = setHand(state, "p2", "sniffer")
+	state = setDeck(state, "ping")
+
+	state = mustApply(t, state, move("p1", map[string]any{"card": "root"}))
+
+	if getToken(t, state, "p1") != 7 || getToken(t, state, "p2") != 7 {
+		t.Fatalf("tokens p1=%d p2=%d, want 7 and 7", getToken(t, state, "p1"), getToken(t, state, "p2"))
+	}
+	if getString(t, state, "phase") != "game_over" {
+		t.Fatalf("expected game_over, got %s", getString(t, state, "phase"))
+	}
+	if got := getString(t, state, "game_winner_id"); got != "p2" {
+		t.Fatalf("game winner = %s, want the round winner p2", got)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // IsOver
 // ---------------------------------------------------------------------------

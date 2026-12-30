@@ -631,13 +631,11 @@ func resolveRound(state engine.GameState) (engine.GameState, error) {
 	if target == 0 {
 		target = tokensToWin(len(players)) // fallback for legacy state
 	}
-	for _, id := range players {
-		if tokens[id] >= target {
-			state.Data["game_winner_id"] = id
-			state.Data["phase"] = phaseGameOver
-			state.CurrentPlayerID = engine.PlayerID(id)
-			return state, nil
-		}
+	if winner := matchWinner(players, tokens, target, roundWinner); winner != "" {
+		state.Data["game_winner_id"] = winner
+		state.Data["phase"] = phaseGameOver
+		state.CurrentPlayerID = engine.PlayerID(winner)
+		return state, nil
 	}
 
 	// Start next round.
@@ -652,6 +650,27 @@ func resolveRound(state engine.GameState) (engine.GameState, error) {
 
 	state = dealRound(state, players, engine.PlayerID(firstPlayer))
 	return state, nil
+}
+
+// matchWinner returns the player who wins the match at the end of a round,
+// or "" when nobody has reached the token goal. When several players reach
+// it in the same round (the round winner and the Backdoor bonus holder), the
+// one with more tokens wins and a tie goes to the round winner. Seat order
+// is never used to choose between them.
+func matchWinner(players []string, tokens map[string]int, target int, roundWinner string) string {
+	winner := ""
+	for _, id := range players {
+		if tokens[id] < target {
+			continue
+		}
+		switch {
+		case winner == "", tokens[id] > tokens[winner]:
+			winner = id
+		case tokens[id] == tokens[winner] && id == roundWinner:
+			winner = id
+		}
+	}
+	return winner
 }
 
 // highestHandWinner returns the player with the highest card value among
