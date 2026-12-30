@@ -1,0 +1,46 @@
+name: PR title
+
+# With squash merges the PR title becomes the commit on main, and
+# release-please reads releases from it. This check fails when the title is
+# not a Conventional Commit with an allowed type:
+#   <type>[(<scope>)][!]: <subject>
+# Required on main (scripts/github/rulesets/main-protection.json).
+#
+# The `edited` trigger re-runs it when the title changes, so fixing the title
+# turns the check green without a new push. The type list matches the
+# TYPE_LABELS keys in pr-labels.yml; keep the two in step.
+#
+# The title is read as data from the event payload inside github-script,
+# never interpolated into a shell command. No checkout, no token, so fork and
+# Dependabot PRs run it too.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title is a Conventional Commit
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const TYPES = ['feat', 'fix', 'docs', 'ci', 'build', 'chore', 'refactor', 'test', 'perf', 'style'];
+            const title = context.payload.pull_request.title;
+            const match = /^([a-z]+)(\([a-z0-9][a-z0-9._/-]*\))?(!)?: \S/.exec(title);
+            if (!match) {
+              core.setFailed(`"${title}" is not a Conventional Commit. Expected "<type>(<scope>): <subject>", for example "fix(game-server): ...".`);
+            } else if (!TYPES.includes(match[1])) {
+              core.setFailed(`Type "${match[1]}" is not allowed. Use one of: ${TYPES.join(', ')}.`);
+            } else {
+              core.info(`OK: type ${match[1]}${match[2] ? ', scope ' + match[2] : ''}${match[3] ? ', breaking' : ''}`);
+            }
