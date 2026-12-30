@@ -25,6 +25,7 @@ vi.mock('@opentelemetry/api', () => ({
 }))
 
 import { ApiError, request, SchemaError, validatedRequest } from '../api'
+import { resetAuthRefreshForTests } from '../authRefresh'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -34,6 +35,8 @@ let mockFetch: ReturnType<typeof vi.fn>
 let locationHref: string
 
 beforeEach(() => {
+  resetAuthRefreshForTests()
+  localStorage.clear()
   mockFetch = vi.fn()
   vi.stubGlobal('fetch', mockFetch)
 
@@ -185,6 +188,20 @@ describe('request()', () => {
     mockFetch.mockResolvedValueOnce(expiredResponse).mockResolvedValueOnce(refreshFailResponse)
 
     await expect(request('/players/me')).rejects.toThrow(ApiError)
+    expect(window.location.href).toBe('/login')
+  })
+
+  it('refreshes on 401 session_revoked and redirects to /login when that fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'session_revoked' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+
+    await expect(request('/players/me')).rejects.toThrow(ApiError)
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      '/auth/refresh',
+      expect.objectContaining({ method: 'POST' }),
+    )
     expect(window.location.href).toBe('/login')
   })
 

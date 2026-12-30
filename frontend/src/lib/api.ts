@@ -3,6 +3,7 @@
 import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/api'
 import { z } from 'zod'
 import { isDev } from '@/lib/env'
+import { refreshSession } from './authRefresh'
 import type { Player, PlayerSettingMap, Room, RoomPlayer } from './schema-generated.zod'
 import {
   gameSessionSchema,
@@ -164,26 +165,12 @@ export type { GameInfo, LobbySetting } from './schema-generated.zod'
 const BASE = '/api/v1'
 
 /**
- * Attempts to refresh the access token using the refresh cookie.
- * Returns true if successful, false otherwise.
+ * 401 bodies that a refresh can recover from: an expired access token, or a
+ * revoked session family (the refresh then fails and the user signs in again).
  */
-let refreshPromise: Promise<boolean> | null = null
-
-async function tryRefresh(): Promise<boolean> {
-  // Deduplicate concurrent refresh attempts (multiple 401s at once).
-  if (refreshPromise) return refreshPromise
-
-  refreshPromise = fetch('/auth/refresh', {
-    method: 'POST',
-    credentials: 'include',
-  })
-    .then(res => res.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshPromise = null
-    })
-
-  return refreshPromise
+function isRefreshableAuthError(body: unknown): boolean {
+  const error = (body as { error?: unknown } | null)?.error
+  return error === 'token_expired' || error === 'session_revoked'
 }
 
 // ----------------------------------------------------------------------------
@@ -241,14 +228,14 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
         'http.status_code': res.status,
       })
 
-      // On 401 with token_expired, attempt a silent refresh then retry.
+      // On 401 token_expired or session_revoked, attempt a silent refresh then retry.
       if (res.status === 401) {
         const body = await res
           .clone()
           .json()
           .catch(() => null)
-        if (body?.error === 'token_expired') {
-          const refreshed = await tryRefresh()
+        if (isRefreshableAuthError(body)) {
+          const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
           if (refreshed) {
             res = await doFetch()
             span.setAttribute('http.status_code', res.status)
@@ -369,8 +356,8 @@ export const auth = {
         .clone()
         .json()
         .catch(() => null)
-      if (body?.error === 'token_expired') {
-        const refreshed = await tryRefresh()
+      if (isRefreshableAuthError(body)) {
+        const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
         if (refreshed) {
           res = await fetch('/auth/me', { credentials: 'include' })
         }
