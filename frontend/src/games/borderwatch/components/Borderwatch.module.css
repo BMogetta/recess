@@ -62,23 +62,6 @@
   border-radius: var(--radius-lg);
 }
 
-/* Own panel: name and stats in a narrow column left of the hand, so the
-   hand region is only as tall as the cards. */
-.panel[data-position="bottom"] {
-  display: grid;
-  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-3);
-}
-
-.panel[data-position="bottom"] .panelHeader {
-  align-content: center;
-}
-
-.panel[data-position="bottom"] .stats {
-  margin-left: 0;
-}
-
 .panel[data-turn] {
   border-color: color-mix(in srgb, var(--color-interactive) 60%, var(--color-border));
   box-shadow: 0 0 0 1px var(--color-interactive-glow);
@@ -130,6 +113,23 @@
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-left: auto;
+}
+
+/* Own panel: name and stats in a narrow column left of the hand, so the
+   hand region is only as tall as the cards. */
+.panel[data-position="bottom"] {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.panel[data-position="bottom"] .panelHeader {
+  align-content: center;
+}
+
+.panel[data-position="bottom"] .stats {
+  margin-left: 0;
 }
 
 .oppBody {
