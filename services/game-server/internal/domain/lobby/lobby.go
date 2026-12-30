@@ -312,7 +312,12 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 
 	enginePlayers = rotatePlayers(enginePlayers, firstSeat)
 
-	initialState, err := game.Init(enginePlayers)
+	var initialState engine.GameState
+	if si, ok := game.(engine.SettingsInitializer); ok {
+		initialState, err = si.InitWithSettings(enginePlayers, settings)
+	} else {
+		initialState, err = game.Init(enginePlayers)
+	}
 	if err != nil {
 		return store.GameSession{}, fmt.Errorf("StartGame: init game: %w", err)
 	}

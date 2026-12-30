@@ -68,6 +68,16 @@ Without this, the platform applies its default timeout penalty.
 
 **LobbySettingsProvider** — declare custom pre-game settings the room owner can tune.
 
+**SettingsInitializer**: read those settings when the match starts.
+
+```go
+type SettingsInitializer interface {
+    InitWithSettings(players []Player, settings map[string]string) (GameState, error)
+}
+```
+
+When a game implements it, the lobby calls `InitWithSettings` with the room's settings instead of `Init`. `Init` must still work on its own with the game's defaults. See `games/centralyard` (`match_mode` picks a best-of-3 or single-round match).
+
 ### 3. Register the Game
 
 Use an `init()` function. Every plugin has one anyway, since the bot adapter (below) registers from the same function or a sibling one:

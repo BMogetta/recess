@@ -103,6 +103,15 @@ type MovePayloadFilter interface {
 	FilterMovePayload(payload map[string]any, mover, viewer PlayerID) map[string]any
 }
 
+// SettingsInitializer is an optional interface for games whose initial state
+// depends on room settings (for example a match length declared through
+// LobbySettingsProvider). When a game implements it, the lobby calls
+// InitWithSettings with the room's settings instead of Init. Init must still
+// work on its own and use the game's default settings.
+type SettingsInitializer interface {
+	InitWithSettings(players []Player, settings map[string]string) (GameState, error)
+}
+
 // TurnTimeoutHandler is an optional interface a Game can implement to provide
 // a custom move payload when a player's turn times out.
 // The timer calls ApplyMove with the returned payload instead of applying
