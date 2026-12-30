@@ -16,6 +16,7 @@ import {
 export type { AuditLog, SystemStats } from '@/lib/schema-generated.zod'
 
 export interface AuditLogFilter {
+  service?: string
   action?: string
   target_type?: string
   from?: string
@@ -74,6 +75,7 @@ export const admin = {
   // Audit logs
   listAuditLogs: (filter?: AuditLogFilter) => {
     const params = new URLSearchParams()
+    if (filter?.service) params.set('service', filter.service)
     if (filter?.action) params.set('action', filter.action)
     if (filter?.target_type) params.set('target_type', filter.target_type)
     if (filter?.from) params.set('from', filter.from)

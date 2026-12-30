@@ -7,8 +7,9 @@ import styles from '../Admin.module.css'
 
 const PAGE_SIZE = 50
 
+// Services that write to the audit trail (admin.audit_logs.service).
+const SERVICES = ['user-service', 'game-server', 'chat-service'] as const
 const ACTIONS = [
-  '',
   'ban_issued',
   'ban_lifted',
   'report_reviewed',
@@ -16,14 +17,29 @@ const ACTIONS = [
   'email_removed',
   'role_changed',
   'broadcast_sent',
+  'session_force_closed',
+  'message_hidden',
+  'dm_read',
 ] as const
-// Must match the target_type values user-service writes to admin.audit_logs.
-const TARGET_TYPES = ['', 'player', 'allowed_email', 'report', 'ban', 'broadcast'] as const
+// Must match the target_type values written to admin.audit_logs.
+const TARGET_TYPES = [
+  'player',
+  'allowed_email',
+  'report',
+  'ban',
+  'broadcast',
+  'session',
+  'room_message',
+  'dm_conversation',
+] as const
+
+const label = (s: string) => s.split('_').join(' ')
 
 export function AuditLogTab() {
   const toast = useToast()
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [loading, setLoading] = useState(true)
+  const [service, setService] = useState('')
   const [action, setAction] = useState('')
   const [targetType, setTargetType] = useState('')
   const [page, setPage] = useState(0)
@@ -31,6 +47,7 @@ export function AuditLogTab() {
   const fetchLogs = useCallback(() => {
     setLoading(true)
     const filter: AuditLogFilter = { limit: PAGE_SIZE, offset: page * PAGE_SIZE }
+    if (service) filter.service = service
     if (action) filter.action = action
     if (targetType) filter.target_type = targetType
 
@@ -39,15 +56,16 @@ export function AuditLogTab() {
       .then(setLogs)
       .catch(e => toast.showError(catchToAppError(e)))
       .finally(() => setLoading(false))
-  }, [action, targetType, page, toast.showError])
+  }, [service, action, targetType, page, toast.showError])
 
   useEffect(() => {
     fetchLogs()
   }, [fetchLogs])
 
-  function handleFilterChange(newAction: string, newTargetType: string) {
-    setAction(newAction)
-    setTargetType(newTargetType)
+  function handleFilterChange(next: { service?: string; action?: string; targetType?: string }) {
+    if (next.service !== undefined) setService(next.service)
+    if (next.action !== undefined) setAction(next.action)
+    if (next.targetType !== undefined) setTargetType(next.targetType)
     setPage(0)
   }
 
@@ -57,15 +75,29 @@ export function AuditLogTab() {
         <div className={styles.filterGroup}>
           <select
             className='input input-sm'
+            aria-label='Filter by service'
+            value={service}
+            onChange={e => handleFilterChange({ service: e.target.value })}
+            {...testId('audit-filter-service')}
+          >
+            <option value=''>All services</option>
+            {SERVICES.map(s => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <select
+            className='input input-sm'
             aria-label='Filter by action'
             value={action}
-            onChange={e => handleFilterChange(e.target.value, targetType)}
+            onChange={e => handleFilterChange({ action: e.target.value })}
             {...testId('audit-filter-action')}
           >
             <option value=''>All actions</option>
-            {ACTIONS.filter(Boolean).map(a => (
+            {ACTIONS.map(a => (
               <option key={a} value={a}>
-                {a.replace('_', ' ')}
+                {label(a)}
               </option>
             ))}
           </select>
@@ -73,13 +105,13 @@ export function AuditLogTab() {
             className='input input-sm'
             aria-label='Filter by target type'
             value={targetType}
-            onChange={e => handleFilterChange(action, e.target.value)}
+            onChange={e => handleFilterChange({ targetType: e.target.value })}
             {...testId('audit-filter-target')}
           >
             <option value=''>All targets</option>
-            {TARGET_TYPES.filter(Boolean).map(t => (
+            {TARGET_TYPES.map(t => (
               <option key={t} value={t}>
-                {t}
+                {label(t)}
               </option>
             ))}
           </select>
@@ -123,6 +155,7 @@ export function AuditLogTab() {
           <thead>
             <tr>
               <th>Time</th>
+              <th>Service</th>
               <th>Action</th>
               <th>Target</th>
               <th>Target ID</th>
@@ -133,9 +166,10 @@ export function AuditLogTab() {
             {logs.map(log => (
               <tr key={log.id} {...testId(`audit-row-${log.id}`)}>
                 <td className={styles.muted}>{new Date(log.created_at).toLocaleString()}</td>
+                <td>{log.service}</td>
                 <td>
                   <span className={styles.statusBadge} data-status={log.action}>
-                    {log.action.replace('_', ' ')}
+                    {label(log.action)}
                   </span>
                 </td>
                 <td>{log.target_type}</td>

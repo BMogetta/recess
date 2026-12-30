@@ -417,16 +417,20 @@ export const REPORTS: PlayerReport[] = [
   },
 ]
 
-export const AUDIT_LOGS: AuditLog[] = [
-  ['role.update', 'player', 'p-ada', { role: 'manager' }],
-  ['ban.create', 'player', 'p-spammer', { reason: 'spam' }],
-  ['broadcast.send', 'system', 'all', { type: 'info' }],
-].map(([action, target_type, target_id, details], i) => ({
+export const AUDIT_LOGS: AuditLog[] = (
+  [
+    ['user-service', 'role_changed', 'player', 'p-ada', { role: 'manager' }],
+    ['user-service', 'ban_issued', 'player', 'p-spammer', { reason: 'spam' }],
+    ['user-service', 'broadcast_sent', 'broadcast', 'all', { type: 'info', delivery: 'delivered' }],
+    ['game-server', 'session_force_closed', 'session', 's-stuck', { reason: 'stuck game' }],
+  ] as const
+).map(([service, action, target_type, target_id, details], i) => ({
   id: `audit-${i}`,
   actor_id: ME.id,
-  action: String(action),
-  target_type: String(target_type),
-  target_id: String(target_id),
-  details: details as Record<string, unknown>,
+  action,
+  target_type,
+  target_id,
+  service,
+  details,
   created_at: at(60 * (i * 5 + 1)),
 }))
