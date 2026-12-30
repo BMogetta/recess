@@ -36,14 +36,25 @@ All HTTP routes go through:
 
 | Service | Rate Limit (avg/burst) |
 |---------|----------------------|
-| auth-service | 20 / 10 |
+| auth-service | 20 / 20 |
 | game-server | 100 / 50 |
 | user-service | 60 / 30 |
 | chat-service | 60 / 30 |
 | rating-service | 60 / 30 |
 | notification-service | 60 / 30 |
-| match-service | 20 / 10 |
-| ws-gateway | 30 / 15 |
+| match-service | 20 / 30 |
+| ws-gateway (`/ws`) | 30 / 50 |
+| ws-gateway (`/api/v1/presence`) | 30 / 30 |
+
+Limits are per client IP, overridable with `RATE_LIMIT_AVG` / `RATE_LIMIT_BURST`.
+
+## Internal Endpoints
+
+Service `/metrics` and `/healthz` endpoints have no Traefik route. Traefik's
+own Prometheus metrics are served on the internal `metrics` entrypoint
+(`:8082`), which is not published; Prometheus scrapes it over the monitoring
+network. `make test-routing` asserts that `/metrics` on port 80 does not
+return them.
 
 ## WebSocket Routes
 

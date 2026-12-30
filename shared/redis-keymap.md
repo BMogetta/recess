@@ -353,7 +353,8 @@ see `shared/contracts.md`.
   rejects if over limit, adds new entry.
 - **Namespaces:**
   - `rl:{ip}` — global per-IP rate limit
-  - `rl:auth:{ip}` — stricter limit on auth endpoints (login, callback)
+  - `rl:auth:{ip}`: reserved for a stricter limit on auth endpoints; not
+    implemented (auth-service relies on the Traefik rate limit)
   - `rl:move:{ip}` — per-IP limit on game move submissions
 - **Headers set on response:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
   `X-RateLimit-Reset`
