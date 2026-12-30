@@ -165,3 +165,31 @@ func TestNew(t *testing.T) {
 		t.Error("queue should not be nil")
 	}
 }
+
+type recordingClearer struct {
+	sessionID string
+	players   []uuid.UUID
+}
+
+func (r *recordingClearer) ClearSession(_ context.Context, sessionID string, players []uuid.UUID) error {
+	r.sessionID, r.players = sessionID, players
+	return nil
+}
+
+func TestSessionFinished_ClearsSessionGuard(t *testing.T) {
+	clr := &recordingClearer{}
+	c := &SessionFinishedConsumer{clearer: clr, log: slog.Default()}
+	session, p1, p2 := uuid.NewString(), uuid.New(), uuid.New()
+	payload, _ := json.Marshal(sharedevents.GameSessionFinished{
+		SessionID: session,
+		Mode:      "ranked",
+		Players:   []sharedevents.SessionPlayer{{PlayerID: p1.String()}, {PlayerID: p2.String()}},
+	})
+
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if clr.sessionID != session || len(clr.players) != 2 || clr.players[0] != p1 || clr.players[1] != p2 {
+		t.Errorf("ClearSession(%s, %v), want (%s, [%s %s])", clr.sessionID, clr.players, session, p1, p2)
+	}
+}

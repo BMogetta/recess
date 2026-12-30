@@ -20,6 +20,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `queue:meta:`     | HASH          | none         | queue            |
 | `queue:pending:`  | HASH          | ~30s         | queue            |
 | `queue:player_match:` | STRING    | ~60s         | queue            |
+| `queue:in_session:` | STRING      | 2h (safety)  | queue            |
 | `queue:declines:` | HASH          | ~30s         | queue            |
 | `queue:ban:`      | STRING        | ban duration | queue            |
 | `queue:lock`      | STRING        | short (~5s)  | queue            |
@@ -163,6 +164,21 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
   expiry task. Deleted only if it still holds the resolved match ID.
 - **Purpose:** Prevents a player from being queued, and so matched, twice
   while a proposal is pending.
+
+---
+
+### `queue:in_session:{player_id}`
+- **Type:** STRING
+- **Value:** session ID (UUID) of the ranked session match-service started
+- **TTL:** 2h, a safety net for a session that ends without
+  `game.session.finished` (an admin force-close publishes nothing)
+- **Set by:** `startMatch()` after `StartSession` succeeds, before
+  `match_ready` is published. Not set for bots.
+- **Read by:** `Enqueue()`: a player with this key gets 409 instead of being
+  queued while their ranked game runs
+- **Deleted by:** the match-service `game.session.finished` consumer, only if
+  it still holds that session's ID
+- **Purpose:** Stops a player in an active ranked session from queueing.
 
 ---
 

@@ -113,6 +113,17 @@ const keyPlayerMatch = "queue:player_match:"
 
 func playerMatchKey(playerID uuid.UUID) string { return keyPlayerMatch + playerID.String() }
 
+// keyInSession maps a human player to the ranked session match-service
+// started for them. It blocks Enqueue until game.session.finished for that
+// session clears it (see ClearSession). The TTL is a safety net for a session
+// that ends without that event (an admin force-close publishes nothing).
+const (
+	keyInSession = "queue:in_session:"
+	inSessionTTL = 2 * time.Hour
+)
+
+func inSessionKey(playerID uuid.UUID) string { return keyInSession + playerID.String() }
+
 func metaKey(playerID uuid.UUID) string      { return keyQueueMeta + playerID.String() }
 func pendingKey(matchID uuid.UUID) string    { return keyPending + matchID.String() }
 func shadowKey(matchID uuid.UUID) string     { return keyShadow + matchID.String() }
@@ -198,12 +209,15 @@ type QueuePosition struct {
 // nor confirming a match. Doing the check and the ZADD in one script closes
 // the window where a proposal could land between them.
 //
-// KEYS: 1 queue sorted set, 2 player meta hash, 3 player match key.
+// KEYS: 1 queue sorted set, 2 player meta hash, 3 player match key,
+// 4 player in-session key.
 // ARGV: 1 player ID, 2 MMR, 3 joined_at, 4 meta TTL seconds.
-// Returns 1 on success, 0 if already queued, -1 if a match is pending.
+// Returns 1 on success, 0 if already queued, -1 if a match is pending, -2 if
+// the player is in a ranked session.
 var enqueueScript = redis.NewScript(`
 if redis.call('ZSCORE', KEYS[1], ARGV[1]) then return 0 end
 if redis.call('EXISTS', KEYS[3]) == 1 then return -1 end
+if redis.call('EXISTS', KEYS[4]) == 1 then return -2 end
 redis.call('HSET', KEYS[2], 'joined_at', ARGV[3], 'mmr', ARGV[2])
 redis.call('EXPIRE', KEYS[2], ARGV[4])
 redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
@@ -214,6 +228,7 @@ return 1
 // Returns ErrBanned if the player is currently serving a penalty ban.
 // Returns ErrAlreadyQueued if the player is already in the queue.
 // Returns ErrMatchPending if the player is confirming a proposed match.
+// Returns ErrInSession if the player is still in a ranked session.
 func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePosition, error) {
 	// Check for active ban.
 	ban, err := s.BanStatus(ctx, playerID)
@@ -251,7 +266,7 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 	}
 
 	res, err := enqueueScript.Run(ctx, s.rdb,
-		[]string{keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID)},
+		[]string{keyQueueSortedSet, metaKey(playerID), playerMatchKey(playerID), inSessionKey(playerID)},
 		playerID.String(),
 		strconv.FormatFloat(mmr, 'f', -1, 64),
 		time.Now().UTC().Format(time.RFC3339),
@@ -265,6 +280,8 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (QueuePositio
 		return QueuePosition{}, ErrAlreadyQueued
 	case -1:
 		return QueuePosition{}, ErrMatchPending
+	case -2:
+		return QueuePosition{}, ErrInSession
 	}
 
 	pos, err := s.queuePosition(ctx, playerID)
@@ -411,7 +428,7 @@ func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, pla
 			joinedAt = time.Now().UTC().Format(time.RFC3339)
 		}
 		res, err := enqueueScript.Run(ctx, s.rdb,
-			[]string{keyQueueSortedSet, metaKey(p.playerID), playerMatchKey(p.playerID)},
+			[]string{keyQueueSortedSet, metaKey(p.playerID), playerMatchKey(p.playerID), inSessionKey(p.playerID)},
 			p.playerID.String(),
 			strconv.FormatFloat(p.mmr, 'f', -1, 64),
 			joinedAt,
@@ -919,6 +936,10 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
 	}
 
+	// Mark the players before they learn about the match, so they cannot
+	// queue again while the game runs.
+	s.markInSession(ctx, sessionResp.SessionId, playerA, playerB)
+
 	payload := map[string]any{
 		"room_id":    roomResp.RoomId,
 		"session_id": sessionResp.SessionId,
@@ -932,6 +953,44 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		"player_a", playerA,
 		"player_b", playerB,
 	)
+	return nil
+}
+
+// markInSession records the started session for each human player. Bots are
+// skipped: bot-runner only queues a bot on a later activation. Failures are
+// logged, not returned: the session already started, and a missing marker
+// only loses the queue guard.
+func (s *Service) markInSession(ctx context.Context, sessionID string, players ...uuid.UUID) {
+	for _, p := range players {
+		isBot, err := s.rdb.SIsMember(ctx, keyBotKnown, p.String()).Result()
+		if err != nil {
+			slog.Warn("queue: in-session bot check failed", "player_id", p, "error", err)
+		}
+		if isBot {
+			continue
+		}
+		if err := s.rdb.Set(ctx, inSessionKey(p), sessionID, inSessionTTL).Err(); err != nil {
+			slog.Warn("queue: mark in session failed", "player_id", p, "session_id", sessionID, "error", err)
+		}
+	}
+}
+
+// clearSessionScript deletes an in-session marker only if it still points at
+// the finished session, so a late event cannot clear a newer session's marker.
+var clearSessionScript = redis.NewScript(`
+if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+return 0
+`)
+
+// ClearSession lets the players of a finished session queue again. Called
+// for every game.session.finished; sessions match-service did not start are
+// a no-op.
+func (s *Service) ClearSession(ctx context.Context, sessionID string, playerIDs []uuid.UUID) error {
+	for _, p := range playerIDs {
+		if err := clearSessionScript.Run(ctx, s.rdb, []string{inSessionKey(p)}, sessionID).Err(); err != nil {
+			return fmt.Errorf("ClearSession: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -983,6 +1042,7 @@ func (e *ErrBanned) Error() string {
 var (
 	ErrAlreadyQueued       = fmt.Errorf("player is already in the queue")
 	ErrMatchPending        = fmt.Errorf("player is confirming a proposed match")
+	ErrInSession           = fmt.Errorf("player is in a ranked session")
 	ErrMatchNotFound       = fmt.Errorf("match not found or already expired")
 	ErrNotMatchParticipant = fmt.Errorf("player is not a participant in this match")
 
@@ -998,6 +1058,7 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe.ZRem(ctx, keyQueueSortedSet, playerID.String())
 	pipe.Del(ctx, metaKey(playerID))
 	pipe.Del(ctx, playerMatchKey(playerID))
+	pipe.Del(ctx, inSessionKey(playerID))
 	pipe.Del(ctx, declinesKey(playerID))
 	pipe.Del(ctx, banKey(playerID))
 	_, err := pipe.Exec(ctx)

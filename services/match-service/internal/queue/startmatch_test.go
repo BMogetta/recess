@@ -29,14 +29,16 @@ func (f *fakeLobbyClient) CreateRankedRoom(_ context.Context, _ *lobbyv1.CreateR
 
 type fakeGameClient struct {
 	gamev1.GameServiceClient
-	err error
+	err       error
+	sessionID string // last session started
 }
 
 func (f *fakeGameClient) StartSession(_ context.Context, _ *gamev1.StartSessionRequest, _ ...grpc.CallOption) (*gamev1.StartSessionResponse, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &gamev1.StartSessionResponse{SessionId: uuid.NewString()}, nil
+	f.sessionID = uuid.NewString()
+	return &gamev1.StartSessionResponse{SessionId: f.sessionID}, nil
 }
 
 // backdateJoin rewrites a queued player's joined_at so tests can check the
@@ -225,5 +227,70 @@ func TestAccept_StartFailure_DoesNotRequeueBot(t *testing.T) {
 	}
 	if !hasEvent(events[bot], sharedws.EventMatchCancelled, "server_error") {
 		t.Errorf("bot not told the match was cancelled: %+v", events[bot])
+	}
+}
+
+// A player whose ranked match started cannot queue again until
+// game.session.finished for that session clears the guard.
+func TestEnqueue_RejectedWhileInRankedSession(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	game := &fakeGameClient{}
+	svc.lobbyClient = &fakeLobbyClient{}
+	svc.gameClient = game
+	ctx := context.Background()
+
+	p1, p2 := uuid.New(), uuid.New()
+	matchID := proposePair(t, svc, p1, p2)
+	if err := svc.Accept(ctx, p1, matchID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Accept(ctx, p2, matchID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, p := range []uuid.UUID{p1, p2} {
+		if _, err := svc.Enqueue(ctx, p); !errors.Is(err, ErrInSession) {
+			t.Errorf("player %s: Enqueue during the session = %v, want ErrInSession", p, err)
+		}
+	}
+
+	// An event for another session must not release the guard.
+	if err := svc.ClearSession(ctx, uuid.NewString(), []uuid.UUID{p1, p2}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Enqueue(ctx, p1); !errors.Is(err, ErrInSession) {
+		t.Errorf("guard released by an unrelated session: %v", err)
+	}
+
+	if err := svc.ClearSession(ctx, game.sessionID, []uuid.UUID{p1, p2}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []uuid.UUID{p1, p2} {
+		if _, err := svc.Enqueue(ctx, p); err != nil {
+			t.Errorf("player %s: Enqueue after the session finished = %v", p, err)
+		}
+	}
+}
+
+func TestStartMatch_DoesNotMarkBots(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	svc.lobbyClient = &fakeLobbyClient{}
+	svc.gameClient = &fakeGameClient{}
+	ctx := context.Background()
+
+	human, bot := uuid.New(), uuid.New()
+	if err := svc.rdb.SAdd(ctx, keyBotKnown, bot.String()).Err(); err != nil {
+		t.Fatal(err)
+	}
+	matchID := proposePair(t, svc, human, bot)
+	_ = svc.Accept(ctx, human, matchID)
+	if err := svc.Accept(ctx, bot, matchID); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := svc.rdb.Exists(ctx, inSessionKey(bot)).Result(); n != 0 {
+		t.Error("bot marked as in session")
+	}
+	if n, _ := svc.rdb.Exists(ctx, inSessionKey(human)).Result(); n != 1 {
+		t.Error("human not marked as in session")
 	}
 }

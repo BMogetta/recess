@@ -90,6 +90,10 @@ func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.Handle
 				writeError(w, http.StatusConflict, "match pending confirmation")
 				return
 			}
+			if errors.Is(err, queue.ErrInSession) {
+				writeError(w, http.StatusConflict, "already in a ranked game")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to join queue")
 			return
 		}

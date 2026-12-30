@@ -157,6 +157,7 @@ Producer + Worker helpers live in `shared/streams/`.
 |---|---|
 | `rating-service` | Update `ratings` + `rating_history` (ranked only) |
 | `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
+| `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
 **Payload:** session_id, room_id, game_id, mode, ended_by, winner_id,
 is_draw, duration_secs, move_count, players[]
