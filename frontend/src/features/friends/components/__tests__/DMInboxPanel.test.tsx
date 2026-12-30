@@ -17,7 +17,10 @@ vi.mock('@/features/friends/api', () => ({
 // The thread itself has its own tests; only the heading matters here.
 vi.mock('../DMConversation', () => ({
   DMConversation: ({ otherUsername, titleId }: { otherUsername: string; titleId?: string }) => (
-    <span id={titleId}>{otherUsername}</span>
+    <>
+      <span id={titleId}>{otherUsername}</span>
+      <input aria-label='Direct message' />
+    </>
   ),
 }))
 
@@ -49,5 +52,11 @@ describe('DMInboxPanel dialog semantics', () => {
     const dialog = await screen.findByRole('dialog', { name: 'ada' })
     expect(dialog).toHaveAttribute('aria-modal', 'true')
     expect(dialog).toHaveAttribute('data-testid', 'dm-conversation-panel')
+  })
+
+  it('moves focus into the conversation dialog', async () => {
+    renderPanel('p-ada')
+    const dialog = await screen.findByRole('dialog', { name: 'ada' })
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
   })
 })
