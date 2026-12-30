@@ -14,12 +14,14 @@ import (
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/events"
+	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/shared/streams"
 	"github.com/recess/shared/tracing"
 )
 
 const (
 	channelPlayerUnbanned = "player.unbanned"
+	channelSessionRevoked = "player.session.revoked"
 	channelBroadcastSent  = "admin.broadcast.sent"
 
 	// streamPlayerBanned is the Streams stream name. Migrated from Pub/Sub
@@ -45,6 +47,8 @@ const (
 //     (notification-service) via the outbox relay
 //   - admin.broadcast.sent → Pub/Sub (ws-gateway; moves to Asynq in 3c)
 //   - player.unbanned      → Pub/Sub (no consumer wired today)
+//   - player.session.revoked → Pub/Sub (ws-gateway), after a role change,
+//     together with the session denylist entries
 type Publisher struct {
 	rdb         *redis.Client
 	producer    *streams.Producer
@@ -93,6 +97,32 @@ func (p *Publisher) PublishPlayerUnbanned(ctx context.Context, banID, playerID, 
 		LiftedBy: liftedBy.String(),
 	}
 	p.publish(ctx, channelPlayerUnbanned, evt)
+}
+
+// PublishSessionsRevoked denylists the revoked refresh token families, so
+// every service refuses their access tokens at once, and publishes one
+// player.session.revoked per family so ws-gateway closes its sockets. The
+// families are already revoked in the database: a failure here is logged
+// and only delays the effect until the access tokens expire.
+func (p *Publisher) PublishSessionsRevoked(ctx context.Context, playerID uuid.UUID, sessionIDs []uuid.UUID, reason string) {
+	if p.rdb == nil {
+		return
+	}
+	sids := make([]string, len(sessionIDs))
+	for i, id := range sessionIDs {
+		sids[i] = id.String()
+	}
+	if err := sharedmw.NewRedisDenylist(p.rdb).Revoke(ctx, sids...); err != nil {
+		slog.ErrorContext(ctx, "failed to denylist revoked sessions", "player_id", playerID, "error", err)
+	}
+	for _, sid := range sids {
+		p.publish(ctx, channelSessionRevoked, events.PlayerSessionRevoked{
+			Meta:      newPubSubMeta(ctx),
+			PlayerID:  playerID.String(),
+			SessionID: sid,
+			Reason:    reason,
+		})
+	}
 }
 
 func (p *Publisher) PublishFriendshipRequested(ctx context.Context, requesterID, requesterUsername, addresseeID string) {

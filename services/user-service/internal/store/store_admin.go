@@ -84,8 +84,32 @@ func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player,
 // missing or deleted player and ErrForbidden when the change is not allowed:
 // demoting an owner (owners can only be changed directly in the DB) or
 // raising a bot above player (bot-runner would get an elevated token).
-func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) error {
-	tag, err := s.db.Exec(ctx,
+//
+// When the role actually changes, every refresh token family of the player
+// is revoked in the same transaction and their IDs are returned, so the
+// caller can denylist the access tokens that still carry the old role.
+// player_sessions belongs to auth-service; this is the one write user-service
+// makes to it, kept in the role change's transaction so neither can happen
+// without the other.
+func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) ([]uuid.UUID, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("SetPlayerRole: begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var oldRole PlayerRole
+	err = tx.QueryRow(ctx,
+		`SELECT role FROM players WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, playerID,
+	).Scan(&oldRole)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("SetPlayerRole: %w", err)
+	}
+
+	tag, err := tx.Exec(ctx,
 		`UPDATE players SET role = $1::player_role
 		 WHERE id = $2 AND deleted_at IS NULL
 		   AND (role <> 'owner' OR $1::player_role = 'owner')
@@ -93,21 +117,32 @@ func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role Pl
 		role, playerID,
 	)
 	if err != nil {
-		return fmt.Errorf("SetPlayerRole: %w", err)
+		return nil, fmt.Errorf("SetPlayerRole: %w", err)
 	}
-	if tag.RowsAffected() > 0 {
-		return nil
+	if tag.RowsAffected() == 0 {
+		return nil, ErrForbidden
 	}
-	var exists bool
-	if err := s.db.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM players WHERE id = $1 AND deleted_at IS NULL)`, playerID,
-	).Scan(&exists); err != nil {
-		return fmt.Errorf("SetPlayerRole: %w", err)
+
+	var revoked []uuid.UUID
+	if oldRole != role {
+		rows, err := tx.Query(ctx,
+			`UPDATE player_sessions SET revoked_at = NOW(), revoked_reason = 'role_changed'
+			 WHERE player_id = $1 AND revoked_at IS NULL
+			 RETURNING id`,
+			playerID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("SetPlayerRole: revoke sessions: %w", err)
+		}
+		revoked, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return nil, fmt.Errorf("SetPlayerRole: revoke sessions: %w", err)
+		}
 	}
-	if exists {
-		return ErrForbidden
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("SetPlayerRole: commit: %w", err)
 	}
-	return ErrNotFound
+	return revoked, nil
 }
 
 // GetPlayerRole returns the current role of a player, or ErrNotFound for a

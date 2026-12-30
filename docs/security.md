@@ -36,9 +36,10 @@ other into the reuse check.
 
 ### Revocation
 
-A family is revoked on logout, on refresh token reuse and on a ban (every
-family of the player). Revoking writes `session:revoked:{sid}` in Redis for the access
-token lifetime (see `shared/redis-keymap.md`), and the auth middleware of
+A family is revoked on logout, on refresh token reuse, on a ban (every
+family of the player) and on a role change (every family of the target, in
+user-service). Revoking writes `session:revoked:{sid}` in Redis for the access
+token lifetime plus 2 min (see `shared/redis-keymap.md`), and the auth middleware of
 every service checks it on every request, WebSocket handshakes included: a
 revoked family's access tokens stop working at once (401
 `{"error":"session_revoked"}`), not when they expire. If Redis cannot be read
@@ -72,8 +73,10 @@ carries the role at issue time, and a refresh re-reads it from the database.
   soft-deleted. A demotion takes effect on the next request there.
 - Elsewhere (game-server `/admin/stats` and session force-close, chat-service
   message hiding, the owner-only DM read, the manager read of another
-  player's mute list) the JWT role is trusted, so a demoted manager keeps
-  those for at most 15 min (the access token TTL).
+  player's mute list) the JWT role is trusted. A role change revokes every
+  refresh token family of the target and denylists them, so a token with the
+  old role stops working on its next request and the player signs in again
+  with the new role.
 
 What each role may do to others:
 

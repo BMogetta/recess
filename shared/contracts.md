@@ -319,13 +319,14 @@ A global SETNX dedupe across replicas would break the fan-out semantic.
 logout (reason "logout") and refresh token reuse (reason "refresh_reuse"),
 one event per family with that family's session_id (the access token's
 `sid`); and downstream of `player.banned` (reason "banned", empty
-session_id, meaning every family of the player). The family is already on
-the session denylist when the event is published.
+session_id, meaning every family of the player). user-service, after a role
+change (reason "role_changed"), one event per revoked family of the target.
+The family is already on the session denylist when the event is published.
 **Consumer:** ws-gateway service consumer → close every WebSocket connection
 of the player (session_id is ignored). Every ws-gateway replica subscribes;
 only the pod hosting the player's connection has anything to disconnect.
 **Payload:** player_id, session_id (refresh token family, empty for a ban),
-reason ("logout" | "refresh_reuse" | "banned")
+reason ("logout" | "refresh_reuse" | "banned" | "role_changed")
 
 #### `admin.broadcast.sent`
 **Publisher:** user-service (admin sends a broadcast).

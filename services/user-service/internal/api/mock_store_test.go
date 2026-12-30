@@ -24,6 +24,9 @@ type mockStore struct {
 	allowedEmails map[string]store.AllowedEmail
 	settings      map[uuid.UUID]store.PlayerSettings
 	auditLogs     []store.AuditLog
+	// sessions holds each player's active refresh token families, revoked
+	// by SetPlayerRole like the real store does.
+	sessions map[uuid.UUID][]uuid.UUID
 }
 
 func newMockStore() *mockStore {
@@ -37,6 +40,7 @@ func newMockStore() *mockStore {
 		players:       []store.Player{},
 		allowedEmails: make(map[string]store.AllowedEmail),
 		settings:      make(map[uuid.UUID]store.PlayerSettings),
+		sessions:      make(map[uuid.UUID][]uuid.UUID),
 	}
 }
 
@@ -506,19 +510,24 @@ func (m *mockStore) markBot(id uuid.UUID) {
 	}
 }
 
-func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) error {
+func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) ([]uuid.UUID, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, p := range m.players {
 		if p.ID == playerID {
 			if (p.Role == store.RoleOwner && role != store.RoleOwner) || (p.IsBot && role != store.RolePlayer) {
-				return store.ErrForbidden
+				return nil, store.ErrForbidden
 			}
 			m.players[i].Role = role
-			return nil
+			if p.Role == role {
+				return nil, nil
+			}
+			revoked := m.sessions[playerID]
+			delete(m.sessions, playerID)
+			return revoked, nil
 		}
 	}
-	return store.ErrNotFound
+	return nil, store.ErrNotFound
 }
 
 // --- Admin: allowed emails ---------------------------------------------------

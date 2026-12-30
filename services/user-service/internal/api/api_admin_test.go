@@ -2,14 +2,18 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/testutil"
 )
 
 // --- Broadcast ---------------------------------------------------------------
@@ -363,6 +367,59 @@ func TestSetPlayerRole(t *testing.T) {
 		if p.ID == target && p.Role != store.RoleManager {
 			t.Fatalf("expected role=manager, got %s", p.Role)
 		}
+	}
+}
+
+// A role change revokes the target's families: they go on the session
+// denylist (so tokens with the old role stop working everywhere at once) and
+// each gets a player.session.revoked so ws-gateway closes its sockets.
+func TestSetPlayerRole_RevokesTargetSessions(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	ctx := context.Background()
+	sub := rdb.Subscribe(ctx, channelSessionRevoked)
+	defer sub.Close()
+	if _, err := sub.Receive(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	st := newMockStore()
+	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil)
+	target := uuid.New()
+	st.players = []store.Player{{ID: target, Username: "alice", Role: store.RoleManager}}
+	fam1, fam2 := uuid.New(), uuid.New()
+	st.sessions[target] = []uuid.UUID{fam1, fam2}
+	owner := st.addPlayer(store.RoleOwner)
+
+	rec := putJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/role", target), owner, sharedmw.RoleOwner,
+		map[string]any{"role": "player"})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	dl := sharedmw.NewRedisDenylist(rdb)
+	for _, sid := range []uuid.UUID{fam1, fam2} {
+		if ok, err := dl.IsRevoked(ctx, sid.String()); err != nil || !ok {
+			t.Errorf("family %s not denylisted (ok=%v err=%v)", sid, ok, err)
+		}
+	}
+	seen := map[string]bool{}
+	for range 2 {
+		select {
+		case msg := <-sub.Channel():
+			var evt events.PlayerSessionRevoked
+			if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
+				t.Fatal(err)
+			}
+			if evt.PlayerID != target.String() || evt.Reason != "role_changed" {
+				t.Errorf("event = %+v", evt)
+			}
+			seen[evt.SessionID] = true
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for player.session.revoked")
+		}
+	}
+	if !seen[fam1.String()] || !seen[fam2.String()] {
+		t.Errorf("published session ids = %v", seen)
 	}
 }
 
