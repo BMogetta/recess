@@ -269,7 +269,7 @@ func TestValidateMove_NotYourTurn(t *testing.T) {
 
 func TestValidateMove_CardNotInHand(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds guard+guard but tries to play priest.
+	// p1 holds ping+ping but tries to play sniffer.
 	state = setHand(state, "p1", "ping", "ping")
 	m := move("p1", map[string]any{"card": "sniffer", "target_player_id": "p2"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
@@ -279,11 +279,11 @@ func TestValidateMove_CardNotInHand(t *testing.T) {
 
 func TestValidateMove_EncryptedKeyForcedWithSwap(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds king+countess — must play countess, not king.
+	// p1 holds swap+encrypted_key — must play encrypted_key, not swap.
 	state = setHand(state, "p1", "swap", "encrypted_key")
 	m := move("p1", map[string]any{"card": "swap", "target_player_id": "p2"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
-		t.Fatal("expected error: must play countess when holding king")
+		t.Fatal("expected error: must play encrypted_key when holding swap")
 	}
 }
 
@@ -292,7 +292,7 @@ func TestValidateMove_EncryptedKeyAllowedWhenForcedPlay(t *testing.T) {
 	state = setHand(state, "p1", "swap", "encrypted_key")
 	m := move("p1", map[string]any{"card": "encrypted_key"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err != nil {
-		t.Fatalf("expected countess to be valid: %v", err)
+		t.Fatalf("expected encrypted_key to be valid: %v", err)
 	}
 }
 
@@ -301,7 +301,7 @@ func TestValidateMove_EncryptedKeyForcedWithReboot(t *testing.T) {
 	state = setHand(state, "p1", "reboot", "encrypted_key")
 	m := move("p1", map[string]any{"card": "reboot", "target_player_id": "p1"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
-		t.Fatal("expected error: must play countess when holding prince")
+		t.Fatal("expected error: must play encrypted_key when holding reboot")
 	}
 }
 
@@ -310,7 +310,7 @@ func TestValidateMove_PingRequiresGuess(t *testing.T) {
 	state = setHand(state, "p1", "ping", "backdoor")
 	m := move("p1", map[string]any{"card": "ping", "target_player_id": "p2"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
-		t.Fatal("expected error: guard requires guess")
+		t.Fatal("expected error: ping requires guess")
 	}
 }
 
@@ -319,7 +319,7 @@ func TestValidateMove_PingCannotGuessPing(t *testing.T) {
 	state = setHand(state, "p1", "ping", "backdoor")
 	m := move("p1", map[string]any{"card": "ping", "target_player_id": "p2", "guess": "ping"})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
-		t.Fatal("expected error: cannot guess guard")
+		t.Fatal("expected error: cannot guess ping")
 	}
 }
 
@@ -346,14 +346,14 @@ func TestValidateMove_TargetEliminated(t *testing.T) {
 func TestValidateMove_DebuggerResolveWrongPhase(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
 	state = setHand(state, "p1", "debugger", "backdoor")
-	// Phase is still "playing" — chancellor_resolve should be rejected.
+	// Phase is still "playing" — debugger_resolve should be rejected.
 	m := move("p1", map[string]any{
 		"card":   "debugger_resolve",
 		"keep":   "backdoor",
 		"return": []any{"debugger", "ping"},
 	})
 	if err := game.ValidateMove(roundtrip(t, state), m); err == nil {
-		t.Fatal("expected error: chancellor_resolve invalid in playing phase")
+		t.Fatal("expected error: debugger_resolve invalid in playing phase")
 	}
 }
 
@@ -372,7 +372,7 @@ func TestValidateMove_PenaltyLoseAlwaysValid(t *testing.T) {
 
 func TestApplyMove_Backdoor_TrackedInState(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds spy+guard; deck has 1 card for p2's draw in advanceTurn.
+	// p1 holds backdoor+ping; deck has 1 card for p2's draw in advanceTurn.
 	state = setHand(state, "p1", "backdoor", "ping")
 	state = setDeck(state, "ping")
 
@@ -391,7 +391,7 @@ func TestApplyMove_Backdoor_TrackedInState(t *testing.T) {
 
 func TestApplyMove_Ping_CorrectGuess_Eliminates(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds guard+spy (plays guard); p2 holds priest; deck for advanceTurn.
+	// p1 holds ping+backdoor (plays ping); p2 holds sniffer; deck for advanceTurn.
 	state = setHand(state, "p1", "ping", "backdoor")
 	state = setHand(state, "p2", "sniffer")
 	state = setDeck(state, "ping")
@@ -428,7 +428,7 @@ func TestApplyMove_Ping_WrongGuess_NoElimination(t *testing.T) {
 
 func TestApplyMove_Sniffer_SetsPrivateReveal(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds priest+spy (plays priest); p2 holds king.
+	// p1 holds sniffer+backdoor (plays sniffer); p2 holds swap.
 	state = setHand(state, "p1", "sniffer", "backdoor")
 	state = setHand(state, "p2", "swap")
 	state = setDeck(state, "ping")
@@ -446,15 +446,15 @@ func TestApplyMove_Sniffer_SetsPrivateReveal(t *testing.T) {
 		t.Fatal("expected private_reveals in state after Sniffer")
 	}
 	if reveals["p1"] != "swap" {
-		t.Errorf("expected p1 to see king, got %v", reveals["p1"])
+		t.Errorf("expected p1 to see swap, got %v", reveals["p1"])
 	}
 }
 
 func TestApplyMove_BufferOverflow_LowerValueEliminated(t *testing.T) {
 	// 3 players so eliminating p2 doesn't end the round.
 	state := mustInit(t, "p1", "p2", "p3")
-	// p1 holds baron+priest (plays baron, retains priest value=2).
-	// p2 holds guard (value=1) — p2 has lower value and is eliminated.
+	// p1 holds buffer_overflow+sniffer (plays buffer_overflow, retains sniffer value=2).
+	// p2 holds ping (value=1) — p2 has lower value and is eliminated.
 	state = setHand(state, "p1", "buffer_overflow", "sniffer")
 	state = setHand(state, "p2", "ping")
 	state = setDeck(state, "ping", "ping")
@@ -471,7 +471,7 @@ func TestApplyMove_BufferOverflow_LowerValueEliminated(t *testing.T) {
 
 func TestApplyMove_BufferOverflow_Tie_NoElimination(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// Both hold guard after baron played (p1: baron+guard plays baron, keeps guard).
+	// Both hold ping after buffer_overflow played (p1: buffer_overflow+ping plays buffer_overflow, keeps ping).
 	state = setHand(state, "p1", "buffer_overflow", "ping")
 	state = setHand(state, "p2", "ping")
 	state = setDeck(state, "ping")
@@ -488,7 +488,7 @@ func TestApplyMove_BufferOverflow_Tie_NoElimination(t *testing.T) {
 
 func TestApplyMove_Firewall_ProtectsPlayer(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds handmaid+spy (plays handmaid).
+	// p1 holds firewall+backdoor (plays firewall).
 	state = setHand(state, "p1", "firewall", "backdoor")
 	state = setDeck(state, "ping")
 
@@ -501,13 +501,13 @@ func TestApplyMove_Firewall_ProtectsPlayer(t *testing.T) {
 
 func TestApplyMove_Firewall_ExpiresNextTurn(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 plays handmaid; p2 plays spy (no target); p1 should no longer be protected.
+	// p1 plays firewall; p2 plays backdoor (no target); p1 should no longer be protected.
 	state = setHand(state, "p1", "firewall", "backdoor")
 	state = setDeck(state, "ping", "ping", "ping", "ping")
 
 	state = mustApply(t, state, move("p1", map[string]any{"card": "firewall"}))
 
-	// p2 now has 2 cards (original + drawn by advanceTurn); play spy.
+	// p2 now has 2 cards (original + drawn by advanceTurn); play backdoor.
 	state = setHand(state, "p2", "backdoor", "ping")
 	state = mustApply(t, state, move("p2", map[string]any{"card": "backdoor"}))
 
@@ -519,7 +519,7 @@ func TestApplyMove_Firewall_ExpiresNextTurn(t *testing.T) {
 
 func TestApplyMove_Reboot_TargetDrawsNewCard(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds prince+spy (plays prince targeting p2); p2 holds guard (discarded).
+	// p1 holds reboot+backdoor (plays reboot targeting p2); p2 holds ping (discarded).
 	// Deck: first card drawn by p2 after discard, second for advanceTurn (p2's next turn).
 	state = setHand(state, "p1", "reboot", "backdoor")
 	state = setHand(state, "p2", "ping")
@@ -532,20 +532,20 @@ func TestApplyMove_Reboot_TargetDrawsNewCard(t *testing.T) {
 
 	// After Reboot, p2 discarded their hand and received a new card from the deck.
 	// advanceTurn then drew p2's turn card, so p2 now holds 2 cards.
-	// Verify p2 no longer holds the original guard they were forced to discard.
+	// Verify p2 no longer holds the original ping they were forced to discard.
 	hand := getHand(t, state, "p2")
 	if len(hand) != 2 {
 		t.Fatalf("expected p2 to have 2 cards after Reboot + turn draw, got %d: %v", len(hand), hand)
 	}
 	for _, c := range hand {
 		if c == "ping" {
-			// The original guard was discarded — but the deck also contains guards,
+			// The original ping was discarded — but the deck also contains pings,
 			// so we can only verify p2 received new cards, not their exact identity.
 			// Check discard pile instead.
 			break
 		}
 	}
-	// Verify the original guard is in p2's discard pile.
+	// Verify the original ping is in p2's discard pile.
 	state = roundtrip(t, state)
 	discards, _ := state.Data["discard_piles"].(map[string]any)
 	p2Discards := discards["p2"]
@@ -565,11 +565,11 @@ func TestApplyMove_Reboot_TargetDrawsNewCard(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Error("expected original guard to be in p2's discard pile after Reboot")
+		t.Error("expected original ping to be in p2's discard pile after Reboot")
 	}
 }
 
-func TestApplyMove_Reboot_DiscardsRebootss_Eliminates(t *testing.T) {
+func TestApplyMove_Reboot_DiscardsRoot_Eliminates(t *testing.T) {
 	// 3 players so eliminating p2 doesn't end the round immediately.
 	state := mustInit(t, "p1", "p2", "p3")
 	state = setHand(state, "p1", "reboot", "backdoor")
@@ -582,14 +582,14 @@ func TestApplyMove_Reboot_DiscardsRebootss_Eliminates(t *testing.T) {
 	}))
 
 	if !isEliminated(t, state, "p2") {
-		t.Error("expected p2 to be eliminated when Reboot forces Rebootss discard")
+		t.Error("expected p2 to be eliminated when Reboot forces Root discard")
 	}
 }
 
 func TestApplyMove_Swap_SwapsHands(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds king+spy (plays king, keeps spy after swap); p2 holds guard.
-	// After swap: p1 gets guard, p2 gets spy.
+	// p1 holds swap+backdoor (plays swap, keeps backdoor after swap); p2 holds ping.
+	// After swap: p1 gets ping, p2 gets backdoor.
 	state = setHand(state, "p1", "swap", "backdoor")
 	state = setHand(state, "p2", "ping")
 	state = setDeck(state, "ping")
@@ -608,11 +608,11 @@ func TestApplyMove_Swap_SwapsHands(t *testing.T) {
 	if len(p2Hand) != 2 {
 		t.Fatalf("expected p2 to have 2 cards after Swap + turn draw, got %v", p2Hand)
 	}
-	// p1 played king, held spy — after swap p1 gets p2's guard.
+	// p1 played swap, held backdoor — after swap p1 gets p2's ping.
 	if p1Hand[0] != "ping" {
-		t.Errorf("expected p1 to hold guard after Swap swap, got %s", p1Hand[0])
+		t.Errorf("expected p1 to hold ping after Swap, got %s", p1Hand[0])
 	}
-	// p2 received spy via swap — verify spy is among p2's cards.
+	// p2 received backdoor via swap — verify backdoor is among p2's cards.
 	spyFound := false
 	for _, c := range p2Hand {
 		if c == "backdoor" {
@@ -620,11 +620,11 @@ func TestApplyMove_Swap_SwapsHands(t *testing.T) {
 		}
 	}
 	if !spyFound {
-		t.Errorf("expected p2 to hold spy after Swap swap, got %v", p2Hand)
+		t.Errorf("expected p2 to hold backdoor after Swap, got %v", p2Hand)
 	}
 }
 
-func TestApplyMove_Rebootss_SelfEliminates(t *testing.T) {
+func TestApplyMove_Root_SelfEliminates(t *testing.T) {
 	// 3 players so p1 eliminating themselves doesn't end the round.
 	state := mustInit(t, "p1", "p2", "p3")
 	state = setHand(state, "p1", "root", "backdoor")
@@ -633,23 +633,23 @@ func TestApplyMove_Rebootss_SelfEliminates(t *testing.T) {
 	state = mustApply(t, state, move("p1", map[string]any{"card": "root"}))
 
 	if !isEliminated(t, state, "p1") {
-		t.Error("expected p1 to be eliminated after playing Rebootss")
+		t.Error("expected p1 to be eliminated after playing Root")
 	}
 }
 
 func TestApplyMove_Debugger_EntersPendingPhase(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds chancellor+spy (plays chancellor).
-	// Deck needs 2 cards for chancellor draw + 1 for advanceTurn later.
+	// p1 holds debugger+backdoor (plays debugger).
+	// Deck needs 2 cards for debugger draw + 1 for advanceTurn later.
 	state = setHand(state, "p1", "debugger", "backdoor")
 	state = setDeck(state, "ping", "sniffer", "buffer_overflow")
 
 	state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
 
 	if getString(t, state, "phase") != "debugger_pending" {
-		t.Errorf("expected phase chancellor_pending, got %s", getString(t, state, "phase"))
+		t.Errorf("expected phase debugger_pending, got %s", getString(t, state, "phase"))
 	}
-	// debugger_choices = remaining hand card (spy) + 2 drawn = 3 total.
+	// debugger_choices = remaining hand card (backdoor) + 2 drawn = 3 total.
 	state = roundtrip(t, state)
 	choices, _ := state.Data["debugger_choices"].([]any)
 	if len(choices) != 3 {
@@ -659,35 +659,35 @@ func TestApplyMove_Debugger_EntersPendingPhase(t *testing.T) {
 
 func TestApplyMove_DebuggerResolve_KeepsCard_ReturnsToDeck(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 holds chancellor+spy; deck has guard and priest for the 2 chancellor draws,
-	// plus baron for advanceTurn after resolve.
+	// p1 holds debugger+backdoor; deck has ping and sniffer for the 2 debugger draws,
+	// plus buffer_overflow for advanceTurn after resolve.
 	state = setHand(state, "p1", "debugger", "backdoor")
 	state = setDeck(state, "ping", "sniffer", "buffer_overflow")
 
-	// Play chancellor — enters chancellor_pending.
+	// Play debugger — enters debugger_pending.
 	state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
 	state = roundtrip(t, state)
 
-	// debugger_choices = [spy, guard, priest]; keep spy, return [guard, priest].
+	// debugger_choices = [backdoor, ping, sniffer]; keep backdoor, return [ping, sniffer].
 	resolveMove := move("p1", map[string]any{
 		"card":   "debugger_resolve",
 		"keep":   "backdoor",
 		"return": []any{"ping", "sniffer"},
 	})
 	if err := game.ValidateMove(state, resolveMove); err != nil {
-		t.Fatalf("ValidateMove chancellor_resolve: %v", err)
+		t.Fatalf("ValidateMove debugger_resolve: %v", err)
 	}
 	next, err := game.ApplyMove(state, resolveMove)
 	if err != nil {
-		t.Fatalf("ApplyMove chancellor_resolve: %v", err)
+		t.Fatalf("ApplyMove debugger_resolve: %v", err)
 	}
 
 	if getString(t, next, "phase") != "playing" {
-		t.Errorf("expected phase playing after chancellor_resolve, got %s", getString(t, next, "phase"))
+		t.Errorf("expected phase playing after debugger_resolve, got %s", getString(t, next, "phase"))
 	}
 	p1Hand := getHand(t, next, "p1")
 	if len(p1Hand) != 1 || p1Hand[0] != "backdoor" {
-		t.Errorf("expected p1 to hold spy after chancellor_resolve, got %v", p1Hand)
+		t.Errorf("expected p1 to hold backdoor after debugger_resolve, got %v", p1Hand)
 	}
 }
 
@@ -840,7 +840,7 @@ func TestPenaltyLose_LeakedDebuggerKeepsCurrentHand(t *testing.T) {
 
 func TestRoundResolution_LastPlayerWins_StartsNewRound(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// p1 plays guard and guesses p2's card correctly — p2 eliminated.
+	// p1 plays ping and guesses p2's card correctly — p2 eliminated.
 	// Round resolves, new round starts (tokens < threshold).
 	state = setHand(state, "p1", "ping", "backdoor")
 	state = setHand(state, "p2", "sniffer")
@@ -869,20 +869,20 @@ func TestRoundResolution_BackdoorBonus_OnlyOneBackdoorPlayer(t *testing.T) {
 	// Set backdoor_played_by to only p1 — they should get the bonus at round end.
 	state.Data["backdoor_played_by"] = []string{"p1"}
 
-	spyPlayed := getStringSlice(t, state, "backdoor_played_by")
-	if len(spyPlayed) != 1 || spyPlayed[0] != "p1" {
-		t.Errorf("expected backdoor_played_by=[p1], got %v", spyPlayed)
+	backdoorPlayed := getStringSlice(t, state, "backdoor_played_by")
+	if len(backdoorPlayed) != 1 || backdoorPlayed[0] != "p1" {
+		t.Errorf("expected backdoor_played_by=[p1], got %v", backdoorPlayed)
 	}
 }
 
 func TestRoundResolution_BackdoorBonus_TwoBackdoorPlayers_NoBonus(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
-	// Both played spy — len(backdoor_played_by) == 2, no bonus awarded.
+	// Both played backdoor — len(backdoor_played_by) == 2, no bonus awarded.
 	state.Data["backdoor_played_by"] = []string{"p1", "p2"}
 
-	spyPlayed := getStringSlice(t, state, "backdoor_played_by")
-	if len(spyPlayed) != 2 {
-		t.Errorf("expected 2 entries in backdoor_played_by, got %d", len(spyPlayed))
+	backdoorPlayed := getStringSlice(t, state, "backdoor_played_by")
+	if len(backdoorPlayed) != 2 {
+		t.Errorf("expected 2 entries in backdoor_played_by, got %d", len(backdoorPlayed))
 	}
 }
 
@@ -892,7 +892,7 @@ func TestRoundResolution_GameOver_WhenTokenThresholdReached(t *testing.T) {
 	tokens := map[string]any{"p1": 6, "p2": 0}
 	state.Data["tokens"] = tokens
 
-	// p1 plays guard and eliminates p2 to win the round.
+	// p1 plays ping and eliminates p2 to win the round.
 	state = setHand(state, "p1", "ping", "backdoor")
 	state = setHand(state, "p2", "sniffer")
 	state = setDeck(state, "ping")
@@ -1081,7 +1081,7 @@ func TestApplyMove_Ping_NoValidTarget_NoEffect(t *testing.T) {
 	}))
 
 	if isEliminated(t, state, "p2") {
-		t.Error("expected no elimination when guard played with no valid target")
+		t.Error("expected no elimination when ping played with no valid target")
 	}
 }
 

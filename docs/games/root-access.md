@@ -204,7 +204,6 @@ The text leaves room for the readings below. Each is what the code does; please 
 7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. A targeted card is never offered without a target while a target exists, matching the engine rule (section 5).
 
 ### Rules readings and mismatches
-8. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
 
 ---
 
