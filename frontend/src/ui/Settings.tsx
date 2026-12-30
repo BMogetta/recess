@@ -451,6 +451,7 @@ export function Settings({ onClose }: Props) {
               <VolumeRow
                 label={t('settings.masterVolume')}
                 value={settings.volume_master}
+                defaultValue={DEFAULT_SETTINGS.volume_master}
                 onChange={v => change('volume_master', v)}
               />
             </Group>
@@ -458,21 +459,25 @@ export function Settings({ onClose }: Props) {
               <VolumeRow
                 label={t('settings.sfxVolume')}
                 value={settings.volume_sfx}
+                defaultValue={DEFAULT_SETTINGS.volume_sfx}
                 onChange={v => change('volume_sfx', v)}
               />
               <VolumeRow
                 label={t('settings.uiVolume')}
                 value={settings.volume_ui}
+                defaultValue={DEFAULT_SETTINGS.volume_ui}
                 onChange={v => change('volume_ui', v)}
               />
               <VolumeRow
                 label={t('settings.notificationVolume')}
                 value={settings.volume_notifications}
+                defaultValue={DEFAULT_SETTINGS.volume_notifications}
                 onChange={v => change('volume_notifications', v)}
               />
               <VolumeRow
                 label={t('settings.musicVolume')}
                 value={settings.volume_music}
+                defaultValue={DEFAULT_SETTINGS.volume_music}
                 onChange={v => change('volume_music', v)}
               />
             </Group>
@@ -898,16 +903,22 @@ function SelectRow({
 function VolumeRow({
   label,
   value,
+  defaultValue,
   onChange,
   disabled,
 }: {
   label: string
   value: number
+  /** Level to restore on unmute when no earlier level is known (saved as muted). */
+  defaultValue: number
   onChange: (v: number) => void
   disabled?: boolean
 }) {
   const { t } = useTranslation()
   const muted = value === 0
+  // Level to restore on unmute. Seeded from the first non-zero value seen,
+  // refreshed when the slider moves or the channel is muted.
+  const restoreLevel = useRef(value > 0 ? value : defaultValue)
 
   return (
     <div className={`${styles.row} ${styles.volumeRow} ${disabled ? styles.rowDisabled : ''}`}>
@@ -916,16 +927,15 @@ function VolumeRow({
         <button
           type='button'
           className={`${styles.muteBtn} ${muted ? styles.muteBtnActive : ''}`}
-          onClick={() =>
-            !disabled &&
-            onChange(
-              muted
-                ? ((DEFAULT_SETTINGS[
-                    label.toLowerCase().replace(' ', '_') as keyof typeof DEFAULT_SETTINGS
-                  ] as number) ?? 1.0)
-                : 0,
-            )
-          }
+          onClick={() => {
+            if (disabled) return
+            if (muted) {
+              onChange(restoreLevel.current)
+            } else {
+              restoreLevel.current = value
+              onChange(0)
+            }
+          }}
           disabled={disabled}
           aria-label={muted ? t('settings.unmute', { label }) : t('settings.mute', { label })}
           title={muted ? t('settings.unmute', { label }) : t('settings.mute', { label })}
@@ -940,7 +950,12 @@ function VolumeRow({
           value={value}
           disabled={disabled || muted}
           className={styles.slider}
-          onChange={e => !disabled && onChange(parseFloat(e.target.value))}
+          onChange={e => {
+            if (disabled) return
+            const next = parseFloat(e.target.value)
+            if (next > 0) restoreLevel.current = next
+            onChange(next)
+          }}
           aria-label={t('settings.volumeOf', { label })}
         />
         <span className={styles.volumeValue}>{Math.round(value * 100)}%</span>
