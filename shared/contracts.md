@@ -228,6 +228,13 @@ take another bot's task and archive it as "handler not found".
 **Action:** create `achievement_unlocked` notification + WS push to player.
 **Payload:** player_id, achievement_key, tier, tier_name
 
+Delivery goes through a transactional outbox (`users.task_outbox`, owned by
+user-service): the task row commits with the achievement progress, is
+enqueued right after commit, and a relay loop retries anything left
+pending. The Asynq task ID is the `event_id`, so a replay within the 24h
+retention is rejected as a duplicate; notification-service also dedupes on
+`event_id`.
+
 #### Other Asynq tasks
 - `match:expiry` — match-service internal: expires unconfirmed matches
 - `runtime:turn-timeout`, `runtime:ready-timeout` — game-server internal: turn timers

@@ -426,9 +426,13 @@ func (m *mockStore) ListAchievements(_ context.Context, playerID uuid.UUID) ([]s
 	return out, nil
 }
 
-func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) []store.AchievementUpdate) (bool, error) {
+func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) (store.SessionAchievementWrites, error)) (bool, error) {
 	current, _ := m.ListAchievements(ctx, playerID)
-	for _, u := range compute(current) {
+	writes, err := compute(current)
+	if err != nil {
+		return false, err
+	}
+	for _, u := range writes.Updates {
 		if _, err := m.UpsertAchievement(ctx, playerID, u.Key, u.Tier, u.Progress); err != nil {
 			return false, err
 		}

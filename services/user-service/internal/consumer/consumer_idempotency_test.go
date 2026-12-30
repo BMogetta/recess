@@ -24,6 +24,7 @@ type fakeStore struct {
 	mu       sync.Mutex
 	rows     map[uuid.UUID]map[string]store.PlayerAchievement
 	applied  map[[2]uuid.UUID]bool
+	tasks    []store.OutboxTask // outbox rows committed with the progress
 	applyErr error
 }
 
@@ -66,7 +67,7 @@ func (f *fakeStore) upsertLocked(playerID uuid.UUID, u store.AchievementUpdate) 
 	f.rows[playerID][u.Key] = cur
 }
 
-func (f *fakeStore) ApplySessionAchievements(_ context.Context, sessionID, playerID uuid.UUID, compute func([]store.PlayerAchievement) []store.AchievementUpdate) (bool, error) {
+func (f *fakeStore) ApplySessionAchievements(_ context.Context, sessionID, playerID uuid.UUID, compute func([]store.PlayerAchievement) (store.SessionAchievementWrites, error)) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.applyErr != nil {
@@ -80,22 +81,45 @@ func (f *fakeStore) ApplySessionAchievements(_ context.Context, sessionID, playe
 	for _, a := range f.rows[playerID] {
 		current = append(current, a)
 	}
-	for _, u := range compute(current) {
+	writes, err := compute(current)
+	if err != nil {
+		return false, err
+	}
+	for _, u := range writes.Updates {
 		f.upsertLocked(playerID, u)
 	}
+	f.tasks = append(f.tasks, writes.Tasks...)
 	f.applied[key] = true
 	return true, nil
 }
 
-type recordingPublisher struct {
-	mu       sync.Mutex
-	unlocked []string
+// unlocked lists the committed unlock tasks as "playerID:key".
+func (f *fakeStore) unlocked() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.tasks))
+	for _, t := range f.tasks {
+		out = append(out, string(t.Payload))
+	}
+	return out
 }
 
-func (p *recordingPublisher) PublishAchievementUnlocked(_ context.Context, playerID, key string, tier int, _ string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.unlocked = append(p.unlocked, playerID+":"+key)
+// taskBuilder builds unlock tasks whose payload is "playerID:key".
+type taskBuilder struct{}
+
+func (taskBuilder) AchievementUnlockedTask(playerID, key string, _ int, _ string) (store.OutboxTask, error) {
+	return store.OutboxTask{EventID: uuid.New(), TaskType: "unlock", Payload: []byte(playerID + ":" + key)}, nil
+}
+
+type recordingRelay struct {
+	mu  sync.Mutex
+	ids []uuid.UUID
+}
+
+func (r *recordingRelay) Relay(_ context.Context, ids []uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ids = append(r.ids, ids...)
 }
 
 func sessionPayload(t *testing.T, playerID uuid.UUID) []byte {
@@ -118,8 +142,8 @@ func sessionPayload(t *testing.T, playerID uuid.UUID) []byte {
 // announce the same unlock twice.
 func TestHandle_RedeliveryIsIdempotent(t *testing.T) {
 	st := newFakeStore()
-	pub := &recordingPublisher{}
-	c := &Consumer{store: st, pub: pub, log: slog.Default()}
+	relay := &recordingRelay{}
+	c := &Consumer{store: st, pub: taskBuilder{}, relay: relay, log: slog.Default()}
 
 	playerID := uuid.New()
 	payload := sessionPayload(t, playerID)
@@ -134,13 +158,16 @@ func TestHandle_RedeliveryIsIdempotent(t *testing.T) {
 		t.Errorf("games_played progress = %d, want 1", got)
 	}
 	n := 0
-	for _, u := range pub.unlocked {
+	for _, u := range st.unlocked() {
 		if u == playerID.String()+":games_played" {
 			n++
 		}
 	}
 	if n != 1 {
-		t.Errorf("games_played unlock published %d times, want 1", n)
+		t.Errorf("games_played unlock recorded %d times, want 1", n)
+	}
+	if len(relay.ids) != len(st.tasks) {
+		t.Errorf("relayed %d tasks, want the %d committed ones", len(relay.ids), len(st.tasks))
 	}
 }
 
@@ -149,13 +176,35 @@ func TestHandle_RedeliveryIsIdempotent(t *testing.T) {
 func TestHandle_StoreErrorIsReturned(t *testing.T) {
 	st := newFakeStore()
 	st.applyErr = errors.New("db down")
-	pub := &recordingPublisher{}
-	c := &Consumer{store: st, pub: pub, log: slog.Default()}
+	relay := &recordingRelay{}
+	c := &Consumer{store: st, pub: taskBuilder{}, relay: relay, log: slog.Default()}
 
 	if err := c.handle(context.Background(), sessionPayload(t, uuid.New())); err == nil {
 		t.Fatal("expected handle to return the store error")
 	}
-	if len(pub.unlocked) != 0 {
-		t.Errorf("published %d unlocks despite the store failure", len(pub.unlocked))
+	if len(st.unlocked()) != 0 || len(relay.ids) != 0 {
+		t.Errorf("unlocks recorded (%d) or relayed (%d) despite the store failure", len(st.unlocked()), len(relay.ids))
+	}
+}
+
+// The unlock notification must be written in the progress transaction, not
+// sent after it, so a failed or lost enqueue cannot drop it.
+func TestHandle_UnlockGoesThroughOutbox(t *testing.T) {
+	st := newFakeStore()
+	c := &Consumer{store: st, pub: taskBuilder{}, log: slog.Default()} // no fast-path relay
+
+	playerID := uuid.New()
+	if err := c.handle(context.Background(), sessionPayload(t, playerID)); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+
+	found := false
+	for _, u := range st.unlocked() {
+		if u == playerID.String()+":games_played" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("games_played unlock not committed to the outbox, got %v", st.unlocked())
 	}
 }

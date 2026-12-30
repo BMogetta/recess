@@ -20,7 +20,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -559,14 +559,16 @@ func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
 	player := env.seedPlayer(t, "alice")
 	session := uuid.New()
 
-	increment := func(current []store.PlayerAchievement) []store.AchievementUpdate {
+	increment := func(current []store.PlayerAchievement) (store.SessionAchievementWrites, error) {
 		progress := 0
 		for _, a := range current {
 			if a.AchievementKey == "games_played" {
 				progress = a.Progress
 			}
 		}
-		return []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}}
+		return store.SessionAchievementWrites{
+			Updates: []store.AchievementUpdate{{Key: "games_played", Tier: 1, Progress: progress + 1}},
+		}, nil
 	}
 
 	applied, err := env.store.ApplySessionAchievements(ctx, session, player, increment)
@@ -575,7 +577,7 @@ func TestApplySessionAchievements_OncePerSessionAndPlayer(t *testing.T) {
 	}
 
 	called := false
-	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) []store.AchievementUpdate {
+	applied, err = env.store.ApplySessionAchievements(ctx, session, player, func(c []store.PlayerAchievement) (store.SessionAchievementWrites, error) {
 		called = true
 		return increment(c)
 	})

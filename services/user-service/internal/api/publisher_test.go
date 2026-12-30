@@ -228,15 +228,22 @@ func TestPublishBroadcast(t *testing.T) {
 	}
 }
 
-func TestPublishAchievementUnlocked(t *testing.T) {
-	pub, _, mr := newTestPublisher(t)
+func TestAchievementUnlockedTask(t *testing.T) {
+	pub, _, _ := newTestPublisher(t)
 
-	pub.PublishAchievementUnlocked(context.Background(), "player-1", "first_win", 1, "Bronze")
-
-	payload := firstEnqueuedTask(t, mr, QueueNotification, TaskAchievementUnlocked)
-	var evt events.AchievementUnlocked
-	if err := json.Unmarshal(payload, &evt); err != nil {
+	task, err := pub.AchievementUnlockedTask("player-1", "first_win", 1, "Bronze")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if task.TaskType != TaskAchievementUnlocked || task.Queue != QueueNotification {
+		t.Errorf("task routing: got %s on %s", task.TaskType, task.Queue)
+	}
+	var evt events.AchievementUnlocked
+	if err := json.Unmarshal(task.Payload, &evt); err != nil {
+		t.Fatal(err)
+	}
+	if evt.EventID != task.EventID.String() {
+		t.Errorf("event_id %s does not match the outbox id %s", evt.EventID, task.EventID)
 	}
 	if evt.PlayerID != "player-1" {
 		t.Errorf("player_id: got %s", evt.PlayerID)

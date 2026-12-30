@@ -105,6 +105,22 @@ type AchievementUpdate struct {
 	Progress int
 }
 
+// OutboxTask is an Asynq task recorded in users.task_outbox. It is written in
+// the same transaction as the change it announces and relayed afterwards.
+type OutboxTask struct {
+	EventID  uuid.UUID
+	TaskType string
+	Queue    string
+	Payload  []byte
+}
+
+// SessionAchievementWrites is what applying one session to a player writes,
+// all in one transaction.
+type SessionAchievementWrites struct {
+	Updates []AchievementUpdate
+	Tasks   []OutboxTask
+}
+
 // --- Params ------------------------------------------------------------------
 
 type IssueBanParams struct {
@@ -179,9 +195,11 @@ type Store interface {
 	ListAchievements(ctx context.Context, playerID uuid.UUID) ([]PlayerAchievement, error)
 	// ApplySessionAchievements applies one finished session to a player's
 	// achievements exactly once. compute receives the player's current rows
-	// and returns the writes to make. Returns applied=false, without calling
-	// compute, when the (sessionID, playerID) pair was already applied.
-	ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) []AchievementUpdate) (applied bool, err error)
+	// and returns the writes to make, including outbox tasks that commit with
+	// them. Returns applied=false, without calling compute, when the
+	// (sessionID, playerID) pair was already applied. A compute error rolls
+	// the transaction back.
+	ApplySessionAchievements(ctx context.Context, sessionID, playerID uuid.UUID, compute func(current []PlayerAchievement) (SessionAchievementWrites, error)) (applied bool, err error)
 
 	// Search
 	FindPlayerByUsername(ctx context.Context, username string) (Player, error)

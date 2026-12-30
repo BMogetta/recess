@@ -14,6 +14,7 @@ import (
 
 	"github.com/recess/services/user-service/internal/api"
 	"github.com/recess/services/user-service/internal/consumer"
+	"github.com/recess/services/user-service/internal/outbox"
 	usgrpc "github.com/recess/services/user-service/internal/grpc"
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/config"
@@ -137,7 +138,9 @@ func main() {
 	if hostname == "" {
 		hostname = "user-service"
 	}
-	achievementConsumer := consumer.New(rdb, st, pub, slog.Default(), flags, hostname)
+	taskRelay := outbox.NewRelay(st, asynqClient, slog.Default())
+	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
+	achievementConsumer := consumer.New(rdb, st, pub, taskRelay, slog.Default(), flags, hostname)
 	go func() {
 		if err := achievementConsumer.Run(ctx); err != nil {
 			slog.Error("achievement consumer error", "error", err)

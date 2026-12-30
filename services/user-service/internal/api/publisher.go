@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -40,7 +41,8 @@ const (
 //   - player.banned        → Streams (consumer groups: auth, match, notification)
 //   - friendship.requested → Asynq queue "notification" (notification-service)
 //   - friendship.accepted  → Asynq queue "notification" (notification-service)
-//   - achievement.unlocked → Asynq queue "notification" (notification-service)
+//   - achievement.unlocked → users.task_outbox, then Asynq queue "notification"
+//     (notification-service) via the outbox relay
 //   - admin.broadcast.sent → Pub/Sub (ws-gateway; moves to Asynq in 3c)
 //   - player.unbanned      → Pub/Sub (no consumer wired today)
 type Publisher struct {
@@ -123,15 +125,29 @@ func (p *Publisher) PublishBroadcast(ctx context.Context, message, broadcastType
 	p.publish(ctx, channelBroadcastSent, evt)
 }
 
-func (p *Publisher) PublishAchievementUnlocked(ctx context.Context, playerID, achievementKey string, tier int, tierName string) {
+// AchievementUnlockedTask builds the achievement.unlocked task for the
+// transactional outbox. It is not enqueued here: the caller writes it in the
+// transaction that records the unlock and the outbox relay enqueues it, so a
+// failed enqueue or a crash cannot lose the notification.
+func (p *Publisher) AchievementUnlockedTask(playerID, achievementKey string, tier int, tierName string) (store.OutboxTask, error) {
+	meta := newMeta()
 	evt := events.AchievementUnlocked{
-		Meta:           newMeta(),
+		Meta:           meta,
 		PlayerID:       playerID,
 		AchievementKey: achievementKey,
 		Tier:           tier,
 		TierName:       tierName,
 	}
-	p.enqueue(ctx, TaskAchievementUnlocked, evt)
+	b, err := json.Marshal(evt)
+	if err != nil {
+		return store.OutboxTask{}, fmt.Errorf("marshal achievement.unlocked: %w", err)
+	}
+	return store.OutboxTask{
+		EventID:  uuid.MustParse(meta.EventID),
+		TaskType: TaskAchievementUnlocked,
+		Queue:    QueueNotification,
+		Payload:  b,
+	}, nil
 }
 
 func (p *Publisher) publish(ctx context.Context, channel string, evt any) {

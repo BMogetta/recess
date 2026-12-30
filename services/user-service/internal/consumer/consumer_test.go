@@ -21,7 +21,7 @@ func (s stubFlags) IsEnabled(_ string, def bool) bool {
 // publisher would panic on the first access. A successful no-panic return is
 // the whole proof.
 func TestHandle_FlagOff_ShortCircuits(t *testing.T) {
-	c := New(nil, nil, nil, slog.Default(), stubFlags{enabled: false}, "test")
+	c := New(nil, nil, nil, nil, slog.Default(), stubFlags{enabled: false}, "test")
 
 	payload := []byte(`{"session_id":"00000000-0000-0000-0000-000000000001","players":[{"player_id":"00000000-0000-0000-0000-000000000002"}]}`)
 
@@ -33,7 +33,7 @@ func TestHandle_FlagOff_ShortCircuits(t *testing.T) {
 // TestHandle_MalformedPayload_FlagOff_StillErrors confirms parse errors escape
 // before the gate — we want broken events to surface regardless of flag state.
 func TestHandle_MalformedPayload_FlagOff_StillErrors(t *testing.T) {
-	c := New(nil, nil, nil, slog.Default(), stubFlags{enabled: false}, "test")
+	c := New(nil, nil, nil, nil, slog.Default(), stubFlags{enabled: false}, "test")
 
 	if err := c.handle(context.Background(), []byte("not-json")); err == nil {
 		t.Fatal("expected parse error for malformed payload even with flag OFF")
@@ -43,7 +43,7 @@ func TestHandle_MalformedPayload_FlagOff_StillErrors(t *testing.T) {
 // Aborted sessions earn no achievements. With the flag ON and a nil store,
 // reaching evaluation would panic, so a clean return proves the skip.
 func TestHandle_ReadyTimeoutSkipsAchievements(t *testing.T) {
-	c := New(nil, nil, nil, slog.Default(), stubFlags{enabled: true}, "test")
+	c := New(nil, nil, nil, nil, slog.Default(), stubFlags{enabled: true}, "test")
 	payload := []byte(`{"session_id":"00000000-0000-0000-0000-000000000001","ended_by":"ready_timeout","players":[{"player_id":"00000000-0000-0000-0000-000000000002","outcome":"win"}]}`)
 
 	if err := c.handle(context.Background(), payload); err != nil {
