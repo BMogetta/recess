@@ -864,3 +864,45 @@ func TestAcquireConn_CapsPerPlayer(t *testing.T) {
 		t.Fatal("released slot not reusable")
 	}
 }
+
+// An access check started before a resubscribe must not drop the new
+// subscription.
+func TestLeaveRoom_IgnoresStaleGeneration(t *testing.T) {
+	h := New(nil)
+	roomID := uuid.New()
+	c := newTestClient(h, roomID, uuid.New(), false)
+	unsubscribed := 0
+	c.OnRoomUnsubscribe = func(c *Client) { unsubscribed++; c.RoomID = uuid.Nil }
+	h.SubscribeRoom(roomID, c)
+
+	_, gen := c.roomSnapshot()
+	c.roomMu.Lock()
+	c.roomGen++ // a subscribe_room handled while the check was in flight
+	c.roomMu.Unlock()
+	c.leaveRoom(roomID, gen)
+	if unsubscribed != 0 {
+		t.Fatal("stale check dropped a newer subscription")
+	}
+
+	_, gen = c.roomSnapshot()
+	c.leaveRoom(roomID, gen)
+	if unsubscribed != 1 {
+		t.Fatal("current check did not drop the subscription")
+	}
+}
+
+func TestLeaveRoom_NoopAfterSocketClosed(t *testing.T) {
+	h := New(nil)
+	roomID := uuid.New()
+	c := newTestClient(h, roomID, uuid.New(), false)
+	called := false
+	c.OnRoomUnsubscribe = func(*Client) { called = true }
+	_, gen := c.roomSnapshot()
+	c.roomMu.Lock()
+	c.roomGone = true
+	c.roomMu.Unlock()
+	c.leaveRoom(roomID, gen)
+	if called {
+		t.Fatal("leave ran on a closed socket")
+	}
+}

@@ -306,10 +306,9 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			h.ReleaseConn(playerID)
 			// ReadPump already left the room and cleared the presence key, but
 			// the rest of the room still has to learn that this player (or
-			// spectator) is gone. RoomID is only written from this goroutine
-			// (control messages run inside ReadPump).
-			if c.RoomID != uuid.Nil {
-				publishRoomLeave(h, ps, c.RoomID, c.PlayerID, c.IsSpectator())
+			// spectator) is gone.
+			if roomID := c.CurrentRoom(); roomID != uuid.Nil {
+				publishRoomLeave(h, ps, roomID, c.PlayerID, c.IsSpectator())
 			}
 		}()
 		go c.WritePump()
@@ -387,6 +386,13 @@ func PresenceHandler(ps *presence.Store) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
+	}
+}
+
+// RoomAuthorizer adapts game.v1.IsParticipant for hub revalidation.
+func RoomAuthorizer(gc gamev1.GameServiceClient) hub.RoomAuthorizer {
+	return func(ctx context.Context, roomID, playerID uuid.UUID) (bool, bool, error) {
+		return checkParticipant(ctx, gc, roomID, playerID)
 	}
 }
 

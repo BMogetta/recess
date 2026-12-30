@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/recess/services/ws-gateway/internal/presence"
+	sharedws "github.com/recess/shared/ws"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
@@ -44,6 +45,16 @@ type Client struct {
 	// clients that are already subscribed at connect time).
 	OnRoomSubscribe   func(c *Client, roomID uuid.UUID)
 	OnRoomUnsubscribe func(c *Client)
+
+	// roomMu serializes changes to RoomID: control messages (ReadPump) and
+	// the hub dropping a client that lost access to its room (revalidate).
+	roomMu sync.Mutex
+	// roomGen counts subscription changes and roomGone marks a closed
+	// socket, both under roomMu. Revalidation captures roomGen when the
+	// membership event arrives and acts only if it is unchanged, so a stale
+	// access check cannot undo a newer subscribe.
+	roomGen  uint64
+	roomGone bool
 
 	// closeMu guards `closed` and serializes close/send so multiple goroutines
 	// (DisconnectPlayer, fanout*, BroadcastAll, gracefulShutdown) can never
@@ -162,14 +173,17 @@ func (c *Client) ReadPump() {
 	wsConnectionsActive.Inc()
 	defer func() {
 		wsConnectionsActive.Dec()
-		if c.RoomID != uuid.Nil {
-			c.hub.UnsubscribeRoom(c.RoomID, c)
+		c.roomMu.Lock()
+		c.roomGone = true
+		c.roomMu.Unlock()
+		if roomID := c.CurrentRoom(); roomID != uuid.Nil {
+			c.hub.UnsubscribeRoom(roomID, c)
 		}
 		// Every client is in the player index (spectators included), so
 		// always remove it or its listener goroutine leaks.
 		c.hub.UnsubscribePlayer(c.PlayerID, c)
 		_ = c.conn.Close()
-		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() && !c.hub.HasParticipant(c.RoomID, c.PlayerID) {
+		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() && !c.hub.HasParticipant(c.CurrentRoom(), c.PlayerID) {
 			_ = ps.Del(context.Background(), c.PlayerID)
 		}
 	}()
@@ -198,6 +212,9 @@ func (c *Client) handleControl(msg []byte) {
 	if err := json.Unmarshal(msg, &ctrl); err != nil {
 		return
 	}
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	c.roomGen++
 	switch ctrl.Action {
 	case "subscribe_room":
 		if c.OnRoomSubscribe == nil {
@@ -208,15 +225,55 @@ func (c *Client) handleControl(msg []byte) {
 			return
 		}
 		// Unsubscribe from previous room if any.
-		if c.RoomID != uuid.Nil {
-			c.handleControl([]byte(`{"action":"unsubscribe_room"}`))
-		}
+		c.unsubscribeRoomLocked()
 		c.OnRoomSubscribe(c, roomID)
 	case "unsubscribe_room":
-		if c.OnRoomUnsubscribe == nil || c.RoomID == uuid.Nil {
-			return
-		}
-		c.OnRoomUnsubscribe(c)
+		c.unsubscribeRoomLocked()
+	}
+}
+
+func (c *Client) unsubscribeRoomLocked() {
+	if c.OnRoomUnsubscribe == nil || c.RoomID == uuid.Nil {
+		return
+	}
+	c.OnRoomUnsubscribe(c)
+}
+
+// CurrentRoom returns the room the client is subscribed to, or uuid.Nil.
+func (c *Client) CurrentRoom() uuid.UUID {
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	return c.RoomID
+}
+
+// roomSnapshot returns the current room and subscription generation.
+func (c *Client) roomSnapshot() (uuid.UUID, uint64) {
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	return c.RoomID, c.roomGen
+}
+
+// leaveRoom removes a client that may no longer see roomID, provided its
+// subscription is still the one seen at generation gen. A player socket
+// leaves the room and stays open for its player channel; a dedicated room
+// socket has nothing else to carry, so it is closed.
+func (c *Client) leaveRoom(roomID uuid.UUID, gen uint64) {
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	if c.roomGone || c.RoomID != roomID || c.roomGen != gen {
+		return
+	}
+	c.roomGen++
+	if c.OnRoomUnsubscribe == nil {
+		c.closeSend()
+		return
+	}
+	c.OnRoomUnsubscribe(c)
+	if msg, err := json.Marshal(Event{
+		Type:    sharedws.EventRoomUnsubscribed,
+		Payload: map[string]string{"room_id": roomID.String()},
+	}); err == nil {
+		c.trySendOrDrop(msg)
 	}
 }
 

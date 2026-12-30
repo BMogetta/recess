@@ -32,6 +32,14 @@ handshakes (Origin host equal to the request Host), so a page on another site
 cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
 every deployed environment.
 
+Room access (participant, or spectator when the room allows it) is checked
+when a socket subscribes to a room, and again when the room publishes
+`player_left`, `owner_changed` or a change of `allow_spectators`. A
+participant socket whose player left the room, or a spectator socket once
+spectators are switched off, is dropped from the room: a player socket gets a
+`room_unsubscribed` event and stays open for its player channel (watching
+again means a new `subscribe_room`), a dedicated room socket is closed.
+
 One player can hold at most 16 sockets per gateway replica
 (`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
 capped at 512 bytes and a client whose 64-message send buffer fills is

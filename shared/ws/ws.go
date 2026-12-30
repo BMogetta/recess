@@ -46,6 +46,11 @@ const (
 	EventMatchReady           EventType = "match_ready"
 	EventNotificationReceived EventType = "notification_received"
 	EventBroadcast            EventType = "broadcast"
+
+	// EventRoomUnsubscribed is sent by ws-gateway when it drops a socket's
+	// room subscription because the player may no longer see the room
+	// (left it, or spectators were switched off).
+	EventRoomUnsubscribed EventType = "room_unsubscribed"
 )
 
 // SpectatorBlocklist lists events that must never be delivered to spectators.
