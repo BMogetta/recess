@@ -200,3 +200,24 @@ func TestBotPlayer_DecideMove_CallerDeadlineOverrides(t *testing.T) {
 		t.Errorf("DecideMove took %v, want < 500ms with 50ms caller deadline", elapsed)
 	}
 }
+
+// A caller deadline looser than MaxThinkTime must not extend the think time:
+// bot-runner wraps DecideMove in MaxThinkTime + 2s, which used to let a slow
+// search run past the profile's hard limit.
+func TestBotPlayer_DecideMove_LooserCallerDeadlineKeepsMaxThinkTime(t *testing.T) {
+	bp := &bot.BotPlayer{
+		ID:      uuid.New(),
+		GameID:  "tictactoe",
+		Adapter: stubAdapter{},
+		Config:  bot.BotConfig{MaxThinkTime: 50 * time.Millisecond, Iterations: 1, ExplorationC: 1.41},
+		Search:  fakeSearchSlow,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	_, _ = bp.DecideMove(ctx, emptyState())
+	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
+		t.Errorf("DecideMove took %v, want about the 50ms MaxThinkTime", elapsed)
+	}
+}
