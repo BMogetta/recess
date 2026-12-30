@@ -1,0 +1,215 @@
+# Game Rules Document: Root Access
+
+## 1. Overview
+- **Player count:** 2 to 5 players (free for all, no teams).
+- **Typical duration:** multiple short rounds; each round is a handful of turns. A game ends when a player reaches the token goal (section 8).
+- **Turn structure type:** Alternating turns in seat order, played over repeated rounds.
+- **Hidden information:**
+  - Each player sees **their own hand** only. Outside their own turn a hand holds **1** card; during their turn it holds **2**.
+  - Everyone sees every **discarded or played card** (face-up, per player), the **face-up set-aside cards** (2-player only), each player's **hand size**, the **deck size**, **Access Tokens**, who is **protected** (Firewall), who is **eliminated** and who has played a **Backdoor** this round.
+  - Nobody sees the **draw order of the deck** or the **face-down set-aside card**.
+  - Some effects reveal one card privately (Sniffer, Debugger choices; see section 6).
+- **Randomness:** the 21-card deck is shuffled at the start of every round. The shuffle is derived from a per-game seed plus the round number, so replaying the same moves reproduces the same game.
+
+---
+
+## 2. Components (exact counts)
+
+### Deck (21 cards, rebuilt and reshuffled every round)
+| id | name | value | quantity | effect summary (full effect in section 6) |
+| :--- | :--- | :---: | :---: | :--- |
+| `backdoor` | Backdoor | `0` | 2 | No effect; earns a bonus token if exactly one player played or discarded one this round. |
+| `ping` | Ping | `1` | 6 | Name a card (not Ping); the target is eliminated if they hold it. |
+| `sniffer` | Sniffer | `2` | 2 | Privately look at a target's card. |
+| `buffer_overflow` | Buffer Overflow | `3` | 2 | Compare cards with a target; the lower value is eliminated. |
+| `firewall` | Firewall | `4` | 2 | Protection from targeting until your next turn. |
+| `reboot` | Reboot | `5` | 2 | A player (possibly you) discards their card and draws a new one. |
+| `debugger` | Debugger | `6` | 2 | Draw up to 2, keep 1 of up to 3, return the rest to the bottom of the deck. |
+| `swap` | Swap | `7` | 1 | Exchange hands with a target. |
+| `encrypted_key` | Encrypted Key | `8` | 1 | Must be played if you also hold Swap or Reboot. |
+| `root` | Root | `9` | 1 | You are eliminated if you play or discard it. |
+
+Total: 2 + 6 + 2 + 2 + 2 + 2 + 2 + 1 + 1 + 1 = **21**.
+
+### Tokens
+- **Access Tokens:** one counter per player, starting at `0` for the game (not per round).
+- **Tokens to win** by player count:
+
+| Players | Tokens to win |
+| :---: | :---: |
+| 2 | 7 |
+| 3 | 5 |
+| 4 | 4 |
+| 5 | 3 |
+
+### Other state
+- **Discard piles:** one per player, public, in play order, plus a global chronological discard log.
+- **Set-aside cards:** one face-down card every round, plus 3 face-up cards in a 2-player game.
+- **Markers per round:** `eliminated` (players out of the round), `protected` (Firewall), `backdoor_played_by`.
+
+### Board layout
+```text
+Center (public):
+  [The Repository (deck, face-down)]   [Set aside: 1 face-down, + 3 face-up if 2 players]
+  [Discard history, grouped per player]
+
+Players:
+  P1: [Hand: 1 card (2 on own turn), hidden]  [Discards (public)]  [Tokens n/target]  [Shield?]  [Eliminated?]
+  P2: ...
+```
+
+---
+
+## 3. Setup
+Performed at the start of the game and again at the start of every round.
+1. Build the 21-card deck and shuffle it.
+2. Set aside the top card **face-down** (nobody sees it).
+3. **2 players only:** set aside the next 3 cards **face-up** (public).
+4. Deal **1 card** to each player.
+5. Clear the round markers: nobody is eliminated or protected, no Backdoor has been played, all discard piles are empty.
+6. The first player draws 1 card from the deck, so they hold 2 cards and are ready to play.
+7. **First player:** in round 1 the first seat (after the room's first-move policy, section 9). In later rounds the winner of the previous round goes first. Seat order does not change between rounds.
+
+Cards left in the deck when the first player is ready to act:
+
+| Players | Face-down | Face-up | Dealt | First draw | Deck |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| 2 | 1 | 3 | 2 | 1 | 14 |
+| 3 | 1 | 0 | 3 | 1 | 16 |
+| 4 | 1 | 0 | 4 | 1 | 15 |
+| 5 | 1 | 0 | 5 | 1 | 14 |
+
+---
+
+## 4. Turn or round flow
+A turn is: **draw, then play exactly 1 card**.
+1. At the start of a turn the active player holds 2 cards. The first player of a round already drew in setup; every later player draws when the turn passes to them.
+2. The active player plays 1 of the 2 cards (section 5). The card goes face-up to their discard pile and its effect resolves.
+3. The remaining card stays in hand.
+4. Turn passing (done by the engine):
+   - If **1 or 0 players** remain in the round, the round ends immediately.
+   - Otherwise the turn goes to the next **non-eliminated** player in seat order.
+   - The next player's **Firewall protection ends** now (it lasts until the start of their own next turn).
+   - The next player draws 1 card if they hold fewer than 2. If the deck is **empty**, the round ends instead (section 8).
+5. **Debugger** is the one card that does not pass the turn immediately: the player must first make a second move to resolve it (section 6).
+
+---
+
+## 5. Legal actions
+All moves are "play a card". The payload names the `card` and, where needed, `target_player_id` and `guess`.
+
+1. **General rules**
+   - Only the active player may play, and only a card currently in their hand.
+   - An eliminated player cannot play.
+   - **Encrypted Key rule:** if the hand holds Encrypted Key together with Swap or Reboot, the player **must** play the Encrypted Key; any other card is illegal.
+   - While a Debugger is pending (section 6), the only legal move is the Debugger resolution.
+2. **Targeting rules** (Ping, Sniffer, Buffer Overflow, Swap)
+   - The target must be another player, not eliminated and not protected by a Firewall. Targeting yourself is illegal.
+   - If no valid target exists, the card is played with **no effect** (the payload has no target).
+3. **Ping:** a target and a `guess` are required when a target is named. The guess can be any card except Ping.
+4. **Reboot:** the target may be any non-eliminated player, **including yourself**. An empty target means yourself. Other players must not be protected (your own Firewall does not stop you from targeting yourself).
+5. **Backdoor, Firewall, Encrypted Key, Root, Debugger:** no target.
+6. **Debugger resolution:** see section 6.
+7. **Timeout move (platform only):** `penalty_lose`, issued by the turn timer, is always accepted, in any phase and for the player whose turn it is. Players cannot send it as a normal move (section 9).
+
+---
+
+## 6. Special elements and effects
+Every played card first goes to the player's discard pile, then its effect resolves. Hands below mean the single card a player still holds.
+
+- **Backdoor (0):** no direct effect. The player is recorded as having played a Backdoor this round (bonus in section 7).
+- **Ping (1):** if the target's card equals the named card, the target is eliminated. A wrong guess changes nothing. Ping with no valid target does nothing.
+- **Sniffer (2):** the actor privately learns the target's card. Only the actor receives the reveal; it is cleared by the next standard (non-Debugger-resolution) move.
+- **Buffer Overflow (3):** compare the actor's remaining card with the target's card. The lower value is eliminated. A tie eliminates nobody.
+- **Firewall (4):** the player becomes protected. Protected players cannot be targeted by Ping, Sniffer, Buffer Overflow, Reboot (by others) or Swap. Protection ends when that player's next turn begins.
+- **Reboot (5):** the target discards their card (it goes to their discard pile, face-up) and draws a replacement.
+  - If the discarded card is **Root**, the target is eliminated and draws nothing.
+  - If the deck is empty, the target takes the **face-down set-aside card** instead.
+  - If the target had no card in hand, nothing happens.
+  - Targeting yourself discards your remaining card and draws a new one.
+- **Debugger (6):** the player draws up to **2** cards from the deck. They choose from their remaining card plus the drawn cards (up to 3 choices). They keep **1** and return **all the others** to the bottom of the deck in the order given. The choices are visible only to the active player.
+  - **Short deck:** if fewer than 2 cards remain, fewer are drawn and fewer are returned. With 1 card left there are 2 choices and exactly 1 card returns. With an empty deck there is 1 choice (the player's own card), they keep it and return nothing.
+  - The returned cards must be exactly the choices minus the kept card, counting copies, so a duplicated card cannot be kept and returned at once.
+  - The turn passes only after the resolution move.
+- **Swap (7):** the actor and the target exchange their remaining cards.
+- **Encrypted Key (8):** no effect. Forced when held with Swap or Reboot (section 5).
+- **Root (9):** playing it eliminates you. It also eliminates you if it is discarded by a Reboot. A Root that goes to the discard pile because you were eliminated for another reason changes nothing.
+
+**Elimination:** an eliminated player's remaining card is discarded face-up, they take no more turns in the round and cannot be targeted. A Backdoor discarded because of elimination counts as a Backdoor played (section 7). They rejoin at the start of the next round.
+
+---
+
+## 7. Evaluation and resolution
+A round ends when either condition is met:
+- **Last player standing:** only 1 player is not eliminated. That player wins the round.
+- **Empty deck:** when a turn passes to a player and the deck has no card for them to draw. The surviving players compare their single hand card; the **highest value wins**. A tie is broken by the **higher total value of the player's discard pile**. If still tied, the player earlier in seat order wins.
+
+At round end:
+1. **Backdoor bonus:** if **exactly one** player played or discarded a Backdoor this round, that player gains **+1 token**, even if they were eliminated or lost the round. If two or more players did, nobody gets it.
+2. **Round winner:** the winner gains **+1 token**.
+3. The game-over check runs (section 8). If the game continues, a new round is dealt with the round winner going first.
+
+A Backdoor counts only when it was **played** or **discarded by elimination**. A Backdoor discarded by someone else's Reboot does not count.
+
+---
+
+## 8. End of game and scoring
+- Scoring is tokens only. Rounds themselves carry no points.
+- **Victory:** the game ends as soon as a player has at least the tokens-to-win target for the player count (section 2). That player is the winner.
+- If two players cross the target in the same round (for example one by the Backdoor bonus and another by winning the round), the first of them in seat order wins.
+- A game result with no winner (a draw) is handled by the engine but cannot be reached in normal play.
+- The `round_over` phase is declared in the schema but the engine moves straight from a finished round to the next deal or to `game_over`.
+
+---
+
+## 9. Game modes and variants/settings
+- **Player count:** room setting `player_count`, integer 2 to 5, default 2. It drives the 2-player face-up set-aside variant and the token goal.
+- **Common room settings** (shared by every game): `room_visibility` (public or private), `allow_spectators` (no or yes), `first_mover_policy`, `first_mover_seat`, `rematch_first_mover_policy`. The first-mover choice only decides who sits first in round 1; the engine itself always starts with the first seat of the list it receives.
+- **Turn timer and penalties:** the platform's timeout penalty applies, but Root Access ignores the `lose_turn` and `lose_game` distinction: **in both cases the player who timed out is eliminated from the current round** (not from the game). The game continues; if only 1 player remains the round ends.
+- No other modes or variants exist in code.
+
+---
+
+## 10. Edge cases and FAQ
+1. **Can I play Ping when every opponent is protected or eliminated?** Yes, with no target; it has no effect.
+2. **Can I play a card that needs a target without naming one while a valid target exists?** The engine accepts it and the card does nothing (see Open questions).
+3. **What if I hold Encrypted Key and Root?** No forced play; the Encrypted Key rule applies only to Swap or Reboot.
+4. **What if my Reboot targets a player holding Root?** They discard it and are eliminated.
+5. **What if Reboot hits a player and the deck is empty?** The target takes the face-down set-aside card.
+6. **Does Firewall protect me from my own Reboot?** Yes, you can still target yourself.
+7. **Is a Backdoor discarded by an opponent's Reboot a Backdoor played?** No, only a played Backdoor or one discarded through elimination counts.
+8. **Debugger on a nearly empty deck?** Fewer cards are drawn and fewer returned (section 6).
+9. **Do I draw if the deck is empty on my turn?** No; the round ends instead and the highest card wins.
+10. **Who sees a Sniffer result?** Only the player who played the Sniffer.
+11. **How are hands shown to spectators?** Hands are empty for spectators; only hand sizes are visible (section 11).
+
+---
+
+## 11. Open questions
+The text leaves room for the readings below. Each is what the code does; please confirm or correct.
+
+### Hidden information and views
+1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes and the deck size like players.
+2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards and tokens. The deck order, the set-aside face-down card and the shuffle seed are hidden from everyone, because a client could rebuild every hand from them by elimination.
+3. **Debugger moves:** the kept card and the two returned cards of a Debugger resolution are removed from the move shown to every viewer except the mover.
+
+### Bots
+4. **IS-MCTS adapter:** bots search with information-set MCTS. Before each search the hidden state is re-sampled (determinization) from public information only: the bot's own hand, all discard piles, the face-up set-aside cards and, for the active bot, its own Debugger choices. The unknown pool is the 21-card composition minus those cards. It refills each active opponent's hand to its public size, then the deck to its public length, and the card left over becomes the face-down set-aside card. The shuffle seed is replaced so rollouts into later rounds deal random cards. The bot reads the filtered state, the same one a player sees.
+5. **Profiles:** `easy`, `medium`, `hard` and `aggressive` differ in iterations, determinizations, exploration constant and personality weights; harder profiles beat easier ones in a tournament test. A personality with non-zero aggressiveness or risk aversion makes rollouts epsilon-greedy (30% random): aggressive prefers targeted cards, risk-averse prefers Firewall and avoids Encrypted Key. Zero personality gives uniform random rollouts.
+6. **Evaluation:** a terminal state scores 1 (win), 0 (loss) or 0.5 (draw). Otherwise the score combines token progress (up to 0.7), a survival bonus (0.1) and the value of the best card in hand (up to 0.2).
+7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. The bot never chooses to play a targeted card without a target when a target exists.
+
+### Rules readings and mismatches
+8. **Targeting optional:** the engine accepts Ping, Sniffer, Buffer Overflow or Swap with no target even when a valid opponent exists; the card then does nothing. The UI never offers this when targets exist.
+9. **Timeout during a pending Debugger:** `penalty_lose` is accepted in every phase. Reading the code, a timeout while a Debugger is pending eliminates the player but does not clear the pending phase or its choices, so the next player would face a Debugger resolution. No test covers it.
+10. **Simultaneous target reached:** the first player in seat order whose tokens reach the goal wins, not the one with the most tokens.
+11. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
+12. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
+13. **Schema vs state:** the state schema lists `round_over` as a phase, which the engine never sets, and does not list `hand_counts` or `deck_count`, which the filtered state adds.
+14. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+15. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
+
+---
+
+## 12. Localization
+Code, identifiers and this document use the English names. The Spanish UI keeps the English game and card names: Root Access, Backdoor, Ping, Sniffer, Buffer Overflow, Firewall, Reboot, Debugger, Swap, Encrypted Key and Root (shown in capitals such as ENCRYPTED_KEY). The deck is "the Repository" in English and "Repository" in Spanish. Tokens are "Access Tokens" in both. The Spanish strings are: "Ronda" (Round), "Mazo" (Deck), "Tu mano" (Your hand), "Apartadas" (Set aside), "Protegido" (Protected), "Eliminado" (Eliminated), "Descartes" (Discards), "Historial de descartes" (Discard history), "Bonus de Backdoor" (Backdoor bonus), "Objetivo" (Objective), "Turnos" (Turn flow), "Condiciones de victoria" (Win conditions), "Referencia de cartas" (Card reference) and "Reglas especiales" (Special rules). The Spanish UI uses the voseo ("Elegí objetivo", "Jugá una carta").
