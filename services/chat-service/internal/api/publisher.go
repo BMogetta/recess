@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/recess/shared/tracing"
+	sharedws "github.com/recess/shared/ws"
 )
 
 // eventType mirrors the ws.EventType constants in the monolith.
@@ -45,39 +45,39 @@ func (p *Publisher) PublishRoomEvent(ctx context.Context, roomID uuid.UUID, typ 
 	p.publish(ctx, fmt.Sprintf("ws:room:%s", roomID), typ, payload, true)
 }
 
-// PublishPlayerEvent publishes an event to ws:player:{playerID}.
+// PublishPlayerEvent publishes an event to ws:player:{playerID}. Player
+// channels carry the raw event: ws-gateway forwards them to the client as is,
+// so an envelope would reach the client without a top-level type.
 func (p *Publisher) PublishPlayerEvent(ctx context.Context, playerID uuid.UUID, typ eventType, payload any) {
 	p.publish(ctx, fmt.Sprintf("ws:player:%s", playerID), typ, payload, false)
 }
 
-// publish wraps the event and PUBLISHes it. withTrace adds the caller's
-// trace context to the envelope. Only room channels set it: ws-gateway
-// unwraps the envelope on room channels, but forwards player-channel
-// payloads as published, so a "t" field there would reach clients.
-func (p *Publisher) publish(ctx context.Context, channel string, typ eventType, payload any, withTrace bool) {
+// publish PUBLISHes the event with the caller's trace context. Room channels
+// get the filteredEnvelope the hub's listenRoom consumer unwraps (trace in
+// "t", delivered to players and spectators). Player channels carry the raw
+// event, which ws-gateway forwards to the client as is, with the trace in a
+// leading "_trace" key the gateway strips; an envelope there would reach the
+// client without a top-level type.
+func (p *Publisher) publish(ctx context.Context, channel string, typ eventType, payload any, room bool) {
 	if p.rdb == nil {
 		return
 	}
 	ev := event{Type: typ, Payload: payload}
-	data, err := json.Marshal(ev)
+	var (
+		data []byte
+		err  error
+	)
+	if room {
+		data, err = sharedws.NewRoomMessage(ctx, false, ev)
+	} else {
+		data, err = sharedws.NewPlayerMessage(ctx, ev)
+	}
 	if err != nil {
 		slog.ErrorContext(ctx, "chat: failed to marshal event", "type", typ, "error", err)
 		return
 	}
 
-	// Wrap in filteredEnvelope — required by the hub's listenRoom consumer.
-	// S=false means deliver to all clients (players + spectators).
-	env := filteredEnvelope{S: false, Data: data}
-	if withTrace {
-		env.Trace = tracing.Inject(ctx)
-	}
-	wrapped, err := json.Marshal(env)
-	if err != nil {
-		slog.ErrorContext(ctx, "chat: failed to marshal envelope", "type", typ, "error", err)
-		return
-	}
-
-	if err := p.rdb.Publish(ctx, channel, wrapped).Err(); err != nil {
+	if err := p.rdb.Publish(ctx, channel, data).Err(); err != nil {
 		slog.ErrorContext(ctx, "chat: failed to publish event", "channel", channel, "error", err)
 	}
 }
