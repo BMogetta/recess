@@ -40,6 +40,12 @@
 // in reach. match-service
 // must run with BACKFILL_ENABLED=true. Redis must be reachable from the host,
 // and BOT_SERVICE_SECRET must match auth-service's for /auth/bot-login.
+// /auth/bot-login is not routed through Traefik: the bots sign in on
+// auth-service directly at AUTH_SERVICE_URL (default http://auth-service:8081,
+// the internal network address), so bot-runner must reach it. From the host,
+// the dev compose override publishes auth-service on loopback:
+//
+//	export AUTH_SERVICE_URL=http://localhost:58081
 //
 //	export REDIS_URL=redis://:recess@localhost:6379
 //	go run ./cmd/bot-runner \
@@ -69,6 +75,7 @@ import (
 
 	"github.com/recess/game-server/cmd/bot-runner/internal/client"
 	"github.com/recess/game-server/cmd/bot-runner/internal/runner"
+	"github.com/recess/shared/config"
 
 	// Game plugins: engine + bot adapter register from each package's init().
 	_ "github.com/recess/game-server/games/borderwatch"
@@ -180,6 +187,8 @@ func main() {
 		}
 	}
 
+	authURL := config.Env("AUTH_SERVICE_URL", "http://auth-service:8081")
+
 	var wg sync.WaitGroup
 	for _, spec := range specs {
 		if spec.id == uuid.Nil {
@@ -192,6 +201,7 @@ func main() {
 		}
 		c, err := client.New(*baseURL, id, client.Options{
 			BotSecret: os.Getenv("BOT_SERVICE_SECRET"),
+			AuthURL:   authURL,
 		})
 		if err != nil {
 			log.Error("client init", "bot", label, "error", err)

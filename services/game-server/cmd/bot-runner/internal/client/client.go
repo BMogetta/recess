@@ -30,6 +30,7 @@ type Client struct {
 	wsURL     string
 	playerID  uuid.UUID
 	botSecret string // when set, Login uses /auth/bot-login instead of test-login
+	authURL   string // origin of auth-service for bot-login
 	http      *http.Client
 }
 
@@ -39,6 +40,10 @@ type Options struct {
 	// X-Bot-Secret header. Empty falls back to /auth/test-login, which only
 	// works when the auth-service runs with TEST_MODE=true.
 	BotSecret string
+	// AuthURL is auth-service's origin on the internal network (for example
+	// http://auth-service:8081). /auth/bot-login is not routed through
+	// Traefik, so bot login goes there directly. Empty means baseURL.
+	AuthURL string
 }
 
 // New constructs a Client for a single bot player.
@@ -60,11 +65,17 @@ func New(baseURL string, playerID uuid.UUID, opts ...Options) (*Client, error) {
 		o = opts[0]
 	}
 
+	authURL := strings.TrimRight(o.AuthURL, "/")
+	if authURL == "" {
+		authURL = baseURL
+	}
+
 	return &Client{
 		baseURL:   baseURL,
 		wsURL:     wsURL,
 		playerID:  playerID,
 		botSecret: o.BotSecret,
+		authURL:   authURL,
 		http: &http.Client{
 			Timeout: 15 * time.Second,
 			Jar:     jar,
@@ -85,9 +96,13 @@ func (c *Client) Login(ctx context.Context) error {
 	return c.testLogin(ctx)
 }
 
+// botLogin signs in on auth-service directly and stores the session cookies
+// it returns for baseURL, where every other request and the WebSocket dial
+// go. The cookies are copied without their Secure flag: they live only in
+// this client's jar, and an internal baseURL may be plain http.
 func (c *Client) botLogin(ctx context.Context) error {
 	body, _ := json.Marshal(map[string]string{"player_id": c.playerID.String()})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/auth/bot-login", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.authURL+"/auth/bot-login", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -101,6 +116,20 @@ func (c *Client) botLogin(ctx context.Context) error {
 	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("bot-login: unexpected status %d", resp.StatusCode)
 	}
+	if c.authURL == c.baseURL {
+		return nil // the jar already holds them for baseURL
+	}
+	base, err := url.Parse(c.baseURL)
+	if err != nil {
+		return fmt.Errorf("bot-login: parse base url: %w", err)
+	}
+	cookies := make([]*http.Cookie, 0, len(resp.Cookies()))
+	for _, ck := range resp.Cookies() {
+		cookies = append(cookies, &http.Cookie{
+			Name: ck.Name, Value: ck.Value, Path: ck.Path, MaxAge: ck.MaxAge, HttpOnly: ck.HttpOnly,
+		})
+	}
+	c.http.Jar.SetCookies(base, cookies)
 	return nil
 }
 
@@ -279,9 +308,14 @@ func (c *Client) postJSON(ctx context.Context, path string, body []byte, wantSta
 	return nil
 }
 
-// dialWS opens a WebSocket, logging in again once if the handshake is
-// refused with 401 (expired access token).
+// dialWS opens a WebSocket with a freshly issued access token, logging in
+// again once if the handshake is still refused with 401. ws-gateway closes a
+// socket when its token expires (close code 4001), so a socket opened with a
+// token that is already minutes old would be cut short mid-game.
 func (c *Client) dialWS(ctx context.Context, path string) (*websocket.Conn, error) {
+	if err := c.Login(ctx); err != nil {
+		return nil, fmt.Errorf("login before dial: %w", err)
+	}
 	conn, status, err := c.dialWSOnce(ctx, path)
 	if status != http.StatusUnauthorized {
 		return conn, err

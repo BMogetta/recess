@@ -152,8 +152,9 @@ bot's own queue `bot-activate:<botID>` (payload `player_id`, `human_id`,
 
 bot-runner, running with `--mode=backfill`, drops an activation older than
 30s or whose human is no longer queued. Otherwise the bot authenticates via
-`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the
-ranked queue and accepts its proposal. A reserved bot is kept out of the
+`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`) on
+auth-service directly (`AUTH_SERVICE_URL`, the route is not published through
+Traefik), joins the ranked queue and accepts its proposal. A reserved bot is kept out of the
 matchmaker; after the matchmaker pass the tick proposes it with its human,
 without the spread check, since the bot was already the closest MMR
 available. Human-human pairs go through the matchmaker first and keep the
@@ -203,6 +204,7 @@ Relevant env vars (see `.env.example`):
 | `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
 | `RANKED_GAME_ID` | match-service | Game id used for ranked rooms. Must be a competitive game: game-server refuses a cooperative one with `FailedPrecondition` |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
+| `AUTH_SERVICE_URL` | bot-runner | auth-service origin on the internal network for `/auth/bot-login` (default `http://auth-service:8081`) |
 
 ## Ratings
 

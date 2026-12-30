@@ -3,6 +3,13 @@ services:
     ports:
       - "9090:8080"  # Traefik dashboard (dev only)
 
+  auth-service:
+    # Loopback-only, dev only: lets bot-runner run from the host reach
+    # /auth/bot-login, which Traefik does not route
+    # (AUTH_SERVICE_URL=http://localhost:58081).
+    ports:
+      - "127.0.0.1:58081:8081"
+
   game-server:
     environment:
       # Always-on in dev so the ScenarioPicker / debug load-state routes
