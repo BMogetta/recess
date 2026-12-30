@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.5.0-alpha.1...auth-service-v0.6.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **auth-service:** refresh token families, immediate revocation, socket lifecycle and PKCE ([#390](https://github.com/BMogetta/recess/issues/390)) ([175a841](https://github.com/BMogetta/recess/commit/175a841af01541c9d0e9f1427f42862b45049e45))
+* **auth-service:** sign access tokens with Ed25519 and derive auth-only keys from one seed ([#394](https://github.com/BMogetta/recess/issues/394)) ([bcae661](https://github.com/BMogetta/recess/commit/bcae66172ae7cdc075596a93441acf221ed49861))
+
+
+### Bug Fixes
+
+* **auth-service:** revoke sessions on logout, block banned logins and harden the WebSocket gateway ([#379](https://github.com/BMogetta/recess/issues/379)) ([5e78d5d](https://github.com/BMogetta/recess/commit/5e78d5d680ea0d33a0afd788208784086b7b8500))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.4.2-alpha.1...auth-service-v0.5.0-alpha.1) (2026-12-30)
 
 
