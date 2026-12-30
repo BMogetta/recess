@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -48,16 +50,23 @@ type fakeAPI struct {
 	// human moves (a gateway restart). Zero keeps it open.
 	closeRoomAfter int
 	humanMoves     int
+	// lateRoomSubscribe: the room subscription lands this long after the
+	// bot's room socket handshake, so game_ready and the first human move
+	// are broadcast to nobody. Without it the fake holds those broadcasts
+	// until the subscription exists, which keeps the other scenarios
+	// deterministic on a loaded machine.
+	lateRoomSubscribe time.Duration
 
-	mu        sync.Mutex
-	ready     []string
-	state     engine.GameState
-	over      bool
-	player    *wsConn
-	room      *wsConn
-	leaves    int
-	moveCalls int
-	gameOver  chan struct{}
+	mu         sync.Mutex
+	ready      []string
+	state      engine.GameState
+	over       bool
+	player     *wsConn
+	room       *wsConn
+	roomJoined chan struct{} // closed once room is set
+	leaves     int
+	moveCalls  int
+	gameOver   chan struct{}
 }
 
 type wsConn struct {
@@ -81,7 +90,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	}
 	return &fakeAPI{
 		t: t, game: g, botID: uuid.NewString(), humanID: uuid.NewString(),
-		gameOver: make(chan struct{}),
+		gameOver: make(chan struct{}), roomJoined: make(chan struct{}),
 	}
 }
 
@@ -133,12 +142,23 @@ func (f *fakeAPI) start() *httptest.Server {
 			}()
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"ready_players": []string{f.botID}, "required": 2, "all_ready": false})
+		// The server auto-confirms the bot, so the session records its vote
+		// right away; the human's follows below.
+		f.setReady(f.botID)
+		_ = json.NewEncoder(w).Encode(map[string]any{"ready_players": f.readyList(), "required": 2, "all_ready": false})
 		if f.readyTimeout {
-			go f.roomConn().send(evtGameOver, map[string]any{"is_over": true, "ended_by": "ready_timeout"})
+			go func() {
+				f.awaitRoomSubscription()
+				f.mu.Lock()
+				f.over = true
+				f.mu.Unlock()
+				f.roomConn().send(evtGameOver, map[string]any{"is_over": true, "ended_by": "ready_timeout"})
+			}()
 			return
 		}
 		go func() {
+			f.awaitRoomSubscription()
+			f.setReady(f.botID, f.humanID)
 			f.roomConn().send(evtGameReady, map[string]any{"session_id": "s1"})
 			f.humanMove()
 		}()
@@ -189,8 +209,13 @@ func (f *fakeAPI) start() *httptest.Server {
 		if err != nil {
 			return
 		}
+		// The handshake response is already on the wire, so the bot may
+		// vote ready before this subscription exists, as with the real
+		// gateway.
+		time.Sleep(f.lateRoomSubscribe)
 		f.mu.Lock()
 		f.room = &wsConn{c: c}
+		close(f.roomJoined)
 		f.mu.Unlock()
 		drain(c)
 	})
@@ -209,6 +234,19 @@ func drain(c *websocket.Conn) {
 
 func (f *fakeAPI) setReady(ids ...string) { f.mu.Lock(); f.ready = ids; f.mu.Unlock() }
 func (f *fakeAPI) readyList() []string    { f.mu.Lock(); defer f.mu.Unlock(); return f.ready }
+
+// awaitRoomSubscription blocks until the bot's room socket is subscribed,
+// unless the scenario wants the broadcasts that precede it lost.
+func (f *fakeAPI) awaitRoomSubscription() {
+	if f.lateRoomSubscribe > 0 {
+		return
+	}
+	select {
+	case <-f.roomJoined:
+	case <-time.After(5 * time.Second):
+		f.t.Error("the bot never opened its room socket")
+	}
+}
 
 func (f *fakeAPI) playerConn() *wsConn { f.mu.Lock(); defer f.mu.Unlock(); return f.player }
 func (f *fakeAPI) roomConn() *wsConn   { f.mu.Lock(); defer f.mu.Unlock(); return f.room }
@@ -290,9 +328,16 @@ func newFakeRunner(t *testing.T, f *fakeAPI, srv *httptest.Server) *Runner {
 	return r
 }
 
-// runBackfillGame plays one backfill activation's game and returns its error,
-// failing the test if it does not return within limit.
-func runBackfillGame(t *testing.T, r *Runner, srv *httptest.Server, limit time.Duration) error {
+// backfillGameLimit bounds one fake backfill game. A game takes well under a
+// second; the bound only has to catch a hang, so it is generous for loaded CI
+// runners.
+const backfillGameLimit = 30 * time.Second
+
+// runBackfillGame plays one backfill activation's game and returns its error.
+// If the game does not return within backfillGameLimit it fails the test with
+// the fake's state and every goroutine's stack, so a hang can be diagnosed
+// from the log alone.
+func runBackfillGame(t *testing.T, r *Runner, f *fakeAPI) error {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -306,8 +351,14 @@ func runBackfillGame(t *testing.T, r *Runner, srv *httptest.Server, limit time.D
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(limit):
-		t.Fatalf("backfill game still running after %v", limit)
+	case <-time.After(backfillGameLimit):
+		f.mu.Lock()
+		snapshot := fmt.Sprintf("ready=%v over=%v human_moves=%d move_calls=%d room_subscribed=%v turn=%s",
+			f.ready, f.over, f.humanMoves, f.moveCalls, f.room != nil, f.state.CurrentPlayerID)
+		f.mu.Unlock()
+		buf := make([]byte, 1<<20)
+		buf = buf[:runtime.Stack(buf, true)]
+		t.Fatalf("backfill game still running after %v\nfake: %s\n\n%s", backfillGameLimit, snapshot, buf)
 		return nil
 	}
 }
@@ -327,7 +378,7 @@ func TestBackfill_GameOutlastsMatchWait(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 20*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
@@ -349,7 +400,7 @@ func TestBackfill_NoMatchWithdrawsOnTime(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	err := runBackfillGame(t, r, srv, 5*time.Second)
+	err := runBackfillGame(t, r, f)
 	if !errors.Is(err, errMatchWaitTimeout) {
 		t.Fatalf("want errMatchWaitTimeout, got %v", err)
 	}
@@ -368,7 +419,7 @@ func TestBackfill_ReadyTimeoutEndsTheWait(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 5*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("want a clean end, got %v", err)
 	}
 }
@@ -384,7 +435,7 @@ func TestBackfill_RetriesAFailedMove(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 20*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
@@ -411,7 +462,7 @@ func TestBackfill_OpensTheGameWhenGameReadyWasMissed(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
@@ -431,7 +482,7 @@ func TestBackfill_NoticesALateStartWithoutGameReady(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
@@ -450,7 +501,7 @@ func TestBackfill_PlaysOnAfterAMissedMoveEvent(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
@@ -469,7 +520,28 @@ func TestBackfill_PlaysOnAfterTheRoomSocketDrops(t *testing.T) {
 	srv := f.start()
 	r := newFakeRunner(t, f, srv)
 
-	if err := runBackfillGame(t, r, srv, 10*time.Second); err != nil {
+	if err := runBackfillGame(t, r, f); err != nil {
+		t.Fatalf("backfill game failed: %v", err)
+	}
+	select {
+	case <-f.gameOver:
+	default:
+		t.Fatal("the game did not reach game_over")
+	}
+}
+
+// The room subscription can land after the bot votes ready, so game_ready
+// and the human's first move go to nobody. The bot must notice the start and
+// its turn from the session state instead of waiting for events that were
+// never delivered.
+func TestBackfill_PlaysOnWhenTheRoomSubscriptionIsLate(t *testing.T) {
+	shortPoll(t)
+	f := newFakeAPI(t)
+	f.lateRoomSubscribe = 300 * time.Millisecond
+	srv := f.start()
+	r := newFakeRunner(t, f, srv)
+
+	if err := runBackfillGame(t, r, f); err != nil {
 		t.Fatalf("backfill game failed: %v", err)
 	}
 	select {
