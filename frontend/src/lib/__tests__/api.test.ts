@@ -140,6 +140,18 @@ describe('request()', () => {
     expect(window.location.href).toBe('/rate-limited')
   })
 
+  it('does not redirect on a match-service queue ban 429', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ error: 'queue ban active', retry_after_secs: 300 }, 429),
+    )
+
+    await expect(request('/queue', { method: 'POST' })).rejects.toMatchObject({
+      status: 429,
+      message: 'queue ban active',
+    })
+    expect(window.location.href).toBe('')
+  })
+
   // --- 401 token refresh flow ---
 
   it('retries after successful token refresh on 401 token_expired', async () => {

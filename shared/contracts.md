@@ -75,6 +75,12 @@ A player with no rated games in that game gets the default rating (MMR
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
 the enqueue response must include the player's position.
 
+`GetRating` answers the default MMR (1500) for a player with no rated games,
+so an error means rating-service is failing. match-service then refuses the
+enqueue with 503 `rating unavailable` instead of queueing at a guessed MMR.
+Re-queues after a proposal falls through reuse the MMR stored with the
+proposal and make no call.
+
 **Proto file:** `shared/proto/rating/v1/rating.proto`
 
 ---
@@ -192,7 +198,7 @@ must stay idempotent.
 | Group | Action |
 |---|---|
 | `auth-service` | Revoke active session, then publish `player.session.revoked` (Pub/Sub) |
-| `match-service` | Remove the player from the matchmaking queue if present |
+| `match-service` | Remove the player from the queue, cancel a proposal they are confirming (an opponent who had accepted is re-queued, no decline strike), and block enqueue (403) for the shorter of the ban and the access token lifetime |
 | `notification-service` | Create `ban_issued` in-app notification |
 
 **Payload:** player_id, ban_id, banned_by, reason, expires_at
@@ -250,7 +256,10 @@ retention is rejected as a duplicate; notification-service also dedupes on
 `event_id`.
 
 #### Other Asynq tasks
-- `match:expiry` — match-service internal: expires unconfirmed matches
+- `queue:match_expiry` (queue `match`): match-service internal, resolves a
+  proposal whose 30s confirmation window passed. Payload `{"match_id"}`,
+  task ID `queue:expiry:<match_id>`, MaxRetry 3; cancelled when the match is
+  accepted or declined.
 - `runtime:turn-timeout`, `runtime:ready-timeout` — game-server internal: turn timers
 
 ---
@@ -287,9 +296,26 @@ to that replica. Every ws-gateway replica must broadcast independently.
 
 #### Per-connection channels (`room.{roomID}`, `player.{playerID}`)
 **Publishers:** game-server hub, ws-gateway hub, match-service queue
-(match_found / match_ready / match_cancelled), chat-service publisher
-(room messages, DMs), notification-service publisher (notification pushes).
+(see below), chat-service publisher (room messages, DMs),
+notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
+
+##### Ranked queue events (match-service → `player.{playerID}`)
+
+Consumed by the frontend (`useQueueEvents`, mounted app-wide) and by
+bot-runner. Every event about a proposal carries its `match_id`.
+
+| Event | Payload | When |
+|---|---|---|
+| `match_found` | match_id, quality, timeout (s) | A proposal was created; accept or decline within `timeout` |
+| `match_ready` | room_id, session_id | Both accepted and the session started |
+| `queue_joined` | match_id, reason | Back in the queue with the original wait time: `opponent_declined`, `opponent_timeout`, `opponent_left` (opponent banned), `match_start_failed` |
+| `queue_left` | reason (+ match_id) | `declined` (own decline), `queue_timeout` (waited past the 10 min max), `banned` (platform ban) |
+| `match_cancelled` | match_id, reason | Proposal over and the player is not queued: `opponent_declined` / `opponent_left` (had not accepted yet), `timeout` (neither accepted), `timeout_penalty` (did not answer; decline strike), `banned`, or, for a backfill bot that is never re-queued, `opponent_timeout` / `opponent_declined` / `server_error` |
+
+Accept answers 404 once the proposal is resolved and 503 when both accepted
+but the room or session could not be created (both players are then back in
+the queue, `queue_joined` with `match_start_failed`).
 
 ### Trace context on async hops
 

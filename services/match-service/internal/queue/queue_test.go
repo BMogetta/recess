@@ -109,27 +109,21 @@ func TestEnqueue_Banned(t *testing.T) {
 	}
 }
 
-func TestEnqueue_RatingServiceError_UsesDefaultMMR(t *testing.T) {
+// rating-service answers the default MMR for unrated players itself, so an
+// error means it is down. The player must not be queued at a guessed MMR.
+func TestEnqueue_RatingServiceError_Rejects(t *testing.T) {
 	svc, _ := newQueueTestService(t, &errRatingClient{})
 	ctx := context.Background()
 
 	playerID := uuid.New()
-	pos, err := svc.Enqueue(ctx, playerID)
-	if err != nil {
-		t.Fatalf("Enqueue: %v", err)
+	if _, err := svc.Enqueue(ctx, playerID); !errors.Is(err, ErrRatingUnavailable) {
+		t.Fatalf("Enqueue: want ErrRatingUnavailable, got %v", err)
 	}
-	// Should still succeed with default MMR (1500)
-	if pos.Position != 1 {
-		t.Errorf("expected position 1, got %d", pos.Position)
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, playerID.String()).Result(); err == nil {
+		t.Error("player queued without a rating")
 	}
-
-	// Verify the player was added with default MMR
-	score, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, playerID.String()).Result()
-	if err != nil {
-		t.Fatalf("ZScore: %v", err)
-	}
-	if score != 1500.0 {
-		t.Errorf("expected MMR 1500, got %f", score)
+	if n, _ := svc.rdb.Exists(ctx, metaKey(playerID)).Result(); n != 0 {
+		t.Error("metadata written without a rating")
 	}
 }
 

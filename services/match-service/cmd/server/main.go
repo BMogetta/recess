@@ -159,9 +159,9 @@ func main() {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				queueSvc.FindAndPropose(ctx)
-				// Runs on every tick; no-op when BACKFILL_ENABLED is false.
-				queueSvc.BackfillScan(ctx)
+				// Proposals, then backfill (a no-op when BACKFILL_ENABLED
+				// is false), both under queue:lock.
+				queueSvc.Tick(ctx)
 			}
 		}
 	}()

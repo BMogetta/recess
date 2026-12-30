@@ -77,7 +77,9 @@ func TestHandleMatchExpiry_ReleasesBothPlayers(t *testing.T) {
 	p1, p2 := uuid.New(), uuid.New()
 	matchID := proposePair(t, svc, p1, p2)
 
-	svc.handleMatchExpiry(ctx, matchID)
+	if err := svc.handleMatchExpiry(ctx, matchID); err != nil {
+		t.Fatalf("handleMatchExpiry: %v", err)
+	}
 
 	for _, p := range []uuid.UUID{p1, p2} {
 		if n, _ := svc.rdb.Exists(ctx, playerMatchKey(p)).Result(); n != 0 {

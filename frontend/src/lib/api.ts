@@ -265,7 +265,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
         span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${res.status}` })
         span.end()
         // Redirect to dedicated page on rate limit so the user gets clear feedback.
-        if (res.status === 429) {
+        // match-service also answers 429 for a queue ban (repeated declines);
+        // that one is shown inline by the queue UI instead.
+        if (res.status === 429 && body?.error !== 'queue ban active') {
           window.location.href = '/rate-limited'
         }
 

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -328,6 +329,48 @@ func TestJoinQueue_Banned(t *testing.T) {
 	if retryAfter == "" {
 		t.Error("expected Retry-After header")
 	}
+}
+
+type errRatingClient struct {
+	ratingv1.RatingServiceClient
+}
+
+func (e *errRatingClient) GetRating(_ context.Context, _ *ratingv1.GetRatingRequest, _ ...grpc.CallOption) (*ratingv1.GetRatingResponse, error) {
+	return nil, errors.New("unavailable")
+}
+
+func TestJoinQueue_RatingUnavailable_Returns503(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	svc := queue.New(rdb, &errRatingClient{}, nil, nil, "", nil, nil)
+	router := NewRouter(svc, noopAuthMW, nil, nil)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
+	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), uuid.New(), "testuser", "player"))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+	}
+	assertErrorJSON(t, rec, "rating unavailable")
+}
+
+func TestJoinQueue_PlatformBanned_Returns403(t *testing.T) {
+	router, svc, _ := newTestRouterWithService(t)
+	playerID := uuid.New()
+	if _, err := svc.RemoveBanned(context.Background(), playerID, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
+	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", "player"))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+	}
+	assertErrorJSON(t, rec, "banned")
 }
 
 // ---------------------------------------------------------------------------

@@ -133,17 +133,22 @@ export interface WsPayloadChatMessageHidden {
 }
 
 export interface WsPayloadQueueJoined {
-  position: number
-  estimated_wait_secs: number
   /**
-   * Present when the server re-queued the player: 'opponent_declined',
-   * 'opponent_timeout' or 'match_start_failed'.
+   * Sent when the server re-queued the player after a proposal fell through:
+   * 'opponent_declined', 'opponent_timeout', 'opponent_left' (banned) or
+   * 'match_start_failed'.
    */
   reason?: string
+  match_id?: string
 }
 
 export interface WsPayloadQueueLeft {
+  /**
+   * 'declined' (own decline), 'queue_timeout' (waited past the max) or
+   * 'banned' (platform ban).
+   */
   reason: string
+  match_id?: string
 }
 
 export interface WsPayloadMatchFound {
@@ -153,7 +158,11 @@ export interface WsPayloadMatchFound {
 }
 
 export interface WsPayloadMatchCancelled {
-  match_id: string
+  match_id?: string
+  /**
+   * 'timeout', 'timeout_penalty', 'opponent_timeout', 'opponent_declined',
+   * 'opponent_left', 'banned' or 'server_error'.
+   */
   reason: string
 }
 

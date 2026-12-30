@@ -752,3 +752,31 @@ func TestBackfillScan_ManyBotsLargeMMRSpread_PicksClosest(t *testing.T) {
 	}
 }
 
+
+// Every instance ticks. Only the one holding queue:lock may backfill, or two
+// instances activate two different bots for the same lone human.
+func TestTick_BackfillOnlyUnderLock(t *testing.T) {
+	svc, rdb, _ := newBackfillTestService(t, &ratingByPlayer{}, testBackfillCfg(time.Second, 3))
+	ctx := context.Background()
+	enqueuePlayer(t, rdb, uuid.New(), 1500, time.Now().Add(-time.Minute))
+	registerBot(t, rdb, uuid.New())
+
+	if err := rdb.Set(ctx, keyMatchmakeLock, "other-instance", lockTTL).Err(); err != nil {
+		t.Fatal(err)
+	}
+	svc.Tick(ctx)
+	if got := firstActivatedBotViaRDB(t, rdb); got != "" {
+		t.Fatalf("backfilled without the lock: activated %s", got)
+	}
+
+	if err := rdb.Del(ctx, keyMatchmakeLock).Err(); err != nil {
+		t.Fatal(err)
+	}
+	svc.Tick(ctx)
+	if got := firstActivatedBotViaRDB(t, rdb); got == "" {
+		t.Fatal("no backfill while holding the lock")
+	}
+	if n, _ := rdb.Exists(ctx, keyMatchmakeLock).Result(); n != 0 {
+		t.Error("lock not released after the tick")
+	}
+}

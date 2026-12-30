@@ -113,6 +113,7 @@
     "matchFoundHint": "Accept to start the game.",
     "acceptMatch": "Accept",
     "declineMatch": "Decline",
+    "queueBanned": "You declined or missed too many matches. Try again later.",
     "rankedNote": "Ranked games affect your",
     "displayRating": "display rating",
     "backToLobby": "← Lobby",

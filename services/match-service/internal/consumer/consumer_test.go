@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -16,13 +17,15 @@ import (
 type mockDequeuer struct {
 	calls      int
 	calledWith uuid.UUID
+	expiresAt  *time.Time
 	removed    bool
 	err        error
 }
 
-func (m *mockDequeuer) Dequeue(_ context.Context, playerID uuid.UUID) (bool, error) {
+func (m *mockDequeuer) RemoveBanned(_ context.Context, playerID uuid.UUID, expiresAt *time.Time) (bool, error) {
 	m.calls++
 	m.calledWith = playerID
+	m.expiresAt = expiresAt
 	return m.removed, m.err
 }
 
@@ -51,7 +54,7 @@ func TestHandlePlayerBanned_Dequeues(t *testing.T) {
 		t.Fatalf("handle: %v", err)
 	}
 	if mock.calledWith != playerID {
-		t.Errorf("expected Dequeue(%s), got Dequeue(%s)", playerID, mock.calledWith)
+		t.Errorf("expected RemoveBanned(%s), got RemoveBanned(%s)", playerID, mock.calledWith)
 	}
 }
 
@@ -87,7 +90,7 @@ func TestHandlePlayerBanned_DequeueError(t *testing.T) {
 		t.Fatal("expected error when Dequeue fails")
 	}
 	if mock.calledWith != playerID {
-		t.Errorf("expected Dequeue(%s), got Dequeue(%s)", playerID, mock.calledWith)
+		t.Errorf("expected RemoveBanned(%s), got RemoveBanned(%s)", playerID, mock.calledWith)
 	}
 }
 
@@ -109,7 +112,7 @@ func TestHandlePlayerBanned_WithEventID(t *testing.T) {
 		t.Fatalf("handle: %v", err)
 	}
 	if mock.calledWith != playerID {
-		t.Errorf("expected Dequeue(%s), got Dequeue(%s)", playerID, mock.calledWith)
+		t.Errorf("expected RemoveBanned(%s), got RemoveBanned(%s)", playerID, mock.calledWith)
 	}
 }
 
@@ -129,7 +132,7 @@ func TestHandlePlayerBanned_DedupeByEventID(t *testing.T) {
 	}
 
 	if mock.calls != 1 {
-		t.Errorf("expected Dequeue to run once, got %d calls", mock.calls)
+		t.Errorf("expected RemoveBanned to run once, got %d calls", mock.calls)
 	}
 }
 
@@ -152,7 +155,28 @@ func TestHandlePlayerBanned_RetriesAfterFailedDequeue(t *testing.T) {
 		t.Fatalf("retry: %v", err)
 	}
 	if mock.calls != 2 {
-		t.Errorf("expected Dequeue to run on the retry (2 calls), got %d", mock.calls)
+		t.Errorf("expected RemoveBanned to run on the retry (2 calls), got %d", mock.calls)
+	}
+}
+
+func TestHandlePlayerBanned_PassesExpiry(t *testing.T) {
+	mock := &mockDequeuer{}
+	c := newTestConsumer(mock)
+
+	exp := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	payload := []byte(`{"player_id":"` + uuid.NewString() + `","expires_at":"` + exp.Format(time.RFC3339) + `"}`)
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if mock.expiresAt == nil || !mock.expiresAt.Equal(exp) {
+		t.Errorf("expiresAt = %v, want %v", mock.expiresAt, exp)
+	}
+
+	if err := c.handle(context.Background(), playerBannedJSON(uuid.NewString())); err != nil {
+		t.Fatalf("handle permanent: %v", err)
+	}
+	if mock.expiresAt != nil {
+		t.Errorf("permanent ban passed expiresAt %v", mock.expiresAt)
 	}
 }
 
