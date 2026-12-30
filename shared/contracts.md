@@ -476,7 +476,7 @@ Pub/Sub is at-most-once and broadcasts to every subscriber. Used in two cases:
 
 1. **ws-gateway service consumer** — each replica owns local WebSocket connections,
    so every replica must see each event (only the right one acts).
-2. **Per-connection delivery** (`room.{roomID}`, `player.{playerID}`) — each pod
+2. **Per-connection delivery** (`ws:room:{roomID}`, `ws:player:{playerID}`) — each pod
    subscribes per active connection; messages reach the pod hosting that
    connection.
 
@@ -514,13 +514,13 @@ accepted the message, not that any client received it.
 #### `player.unbanned`
 **Publisher:** user-service. **Consumer:** none currently. Reserved for future.
 
-#### Per-connection channels (`room.{roomID}`, `player.{playerID}`)
+#### Per-connection channels (`ws:room:{roomID}`, `ws:player:{playerID}`)
 **Publishers:** game-server hub, ws-gateway hub, match-service queue
 (see below), chat-service publisher (room messages, DMs),
 notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
 
-##### Ranked queue events (match-service → `player.{playerID}`)
+##### Ranked queue events (match-service → `ws:player:{playerID}`)
 
 Consumed by the frontend (`useQueueEvents`, mounted app-wide) and by
 bot-runner. Every event about a proposal carries its `match_id`.

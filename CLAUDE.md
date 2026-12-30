@@ -134,7 +134,7 @@ All traffic from the frontend goes through **Traefik** (reverse proxy). There is
 - **Asynq** — async point-to-point tasks: one producer, one consuming service. Used for game-server timers (turn timeouts), match-service expiry, `bot:activate:{botID}` (match → bot-runner), `notification:friendship-*` / `notification:achievement-unlocked` (user → notification), `audit:record` (game-server and chat-service → user-service, enqueued from a transactional outbox in `shared/taskoutbox`). Built-in retry, scheduling, DLQ. Tasks live on per-service queues (`match`, `notification`, `user`), except bot activations, which use one queue per bot (`bot-activate:{botID}`) because an Asynq server consumes every task in the queues it serves.
 
 - **Redis Pub/Sub** — async fan-out where every consumer **replica** must see every message:
-  - Per-connection WS hubs (`room.{roomID}`, `player.{playerID}`) — only the pod hosting the connection has a relevant subscription, so fan-out is naturally targeted.
+  - Per-connection WS hubs (`ws:room:{roomID}`, `ws:player:{playerID}`) — only the pod hosting the connection has a relevant subscription, so fan-out is naturally targeted.
   - ws-gateway service consumer (`player.session.revoked`, `admin.broadcast.sent`) — every ws-gateway replica must receive each event so the right pod can disconnect a player or each pod can broadcast to its own clients. Streams or Asynq with a single consumer group/queue would deliver to only one pod, which is wrong here.
   - Other channels still on Pub/Sub for legacy reasons (`player.unbanned`, no consumer wired today): no functional need to migrate.
 

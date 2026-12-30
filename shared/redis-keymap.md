@@ -1,8 +1,11 @@
 # Recess — Redis Key Map
 
-Complete inventory of all Redis keys, structures, TTLs, and ownership.
-Derived from source code audit (queue.go, backfill.go, turn_timer.go, presence.go,
-hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
+Complete inventory of all Redis keys, structures, TTLs, and ownership, and
+the ACL user each service connects as ("ACL users" below). Derived from the
+code: match-service `queue/` and `consumer/`, game-server `events/`,
+`ratelimit/`, `ws/` and `runtime/asynq_timer.go`, bot-runner `runner/`,
+ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
+`streams/`, `middleware/` (denylist, admin rate limit) and `asynqx/`.
 
 ---
 
@@ -11,11 +14,13 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | Namespace         | Structure     | TTL          | Owner domain     |
 |-------------------|---------------|--------------|------------------|
 | `presence:`       | STRING        | 30s (sliding)| presence         |
-| `timer:session:`  | STRING        | = turn limit | runtime          |
-| `timer:ready:`    | STRING        | 60s          | runtime          |
+| `timer:session:`  | Asynq task ID | = turn limit | runtime (queue `game`) |
+| `timer:ready:`    | Asynq task ID | 60s          | runtime (queue `game`) |
 | `events:session:` | STREAM        | none (manual)| events           |
-| `game.session.finished`, `player.banned` | STREAM | MAXLEN ~10000 | shared/streams |
+| `game.session.finished`, `player.banned` | STREAM | MAXLEN ~10000 | shared/streams (see "Streams and consumer groups") |
 | `{stream}.dlq`    | STREAM        | MAXLEN ~10000| shared/streams (see contracts.md, "Queue and DLQ visibility") |
+| `dedup:match-service:` | STRING   | 24h          | match-service `player.banned` consumer |
+| `asynq:`          | Asynq layout  | per task     | Asynq (see "Asynq keys") |
 | `queue:ranked`    | ZSET          | none         | queue            |
 | `queue:meta:`     | HASH          | 10m (max wait) | queue          |
 | `queue:pending:`  | HASH          | 30s          | queue            |
@@ -32,6 +37,8 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `bot:available`   | SET           | none         | bot backfill     |
 | `ws:room:`        | PUB/SUB chan  | ephemeral    | ws hub           |
 | `ws:player:`      | PUB/SUB chan  | ephemeral    | ws hub           |
+| `player.session.revoked`, `admin.broadcast.sent`, `player.unbanned` | PUB/SUB chan | ephemeral | service events (see "Service Pub/Sub channels") |
+| `asynq:cancel`    | PUB/SUB chan  | ephemeral    | Asynq            |
 | `rl:`             | ZSET          | sliding      | ratelimit        |
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
@@ -47,7 +54,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 - **Value:** `"1"`
 - **TTL:** 30s, refreshed on every WebSocket ping/pong cycle
 - **Set by:** `presence.Store.Set()` on WS connect and each pong
-- **Deleted by:** `presence.Store.Delete()` on WS disconnect
+- **Deleted by:** `presence.Store.Del()` on WS disconnect
 - **Read by:** `presence.Store.IsOnline()`, `presence.Store.ListOnline()`
 - **Purpose:** Lightweight online indicator. Expires naturally if the server
   crashes mid-session without sending a disconnect event. The key is set
@@ -78,13 +85,18 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 ---
 
 ### `timer:ready:{session_id}`
-- **Type:** STRING
-- **Value:** `"{session_id}"`
-- **TTL:** 60s (ready handshake timeout)
-- **Set by:** `TurnTimer.ScheduleReady()` when session enters ready-wait state
-- **Deleted by:** `TurnTimer.CancelReady()` when all players send `player_ready`
-- **Purpose:** If not all players confirm asset load within 60s, the game
-  starts anyway (bots/slow clients don't block the room indefinitely).
+- **Type:** Asynq task ID (task type `timer:ready`, stored under
+  `asynq:{game}:t:<task_id>`)
+- **Payload:** `{"session_id": "..."}`
+- **Delay:** `DefaultReadyTimeout` (60s, the ready handshake timeout)
+- **Set by:** `AsynqTimer.ScheduleReady()` when a session with a human player
+  enters the ready wait
+- **Deleted by:** `AsynqTimer.CancelReady()` once the ready vote passes or
+  the session ends
+- **Read by:** `TimerHandlers.HandleReadyTimeout()` when the task fires
+- **Purpose:** A session whose players do not ready up in time ends as
+  `ready_timeout` (aborted, never started), so a missing player does not
+  hold the room indefinitely.
 - **Example:** `timer:ready:a93fd47b-7d68-4df7-bbc1-ca2a2e757388`
 
 ---
@@ -358,16 +370,84 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 
 ---
 
-Bot activations are Asynq tasks (`bot:activate:<botID>` on the per-bot
-queue `bot-activate:<botID>`), not a Redis key or channel owned by this map;
-see `shared/contracts.md`.
+### `dedup:match-service:{event_id}`
+- **Type:** STRING
+- **Value:** `"1"`
+- **TTL:** 24h
+- **Set by:** match-service's `player.banned` consumer, after the player was
+  removed from the queue
+- **Read by:** the same consumer (`EXISTS`) before handling an event
+- **Purpose:** Skips a late redelivery of a ban that was already applied, so
+  it cannot dequeue a player who was unbanned and queued again since.
 
 ---
 
-## `ws:room:{room_id}` (Pub/Sub channel)
+Bot activations are Asynq tasks (`bot:activate:<botID>` on the per-bot
+queue `bot-activate:<botID>`), not a Redis key or channel owned by this map;
+see `shared/contracts.md` and "Asynq keys" below.
+
+---
+
+### Streams and consumer groups
+
+| Stream | Producer | Consumer groups (group name = service name) |
+|---|---|---|
+| `game.session.finished` | game-server | `rating-service`, `user-service`, `match-service` |
+| `player.banned` | user-service | `auth-service`, `match-service`, `notification-service` |
+
+Each consumer group writes failed entries to `{stream}.dlq` and reads
+`XINFO GROUPS`, `XPENDING` and the DLQ length for its metrics
+(`shared/streams`).
+
+---
+
+### Asynq keys
+
+Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
+
+| Key | Structure | Written by |
+|---|---|---|
+| `asynq:{<queue>}:t:<task_id>` | HASH | producers (enqueue), the queue's server and inspector |
+| `asynq:{<queue>}:pending`, `:active`, `:scheduled`, `:retry`, `:archived`, `:completed`, `:lease` | LIST / ZSET | `:pending` and `:scheduled` by producers, the rest by the queue's server |
+| `asynq:{<queue>}:processed[:<date>]`, `:failed[:<date>]`, `:paused`, `:groups`, `:g:*` | STRING / SET / ZSET | the queue's server |
+| `asynq:queues` | SET | every producer (`SADD` of the queue it enqueues on); read by inspectors |
+| `asynq:servers`, `asynq:servers:{<host:pid:id>}`, `asynq:workers`, `asynq:workers:{<host:pid:id>}` | ZSET / STRING / HASH | every server (heartbeat) |
+| `asynq:schedulers*`, `asynq:scheduler_history:*` | | the Asynq scheduler, which no service runs |
+
+`asynq:cancel` is a Pub/Sub channel every Asynq server subscribes to;
+`Inspector.CancelProcessing` publishes on it, and no service calls it.
+
+| Queue | Server | Producers |
+|---|---|---|
+| `game` | game-server | game-server (turn and ready timers) |
+| `match` | match-service | match-service (`queue:match_expiry`) |
+| `notification` | notification-service | user-service (client and task outbox) |
+| `user` | user-service | game-server and chat-service (task outbox, `audit:record`) |
+| `bot-activate:{bot_id}` | bot-runner (one queue per bot) | match-service |
+
+---
+
+### Service Pub/Sub channels
+
+| Channel | Publishers | Subscribers |
+|---|---|---|
+| `player.session.revoked` | auth-service, user-service | ws-gateway (every replica) |
+| `admin.broadcast.sent` | user-service | ws-gateway (every replica) |
+| `player.unbanned` | user-service | none today |
+
+`shared/ws.BroadcastChannelKey` (`ws:broadcast`) is declared but nothing
+publishes or subscribes to it; admin broadcasts go through
+`admin.broadcast.sent`.
+
+---
+
+### `ws:room:{room_id}` (Pub/Sub channel)
 - **Type:** PUB/SUB channel (no persistence, no TTL)
-- **Published by:** `hub.Broadcast()`, `hub.BroadcastToRoom()`
-- **Subscribed by:** Hub goroutine per room on first WS client connect
+- **Published by:** game-server (`ws.Hub.Broadcast`, `BroadcastFiltered`,
+  `BroadcastToRoom`), ws-gateway (`hub.Publish`, `PublishParticipants`) and
+  chat-service (`Publisher.PublishRoomEvent`)
+- **Subscribed by:** ws-gateway, one goroutine per room on the first WS
+  client connect
 - **Purpose:** Fan-out of game events (moves, state changes, presence) to all
   WebSocket clients connected to a room, across multiple server instances.
 - **Envelope:** `{"s": bool, "p": bool, "d": <event>, "t": <trace>}`. `s`
@@ -379,8 +459,10 @@ see `shared/contracts.md`.
 
 ### `ws:player:{player_id}` (Pub/Sub channel)
 - **Type:** PUB/SUB channel (no persistence, no TTL)
-- **Published by:** `hub.SendToPlayer()`, `hub_player.go`
-- **Subscribed by:** Hub goroutine per player on WS connect
+- **Published by:** game-server (`ws.Hub.BroadcastToPlayer`), ws-gateway
+  (`hub.PublishToPlayer`), match-service (queue events), notification-service
+  (in-app notifications) and chat-service (`Publisher.PublishPlayerEvent`)
+- **Subscribed by:** ws-gateway, one goroutine per player on WS connect
 - **Purpose:** Direct messages to a specific player's WebSocket connection
   (notifications, match found alerts, DM pings) across server instances.
 
@@ -463,35 +545,120 @@ schema domains.
 
 ---
 
-## Keyspace notifications requirement
+## ACL users
 
-Turn timers rely on Redis keyspace notifications for expiry events.
-Ensure this is enabled in your Redis config or Docker Compose:
+One Redis ACL user per service (bot-runner gets its own), limited to the
+keys, channels and commands that service's code uses. Each line below is a
+ready-to-use `ACL SETUSER` command (Redis 7.2 or later: selectors need 7.0 and `CLIENT SETINFO` 7.2);
+replace `$PASSWORD` with the user's secret. For an ACL file, drop the
+leading `ACL SETUSER` and write `user` instead.
 
-```yaml
-redis:
-  image: redis:7-alpine
-  command: redis-server --notify-keyspace-events Ex
+How to read a line:
+
+- `reset` starts from nothing: no password, no keys, no channels, no
+  commands. `on` enables the user.
+- Root permissions (outside parentheses) hold the keyless commands and the
+  Pub/Sub channels (`&pattern`) the service publishes to.
+- Each selector `( ... )` pairs key patterns (`~pattern`, or `%R~pattern`
+  for read-only) with the only commands allowed on them. A command runs if
+  the root or one selector allows the command together with all its keys and
+  channels, so a service that consumes a stream cannot `XADD` to it, and a
+  service that only reads the session denylist cannot write it. Commands
+  inside Lua scripts are checked the same way.
+- Subscribe-only channels sit in their own selector (`(&channel
+  +subscribe)`), so subscribing to a channel never grants publishing to it.
+
+`shared/testutil/redisacl_test.go` and the `redis_acl_test.go` tests in
+match-service, game-server (server and bot-runner) and ws-gateway apply
+these exact lines to a Redis 7 server, run each service's traffic as its
+user and fail on any entry in the server's ACL log, then check a set of
+operations each user must be refused. Change a line and its test together.
+
+```text
+ACL SETUSER auth-service reset on >$PASSWORD +ping +client|setinfo &player.session.revoked +publish (~session:revoked:* +exists +set) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen)
+ACL SETUSER chat-service reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish (%R~session:revoked:* +exists) (~rl:admin:message_hide:* +evalsha +eval +hmget +hget +hset +pexpire) (~asynq:queues ~asynq:{user}:t:* ~asynq:{user}:pending +sadd +evalsha +eval +exists +hset +lpush)
+ACL SETUSER game-server reset on >$PASSWORD +ping +client|setinfo +scan &ws:room:* &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~rl:* +evalsha +eval +zremrangebyscore +zcard +zadd +pexpire +hmget +hget +hset) (~events:session:* +xadd +xrange +del +exists) (~game.session.finished +xadd) (~asynq:queues ~asynq:{user}:t:* ~asynq:{user}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{game}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
+ACL SETUSER bot-runner reset on >$PASSWORD +ping +client|setinfo +unsubscribe (&asynq:cancel +subscribe) (~bot:known ~bot:available +sadd +srem +sismember) (%R~queue:ranked +zscore) (%R~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{bot-activate:*}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
+ACL SETUSER match-service reset on >$PASSWORD +ping +client|setinfo +multi +exec &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~queue:* +evalsha +eval +exists +get +set +del +ttl +expire +mget +hget +hgetall +hset +lpush +rpush +ltrim +lrange +zadd +zrem +zscore +zrange) (~bot:known ~bot:available +sadd +srem +sismember +smembers) (~dedup:match-service:* +exists +set) (~player.banned ~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq ~game.session.finished.dlq +xadd +xlen) (~asynq:queues ~asynq:{bot-activate:*}:t:* ~asynq:{bot-activate:*}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{match}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
+ACL SETUSER notification-service reset on >$PASSWORD +ping +client|setinfo &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen) (%R~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{notification}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
+ACL SETUSER rating-service reset on >$PASSWORD +ping +client|setinfo (%R~session:revoked:* +exists) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen)
+ACL SETUSER user-service reset on >$PASSWORD +ping +client|setinfo &player.unbanned &player.session.revoked &admin.broadcast.sent +publish +unsubscribe (&asynq:cancel +subscribe) (~session:revoked:* +exists +set) (~rl:admin:ban:* ~rl:admin:unban:* ~rl:admin:role_change:* ~rl:admin:broadcast:* +evalsha +eval +hmget +hget +hset +pexpire) (~player.banned +xadd) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen) (~asynq:queues ~asynq:{notification}:t:* ~asynq:{notification}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{user}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
+ACL SETUSER ws-gateway reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish +subscribe +unsubscribe (&player.session.revoked &admin.broadcast.sent +subscribe) (%R~session:revoked:* +exists) (~presence:* +set +del +exists +mget)
 ```
 
-`E` = keyevent events, `x` = expired events.
-Without this, `timer:session:*` and `timer:ready:*` keys expire silently
-and turn timeouts never fire.
+### Why each permission is there
 
----
+Every user:
 
-## Stateless assessment summary
+- `+ping`: the connection check at startup and the health endpoints.
+- `+client|setinfo`: go-redis names the library on each new connection
+  (`CLIENT SETINFO`). It ignores a refusal, but the refusal fills the ACL
+  log, which is what alerts on a wrong line. go-redis v9.24 also sends
+  `CLIENT MAINT_NOTIFICATIONS` on RESP3 connections; Redis 7 rejects it as
+  an unknown subcommand before the ACL check, so it needs no grant today. A
+  Redis version that implements it would log a refusal per connection:
+  grant `+client|maint_notifications` or disable the feature in
+  `shared/redis` then.
+- `(%R~session:revoked:* +exists)`: `middleware.Require` checks the session
+  denylist on every authenticated request (bot-runner has no HTTP API and
+  skips it). auth-service and user-service also revoke, so they get
+  `(~session:revoked:* +exists +set)`.
+- Stream consumers: `XGROUP CREATE ... MKSTREAM`, `XREADGROUP`,
+  `XAUTOCLAIM`, `XACK`, `XPENDING` and `XINFO GROUPS` on the stream, and
+  `XADD` and `XLEN` on its `.dlq` only (`shared/streams`). Stream producers
+  get `XADD` on their stream only.
 
-| Component          | Stateless? | Notes                                        |
-|--------------------|------------|----------------------------------------------|
-| HTTP handlers      | ✓ Yes      | JWT auth, no in-memory state                 |
-| WebSocket hub      | ✓ Yes      | Redis Pub/Sub fan-out, multi-instance safe   |
-| Presence           | ✓ Yes      | Redis with sliding TTL                       |
-| Rate limiter       | ✓ Yes      | Redis sliding window with Lua                |
-| Matchmaking queue  | ✓ Yes      | Distributed lock via SetNX                   |
-| Turn timer         | ✗ Partial  | Goroutine lives in-process — single instance |
-| Ready timer        | ✗ Partial  | Same as turn timer                           |
+Per service:
 
-**Verdict:** Safe for single-instance deployment (current setup). To scale
-horizontally, the timer goroutines need to move to a dedicated worker or
-use a distributed job queue (e.g. Asynq with Redis backend).
+| User | Keys and channels | Why |
+|---|---|---|
+| auth-service | `player.banned` (group `auth-service`); publish `player.session.revoked` | Revokes every family of a banned player, then tells ws-gateway to close their sockets |
+| chat-service | `rl:admin:message_hide:*`; publish `ws:room:*`, `ws:player:*`; add tasks to queue `user` | Admin rate limit (Lua token bucket: `HMGET`, `HSET`, `PEXPIRE`, `HGET`), chat events to rooms and players, `audit:record` from the task outbox |
+| game-server | `rl:*`, `events:session:*`, `game.session.finished` (produce); publish `ws:room:*`, `ws:player:*`; queue `game`; add tasks to queue `user`; `SCAN` | Per-IP sliding windows (`rl:{ip}`, `rl:move:{ip}`) and its admin bucket (`rl:admin:force_close:*`), the live session event log (`XADD`, `XRANGE`, `EXISTS`, `DEL`), game events, turn and ready timers, `audit:record`, the admin online count |
+| bot-runner | `bot:known`, `bot:available`; read `queue:ranked`; queues `bot-activate:*` | Registration and availability (`SADD`, `SREM`, `SISMEMBER`), the stale-activation check (`ZSCORE`), its activation server and the reconciler's queue inspection |
+| match-service | `queue:*`, `bot:known`, `bot:available`, `dedup:match-service:*`; `player.banned` and `game.session.finished` (group `match-service`); publish `ws:player:*`; queue `match`; add tasks to queues `bot-activate:*`; `MULTI`/`EXEC` | Matchmaking state and its Lua scripts, backfill bot selection, the `player.banned` dedupe, queue events to players, the expiry task, bot activations; `MULTI`/`EXEC` for the time-to-match samples (`TxPipeline`) |
+| notification-service | `player.banned` (group `notification-service`); publish `ws:player:*`; queue `notification` (read `asynq:queues`) | Ban notifications, real-time delivery, the notification task server and its queue metrics |
+| rating-service | `game.session.finished` (group `rating-service`) | Rating updates |
+| user-service | `rl:admin:{ban,unban,role_change,broadcast}:*`, `player.banned` (produce), `game.session.finished` (group `user-service`); publish `player.unbanned`, `player.session.revoked`, `admin.broadcast.sent`; queue `user`; add tasks to queue `notification` | Admin rate limits, bans, achievements, the role-change revocation and broadcasts, `audit:record` processing, friendship and achievement notifications |
+| ws-gateway | `presence:*`; publish and subscribe `ws:room:*`, `ws:player:*`; subscribe `player.session.revoked`, `admin.broadcast.sent` | Presence (`SET` with TTL, `DEL`, `EXISTS`, `MGET`), the WebSocket hub, the service consumer |
+
+Asynq. A service that runs an Asynq server on a queue gets the keys of that
+queue (`asynq:{<queue>}:*`), the server heartbeat keys (`asynq:servers*`,
+`asynq:workers*`), `asynq:queues` (read-only for services that never
+enqueue), and `(&asynq:cancel +subscribe)` plus `+unsubscribe`. Its command
+list is every command Asynq v0.26.0 issues from `internal/rdb` (directly or
+from its Lua scripts), minus the cluster commands, `INFO`, `PUBLISH` (task
+cancellation) and `SETNX` (queue pause), which no service calls. Which
+script runs depends on the task's state (retry, archive, lease recovery,
+janitor, `DeleteTask` on a scheduled or completed task), so trimming it to
+the paths one test run happens to hit would break a rare path later. The
+list is scoped to the Asynq keys of that selector only. A service that only
+adds tasks to another service's queue gets `SADD asynq:queues` plus, through
+the enqueue script, `EXISTS`, `HSET` and `LPUSH` on `asynq:{<queue>}:t:*`
+and `asynq:{<queue>}:pending`, and nothing else on that queue. Re-check the
+list when the Asynq version changes.
+
+### Limits of these users
+
+- Asynq connections do not use the ACL user yet. Every service builds its
+  `asynq.RedisClientOpt` with only `Addr` and `Password` (game-server and
+  match-service parse them from `REDIS_URL` themselves), so with ACL users
+  enabled Asynq would authenticate as the `default` user. Passing
+  `Username` (from the parsed `REDIS_URL`) into those options is the code
+  change that has to land before the users are switched on; the go-redis
+  clients already take the user from `REDIS_URL`
+  (`redis://<user>:<password>@host:6379`).
+- `rl:*` for game-server also covers the admin buckets of user-service and
+  chat-service (`rl:admin:*`), because the per-IP limiter writes `rl:{ip}`
+  with no prefix of its own. Moving it to `rl:ip:{ip}` would let the line
+  say `~rl:ip:* ~rl:move:* ~rl:admin:force_close:*`.
+- game-server's `SCAN` (online count for the admin stats) is not limited by
+  key patterns: it can list every key name in the database. Counting online
+  players in ws-gateway, which owns `presence:*`, would remove the need.
+- All bot-runner instances share one user, so any bot can read or take
+  another bot's activation queue (`asynq:{bot-activate:*}:*`).
+- Shared Asynq keys cannot be split per service: any Asynq server can
+  rewrite another server's heartbeat entry, and every producer can add
+  queue names to `asynq:queues`.
+- ACL does not restrict consumer groups: a stream consumer can read or ack
+  another group's entries on the same stream.

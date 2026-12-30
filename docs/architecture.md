@@ -97,7 +97,7 @@ events carry an `event_id` UUID for idempotency. Event structs live in
 | `audit:record` | Asynq (queue `user`) | game-server, chat-service | user-service |
 | `player.session.revoked` | Pub/Sub | auth-service | ws-gateway |
 | `admin.broadcast.sent` | Pub/Sub | user-service | ws-gateway |
-| Queue events (`match_found`, `match_ready`, `match_cancelled`, `queue_joined`, `queue_left`) | Pub/Sub `player.{playerID}` | match-service | ws-gateway → frontend, bot-runner |
+| Queue events (`match_found`, `match_ready`, `match_cancelled`, `queue_joined`, `queue_left`) | Pub/Sub `ws:player:{playerID}` | match-service | ws-gateway → frontend, bot-runner |
 
 Full contract map: `shared/contracts.md`.
 
