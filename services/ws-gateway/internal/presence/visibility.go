@@ -137,7 +137,8 @@ func (c *VisibilityCache) lookup(ctx context.Context, ids []uuid.UUID, out map[u
 }
 
 // store adds an entry, making room first: expired entries go, then arbitrary
-// ones. Callers hold mu.
+// ones down to 90% of the cap, so the full scan runs once per batch of
+// inserts instead of on every insert at capacity. Callers hold mu.
 func (c *VisibilityCache) store(id uuid.UUID, e visibilityEntry) {
 	if _, ok := c.entries[id]; !ok && len(c.entries) >= c.max {
 		now := c.now()
@@ -146,8 +147,9 @@ func (c *VisibilityCache) store(id uuid.UUID, e visibilityEntry) {
 				delete(c.entries, k)
 			}
 		}
+		target := c.max - max(1, c.max/10)
 		for k := range c.entries {
-			if len(c.entries) < c.max {
+			if len(c.entries) <= target {
 				break
 			}
 			delete(c.entries, k)
