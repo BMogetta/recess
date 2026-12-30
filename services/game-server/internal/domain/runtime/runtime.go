@@ -146,6 +146,9 @@ func (svc *Service) BroadcastMove(
 	eventType ws.EventType,
 	players []store.RoomPlayer,
 ) {
+	// Session.State is the raw server state (every hand, the shuffle seed).
+	// Clients get the state through result.State, filtered per viewer below.
+	result.Session = publicSession(result.Session)
 	game, err := svc.registry.Get(result.Session.GameID)
 	if err != nil {
 		hub.Broadcast(ctx, result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
@@ -1060,6 +1063,12 @@ func buildGameResultParams(session store.GameSession, result engine.Result, play
 		Players:   resultPlayers,
 	}
 }
+// publicSession returns s without its raw state, for payloads sent to clients.
+func publicSession(s store.GameSession) store.GameSession {
+	s.State = nil
+	return s
+}
+
 func durationSecs(d *int) int {
 	if d == nil {
 		return 0

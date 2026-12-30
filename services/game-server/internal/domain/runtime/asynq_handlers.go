@@ -249,7 +249,7 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 	h.hub.Broadcast(ctx, session.RoomID, ws.Event{
 		Type: ws.EventGameOver,
 		Payload: map[string]any{
-			"session": session,
+			"session": publicSession(session),
 			"is_over": true,
 			"result": map[string]any{
 				"winner_id": winnerID,
