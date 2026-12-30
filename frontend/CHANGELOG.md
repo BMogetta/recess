@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.3.0-alpha.1...frontend-v0.4.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* add cooperative play and the Containment Protocol game ([#370](https://github.com/BMogetta/recess/issues/370)) ([ccbd5c1](https://github.com/BMogetta/recess/commit/ccbd5c14f55b41924ff997a4d52e777df5a8796c))
+* add the Borderwatch game with bot support ([#367](https://github.com/BMogetta/recess/issues/367)) ([97d813e](https://github.com/BMogetta/recess/commit/97d813e286f2471b7f31df5da397950ed6332056))
+* add the Central Yard game with bot support ([#364](https://github.com/BMogetta/recess/issues/364)) ([decc31a](https://github.com/BMogetta/recess/commit/decc31a0deaa624093af8212eb790272842864b6))
+
+
+### Bug Fixes
+
+* **frontend:** reach WCAG AA, fix sound fallbacks and polish mobile ([#361](https://github.com/BMogetta/recess/issues/361)) ([772a0e8](https://github.com/BMogetta/recess/commit/772a0e8885f1a0201f4913f4374585f98b689033))
+* **match-service:** make the ranked queue atomic, ban-aware and fully notified ([#365](https://github.com/BMogetta/recess/issues/365)) ([a73a5ec](https://github.com/BMogetta/recess/commit/a73a5ecc6cec6fe86bca4bed29aaa62619e111d5))
+* **match-service:** serve the longest waiter first and refresh the leaderboard ([#366](https://github.com/BMogetta/recess/issues/366)) ([1adbbe8](https://github.com/BMogetta/recess/commit/1adbbe8c531970f9ddfeb93ffa7be543683cb170))
+* presence, queue, chat, achievements, friends and game-server races ([#352](https://github.com/BMogetta/recess/issues/352)) ([8a8cd62](https://github.com/BMogetta/recess/commit/8a8cd62c64d3bf5e5cb50f35163dd3164bc2d36f))
+
 ## [0.3.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.2.2-alpha.1...frontend-v0.3.0-alpha.1) (2026-12-30)
 
 
