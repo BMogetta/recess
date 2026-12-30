@@ -32,6 +32,11 @@ handshakes (Origin host equal to the request Host), so a page on another site
 cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
 every deployed environment.
 
+One player can hold at most 16 sockets per gateway replica
+(`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
+capped at 512 bytes and a client whose 64-message send buffer fills is
+disconnected.
+
 ## Ownership Checks (Broken Access Control prevention)
 
 Every endpoint that takes `{playerID}` in the URL **must** verify the caller owns the resource:

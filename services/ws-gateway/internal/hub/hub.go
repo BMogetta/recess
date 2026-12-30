@@ -70,8 +70,19 @@ type Hub struct {
 	players       map[uuid.UUID]map[*Client]struct{}
 	playerCancels map[uuid.UUID]context.CancelFunc
 
+	// conns counts sockets per player, reserved before the upgrade so the
+	// cap in AcquireConn holds under concurrent handshakes.
+	cmu   sync.Mutex
+	conns map[uuid.UUID]int
+
 	rdb *redis.Client
 }
+
+// MaxConnsPerPlayer caps the sockets one player can hold on one replica.
+// A tab holds one player socket (plus a room socket on older clients), so
+// this leaves room for many tabs while stopping one account from pinning
+// unbounded goroutines, send buffers and Redis subscriptions.
+const MaxConnsPerPlayer = 16
 
 func New(rdb *redis.Client) *Hub {
 	return &Hub{
@@ -79,8 +90,33 @@ func New(rdb *redis.Client) *Hub {
 		roomCancels:   make(map[uuid.UUID]context.CancelFunc),
 		players:       make(map[uuid.UUID]map[*Client]struct{}),
 		playerCancels: make(map[uuid.UUID]context.CancelFunc),
+		conns:         make(map[uuid.UUID]int),
 		rdb:           rdb,
 	}
+}
+
+// AcquireConn reserves a socket slot for playerID. It returns false when the
+// player already holds MaxConnsPerPlayer sockets on this replica. Every
+// successful call must be paired with ReleaseConn.
+func (h *Hub) AcquireConn(playerID uuid.UUID) bool {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	if h.conns[playerID] >= MaxConnsPerPlayer {
+		return false
+	}
+	h.conns[playerID]++
+	return true
+}
+
+// ReleaseConn frees a slot taken by AcquireConn.
+func (h *Hub) ReleaseConn(playerID uuid.UUID) {
+	h.cmu.Lock()
+	defer h.cmu.Unlock()
+	if h.conns[playerID] <= 1 {
+		delete(h.conns, playerID)
+		return
+	}
+	h.conns[playerID]--
 }
 
 

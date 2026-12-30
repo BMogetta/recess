@@ -118,8 +118,13 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 			return
 		}
 
+		if !h.AcquireConn(playerID) {
+			http.Error(w, "too many connections", http.StatusTooManyRequests)
+			return
+		}
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
+			h.ReleaseConn(playerID)
 			return
 		}
 
@@ -165,6 +170,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, gc
 
 		go func() {
 			c.ReadPump()
+			h.ReleaseConn(playerID)
 			publishRoomLeave(h, ps, roomID, playerID, spectator)
 		}()
 		go c.WritePump()
@@ -199,8 +205,13 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			}
 		}
 
+		if !h.AcquireConn(playerID) {
+			http.Error(w, "too many connections", http.StatusTooManyRequests)
+			return
+		}
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
+			h.ReleaseConn(playerID)
 			return
 		}
 
@@ -292,6 +303,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 
 		go func() {
 			c.ReadPump()
+			h.ReleaseConn(playerID)
 			// ReadPump already left the room and cleared the presence key, but
 			// the rest of the room still has to learn that this player (or
 			// spectator) is gone. RoomID is only written from this goroutine

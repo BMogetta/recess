@@ -844,3 +844,23 @@ func TestGracefulShutdown_MultipleRoomsAndPlayers(t *testing.T) {
 		}
 	}
 }
+
+func TestAcquireConn_CapsPerPlayer(t *testing.T) {
+	h := New(nil)
+	a, b := uuid.New(), uuid.New()
+	for i := range MaxConnsPerPlayer {
+		if !h.AcquireConn(a) {
+			t.Fatalf("acquire %d refused", i)
+		}
+	}
+	if h.AcquireConn(a) {
+		t.Fatal("acquire over the cap succeeded")
+	}
+	if !h.AcquireConn(b) {
+		t.Fatal("cap leaked across players")
+	}
+	h.ReleaseConn(a)
+	if !h.AcquireConn(a) {
+		t.Fatal("released slot not reusable")
+	}
+}
