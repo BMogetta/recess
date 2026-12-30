@@ -68,18 +68,16 @@ describe('useQueueEvents', () => {
     expect(state.matchId).toBeNull()
   })
 
-  it.each([
-    'opponent_declined',
-    'opponent_timeout',
-    'opponent_left',
-    'match_start_failed',
-  ])('shows the search again when re-queued (%s)', reason => {
-    const emit = setup()
-    act(() => emit(matchFound))
-    act(() => emit({ type: 'queue_joined', payload: { match_id: 'm1', reason } }))
-    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Queued)
-    expect(useQueueStore.getState().matchId).toBeNull()
-  })
+  it.each(['opponent_declined', 'opponent_timeout', 'opponent_left', 'match_start_failed'])(
+    'shows the search again when re-queued (%s)',
+    reason => {
+      const emit = setup()
+      act(() => emit(matchFound))
+      act(() => emit({ type: 'queue_joined', payload: { match_id: 'm1', reason } }))
+      expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Queued)
+      expect(useQueueStore.getState().matchId).toBeNull()
+    },
+  )
 
   it.each([
     { type: 'match_cancelled', payload: { match_id: 'm1', reason: 'opponent_declined' } },
