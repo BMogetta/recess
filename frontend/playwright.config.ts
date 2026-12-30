@@ -7,7 +7,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : 4,
-  reporter: 'html',
+  // CI logs need a console reporter; the HTML report is uploaded on failure.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'html',
   timeout: 30_000,
 
   use: {

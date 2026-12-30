@@ -127,6 +127,7 @@ export function AppHeader({ onLogout }: Props) {
             className={styles.iconBtn}
             title={t('header.settings')}
             onClick={() => setSettingsOpen(true)}
+            {...testId('settings-btn')}
           >
             <svg
               aria-hidden='true'

@@ -31,7 +31,8 @@ export async function setupRoom(p1: Page, p2: Page) {
   await p2.getByTestId('join-btn').click()
   await expect(p2).toHaveURL(/\/rooms\//)
 
-  await waitForSocketConnected(p2)
+  // Both sockets: tests often act as P1 right after this returns.
+  await Promise.all([waitForSocketConnected(p1), waitForSocketConnected(p2)])
 
   return { roomId, code: code! }
 }

@@ -38,8 +38,10 @@ up-prod: networks
 	echo "Using env file: $$ENV_FILE"; \
 	docker compose --env-file $$ENV_FILE -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.monitoring.yml --profile production --profile app --profile monitoring up -d --build
 
+# RANKED_GAME_ID is pinned because the ranked e2e specs play TicTacToe, while
+# .env.example sets it to rootaccess for normal dev.
 up-test: networks
-	TEST_MODE=true RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up --build -d
+	TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up --build -d
 
 # Compose flags shared by all targets that touch prod / multi-file configs.
 # Must match up-prod so that down/reset see the same project config hash and

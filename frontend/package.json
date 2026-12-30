@@ -43,6 +43,7 @@
     "protobufjs": ">=7.5.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.12",
     "@playwright/test": "^1.66.1",
     "@tanstack/devtools-vite": "^0.8.8",

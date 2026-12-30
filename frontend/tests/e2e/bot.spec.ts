@@ -55,51 +55,34 @@ test.describe('Bot gameplay', () => {
     // P1 goes first (seat 0, fixed policy). Wait for "Your turn".
     await expect(p1.getByTestId('game-status')).toContainText('Your turn', { timeout: 10_000 })
 
-    // P1 plays cell 0.
-    await p1.locator('[data-cell="0"]').click()
-
-    // Bot responds — status switches to "Your turn" again after the bot moves.
-    await expect(p1.locator('[data-testid="game-status"]')).toContainText('Your turn', {
-      timeout: 10_000,
-    })
-
-    // Play random available cells until the game ends — outcome doesn't matter.
     const status = p1.getByTestId('game-status')
+    const gameOver = status.filter({ hasText: /You won|You lost|Draw/ })
+    // Occupied cells are labelled "Cell N: X" / "Cell N: O", empty ones "Cell N".
+    const filled = p1.locator('[data-cell][aria-label*=":"]')
 
-    while (true) {
-      const isOver = await status.filter({ hasText: /You won|You lost|Draw/ }).count()
-      if (isOver) break
+    // Each P1 move is confirmed by the bot's reply on the board (or game over).
+    // The status text alone is not enough: it can still read "Your turn" right
+    // after the click, before the server has applied P1's move.
+    async function waitForReply(filledBefore: number) {
+      await expect(async () => {
+        const over = (await gameOver.count()) > 0
+        expect(over || (await filled.count()) >= filledBefore + 2).toBe(true)
+      }).toPass({ timeout: 10_000 })
+    }
 
+    // P1 plays cell 0, then random empty cells until the game ends. The
+    // outcome does not matter.
+    await p1.locator('[data-cell="0"]').click()
+    await waitForReply(0)
+
+    while ((await gameOver.count()) === 0) {
       await expect(status).toContainText(/Your turn|You won|You lost|Draw/, { timeout: 10_000 })
-
-      const isOverNow = await status.filter({ hasText: /You won|You lost|Draw/ }).count()
-      if (isOverNow) break
-
-      const moveBefore = await p1.locator('text=/Move \\d+/').textContent()
-
-      const cells = p1.locator('[data-cell]')
-      const count = await cells.count()
-      let moved = false
-      for (let i = 0; i < count; i++) {
-        const cell = cells.nth(i)
-        const label = await cell.getAttribute('aria-label')
-        const enabled = await cell.isEnabled()
-        // Empty cell has aria-label "Cell N", occupied has "Cell N: X" or "Cell N: O"
-        if (enabled && label && !label.includes(':')) {
-          await cell.click()
-          moved = true
-          break
-        }
-      }
-
-      if (!moved) {
-        // No clickable cells found — wait for game to end.
-        await expect(status).toContainText(/You won|You lost|Draw/, { timeout: 10_000 })
-        break
-      }
-
-      // Wait for move to be processed — counter advances or game ends.
-      await expect(p1.locator('text=/Move \\d+/')).not.toHaveText(moveBefore!, { timeout: 5000 })
+      if ((await gameOver.count()) > 0) break
+      const filledBefore = await filled.count()
+      const empty = p1.locator('[data-cell]:not([aria-label*=":"]):enabled')
+      if ((await empty.count()) === 0) break
+      await empty.first().click()
+      await waitForReply(filledBefore)
     }
 
     // Game should be over — any outcome is valid.
