@@ -66,7 +66,7 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 	if !player.IsBot {
 		// Defense in depth: even with a valid secret, refuse to mint a
 		// token for a human account.
-		slog.Warn("auth: bot-login rejected for non-bot player", "player_id", player.ID)
+		slog.WarnContext(r.Context(), "auth: bot-login rejected for non-bot player", "player_id", player.ID)
 		http.Error(w, "not a bot", http.StatusForbidden)
 		return
 	}
@@ -85,7 +85,7 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
 	})
 	if err != nil {
-		slog.Error("auth: create bot session", "player_id", player.ID, "error", err)
+		slog.ErrorContext(r.Context(), "auth: create bot session", "player_id", player.ID, "error", err)
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)

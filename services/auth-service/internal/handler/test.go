@@ -56,7 +56,7 @@ func (h *Handler) HandleTestLogin(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
 	})
 	if err != nil {
-		slog.Error("auth: create test session", "player_id", player.ID, "error", err)
+		slog.ErrorContext(r.Context(), "auth: create test session", "player_id", player.ID, "error", err)
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)
