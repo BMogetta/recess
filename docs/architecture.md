@@ -42,6 +42,7 @@ Synchronous calls where the caller needs a response. Proto definitions live in `
 | match-service | game-server | `game.v1.GameService` | Start ranked sessions |
 | game-server | user-service | `user.v1.UserService` | Fetch profiles, check bans |
 | ws-gateway | user-service | `user.v1.UserService` | Fetch profiles |
+| chat-service | user-service | `user.v1.UserService` | Decide whether a DM may be sent |
 | ws-gateway | game-server | `game.v1.GameService` | Check game participation |
 
 ### Async events

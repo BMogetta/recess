@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -24,13 +25,25 @@ type mockStore struct {
 	hidden      map[uuid.UUID]bool
 	// allowInvites is the invitee's stored allow_game_invites; "" = never set.
 	allowInvites string
+	// allowDMs is the recipient's stored allow_dms; "" = never set.
+	allowDMs string
+	// friendshipErr and settingsErr make those lookups fail.
+	friendshipErr error
+	settingsErr   error
 }
 
 func (m *mockStore) GetPlayerSettings(_ context.Context, playerID uuid.UUID) (store.PlayerSettings, error) {
+	if m.settingsErr != nil {
+		return store.PlayerSettings{}, m.settingsErr
+	}
 	var settings store.PlayerSettingMap
 	if m.allowInvites != "" {
 		v := m.allowInvites
 		settings.AllowGameInvites = &v
+	}
+	if m.allowDMs != "" {
+		v := m.allowDMs
+		settings.AllowDMs = &v
 	}
 	return store.PlayerSettings{PlayerID: playerID, Settings: settings}, nil
 }
@@ -47,7 +60,7 @@ func (m *mockStore) CheckActiveBan(_ context.Context, _ uuid.UUID) (*store.Ban, 
 	return m.ban, nil
 }
 func (m *mockStore) GetFriendship(_ context.Context, _, _ uuid.UUID) (store.Friendship, error) {
-	return m.friendship, nil
+	return m.friendship, m.friendshipErr
 }
 func (m *mockStore) GetMutedPlayers(_ context.Context, _ uuid.UUID) ([]store.PlayerMute, error) {
 	return m.mutes, nil
@@ -444,6 +457,80 @@ func TestCanInviteToGame_InvalidInput(t *testing.T) {
 	} {
 		if _, err := s.CanInviteToGame(context.Background(), req); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%s: got %v, want InvalidArgument", name, err)
+		}
+	}
+}
+
+// --- CanSendDirectMessage ----------------------------------------------------
+
+func TestCanSendDirectMessage(t *testing.T) {
+	sender, recipient := uuid.New(), uuid.New()
+	friends := store.Friendship{RequesterID: sender, AddresseeID: recipient, Status: store.FriendshipStatusAccepted}
+	pending := store.Friendship{RequesterID: sender, AddresseeID: recipient, Status: store.FriendshipStatusPending}
+	blockedBySender := store.Friendship{RequesterID: sender, AddresseeID: recipient, Status: store.FriendshipStatusBlocked}
+	blockedByRecipient := store.Friendship{RequesterID: recipient, AddresseeID: sender, Status: store.FriendshipStatusBlocked}
+
+	cases := []struct {
+		name        string
+		friendship  store.Friendship
+		allow       string
+		wantAllowed bool
+		wantReason  string
+	}{
+		{"default lets strangers send", store.Friendship{}, "", true, ""},
+		{"anyone lets strangers send", store.Friendship{}, store.AllowDMsAnyone, true, ""},
+		{"unknown value behaves as anyone", store.Friendship{}, "everyone", true, ""},
+		{"friends_only refuses strangers", store.Friendship{}, store.AllowDMsFriendsOnly, false, DMDeniedFriendsOnly},
+		{"friends_only refuses a pending request", pending, store.AllowDMsFriendsOnly, false, DMDeniedFriendsOnly},
+		{"friends_only lets friends send", friends, store.AllowDMsFriendsOnly, true, ""},
+		{"nobody refuses strangers", store.Friendship{}, store.AllowDMsNobody, false, DMDeniedNobody},
+		{"nobody refuses friends", friends, store.AllowDMsNobody, false, DMDeniedNobody},
+		{"a block by the recipient refuses", blockedByRecipient, store.AllowDMsAnyone, false, DMDeniedBlocked},
+		{"a block by the sender refuses", blockedBySender, store.AllowDMsAnyone, false, DMDeniedBlocked},
+		{"a block wins over nobody", blockedByRecipient, store.AllowDMsNobody, false, DMDeniedBlocked},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewServer(&mockStore{friendship: tc.friendship, allowDMs: tc.allow}, &mockPublisher{})
+			resp, err := s.CanSendDirectMessage(context.Background(), &userv1.CanSendDirectMessageRequest{
+				SenderId:    sender.String(),
+				RecipientId: recipient.String(),
+			})
+			if err != nil {
+				t.Fatalf("CanSendDirectMessage: %v", err)
+			}
+			if resp.Allowed != tc.wantAllowed || resp.Reason != tc.wantReason {
+				t.Fatalf("got allowed=%v reason=%q, want allowed=%v reason=%q",
+					resp.Allowed, resp.Reason, tc.wantAllowed, tc.wantReason)
+			}
+		})
+	}
+}
+
+func TestCanSendDirectMessage_InvalidInput(t *testing.T) {
+	s := NewServer(&mockStore{}, &mockPublisher{})
+	id := uuid.NewString()
+	for name, req := range map[string]*userv1.CanSendDirectMessageRequest{
+		"bad sender":    {SenderId: "nope", RecipientId: id},
+		"bad recipient": {SenderId: id, RecipientId: "nope"},
+		"empty ids":     {},
+		"self message":  {SenderId: id, RecipientId: id},
+	} {
+		if _, err := s.CanSendDirectMessage(context.Background(), req); status.Code(err) != codes.InvalidArgument {
+			t.Errorf("%s: got %v, want InvalidArgument", name, err)
+		}
+	}
+}
+
+func TestCanSendDirectMessage_StoreError(t *testing.T) {
+	req := &userv1.CanSendDirectMessageRequest{SenderId: uuid.NewString(), RecipientId: uuid.NewString()}
+	for name, st := range map[string]*mockStore{
+		"friendship": {friendshipErr: errors.New("db down")},
+		"settings":   {settingsErr: errors.New("db down")},
+	} {
+		s := NewServer(st, &mockPublisher{})
+		if _, err := s.CanSendDirectMessage(context.Background(), req); status.Code(err) != codes.Internal {
+			t.Errorf("%s: got %v, want Internal", name, err)
 		}
 	}
 }

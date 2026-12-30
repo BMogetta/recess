@@ -61,7 +61,7 @@ func main() {
 		panic(err)
 	}
 
-	// --- gRPC client to user-service (friendship checks) --------------------
+	// --- gRPC client to user-service (DM permission) ------------------------
 	userServiceAddr := config.Env("USER_SERVICE_ADDR", "user-service:9082")
 	userChecker, err := api.NewGRPCUserChecker(userServiceAddr)
 	if err != nil {

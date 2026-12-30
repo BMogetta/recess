@@ -83,11 +83,6 @@ type Store interface {
 	// when room-service is extracted.
 	IsRoomParticipant(ctx context.Context, roomID, playerID uuid.UUID) (bool, error)
 
-	// GetAllowDMs returns the receiver's allow_dms setting ("anyone", "friends_only", "nobody").
-	// Reads from public.player_settings (owned by user-service).
-	// Returns "anyone" (the default) if no settings row exists.
-	GetAllowDMs(ctx context.Context, playerID uuid.UUID) (string, error)
-
 	// RecordDMRead writes the audit:record task for an owner reading the
 	// conversation (sorted "a:b" player pair). newTask builds the task for
 	// the record ID that every page of this access shares (the open window's

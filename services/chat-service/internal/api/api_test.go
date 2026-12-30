@@ -32,8 +32,7 @@ type mockStore struct {
 	readMessages  map[uuid.UUID]bool
 	unreadCounts  map[uuid.UUID]int
 	saveDMErr     error
-	allowDMs      map[uuid.UUID]string // playerID → "anyone" | "friends_only" | "nobody"
-	tasks         []taskoutbox.Task    // task_outbox rows (audit:record)
+	tasks         []taskoutbox.Task // task_outbox rows (audit:record)
 	taskErr       error
 	dmReadWindows map[string]uuid.UUID // "actor|conversation" → open record ID
 	hideErr       error                // HideRoomMessage fails with it
@@ -47,7 +46,6 @@ func newMockStore() *mockStore {
 		reported:     make(map[uuid.UUID]bool),
 		readMessages: make(map[uuid.UUID]bool),
 		unreadCounts: make(map[uuid.UUID]int),
-		allowDMs:     make(map[uuid.UUID]string),
 	}
 }
 
@@ -197,39 +195,34 @@ func (m *mockStore) ReportDM(_ context.Context, messageID, _, _ uuid.UUID) error
 	return nil
 }
 
-func (m *mockStore) GetAllowDMs(_ context.Context, playerID uuid.UUID) (string, error) {
-	if v, ok := m.allowDMs[playerID]; ok {
-		return v, nil
-	}
-	return "anyone", nil
-}
-
 // --- mock user checker -------------------------------------------------------
 
+// mockUserChecker answers CanSendDirectMessage like user-service would: a
+// pair is allowed unless refuse names a reason for it. It records every call.
 type mockUserChecker struct {
-	status map[string]string // key: "playerA:playerB", symmetric
+	refuse map[string]string // key: "sender:recipient" -> refusal reason
 	err    error
+	calls  []string // "sender:recipient" per call
 }
 
 func newMockUserChecker() *mockUserChecker {
-	return &mockUserChecker{status: make(map[string]string)}
+	return &mockUserChecker{refuse: make(map[string]string)}
 }
 
-func (m *mockUserChecker) set(a, b uuid.UUID, status string) {
-	m.status[a.String()+":"+b.String()] = status
-	m.status[b.String()+":"+a.String()] = status
+func (m *mockUserChecker) deny(sender, recipient uuid.UUID, reason string) {
+	m.refuse[sender.String()+":"+recipient.String()] = reason
 }
 
-func (m *mockUserChecker) addFriendship(a, b uuid.UUID) { m.set(a, b, "accepted") }
-
-func (m *mockUserChecker) FriendshipStatus(_ context.Context, playerAID, playerBID string) (string, error) {
+func (m *mockUserChecker) CanSendDirectMessage(_ context.Context, senderID, recipientID string) (bool, string, error) {
+	key := senderID + ":" + recipientID
+	m.calls = append(m.calls, key)
 	if m.err != nil {
-		return "", m.err
+		return false, "", m.err
 	}
-	if s, ok := m.status[playerAID+":"+playerBID]; ok {
-		return s, nil
+	if reason, ok := m.refuse[key]; ok {
+		return false, reason, nil
 	}
-	return "none", nil
+	return true, "", nil
 }
 
 // --- helpers -----------------------------------------------------------------
@@ -876,77 +869,24 @@ func TestSendDM_EmptyContent(t *testing.T) {
 	}
 }
 
-// --- friends-only DM gate ----------------------------------------------------
+// --- DM permission gate (user-service CanSendDirectMessage) -------------------
 
-func TestSendDM_AllowDMs_Nobody(t *testing.T) {
-	st := newMockStore()
-	sender := uuid.New()
-	receiver := uuid.New()
-	st.allowDMs[receiver] = "nobody"
-
-	router := newTestRouterWithUC(st, newMockUserChecker())
-	rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
-		"content": "hello",
-	})
-
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("expected 403 for nobody, got %d: %s", rec.Code, rec.Body.String())
+func TestSendDM_PermissionRefused(t *testing.T) {
+	cases := []struct {
+		reason  string
+		wantMsg string
+	}{
+		{DMDeniedNobody, "player does not accept direct messages"},
+		{DMDeniedFriendsOnly, "player only accepts DMs from friends"},
+		{DMDeniedBlocked, "cannot send a direct message to this player"},
+		{"something_new", "cannot send a direct message to this player"},
 	}
-}
-
-func TestSendDM_FriendsOnly_NotFriend(t *testing.T) {
-	st := newMockStore()
-	sender := uuid.New()
-	receiver := uuid.New()
-	st.allowDMs[receiver] = "friends_only"
-
-	uc := newMockUserChecker() // no friendship added
-	router := newTestRouterWithUC(st, uc)
-	rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
-		"content": "hello",
-	})
-
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("expected 403 for non-friend, got %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestSendDM_FriendsOnly_IsFriend(t *testing.T) {
-	st := newMockStore()
-	sender := uuid.New()
-	receiver := uuid.New()
-	st.allowDMs[receiver] = "friends_only"
-
-	uc := newMockUserChecker()
-	uc.addFriendship(sender, receiver)
-
-	router := newTestRouterWithUC(st, uc)
-	rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
-		"content": "hello friend",
-	})
-
-	if rec.Code != http.StatusCreated {
-		t.Errorf("expected 201 for friend, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if len(st.directMsgs) != 1 {
-		t.Errorf("expected 1 DM stored, got %d", len(st.directMsgs))
-	}
-}
-
-// --- block gate --------------------------------------------------------------
-
-// A block in either direction stops DMs, even when the receiver accepts DMs
-// from anyone.
-func TestSendDM_Blocked_EitherDirection(t *testing.T) {
-	for _, allow := range []string{"anyone", "friends_only"} {
-		t.Run(allow, func(t *testing.T) {
+	for _, tc := range cases {
+		t.Run(tc.reason, func(t *testing.T) {
 			st := newMockStore()
-			sender := uuid.New()
-			receiver := uuid.New()
-			st.allowDMs[receiver] = allow
-
+			sender, receiver := uuid.New(), uuid.New()
 			uc := newMockUserChecker()
-			uc.set(sender, receiver, "blocked")
+			uc.deny(sender, receiver, tc.reason)
 
 			router := newTestRouterWithUC(st, uc)
 			rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
@@ -954,7 +894,14 @@ func TestSendDM_Blocked_EitherDirection(t *testing.T) {
 			})
 
 			if rec.Code != http.StatusForbidden {
-				t.Errorf("expected 403 for blocked pair, got %d: %s", rec.Code, rec.Body.String())
+				t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+			}
+			var body map[string]string
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if body["error"] != tc.wantMsg {
+				t.Errorf("error = %q, want %q", body["error"], tc.wantMsg)
 			}
 			if len(st.directMsgs) != 0 {
 				t.Errorf("expected no DM stored, got %d", len(st.directMsgs))
@@ -963,7 +910,31 @@ func TestSendDM_Blocked_EitherDirection(t *testing.T) {
 	}
 }
 
-func TestSendDM_RelationshipLookupFails_Rejects(t *testing.T) {
+func TestSendDM_PermissionAllowed_AsksForSenderAndRecipient(t *testing.T) {
+	st := newMockStore()
+	sender, receiver := uuid.New(), uuid.New()
+	uc := newMockUserChecker()
+
+	router := newTestRouterWithUC(st, uc)
+	rec := postJSONAs(t, router, "/api/v1/players/"+receiver.String()+"/dm", sender, sharedmw.RolePlayer, map[string]string{
+		"content": "hello",
+	})
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.directMsgs) != 1 {
+		t.Errorf("expected 1 DM stored, got %d", len(st.directMsgs))
+	}
+	want := sender.String() + ":" + receiver.String()
+	if len(uc.calls) != 1 || uc.calls[0] != want {
+		t.Errorf("calls = %v, want [%s]", uc.calls, want)
+	}
+}
+
+// Without an answer from user-service the DM is refused with 503 and not
+// stored: the gate fails closed.
+func TestSendDM_UserServiceUnavailable_FailsClosed(t *testing.T) {
 	st := newMockStore()
 	uc := newMockUserChecker()
 	uc.err = errors.New("user-service down")
@@ -973,23 +944,26 @@ func TestSendDM_RelationshipLookupFails_Rejects(t *testing.T) {
 		"content": "hello",
 	})
 
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("expected 500 when user-service fails, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("expected 503 when user-service fails, got %d: %s", rec.Code, rec.Body.String())
 	}
 	if len(st.directMsgs) != 0 {
 		t.Errorf("expected no DM stored, got %d", len(st.directMsgs))
 	}
 }
 
-func TestSendDM_NoUserChecker_Rejects(t *testing.T) {
+func TestSendDM_NoUserChecker_FailsClosed(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouterWithUC(st, nil)
 	rec := postJSONAs(t, router, "/api/v1/players/"+uuid.NewString()+"/dm", uuid.New(), sharedmw.RolePlayer, map[string]string{
 		"content": "hello",
 	})
 
-	if rec.Code != http.StatusForbidden {
-		t.Errorf("expected 403 without a user checker, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("expected 503 without a user checker, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.directMsgs) != 0 {
+		t.Errorf("expected no DM stored, got %d", len(st.directMsgs))
 	}
 }
 

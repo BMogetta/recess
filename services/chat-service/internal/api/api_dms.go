@@ -49,41 +49,25 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 			return
 		}
 
-		// --- Privacy gate: respect receiver's allow_dms setting -----------------
-		allowDMs, err := st.GetAllowDMs(r.Context(), receiverID)
-		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to fetch allow_dms setting", "receiver", receiverID, "error", err)
-			writeError(w, http.StatusInternalServerError, "failed to check recipient settings")
-			return
-		}
-		if allowDMs == "nobody" {
-			writeError(w, http.StatusForbidden, "player does not accept direct messages")
-			return
-		}
-
-		// --- Relationship gate: blocks (either direction) and friends_only ------
-		// Fails closed: without a user-service answer the DM is rejected, the
-		// same way the friends_only gate has always behaved.
+		// --- Permission gate: user-service decides (allow_dms, friends, blocks) --
+		// Fails closed: without an answer from user-service the DM is not
+		// stored. 503 rather than 403 because the refusal is about
+		// availability, not the recipient's choice, so the client may retry.
 		if uc == nil {
-			slog.WarnContext(r.Context(), "DM relationship gate: user checker unavailable, rejecting")
-			writeError(w, http.StatusForbidden, "cannot send a direct message to this player")
+			slog.WarnContext(r.Context(), "DM permission gate: user checker not configured, rejecting")
+			writeError(w, http.StatusServiceUnavailable, "dm permission check unavailable")
 			return
 		}
-		relationship, err := uc.FriendshipStatus(r.Context(), senderID.String(), receiverID.String())
+		allowed, reason, err := uc.CanSendDirectMessage(r.Context(), senderID.String(), receiverID.String())
 		if err != nil {
-			slog.ErrorContext(r.Context(), "failed to check relationship", "sender", senderID, "receiver", receiverID, "error", err)
-			writeError(w, http.StatusInternalServerError, "failed to verify relationship")
+			slog.ErrorContext(r.Context(), "DM permission gate: user-service call failed", "sender", senderID, "receiver", receiverID, "error", err)
+			writeError(w, http.StatusServiceUnavailable, "dm permission check unavailable")
 			return
 		}
-		if relationship == "blocked" {
-			writeError(w, http.StatusForbidden, "cannot send a direct message to this player")
+		if !allowed {
+			writeError(w, http.StatusForbidden, dmDeniedMessage(reason))
 			return
 		}
-		if allowDMs == "friends_only" && relationship != "accepted" {
-			writeError(w, http.StatusForbidden, "player only accepts DMs from friends")
-			return
-		}
-		// "anyone" (default) — proceed normally.
 
 		msg, err := st.SaveDM(r.Context(), senderID, receiverID, req.Content)
 		if err != nil {
@@ -104,6 +88,20 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 		})
 
 		writeJSON(w, http.StatusCreated, msg)
+	}
+}
+
+// dmDeniedMessage maps a CanSendDirectMessage refusal reason to the error
+// the sender sees. A block, or a reason this build does not know, gets the
+// generic message.
+func dmDeniedMessage(reason string) string {
+	switch reason {
+	case DMDeniedNobody:
+		return "player does not accept direct messages"
+	case DMDeniedFriendsOnly:
+		return "player only accepts DMs from friends"
+	default:
+		return "cannot send a direct message to this player"
 	}
 }
 
