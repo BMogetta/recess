@@ -486,7 +486,11 @@ function GameStage({
   if (fixture.isOver && fixture.team) statusText = teamSummary(t, game, fixture.team)
 
   return (
-    <div className={`${gameStyles.root} ${styles.stage}`} {...testId('preview-stage')}>
+    <div
+      className={`${gameStyles.root} ${styles.stage}`}
+      data-game-page=''
+      {...testId('preview-stage')}
+    >
       <div className={gameStyles.panel}>
         {!bare && (
           <div className={styles.stageTools}>

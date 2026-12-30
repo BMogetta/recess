@@ -617,16 +617,17 @@ body::before {
   opacity: var(--noise-opacity);
 }
 
-/* App shell: header on top, the routed page below. While a game viewport is
-   mounted the shell locks to the viewport height so the game fits it and
-   the page itself never scrolls. */
+/* App shell: header on top, the routed page below. While a live game page
+   (not a replay, which is a long scrolling page) shows a game viewport, the
+   shell locks to the viewport height so the game fits and the page itself
+   never scrolls. */
 .app-shell {
   display: flex;
   flex-direction: column;
   min-height: 100%;
 }
 
-.app-shell:has([data-game-viewport]) {
+.app-shell:has([data-game-page] [data-game-viewport]) {
   height: 100%;
   overflow: hidden;
 }

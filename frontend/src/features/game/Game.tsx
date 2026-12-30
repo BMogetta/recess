@@ -248,7 +248,11 @@ export function Game({ sessionId }: { sessionId: string }) {
   // --- Render ----------------------------------------------------------------
 
   return (
-    <div className={`${styles.root} page-enter`} {...testAttr('socket-status', socketStatus)}>
+    <div
+      className={`${styles.root} page-enter`}
+      data-game-page=''
+      {...testAttr('socket-status', socketStatus)}
+    >
       <div className={styles.panel}>
         <GameTopBar
           gameId={session.game_id}

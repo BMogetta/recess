@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { testId } from '@/utils/testId'
@@ -40,7 +41,8 @@ export function RoundSummary({
       : t('centralyard.summary.matchDraw')
   }
 
-  return (
+  // Portaled to <body> so the GameViewport size container cannot clip it.
+  return createPortal(
     <div className={styles.overlay}>
       <div
         ref={trapRef}
@@ -140,7 +142,8 @@ export function RoundSummary({
           </button>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

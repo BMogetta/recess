@@ -307,6 +307,12 @@
   justify-content: center;
 }
 
+/* Renderers built on GameViewport fill their parent, so a replay gives them
+   a definite box inside its scrolling page. */
+.replayBoard:has([data-game-viewport]) {
+  height: min(80dvh, 720px);
+}
+
 .replayControls {
   display: flex;
   align-items: center;
