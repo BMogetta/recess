@@ -154,15 +154,6 @@ func getJSON(t *testing.T, router http.Handler, path string, playerIDs ...uuid.U
 	return w
 }
 
-func deleteJSONAs(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string) *httptest.ResponseRecorder {
-	t.Helper()
-	req := httptest.NewRequest(http.MethodDelete, path, nil)
-	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", role))
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-	return w
-}
-
 // deleteJSONBodyAs sends an authenticated DELETE with a JSON body.
 func deleteJSONBodyAs(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string, body any) *httptest.ResponseRecorder {
 	t.Helper()
