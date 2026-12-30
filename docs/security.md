@@ -314,7 +314,8 @@ Two layers:
    | `ban` | user-service `POST /api/v1/admin/players/{id}/ban` | 30 |
    | `unban` | user-service `DELETE /api/v1/admin/bans/{id}` | 30 |
    | `role_change` | user-service `PUT /api/v1/admin/players/{id}/role` | 10 |
-   | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
+   | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
+   | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
    not implemented.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

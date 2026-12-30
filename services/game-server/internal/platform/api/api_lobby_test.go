@@ -960,3 +960,28 @@ func TestAdminRoutes_RoleMatrix(t *testing.T) {
 		})
 	}
 }
+
+// Force-closes are budgeted per admin: past the limit the request answers
+// 429 and the session keeps running.
+func TestForceCloseSession_RateLimited(t *testing.T) {
+	t.Setenv("ADMIN_RATE_LIMIT_FORCE_CLOSE_PER_HOUR", "1")
+	rdb, _ := sharedtestutil.NewTestRedis(t)
+	s := newFakeStore()
+	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
+	rt := runtime.New(s, reg, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, rdb, nil)
+	_, _, first := setupActiveSession(t, router, s)
+	_, _, second := setupActiveSession(t, router, s)
+	admin := uuid.New()
+
+	if w := forceCloseAs(t, router, first, admin, "manager"); w.Code != http.StatusNoContent {
+		t.Fatalf("first close: got %d: %s", w.Code, w.Body.String())
+	}
+	w := forceCloseAs(t, router, second, admin, "manager")
+	if w.Code != http.StatusTooManyRequests {
+		t.Fatalf("second close: got %d, want 429: %s", w.Code, w.Body.String())
+	}
+	if s.Sessions[uuid.MustParse(second)].FinishedAt != nil {
+		t.Fatal("a rate-limited force-close must leave the session running")
+	}
+}
