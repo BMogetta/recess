@@ -24,6 +24,13 @@ describe('CardFace', () => {
     expect(screen.getByText(CARD_META.ping.effect)).toBeInTheDocument()
   })
 
+  // The engine forces Encrypted Key only when the hand also holds Reboot or
+  // Swap, so the card text must say exactly that.
+  it('states the Encrypted Key forced-play rule', () => {
+    render(<CardFace card='encrypted_key' />)
+    expect(screen.getByText('Must be played if you also hold REBOOT or SWAP.')).toBeInTheDocument()
+  })
+
   it('renders value in header and footer', () => {
     const { container } = render(<CardFace card='sniffer' />)
     const values = container.querySelectorAll('[class*="value"]')

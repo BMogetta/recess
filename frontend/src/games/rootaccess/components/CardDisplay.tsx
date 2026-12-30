@@ -67,7 +67,7 @@ const CARD_META: Record<CardName, CardMeta> = {
   encrypted_key: {
     label: 'ENCRYPTED_KEY',
     value: 8,
-    effect: 'Must discard if you detect a REBOOT or SWAP nearby.',
+    effect: 'Must be played if you also hold REBOOT or SWAP.',
   },
   root: {
     label: 'ROOT',

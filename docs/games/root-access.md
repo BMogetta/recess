@@ -133,7 +133,7 @@ Every played card first goes to the player's discard pile, then its effect resol
   - The turn passes only after the resolution move.
   - **Timeout while pending:** if the turn timer runs out before the player resolves, the Debugger is settled as if they kept their own card: the drawn cards return to the bottom of the deck in the order they were drawn, then the player is eliminated and their own card is discarded face-up like any eliminated hand (a Backdoor counts, section 7). The drawn cards are never revealed. The next player takes a normal turn.
 - **Swap (7):** the actor and the target exchange their remaining cards.
-- **Encrypted Key (8):** no effect. Forced when held with Swap or Reboot (section 5).
+- **Encrypted Key (8):** no effect. Forced when held with Swap or Reboot (section 5). The card text in the UI states the same rule: "Must be played if you also hold REBOOT or SWAP."
 - **Root (9):** playing it eliminates you. It also eliminates you if it is discarded by a Reboot. A Root that goes to the discard pile because you were eliminated for another reason changes nothing.
 
 **Elimination:** an eliminated player's remaining card is discarded face-up, they take no more turns in the round and cannot be targeted. A Backdoor discarded because of elimination counts as a Backdoor played (section 7). They rejoin at the start of the next round.
@@ -207,7 +207,6 @@ The text leaves room for the readings below. Each is what the code does; please 
 10. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
 11. **Missing locale keys:** the rules panel uses `turnFlowDraw`, `turnFlowPlay`, `turnFlowDebugger`, `winHighestCard`, `winBackdoorBonus` and `ruleEncryptedKey`, which do not exist in the English or Spanish locale files (those define `drawCard`, `playCard`, `debuggerRule`, `winHighest`, `winBackdoor` and `ruleEncrypted`). The panel's section texts therefore do not resolve to the intended strings. The card table (names, quantities, effects) and the token table are hard-coded in English in the component.
 12. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
-13. **Rules-panel effect text:** Encrypted Key reads "Must discard if you detect a REBOOT or SWAP nearby" in the card table; the engine rule is "must play the Encrypted Key if you also hold Swap or Reboot".
 
 ---
 
