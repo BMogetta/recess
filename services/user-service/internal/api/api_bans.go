@@ -34,7 +34,17 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 				writeError(w, http.StatusBadRequest, "invalid expires_at format, expected RFC3339")
 				return
 			}
+			if !t.After(time.Now()) {
+				// A ban that is already over would still publish
+				// player.banned and sign the player out everywhere.
+				writeError(w, http.StatusBadRequest, "expires_at must be in the future")
+				return
+			}
 			expiresAt = &t
+		}
+		if req.Reason != nil && tooLong(*req.Reason) {
+			writeError(w, http.StatusBadRequest, "reason is too long")
+			return
 		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
@@ -129,6 +130,15 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// maxReasonLen caps free-text moderation fields (ban reason, report reason,
+// report resolution). It matches the maxLength in their JSON Schemas and is
+// checked in handlers too so the limit holds without the schema middleware.
+const maxReasonLen = 500
+
+func tooLong(s string) bool {
+	return utf8.RuneCountInString(s) > maxReasonLen
 }
 
 func decodeJSON(r *http.Request, v any) error {

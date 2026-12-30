@@ -193,7 +193,7 @@ export type ApplyMoveRequest = z.infer<typeof applyMoveRequestSchema>
 export const applyMoveResponseSchema = z.object({ "move_number": z.number().int(), "is_over": z.boolean() })
 export type ApplyMoveResponse = z.infer<typeof applyMoveResponseSchema>
 
-export const createReportRequestSchema = z.object({ "reported_id": z.string().min(1), "reason": z.string().min(1), "context": z.any().optional() })
+export const createReportRequestSchema = z.object({ "reported_id": z.string().min(1), "reason": z.string().min(1).max(500), "context": z.any().optional() })
 export type CreateReportRequest = z.infer<typeof createReportRequestSchema>
 
 export const createRoomRequestSchema = z.object({ "game_id": z.string().min(1), "turn_timeout_secs": z.number().int().gte(5).optional() })
@@ -259,7 +259,7 @@ export const getSessionResponseSchema = z.object({
 })
 export type GetSessionResponse = z.infer<typeof getSessionResponseSchema>
 
-export const issueBanRequestSchema = z.object({ "reason": z.string().optional(), "expires_at": z.string().optional() })
+export const issueBanRequestSchema = z.object({ "reason": z.string().max(500).optional(), "expires_at": z.string().optional() })
 export type IssueBanRequest = z.infer<typeof issueBanRequestSchema>
 
 export const joinRoomRequestSchema = z.object({ "code": z.string().min(1) })
@@ -314,7 +314,7 @@ export type RemoveBotRequest = z.infer<typeof removeBotRequestSchema>
 export const reportDmRequestSchema = z.object({ "message_id": z.string().min(1) })
 export type ReportDmRequest = z.infer<typeof reportDmRequestSchema>
 
-export const reviewReportRequestSchema = z.object({ "resolution": z.string().optional(), "ban_id": z.string().optional() })
+export const reviewReportRequestSchema = z.object({ "resolution": z.string().max(500).optional(), "ban_id": z.string().optional() })
 export type ReviewReportRequest = z.infer<typeof reviewReportRequestSchema>
 
 export const sendDmRequestSchema = z.object({ "content": z.string().min(1) })

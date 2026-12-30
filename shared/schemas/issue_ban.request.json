@@ -4,7 +4,7 @@
   "title": "IssueBanRequest",
   "type": "object",
   "properties": {
-    "reason": { "type": "string" },
+    "reason": { "type": "string", "maxLength": 500 },
     "expires_at": { "type": "string" }
   }
 }

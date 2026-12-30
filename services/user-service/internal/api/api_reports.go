@@ -38,6 +38,10 @@ func handleCreateReport(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "reason is required")
 			return
 		}
+		if tooLong(req.Reason) {
+			writeError(w, http.StatusBadRequest, "reason is too long")
+			return
+		}
 		reportedID, err := uuid.Parse(req.ReportedID)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid reported_id")
@@ -127,6 +131,11 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 		}
 		if err := decodeJSON(r, &req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+
+		if req.Resolution != nil && tooLong(*req.Resolution) {
+			writeError(w, http.StatusBadRequest, "resolution is too long")
 			return
 		}
 
