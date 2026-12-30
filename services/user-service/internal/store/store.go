@@ -209,7 +209,9 @@ type Store interface {
 
 	// Admin — players
 	ListPlayers(ctx context.Context, limit, offset int) ([]Player, error)
-	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) error
+	// SetPlayerRole changes a player's role and, when it actually changes,
+	// revokes every refresh token family of the player, returning their IDs.
+	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) (revokedSessions []uuid.UUID, err error)
 	GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) // ErrNotFound if missing
 
 	// Admin — allowed emails

@@ -53,6 +53,17 @@ const (
 	EventRoomUnsubscribed EventType = "room_unsubscribed"
 )
 
+// Close codes ws-gateway sends when it ends a socket (RFC 6455 private range).
+const (
+	// CloseTokenExpired: the access token the socket was opened with reached
+	// its exp. The client refreshes and reconnects.
+	CloseTokenExpired = 4001
+	// CloseSessionRevoked: the socket's refresh token family was revoked
+	// (logout, refresh token reuse, role change) or the player was banned.
+	// The client must not reconnect with the same session.
+	CloseSessionRevoked = 4003
+)
+
 // SpectatorBlocklist lists events that must never be delivered to spectators.
 var SpectatorBlocklist = map[EventType]bool{
 	EventRematchVote:      true,

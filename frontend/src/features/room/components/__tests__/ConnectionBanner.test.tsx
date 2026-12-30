@@ -22,4 +22,11 @@ describe('ConnectionBanner', () => {
     render(<ConnectionBanner status='disconnected' />)
     expect(screen.getByText('Disconnected. Please refresh the page.')).toBeInTheDocument()
   })
+
+  it('shows the too many tabs message in a live region', () => {
+    render(<ConnectionBanner status='too_many_tabs' />)
+    const banner = screen.getByRole('status')
+    expect(banner).toHaveAttribute('aria-live', 'polite')
+    expect(banner).toHaveTextContent('Too many tabs are open')
+  })
 })

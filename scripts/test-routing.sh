@@ -172,6 +172,20 @@ echo ""
 # Traefik's own metrics live on the internal `metrics` entrypoint. Any 200 on
 # :80 must be the frontend's SPA fallback, never a Prometheus exposition.
 echo "internal endpoints (not public):"
+# /auth/bot-login is left out of the auth-service route (bot-runner calls
+# auth-service directly). Reaching auth-service through Traefik would show
+# as its 401 (no secret) or as its proxy refusal (X-Internal-Only header).
+bot_headers=$(curl -s -o /dev/null -D - -w "%{http_code}" -X POST "$BASE/auth/bot-login" 2>/dev/null || true)
+bot_status=$(printf '%s' "$bot_headers" | tail -n 1)
+if [ "$bot_status" = "401" ] || printf '%s' "$bot_headers" | grep -qi '^x-internal-only:'; then
+  echo -e "  ${RED}✗${NC} POST /auth/bot-login reaches auth-service on the public entrypoint ($bot_status)"
+  FAIL=$((FAIL + 1))
+  record "POST /auth/bot-login" "none (internal)" "fail"
+else
+  echo -e "  ${GREEN}✓${NC} POST /auth/bot-login not routed to auth-service ($bot_status)"
+  PASS=$((PASS + 1))
+  record "POST /auth/bot-login" "none (internal)" "pass"
+fi
 if curl -s "$BASE/metrics" 2>/dev/null | grep -q '^# HELP traefik_'; then
   echo -e "  ${RED}✗${NC} GET /metrics serves Traefik metrics on the public entrypoint"
   FAIL=$((FAIL + 1))

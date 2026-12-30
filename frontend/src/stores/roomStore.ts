@@ -4,7 +4,7 @@ import { useSocketStore } from './socketStore'
 
 interface RoomState {
   activeRoomId: string | null
-  roomSocketStatus: 'connecting' | 'connected' | 'reconnecting' | 'disconnected'
+  roomSocketStatus: 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'too_many_tabs'
 
   view: RoomView | null
   setView: (view: RoomView) => void
@@ -24,6 +24,14 @@ interface RoomState {
   presenceMap: Record<string, boolean>
   setPlayerPresence: (playerId: string, online: boolean) => void
 
+  /**
+   * Set when ws-gateway dropped this tab from the room it was in
+   * (room_unsubscribed): the player left elsewhere or spectating was turned
+   * off. The UI reads it to return to the lobby with a notice, then clears it.
+   */
+  roomAccessLost: string | null
+  clearRoomAccessLost: () => void
+
   joinRoom: (roomId: string) => void
   leaveRoom: () => void
   handleMatchReady: (roomId: string) => void
@@ -41,8 +49,11 @@ const roomDefaults = {
 export const useRoomStore = create<RoomState>((set, get) => ({
   activeRoomId: null,
   roomSocketStatus: 'disconnected',
+  roomAccessLost: null,
 
   ...roomDefaults,
+
+  clearRoomAccessLost: () => set({ roomAccessLost: null }),
 
   setView: view => set({ view }),
   setOwnerId: id => set({ ownerId: id }),
@@ -105,7 +116,18 @@ useSocketStore.subscribe((state, prev) => {
       useRoomStore.setState({ roomSocketStatus: 'reconnecting' })
     if (event.type === 'ws_disconnected')
       useRoomStore.setState({ roomSocketStatus: 'disconnected' })
+    if (event.type === 'ws_too_many_tabs')
+      useRoomStore.setState({ roomSocketStatus: 'too_many_tabs' })
     if (event.type === 'room_subscribed') useRoomStore.setState({ roomSocketStatus: 'connected' })
+    if (event.type === 'room_unsubscribed' && event.payload.room_id === store.activeRoomId) {
+      // The gateway already forgot the room, so it will not re-subscribe.
+      useRoomStore.setState({
+        activeRoomId: null,
+        roomSocketStatus: 'disconnected',
+        ...roomDefaults,
+        roomAccessLost: event.payload.room_id,
+      })
+    }
     if (event.type === 'presence_update') {
       store.setPlayerPresence(event.payload.player_id, event.payload.online)
     }

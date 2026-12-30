@@ -183,7 +183,11 @@ type setRoleRequest struct {
 }
 
 // PUT /api/v1/admin/players/{playerID}/role
-func handleSetPlayerRole(st store.Store) http.HandlerFunc {
+//
+// A role change revokes the target's refresh token families: their access
+// tokens carry the old role, and the services that trust the JWT role would
+// otherwise honor it until the tokens expire. The player signs in again.
+func handleSetPlayerRole(st store.Store, pub *Publisher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
 		if err != nil {
@@ -208,7 +212,7 @@ func handleSetPlayerRole(st store.Store) http.HandlerFunc {
 			}
 		}
 
-		err = st.SetPlayerRole(r.Context(), playerID, req.Role)
+		revoked, err := st.SetPlayerRole(r.Context(), playerID, req.Role)
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "player not found")
 			return
@@ -221,6 +225,9 @@ func handleSetPlayerRole(st store.Store) http.HandlerFunc {
 			slog.ErrorContext(r.Context(), "admin: set player role", "player_id", playerID, "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to set role")
 			return
+		}
+		if len(revoked) > 0 {
+			pub.PublishSessionsRevoked(r.Context(), playerID, revoked, "role_changed")
 		}
 		logAudit(r.Context(), st, callerID, "role_changed", "player", playerID.String(), map[string]any{
 			"new_role": string(req.Role),

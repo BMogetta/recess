@@ -5,12 +5,9 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/google/uuid"
-	authjwt "github.com/recess/auth-service/internal/jwt"
 	"github.com/recess/shared/config"
-	"github.com/recess/shared/middleware"
 )
 
 // BotServiceSecret returns the configured secret used by bot-runner to
@@ -81,26 +78,10 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionID, err := h.store.CreateSession(r.Context(), CreateSessionParams{
-		PlayerID:       player.ID,
-		UserAgent:      r.UserAgent(),
-		AcceptLanguage: r.Header.Get("Accept-Language"),
-		IPAddress:      clientIP(r),
-		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
-	})
-	if err != nil {
-		slog.ErrorContext(r.Context(), "auth: create bot session", "player_id", player.ID, "error", err)
-	}
-
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
-	if err != nil {
+	if err := h.startFamily(w, r, player); err != nil {
+		slog.ErrorContext(r.Context(), "auth: start bot session", "player_id", player.ID, "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
-	}
-
-	authjwt.SetSessionCookie(w, token, h.secure)
-	if sessionID != uuid.Nil {
-		authjwt.SetRefreshCookie(w, sessionID.String(), h.secure)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

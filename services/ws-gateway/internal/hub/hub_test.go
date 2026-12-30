@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	sharedws "github.com/recess/shared/ws"
 )
 
 func newTestClient(h *Hub, roomID, playerID uuid.UUID, spectator bool) *Client {
@@ -80,16 +81,36 @@ func TestDisconnectPlayer(t *testing.T) {
 
 	h.DisconnectPlayer(playerID)
 
-	// Both clients should receive nil on their send channels
+	// Both clients are closed with the session revoked code.
 	for i, c := range []*Client{c1, c2} {
-		select {
-		case msg := <-c.send:
-			if msg != nil {
-				t.Errorf("client %d: expected nil signal, got data", i)
-			}
-		default:
-			t.Errorf("client %d: expected nil signal on send channel", i)
+		if _, open := <-c.send; open {
+			t.Errorf("client %d: send channel still open", i)
 		}
+		if c.closeCode != sharedws.CloseSessionRevoked {
+			t.Errorf("client %d: close code = %d, want %d", i, c.closeCode, sharedws.CloseSessionRevoked)
+		}
+	}
+}
+
+func TestDisconnectSession_OnlyThatFamily(t *testing.T) {
+	h := New(nil)
+	playerID := uuid.New()
+	revoked := newTestClient(h, uuid.Nil, playerID, false)
+	revoked.SetSession("fam-a", time.Time{})
+	other := newTestClient(h, uuid.Nil, playerID, false)
+	other.SetSession("fam-b", time.Time{})
+	h.SubscribePlayer(playerID, revoked)
+	h.SubscribePlayer(playerID, other)
+
+	h.DisconnectSession(playerID, "fam-a")
+
+	if _, open := <-revoked.send; open || revoked.closeCode != sharedws.CloseSessionRevoked {
+		t.Errorf("revoked family: open=%v code=%d", open, revoked.closeCode)
+	}
+	select {
+	case <-other.send:
+		t.Error("other family's client was signalled")
+	default:
 	}
 }
 
@@ -720,16 +741,11 @@ func TestMultipleDisconnectPlayer(t *testing.T) {
 
 	h.SubscribePlayer(playerID, c)
 
-	// First disconnect sends nil signal.
+	// First disconnect closes the send channel.
 	h.DisconnectPlayer(playerID)
 
-	select {
-	case msg := <-c.send:
-		if msg != nil {
-			t.Error("expected nil signal")
-		}
-	default:
-		t.Error("expected nil signal on send channel")
+	if _, open := <-c.send; open {
+		t.Error("expected the send channel to be closed")
 	}
 
 	// Second call should not panic (clients still in map until unsubscribed by ReadPump).

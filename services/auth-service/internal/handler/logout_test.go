@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -12,24 +12,37 @@ import (
 	"github.com/go-chi/chi/v5"
 	gojwt "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/shared/middleware"
+	"github.com/recess/shared/testutil"
+	"github.com/redis/go-redis/v9"
 )
 
 // newAuthServer serves the real /auth routes with a cookie jar client, so
 // cookie Path scoping behaves as it does in a browser.
 func newAuthServer(t *testing.T, st *mockStore) (*httptest.Server, *http.Client) {
 	t.Helper()
+	srv, c, _ := newAuthServerWithDenylist(t, st)
+	return srv, c
+}
+
+// newAuthServerWithDenylist wires the real revocation announcer and the
+// denylist-checking middleware on an in-memory Redis.
+func newAuthServerWithDenylist(t *testing.T, st *mockStore) (*httptest.Server, *http.Client, *redis.Client) {
+	t.Helper()
 	t.Setenv("TEST_MODE", "true")
+	rdb, _ := testutil.NewTestRedis(t)
 	h := newHandler(st)
+	h.revoker = revocation.New(rdb)
 	r := chi.NewRouter()
-	h.Mount(r, middleware.Require(h.jwtSecret))
+	h.Mount(r, middleware.Require(h.jwtSecret, middleware.NewRedisDenylist(rdb)))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return srv, &http.Client{Jar: jar}
+	return srv, &http.Client{Jar: jar}, rdb
 }
 
 func post(t *testing.T, c *http.Client, u string, cookies ...*http.Cookie) *http.Response {
@@ -116,7 +129,7 @@ func TestLogout_WithExpiredAccessToken(t *testing.T) {
 	st := newMockStore()
 	playerID := uuid.New()
 	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
-	sessID, _ := st.CreateSession(context.Background(), CreateSessionParams{PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour)})
+	sessID, _ := st.newFamily(t, playerID)
 	srv, client := newAuthServer(t, st)
 	h := newHandler(st)
 
@@ -125,8 +138,8 @@ func TestLogout_WithExpiredAccessToken(t *testing.T) {
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("logout with expired token: got %d, want 204", resp.StatusCode)
 	}
-	if _, err := st.GetSession(context.Background(), sessID); err == nil {
-		t.Fatal("session still active after logout")
+	if st.familyActive(sessID) {
+		t.Fatal("family still active after logout")
 	}
 	cleared := 0
 	for _, c := range resp.Cookies() {
@@ -159,19 +172,18 @@ func TestLogout_RejectsMissingOrForgedToken(t *testing.T) {
 func TestLogout_CannotRevokeAnotherPlayersSession(t *testing.T) {
 	st := newMockStore()
 	alice, bob := uuid.New(), uuid.New()
-	bobSess, _ := st.CreateSession(context.Background(), CreateSessionParams{PlayerID: bob, ExpiresAt: time.Now().Add(time.Hour)})
+	bobSess, _ := st.newFamily(t, bob)
 	srv, client := newAuthServer(t, st)
 	h := newHandler(st)
 
 	tok := expiredToken(t, h.jwtSecret, alice, bobSess)
 	resp := post(t, client, srv.URL+"/auth/logout",
-		&http.Cookie{Name: middleware.CookieName, Value: tok},
-		&http.Cookie{Name: middleware.RefreshCookieName, Value: bobSess.String()})
+		&http.Cookie{Name: middleware.CookieName, Value: tok})
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("logout: %d", resp.StatusCode)
 	}
-	if _, err := st.GetSession(context.Background(), bobSess); err != nil {
-		t.Fatal("alice's logout revoked bob's session")
+	if !st.familyActive(bobSess) {
+		t.Fatal("alice's logout revoked bob's family")
 	}
 }
 
@@ -186,20 +198,65 @@ func TestLoginTokens_CarrySessionID(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = resp.Body.Close()
-	var access, refresh string
+	var access string
 	for _, c := range resp.Cookies() {
-		switch c.Name {
-		case middleware.CookieName:
+		if c.Name == middleware.CookieName {
 			access = c.Value
-		case middleware.RefreshCookieName:
-			refresh = c.Value
 		}
 	}
 	claims, err := middleware.VerifyToken(newHandler(st).jwtSecret, access)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if claims.SessionID == "" || claims.SessionID != refresh {
-		t.Fatalf("sid = %q, refresh session = %q", claims.SessionID, refresh)
+	sid, err := uuid.Parse(claims.SessionID)
+	if err != nil || !st.familyActive(sid) {
+		t.Fatalf("sid = %q is not an active family", claims.SessionID)
+	}
+}
+
+// Logout locks out the family's access token at once, not when it expires:
+// a copy of the cookie taken before logout is refused by the middleware.
+func TestLogout_DenylistsTheAccessToken(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	srv, client, _ := newAuthServerWithDenylist(t, st)
+
+	resp, err := client.Get(srv.URL + "/auth/test-login?player_id=" + playerID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	base, _ := url.Parse(srv.URL + "/")
+	var access *http.Cookie
+	for _, c := range client.Jar.Cookies(base) {
+		if c.Name == middleware.CookieName {
+			access = c
+		}
+	}
+	if access == nil {
+		t.Fatal("no access cookie after login")
+	}
+	me := func() *http.Response {
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/auth/me", nil)
+		req.AddCookie(&http.Cookie{Name: middleware.CookieName, Value: access.Value})
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := me(); r.StatusCode != http.StatusOK {
+		t.Fatalf("/auth/me before logout: %d", r.StatusCode)
+	}
+	if resp := post(t, client, srv.URL+"/auth/logout"); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: %d", resp.StatusCode)
+	}
+	r := me()
+	defer r.Body.Close()
+	var body map[string]string
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if r.StatusCode != http.StatusUnauthorized || body["error"] != "session_revoked" {
+		t.Fatalf("/auth/me after logout: %d %v, want 401 session_revoked", r.StatusCode, body)
 	}
 }

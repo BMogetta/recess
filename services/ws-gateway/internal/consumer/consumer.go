@@ -2,7 +2,8 @@
 //
 // Subscribed channels:
 //
-//   - player.session.revoked  → disconnect the player's WebSocket connection
+//   - player.session.revoked  → close the sockets of the revoked family, or
+//     every socket of the player when session_id is empty (ban)
 //   - admin.broadcast.sent    → fan out broadcast message to all connected clients
 //
 // # Why Pub/Sub here (and not Streams or Asynq)
@@ -61,6 +62,7 @@ const (
 // Disconnector is the interface used to close player WS connections.
 type Disconnector interface {
 	DisconnectPlayer(playerID uuid.UUID)
+	DisconnectSession(playerID uuid.UUID, sessionID string)
 }
 
 // Broadcaster is the interface used to send messages to all connected clients.
@@ -127,9 +129,17 @@ func (c *Consumer) handleSessionRevoked(ctx context.Context, payload string) (er
 		return fmt.Errorf("invalid player_id: %w", err)
 	}
 
-	c.hub.DisconnectPlayer(playerID)
-	c.log.InfoContext(ctx, "ws: disconnected player on session revoked",
+	// An empty session_id (ban) closes every socket of the player; otherwise
+	// only the revoked family's sockets close, so a logout on one device
+	// leaves the player's other devices connected.
+	if evt.SessionID == "" {
+		c.hub.DisconnectPlayer(playerID)
+	} else {
+		c.hub.DisconnectSession(playerID, evt.SessionID)
+	}
+	c.log.InfoContext(ctx, "ws: disconnected on session revoked",
 		"player_id", playerID,
+		"session_id", evt.SessionID,
 		"reason", evt.Reason,
 		"event_id", evt.EventID,
 	)

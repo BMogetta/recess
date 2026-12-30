@@ -50,7 +50,18 @@ type fakeAPI struct {
 	// closeRoomAfter: the server closes the room socket after this many
 	// human moves (a gateway restart). Zero keeps it open.
 	closeRoomAfter int
-	humanMoves     int
+	// closeRoomCode, with closeRoomAfter, sends this close frame first, the
+	// way ws-gateway ends a socket whose token expired (4001) or whose
+	// session was revoked (4003).
+	closeRoomCode int
+	humanMoves    int
+	// closePlayerOnFirstJoin: the first queue join closes the player socket
+	// with this close code instead of sending match_found.
+	closePlayerOnFirstJoin int
+	queueJoins             int
+	// trace records logins and socket handshakes in order ("login",
+	// "player", "room").
+	trace []string
 	// lateRoomSubscribe: the room subscription lands this long after the
 	// bot's room socket handshake, so game_ready and the first human move
 	// are broadcast to nobody. Without it the fake holds those broadcasts
@@ -109,10 +120,27 @@ func (f *fakeAPI) start() *httptest.Server {
 	f.state = st
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /auth/bot-login", func(w http.ResponseWriter, r *http.Request) {
+		f.record("login")
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /api/v1/queue", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
+		f.mu.Lock()
+		f.queueJoins++
+		join := f.queueJoins
+		f.mu.Unlock()
+		if f.closePlayerOnFirstJoin != 0 {
+			if join == 1 {
+				go func() {
+					f.awaitPlayerDials(1)
+					closeWithCode(f.playerConn(), f.closePlayerOnFirstJoin)
+				}()
+				return
+			}
+			// The next join comes from a new socket: wait until the fake
+			// registered it, or match_found would go to the closed one.
+			f.awaitPlayerDials(join)
+		}
 		switch {
 		case f.released:
 			go f.sendToPlayer(evtQueueLeft, map[string]any{"reason": "backfill_released"})
@@ -206,7 +234,8 @@ func (f *fakeAPI) start() *httptest.Server {
 		}
 		f.mu.Lock()
 		f.player = &wsConn{c: c}
-		close(f.playerJoined)
+		f.trace = append(f.trace, "player")
+		closeOnce(f.playerJoined)
 		f.mu.Unlock()
 		drain(c)
 	})
@@ -221,13 +250,67 @@ func (f *fakeAPI) start() *httptest.Server {
 		time.Sleep(f.lateRoomSubscribe)
 		f.mu.Lock()
 		f.room = &wsConn{c: c}
-		close(f.roomJoined)
+		f.trace = append(f.trace, "room")
+		closeOnce(f.roomJoined)
 		f.mu.Unlock()
 		drain(c)
 	})
 	srv := httptest.NewServer(mux)
 	f.t.Cleanup(srv.Close)
 	return srv
+}
+
+func closeOnce(ch chan struct{}) {
+	select {
+	case <-ch:
+	default:
+		close(ch)
+	}
+}
+
+func (f *fakeAPI) record(step string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.trace = append(f.trace, step)
+}
+
+func (f *fakeAPI) traceCopy() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.trace...)
+}
+
+func (f *fakeAPI) count(step string) int {
+	n := 0
+	for _, s := range f.traceCopy() {
+		if s == step {
+			n++
+		}
+	}
+	return n
+}
+
+// awaitPlayerDials waits until the bot opened n player sockets.
+func (f *fakeAPI) awaitPlayerDials(n int) {
+	deadline := time.Now().Add(5 * time.Second)
+	for f.count("player") < n {
+		if time.Now().After(deadline) {
+			f.t.Errorf("the bot opened %d player sockets, want %d", f.count("player"), n)
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// closeWithCode ends a socket with a close frame, like ws-gateway does.
+func closeWithCode(w *wsConn, code int) {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	_ = w.c.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, ""), time.Now().Add(time.Second))
+	_ = w.c.Close()
 }
 
 func drain(c *websocket.Conn) {
@@ -298,7 +381,11 @@ func (f *fakeAPI) apply(player string, payload map[string]any) error {
 	if player == f.humanID {
 		f.humanMoves++
 		if f.closeRoomAfter > 0 && f.humanMoves == f.closeRoomAfter && f.room != nil {
-			_ = f.room.c.Close()
+			if f.closeRoomCode != 0 {
+				go closeWithCode(f.room, f.closeRoomCode)
+			} else {
+				_ = f.room.c.Close()
+			}
 			return nil
 		}
 	}
@@ -374,7 +461,7 @@ func runBackfillGame(t *testing.T, r *Runner, f *fakeAPI) error {
 			return
 		}
 		defer func() { _ = roomWS.Close() }()
-		done <- r.playGame(ctx, roomWS, mr.SessionID, r.log)
+		done <- r.playGame(ctx, roomWS, mr.RoomID, mr.SessionID, r.log)
 	}()
 	select {
 	case err := <-done:

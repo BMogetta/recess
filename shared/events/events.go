@@ -258,13 +258,16 @@ type AchievementUnlocked struct {
 // ─── auth-service events ──────────────────────────────────────────────────────
 
 // Channel: player.session.revoked
-// Published by: auth-service when a session is explicitly revoked
-// (logout, new login on another device, or triggered by player.banned).
+// Published by: auth-service when it revokes a refresh token family (logout,
+// refresh token reuse, or every family of a player on player.banned), and by
+// user-service for every family of a player whose role changed.
 // Consumers:
-//   ws/hub (player channel) → close the WebSocket connection for that session
+//
+//	ws-gateway → close the sockets opened with that family, or every socket
+//	of the player when SessionID is empty (ban)
 type PlayerSessionRevoked struct {
 	Meta
 	PlayerID  string `json:"player_id"`
-	SessionID string `json:"session_id"` // the session_id that was revoked
-	Reason    string `json:"reason"`     // "logout" | "superseded" | "banned"
+	SessionID string `json:"session_id"` // revoked family (sid); empty = every family of the player
+	Reason    string `json:"reason"`     // "logout" | "refresh_reuse" | "banned" | "role_changed"
 }

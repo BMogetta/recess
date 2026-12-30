@@ -61,6 +61,51 @@ type Client struct {
 	// race to either double-close the send channel or send on a closed one.
 	closeMu sync.Mutex
 	closed  bool
+	// closeCode and closeText, set under closeMu before send is closed,
+	// make WritePump send that close frame instead of an empty one.
+	closeCode int
+	closeText string
+
+	// sessionID is the refresh token family (sid) the socket was opened
+	// with and expiresAt its access token's exp. Set once by SetSession
+	// before the pumps start.
+	sessionID string
+	expiresAt time.Time
+}
+
+// SetSession records the access token's family and expiry. WritePump closes
+// the socket with CloseTokenExpired at expiresAt, and DisconnectSession
+// closes it when the family is revoked. Call it before starting the pumps.
+func (c *Client) SetSession(sessionID string, expiresAt time.Time) {
+	c.sessionID = sessionID
+	c.expiresAt = expiresAt
+}
+
+// SessionID returns the refresh token family the socket was opened with.
+func (c *Client) SessionID() string { return c.sessionID }
+
+// closeWith closes the socket with a close code: WritePump flushes what is
+// already buffered, then sends the close frame. Idempotent; the first code
+// wins.
+func (c *Client) closeWith(code int, text string) {
+	c.closeMu.Lock()
+	defer c.closeMu.Unlock()
+	if c.closed {
+		return
+	}
+	c.closed = true
+	c.closeCode = code
+	c.closeText = text
+	close(c.send)
+}
+
+func (c *Client) closeFrame() []byte {
+	c.closeMu.Lock()
+	defer c.closeMu.Unlock()
+	if c.closeCode == 0 {
+		return []byte{}
+	}
+	return websocket.FormatCloseMessage(c.closeCode, c.closeText)
 }
 
 // closeSend closes the send channel idempotently. Safe to call from any
@@ -292,18 +337,35 @@ func (c *Client) WritePump() {
 	heartbeat := time.NewTicker(heartbeatPeriod)
 	defer heartbeat.Stop()
 
+	// The socket must not outlive the access token it was authenticated
+	// with: at exp it is closed with CloseTokenExpired and the client
+	// reconnects with a refreshed token (which the handshake checks again,
+	// denylist included).
+	var expired <-chan time.Time
+	if !c.expiresAt.IsZero() {
+		t := time.NewTimer(time.Until(c.expiresAt))
+		defer t.Stop()
+		expired = t.C
+	}
+
 	for {
 		select {
 		case msg, ok := <-c.send:
 			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
 			if !ok {
-				_ = c.conn.WriteMessage(websocket.CloseMessage, []byte{})
+				_ = c.conn.WriteMessage(websocket.CloseMessage, c.closeFrame())
 				return
 			}
 			if err := c.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
 				slog.Info("ws: write error", "error", err)
 				return
 			}
+
+		case <-expired:
+			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))
+			_ = c.conn.WriteMessage(websocket.CloseMessage,
+				websocket.FormatCloseMessage(sharedws.CloseTokenExpired, "token_expired"))
+			return
 
 		case <-ticker.C:
 			_ = c.conn.SetWriteDeadline(time.Now().Add(writeWait))

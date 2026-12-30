@@ -72,7 +72,7 @@ func NewRouter(
 	// authMW is nil in test mode — all protected routes are open.
 	var authMW func(http.Handler) http.Handler
 	if jwtSecret != nil {
-		authMW = sharedmw.Require(jwtSecret)
+		authMW = sharedmw.Require(jwtSecret, sharedmw.NewRedisDenylist(rdb))
 	} else {
 		authMW = func(next http.Handler) http.Handler { return next }
 	}

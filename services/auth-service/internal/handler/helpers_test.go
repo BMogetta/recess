@@ -89,11 +89,11 @@ func TestSanitizeUsername_Extended(t *testing.T) {
 }
 
 func TestRandomState(t *testing.T) {
-	s1, err := randomState()
+	s1, err := randomToken()
 	if err != nil {
 		t.Fatalf("randomState: %v", err)
 	}
-	s2, err := randomState()
+	s2, err := randomToken()
 	if err != nil {
 		t.Fatalf("randomState: %v", err)
 	}

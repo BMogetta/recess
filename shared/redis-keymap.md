@@ -35,7 +35,7 @@ hub.go, hub_player.go, events/events.go, ratelimit/script_runner.go).
 | `rl:`             | ZSET          | sliding      | ratelimit        |
 | `rl:auth:`        | ZSET          | sliding      | ratelimit        |
 | `rl:move:`        | ZSET          | sliding      | ratelimit        |
-| `session:active:` | STRING        | = JWT expiry | auth (NEW)       |
+| `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
 
 ---
 
@@ -400,20 +400,24 @@ see `shared/contracts.md`.
 
 ---
 
-### `session:active:{player_id}` — NEW, not yet implemented
+### `session:revoked:{sid}`
 - **Type:** STRING
-- **Value:** `"{session_id}"` (UUID of the active player_sessions row)
-- **TTL:** Matches JWT expiry
-- **Set by:** Auth service on login — after inserting to `player_sessions`
-- **Deleted by:** Auth service on logout
-- **Overwritten by:** Next login (automatically revokes previous session)
-- **Read by:** Auth middleware on every authenticated request
-- **Purpose:** Enforces single active session per player. Auth middleware
-  validates that the `session_id` claim in the JWT matches this value.
-  Mismatch → 401 (logged in elsewhere).
-- **Redis vs DB:** Redis is the hot path check (every request). Postgres
-  `player_sessions` is the audit log and the source of truth for the
-  "active sessions" UI screen.
+- **Value:** `"1"`
+- **TTL:** `middleware.RevokedSessionTTL` (17 min): the access token lifetime
+  (15 min) plus a margin for a token signed while the revocation committed and
+  for clock skew between Redis and the services. A revoked family mints no new
+  access token, so after that every token carrying the `sid` has expired.
+- **Set by:** `middleware.RedisDenylist.Revoke()` whenever a refresh token
+  family is revoked: auth-service on logout, on refresh token reuse and on
+  `player.banned` (every family of the player); user-service on a role change
+  (every family of the target).
+- **Read by:** `middleware.Require` (`EXISTS`) on every authenticated request
+  in every service, and so on every WebSocket handshake. A hit answers 401
+  `{"error":"session_revoked"}`. A Redis error answers 503
+  `{"error":"session_check_unavailable"}` (fail closed).
+- **Purpose:** Immediate revocation. Without it an access token keeps working
+  until it expires even after its family was revoked in `player_sessions`.
+- **Example:** `session:revoked:2f0c6c8e-5d0a-4a43-9e57-0b1f8f7f5b11`
 
 ---
 

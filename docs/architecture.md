@@ -152,8 +152,9 @@ bot's own queue `bot-activate:<botID>` (payload `player_id`, `human_id`,
 
 bot-runner, running with `--mode=backfill`, drops an activation older than
 30s or whose human is no longer queued. Otherwise the bot authenticates via
-`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the
-ranked queue and accepts its proposal. A reserved bot is kept out of the
+`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`) on
+auth-service directly (`AUTH_SERVICE_URL`, the route is not published through
+Traefik), joins the ranked queue and accepts its proposal. A reserved bot is kept out of the
 matchmaker; after the matchmaker pass the tick proposes it with its human,
 without the spread check, since the bot was already the closest MMR
 available. Human-human pairs go through the matchmaker first and keep the
@@ -188,7 +189,15 @@ How bot-runner plays an activation:
   human who readies before the bot's room socket is subscribed starts the
   game unseen: the bot treats a ready vote that lists every player as the
   start, and polls the session every 3s for a missed `game_ready` or
-  `move_applied`. If the room socket drops it plays on by polling alone.
+  `move_applied`. If the room socket drops (ws-gateway closes it with 4001
+  when its access token expires and 4003 when its session is revoked, or the
+  gateway restarts) it logs in again and redials it with bounded backoff
+  (6 attempts, 250ms doubling to 8s), playing on by polling meanwhile and
+  alone if the redial gives up. Every socket dial logs in first, so a socket
+  starts with a full token lifetime.
+- In autonomous mode (`--mode autonomous`) the player socket is dialed per
+  game rather than once per process; a game whose socket drops before its
+  match leaves the queue and the next game starts on a new socket.
 - A session that ends before it starts (the ready timeout sends `game_over`
   instead of `game_ready`) ends the game, and the bot goes back to
   `bot:available` either way. On shutdown bot-runner cancels running games
@@ -203,6 +212,7 @@ Relevant env vars (see `.env.example`):
 | `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
 | `RANKED_GAME_ID` | match-service | Game id used for ranked rooms. Must be a competitive game: game-server refuses a cooperative one with `FailedPrecondition` |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
+| `AUTH_SERVICE_URL` | bot-runner | auth-service origin on the internal network for `/auth/bot-login` (default `http://auth-service:8081`) |
 
 ## Ratings
 

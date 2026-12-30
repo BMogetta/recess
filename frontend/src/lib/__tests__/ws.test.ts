@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetAuthRefreshForTests } from '../authRefresh'
 import { GatewaySocket, type WsEvent } from '../ws'
 
 // Stub dependencies
@@ -52,6 +53,8 @@ class MockWebSocket {
 let mockFetch: ReturnType<typeof vi.fn>
 
 beforeEach(() => {
+  resetAuthRefreshForTests()
+  localStorage.clear()
   vi.useFakeTimers()
   MockWebSocket.instances = []
   vi.stubGlobal('WebSocket', MockWebSocket)
@@ -73,7 +76,7 @@ afterEach(() => {
 // --- GatewaySocket tests -----------------------------------------------------
 
 describe('GatewaySocket', () => {
-  it('emits ws_connected on open', () => {
+  it('emits ws_connected on open', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -84,7 +87,7 @@ describe('GatewaySocket', () => {
     expect(handler).toHaveBeenCalledWith({ type: 'ws_connected', payload: null })
   })
 
-  it('forwards parsed messages to handlers', () => {
+  it('forwards parsed messages to handlers', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -97,7 +100,7 @@ describe('GatewaySocket', () => {
     expect(handler).toHaveBeenCalledWith(event)
   })
 
-  it('ignores malformed messages', () => {
+  it('ignores malformed messages', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -111,7 +114,7 @@ describe('GatewaySocket', () => {
     expect(handler).toHaveBeenCalledTimes(1)
   })
 
-  it('reconnects with exponential backoff', () => {
+  it('reconnects with exponential backoff', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -123,19 +126,20 @@ describe('GatewaySocket', () => {
     expect(handler).toHaveBeenCalledWith({ type: 'ws_reconnecting', payload: null })
 
     // Should create new WS after 500ms (500 * 2^0)
-    vi.advanceTimersByTime(500)
+    await vi.advanceTimersByTimeAsync(500)
     expect(MockWebSocket.instances).toHaveLength(2)
 
-    // Second disconnect
+    // Second disconnect: a failed handshake, probed first (network error
+    // here), then a counted retry
     MockWebSocket.instances[1].simulateClose()
     // Should wait 1000ms (500 * 2^1)
-    vi.advanceTimersByTime(999)
+    await vi.advanceTimersByTimeAsync(999)
     expect(MockWebSocket.instances).toHaveLength(2)
-    vi.advanceTimersByTime(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(MockWebSocket.instances).toHaveLength(3)
   })
 
-  it('stops reconnecting after MAX_ATTEMPTS and emits ws_disconnected', () => {
+  it('stops reconnecting after MAX_ATTEMPTS and emits ws_disconnected', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -146,7 +150,7 @@ describe('GatewaySocket', () => {
     for (let i = 0; i < 10; i++) {
       const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1]
       ws.simulateClose()
-      vi.advanceTimersByTime(30_000) // enough for any backoff
+      await vi.advanceTimersByTimeAsync(30_000) // enough for any backoff
     }
 
     const events = handler.mock.calls.map((c: unknown[]) => (c[0] as WsEvent).type)
@@ -154,24 +158,24 @@ describe('GatewaySocket', () => {
 
     // No more WS instances created after the 10th failure
     const countBefore = MockWebSocket.instances.length
-    vi.advanceTimersByTime(60_000)
+    await vi.advanceTimersByTimeAsync(60_000)
     expect(MockWebSocket.instances).toHaveLength(countBefore)
   })
 
-  it('resets attempt count on successful connection', () => {
+  it('resets attempt count on successful connection', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
 
     // Disconnect + reconnect
     MockWebSocket.instances[0].simulateClose()
-    vi.advanceTimersByTime(500)
+    await vi.advanceTimersByTimeAsync(500)
     MockWebSocket.instances[1].simulateOpen() // success resets counter
 
     // Should be able to do 10 more attempts from scratch
     for (let i = 0; i < 9; i++) {
       MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateClose()
-      vi.advanceTimersByTime(30_000)
+      await vi.advanceTimersByTimeAsync(30_000)
     }
     // After 9 failures we should still get a reconnect (not disconnected yet)
     expect(MockWebSocket.instances.length).toBeGreaterThan(10)
@@ -194,7 +198,8 @@ describe('GatewaySocket', () => {
       '/auth/refresh',
       expect.objectContaining({ method: 'POST' }),
     )
-    expect(handler).toHaveBeenCalledWith({ type: 'ws_reconnecting', payload: null })
+    // A token rotation is invisible: no reconnecting state.
+    expect(handler).not.toHaveBeenCalledWith({ type: 'ws_reconnecting', payload: null })
     expect(MockWebSocket.instances).toHaveLength(2) // reconnected
   })
 
@@ -226,7 +231,7 @@ describe('GatewaySocket', () => {
     expect(window.location.href).toBe('/login')
   })
 
-  it('unsubscribe removes handler', () => {
+  it('unsubscribe removes handler', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     const off = socket.on(handler)
@@ -238,7 +243,7 @@ describe('GatewaySocket', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
-  it('close prevents reconnection', () => {
+  it('close prevents reconnection', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
@@ -247,11 +252,11 @@ describe('GatewaySocket', () => {
     expect(MockWebSocket.instances[0].closed).toBe(true)
 
     // No reconnection timer fires
-    vi.advanceTimersByTime(60_000)
+    await vi.advanceTimersByTimeAsync(60_000)
     expect(MockWebSocket.instances).toHaveLength(1)
   })
 
-  it('connect is idempotent when already connected', () => {
+  it('connect is idempotent when already connected', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     socket.connect() // should not create a second WS
@@ -259,7 +264,7 @@ describe('GatewaySocket', () => {
     expect(MockWebSocket.instances).toHaveLength(1)
   })
 
-  it('backoff is capped at MAX_BACKOFF_MS (30s)', () => {
+  it('backoff is capped at MAX_BACKOFF_MS (30s)', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
@@ -267,20 +272,20 @@ describe('GatewaySocket', () => {
     // Simulate 8 disconnects to get high backoff
     for (let i = 0; i < 8; i++) {
       MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateClose()
-      vi.advanceTimersByTime(30_000)
+      await vi.advanceTimersByTimeAsync(30_000)
     }
 
     const countBefore = MockWebSocket.instances.length
     MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateClose()
 
     // Even at attempt 9, should reconnect within 30s
-    vi.advanceTimersByTime(30_000)
+    await vi.advanceTimersByTimeAsync(30_000)
     expect(MockWebSocket.instances.length).toBe(countBefore + 1)
   })
 
   // --- Room subscription -----------------------------------------------------
 
-  it('subscribeRoom sends subscribe_room control message', () => {
+  it('subscribeRoom sends subscribe_room control message', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
@@ -292,7 +297,7 @@ describe('GatewaySocket', () => {
     )
   })
 
-  it('unsubscribeRoom sends unsubscribe_room control message', () => {
+  it('unsubscribeRoom sends unsubscribe_room control message', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
@@ -305,7 +310,7 @@ describe('GatewaySocket', () => {
     )
   })
 
-  it('re-subscribes to active room on reconnect', () => {
+  it('re-subscribes to active room on reconnect', async () => {
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()
@@ -314,12 +319,166 @@ describe('GatewaySocket', () => {
 
     // Disconnect + reconnect
     MockWebSocket.instances[0].simulateClose()
-    vi.advanceTimersByTime(500)
+    await vi.advanceTimersByTimeAsync(500)
     MockWebSocket.instances[1].simulateOpen()
 
     // The second WS should have sent a subscribe_room message on open
     expect(MockWebSocket.instances[1].sent).toContainEqual(
       JSON.stringify({ action: 'subscribe_room', room_id: 'room-7' }),
+    )
+  })
+  // --- Close codes and handshake probe ---------------------------------------
+
+  it('4001 refreshes, reconnects and re-subscribes the active room', async () => {
+    mockFetch.mockResolvedValue({ ok: true })
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    socket.subscribeRoom('room-9')
+
+    MockWebSocket.instances[0].simulateClose(4001)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(MockWebSocket.instances).toHaveLength(2)
+    MockWebSocket.instances[1].simulateOpen()
+    expect(MockWebSocket.instances[1].sent).toContainEqual(
+      JSON.stringify({ action: 'subscribe_room', room_id: 'room-9' }),
+    )
+  })
+
+  it('4003 does not reconnect and sends the user to /login', async () => {
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+
+    MockWebSocket.instances[0].simulateClose(4003)
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(handler).toHaveBeenCalledWith({ type: 'ws_disconnected', payload: null })
+    expect(window.location.href).toBe('/login')
+    expect(MockWebSocket.instances).toHaveLength(1)
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('probes a failed handshake over http and refreshes on 401', async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url === '/auth/refresh' ? { ok: true, status: 204 } : { ok: false, status: 401 },
+    )
+    const socket = new GatewaySocket('wss://test/ws/players/p1')
+    socket.connect()
+    MockWebSocket.instances[0].simulateClose(1006) // never opened
+
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      1,
+      'https://test/ws/players/p1',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+    expect(mockFetch).toHaveBeenNthCalledWith(
+      2,
+      '/auth/refresh',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(MockWebSocket.instances).toHaveLength(2)
+  })
+
+  it('gives up after repeated 401 handshakes despite successful refreshes', async () => {
+    mockFetch.mockImplementation(async (url: string) =>
+      url === '/auth/refresh' ? { ok: true, status: 204 } : { ok: false, status: 401 },
+    )
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    socket.connect()
+    for (let i = 0; i < 5; i++) {
+      const last = MockWebSocket.instances[MockWebSocket.instances.length - 1]
+      last.simulateClose(1006)
+      localStorage.clear() // force a real refresh each round
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    expect(window.location.href).toBe('/login')
+    expect(MockWebSocket.instances.length).toBeLessThanOrEqual(3)
+  })
+
+  it('stops on a 403 handshake (banned)', async () => {
+    mockFetch.mockResolvedValue({ ok: false, status: 403 })
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateClose(1006)
+
+    await vi.advanceTimersByTimeAsync(120_000)
+
+    expect(handler).toHaveBeenCalledWith({ type: 'ws_disconnected', payload: null })
+    expect(MockWebSocket.instances).toHaveLength(1)
+  })
+
+  it('a 429 handshake backs off longer and never counts toward the retry limit', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    mockFetch.mockResolvedValue({ ok: false, status: 429 })
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+
+    MockWebSocket.instances[0].simulateClose(1006)
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(MockWebSocket.instances).toHaveLength(1) // not the 500ms retry
+    await vi.advanceTimersByTimeAsync(1)
+    expect(MockWebSocket.instances).toHaveLength(2)
+
+    // Far more than MAX_ATTEMPTS rounds: still retrying, never disconnected.
+    for (let i = 0; i < 12; i++) {
+      MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateClose(1006)
+      await vi.advanceTimersByTimeAsync(60_000)
+    }
+    expect(MockWebSocket.instances).toHaveLength(14)
+    const types = handler.mock.calls.map((c: unknown[]) => (c[0] as WsEvent).type)
+    expect(types).toContain('ws_too_many_tabs')
+    expect(types).not.toContain('ws_disconnected')
+    expect(types).not.toContain('ws_reconnecting')
+  })
+
+  it('room_unsubscribed for the active room is never re-subscribed on reconnect', async () => {
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    socket.subscribeRoom('room-5')
+
+    MockWebSocket.instances[0].simulateMessage({
+      type: 'room_unsubscribed',
+      payload: { room_id: 'room-5' },
+    })
+    expect(handler).toHaveBeenCalledWith({
+      type: 'room_unsubscribed',
+      payload: { room_id: 'room-5' },
+    })
+
+    MockWebSocket.instances[0].simulateClose()
+    await vi.advanceTimersByTimeAsync(500)
+    MockWebSocket.instances[1].simulateOpen()
+    expect(MockWebSocket.instances[1].sent).toHaveLength(0)
+  })
+
+  it('room_unsubscribed for another room keeps the active subscription', async () => {
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    socket.subscribeRoom('room-5')
+
+    MockWebSocket.instances[0].simulateMessage({
+      type: 'room_unsubscribed',
+      payload: { room_id: 'room-old' },
+    })
+    MockWebSocket.instances[0].simulateClose()
+    await vi.advanceTimersByTimeAsync(500)
+    MockWebSocket.instances[1].simulateOpen()
+    expect(MockWebSocket.instances[1].sent).toContainEqual(
+      JSON.stringify({ action: 'subscribe_room', room_id: 'room-5' }),
     )
   })
 })

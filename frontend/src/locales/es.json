@@ -18,7 +18,8 @@
     "connectionLost": "Conexión perdida — reconectando...",
     "disconnected": "Desconectado. Recargá la página.",
     "copy": "Copiar",
-    "you": "vos"
+    "you": "vos",
+    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cierra algunas para reconectar; reintentando en breve."
   },
   "maintenance": {
     "title": "Recess está en mantenimiento",
@@ -196,7 +197,8 @@
     "chatErrNotFound": "[Error] Jugador \"{{name}}\" no encontrado en esta sala.",
     "chatErrSelf": "[Error] No podés {{action}} a vos mismo.",
     "chatErrUnknown": "[Error] Comando \"/{{cmd}}\" desconocido. Escribí /help para ver los comandos.",
-    "chatPaused": "El chat está temporalmente desactivado."
+    "chatPaused": "El chat está temporalmente desactivado.",
+    "accessLost": "Ya no tienes acceso a esa sala, así que volviste al lobby."
   },
   "game": {
     "loading": "Cargando partida...",

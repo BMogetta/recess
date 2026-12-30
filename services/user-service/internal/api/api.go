@@ -109,7 +109,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.With(validate("add_allowed_email.request")).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
 		r.Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
-		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request")).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st))
+		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request")).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
 	})
 

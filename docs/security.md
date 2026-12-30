@@ -5,25 +5,83 @@
 GitHub OAuth via `auth-service`. Tokens are stored in HTTP-only cookies:
 
 - `recess_session` -- access token: HS256 JWT, 15 min TTL, `Path=/`, `SameSite=Lax`.
-  Its `sid` claim names the refresh session it was issued with.
-- `recess_refresh` -- refresh token: the `player_sessions` row ID, 7 day TTL,
-  `Path=/auth/refresh`, `SameSite=Strict`. Each refresh revokes the row and
-  issues a new one.
+  Its `sid` claim names the refresh token family it belongs to. The shared
+  auth middleware refuses a token without `sid`.
+- `recess_refresh` -- refresh token: 32 random bytes (base64url), 7 day
+  sliding TTL, `Path=/auth/refresh`, `SameSite=Strict`. Only its SHA-256 is
+  stored (`refresh_tokens`).
 
-Logout (`POST /auth/logout`) revokes the session named by the access token's
+The GitHub authorization code flow uses PKCE with S256 (RFC 7636; GitHub
+documents `code_challenge` / `code_verifier` for OAuth Apps and accepts only
+S256). `/auth/github` generates the state and a 43-character verifier and
+keeps both in the `oauth_state` cookie (HttpOnly, `Path=/auth`, 5 min) with
+the time it was issued, under an HMAC keyed by the server secret: the value
+cannot be tampered with, and the server refuses one older than 5 min whatever
+the browser keeps. The callback checks the signature, the age and the state,
+then sends the verifier with the code exchange: an intercepted code is
+useless without it.
+
+### Refresh token families
+
+Each sign-in (GitHub, bot login, test login) starts a family: one
+`player_sessions` row whose ID is the `sid` claim. `POST /auth/refresh`
+exchanges the refresh token for a new access token and a new refresh token in
+the same family, so `sid` stays the same across rotations, and slides the
+family's expiry to 7 days from now. Following the OAuth 2.0 Security BCP
+(RFC 9700, section 4.14.2), presenting a refresh token that was already
+exchanged revokes the whole family (`revoked_reason = refresh_reuse`): either
+the token leaked or it was replayed, and the server cannot tell the thief
+from the owner. The only exception is a grace window of 10 s
+(`RefreshGraceWindow`): the family's immediately previous token, presented
+within 10 s of its rotation while its successor is still unused, gets the
+same new refresh token again (with a freshly signed access token). That
+covers a request that was in flight when another one rotated the cookie. The
+successor token is derived from the presented one with an HMAC keyed by the
+server secret, so no refresh token is ever stored in clear. Concurrent
+refreshes of one family are serialized on the family row.
+
+auth-service prunes hourly (every replica, idempotent): families revoked or
+expired more than 7 days ago are deleted with their tokens, and so are
+rotated tokens of live families rotated more than 7 days ago. A browser
+cannot hold a refresh cookie that old, so reuse detection still covers every
+cookie it can present; only a stolen copy older than that is answered as an
+unknown token (401) instead of revoking the family.
+
+The frontend runs at most one refresh at a time across all tabs of a browser
+(Web Locks, with a BroadcastChannel fallback), so tabs do not race each
+other into the reuse check.
+
+### Revocation
+
+A family is revoked on logout, on refresh token reuse, on a ban (every
+family of the player) and on a role change (every family of the target, in
+user-service). Revoking writes `session:revoked:{sid}` in Redis for the access
+token lifetime plus 2 min (see `shared/redis-keymap.md`), and the auth middleware of
+every service checks it on every request, WebSocket handshakes included: a
+revoked family's access tokens stop working at once (401
+`{"error":"session_revoked"}`), not when they expire. If Redis cannot be read
+the middleware answers 503 (fail closed): failing open would let a revoked
+token through exactly when the denylist cannot be read. This adds no new
+failure mode, since Redis is already a hard dependency of every service
+(refresh sessions and their revocation events, the ranked queue, Pub/Sub
+fan-out to WebSockets, Asynq timers): without it the platform is down
+either way. Revoking also publishes
+`player.session.revoked` so ws-gateway closes the family's sockets (see
+"WebSocket Gateway").
+
+Logout (`POST /auth/logout`) revokes the family named by the access token's
 `sid` claim. The refresh cookie never reaches that path, so the claim is the
-only way to find the session. The access token only needs a valid signature:
-an expired one still logs out.
+only way to find the family. The access token only needs a valid signature:
+an expired one still logs out. Other tabs of the same browser share the
+cookies and so the family: they are signed out too. Other devices are not.
 
-A ban revokes every refresh session of the player and disconnects their
-WebSockets (`player.banned` -> auth-service -> `player.session.revoked`).
-While the ban lasts, GitHub login, bot login, refresh and the WebSocket
-handshake all refuse the player.
-Access tokens are not checked against the database, so one issued before
-the ban keeps working on REST endpoints until it expires (at most 15 min).
+A ban revokes every family of the player, denylists them and disconnects
+all their WebSockets (`player.banned` -> auth-service ->
+`player.session.revoked` without a session ID). While the ban lasts, GitHub
+login, bot login, refresh and the WebSocket handshake all refuse the player.
 
-There is no single-active-session rule: the `session:active:{player_id}` key in
-`shared/redis-keymap.md` is a design that is not implemented.
+There is no single-active-session rule: a player can hold any number of
+families (devices, browsers) at once.
 
 ## Roles and Admin Access
 
@@ -37,8 +95,10 @@ carries the role at issue time, and a refresh re-reads it from the database.
   soft-deleted. A demotion takes effect on the next request there.
 - Elsewhere (game-server `/admin/stats` and session force-close, chat-service
   message hiding, the owner-only DM read, the manager read of another
-  player's mute list) the JWT role is trusted, so a demoted manager keeps
-  those for at most 15 min (the access token TTL).
+  player's mute list) the JWT role is trusted. A role change revokes every
+  refresh token family of the target and denylists them, so a token with the
+  old role stops working on its next request and the player signs in again
+  with the new role.
 
 What each role may do to others:
 
@@ -87,6 +147,19 @@ spectators are switched off, is dropped from the room: a player socket gets a
 `room_unsubscribed` event and stays open for its player channel (watching
 again means a new `subscribe_room`), a dedicated room socket is closed.
 
+Each socket records the family (`sid`) and the expiry (`exp`) of the access
+token it was opened with, and the handshake goes through the shared auth
+middleware, so a revoked family cannot open one. Close codes the gateway
+sends (`shared/ws`):
+
+| Code | Reason | When | Client |
+|------|--------|------|--------|
+| 4001 | `token_expired` | the socket's access token reached `exp` | refresh, reconnect |
+| 4003 | `session_revoked` | `player.session.revoked`: the socket's family was revoked (logout, refresh token reuse, role change), or the player was banned (every socket) | sign in again |
+
+A revocation closes only the sockets of that family, so a logout on one
+device leaves the player's other devices connected; a ban closes them all.
+
 One player can hold at most 16 sockets per gateway replica
 (`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
 capped at 512 bytes and a client whose 64-message send buffer fills is
@@ -134,7 +207,7 @@ All requests go through shared middleware (`shared/middleware/`):
 
 | Middleware | Purpose |
 |-----------|---------|
-| `auth.go` | JWT verification, context injection (PlayerID, Username, Role) |
+| `auth.go` | JWT verification, session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Redis is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
 | `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
@@ -154,8 +227,10 @@ Defined in `infra/traefik/config/security.yml`:
 
 Two layers:
 1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
-   docker-compose). This is the only limit on `/auth/*`, including
-   `/auth/bot-login`.
+   docker-compose). This is the only limit on `/auth/*`. `/auth/bot-login`
+   is not routed through Traefik at all: bot-runner calls auth-service
+   directly, and auth-service answers 404 to a bot-login request carrying
+   proxy headers.
 2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
    and for game moves. The `rl:auth:` namespace in `shared/redis-keymap.md` is
    not implemented.

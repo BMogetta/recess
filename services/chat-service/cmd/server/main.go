@@ -75,7 +75,7 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// --- HTTP server ---------------------------------------------------------
-	authMW := sharedmw.Require([]byte(jwtSecret))
+	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
 	pub := api.NewPublisher(rdb)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags)
 	handler := sharedmw.Maintenance(flags)(router)

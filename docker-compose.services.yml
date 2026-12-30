@@ -35,7 +35,9 @@ services:
       - "traefik.enable=true"
       # Routes /auth/* to auth-service (includes /auth/me, /auth/github, etc.).
       # Priority 100 overrides game-server's priority 10 catchall.
-      - "traefik.http.routers.auth-service.rule=PathPrefix(`/auth`)"
+      # /auth/bot-login is internal: bot-runner calls auth-service directly
+      # (AUTH_SERVICE_URL), so it is left out of the public route.
+      - "traefik.http.routers.auth-service.rule=PathPrefix(`/auth`) && !Path(`/auth/bot-login`)"
       - "traefik.http.routers.auth-service.entrypoints=web"
       - "traefik.http.routers.auth-service.priority=100"
       - "traefik.http.routers.auth-service.middlewares=security-headers@file,auth-ratelimit"

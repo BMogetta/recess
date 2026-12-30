@@ -13,8 +13,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
+	"github.com/recess/auth-service/internal/cleanup"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
+	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
@@ -63,11 +65,15 @@ func main() {
 	if hostname == "" {
 		hostname = "auth-service"
 	}
-	cons := consumer.New(rdb, slog.Default(), st, hostname)
+	announcer := revocation.New(rdb)
+	cons := consumer.New(rdb, slog.Default(), st, announcer, hostname)
 	consErr := make(chan error, 1)
 	go func() {
 		consErr <- cons.Run(ctx)
 	}()
+
+	// Delete dead families and long-rotated refresh tokens hourly.
+	go cleanup.Run(ctx, st, time.Hour, sharedmw.RefreshTTL, slog.Default())
 
 	flags, err := featureflags.Init(config.LoadUnleash(serviceName))
 	if err != nil {
@@ -75,8 +81,8 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
-	h := handler.New(st, clientID, clientSecret, jwtSecret, secure, flags)
-	authMW := sharedmw.Require([]byte(jwtSecret))
+	h := handler.New(st, announcer, clientID, clientSecret, jwtSecret, secure, flags)
+	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
 
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)

@@ -129,3 +129,52 @@ func TestClient_ReloginFailureIsReported(t *testing.T) {
 		t.Fatalf("want a re-login error, got %v", err)
 	}
 }
+
+// /auth/bot-login is not routed through Traefik: the bot signs in on
+// auth-service directly and must replay those cookies to the API origin, on
+// HTTP requests and on the WebSocket dial alike.
+func TestClient_BotLoginOnSeparateAuthOrigin(t *testing.T) {
+	ts := &tokenServer{}
+	auth := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/auth/bot-login" {
+			http.NotFound(w, r)
+			return
+		}
+		ts.handler().ServeHTTP(w, r)
+	}))
+	defer auth.Close()
+	// The API origin must not serve bot login: Traefik no longer routes it.
+	apiOnly := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/bot-login" {
+			http.NotFound(w, r)
+			return
+		}
+		ts.handler().ServeHTTP(w, r)
+	}))
+	defer apiOnly.Close()
+
+	c, err := New(apiOnly.URL, uuid.New(), Options{BotSecret: "secret", AuthURL: auth.URL + "/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := c.Login(ctx); err != nil {
+		t.Fatalf("login on the auth origin: %v", err)
+	}
+	if err := c.JoinQueue(ctx); err != nil {
+		t.Fatalf("API call with the auth origin's cookie: %v", err)
+	}
+	if ts.logins != 1 {
+		t.Errorf("logins = %d, want 1 (the cookie must be accepted without a re-login)", ts.logins)
+	}
+	conn, err := c.DialPlayerWS(ctx)
+	if err != nil {
+		t.Fatalf("WebSocket dial with the auth origin's cookie: %v", err)
+	}
+	_ = conn.Close()
+	// The dial logs in first so the socket starts with a full token lifetime,
+	// and the fresh cookie from the auth origin is the one it presents.
+	if ts.logins != 2 {
+		t.Errorf("logins = %d after the dial, want 2 (one fresh login per dial)", ts.logins)
+	}
+}

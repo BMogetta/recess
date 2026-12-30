@@ -10,6 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { setMaintenanceHandler } from '@/lib/api'
 import type { AppError } from '@/utils/errors'
+import { testId } from '@/utils/testId'
 import styles from './Toast.module.css'
 
 // ---------------------------------------------------------------------------
@@ -125,9 +126,15 @@ function ToastContainer({
   toasts: ToastItem[]
   onDismiss: (id: string) => void
 }) {
-  if (toasts.length === 0) return null
+  // The live region stays mounted even when empty: screen readers often skip
+  // content that arrives together with the region that should announce it.
   return (
-    <div className={styles.container} aria-live='polite' aria-atomic='false'>
+    <div
+      className={styles.container}
+      aria-live='polite'
+      aria-atomic='false'
+      {...testId('toast-live-region')}
+    >
       {toasts.map(t => (
         <ToastCard key={t.id} toast={t} onDismiss={onDismiss} />
       ))}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -20,7 +21,9 @@ type mockStore struct {
 	players         map[uuid.UUID]Player
 	allowedEmails   map[string]bool
 	identities      map[string]OAuthIdentity // key: providerID
-	sessions        map[uuid.UUID]Session
+	families        map[uuid.UUID]*mockFamily
+	tokens          map[string]*mockToken // key: string(token hash)
+	now             func() time.Time
 	bannedPlayers   map[uuid.UUID]bool
 	upsertCallCount int
 }
@@ -30,7 +33,9 @@ func newMockStore() *mockStore {
 		players:       make(map[uuid.UUID]Player),
 		allowedEmails: make(map[string]bool),
 		identities:    make(map[string]OAuthIdentity),
-		sessions:      make(map[uuid.UUID]Session),
+		families:      make(map[uuid.UUID]*mockFamily),
+		tokens:        make(map[string]*mockToken),
+		now:           time.Now,
 		bannedPlayers: make(map[uuid.UUID]bool),
 	}
 }
@@ -55,51 +60,105 @@ func (m *mockStore) UpsertOAuthIdentity(_ context.Context, params UpsertOAuthPar
 	return identity, nil
 }
 
-func (m *mockStore) CreateSession(_ context.Context, params CreateSessionParams) (uuid.UUID, error) {
+type mockFamily struct {
+	playerID  uuid.UUID
+	expiresAt time.Time
+	revoked   string // revoke reason; empty while active
+}
+
+type mockToken struct {
+	sessionID  uuid.UUID
+	rotatedAt  time.Time // zero while current
+	replacedBy string
+}
+
+// The family methods mirror store.Store; store_test.go checks the SQL.
+func (m *mockStore) CreateFamily(_ context.Context, params CreateSessionParams) (uuid.UUID, error) {
 	id := uuid.New()
-	m.sessions[id] = Session{
-		ID:         id,
-		PlayerID:   params.PlayerID,
-		ExpiresAt:  params.ExpiresAt,
-		LastSeenAt: time.Now(),
-	}
+	m.families[id] = &mockFamily{playerID: params.PlayerID, expiresAt: params.ExpiresAt}
+	m.tokens[string(params.TokenHash)] = &mockToken{sessionID: id}
 	return id, nil
 }
 
-func (m *mockStore) GetSession(_ context.Context, id uuid.UUID) (Session, error) {
-	s, ok := m.sessions[id]
+func (m *mockStore) RotateRefreshToken(_ context.Context, p RotateParams) (RotateResult, error) {
+	tok, ok := m.tokens[string(p.OldHash)]
 	if !ok {
-		return Session{}, fmt.Errorf("session not found")
+		return RotateResult{}, ErrRefreshTokenUnknown
 	}
-	return s, nil
-}
-
-func (m *mockStore) RevokeSession(_ context.Context, id uuid.UUID) error {
-	delete(m.sessions, id)
-	return nil
-}
-
-func (m *mockStore) RevokePlayerSession(_ context.Context, id, playerID uuid.UUID) error {
-	if s, ok := m.sessions[id]; ok && s.PlayerID == playerID {
-		delete(m.sessions, id)
+	fam := m.families[tok.sessionID]
+	if fam.revoked != "" || !fam.expiresAt.After(m.now()) {
+		return RotateResult{}, ErrFamilyInactive
 	}
-	return nil
+	res := RotateResult{SessionID: tok.sessionID, PlayerID: fam.playerID}
+	if tok.rotatedAt.IsZero() {
+		m.tokens[string(p.NewHash)] = &mockToken{sessionID: tok.sessionID}
+		tok.rotatedAt = m.now()
+		tok.replacedBy = string(p.NewHash)
+		fam.expiresAt = p.ExpiresAt
+		res.Outcome = RotateRotated
+		return res, nil
+	}
+	if succ, ok := m.tokens[tok.replacedBy]; ok && succ.rotatedAt.IsZero() &&
+		tok.replacedBy == string(p.NewHash) && m.now().Sub(tok.rotatedAt) < p.Grace {
+		res.Outcome = RotateGrace
+		return res, nil
+	}
+	fam.revoked = RevokeReasonRefreshReuse
+	res.Outcome = RotateReused
+	return res, nil
 }
 
-func (m *mockStore) RevokeAllSessions(_ context.Context, playerID uuid.UUID) error {
-	for id, s := range m.sessions {
-		if s.PlayerID == playerID {
-			delete(m.sessions, id)
+func (m *mockStore) RevokeFamily(_ context.Context, id, playerID uuid.UUID, reason string) (bool, error) {
+	fam, ok := m.families[id]
+	if !ok || fam.playerID != playerID || fam.revoked != "" {
+		return false, nil
+	}
+	fam.revoked = reason
+	return true, nil
+}
+
+func (m *mockStore) RevokeAllFamilies(_ context.Context, playerID uuid.UUID, reason string) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for id, fam := range m.families {
+		if fam.playerID == playerID && fam.revoked == "" {
+			fam.revoked = reason
+			ids = append(ids, id)
 		}
 	}
-	return nil
+	return ids, nil
 }
 
-func (m *mockStore) TouchSession(_ context.Context, id uuid.UUID) error {
-	if s, ok := m.sessions[id]; ok {
-		s.LastSeenAt = time.Now()
-		m.sessions[id] = s
+// newFamily starts a family for playerID and returns its ID and refresh token.
+func (m *mockStore) newFamily(t *testing.T, playerID uuid.UUID) (uuid.UUID, string) {
+	t.Helper()
+	tok, err := newRefreshToken()
+	if err != nil {
+		t.Fatal(err)
 	}
+	id, _ := m.CreateFamily(context.Background(), CreateSessionParams{
+		PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour), TokenHash: hashRefreshToken(tok),
+	})
+	return id, tok
+}
+
+func (m *mockStore) familyActive(id uuid.UUID) bool {
+	fam, ok := m.families[id]
+	return ok && fam.revoked == ""
+}
+
+// recordingRevoker records SessionsRevoked calls.
+type recordingRevoker struct {
+	calls []revokeCall
+}
+
+type revokeCall struct {
+	playerID   uuid.UUID
+	sessionIDs []uuid.UUID
+	reason     string
+}
+
+func (r *recordingRevoker) SessionsRevoked(_ context.Context, playerID uuid.UUID, ids []uuid.UUID, reason string) error {
+	r.calls = append(r.calls, revokeCall{playerID: playerID, sessionIDs: ids, reason: reason})
 	return nil
 }
 
@@ -117,8 +176,10 @@ func (m *mockStore) GetPlayer(_ context.Context, id uuid.UUID) (Player, error) {
 
 // --- helpers -----------------------------------------------------------------
 
+const testJWTSecret = "test-jwt-secret-32bytes-long!!!!"
+
 func newHandler(st Store) *Handler {
-	return New(st, "test-client-id", "test-client-secret", "test-jwt-secret-32bytes-long!!!!", false, nil)
+	return New(st, nil, "test-client-id", "test-client-secret", testJWTSecret, false, nil)
 }
 
 // stubFlags implements featureflags.Checker for capability tests.
@@ -132,7 +193,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 }
 
 func newHandlerWithFlags(st Store, flags stubFlags) *Handler {
-	return New(st, "test-client-id", "test-client-secret", "test-jwt-secret-32bytes-long!!!!", false, flags)
+	return New(st, nil, "test-client-id", "test-client-secret", testJWTSecret, false, flags)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -283,9 +344,9 @@ func TestHandleLogout(t *testing.T) {
 	// Create a session so we can verify it gets revoked.
 	playerID := uuid.New()
 	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
-	sessID, _ := st.CreateSession(context.Background(), CreateSessionParams{
-		PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour),
-	})
+	sessID, _ := st.newFamily(t, playerID)
+	rev := &recordingRevoker{}
+	h.revoker = rev
 	token, err := authjwt.SignToken(h.jwtSecret, playerID, "alice", "player", sessID)
 	if err != nil {
 		t.Fatal(err)
@@ -325,53 +386,150 @@ func TestHandleLogout(t *testing.T) {
 		t.Error("expected recess_refresh cookie to be set (cleared)")
 	}
 
-	// Verify session was revoked in store.
-	if _, err := st.GetSession(context.Background(), sessID); err == nil {
-		t.Error("expected session to be revoked")
+	if st.familyActive(sessID) {
+		t.Error("expected family to be revoked")
+	}
+	// The family's access tokens are denylisted and its sockets closed.
+	if len(rev.calls) != 1 || rev.calls[0].reason != RevokeReasonLogout ||
+		len(rev.calls[0].sessionIDs) != 1 || rev.calls[0].sessionIDs[0] != sessID {
+		t.Errorf("revoker calls = %+v, want one logout call for %s", rev.calls, sessID)
 	}
 }
 
-func TestHandleRefresh_Success(t *testing.T) {
+func refreshWith(h *Handler, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+	req.AddCookie(&http.Cookie{Name: middleware.RefreshCookieName, Value: token})
+	rec := httptest.NewRecorder()
+	h.HandleRefresh(rec, req)
+	return rec
+}
+
+func responseCookie(rec *httptest.ResponseRecorder, name string) *http.Cookie {
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+func TestHandleRefresh_RotatesWithinTheFamily(t *testing.T) {
 	st := newMockStore()
 	h := newHandler(st)
-
 	playerID := uuid.New()
 	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
-	sessID, _ := st.CreateSession(context.Background(), CreateSessionParams{
-		PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour),
-	})
+	sessID, tok := st.newFamily(t, playerID)
 
-	req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
-	req.AddCookie(&http.Cookie{Name: middleware.RefreshCookieName, Value: sessID.String()})
-	rec := httptest.NewRecorder()
-
-	h.HandleRefresh(rec, req)
-
+	rec := refreshWith(h, tok)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
-
-	// Should have new session and access cookies.
-	cookies := rec.Result().Cookies()
-	foundSession, foundRefresh := false, false
-	for _, c := range cookies {
-		if c.Name == "recess_session" && c.Value != "" {
-			foundSession = true
-		}
-		if c.Name == "recess_refresh" && c.Value != "" && c.Value != sessID.String() {
-			foundRefresh = true
-		}
+	access := responseCookie(rec, middleware.CookieName)
+	refresh := responseCookie(rec, middleware.RefreshCookieName)
+	if access == nil || refresh == nil || refresh.Value == "" || refresh.Value == tok {
+		t.Fatalf("expected a new access and refresh cookie, got %v / %v", access, refresh)
 	}
-	if !foundSession {
-		t.Error("expected new recess_session cookie")
+	claims, err := middleware.VerifyToken(h.jwtSecret, access.Value)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !foundRefresh {
-		t.Error("expected new recess_refresh cookie with rotated session ID")
+	if claims.SessionID != sessID.String() {
+		t.Errorf("sid = %q, want the family id %s (stable across rotation)", claims.SessionID, sessID)
+	}
+	if !st.familyActive(sessID) {
+		t.Error("rotation must keep the family active")
 	}
 
-	// Old session should be revoked.
-	if _, err := st.GetSession(context.Background(), sessID); err == nil {
-		t.Error("expected old session to be revoked")
+	// The new token rotates again, still in the same family.
+	rec = refreshWith(h, refresh.Value)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("second refresh: %d", rec.Code)
+	}
+	claims, _ = middleware.VerifyToken(h.jwtSecret, responseCookie(rec, middleware.CookieName).Value)
+	if claims.SessionID != sessID.String() {
+		t.Errorf("sid after second rotation = %q, want %s", claims.SessionID, sessID)
+	}
+}
+
+// A request that left with the old cookie while another one rotated it gets
+// the same new refresh token instead of revoking the family.
+func TestHandleRefresh_PreviousTokenWithinGraceGetsSamePair(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	rev := &recordingRevoker{}
+	h.revoker = rev
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, tok := st.newFamily(t, playerID)
+
+	first := refreshWith(h, tok)
+	second := refreshWith(h, tok)
+	if second.Code != http.StatusNoContent {
+		t.Fatalf("in-flight refresh within grace: got %d, want 204", second.Code)
+	}
+	a, b := responseCookie(first, middleware.RefreshCookieName), responseCookie(second, middleware.RefreshCookieName)
+	if a.Value != b.Value {
+		t.Errorf("grace refresh returned a different refresh token")
+	}
+	claims, _ := middleware.VerifyToken(h.jwtSecret, responseCookie(second, middleware.CookieName).Value)
+	if claims.SessionID != sessID.String() {
+		t.Errorf("grace access token sid = %q, want %s", claims.SessionID, sessID)
+	}
+	if !st.familyActive(sessID) || len(rev.calls) != 0 {
+		t.Errorf("grace refresh must not revoke: active=%v calls=%+v", st.familyActive(sessID), rev.calls)
+	}
+}
+
+func TestHandleRefresh_ReuseAfterGraceRevokesFamily(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	rev := &recordingRevoker{}
+	h.revoker = rev
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, tok := st.newFamily(t, playerID)
+
+	rotated := responseCookie(refreshWith(h, tok), middleware.RefreshCookieName).Value
+	clock := time.Now().Add(RefreshGraceWindow + time.Second)
+	st.now = func() time.Time { return clock }
+
+	rec := refreshWith(h, tok)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("replayed token: got %d, want 401", rec.Code)
+	}
+	if c := responseCookie(rec, middleware.RefreshCookieName); c == nil || c.MaxAge >= 0 {
+		t.Error("reuse must clear the refresh cookie")
+	}
+	if st.familyActive(sessID) {
+		t.Fatal("reuse must revoke the family")
+	}
+	if len(rev.calls) != 1 || rev.calls[0].reason != RevokeReasonRefreshReuse || rev.calls[0].sessionIDs[0] != sessID {
+		t.Errorf("revoker calls = %+v, want one refresh_reuse call for %s", rev.calls, sessID)
+	}
+	// The legitimate holder's current token is dead too.
+	if rec := refreshWith(h, rotated); rec.Code != http.StatusUnauthorized {
+		t.Errorf("current token after reuse: got %d, want 401", rec.Code)
+	}
+}
+
+// Within the grace window, only the immediately previous token is forgiven:
+// a token two rotations old is reuse.
+func TestHandleRefresh_OlderTokenWithinGraceIsReuse(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, tok := st.newFamily(t, playerID)
+
+	next := responseCookie(refreshWith(h, tok), middleware.RefreshCookieName).Value
+	if rec := refreshWith(h, next); rec.Code != http.StatusNoContent {
+		t.Fatalf("second rotation: %d", rec.Code)
+	}
+	if rec := refreshWith(h, tok); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("token two rotations old: got %d, want 401", rec.Code)
+	}
+	if st.familyActive(sessID) {
+		t.Error("an older token must revoke the family")
 	}
 }
 
@@ -387,17 +545,22 @@ func TestHandleRefresh_MissingCookie(t *testing.T) {
 	}
 }
 
-func TestHandleRefresh_ExpiredSession(t *testing.T) {
+func TestHandleRefresh_UnknownToken(t *testing.T) {
+	h := newHandler(newMockStore())
+	if rec := refreshWith(h, "not-a-token"); rec.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401, got %d", rec.Code)
+	}
+}
+
+func TestHandleRefresh_RevokedFamily(t *testing.T) {
 	st := newMockStore()
 	h := newHandler(st)
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, tok := st.newFamily(t, playerID)
+	_, _ = st.RevokeFamily(context.Background(), sessID, playerID, RevokeReasonLogout)
 
-	req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
-	req.AddCookie(&http.Cookie{Name: middleware.RefreshCookieName, Value: uuid.New().String()})
-	rec := httptest.NewRecorder()
-
-	h.HandleRefresh(rec, req)
-
-	if rec.Code != http.StatusUnauthorized {
+	if rec := refreshWith(h, tok); rec.Code != http.StatusUnauthorized {
 		t.Errorf("expected 401, got %d", rec.Code)
 	}
 }
@@ -408,19 +571,17 @@ func TestHandleRefresh_BannedPlayer(t *testing.T) {
 
 	playerID := uuid.New()
 	st.players[playerID] = Player{ID: playerID, Username: "banned_user", Role: "player"}
-	sessID, _ := st.CreateSession(context.Background(), CreateSessionParams{
-		PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour),
-	})
+	sessID, tok := st.newFamily(t, playerID)
 	st.bannedPlayers[playerID] = true
+	rev := &recordingRevoker{}
+	h.revoker = rev
 
-	req := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
-	req.AddCookie(&http.Cookie{Name: middleware.RefreshCookieName, Value: sessID.String()})
-	rec := httptest.NewRecorder()
-
-	h.HandleRefresh(rec, req)
-
+	rec := refreshWith(h, tok)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if st.familyActive(sessID) || len(rev.calls) != 1 || rev.calls[0].reason != RevokeReasonBanned {
+		t.Errorf("banned refresh must revoke and announce the family: active=%v calls=%+v", st.familyActive(sessID), rev.calls)
 	}
 }
 
@@ -448,16 +609,41 @@ func TestHandleGitHubLogin_RedirectsToGitHub(t *testing.T) {
 		t.Errorf("expected client_id in redirect, got %s", location)
 	}
 
-	// Should set oauth_state cookie
-	cookies := rec.Result().Cookies()
-	found := false
-	for _, c := range cookies {
-		if c.Name == "oauth_state" && c.Value != "" {
-			found = true
+	u, err := url.Parse(location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if q.Get("code_challenge_method") != "S256" {
+		t.Errorf("code_challenge_method = %q, want S256", q.Get("code_challenge_method"))
+	}
+	if len(q.Get("code_challenge")) != 43 {
+		t.Errorf("code_challenge = %q, want a 43 character S256 challenge", q.Get("code_challenge"))
+	}
+
+	// The signed oauth_state cookie holds the state and the verifier whose
+	// challenge went to GitHub.
+	var stateCookie *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == oauthStateCookie {
+			stateCookie = c
 		}
 	}
-	if !found {
-		t.Error("expected oauth_state cookie to be set")
+	if stateCookie == nil || !stateCookie.HttpOnly {
+		t.Fatalf("expected an HttpOnly oauth_state cookie, got %v", stateCookie)
+	}
+	state, verifier, err := decodeOAuthState(h.jwtSecret, stateCookie.Value, time.Now())
+	if err != nil {
+		t.Fatalf("decode state cookie: %v", err)
+	}
+	if state != q.Get("state") {
+		t.Errorf("cookie state %q != redirect state %q", state, q.Get("state"))
+	}
+	if pkceChallenge(verifier) != q.Get("code_challenge") {
+		t.Error("code_challenge is not the S256 of the cookie verifier")
+	}
+	if len(verifier) < 43 || len(verifier) > 128 {
+		t.Errorf("verifier length %d outside RFC 7636 bounds", len(verifier))
 	}
 }
 

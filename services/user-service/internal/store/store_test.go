@@ -22,7 +22,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -747,13 +747,63 @@ func TestSetPlayerRole(t *testing.T) {
 
 	player := env.seedPlayer(t, "alice")
 
-	if err := env.store.SetPlayerRole(ctx, player, store.RoleManager); err != nil {
+	if _, err := env.store.SetPlayerRole(ctx, player, store.RoleManager); err != nil {
 		t.Fatalf("SetPlayerRole to manager: %v", err)
 	}
 
 	p, _ := env.store.FindPlayerByUsername(ctx, "alice")
 	if p.Role != store.RoleManager {
 		t.Errorf("expected manager, got %s", p.Role)
+	}
+}
+
+// A role change revokes the player's active refresh token families (and only
+// theirs); setting the same role again revokes nothing.
+func TestSetPlayerRole_RevokesSessionFamilies(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "carol")
+	other := env.seedPlayer(t, "dan")
+	newFamily := func(owner uuid.UUID) uuid.UUID {
+		var id uuid.UUID
+		if err := env.pool.QueryRow(ctx,
+			`INSERT INTO player_sessions (player_id, expires_at) VALUES ($1, NOW() + INTERVAL '1 hour') RETURNING id`, owner,
+		).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	f1, f2, keep := newFamily(player), newFamily(player), newFamily(other)
+
+	revoked, err := env.store.SetPlayerRole(ctx, player, store.RoleManager)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[uuid.UUID]bool{}
+	for _, id := range revoked {
+		got[id] = true
+	}
+	if len(revoked) != 2 || !got[f1] || !got[f2] {
+		t.Errorf("revoked = %v, want %s and %s", revoked, f1, f2)
+	}
+	var reason *string
+	if err := env.pool.QueryRow(ctx, `SELECT revoked_reason FROM player_sessions WHERE id = $1`, f1).Scan(&reason); err != nil {
+		t.Fatal(err)
+	}
+	if reason == nil || *reason != "role_changed" {
+		t.Errorf("revoked_reason = %v, want role_changed", reason)
+	}
+	var keepRevoked bool
+	if err := env.pool.QueryRow(ctx, `SELECT revoked_at IS NOT NULL FROM player_sessions WHERE id = $1`, keep).Scan(&keepRevoked); err != nil {
+		t.Fatal(err)
+	}
+	if keepRevoked {
+		t.Error("another player's family was revoked")
+	}
+
+	newFamily(player)
+	if again, err := env.store.SetPlayerRole(ctx, player, store.RoleManager); err != nil || len(again) != 0 {
+		t.Errorf("same role again: revoked %v, err %v; want none", again, err)
 	}
 }
 
@@ -766,7 +816,7 @@ func TestSetPlayerRoleCannotDemoteOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer)
+	_, err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer)
 	if !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("expected ErrForbidden when demoting owner, got %v", err)
 	}
@@ -776,7 +826,7 @@ func TestSetPlayerRole_TypedErrors(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 
-	if err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager); !errors.Is(err, store.ErrNotFound) {
+	if _, err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("missing player: expected ErrNotFound, got %v", err)
 	}
 
@@ -784,10 +834,10 @@ func TestSetPlayerRole_TypedErrors(t *testing.T) {
 	if _, err := env.pool.Exec(ctx, `UPDATE players SET is_bot = true WHERE id = $1`, bot); err != nil {
 		t.Fatal(err)
 	}
-	if err := env.store.SetPlayerRole(ctx, bot, store.RoleManager); !errors.Is(err, store.ErrForbidden) {
+	if _, err := env.store.SetPlayerRole(ctx, bot, store.RoleManager); !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("bot to manager: expected ErrForbidden, got %v", err)
 	}
-	if err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer); err != nil {
+	if _, err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer); err != nil {
 		t.Errorf("bot to player: %v", err)
 	}
 }

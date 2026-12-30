@@ -1,5 +1,7 @@
 // Package runner drives one bot through N ranked games:
 // authenticate → playerWS → queue → match → roomWS → game loop → repeat.
+// A socket ws-gateway closes (token expiry, revoked session, restart) is
+// redialed with a fresh login; see reconnect.go.
 //
 // The loop is single-threaded per bot. Each bot runs in its own goroutine
 // from main, and each goroutine owns its Client and adapter. In backfill mode
@@ -243,37 +245,57 @@ func New(
 	}, nil
 }
 
-// Run authenticates, opens the player WS, then plays numGames ranked matches.
-// numGames == 0 runs indefinitely until ctx is cancelled. Fatal errors (auth,
-// WS dial) abort; per-game errors are logged and the loop continues.
+// Run authenticates, then plays numGames ranked matches. numGames == 0 runs
+// indefinitely until ctx is cancelled. A failed login aborts; per-game errors
+// are logged and the loop continues.
+//
+// The player socket is dialed per game (with a fresh login and bounded
+// backoff): ws-gateway closes a socket when its access token expires (4001)
+// or its session is revoked (4003), so one socket cannot serve a resident
+// bot for long. A game whose player socket drops before the match fails, and
+// the next one starts from a new socket.
 func (r *Runner) Run(ctx context.Context, numGames int) error {
 	if err := r.client.Login(ctx); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
 	r.log.Info("authenticated")
 
-	playerWS, err := r.client.DialPlayerWS(ctx)
-	if err != nil {
-		return fmt.Errorf("dial player ws: %w", err)
-	}
-	defer func() { _ = playerWS.Close() }()
-	defer unblockOnDone(ctx, playerWS)()
-
 	for i := 0; numGames == 0 || i < numGames; i++ {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		gameLog := r.log.With("game", i+1)
-		if err := r.playOne(ctx, playerWS, gameLog); err != nil {
+		if err := r.playOneOnFreshSocket(ctx, gameLog); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			gameLog.Error("game failed", "error", err)
-			// Keep the bot alive — transient queue/match failures should not
-			// kill the process. Small back-off so we do not spin on a server
-			// that is rejecting everything.
-			time.Sleep(time.Second)
+			// The bot may still be queued (the socket dropped while it
+			// waited): leave, so the next join starts clean.
+			leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
+			if err := r.client.LeaveQueue(leaveCtx); err != nil {
+				gameLog.Warn("leave queue after a failed game", "error", err)
+			}
+			cancel()
+			// Small back-off so we do not spin on a server that is
+			// rejecting everything.
+			if err := sleepCtx(ctx, time.Second); err != nil {
+				return err
+			}
 			continue
 		}
 	}
 	return nil
+}
+
+// playOneOnFreshSocket dials the player socket and plays one game on it.
+func (r *Runner) playOneOnFreshSocket(ctx context.Context, log *slog.Logger) error {
+	playerWS, err := r.redial(ctx, r.client.DialPlayerWS)
+	if err != nil {
+		return fmt.Errorf("dial player ws: %w", err)
+	}
+	defer func() { _ = playerWS.Close() }()
+	return r.playOne(ctx, playerWS, log)
 }
 
 // RunBackfill authenticates once, registers the bot in bot:known + bot:available,
@@ -444,7 +466,7 @@ func (r *Runner) playBackfillGame(ctx context.Context, rdb *redis.Client, mr mat
 	defer r.games.Done()
 	defer r.release(rdb)
 	defer func() { _ = roomWS.Close() }()
-	if err := r.playGame(ctx, roomWS, mr.SessionID, log); err != nil && ctx.Err() == nil {
+	if err := r.playGame(ctx, roomWS, mr.RoomID, mr.SessionID, log); err != nil && ctx.Err() == nil {
 		log.Error("backfill game failed", "error", err)
 	}
 }
@@ -491,7 +513,7 @@ func (r *Runner) enterBackfillMatch(ctx context.Context, playerWS *websocket.Con
 		}
 		return mr, nil, err
 	}
-	roomWS, err := r.client.DialRoomWS(ctx, mr.RoomID)
+	roomWS, err := r.dialRoom(ctx, mr.RoomID)
 	if err != nil {
 		return mr, nil, fmt.Errorf("dial room ws: %w", err)
 	}
@@ -522,13 +544,20 @@ func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slo
 		return err
 	}
 
-	roomWS, err := r.client.DialRoomWS(ctx, mr.RoomID)
+	roomWS, err := r.dialRoom(ctx, mr.RoomID)
 	if err != nil {
 		return fmt.Errorf("dial room ws: %w", err)
 	}
 	defer func() { _ = roomWS.Close() }()
 
-	return r.playGame(ctx, roomWS, mr.SessionID, log)
+	return r.playGame(ctx, roomWS, mr.RoomID, mr.SessionID, log)
+}
+
+// dialRoom opens the room socket with bounded backoff.
+func (r *Runner) dialRoom(ctx context.Context, roomID string) (*websocket.Conn, error) {
+	return r.redial(ctx, func(ctx context.Context) (*websocket.Conn, error) {
+		return r.client.DialRoomWS(ctx, roomID)
+	})
 }
 
 // awaitMatch waits for the proposal, accepts it and waits for the room to be
@@ -590,19 +619,24 @@ func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *
 // before the bot's room socket is subscribed starts the game with nobody
 // listening for the bot. The ready vote's answer and a periodic state poll
 // cover that, so a lost event never leaves the bot waiting out a turn timer.
-func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID string, log *slog.Logger) error {
+//
+// The room socket is redialed whenever it closes (see roomLink); the game
+// goes on by polling until the new socket is up.
+func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, sessionID string, log *slog.Logger) error {
 	botID := engine.PlayerID(r.bot.ID.String())
-	defer unblockOnDone(ctx, roomWS)()
-	stopPump := make(chan struct{})
-	defer close(stopPump)
-	events, readErr := pumpEvents(roomWS, stopPump)
+	gameCtx, cancel := context.WithCancel(ctx)
+	link := r.newRoomLink(gameCtx, roomWS, roomID, log)
+	defer func() {
+		cancel()
+		link.close()
+	}()
 
 	ready, err := r.client.MarkReady(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("mark ready: %w", err)
 	}
 	if !ready.Started() {
-		ended, err := r.awaitGameReady(ctx, events, readErr, sessionID, ready.Required)
+		ended, err := r.awaitGameReady(ctx, link, sessionID, ready.Required)
 		if err != nil {
 			return fmt.Errorf("await game_ready: %w", err)
 		}
@@ -639,15 +673,17 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID
 		case <-ctx.Done():
 			return ctx.Err()
 
-		case err := <-readErr:
-			// A dropped socket (gateway restart, idle proxy) must not end
-			// the game: the poll alone can play it. A nil channel never
-			// fires again; events already buffered are still read.
+		case err := <-link.readErr:
+			// A dropped socket (token expiry, revoked session, gateway
+			// restart) must not end the game: the link reconnects and the
+			// poll plays on meanwhile.
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			log.Warn("room socket lost, playing on by polling", "error", err)
-			readErr = nil
+			link.lost(err)
+
+		case conn, ok := <-link.redialed:
+			link.reconnected(conn, ok)
 
 		case <-poll.C:
 			state, result, err := r.fetchState(ctx, sessionID)
@@ -665,7 +701,7 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID
 				}
 			}
 
-		case evt := <-events:
+		case evt := <-link.events:
 			switch evt.Type {
 			case evtMoveApplied:
 				var mp movePayload
@@ -694,21 +730,22 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID
 
 // awaitGameReady waits for game_ready, polling the session in case the event
 // was missed. ended is true when the session finished before it started.
-func (r *Runner) awaitGameReady(ctx context.Context, events <-chan wsEvent, readErr <-chan error, sessionID string, required int) (ended bool, err error) {
+func (r *Runner) awaitGameReady(ctx context.Context, link *roomLink, sessionID string, required int) (ended bool, err error) {
 	poll := time.NewTicker(statePollInterval)
 	defer poll.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return false, ctx.Err()
-		case err := <-readErr:
+		case err := <-link.readErr:
 			if ctx.Err() != nil {
 				return false, ctx.Err()
 			}
-			// Keep polling; see playGame.
-			_ = err
-			readErr = nil
-		case evt := <-events:
+			// Reconnect and keep polling; see playGame.
+			link.lost(err)
+		case conn, ok := <-link.redialed:
+			link.reconnected(conn, ok)
+		case evt := <-link.events:
 			switch evt.Type {
 			case evtGameReady:
 				return false, nil
