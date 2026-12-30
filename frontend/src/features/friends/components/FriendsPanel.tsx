@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type Ref, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { friends, players, presence } from '@/features/friends/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
-import { ModalOverlay } from '@/ui/ModalOverlay'
+import { focusAnchor, Popover, type PopoverAnchor } from '@/ui/popover'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -16,14 +15,21 @@ import { PendingRequestItem } from './PendingRequestItem'
 
 type Tab = 'friends' | 'pending'
 
+/** DOM id of the floating Friends button the panel hangs from. */
+export const FRIENDS_ANCHOR_ID = 'friends-floating-btn'
+
+const defaultAnchor: PopoverAnchor = () => document.getElementById(FRIENDS_ANCHOR_ID)
+
 interface FriendsPanelProps {
   onClose: () => void
   onOpenDM: (friendId: string) => void
+  /** Element the panel hangs from. Defaults to the floating Friends button. */
+  anchor?: PopoverAnchor
+  id?: string
 }
 
-export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
+export function FriendsPanel({ onClose, onOpenDM, anchor = defaultAnchor, id }: FriendsPanelProps) {
   const { t } = useTranslation()
-  const trapRef = useFocusTrap<HTMLDivElement>()
   const player = useAppStore(s => s.player)!
   const toast = useToast()
   const qc = useQueryClient()
@@ -119,122 +125,124 @@ export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
   }
 
   return (
-    <ModalOverlay onClose={onClose} className={styles.overlay}>
-      <div
-        ref={trapRef}
-        className={styles.panel}
-        {...testId('friends-panel')}
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='friends-title'
-      >
-        <div className={styles.header}>
-          <h2 className={styles.title} id='friends-title'>
-            {t('friends.title')}
-          </h2>
-          <button
-            type='button'
-            className={styles.closeBtn}
-            onClick={onClose}
-            aria-label={t('common.closeDialog')}
-          >
-            ×
-          </button>
-        </div>
-
-        <form className={styles.addFriendRow} onSubmit={handleAddFriend}>
-          <input
-            className={styles.addFriendInput}
-            {...testId('add-friend-input')}
-            aria-label={t('friends.addFriend')}
-            value={addUsername}
-            onChange={e => setAddUsername(e.target.value)}
-            placeholder={t('friends.addPlaceholder')}
-            disabled={addPending}
-          />
-          <button
-            className='btn btn-primary btn-sm'
-            {...testId('add-friend-btn')}
-            type='submit'
-            disabled={addPending || !addUsername.trim()}
-          >
-            {addPending ? '...' : t('friends.add')}
-          </button>
-        </form>
-
-        <div className={styles.tabs}>
-          <button
-            type='button'
-            {...testId('friends-tab')}
-            className={`${styles.tab} ${tab === 'friends' ? styles.tabActive : ''}`}
-            aria-pressed={tab === 'friends'}
-            onClick={() => setTab('friends')}
-          >
-            {t('friends.friendsCount', { count: safeFriends.length })}
-          </button>
-          <button
-            type='button'
-            {...testId('pending-tab')}
-            className={`${styles.tab} ${tab === 'pending' ? styles.tabActive : ''}`}
-            aria-pressed={tab === 'pending'}
-            onClick={() => setTab('pending')}
-          >
-            {t('friends.pending')}
-            {pendingCount > 0 && <span className={styles.tabBadge}>{pendingCount}</span>}
-          </button>
-        </div>
-
-        <div className={styles.list}>
-          {tab === 'friends' &&
-            (safeFriends.length === 0 ? (
-              <p className={styles.empty}>{t('friends.noFriends')}</p>
-            ) : (
-              safeFriends.map(f => (
-                <FriendItem
-                  key={f.friend_id}
-                  friendId={f.friend_id}
-                  username={f.friend_username}
-                  avatarUrl={f.friend_avatar_url}
-                  online={onlineMap[f.friend_id] ?? false}
-                  onDM={onOpenDM}
-                  onRemove={id => {
-                    setPendingId(id)
-                    removeMut.mutate(id)
-                  }}
-                  onBlock={(id, username, avatarUrl) =>
-                    block({ targetId: id, username, avatarUrl })
-                  }
-                  removePending={pendingId === f.friend_id}
-                  blockPending={blockPending}
-                />
-              ))
-            ))}
-
-          {tab === 'pending' &&
-            (safePending.length === 0 ? (
-              <p className={styles.empty}>{t('friends.noPending')}</p>
-            ) : (
-              safePending.map(f => (
-                <PendingRequestItem
-                  key={f.friend_id}
-                  requesterId={f.friend_id}
-                  username={f.friend_username}
-                  avatarUrl={f.friend_avatar_url}
-                  onAccept={id => {
-                    setPendingId(id)
-                    acceptMut.mutate(id)
-                  }}
-                  onDecline={id => {
-                    setPendingId(id)
-                    declineMut.mutate(id)
-                  }}
-                  pending={pendingId === f.friend_id}
-                />
-              ))
-            ))}
-        </div>
+    <Popover
+      open={true}
+      onClose={onClose}
+      anchor={anchor}
+      id={id}
+      placement='top-start'
+      unstyled={true}
+      className={styles.panel}
+      testId='friends-panel'
+      aria-labelledby='friends-title'
+    >
+      <div className={styles.header}>
+        <h2 className={styles.title} id='friends-title'>
+          {t('friends.title')}
+        </h2>
+        <button
+          type='button'
+          className={styles.closeBtn}
+          onClick={() => {
+            focusAnchor(anchor)
+            onClose()
+          }}
+          aria-label={t('common.closeDialog')}
+        >
+          ×
+        </button>
       </div>
-    </ModalOverlay>
+
+      <form className={styles.addFriendRow} onSubmit={handleAddFriend}>
+        <input
+          className={styles.addFriendInput}
+          {...testId('add-friend-input')}
+          aria-label={t('friends.addFriend')}
+          value={addUsername}
+          onChange={e => setAddUsername(e.target.value)}
+          placeholder={t('friends.addPlaceholder')}
+          disabled={addPending}
+        />
+        <button
+          className='btn btn-primary btn-sm'
+          {...testId('add-friend-btn')}
+          type='submit'
+          disabled={addPending || !addUsername.trim()}
+        >
+          {addPending ? '...' : t('friends.add')}
+        </button>
+      </form>
+
+      <div className={styles.tabs}>
+        <button
+          type='button'
+          {...testId('friends-tab')}
+          className={`${styles.tab} ${tab === 'friends' ? styles.tabActive : ''}`}
+          aria-pressed={tab === 'friends'}
+          onClick={() => setTab('friends')}
+        >
+          {t('friends.friendsCount', { count: safeFriends.length })}
+        </button>
+        <button
+          type='button'
+          {...testId('pending-tab')}
+          className={`${styles.tab} ${tab === 'pending' ? styles.tabActive : ''}`}
+          aria-pressed={tab === 'pending'}
+          onClick={() => setTab('pending')}
+        >
+          {t('friends.pending')}
+          {pendingCount > 0 && <span className={styles.tabBadge}>{pendingCount}</span>}
+        </button>
+      </div>
+
+      <div className={styles.list}>
+        {tab === 'friends' &&
+          (safeFriends.length === 0 ? (
+            <p className={styles.empty}>{t('friends.noFriends')}</p>
+          ) : (
+            safeFriends.map(f => (
+              <FriendItem
+                key={f.friend_id}
+                friendId={f.friend_id}
+                username={f.friend_username}
+                avatarUrl={f.friend_avatar_url}
+                online={onlineMap[f.friend_id] ?? false}
+                onDM={onOpenDM}
+                onRemove={id => {
+                  setPendingId(id)
+                  removeMut.mutate(id)
+                }}
+                onBlock={(id, username, avatarUrl) => block({ targetId: id, username, avatarUrl })}
+                removePending={pendingId === f.friend_id}
+                blockPending={blockPending}
+              />
+            ))
+          ))}
+
+        {tab === 'pending' &&
+          (safePending.length === 0 ? (
+            <p className={styles.empty}>{t('friends.noPending')}</p>
+          ) : (
+            safePending.map(f => (
+              <PendingRequestItem
+                key={f.friend_id}
+                requesterId={f.friend_id}
+                username={f.friend_username}
+                avatarUrl={f.friend_avatar_url}
+                onAccept={id => {
+                  setPendingId(id)
+                  acceptMut.mutate(id)
+                }}
+                onDecline={id => {
+                  setPendingId(id)
+                  declineMut.mutate(id)
+                }}
+                pending={pendingId === f.friend_id}
+              />
+            ))
+          ))}
+      </div>
+    </Popover>
   )
 }
 
@@ -242,15 +250,31 @@ export function FriendsPanel({ onClose, onOpenDM }: FriendsPanelProps) {
 interface FriendsButtonProps {
   pendingCount: number
   onClick: () => void
+  /** Whether the friends panel is open (`aria-expanded`). */
+  expanded?: boolean
+  /** Id of the panel it opens (`aria-controls`). */
+  controls?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
-export function FriendsButton({ pendingCount, onClick }: FriendsButtonProps) {
+export function FriendsButton({
+  pendingCount,
+  onClick,
+  expanded = false,
+  controls,
+  ref,
+}: FriendsButtonProps) {
   const { t } = useTranslation()
   return (
     <button
+      ref={ref}
       type='button'
+      id={FRIENDS_ANCHOR_ID}
       className={styles.floatingBtn}
       onClick={onClick}
+      aria-haspopup='dialog'
+      aria-expanded={expanded}
+      aria-controls={expanded ? controls : undefined}
       {...testId('friends-btn')}
     >
       <svg

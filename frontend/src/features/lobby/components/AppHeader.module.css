@@ -83,24 +83,20 @@
   line-height: 1;
 }
 
-/* Avatar dropdown — compact trigger button with no border/caret, just the
-   circle. Hover/open grows the ring to signal interactivity. */
+/* User menu trigger: just the avatar circle. Hover/open grows the ring to
+   signal interactivity. */
 .avatarTrigger {
   padding: 0;
   border: none;
   background: transparent;
   line-height: 0;
   border-radius: 50%;
+  cursor: pointer;
 }
 
-.avatarTrigger:hover {
-  background: transparent;
-  border: none;
-}
-
-.avatarTrigger[aria-expanded="true"] {
-  background: transparent;
-  border: none;
+.avatarTrigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .avatarTrigger:hover .avatar,
@@ -139,7 +135,7 @@
     box-shadow var(--transition);
 }
 
-/* Dropdown panel — override defaults for a wider, richer user menu. */
+/* User menu (ui/popover Menu): a little wider than the default. */
 .userMenu {
   min-width: 200px;
   padding: var(--space-1);
@@ -171,51 +167,6 @@
   border-radius: var(--radius);
   padding: 1px var(--space-1);
   margin-left: auto;
-}
-
-.menuSep {
-  height: 1px;
-  background: var(--color-border);
-  margin: var(--space-1) 0;
-}
-
-.menuItem {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  font-family: inherit;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  text-align: left;
-  text-decoration: none;
-  transition:
-    background var(--transition),
-    color var(--transition);
-}
-
-.menuItem:hover {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-
-.menuItem:focus-visible {
-  outline: none;
-  background: var(--color-bg-hover);
-  box-shadow: 0 0 0 2px var(--color-focus-ring);
-}
-
-.menuItemDanger {
-  color: var(--color-danger);
-}
-
-.menuItemDanger:hover {
-  color: var(--color-danger);
-  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
 }
 
 /* --- Responsive ------------------------------------------------------------ */

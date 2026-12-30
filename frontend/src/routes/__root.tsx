@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createRootRoute, Outlet } from '@tanstack/react-router'
-import { Component, type ReactNode, useEffect, useState } from 'react'
+import { Component, type ReactNode, useEffect, useId, useState } from 'react'
 import { ErrorScreen } from '@/features/errors/ErrorScreen'
 import { NotFound } from '@/features/errors/NotFound'
 import { Splash } from '@/features/errors/Splash'
@@ -76,7 +76,10 @@ function RootComponent() {
   const gateway = useSocketStore(s => s.gateway)
   const disconnectGateway = useSocketStore(s => s.disconnectGateway)
   const [friendsOpen, setFriendsOpen] = useState(false)
-  const [dmInboxOpen, setDmInboxOpen] = useState(false)
+  const friendsPanelId = useId()
+  // The inbox is open while a DM target is set (the header envelope sets
+  // '__inbox__', player menus and the friends list set a player id).
+  const dmInboxOpen = dmTarget !== null
 
   // Ranked queue events must be handled on every page, not only the lobby.
   useQueueEvents()
@@ -115,13 +118,6 @@ function RootComponent() {
     window.location.href = '/login'
   }
 
-  // Open DM inbox when dmTarget is set from anywhere (PlayerDropdown, FriendItem)
-  useEffect(() => {
-    if (dmTarget) {
-      setDmInboxOpen(true)
-    }
-  }, [dmTarget])
-
   const { data: pendingRequests = [] } = useQuery({
     queryKey: keys.friendsPending(player?.id ?? ''),
     queryFn: () => friends.pending(player!.id),
@@ -148,25 +144,28 @@ function RootComponent() {
 
         {player && (
           <>
-            <FriendsButton pendingCount={pendingCount} onClick={() => setFriendsOpen(true)} />
+            <FriendsButton
+              pendingCount={pendingCount}
+              onClick={() => setFriendsOpen(o => !o)}
+              expanded={friendsOpen}
+              controls={friendsPanelId}
+            />
 
             {friendsOpen && (
               <FriendsPanel
+                id={friendsPanelId}
                 onClose={() => setFriendsOpen(false)}
                 onOpenDM={id => {
                   setFriendsOpen(false)
                   setDmTarget(id)
-                  setDmInboxOpen(true)
                 }}
               />
             )}
 
             {dmInboxOpen && (
               <DMInboxPanel
-                onClose={() => {
-                  setDmInboxOpen(false)
-                  setDmTarget(null)
-                }}
+                key={dmTarget}
+                onClose={() => setDmTarget(null)}
                 initialTarget={dmTarget === '__inbox__' ? null : dmTarget}
               />
             )}
