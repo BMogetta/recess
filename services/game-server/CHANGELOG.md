@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.5.0-alpha.1...game-server-v0.6.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **auth-service:** refresh token families, immediate revocation, socket lifecycle and PKCE ([#390](https://github.com/BMogetta/recess/issues/390)) ([175a841](https://github.com/BMogetta/recess/commit/175a841af01541c9d0e9f1427f42862b45049e45))
+* **auth-service:** sign access tokens with Ed25519 and derive auth-only keys from one seed ([#394](https://github.com/BMogetta/recess/issues/394)) ([bcae661](https://github.com/BMogetta/recess/commit/bcae66172ae7cdc075596a93441acf221ed49861))
+* **game-server:** faster bot search, per-profile think caps and the Central Yard no-progress rule ([#389](https://github.com/BMogetta/recess/issues/389)) ([eefca0c](https://github.com/BMogetta/recess/commit/eefca0c5e72dc87f403b37d8466ab5d6334312b7))
+* **match-service:** shortest-waiter spread, backfill for stranded humans and real queue estimates ([#386](https://github.com/BMogetta/recess/issues/386)) ([f1a5d36](https://github.com/BMogetta/recess/commit/f1a5d361a40bb2840f99b033f52a81972587f3ee))
+* **user-service:** presence privacy, audited admin aborts, unified audit trail and per-admin rate limits ([#392](https://github.com/BMogetta/recess/issues/392)) ([026d377](https://github.com/BMogetta/recess/commit/026d3775503756c9ae9d2bc1a5b982575e4006bc))
+* **user-service:** refund admin rate limits only before side effects and fold DM-read audits ([#393](https://github.com/BMogetta/recess/issues/393)) ([0ba45d2](https://github.com/BMogetta/recess/commit/0ba45d2993cb68dc43c18eb6567ff6e03ace4a22))
+
+
+### Bug Fixes
+
+* **game-server:** make the bot-runner fake API record the ready vote ([#374](https://github.com/BMogetta/recess/issues/374)) ([3ed77f0](https://github.com/BMogetta/recess/commit/3ed77f008b6ad38f4abb8c9ab8d33042676001a4))
+* **game-server:** refuse creating rooms for games switched off by their flag ([#376](https://github.com/BMogetta/recess/issues/376)) ([bac403b](https://github.com/BMogetta/recess/commit/bac403bf7f144db1fd0b4ab6d709070c064fca71))
+* **game-server:** Root Access timeout, penalty, target and token-goal rules ([#397](https://github.com/BMogetta/recess/issues/397)) ([b0938df](https://github.com/BMogetta/recess/commit/b0938dfdd248ae685fdeae1440c673e4483df1cc))
+* **user-service:** harden admin routes, role checks and moderation side effects ([#382](https://github.com/BMogetta/recess/issues/382)) ([41d416b](https://github.com/BMogetta/recess/commit/41d416b72ce59ece5ffde7f9c9aa30ef2ce17efc))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.4.0-alpha.1...game-server-v0.5.0-alpha.1) (2026-12-30)
 
 
