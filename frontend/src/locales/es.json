@@ -366,7 +366,7 @@
     "yourChoices": "Tus elecciones",
     "keep": "Quedarse",
     "returnOrder": "Orden de devolución: clic para definir orden del Repository ({{count}})",
-    "returnOrderHint": "La carta 1 va al fondo, la carta 2 va encima.",
+    "returnOrderHint": "Las cartas vuelven en este orden: la carta 2 queda abajo de todo en el Repository y la carta 1 justo encima.",
     "objective": "Objetivo",
     "objectiveDesc": "Juntá suficientes Access Tokens para ganar. Cada ronda, intentá tener la carta de mayor valor o ser el último jugador con conexión activa.",
     "turnFlow": "Turnos",

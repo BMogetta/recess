@@ -129,6 +129,19 @@ describe('DebuggerModal', () => {
     expect(onConfirm).toHaveBeenCalledWith('ping', ['ping', 'sniffer'])
   })
 
+  // The engine appends the returned cards in the order sent, so the last one
+  // listed ends at the very bottom. The hint must say the same.
+  it('explains the return order the way the engine applies it', async () => {
+    const user = userEvent.setup()
+    render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
+    await user.click(screen.getAllByTestId('card')[0])
+    expect(
+      screen.getByText(
+        'Cards go back in this order: card 2 ends at the very bottom of the Repository, card 1 just above it.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('deselects a return card when clicked again', async () => {
     const user = userEvent.setup()
     render(<DebuggerModal choices={choices} onConfirm={vi.fn()} />)
@@ -158,7 +171,7 @@ describe('DebuggerModal', () => {
 
     // The counter reads 0/1, and the stacking hint for 2 cards is gone.
     expect(screen.getByText(/\(0\/1\)/)).toBeInTheDocument()
-    expect(screen.queryByText(/card 2 goes on top/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/card 2 ends at the very bottom/i)).not.toBeInTheDocument()
 
     await user.click(screen.getAllByTestId('card')[2]) // return ping
     expect(confirmBtn).not.toBeDisabled()

@@ -366,7 +366,7 @@
     "yourChoices": "Your choices",
     "keep": "Keep",
     "returnOrder": "Return order: click to set Repository order ({{count}})",
-    "returnOrderHint": "Card 1 goes to the bottom, card 2 goes on top of it.",
+    "returnOrderHint": "Cards go back in this order: card 2 ends at the very bottom of the Repository, card 1 just above it.",
     "objective": "Objective",
     "objectiveDesc": "Collect enough Access Tokens to win. Each round, try to hold the highest-value card or be the last player with an active connection.",
     "turnFlow": "Turn Flow",

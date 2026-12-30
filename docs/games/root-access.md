@@ -128,7 +128,7 @@ Every played card first goes to the player's discard pile, then its effect resol
   - If the deck is empty, the target takes the **face-down set-aside card** instead.
   - If the target had no card in hand, nothing happens.
   - Targeting yourself discards your remaining card and draws a new one.
-- **Debugger (6):** the player draws up to **2** cards from the deck. They choose from their remaining card plus the drawn cards (up to 3 choices). They keep **1** and return **all the others** to the bottom of the deck in the order given. The choices are visible only to the active player.
+- **Debugger (6):** the player draws up to **2** cards from the deck. They choose from their remaining card plus the drawn cards (up to 3 choices). They keep **1** and return **all the others** to the bottom of the deck in the order given: each returned card is placed under the previous one, so the **last** card listed ends at the very bottom and the first sits just above it. The Debugger dialog numbers the returned cards in that order and its hint says so ("card 2 ends at the very bottom of the Repository, card 1 just above it"). The choices are visible only to the active player.
   - **Short deck:** if fewer than 2 cards remain, fewer are drawn and fewer are returned. With 1 card left there are 2 choices and exactly 1 card returns. With an empty deck there is 1 choice (the player's own card), they keep it and return nothing.
   - The returned cards must be exactly the choices minus the kept card, counting copies, so a duplicated card cannot be kept and returned at once.
   - The turn passes only after the resolution move.
@@ -204,8 +204,7 @@ The text leaves room for the readings below. Each is what the code does; please 
 7. **Bot legal moves:** Ping offers every non-Ping guess for every valid target; with no valid target, the card is played without target. A targeted card is never offered without a target while a target exists, matching the engine rule (section 5).
 
 ### Rules readings and mismatches
-8. **Debugger return order (UI vs code):** the Debugger dialog hint says card 1 goes to the bottom and card 2 on top of it. The engine appends the returned cards in the given order, so the **last** card listed ends at the very bottom and the first one sits above it.
-9. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
+8. **Stale wording in code:** some comments in the adapter still use names from the original card game (Spy, Prince) instead of the current card names; behavior is not affected.
 
 ---
 
