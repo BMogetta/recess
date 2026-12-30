@@ -94,6 +94,21 @@ was banned or is still in a ranked session is never proposed.
 Invalid values are logged and ignored. `make up-test` uses `1s` and `20` so
 e2e matches form quickly.
 
+## Room bots
+
+The owner of a casual room can seat bots with `POST /rooms/{id}/bots`
+(profile `easy`, `medium`, `hard` or `aggressive`). game-server plays them
+itself: after every move, ready, resume or turn timeout it fires the bot whose
+turn it is, which runs IS-MCTS on the full state (the adapter's Determinize
+hides what the bot may not see) and moves after a fixed 1.2 to 1.8 s pause.
+The profile's `MinMoveDelay` / `MoveDelayJitter` pacing is used by bot-runner
+only. Bots never block ready, pause, resume or rematch votes.
+
+The bot is a player row with `is_bot` and `bot_profile`. The in-memory
+registry is only a cache: a replica that never saw the add (a restart, or
+another replica handling the move) rebuilds the bot from that row. Ranked
+sessions are never played this way; their bots are bot-runner clients.
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`

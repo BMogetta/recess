@@ -315,3 +315,65 @@ func (g *staysCurrentGame) ApplyMove(s engine.GameState, _ engine.Move) (engine.
 func (g *staysCurrentGame) IsOver(_ engine.GameState) (bool, engine.Result) {
 	return false, engine.Result{}
 }
+
+// makeSessionWithBotRow creates a bot player row and a session in mode where
+// it is the bot's turn, without registering the bot in the runtime: what a
+// replica sees after a restart, or when another replica handled add-bot.
+func makeSessionWithBotRow(t *testing.T, fs *testutil.FakeStore, username, profile string, mode store.SessionMode) (store.Player, store.GameSession) {
+	t.Helper()
+	ctx := context.Background()
+	botRow, err := fs.CreateBotPlayer(ctx, username, profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := makeActiveSession(t, fs, botRow.ID)
+	if mode != store.SessionModeCasual {
+		s := fs.Sessions[session.ID]
+		s.Mode = mode
+		fs.Sessions[session.ID] = s
+		session.Mode = mode
+	}
+	return botRow, session
+}
+
+func waitForMoves(fs *testutil.FakeStore, sessionID uuid.UUID, want int, within time.Duration) int {
+	deadline := time.Now().Add(within)
+	for {
+		got, _ := fs.GetGameSession(context.Background(), sessionID)
+		if got.MoveCount >= want || time.Now().After(deadline) {
+			return got.MoveCount
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// The registry is in memory. A room bot whose replica restarted (or whose
+// add went to another replica) must still play, rebuilt from its player row.
+func TestMaybeFireBot_RebuildsUnregisteredRoomBot(t *testing.T) {
+	for _, tc := range []struct{ username, profile string }{
+		{"bot:easy:abcd1234", "easy"},
+		{"bot:hard:abcd5678", ""}, // added before bot_profile was written
+	} {
+		svc, fs := newRuntimeWithStore(t)
+		botRow, session := makeSessionWithBotRow(t, fs, tc.username, tc.profile, store.SessionModeCasual)
+
+		svc.MaybeFireBot(context.Background(), nil, session.ID, botRow.ID)
+
+		if got := waitForMoves(fs, session.ID, 1, 4*time.Second); got == 0 {
+			t.Errorf("%s: the unregistered room bot never moved", tc.username)
+		}
+	}
+}
+
+// Ranked bots are bot-runner API clients. The server must not play their
+// turns as well.
+func TestMaybeFireBot_LeavesRankedBotsToBotRunner(t *testing.T) {
+	svc, fs := newRuntimeWithStore(t)
+	botRow, session := makeSessionWithBotRow(t, fs, "bot_easy_1", "easy", store.SessionModeRanked)
+
+	svc.MaybeFireBot(context.Background(), nil, session.ID, botRow.ID)
+
+	if got := waitForMoves(fs, session.ID, 1, 2500*time.Millisecond); got != 0 {
+		t.Errorf("the server played %d moves for a bot-runner bot", got)
+	}
+}

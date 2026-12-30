@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/bot"
+	botadapter "github.com/recess/game-server/internal/bot/adapter"
+	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/platform/randutil"
 )
@@ -26,8 +30,9 @@ const (
 
 // botRegistry holds the in-memory map of active bot players keyed by their
 // store.Player UUID. It is safe for concurrent use.
-// Bots are not persisted — if the server restarts they must be re-registered
-// via POST /rooms/{id}/bots.
+// It is a cache: a replica that never saw the add (a restart, or another
+// replica handling the move) rebuilds the bot from its player row, see
+// rebuildBot.
 type botRegistry struct {
 	mu   sync.RWMutex
 	bots map[uuid.UUID]*bot.BotPlayer
@@ -100,17 +105,23 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 	svc.MaybeFireBot(ctx, hub, sessionID, current)
 }
 
-// MaybeFireBot checks whether currentPlayerID is a registered bot and, if so,
+// MaybeFireBot checks whether currentPlayerID is a bot and, if so,
 // launches a goroutine to decide and apply its move.
 //
-// This is a no-op if no bot is registered for currentPlayerID.
+// This is a no-op if currentPlayerID is not a bot this server plays (see
+// rebuildBot).
 // Must only be called when the game is not yet over.
 // The goroutine re-checks session state before acting to handle races with
 // surrender, timeout, and other concurrent operations.
 func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUID, currentPlayerID uuid.UUID) {
 	bp, ok := svc.bots.get(currentPlayerID)
+	var botRow store.Player
 	if !ok {
-		return
+		p, err := svc.store.GetPlayer(ctx, currentPlayerID)
+		if err != nil || !p.IsBot {
+			return
+		}
+		botRow = p
 	}
 
 	go func() {
@@ -123,6 +134,13 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		session, err := svc.store.GetGameSession(botCtx, sessionID)
 		if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
 			return
+		}
+
+		if bp == nil {
+			if bp = svc.rebuildBot(session, botRow); bp == nil {
+				return
+			}
+			svc.bots.register(bp)
 		}
 
 		var state engine.GameState
@@ -196,4 +214,33 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 			}
 		}
 	}()
+}
+
+// rebuildBot recreates the BotPlayer of a room bot that is not in this
+// replica's registry: the server restarted since the bot was added, or
+// another replica handled the add. Returns nil for bots this server does not
+// play: ranked sessions belong to bot-runner, whose bots are API clients.
+// The profile comes from bot_profile, then from the "bot:<profile>:" username
+// of bots added before the column was written, then defaults to medium like
+// add-bot does.
+func (svc *Service) rebuildBot(session store.GameSession, p store.Player) *bot.BotPlayer {
+	if session.Mode != store.SessionModeCasual {
+		return nil
+	}
+	profile := "medium"
+	if p.BotProfile != nil {
+		profile = *p.BotProfile
+	} else if parts := strings.SplitN(p.Username, ":", 3); len(parts) == 3 && parts[0] == "bot" {
+		profile = parts[1]
+	}
+	cfg, err := bot.ConfigFromProfile(profile)
+	if err != nil {
+		cfg, _ = bot.ConfigFromProfile("medium")
+	}
+	adapter, err := botadapter.NewWithProfile(session.GameID, cfg.Personality)
+	if err != nil {
+		slog.Error("bot: rebuild failed", "player_id", p.ID, "game_id", session.GameID, "error", err)
+		return nil
+	}
+	return &bot.BotPlayer{ID: p.ID, GameID: session.GameID, Adapter: adapter, Config: cfg, Search: mcts.Search}
 }
