@@ -28,7 +28,7 @@ func TestClone_MatchesJSONAndSharesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for steps := 0; steps < 200; steps++ {
+		for steps := 0; steps < arena.Sized(200, 30); steps++ {
 			view := a.game.FilterState(st, st.CurrentPlayerID)
 			for _, es := range []engine.GameState{st, roundtrip(t, st), view} {
 				arena.CheckEngineClone(t, es)

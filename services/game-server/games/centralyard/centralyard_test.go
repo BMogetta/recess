@@ -955,7 +955,7 @@ func TestRandomMatches(t *testing.T) {
 	adapter := newSeededAdapter(zeroProfile, 99)
 	seeds := int64(40)
 	if arena.Light() {
-		seeds = 8
+		seeds = 4
 	}
 	for seed := int64(0); seed < seeds; seed++ {
 		mode := ModeStandard

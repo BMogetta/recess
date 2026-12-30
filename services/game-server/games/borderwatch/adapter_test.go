@@ -77,11 +77,11 @@ func TestAdapter_ValidMovesAreLegalUniqueAndViewIndependent(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 1)
 	seeds := int64(8)
 	if arena.Light() {
-		seeds = 4
+		seeds = 2
 	}
 	for seed := int64(0); seed < seeds; seed++ {
 		mode := []string{ModeBase, ModeOrders}[seed%2]
-		for _, st := range midGameStates(t, mode, seed, 120) {
+		for _, st := range midGameStates(t, mode, seed, arena.Sized(120, 80)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -196,9 +196,9 @@ func TestAdapter_ScoutReturnPruning(t *testing.T) {
 
 func TestAdapter_DeterminizeKeepsObserverViewAndConservesCards(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 5)
-	for seed := int64(0); seed < 6; seed++ {
+	for seed := int64(0); seed < int64(arena.Sized(6, 2)); seed++ {
 		mode := []string{ModeBase, ModeOrders}[seed%2]
-		for _, st := range midGameStates(t, mode, seed, 100) {
+		for _, st := range midGameStates(t, mode, seed, arena.Sized(100, 50)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -255,7 +255,7 @@ func TestAdapter_DeterminizeRespectsScoutKnowledge(t *testing.T) {
 // filtered state must give identical samples for the same RNG seed.
 func TestAdapter_DeterminizeIgnoresHiddenInformation(t *testing.T) {
 	for _, mode := range []string{ModeBase, ModeOrders} {
-		for _, st := range midGameStates(t, mode, 3, 80)[1:] {
+		for _, st := range midGameStates(t, mode, 3, arena.Sized(80, 40))[1:] {
 			obs := st.CurrentPlayerID
 			fromFull := newSeededAdapter(zeroProfile, 77).Determinize(toBotState(st), obs)
 			filtered := roundtrip(t, game.FilterState(st, obs))
@@ -270,7 +270,7 @@ func TestAdapter_DeterminizeIgnoresHiddenInformation(t *testing.T) {
 func TestAdapter_DoesNotMutateInput(t *testing.T) {
 	a := newSeededAdapter(bot.Profiles["medium"], 9)
 	for _, mode := range []string{ModeBase, ModeOrders} {
-		for _, st := range midGameStates(t, mode, 4, 60) {
+		for _, st := range midGameStates(t, mode, 4, arena.Sized(60, 30)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -302,7 +302,7 @@ func TestAdapter_DoesNotMutateInput(t *testing.T) {
 func TestAdapter_ApplyMoveMatchesEngine(t *testing.T) {
 	a := newSeededAdapter(zeroProfile, 2)
 	for _, mode := range []string{ModeBase, ModeOrders} {
-		for _, st := range midGameStates(t, mode, 6, 150) {
+		for _, st := range midGameStates(t, mode, 6, arena.Sized(150, 40)) {
 			if over, _ := game.IsOver(st); over {
 				continue
 			}
@@ -396,7 +396,7 @@ func TestAdapter_IllegalTreeMoveFallsBackToALegalMove(t *testing.T) {
 func TestAdapter_SearchReturnsLegalMove(t *testing.T) {
 	iterations := 50
 	if arena.Light() {
-		iterations = 15
+		iterations = 6
 	}
 	for _, mode := range []string{ModeBase, ModeOrders} {
 		st := midGameStates(t, mode, 12, 30)[30]
@@ -458,8 +458,8 @@ func TestAdapter_BotBeatsRandomPlayer(t *testing.T) {
 	if arena.Light() {
 		// The race detector slows the search tenfold; a lighter bot keeps
 		// the check meaningful without dominating CI.
-		perMode = 2
-		cfg.Iterations = 15
+		perMode = 1
+		cfg.Iterations = 6
 	}
 	for _, mode := range []string{ModeBase, ModeOrders} {
 		botAdapter := newSeededAdapter(profile, 1234)

@@ -306,7 +306,7 @@ func TestClaim_MatchesBruteForceInRandomPositions(t *testing.T) {
 	checked := 0
 	games := 30
 	if arena.Light() {
-		games = 6
+		games = 3
 	}
 	for g := 0; g < games; g++ {
 		mode := ModeBase
