@@ -33,6 +33,11 @@ type Claims struct {
 	PlayerID uuid.UUID `json:"pid"`
 	Username string    `json:"usr"`
 	Role     string    `json:"role"`
+	// SessionID is the player_sessions row (the refresh session) the token
+	// was issued with. Logout revokes that row even though the refresh
+	// cookie is path-scoped to /auth/refresh and never reaches /auth/logout.
+	// Empty on tokens minted before the claim existed.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 

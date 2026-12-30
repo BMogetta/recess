@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -11,13 +12,19 @@ import (
 
 // SignToken issues a signed JWT for the given player.
 // Role is embedded so downstream services don't need a DB call to authorize.
-// Each token gets a unique jti (JWT ID) for traceability.
-func SignToken(secret []byte, playerID uuid.UUID, username, role string) (string, error) {
+// Each token gets a unique jti (JWT ID) for traceability. sessionID is the
+// refresh session the token belongs to (sid claim); uuid.Nil omits it.
+func SignToken(secret []byte, playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error) {
 	now := time.Now()
+	sid := ""
+	if sessionID != uuid.Nil {
+		sid = sessionID.String()
+	}
 	c := middleware.Claims{
-		PlayerID: playerID,
-		Username: username,
-		Role:     role,
+		PlayerID:  playerID,
+		Username:  username,
+		Role:      role,
+		SessionID: sid,
 		RegisteredClaims: gojwt.RegisteredClaims{
 			ID:        uuid.New().String(),
 			IssuedAt:  gojwt.NewNumericDate(now),
@@ -25,6 +32,21 @@ func SignToken(secret []byte, playerID uuid.UUID, username, role string) (string
 		},
 	}
 	return gojwt.NewWithClaims(gojwt.SigningMethodHS256, c).SignedString(secret)
+}
+
+// ParseIgnoringExpiry verifies the signature of a token this service issued
+// and returns its claims even when it has expired. Logout uses it: a player
+// idle past the 15 min access TTL must still be able to revoke their session.
+// Only HS256 is accepted, as SignToken never issues anything else.
+func ParseIgnoringExpiry(secret []byte, raw string) (*middleware.Claims, error) {
+	c := &middleware.Claims{}
+	tok, err := gojwt.ParseWithClaims(raw, c, func(*gojwt.Token) (any, error) {
+		return secret, nil
+	}, gojwt.WithValidMethods([]string{gojwt.SigningMethodHS256.Alg()}), gojwt.WithoutClaimsValidation())
+	if err != nil || !tok.Valid {
+		return nil, errors.New("invalid token")
+	}
+	return c, nil
 }
 
 // SetSessionCookie writes the JWT as an HttpOnly session cookie.

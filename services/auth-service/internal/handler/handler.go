@@ -26,6 +26,7 @@ type Store interface {
 	CreateSession(ctx context.Context, params CreateSessionParams) (uuid.UUID, error)
 	GetSession(ctx context.Context, sessionID uuid.UUID) (Session, error)
 	RevokeSession(ctx context.Context, sessionID uuid.UUID) error
+	RevokePlayerSession(ctx context.Context, sessionID, playerID uuid.UUID) error
 	RevokeAllSessions(ctx context.Context, playerID uuid.UUID) error
 	TouchSession(ctx context.Context, sessionID uuid.UUID) error
 	CheckActiveBan(ctx context.Context, playerID uuid.UUID) (bool, error)
@@ -192,14 +193,8 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
-	if err != nil {
-		slog.ErrorContext(ctx, "auth: sign token", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-
-	// Create session row for refresh token rotation.
+	// Create session row for refresh token rotation. It comes first so the
+	// access token can carry its ID (sid) for logout.
 	sessionID, err := h.store.CreateSession(ctx, CreateSessionParams{
 		PlayerID:       player.ID,
 		UserAgent:      r.UserAgent(),
@@ -210,6 +205,13 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: create session", "player_id", player.ID, "error", err)
 		// Still set the access token — the user can log in, just won't have refresh.
+	}
+
+	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: sign token", "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)
@@ -254,11 +256,37 @@ func (h *Handler) HandleCapabilities(w http.ResponseWriter, r *http.Request) {
 }
 
 // HandleLogout revokes the refresh session and clears both cookies.
+//
+// POST /auth/logout: mounted without the auth middleware. The refresh cookie
+// is path-scoped to /auth/refresh, so the browser never sends it here: the
+// session to revoke comes from the access token's sid claim instead. The
+// token only needs a valid signature, not to be unexpired, so a player idle
+// past the access TTL can still log out. A request with no valid token gets
+// 401 and leaves the cookies alone, so a cross-site form post (which carries
+// no SameSite=Lax cookie) cannot log anyone out.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(middleware.RefreshCookieName); err == nil {
-		if sessionID, err := uuid.Parse(c.Value); err == nil {
-			if err := h.store.RevokeSession(r.Context(), sessionID); err != nil {
-				slog.ErrorContext(r.Context(), "auth: revoke session on logout", "session_id", sessionID, "error", err)
+	ctx := r.Context()
+	c, err := r.Cookie(middleware.CookieName)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	claims, err := authjwt.ParseIgnoringExpiry(h.jwtSecret, c.Value)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if sessionID, err := uuid.Parse(claims.SessionID); err == nil {
+		if err := h.store.RevokePlayerSession(ctx, sessionID, claims.PlayerID); err != nil {
+			slog.ErrorContext(ctx, "auth: revoke session on logout", "session_id", sessionID, "error", err)
+		}
+	}
+	// A client that does send the refresh cookie (one set before tokens
+	// carried sid, or a non-browser caller) gets that session revoked too.
+	if rc, err := r.Cookie(middleware.RefreshCookieName); err == nil {
+		if sessionID, err := uuid.Parse(rc.Value); err == nil {
+			if err := h.store.RevokePlayerSession(ctx, sessionID, claims.PlayerID); err != nil {
+				slog.ErrorContext(ctx, "auth: revoke session on logout", "session_id", sessionID, "error", err)
 			}
 		}
 	}
@@ -332,7 +360,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
+	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, newSessionID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})

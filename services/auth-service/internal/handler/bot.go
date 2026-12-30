@@ -71,12 +71,6 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role)
-	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-
 	sessionID, err := h.store.CreateSession(r.Context(), CreateSessionParams{
 		PlayerID:       player.ID,
 		UserAgent:      r.UserAgent(),
@@ -86,6 +80,12 @@ func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.ErrorContext(r.Context(), "auth: create bot session", "player_id", player.ID, "error", err)
+	}
+
+	token, err := authjwt.SignToken(h.jwtSecret, player.ID, player.Username, player.Role, sessionID)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
 	}
 
 	authjwt.SetSessionCookie(w, token, h.secure)

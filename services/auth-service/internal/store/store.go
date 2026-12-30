@@ -166,6 +166,20 @@ func (s *Store) RevokeSession(ctx context.Context, sessionID uuid.UUID) error {
 	return nil
 }
 
+// RevokePlayerSession revokes one session, scoped to the player that owns
+// it so a token for one player can never revoke another player's session.
+func (s *Store) RevokePlayerSession(ctx context.Context, sessionID, playerID uuid.UUID) error {
+	_, err := s.pool.Exec(ctx,
+		`UPDATE player_sessions SET revoked_at = NOW()
+		 WHERE id = $1 AND player_id = $2 AND revoked_at IS NULL`,
+		sessionID, playerID,
+	)
+	if err != nil {
+		return fmt.Errorf("revoke player session: %w", err)
+	}
+	return nil
+}
+
 // RevokeAllSessions revokes all active sessions for a player.
 func (s *Store) RevokeAllSessions(ctx context.Context, playerID uuid.UUID) error {
 	_, err := s.pool.Exec(ctx,

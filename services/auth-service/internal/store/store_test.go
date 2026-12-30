@@ -257,3 +257,41 @@ func TestGetPlayerDeletedReturnsError(t *testing.T) {
 		t.Error("expected error for deleted player")
 	}
 }
+
+func TestRevokePlayerSessionIsScopedToOwner(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	newPlayerSession := func(email, providerID, username string) (uuid.UUID, uuid.UUID) {
+		env.seedAllowedEmail(t, email, "player")
+		id, err := env.store.UpsertOAuthIdentity(ctx, handler.UpsertOAuthParams{
+			Provider: "github", ProviderID: providerID, Email: email, Username: username,
+		})
+		if err != nil {
+			t.Fatalf("setup player: %v", err)
+		}
+		sess, err := env.store.CreateSession(ctx, handler.CreateSessionParams{
+			PlayerID: id.PlayerID, ExpiresAt: time.Now().Add(time.Hour),
+		})
+		if err != nil {
+			t.Fatalf("CreateSession: %v", err)
+		}
+		return id.PlayerID, sess
+	}
+	alice, aliceSess := newPlayerSession("alice@example.com", "gh-a", "alice")
+	_, bobSess := newPlayerSession("bob@example.com", "gh-b", "bob")
+
+	if err := env.store.RevokePlayerSession(ctx, bobSess, alice); err != nil {
+		t.Fatalf("RevokePlayerSession: %v", err)
+	}
+	if _, err := env.store.GetSession(ctx, bobSess); err != nil {
+		t.Fatal("another player's session was revoked")
+	}
+
+	if err := env.store.RevokePlayerSession(ctx, aliceSess, alice); err != nil {
+		t.Fatalf("RevokePlayerSession: %v", err)
+	}
+	if _, err := env.store.GetSession(ctx, aliceSess); err == nil {
+		t.Fatal("own session still active after revoke")
+	}
+}

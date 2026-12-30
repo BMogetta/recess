@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	authjwt "github.com/recess/auth-service/internal/jwt"
 	"github.com/recess/shared/middleware"
 )
 
@@ -75,6 +76,13 @@ func (m *mockStore) GetSession(_ context.Context, id uuid.UUID) (Session, error)
 
 func (m *mockStore) RevokeSession(_ context.Context, id uuid.UUID) error {
 	delete(m.sessions, id)
+	return nil
+}
+
+func (m *mockStore) RevokePlayerSession(_ context.Context, id, playerID uuid.UUID) error {
+	if s, ok := m.sessions[id]; ok && s.PlayerID == playerID {
+		delete(m.sessions, id)
+	}
 	return nil
 }
 
@@ -278,9 +286,13 @@ func TestHandleLogout(t *testing.T) {
 	sessID, _ := st.CreateSession(context.Background(), CreateSessionParams{
 		PlayerID: playerID, ExpiresAt: time.Now().Add(time.Hour),
 	})
+	token, err := authjwt.SignToken(h.jwtSecret, playerID, "alice", "player", sessID)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
-	req.AddCookie(&http.Cookie{Name: middleware.RefreshCookieName, Value: sessID.String()})
+	req.AddCookie(&http.Cookie{Name: middleware.CookieName, Value: token})
 	rec := httptest.NewRecorder()
 
 	h.HandleLogout(rec, req)

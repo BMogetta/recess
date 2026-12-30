@@ -14,7 +14,7 @@ var testSecret = []byte("test-secret-key-for-jwt-tests")
 
 func TestSignToken_ValidClaims(t *testing.T) {
 	playerID := uuid.New()
-	token, err := SignToken(testSecret, playerID, "alice", "player")
+	token, err := SignToken(testSecret, playerID, "alice", "player", uuid.Nil)
 	if err != nil {
 		t.Fatalf("SignToken: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestSignToken_ValidClaims(t *testing.T) {
 
 func TestSignToken_WrongSecretFails(t *testing.T) {
 	playerID := uuid.New()
-	token, err := SignToken(testSecret, playerID, "alice", "player")
+	token, err := SignToken(testSecret, playerID, "alice", "player", uuid.Nil)
 	if err != nil {
 		t.Fatalf("SignToken: %v", err)
 	}
