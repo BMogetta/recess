@@ -743,9 +743,10 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 		svc.timer.CancelReady(session.ID)
 		svc.timer.Schedule(session)
 	}
-	if err := svc.store.ClearReadyVotes(ctx, session.ID); err != nil {
-		svc.log.Error("OnAllReady: clear ready votes", "session_id", session.ID, "error", err)
-	}
+	// ready_players is deliberately not cleared here. A ready timeout that is
+	// already running when the game starts re-reads it under the session row
+	// lock; an emptied set would read as "nobody showed up" and end the
+	// started game as a ready_timeout draw.
 	if hub != nil {
 		hub.Broadcast(ctx, session.RoomID, ws.Event{
 			Type:    ws.EventGameReady,

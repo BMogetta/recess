@@ -8,14 +8,17 @@ import (
 )
 
 // VoteReady appends playerID to the ready_players array for the session.
-// Returns allVoted=true when every participant in the room has confirmed.
-// Idempotent — safe to call multiple times for the same player.
+// Returns allVoted=true only for the vote that completes the set; a repeated
+// vote changes nothing and returns false, so a late or duplicate vote cannot
+// start the game a second time. ready_players is kept after the game starts:
+// the ready timeout reads it under the session row lock to tell a started
+// game from a no-show.
 func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (bool, error) {
 	playerStr := playerID.String()
 
 	// finished_at IS NULL: a vote racing the ready timeout blocks on the row
 	// lock the timeout's finish holds, then matches nothing once it commits.
-	_, err := s.pool.Exec(ctx,
+	tag, err := s.pool.Exec(ctx,
 		`UPDATE game_sessions
 		 SET ready_players = array_append(ready_players, $1::TEXT)
 		 WHERE id = $2
@@ -48,7 +51,7 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 	if finished {
 		return false, fmt.Errorf("VoteReady: %w", ErrSessionFinished)
 	}
-	return allReady, nil
+	return allReady && tag.RowsAffected() > 0, nil
 }
 
 // ClearReadyVotes resets the ready_players array to empty for the session.

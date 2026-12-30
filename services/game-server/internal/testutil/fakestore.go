@@ -744,7 +744,8 @@ func (f *FakeStore) VoteReady(_ context.Context, sessionID uuid.UUID, playerID u
 	playerStr := playerID.String()
 	for _, v := range gs.ReadyPlayers {
 		if v == playerStr {
-			return f.checkAllVoted(sessionID, gs.ReadyPlayers), nil
+			// Matches PGStore: only the completing vote reports allVoted.
+			return false, nil
 		}
 	}
 	gs.ReadyPlayers = append(gs.ReadyPlayers, playerStr)

@@ -210,13 +210,8 @@ func TestStartSession_AllBotsAutoConfirmReachesConsensus(t *testing.T) {
 
 	svc.StartSession(ctx, session, nil, runtime.DefaultReadyTimeout)
 
-	// When all bots confirm, OnAllReady is called which clears ready_players
-	// and starts the TurnTimer. Verify consensus was reached by checking that
-	// ready_players was cleared (ClearReadyVotes ran) rather than never filled.
-	//
-	// We do this by voting again as bot1 — if allReady returns true immediately
-	// it means the votes were cleared and the counter reset, confirming OnAllReady ran.
-	// Alternatively, just assert no panic occurred and the session is still active.
+	// When all bots confirm, OnAllReady starts the TurnTimer. Assert no panic
+	// occurred and the session is still active.
 	refetched, err := fs.GetGameSession(ctx, session.ID)
 	if err != nil {
 		t.Fatalf("GetGameSession: %v", err)
@@ -264,8 +259,7 @@ func TestStartSession_HumanVsBotDoesNotAutoStart(t *testing.T) {
 	}
 
 	// Human should NOT be ready yet — consensus must not fire from bot auto-confirm alone.
-	// Verify by calling VoteReady: if consensus was already reached, ReadyPlayers would
-	// have been cleared by OnAllReady. Instead, it should still contain the bot entry.
+	// The human's vote is the one that completes the set.
 	result, err := svc.VoteReady(ctx, session.ID, human.ID)
 	if err != nil {
 		t.Fatalf("VoteReady: %v", err)
