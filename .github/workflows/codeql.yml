@@ -30,6 +30,11 @@ jobs:
         # actions: the workflows in .github/workflows (expression injection,
         # untrusted checkout in privileged triggers, token permissions).
         language: [go, javascript-typescript, actions]
+        include:
+          # Go builds by hand (see "Build Go modules"); the other languages
+          # keep their default build mode.
+          - language: go
+            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -39,15 +44,39 @@ jobs:
         with:
           go-version-file: go.work
           cache: true
+          # The repo root has no go.sum, so the default cache key finds
+          # nothing to hash and caches nothing.
+          cache-dependency-path: |
+            **/go.sum
+            go.work.sum
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
           queries: security-extended
 
       # Workflow files are analyzed as source; there is nothing to build.
       - uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        if: matrix.language != 'actions'
+        if: matrix.language == 'javascript-typescript'
+
+      # The traced go command feeds the extractor, which includes test files
+      # only when it mimics `go test` (a traced `go build` ignores the
+      # extract_tests option), and they are about half of the Go files here.
+      # -exec=true compiles each test binary without running it, so no
+      # TestMain starts containers. The test flags go in GOFLAGS because the
+      # extractor forwards command-line flags to `go list`, which rejects
+      # them, while unknown GOFLAGS entries are ignored. tools/seed-test is a
+      # separate module outside go.work, so it builds with the workspace off.
+      - name: Build Go modules
+        if: matrix.language == 'go'
+        env:
+          GOFLAGS: -exec=true -vet=off
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2046 # one pattern per workspace module
+          go test $(go list -m -f '{{.Path}}/...')
+          (cd tools/seed-test && GOWORK=off go build ./...)
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
