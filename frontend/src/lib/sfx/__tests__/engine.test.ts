@@ -77,6 +77,20 @@ describe('sfx engine without the Cache API', () => {
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
   })
 
+  it('plays when reading or writing the cache fails', async () => {
+    const put = vi.fn().mockRejectedValue(new DOMException('full', 'QuotaExceededError'))
+    vi.stubGlobal('caches', {
+      open: vi.fn().mockResolvedValue({
+        match: vi.fn().mockRejectedValue(new Error('broken cache')),
+        put,
+      }),
+      delete: vi.fn().mockResolvedValue(true),
+    })
+    sfx.play('card.play')
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+    expect(put).toHaveBeenCalled()
+  })
+
   it('keeps decoded sounds in memory, so a replay does not fetch again', async () => {
     vi.stubGlobal('caches', undefined)
     sfx.play('card.play')

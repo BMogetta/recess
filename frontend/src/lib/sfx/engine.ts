@@ -157,7 +157,7 @@ async function openCache(): Promise<Cache | null> {
 
 async function fetchAndCache(url: string): Promise<Response> {
   const cache = await openCache()
-  const cached = await cache?.match(url)
+  const cached = await cache?.match(url).catch(() => undefined)
   if (cached) return cached
 
   const res = await fetch(url, { mode: 'cors' })
