@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -17,7 +18,7 @@ func TestBroadcast(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
 		"message": "Server maintenance in 5 minutes",
 		"type":    "warning",
@@ -28,11 +29,52 @@ func TestBroadcast(t *testing.T) {
 	}
 }
 
+// A broadcast reaches every connected player, so it must leave an audit row
+// with who sent what.
+func TestBroadcast_WritesAuditLog(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": "<b>restart</b> soon", "type": "warning",
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.auditLogs) != 1 {
+		t.Fatalf("expected 1 audit row, got %d", len(st.auditLogs))
+	}
+	got := st.auditLogs[0]
+	if got.ActorID != manager || got.Action != "broadcast_sent" || !strings.Contains(string(got.Details), "restart") {
+		t.Fatalf("unexpected audit row: %+v details=%s", got, got.Details)
+	}
+}
+
+func TestBroadcast_TooLong(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": strings.Repeat("é", maxBroadcastLen+1),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
+		"message": strings.Repeat("é", maxBroadcastLen),
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204 at the limit, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestBroadcast_DefaultType(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
 		"message": "Welcome everyone!",
 	})
@@ -46,7 +88,7 @@ func TestBroadcast_EmptyMessage(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
 		"message": "",
 	})
@@ -60,7 +102,7 @@ func TestBroadcast_InvalidType(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{
 		"message": "hello",
 		"type":    "error",
@@ -91,7 +133,7 @@ func TestListAllowedEmails(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
 		Email: "a@test.com",
 		Role:  store.RolePlayer,
@@ -125,7 +167,7 @@ func TestAddAllowedEmail(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
 		"email": "new@test.com",
 	})
@@ -144,7 +186,7 @@ func TestAddAllowedEmail_ManagerCannotInviteManager(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
 		"email": "mgr@test.com",
 		"role":  "manager",
@@ -159,7 +201,7 @@ func TestAddAllowedEmail_OwnerCanInviteManager(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	owner := uuid.New()
+	owner := st.addPlayer(store.RoleOwner)
 	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", owner, sharedmw.RoleOwner, map[string]any{
 		"email": "mgr@test.com",
 		"role":  "manager",
@@ -174,7 +216,7 @@ func TestAddAllowedEmail_EmptyEmail(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
 		"email": "",
 	})
@@ -188,7 +230,7 @@ func TestRemoveAllowedEmail(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
 		Email: "rm@test.com",
 		Role:  store.RolePlayer,
@@ -211,10 +253,54 @@ func TestRemoveAllowedEmail_NotFound(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/nope@test.com", manager, sharedmw.RoleManager)
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A manager must not remove or rewrite the invite of a manager or owner:
+// GitHub login checks allowed_emails every time, so removing an owner's
+// entry locks them out.
+func TestAllowedEmails_ManagerCannotTouchHigherInvites(t *testing.T) {
+	for _, role := range []store.PlayerRole{store.RoleManager, store.RoleOwner} {
+		t.Run(string(role), func(t *testing.T) {
+			st := newMockStore()
+			router := newTestRouter(st)
+			manager := st.addPlayer(store.RoleManager)
+			email := "boss@test.com"
+			if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: email, Role: role}); err != nil {
+				t.Fatal(err)
+			}
+
+			rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/"+email, manager, sharedmw.RoleManager)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("remove: expected 403, got %d: %s", rec.Code, rec.Body.String())
+			}
+			rec = postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
+				"email": email, "role": "player",
+			})
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("rewrite: expected 403, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if got := st.allowedEmails[email].Role; got != role {
+				t.Fatalf("entry role changed to %s", got)
+			}
+		})
+	}
+}
+
+func TestAllowedEmails_OwnerCanRemoveManagerInvite(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	owner := st.addPlayer(store.RoleOwner)
+	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: "m@test.com", Role: store.RoleManager}); err != nil {
+		t.Fatal(err)
+	}
+	rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/m@test.com", owner, sharedmw.RoleOwner)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -229,15 +315,15 @@ func TestListPlayers(t *testing.T) {
 		{ID: uuid.New(), Username: "bob", Role: store.RoleManager},
 	}
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	rec := getJSONAs(t, router, "/api/v1/admin/players", manager, sharedmw.RoleManager)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	resp := decodeResponse[[]store.Player](t, rec)
-	if len(resp) != 2 {
-		t.Fatalf("expected 2 players, got %d", len(resp))
+	if len(resp) != 3 { // alice, bob and the calling manager
+		t.Fatalf("expected 3 players, got %d", len(resp))
 	}
 }
 
@@ -263,7 +349,7 @@ func TestSetPlayerRole(t *testing.T) {
 		{ID: target, Username: "alice", Role: store.RolePlayer},
 	}
 
-	owner := uuid.New()
+	owner := st.addPlayer(store.RoleOwner)
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", target)
 	rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{
 		"role": "manager",
@@ -289,7 +375,7 @@ func TestSetPlayerRole_ManagerForbidden(t *testing.T) {
 		{ID: target, Username: "alice", Role: store.RolePlayer},
 	}
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", target)
 	rec := putJSONAs(t, router, path, manager, sharedmw.RoleManager, map[string]any{
 		"role": "manager",
@@ -304,7 +390,7 @@ func TestSetPlayerRole_CannotDemoteSelf(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	owner := uuid.New()
+	owner := st.addPlayer(store.RoleOwner)
 	st.players = []store.Player{
 		{ID: owner, Username: "admin", Role: store.RoleOwner},
 	}
@@ -328,11 +414,46 @@ func TestSetPlayerRole_MissingRole(t *testing.T) {
 		{ID: target, Username: "alice", Role: store.RolePlayer},
 	}
 
-	owner := uuid.New()
+	owner := st.addPlayer(store.RoleOwner)
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", target)
 	rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{})
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Role-change failures must map to generic responses: the handler used to
+// return the raw store error text with a 500.
+func TestSetPlayerRole_GenericErrors(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	owner := st.addPlayer(store.RoleOwner)
+	otherOwner := st.addPlayer(store.RoleOwner)
+	bot := st.addPlayer(store.RolePlayer)
+	st.markBot(bot)
+
+	cases := []struct {
+		name   string
+		target uuid.UUID
+		role   string
+		want   int
+		body   string
+	}{
+		{"missing player", uuid.New(), "manager", http.StatusNotFound, "player not found"},
+		{"demote another owner", otherOwner, "player", http.StatusForbidden, "forbidden"},
+		{"promote a bot", bot, "manager", http.StatusForbidden, "forbidden"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			path := fmt.Sprintf("/api/v1/admin/players/%s/role", c.target)
+			rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{"role": c.role})
+			if rec.Code != c.want {
+				t.Fatalf("expected %d, got %d: %s", c.want, rec.Code, rec.Body.String())
+			}
+			if got := decodeResponse[map[string]string](t, rec)["error"]; got != c.body {
+				t.Fatalf("expected error %q, got %q", c.body, got)
+			}
+		})
 	}
 }

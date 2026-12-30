@@ -767,8 +767,40 @@ func TestSetPlayerRoleCannotDemoteOwner(t *testing.T) {
 	}
 
 	err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer)
-	if err == nil {
-		t.Error("expected error when demoting owner")
+	if !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("expected ErrForbidden when demoting owner, got %v", err)
+	}
+}
+
+func TestSetPlayerRole_TypedErrors(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	if err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("missing player: expected ErrNotFound, got %v", err)
+	}
+
+	bot := env.seedPlayer(t, "rolebot")
+	if _, err := env.pool.Exec(ctx, `UPDATE players SET is_bot = true WHERE id = $1`, bot); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.store.SetPlayerRole(ctx, bot, store.RoleManager); !errors.Is(err, store.ErrForbidden) {
+		t.Errorf("bot to manager: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer); err != nil {
+		t.Errorf("bot to player: %v", err)
+	}
+}
+
+func TestGetPlayerRole_SoftDeletedIsNotFound(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	id := env.seedPlayer(t, "deletedmgr")
+	if _, err := env.pool.Exec(ctx, `UPDATE players SET role = 'manager', deleted_at = NOW() WHERE id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.GetPlayerRole(ctx, id); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
 
@@ -798,7 +830,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 		t.Errorf("expected 1 email, got %d", len(emails))
 	}
 
-	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com"); err != nil {
+	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer); err != nil {
 		t.Fatalf("RemoveAllowedEmail: %v", err)
 	}
 
@@ -810,9 +842,39 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 
 func TestRemoveAllowedEmailNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com")
-	if err == nil {
-		t.Error("expected error for non-existent email")
+	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner)
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+// An entry above the caller's MaxRole is neither rewritten nor removed.
+func TestAllowedEmails_RoleCeiling(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	inviter := env.seedPlayer(t, "ceilingowner")
+
+	if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "owner@example.com", Role: store.RoleOwner, InvitedBy: &inviter, MaxRole: store.RoleOwner,
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	_, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "owner@example.com", Role: store.RolePlayer, InvitedBy: &inviter, MaxRole: store.RolePlayer,
+	})
+	if !errors.Is(err, store.ErrForbidden) {
+		t.Fatalf("rewrite: expected ErrForbidden, got %v", err)
+	}
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer); !errors.Is(err, store.ErrForbidden) {
+		t.Fatalf("remove: expected ErrForbidden, got %v", err)
+	}
+	emails, _ := env.store.ListAllowedEmails(ctx)
+	if len(emails) != 1 || emails[0].Role != store.RoleOwner {
+		t.Fatalf("entry changed: %+v", emails)
+	}
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner); err != nil {
+		t.Fatalf("owner remove: %v", err)
 	}
 }
 

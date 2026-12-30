@@ -215,7 +215,7 @@ type Store interface {
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
 	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams) (AllowedEmail, error)
-	RemoveAllowedEmail(ctx context.Context, email string) error
+	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole) error
 
 	// Admin — audit logs
 	LogAction(ctx context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error

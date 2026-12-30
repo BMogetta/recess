@@ -34,7 +34,17 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 				writeError(w, http.StatusBadRequest, "invalid expires_at format, expected RFC3339")
 				return
 			}
+			if !t.After(time.Now()) {
+				// A ban that is already over would still publish
+				// player.banned and sign the player out everywhere.
+				writeError(w, http.StatusBadRequest, "expires_at must be in the future")
+				return
+			}
 			expiresAt = &t
+		}
+		if req.Reason != nil && tooLong(*req.Reason) {
+			writeError(w, http.StatusBadRequest, "reason is too long")
+			return
 		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
@@ -56,9 +66,10 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 		pub.PublishPlayerBanned(r.Context(), ban)
-		_ = st.LogAction(r.Context(), callerID, "ban_issued", "player", playerID.String(), map[string]any{
-			"ban_id": ban.ID.String(),
-			"reason": req.Reason,
+		logAudit(r.Context(), st, callerID, "ban_issued", "player", playerID.String(), map[string]any{
+			"ban_id":     ban.ID.String(),
+			"reason":     req.Reason,
+			"expires_at": ban.ExpiresAt,
 		})
 		writeJSON(w, http.StatusCreated, ban)
 	}
@@ -95,7 +106,7 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 		pub.PublishPlayerUnbanned(r.Context(), banID, ban.PlayerID, callerID)
-		_ = st.LogAction(r.Context(), callerID, "ban_lifted", "ban", banID.String(), map[string]any{
+		logAudit(r.Context(), st, callerID, "ban_lifted", "ban", banID.String(), map[string]any{
 			"player_id": ban.PlayerID.String(),
 		})
 		w.WriteHeader(http.StatusNoContent)
@@ -121,8 +132,7 @@ func authorizeBanTarget(w http.ResponseWriter, r *http.Request, st store.Store, 
 		writeError(w, http.StatusInternalServerError, "failed to load player")
 		return false
 	}
-	callerRole, _ := sharedmw.RoleFromContext(r.Context())
-	if targetRole == store.RoleOwner || hasRole(string(targetRole), callerRole) {
+	if targetRole == store.RoleOwner || hasRole(string(targetRole), callerRole(r.Context())) {
 		writeError(w, http.StatusForbidden, "forbidden")
 		return false
 	}
@@ -140,6 +150,11 @@ func handleListBans(st store.Store) http.HandlerFunc {
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list bans")
 			return
+		}
+		// A nil slice encodes as null; the admin bans tab calls .filter()
+		// on the result and crashed on a player with no bans.
+		if bans == nil {
+			bans = []store.Ban{}
 		}
 		writeJSON(w, http.StatusOK, bans)
 	}

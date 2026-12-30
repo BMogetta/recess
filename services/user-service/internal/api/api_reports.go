@@ -38,6 +38,10 @@ func handleCreateReport(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "reason is required")
 			return
 		}
+		if tooLong(req.Reason) {
+			writeError(w, http.StatusBadRequest, "reason is too long")
+			return
+		}
 		reportedID, err := uuid.Parse(req.ReportedID)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid reported_id")
@@ -130,6 +134,11 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 			return
 		}
 
+		if req.Resolution != nil && tooLong(*req.Resolution) {
+			writeError(w, http.StatusBadRequest, "resolution is too long")
+			return
+		}
+
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 
 		var banID *uuid.UUID
@@ -155,7 +164,7 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to review report")
 			return
 		}
-		_ = st.LogAction(r.Context(), callerID, "report_reviewed", "report", reportID.String(), map[string]any{
+		logAudit(r.Context(), st, callerID, "report_reviewed", "report", reportID.String(), map[string]any{
 			"resolution": req.Resolution,
 		})
 		w.WriteHeader(http.StatusNoContent)

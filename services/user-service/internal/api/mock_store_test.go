@@ -311,10 +311,7 @@ func (m *mockStore) ListBans(_ context.Context, playerID uuid.UUID) ([]store.Ban
 			out = append(out, b)
 		}
 	}
-	if out == nil {
-		out = []store.Ban{}
-	}
-	return out, nil
+	return out, nil // nil when empty, like a pgx scan loop
 }
 
 // --- Reports -----------------------------------------------------------------
@@ -470,7 +467,7 @@ func (m *mockStore) GetPlayerRole(_ context.Context, playerID uuid.UUID) (store.
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, p := range m.players {
-		if p.ID == playerID {
+		if p.ID == playerID && p.DeletedAt == nil {
 			return p.Role, nil
 		}
 	}
@@ -486,11 +483,37 @@ func (m *mockStore) addPlayer(role store.PlayerRole) uuid.UUID {
 	return id
 }
 
+// markDeleted soft-deletes a seeded player.
+func (m *mockStore) markDeleted(id uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := time.Now()
+	for i := range m.players {
+		if m.players[i].ID == id {
+			m.players[i].DeletedAt = &now
+		}
+	}
+}
+
+// markBot flags a seeded player as a bot account.
+func (m *mockStore) markBot(id uuid.UUID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.players {
+		if m.players[i].ID == id {
+			m.players[i].IsBot = true
+		}
+	}
+}
+
 func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, p := range m.players {
 		if p.ID == playerID {
+			if (p.Role == store.RoleOwner && role != store.RoleOwner) || (p.IsBot && role != store.RolePlayer) {
+				return store.ErrForbidden
+			}
 			m.players[i].Role = role
 			return nil
 		}
@@ -516,6 +539,9 @@ func (m *mockStore) ListAllowedEmails(_ context.Context) ([]store.AllowedEmail, 
 func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEmailParams) (store.AllowedEmail, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if prev, ok := m.allowedEmails[params.Email]; ok && params.MaxRole != "" && roleRank(prev.Role) > roleRank(params.MaxRole) {
+		return store.AllowedEmail{}, store.ErrForbidden
+	}
 	e := store.AllowedEmail{
 		Email:     params.Email,
 		Role:      params.Role,
@@ -526,14 +552,31 @@ func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEm
 	return e, nil
 }
 
-func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string) error {
+func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.allowedEmails[email]; !ok {
+	e, ok := m.allowedEmails[email]
+	if !ok {
 		return store.ErrNotFound
+	}
+	if roleRank(e.Role) > roleRank(maxRole) {
+		return store.ErrForbidden
 	}
 	delete(m.allowedEmails, email)
 	return nil
+}
+
+// roleRank mirrors the order of the player_role enum.
+func roleRank(r store.PlayerRole) int {
+	switch r {
+	case store.RolePlayer:
+		return 1
+	case store.RoleManager:
+		return 2
+	case store.RoleOwner:
+		return 3
+	}
+	return 0
 }
 
 // --- Player settings ---------------------------------------------------------

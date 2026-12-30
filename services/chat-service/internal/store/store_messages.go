@@ -62,10 +62,13 @@ func (s *pgStore) CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int,
 	return count, nil
 }
 
-func (s *pgStore) HideRoomMessage(ctx context.Context, messageID uuid.UUID) error {
+// HideRoomMessage hides a message of the given room. Scoping to the room
+// keeps the chat_message_hidden event, which is published to that room, in
+// step with the row that was actually hidden.
+func (s *pgStore) HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error {
 	tag, err := s.db.Exec(ctx,
-		`UPDATE room_messages SET hidden = true WHERE id = $1`,
-		messageID,
+		`UPDATE room_messages SET hidden = true WHERE id = $1 AND room_id = $2`,
+		messageID, roomID,
 	)
 	if err != nil {
 		return fmt.Errorf("HideRoomMessage: %w", err)

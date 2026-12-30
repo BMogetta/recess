@@ -718,14 +718,25 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 // ForceClose ends a session immediately without a result. Manager-only;
 // callers gate access. No game.session.finished is published: there is no
 // game_results row for consumers to reference, and the match counts for
-// nobody. The session event stream is still flushed to Postgres.
+// nobody. The room is finished like on any other end, so its players can
+// create or join another room. The session event stream is still flushed to
+// Postgres. Returns ErrGameOver when the session already finished.
 func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID) (store.GameSession, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
 		return store.GameSession{}, ErrSessionNotFound
 	}
+	if session.FinishedAt != nil {
+		return store.GameSession{}, ErrGameOver
+	}
 	if err := svc.store.ForceCloseSession(ctx, sessionID); err != nil {
+		if errors.Is(err, store.ErrSessionFinished) {
+			return store.GameSession{}, ErrGameOver
+		}
 		return store.GameSession{}, fmt.Errorf("ForceClose: %w", err)
+	}
+	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+		svc.log.Error("ForceClose: finish room", "room_id", session.RoomID, "error", err)
 	}
 	if svc.timer != nil {
 		svc.timer.Cancel(session)

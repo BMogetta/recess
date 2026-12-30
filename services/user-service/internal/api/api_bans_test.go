@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
@@ -93,7 +95,7 @@ func TestLiftBan_NotFound(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 
-	manager := uuid.New()
+	manager := st.addPlayer(store.RoleManager)
 	fakeBanID := uuid.New()
 
 	liftPath := fmt.Sprintf("/api/v1/admin/bans/%s", fakeBanID)
@@ -177,5 +179,61 @@ func TestLiftBan_RoleHierarchy(t *testing.T) {
 	rec = deleteJSONAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), owner, sharedmw.RoleOwner)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("owner lift: expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// A ban that already expired is a no-op as a ban but would still publish
+// player.banned and revoke every session of the target.
+func TestIssueBan_RejectsPastExpiry(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
+
+	rec := postJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/ban", target), manager, sharedmw.RoleManager, map[string]any{
+		"expires_at": time.Now().Add(-time.Minute).Format(time.RFC3339),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.bans) != 0 {
+		t.Fatalf("expected no ban, got %d", len(st.bans))
+	}
+}
+
+func TestModerationText_LengthLimits(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+	target := st.addPlayer(store.RolePlayer)
+	long := strings.Repeat("x", maxReasonLen+1)
+
+	rec := postJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/ban", target), manager, sharedmw.RoleManager, map[string]any{"reason": long})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("ban reason: expected 400, got %d", rec.Code)
+	}
+	rec = putJSONAs(t, router, fmt.Sprintf("/api/v1/admin/reports/%s/review", uuid.New()), manager, sharedmw.RoleManager, map[string]any{"resolution": long})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("resolution: expected 400, got %d", rec.Code)
+	}
+	rec = postJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/report", target), target, sharedmw.RolePlayer, map[string]any{
+		"reported_id": manager.String(), "reason": long,
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("report reason: expected 400, got %d", rec.Code)
+	}
+}
+
+func TestListBans_EmptyIsArray(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := getJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/bans", uuid.New()), manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
+		t.Fatalf("expected [], got %s", got)
 	}
 }

@@ -76,12 +76,14 @@ func (m *mockStore) CountRoomMessages(_ context.Context, roomID uuid.UUID) (int,
 	return len(m.roomMessages[roomID]), nil
 }
 
-func (m *mockStore) HideRoomMessage(_ context.Context, messageID uuid.UUID) error {
-	if m.hidden[messageID] {
-		return nil
+func (m *mockStore) HideRoomMessage(_ context.Context, roomID, messageID uuid.UUID) error {
+	for _, msg := range m.roomMessages[roomID] {
+		if msg.ID == messageID {
+			m.hidden[messageID] = true
+			return nil
+		}
 	}
-	m.hidden[messageID] = true
-	return nil
+	return errors.New("message not found")
 }
 
 func (m *mockStore) ReportRoomMessage(_ context.Context, messageID uuid.UUID) error {
@@ -394,8 +396,9 @@ func TestGetRoomMessages(t *testing.T) {
 func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 	st := newMockStore()
 	roomID := uuid.New()
-	messageID := uuid.New()
 	playerID := uuid.New()
+	msg, _ := st.SaveRoomMessage(context.Background(), roomID, playerID, "bad")
+	messageID := msg.ID
 
 	router := newTestRouter(st)
 
@@ -409,6 +412,21 @@ func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 	rec = deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+messageID.String(), playerID, sharedmw.RoleManager)
 	if rec.Code != http.StatusNoContent {
 		t.Errorf("expected 204 for manager, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHideRoomMessage_WrongRoomNotFound(t *testing.T) {
+	st := newMockStore()
+	roomA, roomB := uuid.New(), uuid.New()
+	msg, _ := st.SaveRoomMessage(context.Background(), roomA, uuid.New(), "bad")
+
+	router := newTestRouter(st)
+	rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomB.String()+"/messages/"+msg.ID.String(), uuid.New(), sharedmw.RoleManager)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if st.hidden[msg.ID] {
+		t.Fatal("message hidden through another room")
 	}
 }
 

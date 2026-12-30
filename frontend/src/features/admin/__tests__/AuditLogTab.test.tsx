@@ -26,7 +26,7 @@ const LOGS: AuditLog[] = [
     id: 'log2',
     actor_id: 'actor-eee-fff',
     action: 'email_added',
-    target_type: 'email',
+    target_type: 'allowed_email',
     target_id: 'target-ggg-hhh',
     created_at: '2025-01-14T09:00:00Z',
   },
@@ -106,5 +106,19 @@ describe('AuditLogTab', () => {
     mockAdmin.listAuditLogs.mockRejectedValue(new Error('Server error'))
     render(<AuditLogTab />)
     await waitFor(() => expect(mockToast.showError).toHaveBeenCalled())
+  })
+
+  // The filters must offer the values user-service actually writes, or a
+  // filtered query matches nothing.
+  it('offers the audit actions and target types the backend writes', async () => {
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+    const values = (id: string) =>
+      Array.from(screen.getByTestId(id).querySelectorAll('option')).map(o => o.value)
+    expect(values('audit-filter-action')).toContain('broadcast_sent')
+    expect(values('audit-filter-target')).toEqual(
+      expect.arrayContaining(['allowed_email', 'broadcast']),
+    )
+    expect(values('audit-filter-target')).not.toContain('email')
   })
 })

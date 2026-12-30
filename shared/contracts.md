@@ -196,7 +196,7 @@ A `ready_timeout` session never started, so rating-service and
 user-service skip it (`GameSessionFinished.Aborted()`): it is not rated
 and earns no achievement progress, whoever failed to ready up.
 match-service still clears its queue guard for it. An admin force-close
-records no result and publishes nothing. See "Ratings" in
+records no result and publishes nothing (it does finish the room). See "Ratings" in
 `docs/architecture.md` for which sessions rating-service rates and how.
 
 Delivery goes through a transactional outbox (`event_outbox` table, owned

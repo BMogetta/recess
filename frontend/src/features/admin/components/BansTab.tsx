@@ -140,6 +140,7 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
               id='ban-reason'
               className='input'
               placeholder='Optional reason'
+              maxLength={500}
               value={banReason}
               onChange={e => setBanReason(e.target.value)}
               {...testId('ban-reason-input')}

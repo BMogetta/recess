@@ -25,6 +25,51 @@ the ban keeps working on REST endpoints until it expires (at most 15 min).
 There is no single-active-session rule: the `session:active:{player_id}` key in
 `shared/redis-keymap.md` is a design that is not implemented.
 
+## Roles and Admin Access
+
+`players.role` is an ordered enum: `player < manager < owner`. Bots are
+players with `is_bot = true` and sign in with their stored role. The JWT
+carries the role at issue time, and a refresh re-reads it from the database.
+
+- user-service admin routes (`/api/v1/admin/*`) accept the JWT role only as a
+  first filter: every request re-reads the caller's role from `players` and
+  refuses a caller whose current role is too low or whose row is gone or
+  soft-deleted. A demotion takes effect on the next request there.
+- Elsewhere (game-server `/admin/stats` and session force-close, chat-service
+  message hiding, the owner-only DM read, the manager read of another
+  player's mute list) the JWT role is trusted, so a demoted manager keeps
+  those for at most 15 min (the access token TTL).
+
+What each role may do to others:
+
+- Role changes are owner-only. Nobody can demote an owner through the API
+  (only directly in the database), so owners cannot demote themselves either.
+  A bot can only hold the `player` role: bot-runner signs in as the bot and
+  would otherwise get an elevated token.
+- Bans: the caller's role must be strictly above the target's, owners can
+  never be banned and nobody can ban themselves. The ban SQL enforces this
+  against the stored roles too.
+- Allowed emails (the GitHub login allow-list, checked on every login):
+  managers can add, rewrite and remove `player` entries only; owners can
+  manage any entry. A manager cannot remove an owner's entry and so lock
+  them out.
+
+### Audit trail
+
+user-service appends its admin actions to `admin.audit_logs` (actor, action,
+target, details, time), readable by managers at `GET /api/v1/admin/audit-logs`:
+`ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
+`role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
+type). The row is written after the action; a failed write is logged and
+does not undo the action.
+
+game-server and chat-service have no audit table. A session force-close
+(`DELETE /api/v1/sessions/{id}`) and a hidden room message
+(`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
+are recorded only as structured log lines (`admin: session force-closed`,
+`admin: room message hidden`) with the actor and target. An owner reading
+another player's DMs is not recorded.
+
 ## WebSocket Gateway
 
 `ws-gateway` authenticates the handshake with the `recess_session` cookie

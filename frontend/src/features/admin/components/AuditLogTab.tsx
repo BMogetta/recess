@@ -15,8 +15,10 @@ const ACTIONS = [
   'email_added',
   'email_removed',
   'role_changed',
+  'broadcast_sent',
 ] as const
-const TARGET_TYPES = ['', 'player', 'email', 'report', 'ban'] as const
+// Must match the target_type values user-service writes to admin.audit_logs.
+const TARGET_TYPES = ['', 'player', 'allowed_email', 'report', 'ban', 'broadcast'] as const
 
 export function AuditLogTab() {
   const toast = useToast()
