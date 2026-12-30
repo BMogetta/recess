@@ -1,5 +1,5 @@
-# Builder runs on the native build host (amd64 in CI); output is static
-# assets, arch-independent, so no cross-compile flags needed beyond pinning.
+# Builder runs on the native build host; output is static assets,
+# arch-independent, so no cross-compile flags needed beyond pinning.
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 WORKDIR /app
 COPY package*.json ./

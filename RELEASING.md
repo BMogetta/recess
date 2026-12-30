@@ -18,7 +18,8 @@ commit to main (feat/fix with component scope)
            │
            ▼
    .github/workflows/release.yml (in recess)
-     - builds arm64 image
+     - builds the arm64 image natively on an ubuntu-24.04-arm runner
+       (no QEMU emulation)
      - scans with Trivy (HIGH/CRITICAL fail)
      - pushes vX.Y.Z + vX.Y + latest tags to ghcr.io
      - emits SLSA provenance + SPDX SBOM

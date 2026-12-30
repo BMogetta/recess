@@ -20,7 +20,9 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # The cluster is arm64. Build on GitHub's native arm64 runner (free for
+    # public repos) instead of emulating arm64 with QEMU on x64.
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,9 +55,6 @@ jobs:
 
           echo "Parsed tag: component=$component version=$version major_minor=$major_minor"
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v3.9.0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -142,6 +141,23 @@ jobs:
           repositories: recess-deploy
           # The token only pushes the image.tag bump.
           permission-contents: write
+
+      # Pin yq instead of relying on whatever the runner image ships: the
+      # arm64 image is maintained separately from the x64 one.
+      - name: Install yq
+        env:
+          YQ_VERSION: v4.50.1
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64) asset=yq_linux_arm64; sha=cf0a663d8e4e00bb61507c5237b95b45a6aaa1fbedac77f4dc8abdadd5e2b745 ;;
+            x86_64)  asset=yq_linux_amd64; sha=c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4 ;;
+            *) echo "::error::unsupported runner arch $(uname -m)"; exit 1 ;;
+          esac
+          curl -sSfL -o "${RUNNER_TEMP}/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/${asset}"
+          echo "${sha}  ${RUNNER_TEMP}/yq" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/yq"
+          echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
 
       - name: Checkout recess-deploy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
