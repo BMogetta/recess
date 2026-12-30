@@ -173,7 +173,10 @@ in a new repository with the same name.
 - **Code scanning** is the advanced CodeQL setup in
   `.github/workflows/codeql.yml` (`security-extended`). Do not switch to
   default setup: it disables the workflow and the required `CodeQL: *`
-  checks come from it.
+  checks come from it. Trivy (`trivy-images.yml`) and govulncheck
+  (`govulncheck.yml`) also upload SARIF from scheduled runs on `main`; see
+  the image scanning section of `RELEASING.md` for why Trivy must keep
+  uploading on the default branch.
 - Commit signatures are not required (owner decision).
 
 ### Secrets

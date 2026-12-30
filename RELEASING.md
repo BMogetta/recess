@@ -184,6 +184,29 @@ need an alpha track. Release-please's handling of prereleases is limited — for
 most homelab iterations the implicit bump (`feat` → minor, `fix` → patch) is
 enough.
 
+## Image vulnerability scanning
+
+Trivy runs in three places, with different jobs:
+
+| Workflow | When | Role | Code scanning |
+|---|---|---|---|
+| `release.yml` | every release tag | gate: a finding stops the push | category `trivy-release-<component>`, on the tag ref |
+| `cd.yml` | changed components on main | gate before the `:latest` / `:<sha>` push | none (log only) |
+| `trivy-images.yml` | daily, on dispatch, and when the workflow changes | report all 9 images built from main, never fails | category `trivy-<component>`, on `main` |
+
+The code scanning tool status page only tracks the default branch. A
+configuration that stops uploading on `main` is shown as "Code Scanning
+results may be out of date" and the repo gets the banner "Trivy is reporting
+errors". Tag uploads from `release.yml` do not count there, so
+`trivy-images.yml` scans every image on a schedule to keep each `main`
+configuration fresh.
+
+If the banner comes back, open Security and quality > Code scanning > Tools >
+Trivy, check which configuration has the oldest "last scan", and look at the
+last `trivy-images.yml` run for it. A configuration whose workflow no longer
+uploads (for example after a rename) stays in error until it is deleted from
+that page (configuration menu > Delete configuration).
+
 ## GHCR image URL pattern
 
 ```
