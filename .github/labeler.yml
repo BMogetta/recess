@@ -9,8 +9,8 @@
 #     services/ outside services/x/".
 #
 # A path can carry several areas (auth-service is backend and security). Keep
-# this in line with the area list in scripts/github/labels.json. pull_request_target
-# reads this file from main, so a change here applies to PRs after it merges.
+# this in line with the area list in scripts/github/labels.json. Dependabot PRs
+# get their labels from .github/dependabot.yml instead; keep both in line.
 
 area:frontend:
   - changed-files:

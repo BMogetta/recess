@@ -1,9 +1,15 @@
 version: 2
 
+# Every entry sets `labels` so Dependabot PRs carry the work-tracking labels
+# (type:* plus area:*, matching .github/labeler.yml) themselves: the PR labels
+# workflow skips Dependabot PRs, whose GITHUB_TOKEN is read-only under
+# pull_request. Setting labels replaces Dependabot's default `dependencies`.
+
 updates:
   # GitHub Actions
   - package-ecosystem: github-actions
     directory: /
+    labels: ["type:chore", "area:ci"]
     schedule:
       interval: weekly
       day: monday
@@ -18,6 +24,7 @@ updates:
   # Go modules — per service, grouped.
   - package-ecosystem: gomod
     directory: /services/game-server
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -29,6 +36,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/auth-service
+    labels: ["type:chore", "area:backend", "area:security"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -40,6 +48,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/user-service
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -51,6 +60,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/chat-service
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -62,6 +72,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/rating-service
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -73,6 +84,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/match-service
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -84,6 +96,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/notification-service
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -95,6 +108,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /services/ws-gateway
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -106,6 +120,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: /shared
+    labels: ["type:chore", "area:backend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -119,6 +134,7 @@ updates:
   # that security updates for this module use.
   - package-ecosystem: gomod
     directory: /tools/seed-test
+    labels: ["type:chore", "area:ci"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -131,6 +147,7 @@ updates:
   # Frontend npm
   - package-ecosystem: npm
     directory: /frontend
+    labels: ["type:chore", "area:frontend"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -145,6 +162,7 @@ updates:
   # Local MCP server (tools/mcp-game) npm deps.
   - package-ecosystem: npm
     directory: /tools/mcp-game
+    labels: ["type:chore", "area:ci"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -158,6 +176,7 @@ updates:
   # Docker base images — one per Dockerfile location.
   - package-ecosystem: docker
     directory: /services/game-server
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -165,6 +184,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/auth-service
+    labels: ["type:chore", "area:deploy", "area:backend", "area:security"]
     schedule:
       interval: weekly
     commit-message:
@@ -172,6 +192,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/user-service
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -179,6 +200,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/chat-service
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -186,6 +208,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/rating-service
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -193,6 +216,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/match-service
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -200,6 +224,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/notification-service
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -207,6 +232,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /services/ws-gateway
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:
@@ -214,6 +240,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /frontend
+    labels: ["type:chore", "area:deploy", "area:frontend"]
     schedule:
       interval: weekly
     commit-message:
@@ -221,6 +248,7 @@ updates:
 
   - package-ecosystem: docker
     directory: /tools/seed-test
+    labels: ["type:chore", "area:deploy", "area:ci"]
     schedule:
       interval: weekly
     commit-message:
@@ -229,6 +257,7 @@ updates:
   # Migration runner image (db-migrations Job).
   - package-ecosystem: docker
     directory: /shared/db
+    labels: ["type:chore", "area:deploy", "area:backend"]
     schedule:
       interval: weekly
     commit-message:

@@ -5,13 +5,18 @@ name: PR labels
 #   - type:* from the Conventional Commit type in the title, and
 #     breaking-change when the title has `!` before the colon.
 #
-# Trigger: pull_request_target, because under pull_request the GITHUB_TOKEN is
-# read-only for fork and Dependabot PRs and the labels could not be written.
-# pull_request_target runs the workflow and .github/labeler.yml from main, not
-# from the PR. That is safe here because no step checks out or runs PR code:
-# the labeler lists the changed files through the API, and the title and
-# branch name are read as data from the event payload inside github-script,
-# never interpolated into a shell command or a script. No secrets are used.
+# Trigger: pull_request. GitHub restricts pull_request_target on public
+# repositories by default, and this workflow does not need it: for a pull
+# request from a branch of this repository, the GITHUB_TOKEN under
+# pull_request can write labels. Two kinds of pull request get a read-only
+# token, so the job skips them:
+#   - Dependabot runs (actor dependabot[bot]): each entry in
+#     .github/dependabot.yml sets its own type:* and area:* labels instead.
+#   - Fork pull requests: a maintainer labels them by hand.
+# No step checks out or runs PR code: the labeler lists the changed files
+# through the API, and the title and branch name are read as data from the
+# event payload inside github-script, never interpolated into a shell
+# command or a script. No secrets are used.
 #
 # Ownership rule for labels the workflow changes (type:* and breaking-change):
 # a label counts as automatic when its latest "labeled" event was by
@@ -31,7 +36,7 @@ name: PR labels
 # add every area) and get area:ci instead; the title gives type:chore.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited, ready_for_review]
 
 concurrency:
@@ -43,6 +48,9 @@ permissions: {}
 jobs:
   label:
     name: Label PR
+    # Same-repository pull requests only, and not runs started by Dependabot:
+    # both other cases get a read-only token (see the header).
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
