@@ -22,7 +22,30 @@ func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler) {
 		}
 		// Bot login is always mounted. The handler itself returns 401 when
 		// BOT_SERVICE_SECRET is unset, so forgetting to configure the secret
-		// is a safe default (endpoint refuses everything).
-		r.Post("/bot-login", h.HandleBotLogin)
+		// is a safe default (endpoint refuses everything). It is internal:
+		// Traefik does not route it and internalOnly refuses anything that
+		// went through a proxy anyway.
+		r.With(internalOnly).Post("/bot-login", h.HandleBotLogin)
+	})
+}
+
+// internalOnly answers 404 to a request that went through a reverse proxy.
+// Traefik always sets X-Forwarded-For on what it forwards, and a client
+// cannot strip it, so a request carrying it (or the other forwarding
+// headers) came from outside even if a route to the endpoint was published
+// by mistake. bot-runner calls auth-service directly on the internal network
+// and sends none of them.
+func internalOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, h := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded"} {
+			if r.Header.Get(h) != "" {
+				// Lets test-routing.sh tell this refusal from a 404 that
+				// never reached auth-service.
+				w.Header().Set("X-Internal-Only", "refused")
+				http.NotFound(w, r)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }

@@ -43,7 +43,7 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 | Priority | Path pattern | Service |
 |----------|-------------|---------|
 | 150 | `/ws/*` | ws-gateway |
-| 100 | `/auth/*`, `/api/v1/me` | auth-service |
+| 100 | `/auth/*` (except `/auth/bot-login`, internal only), `/api/v1/me` | auth-service |
 | 50 | `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|settings)` | user-service |
 | 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports)` | user-service |
 | 50 | `/api/v1/rooms/{id}/messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |

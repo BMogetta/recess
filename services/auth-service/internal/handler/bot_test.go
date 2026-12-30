@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/shared/middleware"
 )
@@ -154,5 +155,38 @@ func TestHandleBotLogin_BannedBot_Rejects(t *testing.T) {
 		if c.Name == middleware.CookieName {
 			t.Fatal("banned bot received a session cookie")
 		}
+	}
+}
+
+// /auth/bot-login is internal: a request that came through a proxy (Traefik
+// always adds X-Forwarded-For) gets 404 even with the right secret.
+func TestBotLogin_RefusesProxiedRequests(t *testing.T) {
+	t.Setenv("BOT_SERVICE_SECRET", "correct-horse")
+	st := newMockStore()
+	botID := uuid.New()
+	st.players[botID] = Player{ID: botID, Username: "bot_easy_1", Role: "player", IsBot: true}
+	h := newHandler(st)
+	r := chi.NewRouter()
+	h.Mount(r, func(next http.Handler) http.Handler { return next })
+
+	for _, hdr := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded"} {
+		req := httptest.NewRequest(http.MethodPost, "/auth/bot-login",
+			bytes.NewReader([]byte(`{"player_id":"`+botID.String()+`"}`)))
+		req.Header.Set("X-Bot-Secret", "correct-horse")
+		req.Header.Set(hdr, "203.0.113.7")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusNotFound || w.Header().Get("X-Internal-Only") != "refused" {
+			t.Errorf("%s set: status %d, X-Internal-Only %q; want 404 refused", hdr, w.Code, w.Header().Get("X-Internal-Only"))
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/auth/bot-login",
+		bytes.NewReader([]byte(`{"player_id":"`+botID.String()+`"}`)))
+	req.Header.Set("X-Bot-Secret", "correct-horse")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("direct internal call: status %d, want 204", w.Code)
 	}
 }

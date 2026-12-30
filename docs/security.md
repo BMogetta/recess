@@ -215,8 +215,10 @@ Defined in `infra/traefik/config/security.yml`:
 
 Two layers:
 1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
-   docker-compose). This is the only limit on `/auth/*`, including
-   `/auth/bot-login`.
+   docker-compose). This is the only limit on `/auth/*`. `/auth/bot-login`
+   is not routed through Traefik at all: bot-runner calls auth-service
+   directly, and auth-service answers 404 to a bot-login request carrying
+   proxy headers.
 2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
    and for game moves. The `rl:auth:` namespace in `shared/redis-keymap.md` is
    not implemented.
