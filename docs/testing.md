@@ -328,7 +328,9 @@ files, `.env.example`, `infra/`, the seed tool, the smoke test, the
 readiness script or the Makefile, and on pushes to `main` (draft PRs only
 with the label). On failure it uploads the merged HTML report
 (`playwright-report`) and each shard's traces (`playwright-test-results-N`).
-It is not part of the required `CI Success` check yet.
+`Playwright E2E` is a required check of its own in the `main protection`
+ruleset, separate from `CI Success`, so a failed run blocks the merge until
+it passes on a re-run.
 
 To force a run on a pull request the filter skips:
 
@@ -349,9 +351,9 @@ every label (Dependabot and release-please add labels right after opening a
 PR). Required checks only evaluate the latest run of a workflow on a commit,
 and a skipped `Playwright E2E` counts as passing, so such a run could hide a
 failed one. Without it, the check on a commit is either a real result or a
-skip because the suite does not apply to that PR, which keeps it safe to
-make `Playwright E2E` a required check later. Two deliberate actions can
-still replace a result on the same commit: a dispatch (see above), and
+skip because the suite does not apply to that PR, which is what makes it
+safe as a required check. Two deliberate actions can still replace a
+result on the same commit, and so change whether the PR can merge: a dispatch (see above), and
 removing `run-e2e` from a PR that does not touch the stack and then
 reopening it, which posts a skip. Dispatch runs on a branch other than
 `main` read the image build cache but never write it.

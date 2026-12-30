@@ -50,6 +50,9 @@
           },
           {
             "context": "CodeQL: javascript-typescript"
+          },
+          {
+            "context": "Playwright E2E"
           }
         ]
       }

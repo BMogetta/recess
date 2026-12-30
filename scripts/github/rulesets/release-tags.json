@@ -10,8 +10,17 @@
       ]
     }
   },
-  "bypass_actors": [],
+  "bypass_actors": [
+    {
+      "actor_id": 3446297,
+      "actor_type": "Integration",
+      "bypass_mode": "always"
+    }
+  ],
   "rules": [
+    {
+      "type": "creation"
+    },
     {
       "type": "update"
     },

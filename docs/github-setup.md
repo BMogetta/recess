@@ -40,8 +40,11 @@ Order matters for two settings on a new repo:
   `grep -rnE 'uses:\s*[^ #]+' .github/workflows | grep -vE '@[0-9a-f]{40}|uses:\s*\./'`
   (must print nothing; local reusable workflows are exempt).
 - **Required checks**: the `main protection` ruleset requires `CI Success`,
-  `CodeQL: go` and `CodeQL: javascript-typescript`. Push the workflows first,
-  or the first PR waits on checks that never report.
+  `CodeQL: go`, `CodeQL: javascript-typescript` and `Playwright E2E`. Push
+  the workflows first, or the first PR waits on checks that never report.
+- **Release tag bypass**: `rulesets/release-tags.json` names the release bot
+  App by its App ID. With a new App, put its App ID in `actor_id` before
+  applying, or release-please cannot create tags.
 
 ### Scripts
 
@@ -53,13 +56,14 @@ when in sync.
 | Script | Config | What it manages |
 |---|---|---|
 | `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges, auto-merge, delete branch on merge |
-| `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning on, push protection off, Dependabot security updates off |
+| `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning, push protection and Dependabot security updates on. Needs admin rights and stops on any API error other than a 404 |
 | `actions-settings.sh` | `actions-settings.json` | Allowed actions, required SHA pinning, read-only `GITHUB_TOKEN` that cannot create or approve PRs, fork PR approval policy |
 | `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. `--export` rewrites the JSON from the live config after a UI change |
 | `labels.sh` | `labels.json` | Work-tracking labels on both repos. Never deletes or edits other labels |
-| `project.sh` | `project.json` | The user-level Project: fields, repo links, views (name, layout, filter) |
+| `project.sh` | `project.json` | The user-level Project: fields, repo links, views (name, layout, filter). Keeps single-select options that exist only on the Project and warns; `--prune` deletes them |
 | `issue-status.sh` | `project.json` | Day-to-day helper: set an issue's or PR's Status (adds it to the project if needed) |
 | `apply-all.sh` | | Runs the first six in order |
+| `backup.sh` | | Not part of the setup: exports issues, PRs, comments, releases, labels and Project items to JSON (see [Backups](#backups)) |
 
 Changing a setting: edit the JSON (or change it in the UI and run
 `rulesets.sh --export` for rulesets), run the script with `--dry-run`, then
@@ -88,12 +92,14 @@ wiki would be an unreviewed second copy that drifts.
 No bypass actors. Blocks deletion and force pushes, requires linear history
 and a PR (0 approvals: a single owner cannot approve their own PRs), and
 requires the checks `CI Success`, `CodeQL: go`, `CodeQL: javascript-typescript`
-(non-strict, so branches need not be up to date). `Playwright E2E` is not
-required yet: a `labeled` event can post a skipped run over a failed one, and
-GitHub counts skipped as success and only evaluates the latest suite per
-workflow
+and `Playwright E2E` (non-strict, so branches need not be up to date).
+`Playwright E2E` reports on every PR: it runs when the PR touches the stack
+and is skipped otherwise, and GitHub counts a skip as passing. Because GitHub
+only evaluates the latest run per workflow, `e2e.yml` has no `labeled`
+trigger, which could post a skipped run over a failed one
 ([troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)).
-Fix that trigger before adding it to `required_status_checks`.
+A flaky E2E run now blocks a merge until it is re-run, which is the safe way
+to fail; auto-merge waits for it.
 
 Emergency direct push: set the ruleset to disabled
 (`gh api repos/OWNER/NAME/rulesets/ID -X PUT -f enforcement=disabled`), push,
@@ -101,7 +107,7 @@ re-enable, then run `rulesets.sh --dry-run` to confirm it is back in sync.
 
 ### Ruleset `release tags` (tag, `refs/tags/*-v*`)
 
-Blocks updates, deletions and force pushes of release tags
+Blocks creation, updates, deletions and force pushes of release tags
 (`<component>-v<version>`). A tag triggers `release.yml`, which publishes
 `:vX.Y.Z` images and bumps `recess-deploy`; moving or recreating a tag would
 publish different code under the same version. Once its GitHub release is
@@ -109,11 +115,14 @@ published, immutable releases lock the tag as well (see below), so a bad
 release is replaced by a new version, not re-cut.
 ([available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets))
 
-Tag creation is not restricted. Restricting it needs the `recess-deploy-bot`
-GitHub App (which release-please uses to push tags) as a bypass actor, and
-that needs the App's numeric ID, which the owner's CLI token cannot read
-(the App is private; the installation endpoints need an App token). To add
-it, see [manual steps](#manual-steps-the-api-cannot-do).
+Only the `recess-deploy-bot` GitHub App may create them: it is the one bypass
+actor (`actor_type: Integration`, `actor_id` = the App ID, the number on the
+App's settings page; rulesets take the App ID, not the Client ID). That is
+the token release-please uses; nobody else, the owner included, can push a
+`*-v*` tag, and a release is cut by merging the release PR. The App's key is
+a repository secret that any workflow here could use, so the ruleset alone
+does not tie a tag to `main`: `release.yml` fails before building when the
+tag's commit is not on `main`.
 
 ### Immutable releases: on
 
@@ -160,16 +169,21 @@ in a new repository with the same name.
   reporter of a problem in a public app with OAuth and JWT auth has no
   private channel. Reports open a private draft advisory.
   ([docs](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository))
-- **Secret scanning: on. Push protection: off** (owner decision; gitleaks in
-  CI catches leaks after the push).
+- **Secret scanning and push protection: on.** Push protection rejects a
+  push that contains a known secret format before it is public; gitleaks in
+  CI only finds it after the push. A false positive can be allowed from the
+  link in the rejected push, with a reason.
 - **Validity checks and non-provider patterns: not available.** On this free
   personal public repo the API accepts the change and keeps both disabled;
   they need a Secret Protection license. Not managed by the scripts.
-- **Dependabot alerts: on. Dependabot security updates: off.** Security
-  update PRs default to a `Bump ...` subject unless a matching
-  `dependabot.yml` entry sets the commit prefix, which would break
-  Conventional Commits; version updates are configured per directory in
-  `.github/dependabot.yml` instead.
+- **Dependabot alerts and security updates: on.** A security update PR takes
+  its commit prefix from the matching `.github/dependabot.yml` entry, so
+  every directory with a manifest or Dockerfile has one (Go modules, npm
+  packages, Dockerfiles, including `tools/seed-test` and `shared/db`).
+  Without an entry the PR subject is `Bump ...`, which breaks Conventional
+  Commits. Security updates cover Go modules and npm packages; Docker
+  entries only bring version updates. Add an entry when adding a directory
+  with dependencies.
 - **Code scanning** is the advanced CodeQL setup in
   `.github/workflows/codeql.yml` (`security-extended`). Do not switch to
   default setup: it disables the workflow and the required `CodeQL: *`
@@ -189,6 +203,34 @@ Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
 | `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
 | `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
 | `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Without it, uploads from `main` fail silently (`fail_ci_if_error: false`) |
+
+### Tokens for agent sessions
+
+The rulesets bind everyone except an admin, who can disable them. An agent
+session that runs with the owner's admin token could turn off a ruleset or
+change a setting, and with 0 required approvals it can merge its own PR once
+the checks pass. So agent sessions use tokens without administration rights,
+and only the owner applies the setup scripts.
+
+- **Repository work**: a fine-grained personal access token limited to
+  `recess` and `recess-deploy`, with Contents, Pull requests, Issues,
+  Workflows and Actions read/write, and Metadata, Checks, Commit statuses,
+  Code scanning alerts and Dependabot alerts read. No Administration. Give
+  it to the session as `GH_TOKEN`.
+- **Project**: the Project belongs to the user account. If the fine-grained
+  token cannot update it (`issue-status.sh` fails), use a classic token with
+  only the `project` scope for that script:
+  `GH_TOKEN=... bash scripts/github/issue-status.sh N "In review"`. That scope
+  grants nothing on the repositories.
+- **Setup scripts**: `apply-all.sh` and the scripts that change settings run
+  with the owner's own `gh` login (admin), started by the owner. With a token
+  that has no admin rights, `--dry-run` still compares everything except the
+  security settings, which it reports as `SKIP`.
+- **Guard rails** in `.claude/settings.json` deny the common forms of
+  commands that change rulesets, branch protection, repository or security
+  settings, print the `gh` token, run the setup scripts with no arguments,
+  or run `project.sh --prune`. They match command text, so other spellings
+  get through: they are not a security boundary; the token is.
 
 ## Labels
 
@@ -288,6 +330,25 @@ Built-in workflows already enabled on a new project: *Item closed* and
 *Pull request merged* (set Status to Done), *Auto-close issue*, *Auto-add
 sub-issues to project*.
 
+## Backups
+
+The scripts recreate configuration, not data. `backup.sh` exports, as JSON,
+what they cannot recreate: issues, pull requests, issue and review comments,
+releases, labels and milestones of both repositories, and the Project's
+fields and items. Run it by hand every quarter and before archiving a
+repository, and keep the output outside the repo:
+
+```bash
+bash scripts/github/backup.sh --out ~/recess-backups
+```
+
+It only reads, with the `repo` and `project` scopes. GitHub's migration
+archive would be a single file, but for a user account it needs `admin:org`,
+which no agent token should carry. Not covered: code (every clone has it),
+attachments, review summaries, and secrets, whose values GitHub never
+returns: they are recreated from the [Secrets](#secrets) table and the
+deploy repository's own docs.
+
 ## Manual steps the API cannot do
 
 The GraphQL API creates views and sets their filter, but cannot set group-by,
@@ -319,15 +380,7 @@ Open the project (Your profile > Projects > Recess) and:
    `recess-deploy` items with
    `bash scripts/github/issue-status.sh N "Ready" --repo BMogetta/recess-deploy`.
    Auto-add only picks up items created or updated after it is turned on.
-7. **Optional: restrict creation of release tags.** Settings > Developer
-   settings > GitHub Apps > `recess-deploy-bot` > note the **App ID**. Edit
-   `scripts/github/rulesets/release-tags.json`: add
-   `{"type": "creation"}` to `rules` and
-   `{"actor_id": APP_ID, "actor_type": "Integration", "bypass_mode": "always"}`
-   to `bypass_actors`, run `bash scripts/github/rulesets.sh --dry-run`, then
-   without `--dry-run`, and confirm the next release-please merge still
-   creates its tags. Undo the edit if tags stop appearing.
-8. **Optional**: Settings > Actions > General > Fork pull request workflows
+7. **Optional**: Settings > Actions > General > Fork pull request workflows
    > "Require approval for all external contributors", then set
    `approval_policy` to `all_external_contributors` in
    `actions-settings.json`.

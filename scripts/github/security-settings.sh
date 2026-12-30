@@ -17,10 +17,39 @@ parse_common_args "$@"
 require_tools
 
 cfg="$(cat "$GH_SETUP_DIR/security-settings.json")"
+
+# read_flag PATH [JQ]: prints the setting as true/false. With admin rights
+# (checked below) a 404 means the setting is off; any other failure (401,
+# 403, 5xx) aborts, so an API error is never reported as "disabled".
+read_flag() {
+  local path="$1" filter="${2:-}" out errf
+  errf="$(mktemp)"
+  if out="$(gh api "$path" ${filter:+--jq "$filter"} 2>"$errf")"; then
+    rm -f "$errf"
+    if [[ -n "$filter" ]]; then printf '%s\n' "$out"; else echo true; fi
+    return 0
+  fi
+  if grep -q 'HTTP 404' "$errf"; then rm -f "$errf"; echo false; return 0; fi
+  echo "error: cannot read $path: $(cat "$errf")" >&2
+  rm -f "$errf"
+  exit 1
+}
 log "Security settings on $REPO"
 
+# Without admin rights GitHub answers 404 on these endpoints too, which would
+# read as "disabled". Refuse to compare instead (a dry-run skips this script
+# so apply-all.sh --dry-run still checks the rest).
+if [[ "$(gh api "repos/$REPO" --jq '.permissions.admin // false')" != "true" ]]; then
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    log "  SKIP    the gh token has no admin rights on $REPO; security settings need an admin token to compare"
+    exit 0
+  fi
+  echo "error: the gh token has no admin rights on $REPO; settings cannot be read reliably" >&2
+  exit 1
+fi
+
 want_pvr="$(jq -r .private_vulnerability_reporting <<<"$cfg")"
-have_pvr="$(gh api "repos/$REPO/private-vulnerability-reporting" --jq .enabled)"
+have_pvr="$(read_flag "repos/$REPO/private-vulnerability-reporting" .enabled)"
 if [[ "$want_pvr" == "$have_pvr" ]]; then
   ok "private vulnerability reporting = $have_pvr"
 elif change "set private vulnerability reporting $have_pvr -> $want_pvr"; then
@@ -32,7 +61,7 @@ elif change "set private vulnerability reporting $have_pvr -> $want_pvr"; then
 fi
 
 want_imm="$(jq -r .immutable_releases <<<"$cfg")"
-have_imm="$(gh api "repos/$REPO/immutable-releases" --jq .enabled 2>/dev/null || echo false)"
+have_imm="$(read_flag "repos/$REPO/immutable-releases" .enabled)"
 if [[ "$want_imm" == "$have_imm" ]]; then
   ok "immutable releases = $have_imm"
 elif change "set immutable releases $have_imm -> $want_imm (applies to releases published from now on)"; then
@@ -45,7 +74,7 @@ fi
 
 # GET vulnerability-alerts answers 204 when enabled and 404 when disabled.
 want_dep="$(jq -r .dependabot_alerts <<<"$cfg")"
-if gh api "repos/$REPO/vulnerability-alerts" >/dev/null 2>&1; then have_dep=true; else have_dep=false; fi
+have_dep="$(read_flag "repos/$REPO/vulnerability-alerts")"
 if [[ "$want_dep" == "$have_dep" ]]; then
   ok "Dependabot alerts = $have_dep"
 elif change "set Dependabot alerts $have_dep -> $want_dep"; then
@@ -57,6 +86,11 @@ elif change "set Dependabot alerts $have_dep -> $want_dep"; then
 fi
 
 live_sa="$(gh api "repos/$REPO" --jq '.security_and_analysis // {}')"
+# GitHub omits security_and_analysis for callers without admin rights.
+if [[ "$live_sa" == "{}" ]]; then
+  echo "error: repos/$REPO returned no security_and_analysis (the token needs admin on the repo)" >&2
+  exit 1
+fi
 while IFS=$'\t' read -r key want; do
   have="$(jq -r --arg k "$key" '.[$k].status // "unknown"' <<<"$live_sa")"
   if [[ "$have" == "$want" ]]; then
