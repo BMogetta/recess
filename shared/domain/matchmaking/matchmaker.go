@@ -25,8 +25,9 @@
 //
 //	Quality = 1 - (maxTeamMMR - minTeamMMR) / MaxAcceptableSpread
 //
-// MaxAcceptableSpread widens linearly with the longest individual wait time
-// in the window (a join time in the future counts as zero wait):
+// MaxAcceptableSpread widens linearly with the shortest individual wait time
+// in the window, that is the wait of the player who joined last (a join time
+// in the future counts as zero wait):
 //
 //	MaxAcceptableSpread = BaseSpread + WaitSeconds * SpreadPerSecond
 //
@@ -37,10 +38,16 @@
 // With the defaults (BaseSpread 200, SpreadPerSecond 2, MinQuality 0.4) that
 // is 120 MMR at zero wait, plus 1.2 MMR per second waited. There is no cap.
 //
-// This keeps matches tight initially while bounding every wait: a player
-// keeps waiting only while nobody in the queue is within their allowed gap,
-// and longest-waiter-first means a fresh pair cannot take a neighbour that a
-// longer waiter could already be matched with.
+// Using the shortest wait means every player in a match has waited long
+// enough to accept its gap: a long waiter does not drag a player who just
+// joined into a wide match. Two players who both wait are matched once the
+// spread of the more recent one reaches their gap. A lone long waiter whose
+// only neighbours keep arriving fresh is not matched by widening the spread;
+// the ranked queue covers that case with a bot backfill.
+//
+// Windows are still taken longest waiter first, so a fresh pair cannot take
+// a neighbour that a longer waiter could already be matched with, and a
+// player keeps waiting only while no window around them is acceptable.
 //
 // # Snake draft example (3v3, sorted MMRs [1200..1700])
 //
@@ -79,7 +86,7 @@ type QueueConfig struct {
 	BaseSpread float64
 
 	// SpreadPerSecond widens the acceptable spread by this amount for each
-	// second the longest-waiting player in the window has been queued.
+	// second the most recently joined player in the window has been queued.
 	// Default 2.0 means after 60 s the spread relaxes by 120 MMR, which
 	// widens the accepted gap by 72 MMR at the default MinQuality of 0.4.
 	SpreadPerSecond float64
@@ -225,7 +232,7 @@ func (m *Matchmaker) FindMatches(now time.Time) []ProposedMatch {
 // candidate is a contiguous window that passes the quality gate.
 type candidate struct {
 	start   int
-	oldest  time.Time
+	oldest  time.Time // earliest join: orders candidates
 	quality float64
 	teams   [][]*rating.Player
 }
@@ -238,16 +245,20 @@ func (m *Matchmaker) matchPass(now time.Time, size int) []ProposedMatch {
 	for start := 0; start+size <= len(m.queue); start++ {
 		entries := m.queue[start : start+size]
 
-		// MaxAcceptableSpread is driven by the longest waiter in the window.
-		// A join time ahead of now (clock skew between instances) counts as
-		// zero wait rather than shrinking the spread below BaseSpread.
-		oldest := entries[0].JoinedAt
+		// MaxAcceptableSpread is driven by the shortest waiter in the window,
+		// while the longest waiter orders the candidates. A join time ahead
+		// of now (clock skew between instances) counts as zero wait rather
+		// than shrinking the spread below BaseSpread.
+		oldest, newest := entries[0].JoinedAt, entries[0].JoinedAt
 		for _, e := range entries[1:] {
 			if e.JoinedAt.Before(oldest) {
 				oldest = e.JoinedAt
 			}
+			if e.JoinedAt.After(newest) {
+				newest = e.JoinedAt
+			}
 		}
-		waitSec := max(0, now.Sub(oldest).Seconds())
+		waitSec := max(0, now.Sub(newest).Seconds())
 		maxSpread := m.cfg.BaseSpread + m.cfg.SpreadPerSecond*waitSec
 
 		teams := m.snakeDraft(entries)

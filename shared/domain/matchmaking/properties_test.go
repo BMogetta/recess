@@ -21,9 +21,9 @@ type queued struct {
 
 // allowedDiff is the widest team-average gap a match may have: the quality
 // gate accepts a window when 1 - diff/spread >= MinQuality, and the spread is
-// driven by the longest waiter in the window.
-func allowedDiff(cfg matchmaking.QueueConfig, longestWait time.Duration) float64 {
-	spread := cfg.BaseSpread + cfg.SpreadPerSecond*math.Max(0, longestWait.Seconds())
+// driven by the shortest waiter in the window (the player who joined last).
+func allowedDiff(cfg matchmaking.QueueConfig, shortestWait time.Duration) float64 {
+	spread := cfg.BaseSpread + cfg.SpreadPerSecond*math.Max(0, shortestWait.Seconds())
 	return (1 - cfg.MinQuality) * spread
 }
 
@@ -119,7 +119,7 @@ func TestFindMatches_Properties(t *testing.T) {
 			if len(m.Teams) != cfg.TeamsPerMatch {
 				t.Fatalf("iter %d: %d teams, want %d", iter, len(m.Teams), cfg.TeamsPerMatch)
 			}
-			var longest time.Duration
+			shortest := time.Duration(math.MaxInt64)
 			count := 0
 			for _, team := range m.Teams {
 				if len(team) != cfg.PlayersPerTeam {
@@ -135,15 +135,15 @@ func TestFindMatches_Properties(t *testing.T) {
 					if !ok {
 						t.Fatalf("iter %d: unknown player %s", iter, p.ID)
 					}
-					if w := now.Sub(e.joined); w > longest {
-						longest = w
+					if w := now.Sub(e.joined); w < shortest {
+						shortest = w
 					}
 				}
 			}
 			if count != size {
 				t.Fatalf("iter %d: match of %d players, want %d", iter, count, size)
 			}
-			if gap, max := teamGap(m.Teams), allowedDiff(cfg, longest); gap > max+1e-9 {
+			if gap, max := teamGap(m.Teams), allowedDiff(cfg, shortest); gap > max+1e-9 {
 				t.Fatalf("iter %d: match gap %.1f exceeds allowed %.1f (%s)", iter, gap, max, m.String())
 			}
 		}
@@ -171,15 +171,15 @@ func TestFindMatches_Properties(t *testing.T) {
 		})
 		for s := 0; s+size <= len(left); s++ {
 			w := left[s : s+size]
-			var longest time.Duration
+			shortest := time.Duration(math.MaxInt64)
 			for _, e := range w {
-				if d := now.Sub(e.joined); d > longest {
-					longest = d
+				if d := now.Sub(e.joined); d < shortest {
+					shortest = d
 				}
 			}
-			if gap := snakeGap(cfg, w); gap <= allowedDiff(cfg, longest)-1e-9 {
+			if gap := snakeGap(cfg, w); gap <= allowedDiff(cfg, shortest)-1e-9 {
 				t.Fatalf("iter %d: acceptable window left unmatched: %+v (gap %.1f, allowed %.1f)",
-					iter, w, gap, allowedDiff(cfg, longest))
+					iter, w, gap, allowedDiff(cfg, shortest))
 			}
 		}
 	}
@@ -246,7 +246,7 @@ func TestFindMatches_DuplicateEnqueueKeepsOriginalJoinTime(t *testing.T) {
 	mm := matchmaking.NewMatchmaker(cfg)
 	mm.EnqueueAt(newPlayer("old", 1000), now.Add(-60*time.Second)) // allowed 350
 	mm.EnqueueAt(newPlayer("old", 1000), now)                      // must not reset to 50
-	mm.EnqueueAt(newPlayer("b", 1300), now)
+	mm.EnqueueAt(newPlayer("b", 1300), now.Add(-60*time.Second))
 	matches := mm.FindMatches(now)
 	if len(matches) != 1 {
 		t.Fatalf("expected the long waiter to be matched, got %d matches", len(matches))
@@ -257,15 +257,15 @@ func TestFindMatches_DuplicateEnqueueKeepsOriginalJoinTime(t *testing.T) {
 	}
 }
 
-// TestFindMatches_OldestWaiterFirst: when the longest waiter and a fresh pair
+// TestFindMatches_OldestWaiterFirst: when the longest waiter and a newer pair
 // compete for the same neighbour, the longest waiter gets the match. Before,
 // windows were taken lowest-MMR first, so a player above a steady stream of
 // lower-rated pairs was never matched.
 func TestFindMatches_OldestWaiterFirst(t *testing.T) {
 	mm := matchmaking.NewMatchmaker(matchmaking.DefaultQueueConfig()) // allowed = 0.6*(200+2w)
-	mm.EnqueueAt(newPlayer("a", 1000), now)
-	mm.EnqueueAt(newPlayer("b", 1010), now)
-	mm.EnqueueAt(newPlayer("old", 1200), now.Add(-120*time.Second)) // allowed 264 >= 190
+	mm.EnqueueAt(newPlayer("a", 1000), now.Add(-60*time.Second))
+	mm.EnqueueAt(newPlayer("b", 1010), now.Add(-60*time.Second))    // b's wait: allowed 192 >= 190
+	mm.EnqueueAt(newPlayer("old", 1200), now.Add(-300*time.Second)) // oldest, so (b, old) goes first
 
 	matches := mm.FindMatches(now)
 	if len(matches) != 1 {
@@ -283,10 +283,10 @@ func TestFindMatches_OldestWaiterFirst(t *testing.T) {
 // rather than on the next tick. Guards the repeat-until-no-match loop.
 func TestFindMatches_SecondPassPairsNewNeighbours(t *testing.T) {
 	mm := matchmaking.NewMatchmaker(matchmaking.DefaultQueueConfig()) // allowed = 0.6*(200+2w)
-	mm.EnqueueAt(newPlayer("a", 1000), now)                           // fresh: allowed 120
-	mm.EnqueueAt(newPlayer("b", 1150), now.Add(-300*time.Second))     // allowed 480
+	mm.EnqueueAt(newPlayer("a", 1000), now.Add(-200*time.Second))     // allowed 360 >= 300 (a-d)
+	mm.EnqueueAt(newPlayer("b", 1150), now.Add(-300*time.Second))
 	mm.EnqueueAt(newPlayer("c", 1160), now.Add(-300*time.Second))
-	mm.EnqueueAt(newPlayer("d", 1300), now.Add(-200*time.Second)) // allowed 360 >= 300 (a-d)
+	mm.EnqueueAt(newPlayer("d", 1300), now.Add(-200*time.Second))
 
 	matches := mm.FindMatches(now)
 	if len(matches) != 2 {
@@ -308,39 +308,69 @@ func TestFindMatches_FutureJoinTimeCountsAsZeroWait(t *testing.T) {
 	}
 }
 
-// TestFindMatches_BoundedWaitUnderLoad simulates a queue ticking every second
-// with a fresh tight pair arriving below a lone high-rated player each tick.
-// The high-rated player must be matched once their allowed spread reaches the
-// nearest neighbour, plus one tick, instead of being starved.
-func TestFindMatches_BoundedWaitUnderLoad(t *testing.T) {
+// TestFindMatches_ShortestWaiterDrivesSpread: the spread comes from the
+// player who joined last, so a long waiter is not paired with a fresh player
+// outside the fresh player's allowed gap. With the longest waiter driving it,
+// this pair (gap 200, allowed 840 after 600 s) was accepted.
+func TestFindMatches_ShortestWaiterDrivesSpread(t *testing.T) {
+	mm := matchmaking.NewMatchmaker(matchmaking.DefaultQueueConfig()) // allowed = 0.6*(200+2w)
+	mm.EnqueueAt(newPlayer("old", 1500), now.Add(-600*time.Second))
+	mm.EnqueueAt(newPlayer("fresh", 1300), now) // allowed 120 < 200
+	if matches := mm.FindMatches(now); len(matches) != 0 {
+		t.Fatalf("expected no match against a fresh player, got %v", matches)
+	}
+
+	// Once the newer player has waited long enough for the gap, they match:
+	// 0.6*(200+2w) >= 200 when w >= 66.7 s.
+	if matches := mm.FindMatches(now.Add(67 * time.Second)); len(matches) != 1 {
+		t.Fatalf("expected a match once both waited, got %d", len(matches))
+	}
+}
+
+// TestFindMatches_BoundedWaitBetweenWaiters simulates a queue ticking every
+// second with a fresh tight pair arriving below two high-rated players each
+// tick. The fresh players never widen the spread enough to take a high-rated
+// player (a lone long waiter is left to the bot backfill), but the two
+// waiters are matched with each other once the later one's allowed spread
+// reaches their gap, plus one tick.
+func TestFindMatches_BoundedWaitBetweenWaiters(t *testing.T) {
 	cfg := matchmaking.DefaultQueueConfig()
 	mm := matchmaking.NewMatchmaker(cfg)
 	start := now
-	mm.EnqueueAt(newPlayer("outlier", 1500), start)
+	mm.EnqueueAt(newPlayer("high", 1500), start)
 
-	// Gap to the stream below is 1500-1110 = 390: allowed reaches 390 when
-	// 0.6*(200+2w) >= 390, so w >= 225 s.
-	const bound = 226 * time.Second
+	// Gap high-higher is 400: allowed reaches 400 when 0.6*(200+2w) >= 400,
+	// so w >= 233.4 s of the later join (higher, at +30 s).
+	const higherJoin = 30 * time.Second
+	const bound = higherJoin + 235*time.Second
 	matchedAt := time.Duration(-1)
 	for tick := 0; tick < 600 && matchedAt < 0; tick++ {
 		at := start.Add(time.Duration(tick) * time.Second)
+		if at.Sub(start) == higherJoin {
+			mm.EnqueueAt(newPlayer("higher", 1900), at)
+		}
 		mm.EnqueueAt(newPlayer(fmt.Sprintf("x%d", tick), 1100), at)
 		mm.EnqueueAt(newPlayer(fmt.Sprintf("y%d", tick), 1110), at)
 		for _, m := range mm.FindMatches(at) {
+			ids := map[string]bool{}
 			for _, team := range m.Teams {
 				for _, p := range team {
-					if p.ID == "outlier" {
-						matchedAt = at.Sub(start)
-					}
+					ids[p.ID] = true
 				}
+			}
+			if ids["high"] || ids["higher"] {
+				if !ids["high"] || !ids["higher"] {
+					t.Fatalf("tick %d: high-rated player paired with a fresh one: %s", tick, m.String())
+				}
+				matchedAt = at.Sub(start)
 			}
 		}
 	}
 	if matchedAt < 0 {
-		t.Fatal("outlier was never matched")
+		t.Fatal("the two waiters were never matched")
 	}
 	if matchedAt > bound {
-		t.Fatalf("outlier waited %s, bound %s", matchedAt, bound)
+		t.Fatalf("waiters matched after %s, bound %s", matchedAt, bound)
 	}
 }
 
@@ -385,13 +415,13 @@ func TestFindMatches_RandomLoadKeepsInvariants(t *testing.T) {
 		sort.Slice(ids, func(i, j int) bool { return queue[ids[i]].mmr < queue[ids[j]].mmr })
 		for i := 0; i+1 < len(ids); i++ {
 			a, b := queue[ids[i]], queue[ids[i+1]]
-			oldest := a.joined
-			if b.joined.Before(oldest) {
-				oldest = b.joined
+			newest := a.joined
+			if b.joined.After(newest) {
+				newest = b.joined
 			}
-			if gap := b.mmr - a.mmr; gap <= allowedDiff(cfg, at.Sub(oldest))-1e-9 {
+			if gap := b.mmr - a.mmr; gap <= allowedDiff(cfg, at.Sub(newest))-1e-9 {
 				t.Fatalf("tick %d: %s and %s are %.1f apart, allowed %.1f, yet both still wait",
-					tick, ids[i], ids[i+1], gap, allowedDiff(cfg, at.Sub(oldest)))
+					tick, ids[i], ids[i+1], gap, allowedDiff(cfg, at.Sub(newest)))
 			}
 		}
 	}

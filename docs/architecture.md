@@ -66,9 +66,10 @@ minutes after the last enqueue), and runs the matchmaker in
 Pairing rule (ranked is 1v1):
 
 - A pair is acceptable when their MMR gap is at most
-  `(1 - MinQuality) * (BaseSpread + SpreadPerSecond * longest wait)`, where
-  the longest wait is the older of the two players' `joined_at` (a re-queue
-  after a cancelled proposal keeps it; leaving and joining again resets it). Defaults: `BaseSpread` 200, `SpreadPerSecond` 2
+  `(1 - MinQuality) * (BaseSpread + SpreadPerSecond * shortest wait)`, where
+  the shortest wait is the newer of the two players' `joined_at` (a re-queue
+  after a cancelled proposal keeps it; leaving and joining again resets it).
+  Defaults: `BaseSpread` 200, `SpreadPerSecond` 2
   (`MATCHMAKER_SPREAD_PER_SEC`), `MinQuality` 0.4, so 120 MMR at zero wait
   plus 1.2 MMR per second. There is no cap; the 10-minute queue limit is the
   ceiling in practice (840 MMR with the defaults).
@@ -80,9 +81,14 @@ Pairing rule (ranked is 1v1):
 - A player is never queued twice, so nobody is paired with themselves. A
   single player or the odd one out stays queued.
 
-So a player waits only while nobody in the queue is within their allowed
-gap, and a fresh pair cannot take a neighbour that a longer waiter could
-already be matched with. Each proposal claims both players atomically and re-checks that they
+Driving the spread from the shortest wait means both players have waited
+long enough to accept the gap: a player who just joined is never pulled
+into a wide match because their opponent waited a long time. Two players who
+both wait are paired once the newer one's allowed gap reaches theirs, and a
+fresh pair cannot take a neighbour that a longer waiter could already be
+matched with. A lone long waiter whose neighbours keep arriving fresh does
+not get a wider match from them; the bot backfill below covers that case.
+Each proposal claims both players atomically and re-checks that they
 are still queued and not confirming another match, so a player who left,
 was banned or is still in a ranked session is never proposed.
 
