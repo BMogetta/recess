@@ -63,15 +63,11 @@ func TestEnqueue_Success(t *testing.T) {
 	ctx := context.Background()
 
 	playerID := uuid.New()
-	pos, err := svc.Enqueue(ctx, playerID)
-	if err != nil {
+	if _, err := svc.Enqueue(ctx, playerID); err != nil {
 		t.Fatalf("Enqueue: %v", err)
 	}
-	if pos.Position != 1 {
-		t.Errorf("expected position 1, got %d", pos.Position)
-	}
-	if pos.EstimatedWaitSec != 10 {
-		t.Errorf("expected wait 10, got %d", pos.EstimatedWaitSec)
+	if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, playerID.String()).Result(); err != nil {
+		t.Errorf("player not queued: %v", err)
 	}
 }
 
@@ -145,28 +141,16 @@ func TestEnqueue_CustomMMR(t *testing.T) {
 	}
 }
 
-func TestEnqueue_MultiplePlayersPositions(t *testing.T) {
-	// Use different MMRs so positions are deterministic (sorted by score).
+func TestEnqueue_MultiplePlayers(t *testing.T) {
 	svc, _ := newQueueTestService(t, &customRatingClient{mmr: 1000})
 	ctx := context.Background()
 
-	// Enqueue 3 players — all get the same MMR from the stub, but positions
-	// are based on sorted set rank. With same score, order is lexicographic
-	// by member. We just verify all positions are valid (>= 1) and the queue
-	// has 3 members total.
-	p1 := uuid.New()
-	p2 := uuid.New()
-	p3 := uuid.New()
-
-	pos1, _ := svc.Enqueue(ctx, p1)
-	pos2, _ := svc.Enqueue(ctx, p2)
-	pos3, _ := svc.Enqueue(ctx, p3)
-
-	if pos1.Position < 1 || pos2.Position < 1 || pos3.Position < 1 {
-		t.Errorf("positions should be >= 1: got %d, %d, %d", pos1.Position, pos2.Position, pos3.Position)
+	for range 3 {
+		if _, err := svc.Enqueue(ctx, uuid.New()); err != nil {
+			t.Fatalf("Enqueue: %v", err)
+		}
 	}
 
-	// Verify the queue size is 3.
 	count, err := svc.rdb.ZCard(ctx, keyQueueSortedSet).Result()
 	if err != nil {
 		t.Fatalf("ZCard: %v", err)
@@ -747,25 +731,6 @@ func TestBanDurationForOffense_Zero(t *testing.T) {
 		want := 5 * time.Minute
 		if got != want {
 			t.Errorf("BanDurationForOffense(%d) = %v, want %v", offense, got, want)
-		}
-	}
-}
-
-func TestEstimatedWait(t *testing.T) {
-	tests := []struct {
-		position int
-		expected int
-	}{
-		{1, 10},
-		{5, 50},
-		{10, 100},
-		{0, 0},
-	}
-
-	for _, tt := range tests {
-		got := estimatedWait(tt.position)
-		if got != tt.expected {
-			t.Errorf("estimatedWait(%d) = %d, want %d", tt.position, got, tt.expected)
 		}
 	}
 }

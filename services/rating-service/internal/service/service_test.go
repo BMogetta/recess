@@ -154,6 +154,78 @@ func TestProcessGameFinished_Ranked1v1(t *testing.T) {
 	}
 }
 
+// Each rated session adds one win, loss or draw per player from the
+// per-player outcome; a forfeit counts as a loss. The counts build on the
+// stored ones.
+func TestProcessGameFinished_CountsWinsLossesDraws(t *testing.T) {
+	st := newMockStore()
+	svc := New(st, rating.NewDefaultEngine(), slog.Default())
+	a, b := uuid.New(), uuid.New()
+
+	play := func(outA, outB string) {
+		t.Helper()
+		evt := events.GameSessionFinished{
+			SessionID: uuid.NewString(),
+			ResultID:  uuid.NewString(),
+			GameID:    "tictactoe",
+			Mode:      "ranked",
+			Players: []events.SessionPlayer{
+				{PlayerID: a.String(), Outcome: outA},
+				{PlayerID: b.String(), Outcome: outB},
+			},
+		}
+		if err := svc.ProcessGameFinished(context.Background(), evt); err != nil {
+			t.Fatalf("ProcessGameFinished: %v", err)
+		}
+	}
+	play("win", "loss")
+	play("draw", "draw")
+	play(events.OutcomeForfeit, "win")
+	play("win", events.OutcomeForfeit)
+
+	for _, tc := range []struct {
+		id                  uuid.UUID
+		wins, losses, draws int
+	}{
+		{a, 2, 1, 1},
+		{b, 1, 2, 1},
+	} {
+		r := st.ratings[st.key(tc.id, "tictactoe")]
+		if r.Wins != tc.wins || r.Losses != tc.losses || r.Draws != tc.draws {
+			t.Errorf("player %s: W/L/D = %d/%d/%d, want %d/%d/%d",
+				tc.id, r.Wins, r.Losses, r.Draws, tc.wins, tc.losses, tc.draws)
+		}
+		if r.GamesPlayed != 4 {
+			t.Errorf("player %s: games = %d, want 4", tc.id, r.GamesPlayed)
+		}
+	}
+}
+
+// A redelivered session does not count twice.
+func TestProcessGameFinished_RedeliveryDoesNotRecountRecord(t *testing.T) {
+	st := newMockStore()
+	svc := New(st, rating.NewDefaultEngine(), slog.Default())
+	a, b := uuid.New(), uuid.New()
+	evt := events.GameSessionFinished{
+		SessionID: uuid.NewString(),
+		ResultID:  uuid.NewString(),
+		GameID:    "tictactoe",
+		Mode:      "ranked",
+		Players: []events.SessionPlayer{
+			{PlayerID: a.String(), Outcome: "win"},
+			{PlayerID: b.String(), Outcome: "loss"},
+		},
+	}
+	for range 2 {
+		if err := svc.ProcessGameFinished(context.Background(), evt); err != nil {
+			t.Fatalf("ProcessGameFinished: %v", err)
+		}
+	}
+	if r := st.ratings[st.key(a, "tictactoe")]; r.Wins != 1 || r.Losses != 0 {
+		t.Errorf("winner W/L = %d/%d after redelivery, want 1/0", r.Wins, r.Losses)
+	}
+}
+
 func TestProcessGameFinished_SkipsNonRanked(t *testing.T) {
 	st := newMockStore()
 	engine := rating.NewDefaultEngine()

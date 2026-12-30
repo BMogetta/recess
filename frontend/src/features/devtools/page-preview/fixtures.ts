@@ -169,6 +169,10 @@ export const LEADERBOARD: LeaderboardEntry[] = [
   ...(player_id === 'p-bot' ? { bot_profile: 'hard' as const } : {}),
   display_rating: Number(rating),
   games_played: Number(games),
+  // A plausible split: about half won, a tenth drawn.
+  wins: Math.round(Number(games) * 0.5),
+  draws: Math.round(Number(games) * 0.1),
+  losses: Number(games) - Math.round(Number(games) * 0.5) - Math.round(Number(games) * 0.1),
 }))
 
 export const ACTIVE_SESSIONS: GameSession[] = [

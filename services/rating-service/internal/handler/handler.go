@@ -76,6 +76,9 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 		BotProfile    *string `json:"bot_profile,omitempty"`
 		DisplayRating float64 `json:"display_rating"`
 		GamesPlayed   int     `json:"games_played"`
+		Wins          int     `json:"wins"`
+		Losses        int     `json:"losses"`
+		Draws         int     `json:"draws"`
 	}
 
 	entries := make([]entry, len(rows))
@@ -88,6 +91,9 @@ func (h *Handler) handleLeaderboard(w http.ResponseWriter, r *http.Request) {
 			BotProfile:    row.BotProfile,
 			DisplayRating: row.DisplayRating,
 			GamesPlayed:   row.GamesPlayed,
+			Wins:          row.Wins,
+			Losses:        row.Losses,
+			Draws:         row.Draws,
 		}
 	}
 
@@ -139,6 +145,9 @@ func (h *Handler) handlePlayerRating(w http.ResponseWriter, r *http.Request) {
 		"games_played":   pr.GamesPlayed,
 		"win_streak":     pr.WinStreak,
 		"loss_streak":    pr.LossStreak,
+		"wins":           pr.Wins,
+		"losses":         pr.Losses,
+		"draws":          pr.Draws,
 	})
 }
 

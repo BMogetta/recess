@@ -182,6 +182,12 @@
   letter-spacing: 0.05em;
 }
 
+.queueEstimate {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
 /* Animated spinner — shown next to queue label */
 .spinner {
   display: inline-block;

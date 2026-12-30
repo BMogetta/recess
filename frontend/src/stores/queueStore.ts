@@ -10,9 +10,15 @@ export type QueueStatus = (typeof QueueStatus)[keyof typeof QueueStatus]
 interface QueueState {
   queueStatus: QueueStatus
   queueJoinedAt: number | null
+  /** Server's estimated wait in seconds, or null when it has too few samples. */
+  estimatedWaitSecs: number | null
   matchId: string | null
 
-  setQueued: (joinedAt: number) => void
+  /**
+   * Enters the queue. Leaving estimatedWaitSecs out keeps the current one,
+   * as when the server puts the player back after a proposal fell through.
+   */
+  setQueued: (joinedAt: number, estimatedWaitSecs?: number | null) => void
   setMatchFound: (matchId: string) => void
   clearQueue: () => void
 }
@@ -20,10 +26,23 @@ interface QueueState {
 export const useQueueStore = create<QueueState>(set => ({
   queueStatus: QueueStatus.Idle,
   queueJoinedAt: null,
+  estimatedWaitSecs: null,
   matchId: null,
 
-  setQueued: joinedAt =>
-    set({ queueStatus: QueueStatus.Queued, queueJoinedAt: joinedAt, matchId: null }),
+  setQueued: (joinedAt, estimatedWaitSecs) =>
+    set(state => ({
+      queueStatus: QueueStatus.Queued,
+      queueJoinedAt: joinedAt,
+      estimatedWaitSecs:
+        estimatedWaitSecs === undefined ? state.estimatedWaitSecs : estimatedWaitSecs,
+      matchId: null,
+    })),
   setMatchFound: matchId => set({ queueStatus: QueueStatus.MatchFound, matchId }),
-  clearQueue: () => set({ queueStatus: QueueStatus.Idle, queueJoinedAt: null, matchId: null }),
+  clearQueue: () =>
+    set({
+      queueStatus: QueueStatus.Idle,
+      queueJoinedAt: null,
+      estimatedWaitSecs: null,
+      matchId: null,
+    }),
 }))

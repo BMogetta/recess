@@ -34,6 +34,7 @@ type fakeAPI struct {
 
 	// Behaviour knobs, set before the server starts.
 	noMatch        bool          // never send match_found
+	released       bool          // answer the queue join with queue_left (backfill_released)
 	readyTimeout   bool          // answer the ready vote with game_over
 	failFirstMoves int           // answer this many move submissions with 500
 	humanDelay     time.Duration // pause before the human's reply
@@ -112,7 +113,10 @@ func (f *fakeAPI) start() *httptest.Server {
 	})
 	mux.HandleFunc("POST /api/v1/queue", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		if !f.noMatch {
+		switch {
+		case f.released:
+			go f.sendToPlayer(evtQueueLeft, map[string]any{"reason": "backfill_released"})
+		case !f.noMatch:
 			go f.sendToPlayer(evtMatchFound, map[string]any{"match_id": "m1"})
 		}
 	})
@@ -348,7 +352,8 @@ func newFakeRunner(t *testing.T, f *fakeAPI, srv *httptest.Server) *Runner {
 // runners.
 const backfillGameLimit = 30 * time.Second
 
-// runBackfillGame plays one backfill activation's game and returns its error.
+// runBackfillGame enters one backfill match and plays its game, returning the
+// first error.
 // If the game does not return within backfillGameLimit it fails the test with
 // the fake's state and every goroutine's stack, so a hang can be diagnosed
 // from the log alone.
@@ -362,7 +367,15 @@ func runBackfillGame(t *testing.T, r *Runner, f *fakeAPI) error {
 	}
 	defer func() { _ = conn.Close() }()
 	done := make(chan error, 1)
-	go func() { done <- r.playOneBackfill(ctx, conn, r.log) }()
+	go func() {
+		mr, roomWS, err := r.enterBackfillMatch(ctx, conn, r.log)
+		if err != nil {
+			done <- err
+			return
+		}
+		defer func() { _ = roomWS.Close() }()
+		done <- r.playGame(ctx, roomWS, mr.SessionID, r.log)
+	}()
 	select {
 	case err := <-done:
 		return err

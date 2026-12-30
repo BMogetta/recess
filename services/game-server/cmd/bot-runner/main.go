@@ -35,8 +35,9 @@
 //
 // In backfill mode the bots do NOT self-queue. They register in Redis
 // (bot:known + bot:available), serve their own Asynq queue
-// bot-activate:<bot-uuid>, and wait for match-service to pick them when a
-// lone human has been waiting past BACKFILL_THRESHOLD_SECS. match-service
+// bot-activate:<bot-uuid>, and wait for match-service to pick them for a
+// human who has waited past BACKFILL_THRESHOLD_SECS with no human opponent
+// in reach. match-service
 // must run with BACKFILL_ENABLED=true. Redis must be reachable from the host,
 // and BOT_SERVICE_SECRET must match auth-service's for /auth/bot-login.
 //

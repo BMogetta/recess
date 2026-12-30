@@ -66,9 +66,10 @@ minutes after the last enqueue), and runs the matchmaker in
 Pairing rule (ranked is 1v1):
 
 - A pair is acceptable when their MMR gap is at most
-  `(1 - MinQuality) * (BaseSpread + SpreadPerSecond * longest wait)`, where
-  the longest wait is the older of the two players' `joined_at` (a re-queue
-  after a cancelled proposal keeps it; leaving and joining again resets it). Defaults: `BaseSpread` 200, `SpreadPerSecond` 2
+  `(1 - MinQuality) * (BaseSpread + SpreadPerSecond * shortest wait)`, where
+  the shortest wait is the newer of the two players' `joined_at` (a re-queue
+  after a cancelled proposal keeps it; leaving and joining again resets it).
+  Defaults: `BaseSpread` 200, `SpreadPerSecond` 2
   (`MATCHMAKER_SPREAD_PER_SEC`), `MinQuality` 0.4, so 120 MMR at zero wait
   plus 1.2 MMR per second. There is no cap; the 10-minute queue limit is the
   ceiling in practice (840 MMR with the defaults).
@@ -80,11 +81,27 @@ Pairing rule (ranked is 1v1):
 - A player is never queued twice, so nobody is paired with themselves. A
   single player or the odd one out stays queued.
 
-So a player waits only while nobody in the queue is within their allowed
-gap, and a fresh pair cannot take a neighbour that a longer waiter could
-already be matched with. Each proposal claims both players atomically and re-checks that they
+Driving the spread from the shortest wait means both players have waited
+long enough to accept the gap: a player who just joined is never pulled
+into a wide match because their opponent waited a long time. Two players who
+both wait are paired once the newer one's allowed gap reaches theirs, and a
+fresh pair cannot take a neighbour that a longer waiter could already be
+matched with. A long waiter whose neighbours are fresh, or whose only other
+waiters are far away in MMR (two humans 1000 MMR apart would only meet
+after about 12 minutes, past the queue limit), does not get a wider match
+from them; the bot backfill below covers every such human.
+Each proposal claims both players atomically and re-checks that they
 are still queued and not confirming another match, so a player who left,
 was banned or is still in a ranked session is never proposed.
+
+The enqueue response (`POST /api/v1/queue`) carries only
+`estimated_wait_secs`: the median real time-to-match of recent matches for
+the ranked game and the player's MMR bracket (200 MMR wide), or `null` while
+that bracket has fewer than 5 samples. Each started match adds one sample
+per human, from `joined_at` to the session start, to
+`queue:ttm:{game_id}:{bracket}` (last 50 samples, 24h TTL). The queue shows
+the elapsed time, plus the estimate when there is one. There is no queue
+position: matching is by MMR and wait, not first come first served.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -115,28 +132,56 @@ sessions are never played this way; their bots are bot-runner clients.
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
-runs the backfill detector right after the pairing pass. When exactly one
-human is queued, no bot is queued, and that human has waited past
-`BACKFILL_THRESHOLD_SECS` (measured from `joined_at`, which a re-queue
-keeps), it picks the bot from `bot:available` (set populated by bot-runner)
-whose MMR is closest, claims it with `SREM`, and enqueues an Asynq task
-`bot:activate:<botID>` on that bot's own queue `bot-activate:<botID>`
-(payload `player_id`, `human_id`, `issued_at`). bot-runner, running with
-`--mode=backfill`, drops an activation older than 30s or whose human is no
-longer queued; otherwise the bot authenticates via `POST /auth/bot-login`
-(header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the ranked queue and
-accepts its proposal. The regular proposal / accept / session flow takes over
-from there. A bot is never re-queued by match-service: if its proposal falls
-through it gets `match_cancelled` and bot-runner returns it to
-`bot:available`.
+runs the backfill detector right after the pairing pass. It reserves a bot
+for every queued human who:
+
+- has waited past `BACKFILL_THRESHOLD_SECS` (measured from `joined_at`, which
+  a re-queue keeps),
+- has no acceptable human opponent in the queue: no other queued human within
+  the pair's allowed gap (the spread above, from the newer join), and
+- holds no reservation yet.
+
+Targets are served longest waiter first. Each gets the bot from
+`bot:available` (set populated by bot-runner) whose MMR is closest, one bot
+per human, while fewer than `BACKFILL_MAX_ACTIVE` bots are busy. The bot is
+claimed with `SREM`, so no bot goes to two humans. The detector records the
+reservation in `queue:backfill:<botID>` = human ID (TTL 2 minutes, the
+activation timeout) and enqueues an Asynq task `bot:activate:<botID>` on that
+bot's own queue `bot-activate:<botID>` (payload `player_id`, `human_id`,
+`issued_at`).
+
+bot-runner, running with `--mode=backfill`, drops an activation older than
+30s or whose human is no longer queued. Otherwise the bot authenticates via
+`POST /auth/bot-login` (header `X-Bot-Secret: $BOT_SERVICE_SECRET`), joins the
+ranked queue and accepts its proposal. A reserved bot is kept out of the
+matchmaker; after the matchmaker pass the tick proposes it with its human,
+without the spread check, since the bot was already the closest MMR
+available. Human-human pairs go through the matchmaker first and keep the
+normal spread.
+
+A reservation is released on the next scan when its human is no longer
+queued (paired with a human meanwhile, left, banned or evicted) or its bot is
+back in `bot:available` (its activation was dropped or failed). A released
+bot that already joined the queue is removed from it and gets `queue_left`
+with reason `backfill_released`, which ends its activation. The regular
+accept / session flow takes over once the pair is proposed. A bot is never
+re-queued by match-service: if its proposal falls through it gets
+`match_cancelled` and bot-runner returns it to `bot:available`.
 
 How bot-runner plays an activation:
 
+- The activation task covers only the activation: log in, join the queue,
+  accept the proposal and join the room. It completes once the bot is in its
+  game, within its 2 minute Asynq timeout and with no retries (a retry could
+  put a second copy of the bot in the queue). The game then runs in
+  bot-runner's own lifecycle, which plays it to the end however long it
+  takes and returns the bot to `bot:available` afterwards. A stray
+  activation that arrives while the bot plays is acknowledged and ignored.
 - It logs in again for every activation, and again on any 401 mid-game: the
   access token lives 15 minutes and a resident bot idles far longer.
-- It waits at most 45s from joining the queue to `match_ready`, then leaves
-  the queue. That wait does not bound the game; the activation task's
-  timeout (Asynq default, 30 minutes) does.
+- It waits at most 45s from joining the queue to `match_ready`. An activation
+  that does not reach a game (that wait, `match_cancelled`, or the task
+  timeout) leaves the queue and returns the bot to `bot:available`.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
 - It does not rely on room events alone. game-server auto-confirms bots, so a
@@ -145,15 +190,16 @@ How bot-runner plays an activation:
   start, and polls the session every 3s for a missed `game_ready` or
   `move_applied`. If the room socket drops it plays on by polling alone.
 - A session that ends before it starts (the ready timeout sends `game_over`
-  instead of `game_ready`) ends the activation, and the bot goes back to
-  `bot:available` either way.
+  instead of `game_ready`) ends the game, and the bot goes back to
+  `bot:available` either way. On shutdown bot-runner cancels running games
+  and waits for them before deregistering.
 
 Relevant env vars (see `.env.example`):
 
 | Variable | Consumer | Purpose |
 |----------|----------|---------|
 | `BACKFILL_ENABLED` | match-service | Toggle backfill detector (default off) |
-| `BACKFILL_THRESHOLD_SECS` | match-service | Wait time before backfill fires (default 15) |
+| `BACKFILL_THRESHOLD_SECS` | match-service | Wait after which a human with no human opponent in reach gets a bot (default 15) |
 | `BACKFILL_MAX_ACTIVE` | match-service | Cap on bots queued or playing at once, `SCARD(bot:known) - SCARD(bot:available)` (default 3) |
 | `RANKED_GAME_ID` | match-service | Game id used for ranked rooms. Must be a competitive game: game-server refuses a cooperative one with `FailedPrecondition` |
 | `BOT_SERVICE_SECRET` | auth-service + bot-runner | Shared secret for `/auth/bot-login` |
@@ -200,6 +246,13 @@ How a session becomes an update:
   mean pairwise score: above 0.5 is a win, below a loss, exactly 0.5 a draw.
 - MMR is hidden (gRPC only). The public `display_rating` moves 15% of the
   way toward MMR each game.
+- Each rated session also adds one to the player's `wins`, `losses` or
+  `draws` in `ratings.ratings`, from the per-player outcome (`forfeit` counts
+  as a loss), in the same transaction as the MMR, so a redelivered event does
+  not count twice. Cooperative and unrated sessions never count. The
+  leaderboard and `GET /api/v1/players/{id}/ratings/{game_id}` return the
+  three counts; the frontend leaderboard shows games, W, L, D and win rate
+  (wins over W + L + D).
 
 Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
 as a ranked session for it finishes, starting from 1500. Leaderboards are per

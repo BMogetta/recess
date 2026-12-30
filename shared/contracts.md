@@ -73,7 +73,8 @@ A player with no rated games in that game gets the default rating (MMR
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
-the enqueue response must include the player's position.
+the player cannot be queued without it, and the enqueue response's
+estimated wait is read from the MMR bracket.
 
 `GetRating` answers the default MMR (1500) for a player with no rated games,
 so an error means rating-service is failing. match-service then refuses the
@@ -227,20 +228,41 @@ retry with exponential backoff, scheduling, retention, and a DLQ — Asynqmon
 exposes operational visibility.
 
 #### `bot:activate:<botID>`
-**Publisher:** match-service (backfill detector, when a lone human has
-waited past `BACKFILL_THRESHOLD_SECS`).
+**Publisher:** match-service (backfill detector, for each human who has
+waited past `BACKFILL_THRESHOLD_SECS` with no acceptable human opponent in
+the queue; one bot per human).
 **Queue:** `bot-activate:<bot-uuid>` (per-bot). **Task type:**
 `bot:activate:<bot-uuid>`.
 **Consumer:** bot-runner in `--mode=backfill`. Each bot runs an Asynq server
 that serves only its own queue. Routing must be by queue: a server dequeues
 every task in its queues whatever the type, so a shared queue let one bot
 take another bot's task and archive it as "handler not found".
-**Retention:** 2 minutes. **Retry:** 0 (one-shot).
+**Timeout:** 2 minutes. **Retention:** 2 minutes. **Retry:** 0 (one-shot: a
+retry could queue a second copy of the bot or replay an activation that
+already reached its game).
 **Payload:** `{"player_id": "<bot-uuid>", "human_id": "<human-uuid>", "issued_at": "<RFC3339>"}`
+
+The task covers only the activation: log in, join the queue, accept the
+proposal and join the room. The handler returns, and the task completes,
+once the bot is in its game; the game runs in bot-runner's own lifecycle
+and does not hold the task. An activation that does not reach a game
+leaves the queue and returns the bot to `bot:available`. The handler
+acknowledges every task whose payload parses, so a failure never archives
+one.
 
 bot-runner drops (acks without playing) an activation older than 30s or
 whose human is no longer in `queue:ranked`, and returns the bot to
-`bot:available`. `human_id` and `issued_at` are optional for older tasks.
+`bot:available`. It also acks and ignores an activation that arrives while
+the bot is still playing. `human_id` and `issued_at` are optional for older
+tasks.
+
+match-service also records the reservation `queue:backfill:<bot-uuid>` →
+human ID (TTL 2 minutes) when it activates a bot, keeps the reserved bot out
+of the matchmaker, and proposes that human and bot together without the
+spread check once both are queued. If the human is paired with a human first
+(or leaves), the reservation is released and a queued bot is dequeued with
+`queue_left` (`backfill_released`); bot-runner ends the activation on it.
+See `shared/redis-keymap.md`.
 
 #### `notification:friendship-requested`
 **Publisher:** user-service (on friend request created).
@@ -328,7 +350,7 @@ bot-runner. Every event about a proposal carries its `match_id`.
 | `match_found` | match_id, quality, timeout (s) | A proposal was created; accept or decline within `timeout` |
 | `match_ready` | room_id, session_id | Both accepted and the session started |
 | `queue_joined` | match_id, reason | Back in the queue with the original wait time: `opponent_declined`, `opponent_timeout`, `opponent_left` (opponent banned), `match_start_failed` |
-| `queue_left` | reason (+ match_id) | `declined` (own decline), `queue_timeout` (waited past the 10 min max), `banned` (platform ban) |
+| `queue_left` | reason (+ match_id) | `declined` (own decline), `queue_timeout` (waited past the 10 min max), `banned` (platform ban), `backfill_released` (backfill bot only: its human was paired or left) |
 | `match_cancelled` | match_id, reason | Proposal over and the player is not queued: `opponent_declined` / `opponent_left` (had not accepted yet), `timeout` (neither accepted), `timeout_penalty` (did not answer; decline strike), `banned`, or, for a backfill bot that is never re-queued, `opponent_timeout` / `opponent_declined` / `server_error` |
 
 Accept answers 404 once the proposal is resolved and 503 when both accepted

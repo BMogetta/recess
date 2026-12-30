@@ -56,6 +56,9 @@ describe('leaderboard', () => {
             is_bot: false,
             display_rating: 1500,
             games_played: 10,
+            wins: 6,
+            losses: 3,
+            draws: 1,
           },
         ],
         total: 1,
@@ -88,12 +91,17 @@ describe('gameRegistry', () => {
 
 describe('queue', () => {
   it('join sends POST with player_id', async () => {
-    mockFetch.mockResolvedValue(json({ position: 1, estimated_wait_secs: 30 }))
+    mockFetch.mockResolvedValue(json({ estimated_wait_secs: 30 }))
     await queue.join('p1')
     const c = lastCall()
     expect(c.method).toBe('POST')
     expect(c.url).toContain('/queue')
     expect(JSON.parse(c.body)).toEqual({ player_id: 'p1' })
+  })
+
+  it('join accepts a null estimate', async () => {
+    mockFetch.mockResolvedValue(json({ estimated_wait_secs: null }))
+    await expect(queue.join('p1')).resolves.toEqual({ estimated_wait_secs: null })
   })
 
   it('leave sends DELETE', async () => {

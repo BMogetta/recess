@@ -34,6 +34,9 @@ func New(st store.Store, engine *rating.Engine, log *slog.Logger) *Service {
 //
 // Cooperative sessions (evt.IsCooperative) are never rated.
 //
+// The same outcome adds one to the player's wins, draws or losses (forfeit
+// counts as a loss), written with the new MMR in one transaction.
+//
 // When GameSessionFinished gains explicit multi-team placement ranks, add a
 // Rank field to SessionPlayer and use it directly instead of outcomeToRank.
 func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessionFinished) error {
@@ -154,8 +157,18 @@ func (s *Service) computeUpdates(
 
 	updates := make([]*store.PlayerRating, 0, len(playerIDs))
 	history := make([]store.HistoryEntry, 0, len(playerIDs))
-	for _, id := range playerIDs {
+	for i, id := range playerIDs {
 		rp := ratingPlayers[id]
+		row := ratingsByID[id]
+		wins, losses, draws := row.Wins, row.Losses, row.Draws
+		switch outcomeRecord(evt.Players[i].Outcome) {
+		case recordWin:
+			wins++
+		case recordDraw:
+			draws++
+		default:
+			losses++
+		}
 		updates = append(updates, &store.PlayerRating{
 			PlayerID:      id,
 			GameID:        evt.GameID,
@@ -164,6 +177,9 @@ func (s *Service) computeUpdates(
 			GamesPlayed:   rp.GamesPlayed,
 			WinStreak:     rp.WinStreak,
 			LossStreak:    rp.LossStreak,
+			Wins:          wins,
+			Losses:        losses,
+			Draws:         draws,
 		})
 		history = append(history, store.HistoryEntry{
 			PlayerID:  id,
@@ -176,6 +192,29 @@ func (s *Service) computeUpdates(
 		})
 	}
 	return updates, history, nil
+}
+
+// record is the count a session outcome adds one to.
+type record int
+
+const (
+	recordLoss record = iota
+	recordWin
+	recordDraw
+)
+
+// outcomeRecord maps a per-player outcome to the count it adds to. It follows
+// outcomeToRank: anything that is not a win or a draw (loss, forfeit) ranks
+// last, so it counts as a loss.
+func outcomeRecord(outcome string) record {
+	switch outcome {
+	case "win":
+		return recordWin
+	case "draw":
+		return recordDraw
+	default:
+		return recordLoss
+	}
 }
 
 func outcomeToRank(outcome string) int {

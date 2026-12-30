@@ -13,7 +13,10 @@
       "enum": ["easy", "medium", "hard", "aggressive"]
     },
     "display_rating": { "type": "number" },
-    "games_played": { "type": "integer" }
+    "games_played": { "type": "integer" },
+    "wins": { "type": "integer", "minimum": 0 },
+    "losses": { "type": "integer", "minimum": 0 },
+    "draws": { "type": "integer", "minimum": 0 }
   },
-  "required": ["rank", "player_id", "username", "is_bot", "display_rating", "games_played"]
+  "required": ["rank", "player_id", "username", "is_bot", "display_rating", "games_played", "wins", "losses", "draws"]
 }

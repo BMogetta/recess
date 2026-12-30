@@ -128,6 +128,9 @@ func TestHandlePlayerRating(t *testing.T) {
 		DisplayRating: 1580,
 		GamesPlayed:   10,
 		WinStreak:     3,
+		Wins:          6,
+		Losses:        3,
+		Draws:         1,
 	}
 
 	router := newTestRouter(st)
@@ -146,6 +149,11 @@ func TestHandlePlayerRating(t *testing.T) {
 	}
 	if body["games_played"].(float64) != 10 {
 		t.Errorf("expected games_played 10, got %v", body["games_played"])
+	}
+	for field, want := range map[string]float64{"wins": 6, "losses": 3, "draws": 1} {
+		if got, _ := body[field].(float64); got != want {
+			t.Errorf("%s = %v, want %v", field, body[field], want)
+		}
 	}
 	// MMR must NOT appear in public response
 	if _, ok := body["mmr"]; ok {
@@ -192,6 +200,9 @@ func TestHandleLeaderboard(t *testing.T) {
 				GameID:        "tictactoe",
 				DisplayRating: float64(1600 - i*50),
 				GamesPlayed:   10 + i,
+				Wins:          5 + i,
+				Losses:        4,
+				Draws:         1,
 			},
 			Username: "human_" + string(rune('a'+i)),
 		})
@@ -221,6 +232,11 @@ func TestHandleLeaderboard(t *testing.T) {
 	}
 	if first["is_bot"].(bool) {
 		t.Errorf("expected is_bot=false for human fixture, got true")
+	}
+	for field, want := range map[string]float64{"wins": 5, "losses": 4, "draws": 1} {
+		if got, _ := first[field].(float64); got != want {
+			t.Errorf("%s = %v, want %v", field, first[field], want)
+		}
 	}
 }
 

@@ -1,17 +1,22 @@
+import { useTranslation } from 'react-i18next'
 import styles from './LeaderboardPanel.module.css'
 
 const ROWS = 5
 
 export function LeaderboardSkeleton() {
+  const { t } = useTranslation()
   return (
     <table className={styles.table} aria-hidden='true'>
       <thead>
         <tr>
           <th>#</th>
-          <th>Player</th>
-          <th>Rating</th>
-          <th>W</th>
-          <th>L</th>
+          <th>{t('lobby.leaderboard.player')}</th>
+          <th>{t('lobby.leaderboard.rating')}</th>
+          <th>{t('lobby.leaderboard.gamesShort')}</th>
+          <th>{t('lobby.leaderboard.winsShort')}</th>
+          <th>{t('lobby.leaderboard.lossesShort')}</th>
+          <th>{t('lobby.leaderboard.drawsShort')}</th>
+          <th>{t('lobby.leaderboard.winRateShort')}</th>
         </tr>
       </thead>
       <tbody>
@@ -29,12 +34,12 @@ export function LeaderboardSkeleton() {
             <td>
               <span className='skeleton' style={{ width: 40, height: 14, display: 'block' }} />
             </td>
-            <td>
-              <span className='skeleton' style={{ width: 16, height: 14, display: 'block' }} />
-            </td>
-            <td>
-              <span className='skeleton' style={{ width: 16, height: 14, display: 'block' }} />
-            </td>
+            {Array.from({ length: 5 }, (_, c) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: placeholder cells are positional
+              <td key={c}>
+                <span className='skeleton' style={{ width: 16, height: 14, display: 'block' }} />
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>

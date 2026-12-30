@@ -64,6 +64,7 @@ beforeEach(() => {
   useQueueStore.setState({
     queueStatus: QueueStatus.Idle,
     queueJoinedAt: null,
+    estimatedWaitSecs: null,
     matchId: null,
   })
   useSettingsStore.setState({
@@ -189,6 +190,22 @@ describe('queue state', () => {
     expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Idle)
     expect(useQueueStore.getState().queueJoinedAt).toBeNull()
     expect(useQueueStore.getState().matchId).toBeNull()
+  })
+
+  it('setQueued keeps the estimate when none is given, as on a re-queue', () => {
+    useQueueStore.getState().setQueued(Date.now(), 45)
+    useQueueStore.getState().setMatchFound('m1')
+    useQueueStore.getState().setQueued(Date.now())
+    expect(useQueueStore.getState().estimatedWaitSecs).toBe(45)
+
+    useQueueStore.getState().setQueued(Date.now(), null)
+    expect(useQueueStore.getState().estimatedWaitSecs).toBeNull()
+  })
+
+  it('clearQueue drops the estimate', () => {
+    useQueueStore.getState().setQueued(Date.now(), 45)
+    useQueueStore.getState().clearQueue()
+    expect(useQueueStore.getState().estimatedWaitSecs).toBeNull()
   })
 
   it('setQueued clears any previous matchId', () => {

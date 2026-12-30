@@ -31,6 +31,7 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
   const player = useAppStore(s => s.player)!
   const queueStatus = useQueueStore(s => s.queueStatus)
   const queueJoinedAt = useQueueStore(s => s.queueJoinedAt)
+  const estimatedWaitSecs = useQueueStore(s => s.estimatedWaitSecs)
   const setQueued = useQueueStore(s => s.setQueued)
   const clearQueue = useQueueStore(s => s.clearQueue)
 
@@ -88,11 +89,11 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
   const joinQueue = useMutation({
     mutationFn: () => queue.join(player.id),
-    onSuccess: () => setQueued(Date.now()),
+    onSuccess: res => setQueued(Date.now(), res.estimated_wait_secs),
     onError: err => {
       // The server still has us queued (e.g. after a page reload wiped the
       // store): show the search so the player can see it and cancel.
-      if (isAlreadyQueued(err)) setQueued(Date.now())
+      if (isAlreadyQueued(err)) setQueued(Date.now(), null)
     },
   })
 
@@ -261,8 +262,15 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
                     <span className={styles.spinner} />
                     {t('lobby.searchingForOpponent')}
                   </span>
-                  <span className={styles.queueTimer}>{formatElapsed(elapsed)}</span>
+                  <span className={styles.queueTimer} {...testId('queue-elapsed')}>
+                    {formatElapsed(elapsed)}
+                  </span>
                 </div>
+                {estimatedWaitSecs !== null && (
+                  <p className={styles.queueEstimate} {...testId('queue-estimate')}>
+                    {t('lobby.estimatedWait', { time: formatElapsed(estimatedWaitSecs) })}
+                  </p>
+                )}
                 <button
                   type='button'
                   {...testId('cancel-queue-btn')}
