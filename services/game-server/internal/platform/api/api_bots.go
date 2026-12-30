@@ -130,8 +130,9 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 		// Generate a unique bot username: "bot:<profile>:<8-char uuid prefix>"
 		username := fmt.Sprintf("bot:%s:%s", req.Profile, uuid.New().String()[:8])
 
-		// CreateBotPlayer sets is_bot = TRUE in the DB.
-		botPlayer, err := st.CreateBotPlayer(r.Context(), username)
+		// CreateBotPlayer sets is_bot = TRUE and labels the profile, which the
+		// game UI shows on the bot's badge.
+		botPlayer, err := st.CreateBotPlayer(r.Context(), username, req.Profile)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create bot player")
 			return

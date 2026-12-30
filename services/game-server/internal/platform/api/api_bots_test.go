@@ -159,6 +159,13 @@ func TestAddBot_Success(t *testing.T) {
 	if botPlayer.Username == "" {
 		t.Error("expected non-empty username")
 	}
+	// The profile is stored so the game UI can show "BOT · EASY".
+	if botPlayer.BotProfile == nil || *botPlayer.BotProfile != "easy" {
+		t.Errorf("expected bot_profile easy, got %v", botPlayer.BotProfile)
+	}
+	if stored, _ := s.GetPlayer(ctx, botPlayer.ID); stored.BotProfile == nil || *stored.BotProfile != "easy" {
+		t.Errorf("expected stored bot_profile easy, got %v", stored.BotProfile)
+	}
 }
 
 func TestAddBot_DefaultsToMediumProfile(t *testing.T) {
@@ -293,7 +300,7 @@ func TestRemoveBot_Success(t *testing.T) {
 	_ = json.NewDecoder(createResp.Body).Decode(&view)
 
 	// Add a bot directly via the store so we bypass the adapter check.
-	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:test1234")
+	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:test1234", "")
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
@@ -321,7 +328,7 @@ func TestRemoveBot_NonOwnerForbidden(t *testing.T) {
 	}
 	_ = json.NewDecoder(createResp.Body).Decode(&view)
 
-	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:test5678")
+	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:test5678", "")
 	_ = s.AddPlayerToRoom(ctx, mustParseUUID(t, view.Room.ID), botPlayer.ID, 1)
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
@@ -376,7 +383,7 @@ func TestRemoveBot_NotInRoom(t *testing.T) {
 	_ = json.NewDecoder(createResp.Body).Decode(&view)
 
 	// Create bot but don't add to room.
-	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:notinroom")
+	botPlayer, _ := s.CreateBotPlayer(ctx, "bot:easy:notinroom", "")
 
 	w := deleteJSONWithBodyAs(t, router, "/api/v1/rooms/"+view.Room.ID+"/bots/"+botPlayer.ID.String(),
 		owner.ID, "player", map[string]any{},

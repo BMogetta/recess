@@ -224,8 +224,9 @@ type RematchVote struct {
 type Store interface {
 	// Players
 	CreatePlayer(ctx context.Context, username string) (Player, error)
-	// CreateBotPlayer inserts a player with is_bot = TRUE.
-	CreateBotPlayer(ctx context.Context, username string) (Player, error)
+	// CreateBotPlayer inserts a player with is_bot = TRUE. profile labels its
+	// personality ("easy", "medium", ...); empty stores NULL.
+	CreateBotPlayer(ctx context.Context, username, profile string) (Player, error)
 	GetPlayer(ctx context.Context, id uuid.UUID) (Player, error)
 	GetPlayerByUsername(ctx context.Context, username string) (Player, error)
 	UpdatePlayerAvatar(ctx context.Context, id uuid.UUID, avatarURL string) error

@@ -71,7 +71,7 @@ func TestCreateBotPlayer(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 
-	bot, err := s.CreateBotPlayer(ctx, "bot-alice")
+	bot, err := s.CreateBotPlayer(ctx, "bot-alice", "")
 	if err != nil {
 		t.Fatalf("CreateBotPlayer: %v", err)
 	}
@@ -80,6 +80,22 @@ func TestCreateBotPlayer(t *testing.T) {
 	}
 	if bot.Username != "bot-alice" {
 		t.Errorf("expected username bot-alice, got %s", bot.Username)
+	}
+	if bot.BotProfile != nil {
+		t.Errorf("expected no profile, got %q", *bot.BotProfile)
+	}
+
+	// A room bot carries its personality so the game UI can label it.
+	hard, err := s.CreateBotPlayer(ctx, "bot:hard:12345678", "hard")
+	if err != nil {
+		t.Fatalf("CreateBotPlayer with profile: %v", err)
+	}
+	got, err := s.GetPlayer(ctx, hard.ID)
+	if err != nil {
+		t.Fatalf("GetPlayer: %v", err)
+	}
+	if got.BotProfile == nil || *got.BotProfile != "hard" {
+		t.Errorf("expected bot_profile hard, got %v", got.BotProfile)
 	}
 }
 
@@ -855,7 +871,7 @@ func TestPauseVotesExcludeBots(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := s.CreatePlayer(ctx, "human-"+uuid.NewString()[:8])
-	bot, _ := s.CreateBotPlayer(ctx, "bot-"+uuid.NewString()[:8])
+	bot, _ := s.CreateBotPlayer(ctx, "bot-"+uuid.NewString()[:8], "")
 
 	room, _ := s.CreateRoom(ctx, store.CreateRoomParams{
 		Code: uuid.NewString()[:8], GameID: "tictactoe", OwnerID: human.ID, MaxPlayers: 2,
@@ -981,7 +997,7 @@ func TestReadyVotesExcludeBots(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := s.CreatePlayer(ctx, "readyhuman-"+uuid.NewString()[:8])
-	bot, _ := s.CreateBotPlayer(ctx, "readybot-"+uuid.NewString()[:8])
+	bot, _ := s.CreateBotPlayer(ctx, "readybot-"+uuid.NewString()[:8], "")
 
 	room, _ := s.CreateRoom(ctx, store.CreateRoomParams{
 		Code: uuid.NewString()[:8], GameID: "tictactoe", OwnerID: human.ID, MaxPlayers: 2,

@@ -260,7 +260,7 @@ func TestPause_BotExcludedFromVoteCount(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := fs.CreatePlayer(ctx, "pausebot_human")
-	bot, _ := fs.CreateBotPlayer(ctx, "pausebot_bot")
+	bot, _ := fs.CreateBotPlayer(ctx, "pausebot_bot", "")
 	session := makeSession(t, fs, human, bot)
 
 	// Register bot in runtime so it's recognized.
@@ -285,7 +285,7 @@ func TestResume_BotExcludedFromVoteCount(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := fs.CreatePlayer(ctx, "resbot_human")
-	bot, _ := fs.CreateBotPlayer(ctx, "resbot_bot")
+	bot, _ := fs.CreateBotPlayer(ctx, "resbot_bot", "")
 	session := makeSession(t, fs, human, bot)
 
 	bp := makeBotPlayer(t, bot.ID)
@@ -310,7 +310,7 @@ func TestPause_BotNotRegistered_StoreFallback(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := fs.CreatePlayer(ctx, "fallback_human")
-	botPlayer, _ := fs.CreateBotPlayer(ctx, "fallback_bot")
+	botPlayer, _ := fs.CreateBotPlayer(ctx, "fallback_bot", "")
 	// Bot is in the room but never registered in svc.bots (simulates server restart).
 	session := makeSession(t, fs, human, botPlayer)
 

@@ -130,12 +130,12 @@ func (s *PGStore) SoftDeletePlayer(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (s *PGStore) CreateBotPlayer(ctx context.Context, username string) (Player, error) {
+func (s *PGStore) CreateBotPlayer(ctx context.Context, username, profile string) (Player, error) {
 	row := s.pool.QueryRow(ctx,
-		`INSERT INTO players (username, is_bot)
-         VALUES ($1, TRUE)
+		`INSERT INTO players (username, is_bot, bot_profile)
+         VALUES ($1, TRUE, NULLIF($2, ''))
          RETURNING id, username, avatar_url, role, is_bot, bot_profile, created_at, deleted_at`,
-		username,
+		username, profile,
 	)
 	return scanPlayer(row)
 }
