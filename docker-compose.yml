@@ -216,7 +216,9 @@ services:
       - --tracing.otlp.grpc.insecure=true
     ports:
       - "80:80"
-      - "443:443"
+      # Test mode publishes HTTPS on loopback at a high port instead: E2E uses
+      # HTTP only, and port 443 is sometimes taken on CI runners.
+      - "${TRAEFIK_HTTPS_BIND:-443}:443"
       # Traefik API + dashboard, loopback only. Useful for debugging routes
       # (GET /api/http/routers) without pulling logs. Never reachable from
       # LAN or cloudflared.
