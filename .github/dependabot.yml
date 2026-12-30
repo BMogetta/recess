@@ -156,6 +156,24 @@ updates:
         dependency-type: development
       npm-prod:
         dependency-type: production
+        exclude-patterns: ["@opentelemetry/*"]
+    # OpenTelemetry JS is held until the stable 3.x line ships: the 0.30x
+    # exporters and @opentelemetry/api 1.10 need sdk-trace-base 3.x, whose
+    # 2.x line only accepts api below 1.10, so a partial bump breaks npm ci.
+    # Remove these ignores and bump the whole set together when 3.0 is stable.
+    ignore:
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10.0"]
+      - dependency-name: "@opentelemetry/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@opentelemetry/*-otlp-*"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/instrumentation*"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/api-logs"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/sdk-logs"
+        versions: [">=0.300.0"]
     commit-message:
       prefix: chore(frontend)
 
