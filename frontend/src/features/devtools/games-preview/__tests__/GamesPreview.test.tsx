@@ -80,3 +80,20 @@ describe('GamesPreview sheet kit', () => {
     expect(screen.getByRole('table', { name: /Final scores/ })).toBeInTheDocument()
   })
 })
+
+describe('GamesPreview ruin map', () => {
+  it('renders the connected map with openings, a bridge and both creature blocks', () => {
+    render(<GamesPreview game='sheet' scenario='start' theme='dark' onChange={vi.fn()} />)
+    fireEvent.click(screen.getByTestId('sheet-sample-map'))
+    expect(screen.getByTestId('opening-1a-2a')).toBeInTheDocument()
+    expect(screen.getByTestId('connector-1c-3d')).toBeInTheDocument()
+    expect(screen.queryByTestId('opening-1c-gnasher')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /^Hollow Warden, large creature/ }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Bramble Gnasher/ }))
+    expect(
+      screen.getByRole('button', { name: /^Bramble Gnasher.*health 2 of 4 marked/ }),
+    ).toBeInTheDocument()
+  })
+})

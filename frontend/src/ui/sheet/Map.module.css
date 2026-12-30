@@ -1,0 +1,350 @@
+/* Connected maps: rooms of any size with dashed walls; connections cut
+   openings into the shared wall, or draw a connector when rooms do not touch. */
+
+.scroller {
+  width: 100%;
+  max-width: 960px;
+  overflow: auto;
+}
+
+.map {
+  position: relative;
+  width: 100%;
+  background: var(--color-sheet-paper);
+  border: 1px solid var(--color-sheet-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.under,
+.over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.over {
+  z-index: var(--z-raised);
+}
+
+.connector {
+  stroke: var(--color-pen);
+  stroke-width: 3;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.gap {
+  fill: var(--color-sheet-paper);
+}
+
+.jamb {
+  stroke: var(--color-pen);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.room,
+.block {
+  position: absolute;
+  container-type: size;
+  padding: 0;
+  border: 1.5px dashed var(--color-pen);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: default;
+  overflow: hidden;
+}
+
+.block {
+  border-style: solid;
+  border-width: 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-danger) 8%, var(--color-sheet-paper)) 0%,
+    var(--color-sheet-paper) 70%
+  );
+}
+
+/* Room backgrounds. Tinted and treasure rooms add a pattern or frame too. */
+.room[data-variant="shaded"] {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-text-muted) 16%, transparent) 0 2px,
+    transparent 2px 7px
+  );
+}
+
+.room[data-variant="blue"] {
+  background:
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--color-sheet-tint-blue) 45%, transparent) 1px,
+      transparent 1.5px
+    )
+    0 0 / 8px 8px,
+    color-mix(in srgb, var(--color-sheet-tint-blue) 18%, var(--color-sheet-paper));
+}
+
+.room[data-variant="green"] {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--color-sheet-tint-green) 35%, transparent) 0 2px,
+      transparent 2px 8px
+    ),
+    color-mix(in srgb, var(--color-sheet-tint-green) 16%, var(--color-sheet-paper));
+}
+
+.room[data-variant="treasure"] {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    var(--color-interactive-glow) 0%,
+    transparent 75%
+  );
+  box-shadow:
+    inset 0 0 0 3px var(--color-sheet-paper),
+    inset 0 0 0 4px var(--color-interactive);
+}
+
+.room[data-variant="highlight"] {
+  background: color-mix(in srgb, var(--color-interactive) 10%, var(--color-sheet-paper));
+  border-style: solid;
+}
+
+.room[data-state="available"],
+.block[data-state="available"] {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 3px var(--color-interactive-glow);
+}
+
+.room[data-state="available"]::after,
+.block[data-state="available"]::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed var(--color-interactive);
+  pointer-events: none;
+}
+
+.room[data-state="pending"],
+.block[data-state="pending"] {
+  cursor: pointer;
+}
+
+.room[data-state="locked"] {
+  opacity: 0.55;
+}
+
+.room:focus-visible,
+.block:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--color-focus-ring);
+  z-index: var(--z-raised);
+}
+
+/* Room content scales with the room (container units) between two token
+   sizes, so values and conditions stay legible in big and small rooms. */
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqmin;
+  pointer-events: none;
+}
+
+.value,
+.condition {
+  font-family: var(--font-display);
+  color: var(--color-pen);
+  line-height: 1;
+}
+
+.value {
+  font-size: clamp(var(--text-lg), 30cqmin, calc(var(--text-2xl) * 1.6));
+}
+
+.condition {
+  font-size: clamp(var(--text-sm), 22cqmin, calc(var(--text-2xl) * 1.2));
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* The pen mark keeps a normal cell size and sits beside the value. */
+.markSlot {
+  position: relative;
+  flex: none;
+  width: clamp(28px, 30cqmin, 52px);
+  aspect-ratio: 1;
+}
+
+.face[data-marked] .value,
+.face[data-marked] .condition {
+  opacity: 0.75;
+}
+
+.reward,
+.action {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  color: var(--color-pen);
+}
+
+.reward {
+  top: 3px;
+  right: 3px;
+}
+
+.action {
+  bottom: 3px;
+  left: 3px;
+}
+
+.reward svg,
+.action svg {
+  width: 100%;
+  height: 100%;
+}
+
+.diceBadge {
+  position: absolute;
+  right: -7px;
+  bottom: -4px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 2px;
+  font-size: var(--text-3xs);
+  line-height: 12px;
+  text-align: center;
+  color: var(--color-dice-ink);
+  background: var(--color-dice-body);
+  border: 1px solid var(--color-dice-rim);
+  border-radius: 3px;
+}
+
+/* --- Blocks (creatures) --------------------------------------------------- */
+
+.block[data-size="large"] {
+  border-width: 3px;
+  box-shadow:
+    inset 0 0 0 3px var(--color-sheet-paper),
+    inset 0 0 0 4px var(--color-pen);
+}
+
+.blockInner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Clear of the frame (and the inner rule of large blocks) on every side. */
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  pointer-events: none;
+}
+
+.block[data-size="large"] .blockInner {
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.blockName {
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  text-align: center;
+  line-height: 1.1;
+}
+
+.block[data-size="large"] .blockName {
+  font-size: var(--text-xs);
+}
+
+.blockArt {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  color: var(--color-pen);
+}
+
+.blockArt svg {
+  height: 100%;
+  max-height: 64px;
+  width: auto;
+}
+
+.accepts {
+  display: flex;
+  gap: 2px;
+}
+
+.acceptChip {
+  min-width: 18px;
+  padding: 0 3px;
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  text-align: center;
+  color: var(--color-pen);
+  border: 1px solid var(--color-pen);
+  border-radius: 999px;
+}
+
+.health {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), 14px);
+  gap: 2px;
+}
+
+.health[data-columns="1"] {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: 14px;
+}
+
+.health[data-columns="2"] {
+  --cols: 2;
+}
+
+.healthBox {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--color-pen);
+  border-radius: 2px;
+}
+
+.healthBox[data-state="pending"] {
+  border-style: dashed;
+  border-color: var(--color-pen-pending);
+}
+
+.blockReward {
+  font-size: var(--text-3xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
