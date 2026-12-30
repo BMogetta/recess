@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.5.0-alpha.1...frontend-v0.6.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **frontend:** add a shared icon set backed by lucide-react ([#564](https://github.com/BMogetta/recess/issues/564)) ([9916126](https://github.com/BMogetta/recess/commit/99161268f2c156f9cd3dea85170a61f6ccef62f3))
+* **frontend:** add an emoji picker with a skin-tone preference to chat ([#563](https://github.com/BMogetta/recess/issues/563)) ([d4cdb8a](https://github.com/BMogetta/recess/commit/d4cdb8a3090954739ff2c30c2006d2b566301570))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.1-alpha.1...frontend-v0.5.0-alpha.1) (2026-12-30)
 
 

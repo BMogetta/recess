@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.6.0-alpha.1...user-service-v0.7.0-alpha.1) (2026-12-30)
+
+
+### Features
+
+* **frontend:** add an emoji picker with a skin-tone preference to chat ([#563](https://github.com/BMogetta/recess/issues/563)) ([d4cdb8a](https://github.com/BMogetta/recess/commit/d4cdb8a3090954739ff2c30c2006d2b566301570))
+
 ## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.5.0-alpha.1...user-service-v0.6.0-alpha.1) (2026-12-30)
 
 
