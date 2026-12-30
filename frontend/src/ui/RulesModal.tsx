@@ -124,7 +124,8 @@ export function RulesModal({ initialGameId, contextGameId, handCards, onClose }:
             id={panelId}
             className={styles.page}
             role={compact ? 'region' : 'tabpanel'}
-            aria-labelledby={compact || !activeId ? headingId : tabId(activeId)}
+            // The heading always exists; the active tab may be filtered out.
+            aria-labelledby={headingId}
             // Scrollable region: keyboard users can focus it to scroll.
             tabIndex={0}
             {...testId('rules-page')}
@@ -322,7 +323,7 @@ interface GamePickerProps {
 
 function GamePicker({ entries, activeId, activeName, contextGameId, onSelect }: GamePickerProps) {
   const { t } = useTranslation()
-  const pop = usePopover({ kind: 'listbox' })
+  const pop = usePopover({ kind: 'dialog' })
   const position = entries.findIndex(e => e.id === activeId) + 1
 
   return (
