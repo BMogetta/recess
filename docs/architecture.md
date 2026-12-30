@@ -94,6 +94,24 @@ was banned or is still in a ranked session is never proposed.
 Invalid values are logged and ignored. `make up-test` uses `1s` and `20` so
 e2e matches form quickly.
 
+## Room bots
+
+The owner of a casual room can seat bots with `POST /rooms/{id}/bots`
+(profile `easy`, `medium`, `hard` or `aggressive`). game-server plays them
+itself: after every move, ready, resume or turn timeout it fires the bot whose
+turn it is, which runs IS-MCTS on the full state (the adapter's Determinize
+hides what the bot may not see) and moves after a fixed 1.2 to 1.8 s pause.
+The profile's `MinMoveDelay` / `MoveDelayJitter` pacing is used by bot-runner
+only. Bots never block ready, pause, resume or rematch votes. Like humans
+leaving, bots can be removed only while the room is waiting. Bots never
+own a room: when its owner leaves, ownership passes to a human, and a
+waiting room left with only bots closes.
+
+The bot is a player row with `is_bot` and `bot_profile`. The in-memory
+registry is only a cache: a replica that never saw the add (a restart, or
+another replica handling the move) rebuilds the bot from that row. Ranked
+sessions are never played this way; their bots are bot-runner clients.
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
@@ -111,6 +129,24 @@ accepts its proposal. The regular proposal / accept / session flow takes over
 from there. A bot is never re-queued by match-service: if its proposal falls
 through it gets `match_cancelled` and bot-runner returns it to
 `bot:available`.
+
+How bot-runner plays an activation:
+
+- It logs in again for every activation, and again on any 401 mid-game: the
+  access token lives 15 minutes and a resident bot idles far longer.
+- It waits at most 45s from joining the queue to `match_ready`, then leaves
+  the queue. That wait does not bound the game; the activation task's
+  timeout (Asynq default, 30 minutes) does.
+- A failed turn is retried three times, then left to the turn timer; the bot
+  keeps playing the next turns instead of abandoning the game.
+- It does not rely on room events alone. game-server auto-confirms bots, so a
+  human who readies before the bot's room socket is subscribed starts the
+  game unseen: the bot treats a ready vote that lists every player as the
+  start, and polls the session every 3s for a missed `game_ready` or
+  `move_applied`. If the room socket drops it plays on by polling alone.
+- A session that ends before it starts (the ready timeout sends `game_over`
+  instead of `game_ready`) ends the activation, and the bot goes back to
+  `bot:available` either way.
 
 Relevant env vars (see `.env.example`):
 

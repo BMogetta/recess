@@ -130,8 +130,9 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 		// Generate a unique bot username: "bot:<profile>:<8-char uuid prefix>"
 		username := fmt.Sprintf("bot:%s:%s", req.Profile, uuid.New().String()[:8])
 
-		// CreateBotPlayer sets is_bot = TRUE in the DB.
-		botPlayer, err := st.CreateBotPlayer(r.Context(), username)
+		// CreateBotPlayer sets is_bot = TRUE and labels the profile, which the
+		// game UI shows on the bot's badge.
+		botPlayer, err := st.CreateBotPlayer(r.Context(), username, req.Profile)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create bot player")
 			return
@@ -176,7 +177,8 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 // DELETE /api/v1/rooms/{roomID}/bots/{botID}
 //
 // Removes a fill bot from the room and unregisters it from the runtime.
-// Only the room owner (identified via JWT context) can call this endpoint.
+// Only the room owner (identified via JWT context) can call this endpoint,
+// and only while the room is waiting (409 once the game has started).
 // Returns 404 if botID is not a registered bot in this room.
 // No request body required.
 func handleRemoveBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFunc {
@@ -206,6 +208,12 @@ func handleRemoveBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 		}
 		if room.OwnerID != callerID {
 			writeError(w, http.StatusForbidden, "only the room owner can remove bots")
+			return
+		}
+		// Like a human leaving, only before the game: the session still
+		// counts the bot as a player and its turns would never be played.
+		if room.Status != store.RoomStatusWaiting {
+			writeError(w, http.StatusConflict, "room is not in waiting state")
 			return
 		}
 

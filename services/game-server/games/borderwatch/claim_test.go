@@ -1,6 +1,7 @@
 package borderwatch
 
 import (
+	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"testing"
 )
@@ -304,7 +305,7 @@ func TestClaim_MatchesBruteForceInRandomPositions(t *testing.T) {
 	rng := rand.New(rand.NewSource(3))
 	checked := 0
 	games := 30
-	if testing.Short() || raceEnabled {
+	if arena.Light() {
 		games = 6
 	}
 	for g := 0; g < games; g++ {

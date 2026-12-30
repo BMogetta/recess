@@ -42,18 +42,50 @@ const (
 	queueBotActivatePrefix    = "bot-activate:"
 	taskTypeBotActivatePrefix = "bot:activate:"
 
-	// backfillJoinTimeout bounds how long a backfill bot stays in the queue
-	// after activation before it withdraws. If a second human arrived between
-	// detection and the bot's join, the matchmaker pairs both humans and our
-	// bot would otherwise sit there forever.
-	backfillJoinTimeout = 45 * time.Second
-
 	// activationMaxAge drops an activation that waited this long before the
 	// bot picked it up. The human it was meant for has either been paired or
 	// given up; a task left pending while the runner was down would
 	// otherwise be replayed long after the fact on restart.
 	activationMaxAge = 30 * time.Second
+
+	// turnAttempts is how many times the bot tries one turn before it gives
+	// the turn up to the server's turn timer and keeps playing.
+	turnAttempts = 3
 )
+
+var (
+	// backfillJoinTimeout bounds how long a backfill bot waits for its match
+	// (match_found, accept, match_ready) after joining the queue before it
+	// withdraws. If a second human arrived between detection and the bot's
+	// join, the matchmaker pairs both humans and our bot would otherwise sit
+	// there forever. It does not bound the game itself. A variable so tests
+	// can shorten it.
+	backfillJoinTimeout = 45 * time.Second
+
+	// turnRetryDelay is the pause between attempts at one turn.
+	turnRetryDelay = time.Second
+
+	// statePollInterval is how often a playing bot checks the session state
+	// in case it missed an event.
+	statePollInterval = 3 * time.Second
+)
+
+// errMatchWaitTimeout is returned when no match materialized within the
+// wait passed to playOne.
+var errMatchWaitTimeout = errors.New("match did not materialize in time")
+
+// unblockOnDone makes every read on conn fail once ctx is done, so a blocked
+// ReadJSON honours cancellation and deadlines. gorilla/websocket reads do not
+// take a context. The returned stop detaches the watcher and clears the
+// deadline if it had not fired yet.
+func unblockOnDone(ctx context.Context, conn *websocket.Conn) (stop func()) {
+	stopWatch := context.AfterFunc(ctx, func() { _ = conn.SetReadDeadline(time.Now()) })
+	return func() {
+		if stopWatch() {
+			_ = conn.SetReadDeadline(time.Time{})
+		}
+	}
+}
 
 func botActivateTaskType(botID string) string {
 	return taskTypeBotActivatePrefix + botID
@@ -207,13 +239,14 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 		return fmt.Errorf("dial player ws: %w", err)
 	}
 	defer func() { _ = playerWS.Close() }()
+	defer unblockOnDone(ctx, playerWS)()
 
 	for i := 0; numGames == 0 || i < numGames; i++ {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		gameLog := r.log.With("game", i+1)
-		if err := r.playOne(ctx, playerWS, gameLog); err != nil {
+		if err := r.playOne(ctx, playerWS, gameLog, 0); err != nil {
 			gameLog.Error("game failed", "error", err)
 			// Keep the bot alive — transient queue/match failures should not
 			// kill the process. Small back-off so we do not spin on a server
@@ -327,6 +360,16 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 	r.log.Info("activated — joining queue")
 	gameLog := r.log.With("trigger", "backfill")
 
+	// Log in again for every activation: the access token lives 15 minutes
+	// and a resident bot may have idled far longer since the last one.
+	if err := r.client.Login(ctx); err != nil {
+		gameLog.Error("login before backfill game failed", "error", err)
+		if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
+			r.log.Error("re-add bot:available", "error", err)
+		}
+		return nil
+	}
+
 	// Dial player WS per activation — keeping it open between activations
 	// lets intermediaries close it on idle, which then surfaces as
 	// match_found: unexpected EOF right after join.
@@ -341,10 +384,14 @@ func (r *Runner) handleActivate(ctx context.Context, rdb *redis.Client, task *as
 		gameLog.Error("backfill game failed", "error", err)
 	}
 
-	// Back into the available pool regardless of outcome — a failed game
+	// Back into the available pool regardless of outcome: a failed game
 	// should not evict the bot permanently. The detector's SREM-on-claim
 	// already guarantees we won't be re-selected mid-game.
-	if err := rdb.SAdd(ctx, keyBotAvailable, botID).Err(); err != nil {
+	// The task ctx may have expired (a game past the Asynq task timeout),
+	// and the re-add must still land.
+	addCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := rdb.SAdd(addCtx, keyBotAvailable, botID).Err(); err != nil {
 		r.log.Error("re-add bot:available", "error", err)
 	}
 
@@ -362,21 +409,15 @@ func (a asynqSlogAdapter) Warn(args ...any)  { a.log.Warn(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Error(args ...any) { a.log.Error(fmt.Sprint(args...)) }
 func (a asynqSlogAdapter) Fatal(args ...any) { a.log.Error(fmt.Sprint(args...)) }
 
-// playOneBackfill wraps playOne with a bounded wait for match_found. If the
-// timeout fires, the bot leaves the queue so it doesn't sit forever when a
-// second human paired with the first before the bot's POST /queue landed.
+// playOneBackfill plays one match with a bounded wait for it to
+// materialize. If the wait times out, the bot leaves the queue so it doesn't
+// sit forever when a second human paired with the first before the bot's
+// POST /queue landed. The game itself is not bounded by that wait.
 func (r *Runner) playOneBackfill(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger) error {
-	joinCtx, cancel := context.WithTimeout(ctx, backfillJoinTimeout)
-	defer cancel()
-
-	err := r.playOne(joinCtx, playerWS, log)
-	if err == nil {
-		return nil
-	}
-	// Timeout path — withdraw from the queue using the outer ctx so the
-	// DELETE still flies if the join ctx deadline triggered the failure.
-	if errors.Is(err, context.DeadlineExceeded) {
-		log.Warn("match_found did not arrive in time — withdrawing")
+	defer unblockOnDone(ctx, playerWS)()
+	err := r.playOne(ctx, playerWS, log, backfillJoinTimeout)
+	if errors.Is(err, errMatchWaitTimeout) {
+		log.Warn("match did not materialize in time, withdrawing")
 		if leaveErr := r.client.LeaveQueue(ctx); leaveErr != nil {
 			log.Warn("leave queue after timeout", "error", leaveErr)
 		}
@@ -384,30 +425,17 @@ func (r *Runner) playOneBackfill(ctx context.Context, playerWS *websocket.Conn, 
 	return err
 }
 
-// playOne runs one full queue → match → game → result cycle.
-func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger) error {
+// playOne runs one full queue → match → game → result cycle. matchWait, when
+// positive, bounds the wait from joining the queue to match_ready.
+func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger, matchWait time.Duration) error {
 	if err := r.client.JoinQueue(ctx); err != nil {
 		return fmt.Errorf("join queue: %w", err)
 	}
 	log.Info("joined queue")
 
-	// Wait for match proposal and accept it.
-	var mf matchFoundPayload
-	if err := readEventPayload(playerWS, evtMatchFound, &mf); err != nil {
-		return fmt.Errorf("match_found: %w", err)
-	}
-	log.Info("match found", "match_id", mf.MatchID)
-
-	if err := r.client.AcceptMatch(ctx, mf.MatchID); err != nil {
-		return fmt.Errorf("accept match: %w", err)
-	}
-
-	// Wait for the room to be started (opponent accepted too).
-	// match_cancelled means the match could not be started; match-service
-	// does not re-queue bots, so give up and let the caller recycle us.
-	var mr matchReadyPayload
-	if err := readEventPayloadUnless(playerWS, evtMatchReady, evtMatchCancel, &mr); err != nil {
-		return fmt.Errorf("match_ready: %w", err)
+	mr, err := r.awaitMatch(ctx, playerWS, log, matchWait)
+	if err != nil {
+		return err
 	}
 	log.Info("match ready", "room_id", mr.RoomID, "session_id", mr.SessionID)
 
@@ -420,6 +448,50 @@ func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slo
 	return r.playGame(ctx, roomWS, mr.SessionID, log)
 }
 
+// awaitMatch waits for the proposal, accepts it and waits for the room to be
+// started. A positive wait bounds the whole handshake; running out of it
+// returns errMatchWaitTimeout.
+func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *slog.Logger, wait time.Duration) (matchReadyPayload, error) {
+	var mr matchReadyPayload
+	waitCtx := ctx
+	if wait > 0 {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, wait)
+		defer cancel()
+	}
+	stop := unblockOnDone(waitCtx, playerWS)
+	defer stop()
+
+	// fail maps an error caused by the wait running out to the sentinel.
+	fail := func(step string, err error) (matchReadyPayload, error) {
+		if wait > 0 && ctx.Err() == nil && errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
+			return mr, fmt.Errorf("%s: %w", step, errMatchWaitTimeout)
+		}
+		if ctx.Err() != nil {
+			return mr, fmt.Errorf("%s: %w", step, ctx.Err())
+		}
+		return mr, fmt.Errorf("%s: %w", step, err)
+	}
+
+	var mf matchFoundPayload
+	if err := readEventPayload(playerWS, evtMatchFound, &mf); err != nil {
+		return fail("match_found", err)
+	}
+	log.Info("match found", "match_id", mf.MatchID)
+
+	if err := r.client.AcceptMatch(waitCtx, mf.MatchID); err != nil {
+		return fail("accept match", err)
+	}
+
+	// Wait for the room to be started (opponent accepted too).
+	// match_cancelled means the match could not be started; match-service
+	// does not re-queue bots, so give up and let the caller recycle us.
+	if err := readEventPayloadUnless(playerWS, evtMatchReady, evtMatchCancel, &mr); err != nil {
+		return fail("match_ready", err)
+	}
+	return mr, nil
+}
+
 // playGame drives one session from the ready vote through game_over.
 //
 // Ranked flow: after match_ready each player dials the room WS, votes ready,
@@ -427,73 +499,197 @@ func (r *Runner) playOne(ctx context.Context, playerWS *websocket.Conn, log *slo
 // game_ready's payload does not include it. If the bot is the first to act,
 // it must take its turn proactively (no server event will wake it otherwise);
 // subsequent turns are triggered by move_applied events from the opponent.
+//
+// Events can be missed: the server auto-confirms bots, so a human who readies
+// before the bot's room socket is subscribed starts the game with nobody
+// listening for the bot. The ready vote's answer and a periodic state poll
+// cover that, so a lost event never leaves the bot waiting out a turn timer.
 func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, sessionID string, log *slog.Logger) error {
 	botID := engine.PlayerID(r.bot.ID.String())
+	defer unblockOnDone(ctx, roomWS)()
+	stopPump := make(chan struct{})
+	defer close(stopPump)
+	events, readErr := pumpEvents(roomWS, stopPump)
 
-	if err := r.client.MarkReady(ctx, sessionID); err != nil {
+	ready, err := r.client.MarkReady(ctx, sessionID)
+	if err != nil {
 		return fmt.Errorf("mark ready: %w", err)
 	}
-	if err := waitForEvent(roomWS, evtGameReady); err != nil {
-		return fmt.Errorf("await game_ready: %w", err)
+	if !ready.Started() {
+		ended, err := r.awaitGameReady(ctx, events, readErr, sessionID, ready.Required)
+		if err != nil {
+			return fmt.Errorf("await game_ready: %w", err)
+		}
+		if ended {
+			// The ready timeout ends a session nobody readied up for with
+			// game_over and no game_ready ever follows.
+			log.Info("session ended before it started")
+			return nil
+		}
 	}
 
 	// Initial state — needed because game_ready payload omits state, and if
 	// the bot is on turn right now nothing else will nudge us to act.
-	raw, err := r.client.GetSession(ctx, sessionID)
+	state, result, err := r.fetchState(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("fetch initial state: %w", err)
 	}
-	var initial struct {
-		State  engine.GameState `json:"state"`
-		Result *engine.Result   `json:"result"`
-	}
-	if err := json.Unmarshal(raw, &initial); err != nil {
-		return fmt.Errorf("decode initial state: %w", err)
-	}
-	if initial.Result != nil {
-		log.Info("game already over on join", "outcome", outcomeFromResult(initial.Result, botID))
+	if result != nil {
+		log.Info("game already over on join", "outcome", outcomeFromResult(result, botID))
 		return nil
 	}
-	if initial.State.CurrentPlayerID == botID {
-		if err := r.takeTurn(ctx, sessionID, initial.State, log); err != nil {
+	if state.CurrentPlayerID == botID {
+		if err := r.playTurn(ctx, sessionID, state, log); err != nil {
 			return fmt.Errorf("take initial turn: %w", err)
 		}
 	}
 
-	// Main loop: react to opponent moves and terminal events.
+	// Main loop: react to opponent moves and terminal events, and poll the
+	// state now and then in case an event was missed.
+	poll := time.NewTicker(statePollInterval)
+	defer poll.Stop()
 	for {
-		if ctx.Err() != nil {
+		select {
+		case <-ctx.Done():
 			return ctx.Err()
-		}
 
-		var evt wsEvent
-		if err := roomWS.ReadJSON(&evt); err != nil {
-			return fmt.Errorf("read room ws: %w", err)
-		}
+		case err := <-readErr:
+			// A dropped socket (gateway restart, idle proxy) must not end
+			// the game: the poll alone can play it. A nil channel never
+			// fires again; events already buffered are still read.
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			log.Warn("room socket lost, playing on by polling", "error", err)
+			readErr = nil
 
-		switch evt.Type {
-		case evtMoveApplied:
-			var mp movePayload
-			if err := json.Unmarshal(evt.Payload, &mp); err != nil {
+		case <-poll.C:
+			state, result, err := r.fetchState(ctx, sessionID)
+			if err != nil {
+				log.Warn("state poll failed", "error", err)
 				continue
 			}
-			if mp.State.CurrentPlayerID != botID {
-				continue
+			if result != nil {
+				log.Info("game over", "outcome", outcomeFromResult(result, botID))
+				return nil
 			}
-			if err := r.takeTurn(ctx, sessionID, mp.State, log); err != nil {
-				return fmt.Errorf("take turn: %w", err)
+			if state.CurrentPlayerID == botID {
+				if err := r.playTurn(ctx, sessionID, state, log); err != nil {
+					return fmt.Errorf("take turn: %w", err)
+				}
 			}
 
-		case evtGameOver:
-			var mp movePayload
-			_ = json.Unmarshal(evt.Payload, &mp)
-			log.Info("game over", "outcome", outcomeFromResult(mp.Result, botID))
-			return nil
+		case evt := <-events:
+			switch evt.Type {
+			case evtMoveApplied:
+				var mp movePayload
+				if err := json.Unmarshal(evt.Payload, &mp); err != nil {
+					continue
+				}
+				if mp.State.CurrentPlayerID != botID {
+					continue
+				}
+				if err := r.playTurn(ctx, sessionID, mp.State, log); err != nil {
+					return fmt.Errorf("take turn: %w", err)
+				}
 
-		default:
-			// Ignore chat, presence, and other noise on the room channel.
+			case evtGameOver:
+				var mp movePayload
+				_ = json.Unmarshal(evt.Payload, &mp)
+				log.Info("game over", "outcome", outcomeFromResult(mp.Result, botID))
+				return nil
+
+			default:
+				// Ignore chat, presence, and other noise on the room channel.
+			}
 		}
 	}
+}
+
+// awaitGameReady waits for game_ready, polling the session in case the event
+// was missed. ended is true when the session finished before it started.
+func (r *Runner) awaitGameReady(ctx context.Context, events <-chan wsEvent, readErr <-chan error, sessionID string, required int) (ended bool, err error) {
+	poll := time.NewTicker(statePollInterval)
+	defer poll.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case err := <-readErr:
+			if ctx.Err() != nil {
+				return false, ctx.Err()
+			}
+			// Keep polling; see playGame.
+			_ = err
+			readErr = nil
+		case evt := <-events:
+			switch evt.Type {
+			case evtGameReady:
+				return false, nil
+			case evtGameOver:
+				return true, nil
+			}
+		case <-poll.C:
+			raw, err := r.client.GetSession(ctx, sessionID)
+			if err != nil {
+				continue
+			}
+			var s struct {
+				Session struct {
+					ReadyPlayers []string `json:"ready_players"`
+				} `json:"session"`
+				Result *engine.Result `json:"result"`
+			}
+			if json.Unmarshal(raw, &s) != nil {
+				continue
+			}
+			if s.Result != nil {
+				return true, nil
+			}
+			if required > 0 && len(s.Session.ReadyPlayers) >= required {
+				return false, nil
+			}
+		}
+	}
+}
+
+// fetchState returns the session's current state and result.
+func (r *Runner) fetchState(ctx context.Context, sessionID string) (engine.GameState, *engine.Result, error) {
+	raw, err := r.client.GetSession(ctx, sessionID)
+	if err != nil {
+		return engine.GameState{}, nil, err
+	}
+	var s struct {
+		State  engine.GameState `json:"state"`
+		Result *engine.Result   `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return engine.GameState{}, nil, fmt.Errorf("decode session: %w", err)
+	}
+	return s.State, s.Result, nil
+}
+
+// pumpEvents reads conn on its own goroutine so callers can select on events,
+// polls and cancellation together. A read error (including the one
+// unblockOnDone forces on cancellation) or closing stop ends the pump.
+func pumpEvents(conn *websocket.Conn, stop <-chan struct{}) (<-chan wsEvent, <-chan error) {
+	events := make(chan wsEvent, 16)
+	readErr := make(chan error, 1)
+	go func() {
+		for {
+			var evt wsEvent
+			if err := conn.ReadJSON(&evt); err != nil {
+				readErr <- err
+				return
+			}
+			select {
+			case events <- evt:
+			case <-stop:
+				return
+			}
+		}
+	}()
+	return events, readErr
 }
 
 func outcomeFromResult(result *engine.Result, bot engine.PlayerID) string {
@@ -507,6 +703,28 @@ func outcomeFromResult(result *engine.Result, bot engine.PlayerID) string {
 		return "win"
 	}
 	return "loss"
+}
+
+// playTurn takes one turn, retrying a failed attempt (a network error, a
+// server restart) up to turnAttempts times. If every attempt fails the turn is
+// left to the server's turn timer and the game goes on: abandoning it would
+// hand the human a forfeit and leave the bot out of bot:available until the
+// session ends. Only cancellation of ctx is returned.
+func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engine.GameState, log *slog.Logger) error {
+	for attempt := 1; ; attempt++ {
+		err := r.takeTurn(ctx, sessionID, hintState, log)
+		if err == nil || ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if attempt == turnAttempts {
+			log.Error("turn failed, leaving it to the turn timer", "attempts", attempt, "error", err)
+			return nil
+		}
+		log.Warn("turn failed, retrying", "attempt", attempt, "error", err)
+		if err := sleepCtx(ctx, turnRetryDelay); err != nil {
+			return err
+		}
+	}
 }
 
 // takeTurn runs MCTS on the current state and submits the resulting move.
@@ -622,7 +840,7 @@ func readEventPayload(conn *websocket.Conn, wantType string, out any) error {
 var errEventAborted = errors.New("aborted by server event")
 
 // readEventPayloadUnless is readEventPayload that stops with errEventAborted
-// if abortType arrives before wantType.
+// if abortType arrives before wantType. A nil out skips payload decoding.
 func readEventPayloadUnless(conn *websocket.Conn, wantType, abortType string, out any) error {
 	for {
 		var evt wsEvent
@@ -631,23 +849,12 @@ func readEventPayloadUnless(conn *websocket.Conn, wantType, abortType string, ou
 		}
 		switch evt.Type {
 		case wantType:
+			if out == nil {
+				return nil
+			}
 			return json.Unmarshal(evt.Payload, out)
 		case abortType:
 			return fmt.Errorf("%w: %s", errEventAborted, abortType)
-		}
-	}
-}
-
-// waitForEvent is readEventPayload without payload decoding — used when we
-// only care about the arrival of an event (e.g. game_ready).
-func waitForEvent(conn *websocket.Conn, wantType string) error {
-	for {
-		var evt wsEvent
-		if err := conn.ReadJSON(&evt); err != nil {
-			return err
-		}
-		if evt.Type == wantType {
-			return nil
 		}
 	}
 }

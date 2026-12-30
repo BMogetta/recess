@@ -34,10 +34,11 @@
 // Usage (Phase 3, backfill mode):
 //
 // In backfill mode the bots do NOT self-queue. They register in Redis
-// (bot:known + bot:available), subscribe to the bot.activate channel, and
-// wait for match-service to pick them when a lone human has been waiting
-// past BACKFILL_THRESHOLD_SECS. match-service must run with
-// BACKFILL_ENABLED=true. Redis must be reachable from the host.
+// (bot:known + bot:available), serve their own Asynq queue
+// bot-activate:<bot-uuid>, and wait for match-service to pick them when a
+// lone human has been waiting past BACKFILL_THRESHOLD_SECS. match-service
+// must run with BACKFILL_ENABLED=true. Redis must be reachable from the host,
+// and BOT_SERVICE_SECRET must match auth-service's for /auth/bot-login.
 //
 //	export REDIS_URL=redis://:recess@localhost:6379
 //	go run ./cmd/bot-runner \
@@ -91,7 +92,7 @@ func main() {
 		gameID   = flag.String("game-id", "rootaccess", "game to queue for (rootaccess | tictactoe | centralyard | borderwatch)")
 		botsFlag = flag.String("bots", "", "comma-separated username:profile pairs, e.g. bot_easy_1:easy,bot_hard_1:hard")
 		numGames = flag.Int("games", 1, "games per bot (0 = unbounded until SIGINT); ignored in backfill mode")
-		mode     = flag.String("mode", "autonomous", "autonomous = self-queue Phase 1 behavior; backfill = wait for match-service activation on Redis channel bot.activate")
+		mode     = flag.String("mode", "autonomous", "autonomous = self-queue Phase 1 behavior; backfill = wait for match-service activations on the bot's Asynq queue")
 		redisURL = flag.String("redis-url", "", "Redis URL (backfill mode only); falls back to $REDIS_URL")
 	)
 	flag.Parse()

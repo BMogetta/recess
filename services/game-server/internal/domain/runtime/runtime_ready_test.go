@@ -150,7 +150,7 @@ func TestStartSession_BotAutoConfirms(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := fs.CreatePlayer(ctx, "ready6human")
-	botPlayer, _ := fs.CreateBotPlayer(ctx, "ready6bot")
+	botPlayer, _ := fs.CreateBotPlayer(ctx, "ready6bot", "")
 	room, _ := fs.CreateRoom(ctx, store.CreateRoomParams{
 		Code: "REDY0006", GameID: "tictactoe", OwnerID: human.ID, MaxPlayers: 2,
 	})
@@ -194,8 +194,8 @@ func TestStartSession_AllBotsAutoConfirmReachesConsensus(t *testing.T) {
 	svc, fs := newRuntimeWithStore(t)
 	ctx := context.Background()
 
-	bot1, _ := fs.CreateBotPlayer(ctx, "ready7bot1")
-	bot2, _ := fs.CreateBotPlayer(ctx, "ready7bot2")
+	bot1, _ := fs.CreateBotPlayer(ctx, "ready7bot1", "")
+	bot2, _ := fs.CreateBotPlayer(ctx, "ready7bot2", "")
 	room, _ := fs.CreateRoom(ctx, store.CreateRoomParams{
 		Code: "REDY0007", GameID: "tictactoe", OwnerID: bot1.ID, MaxPlayers: 2,
 	})
@@ -230,7 +230,7 @@ func TestStartSession_HumanVsBotDoesNotAutoStart(t *testing.T) {
 	ctx := context.Background()
 
 	human, _ := fs.CreatePlayer(ctx, "ready8human")
-	botPlayer, _ := fs.CreateBotPlayer(ctx, "ready8bot")
+	botPlayer, _ := fs.CreateBotPlayer(ctx, "ready8bot", "")
 	room, _ := fs.CreateRoom(ctx, store.CreateRoomParams{
 		Code: "REDY0008", GameID: "tictactoe", OwnerID: human.ID, MaxPlayers: 2,
 	})

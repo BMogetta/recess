@@ -182,18 +182,25 @@ func validateDebuggerResolve(state engine.GameState, move engine.Move) error {
 		return errors.New("debugger_resolve requires 'keep'")
 	}
 	ret := getCardSliceFromPayload(move.Payload, "return")
-	if len(ret) != 2 {
-		return errors.New("debugger_resolve requires exactly 2 cards in 'return'")
-	}
+	// The Debugger draws up to 2 cards, so a deck with fewer than 2 left
+	// leaves fewer choices: everything but the kept card goes back.
 	choices := getStringSlice(state.Data, "debugger_choices")
-	all := append([]string{string(keep)}, cardNamesToStrings(ret)...)
-	if len(choices) != 3 {
+	if len(choices) == 0 || len(choices) > 3 {
 		return errors.New("debugger_choices state is invalid")
 	}
-	for _, c := range all {
-		if !containsString(choices, c) {
+	if len(ret) != len(choices)-1 {
+		return fmt.Errorf("debugger_resolve requires exactly %d cards in 'return'", len(choices)-1)
+	}
+	// Count copies so a duplicate card cannot be kept and returned at once.
+	left := make(map[string]int, len(choices))
+	for _, c := range choices {
+		left[c]++
+	}
+	for _, c := range append([]string{string(keep)}, cardNamesToStrings(ret)...) {
+		if left[c] == 0 {
 			return fmt.Errorf("card %q is not among debugger choices", c)
 		}
+		left[c]--
 	}
 	return nil
 }
@@ -1178,15 +1185,6 @@ func shallowCopyData(data map[string]any) map[string]any {
 func containsCard(hand []string, card CardName) bool {
 	for _, c := range hand {
 		if c == string(card) {
-			return true
-		}
-	}
-	return false
-}
-
-func containsString(ss []string, s string) bool {
-	for _, v := range ss {
-		if v == s {
 			return true
 		}
 	}

@@ -452,3 +452,73 @@ func TestStartGame_SessionHasState(t *testing.T) {
 		t.Error("expected non-empty initial state")
 	}
 }
+
+// A room left with only bots can never start again; it must close instead of
+// lingering in the lobby with a bot as its owner.
+func TestLeaveRoom_OnlyBotsLeft_ClosesRoom(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	bot, _ := s.CreateBotPlayer(ctx, "bot:easy:aaaa1111", "easy")
+	if _, err := s.AddPlayerToRoomNextSeat(ctx, view.Room.ID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := svc.LeaveRoom(ctx, view.Room.ID, owner.ID)
+	if err != nil {
+		t.Fatalf("LeaveRoom: %v", err)
+	}
+	if !result.RoomClosed {
+		t.Errorf("expected the room to close, got new owner %v", result.NewOwnerID)
+	}
+}
+
+// Ownership passes to a human, never to a bot seated before them.
+func TestLeaveRoom_OwnerLeaves_SkipsBots(t *testing.T) {
+	s := newFakeStore()
+	svc := lobby.New(s, newFakeRegistry(&stubGame{id: "party", minPlayers: 2, maxPlayers: 4}))
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	view, err := svc.CreateRoom(ctx, "party", owner.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot, _ := s.CreateBotPlayer(ctx, "bot:easy:bbbb2222", "easy")
+	if _, err := s.AddPlayerToRoomNextSeat(ctx, view.Room.ID, bot.ID); err != nil {
+		t.Fatal(err)
+	}
+	guest := createPlayer(t, s, "bob")
+	if _, err := svc.JoinRoom(ctx, view.Room.Code, guest.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := svc.LeaveRoom(ctx, view.Room.ID, owner.ID)
+	if err != nil {
+		t.Fatalf("LeaveRoom: %v", err)
+	}
+	if result.RoomClosed || result.NewOwnerID == nil || *result.NewOwnerID != guest.ID {
+		t.Errorf("expected bob to own the room, got closed=%v owner=%v", result.RoomClosed, result.NewOwnerID)
+	}
+}
+
+// An occupant whose player row cannot be read (a deleted account) must not
+// turn a leave into an error.
+func TestLeaveRoom_UnreadableOccupantDoesNotFail(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	ghost := uuid.New() // seated, but no player row
+	if err := s.AddPlayerToRoom(ctx, view.Room.ID, ghost, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := svc.LeaveRoom(ctx, view.Room.ID, owner.ID)
+	if err != nil {
+		t.Fatalf("LeaveRoom: %v", err)
+	}
+	if result.RoomClosed {
+		t.Error("the room closed although an occupant may still be a human")
+	}
+}

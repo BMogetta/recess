@@ -1,6 +1,7 @@
 package centralyard
 
 import (
+	"github.com/recess/game-server/internal/bot/arena"
 	"reflect"
 	"slices"
 	"testing"
@@ -947,7 +948,11 @@ func assertConservation(t *testing.T, tb *table) {
 // checks the invariants after every move.
 func TestRandomMatches(t *testing.T) {
 	adapter := newSeededAdapter(zeroProfile, 99)
-	for seed := int64(0); seed < 40; seed++ {
+	seeds := int64(40)
+	if arena.Light() {
+		seeds = 8
+	}
+	for seed := int64(0); seed < seeds; seed++ {
 		mode := ModeStandard
 		if seed%3 == 0 {
 			mode = ModeQuick

@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -130,11 +131,7 @@ func (c *Client) JoinQueue(ctx context.Context) error {
 // withdraw when no match materialized within the wait window (typically
 // because a second human arrived and got paired with the first).
 func (c *Client) LeaveQueue(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.baseURL+"/api/v1/queue", nil)
-	if err != nil {
-		return err
-	}
-	resp, err := c.http.Do(req)
+	resp, err := c.do(ctx, http.MethodDelete, "/api/v1/queue", nil)
 	if err != nil {
 		return fmt.Errorf("leave queue: %w", err)
 	}
@@ -162,21 +159,43 @@ func (c *Client) Move(ctx context.Context, sessionID string, payload map[string]
 	return c.postJSON(ctx, "/api/v1/sessions/"+sessionID+"/move", body, http.StatusOK)
 }
 
+// ReadyResult is the answer to a ready vote.
+type ReadyResult struct {
+	ReadyPlayers []string `json:"ready_players"`
+	Required     int      `json:"required"`
+	AllReady     bool     `json:"all_ready"`
+}
+
+// Started reports whether every participant is ready, so the game is on.
+// all_ready is only true for the vote that completed the set; a vote cast
+// after it still sees every player in ready_players.
+func (r ReadyResult) Started() bool {
+	return r.AllReady || (r.Required > 0 && len(r.ReadyPlayers) >= r.Required)
+}
+
 // MarkReady votes the bot ready on the session. The game only starts once all
 // participants have voted; the ready timeout aborts the session if someone
 // misses it. In Phase 1 the bot votes immediately after joining the room.
-func (c *Client) MarkReady(ctx context.Context, sessionID string) error {
-	return c.postNoBody(ctx, "/api/v1/sessions/"+sessionID+"/ready")
+func (c *Client) MarkReady(ctx context.Context, sessionID string) (ReadyResult, error) {
+	var out ReadyResult
+	resp, err := c.do(ctx, http.MethodPost, "/api/v1/sessions/"+sessionID+"/ready", nil)
+	if err != nil {
+		return out, fmt.Errorf("ready: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 400 {
+		return out, fmt.Errorf("ready: status %d", resp.StatusCode)
+	}
+	// An unreadable body only loses the shortcut; the caller still waits
+	// for game_ready.
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return out, nil
 }
 
 // GetSession returns the current session envelope (session + state + result)
 // as raw JSON. Callers decode it into their local struct.
 func (c *Client) GetSession(ctx context.Context, sessionID string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/sessions/"+sessionID, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.http.Do(req)
+	resp, err := c.do(ctx, http.MethodGet, "/api/v1/sessions/"+sessionID, nil)
 	if err != nil {
 		return nil, fmt.Errorf("get session: %w", err)
 	}
@@ -205,12 +224,37 @@ func (c *Client) DialRoomWS(ctx context.Context, roomID string) (*websocket.Conn
 
 // --- internals --------------------------------------------------------------
 
-func (c *Client) postNoBody(ctx context.Context, path string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, nil)
-	if err != nil {
-		return err
+// do sends an authenticated request. The access token lives 15 minutes and a
+// bot plays for longer than that, so a 401 logs in again and retries once.
+func (c *Client) do(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	resp, err := c.send(ctx, method, path, body)
+	if err != nil || resp.StatusCode != http.StatusUnauthorized {
+		return resp, err
 	}
-	resp, err := c.http.Do(req)
+	_ = resp.Body.Close()
+	if err := c.Login(ctx); err != nil {
+		return nil, fmt.Errorf("re-login after 401: %w", err)
+	}
+	return c.send(ctx, method, path, body)
+}
+
+func (c *Client) send(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, rd)
+	if err != nil {
+		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return c.http.Do(req)
+}
+
+func (c *Client) postNoBody(ctx context.Context, path string) error {
+	resp, err := c.do(ctx, http.MethodPost, path, nil)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
@@ -222,12 +266,7 @@ func (c *Client) postNoBody(ctx context.Context, path string) error {
 }
 
 func (c *Client) postJSON(ctx context.Context, path string, body []byte, wantStatus int) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.http.Do(req)
+	resp, err := c.do(ctx, http.MethodPost, path, body)
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
@@ -240,10 +279,24 @@ func (c *Client) postJSON(ctx context.Context, path string, body []byte, wantSta
 	return nil
 }
 
+// dialWS opens a WebSocket, logging in again once if the handshake is
+// refused with 401 (expired access token).
 func (c *Client) dialWS(ctx context.Context, path string) (*websocket.Conn, error) {
+	conn, status, err := c.dialWSOnce(ctx, path)
+	if status != http.StatusUnauthorized {
+		return conn, err
+	}
+	if err := c.Login(ctx); err != nil {
+		return nil, fmt.Errorf("re-login after 401: %w", err)
+	}
+	conn, _, err = c.dialWSOnce(ctx, path)
+	return conn, err
+}
+
+func (c *Client) dialWSOnce(ctx context.Context, path string) (*websocket.Conn, int, error) {
 	u, err := url.Parse(c.wsURL + path)
 	if err != nil {
-		return nil, fmt.Errorf("parse ws url: %w", err)
+		return nil, 0, fmt.Errorf("parse ws url: %w", err)
 	}
 
 	// Replay cookies from the jar on the WS dial so ws-gateway sees the same
@@ -269,7 +322,7 @@ func (c *Client) dialWS(ctx context.Context, path string) (*websocket.Conn, erro
 		if resp != nil {
 			status = resp.StatusCode
 		}
-		return nil, fmt.Errorf("dial %s (status %d): %w", path, status, err)
+		return nil, status, fmt.Errorf("dial %s (status %d): %w", path, status, err)
 	}
-	return conn, nil
+	return conn, http.StatusSwitchingProtocols, nil
 }

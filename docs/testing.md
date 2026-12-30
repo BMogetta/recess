@@ -50,6 +50,30 @@ Coverage report:
 make coverage    # runs Go + Vitest tests, updates README badges
 ```
 
+Bot tests shrink under `-race` or `-short` (fewer games, fewer search
+iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at
+full size, including the wall-clock checks that each profile's search fits
+its 2s think time (those are skipped otherwise, since they measure the
+machine). Bot game tests are bounded by move counts, never by wall-clock
+deadlines.
+
+```bash
+cd services/game-server
+BOT_FULL_TESTS=1 go test ./games/...
+```
+
+Bot strength ladder: each game with a bot adapter has a
+`TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
+and easy vs hard at full search budget (fixed deals, seats swapped) and fails
+when the stronger profile does not win most decisive games. It plays dozens
+of full games, so it is skipped unless `BOT_TOURNAMENT` is set:
+
+```bash
+cd services/game-server
+BOT_TOURNAMENT=1 go test -run TestTournament -v ./games/centralyard/
+BOT_TOURNAMENT=1 BOT_TOURNAMENT_PAIRS=5 go test -run TestTournament -v -timeout 30m ./games/rootaccess/
+```
+
 ### TypeScript (frontend)
 
 Vitest with React Testing Library:

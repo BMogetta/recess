@@ -71,10 +71,13 @@ func (f *FakeStore) CreatePlayer(_ context.Context, username string) (store.Play
 }
 
 // CreateBotPlayer inserts a player with IsBot = true.
-func (f *FakeStore) CreateBotPlayer(_ context.Context, username string) (store.Player, error) {
+func (f *FakeStore) CreateBotPlayer(_ context.Context, username, profile string) (store.Player, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	p := store.Player{ID: uuid.New(), Username: username, IsBot: true, CreatedAt: time.Now()}
+	if profile != "" {
+		p.BotProfile = &profile
+	}
 	f.Players[p.ID] = p
 	return p, nil
 }

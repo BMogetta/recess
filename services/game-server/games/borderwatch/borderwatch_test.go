@@ -1,6 +1,7 @@
 package borderwatch
 
 import (
+	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"reflect"
 	"slices"
@@ -929,7 +930,7 @@ func TestFilterState_HidesSecrets(t *testing.T) {
 // with the move enumeration.
 func TestRandomGames(t *testing.T) {
 	n := 40
-	if testing.Short() || raceEnabled {
+	if arena.Light() {
 		n = 8
 	}
 	for g := 0; g < n; g++ {

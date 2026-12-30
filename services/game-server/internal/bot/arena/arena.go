@@ -1,0 +1,220 @@
+// Package arena plays complete bot-vs-bot games in process, through the same
+// engine calls the runtime makes. Tests use it to check that every move a bot
+// picks is legal and to compare personality strength.
+package arena
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+
+	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/mcts"
+	"github.com/recess/game-server/internal/domain/engine"
+)
+
+// Options tunes a game.
+type Options struct {
+	// Filtered hands each bot the state its seat may see (engine.StateFilter),
+	// the way the bot-runner receives it over the API. When false the bot gets
+	// the full server state, the way the in-process room bot does.
+	Filtered bool
+
+	// MaxMoves aborts a game that has not ended after this many moves.
+	// Zero means 2000.
+	MaxMoves int
+}
+
+// Outcome is the end of one game.
+type Outcome struct {
+	Result engine.Result
+	Moves  int
+	// State is the last state reached: the final one, or the one the game
+	// failed on.
+	State engine.GameState
+}
+
+// ErrTooLong is returned when a game exceeds Options.MaxMoves.
+var ErrTooLong = errors.New("arena: game did not end within the move limit")
+
+// Play runs state to the end. bots maps every seat to the bot playing it.
+// Each chosen move goes through game.ValidateMove before game.ApplyMove, so
+// an illegal bot move fails the game with an error.
+func Play(ctx context.Context, game engine.Game, state engine.GameState, bots map[engine.PlayerID]*bot.BotPlayer, opts Options) (Outcome, error) {
+	limit := opts.MaxMoves
+	if limit == 0 {
+		limit = 2000
+	}
+	filter, _ := game.(engine.StateFilter)
+	for moves := 0; ; moves++ {
+		if over, res := game.IsOver(state); over {
+			return Outcome{Result: res, Moves: moves, State: state}, nil
+		}
+		if moves >= limit {
+			return Outcome{Moves: moves, State: state}, ErrTooLong
+		}
+		cur := state.CurrentPlayerID
+		bp, ok := bots[cur]
+		if !ok {
+			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: no bot for seat %q", cur)
+		}
+		view := state
+		if opts.Filtered && filter != nil {
+			view = filter.FilterState(state, cur)
+		}
+		payload, err := bp.DecideMove(ctx, view)
+		if err != nil {
+			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: move %d: %w", moves, err)
+		}
+		move := engine.Move{PlayerID: cur, Payload: payload}
+		if err := game.ValidateMove(state, move); err != nil {
+			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: move %d: illegal %v: %w", moves, payload, err)
+		}
+		next, err := game.ApplyMove(state, move)
+		if err != nil {
+			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: move %d: apply %v: %w", moves, payload, err)
+		}
+		state = next
+	}
+}
+
+// Series describes a head-to-head between two personality profiles.
+type Series struct {
+	Game engine.Game
+	// Deal builds the starting state for one game. seed is the game's index
+	// in the series, the same for both seatings of a pair, so deal luck
+	// cancels out; players is in seat order.
+	Deal func(seed int64, players []engine.Player) (engine.GameState, error)
+	// NewAdapter returns a fresh adapter for one bot.
+	NewAdapter func(profile bot.PersonalityProfile) bot.BotAdapter
+	A, B       string // profile names
+	// Pairs is the number of deals; each is played twice with seats swapped.
+	Pairs int
+	// Parallel caps concurrent games. Zero means 1.
+	Parallel int
+	Options  Options
+}
+
+// Score is the tally of a series.
+type Score struct {
+	A, B, Draws int
+	// Stalls counts games cut off at Options.MaxMoves; they also count as
+	// draws. Two bots can trade moves that never advance some games.
+	Stalls int
+	Moves  int // total moves over all games
+
+	// Search time per profile, to compare with MaxThinkTime.
+	ThinkA, ThinkB       time.Duration
+	SearchesA, SearchesB int
+	MaxThinkA, MaxThinkB time.Duration
+}
+
+// timer accumulates search durations; safe for concurrent use.
+type timer struct {
+	mu    sync.Mutex
+	total time.Duration
+	max   time.Duration
+	n     int
+}
+
+func (t *timer) wrap(search bot.SearchFunc) bot.SearchFunc {
+	return func(ctx context.Context, root bot.BotGameState, p engine.PlayerID, a bot.BotAdapter, cfg bot.BotConfig) (bot.BotMove, error) {
+		start := time.Now()
+		m, err := search(ctx, root, p, a, cfg)
+		d := time.Since(start)
+		t.mu.Lock()
+		t.total += d
+		t.max = max(t.max, d)
+		t.n++
+		t.mu.Unlock()
+		return m, err
+	}
+}
+
+// Run plays the series. Search runs to the full iteration budget of each
+// profile: MaxThinkTime is lifted so a slow machine (or the race detector)
+// measures strength, not speed.
+func (s Series) Run(ctx context.Context) (Score, error) {
+	cfgA, err := bot.ConfigFromProfile(s.A)
+	if err != nil {
+		return Score{}, err
+	}
+	cfgB, err := bot.ConfigFromProfile(s.B)
+	if err != nil {
+		return Score{}, err
+	}
+	const unbounded = 24 * time.Hour
+	cfgA.MaxThinkTime, cfgB.MaxThinkTime = unbounded, unbounded
+
+	type result struct {
+		winA, winB bool
+		stalled    bool
+		moves      int
+		err        error
+	}
+	tA, tB := &timer{}, &timer{}
+	games := 2 * s.Pairs
+	jobs := make(chan int)
+	results := make(chan result, games)
+	workers := max(s.Parallel, 1)
+	for w := 0; w < workers; w++ {
+		go func() {
+			for g := range jobs {
+				a := bot.NewBotPlayer(s.Game.ID(), s.NewAdapter(cfgA.Personality), cfgA, tA.wrap(mcts.Search))
+				b := bot.NewBotPlayer(s.Game.ID(), s.NewAdapter(cfgB.Personality), cfgB, tB.wrap(mcts.Search))
+				idA, idB := engine.PlayerID(a.ID.String()), engine.PlayerID(b.ID.String())
+				players := []engine.Player{{ID: idA, Username: "a"}, {ID: idB, Username: "b"}}
+				if g%2 == 1 {
+					players[0], players[1] = players[1], players[0]
+				}
+				state, err := s.Deal(int64(g/2+1), players)
+				if err != nil {
+					results <- result{err: err}
+					continue
+				}
+				out, err := Play(ctx, s.Game, state, map[engine.PlayerID]*bot.BotPlayer{idA: a, idB: b}, s.Options)
+				r := result{moves: out.Moves, err: err}
+				if errors.Is(err, ErrTooLong) {
+					r.err, r.stalled = nil, true
+				}
+				if w := out.Result.WinnerID; r.err == nil && w != nil {
+					r.winA, r.winB = *w == idA, *w == idB
+				}
+				results <- r
+			}
+		}()
+	}
+	go func() {
+		for g := 0; g < games; g++ {
+			jobs <- g
+		}
+		close(jobs)
+	}()
+
+	var sc Score
+	var firstErr error
+	for i := 0; i < games; i++ {
+		r := <-results
+		switch {
+		case r.err != nil:
+			if firstErr == nil {
+				firstErr = r.err
+			}
+		case r.winA:
+			sc.A++
+		case r.winB:
+			sc.B++
+		default:
+			sc.Draws++
+			if r.stalled {
+				sc.Stalls++
+			}
+		}
+		sc.Moves += r.moves
+	}
+	sc.ThinkA, sc.SearchesA, sc.MaxThinkA = tA.total, tA.n, tA.max
+	sc.ThinkB, sc.SearchesB, sc.MaxThinkB = tB.total, tB.n, tB.max
+	return sc, firstErr
+}

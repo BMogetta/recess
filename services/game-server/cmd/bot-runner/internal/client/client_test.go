@@ -1,0 +1,131 @@
+package client
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
+)
+
+// tokenServer issues a new session cookie on every bot login and accepts only
+// the newest one, the way an expired access token is refused.
+type tokenServer struct {
+	mu     sync.Mutex
+	logins int
+}
+
+func (s *tokenServer) current() string { return fmt.Sprintf("tok%d", s.logins) }
+
+func (s *tokenServer) authorized(r *http.Request) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ck, err := r.Cookie("recess_session")
+	return err == nil && ck.Value == s.current()
+}
+
+func (s *tokenServer) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /auth/bot-login", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Bot-Secret") != "secret" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		s.mu.Lock()
+		s.logins++
+		tok := s.current()
+		s.mu.Unlock()
+		http.SetCookie(w, &http.Cookie{Name: "recess_session", Value: tok, Path: "/"})
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if !s.authorized(r) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/ws/") {
+			c, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+			if err == nil {
+				_ = c.Close()
+			}
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{}`))
+	})
+	return mux
+}
+
+// expire makes the cookie the client holds stale, like a token past its
+// 15-minute lifetime.
+func (s *tokenServer) expire() {
+	s.mu.Lock()
+	s.logins++
+	s.mu.Unlock()
+}
+
+// A resident bot outlives its access token. Every call must log in again on
+// 401 and succeed instead of failing until the process restarts.
+func TestClient_ReloginOnExpiredToken(t *testing.T) {
+	ts := &tokenServer{}
+	srv := httptest.NewServer(ts.handler())
+	defer srv.Close()
+
+	c, err := New(srv.URL, uuid.New(), Options{BotSecret: "secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := c.Login(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := map[string]func() error{
+		"JoinQueue":  func() error { return c.JoinQueue(ctx) },
+		"LeaveQueue": func() error { return c.LeaveQueue(ctx) },
+		"MarkReady":  func() error { _, err := c.MarkReady(ctx, "s1"); return err },
+		"GetSession": func() error { _, err := c.GetSession(ctx, "s1"); return err },
+		"Move": func() error {
+			err := c.Move(ctx, "s1", map[string]any{"cell": 1})
+			return err
+		},
+		"DialPlayerWS": func() error {
+			conn, err := c.DialPlayerWS(ctx)
+			if err == nil {
+				_ = conn.Close()
+			}
+			return err
+		},
+	}
+	for name, call := range calls {
+		ts.expire()
+		before := ts.logins
+		if err := call(); err != nil {
+			t.Errorf("%s with an expired token: %v", name, err)
+			continue
+		}
+		if ts.logins != before+1 {
+			t.Errorf("%s: %d logins, want exactly one re-login", name, ts.logins-before)
+		}
+	}
+}
+
+// A wrong secret must surface as an error, not loop.
+func TestClient_ReloginFailureIsReported(t *testing.T) {
+	ts := &tokenServer{}
+	srv := httptest.NewServer(ts.handler())
+	defer srv.Close()
+
+	c, err := New(srv.URL, uuid.New(), Options{BotSecret: "wrong"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.JoinQueue(context.Background()); err == nil || !strings.Contains(err.Error(), "re-login") {
+		t.Fatalf("want a re-login error, got %v", err)
+	}
+}

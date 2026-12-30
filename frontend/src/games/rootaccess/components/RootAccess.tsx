@@ -362,7 +362,7 @@ export function RootAccess({
     return false
   }
 
-  function handleDebuggerConfirm(keep: CardName, returnCards: [CardName, CardName]) {
+  function handleDebuggerConfirm(keep: CardName, returnCards: CardName[]) {
     onMove({
       card: 'debugger_resolve',
       keep,

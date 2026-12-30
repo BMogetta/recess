@@ -15,16 +15,47 @@ type TestNode struct {
 	n *node
 }
 
-// NewTestNode creates a root TestNode with the given untried moves.
-func NewTestNode(moves []bot.BotMove) *TestNode {
-	return &TestNode{n: newNode(nil, "", "", moves)}
+// NewTestNode creates a root TestNode.
+func NewTestNode() *TestNode {
+	return &TestNode{n: newNode(nil, "", "")}
 }
 
 // NewTestChild creates a child TestNode attached to parent.
-func (tn *TestNode) NewTestChild(move bot.BotMove, player engine.PlayerID, moves []bot.BotMove) *TestNode {
-	child := tn.n.expand(move, player, moves)
-	return &TestNode{n: child}
+func (tn *TestNode) NewTestChild(move bot.BotMove, player engine.PlayerID) *TestNode {
+	return &TestNode{n: tn.n.expand(move, player)}
 }
+
+// SelectChild marks availability and calls the internal selectChild, as the
+// search does; nil when no child is legal.
+func (tn *TestNode) SelectChild(player engine.PlayerID, legal []bot.BotMove, explorationC float64) *TestNode {
+	tn.n.markAvailable(player, legal)
+	if c := tn.n.selectChild(player, legal, explorationC); c != nil {
+		return &TestNode{n: c}
+	}
+	return nil
+}
+
+// MostVisited calls the internal mostVisited; nil when no child is legal.
+func (tn *TestNode) MostVisited(player engine.PlayerID, legal []bot.BotMove) *TestNode {
+	if c := tn.n.mostVisited(player, legal); c != nil {
+		return &TestNode{n: c}
+	}
+	return nil
+}
+
+// Untried calls the internal untried.
+func (tn *TestNode) Untried(player engine.PlayerID, legal []bot.BotMove) []bot.BotMove {
+	return tn.n.untried(player, legal)
+}
+
+// Move returns the move that led to this node.
+func (tn *TestNode) Move() bot.BotMove { return tn.n.move }
+
+// Avail returns how often the node was available for selection.
+func (tn *TestNode) Avail() int { return tn.n.avail }
+
+// SetAvail sets the availability count.
+func (tn *TestNode) SetAvail(a int) { tn.n.avail = a }
 
 // Backpropagate calls the internal backpropagate method.
 func (tn *TestNode) Backpropagate(score float64, playerID engine.PlayerID) {

@@ -67,9 +67,9 @@ func NewBotPlayer(gameID string, adapter BotAdapter, cfg BotConfig, search Searc
 // DecideMove runs MCTS on the given state and returns the move payload to apply.
 // The payload is ready to pass directly to runtime.Service.ApplyMove.
 //
-// A context deadline equal to Config.MaxThinkTime is applied internally if the
-// caller's ctx has no deadline already set. Callers may pass a tighter deadline
-// to override this.
+// Config.MaxThinkTime is applied as a deadline on top of the caller's ctx.
+// Callers may pass a tighter deadline; a looser one does not extend the
+// think time.
 //
 // Returns ErrNoMoves if the state is terminal or has no legal moves.
 // Returns context.Canceled or context.DeadlineExceeded if ctx is done before
@@ -77,8 +77,8 @@ func NewBotPlayer(gameID string, adapter BotAdapter, cfg BotConfig, search Searc
 func (bp *BotPlayer) DecideMove(ctx context.Context, state engine.GameState) (map[string]any, error) {
 	botState := NewBotState(state)
 
-	// Apply MaxThinkTime as deadline if the caller has not set one.
-	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+	// WithTimeout keeps the earlier of the caller's deadline and this one.
+	if bp.Config.MaxThinkTime > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, bp.Config.MaxThinkTime)
 		defer cancel()

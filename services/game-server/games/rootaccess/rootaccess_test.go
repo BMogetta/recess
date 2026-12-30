@@ -1050,3 +1050,60 @@ func TestFilterState_ExposesHandCountsToEveryViewer(t *testing.T) {
 		}
 	}
 }
+
+// A Debugger played with fewer than 2 cards left in the Repository draws only
+// what is there. The resolve must still be possible, or the player is stuck
+// until the turn timer eliminates them.
+func TestDebuggerResolve_ShortDeck(t *testing.T) {
+	cases := []struct {
+		name    string
+		deck    []string
+		keep    string
+		ret     []any
+		wantErr bool
+	}{
+		{name: "one card left: keep one, return one", deck: []string{"ping"}, keep: "backdoor", ret: []any{"ping"}},
+		{name: "one card left: two returns refused", deck: []string{"ping"}, keep: "backdoor", ret: []any{"ping", "ping"}, wantErr: true},
+		{name: "empty deck: keep the only card", deck: []string{}, keep: "backdoor", ret: []any{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := mustInit(t, "p1", "p2")
+			state = setHand(state, "p1", "debugger", "backdoor")
+			state = setDeck(state, tc.deck...)
+			state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
+			state = roundtrip(t, state)
+
+			resolve := move("p1", map[string]any{"card": "debugger_resolve", "keep": tc.keep, "return": tc.ret})
+			err := game.ValidateMove(state, resolve)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("ValidateMove accepted an invalid resolve")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ValidateMove: %v", err)
+			}
+			next := mustApply(t, state, resolve)
+			if getString(t, next, "phase") == "debugger_pending" {
+				t.Fatal("still waiting for debugger_resolve after a valid resolve")
+			}
+		})
+	}
+}
+
+// Keeping one copy of a card and returning two copies would mint a card.
+func TestDebuggerResolve_RejectsDuplicatedCard(t *testing.T) {
+	state := mustInit(t, "p1", "p2")
+	state = setHand(state, "p1", "debugger", "ping")
+	state = setDeck(state, "ping", "sniffer", "buffer_overflow")
+	state = mustApply(t, state, move("p1", map[string]any{"card": "debugger"}))
+	state = roundtrip(t, state)
+
+	// Choices are [ping, ping, sniffer]: three pings cannot come out of it.
+	resolve := move("p1", map[string]any{"card": "debugger_resolve", "keep": "ping", "return": []any{"ping", "ping"}})
+	if err := game.ValidateMove(state, resolve); err == nil {
+		t.Fatal("ValidateMove accepted keeping and returning the same copy")
+	}
+}
