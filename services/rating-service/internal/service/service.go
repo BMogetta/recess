@@ -46,11 +46,18 @@ func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessio
 
 	// Parse player UUIDs up front — fail fast on bad data.
 	playerIDs := make([]uuid.UUID, len(evt.Players))
+	seen := make(map[uuid.UUID]bool, len(evt.Players))
 	for i, sp := range evt.Players {
 		id, err := uuid.Parse(sp.PlayerID)
 		if err != nil {
 			return fmt.Errorf("invalid player_id %q: %w", sp.PlayerID, err)
 		}
+		// A duplicate would trip UNIQUE(session_id, player_id) in the store,
+		// which reads as "already processed" and drops the session silently.
+		if seen[id] {
+			return fmt.Errorf("duplicate player_id %q", sp.PlayerID)
+		}
+		seen[id] = true
 		playerIDs[i] = id
 	}
 

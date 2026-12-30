@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 
@@ -68,17 +69,21 @@ func (m *mockStore) CountLeaderboard(_ context.Context, _ string, _ int, _ bool)
 func (m *mockStore) UpsertRatings(_ context.Context, updates []*store.PlayerRating, history []store.HistoryEntry) error {
 	// Enforce UNIQUE(session_id, player_id) the same way the real store does
 	// so re-delivery tests exercise the dedupe path.
+	// Duplicates inside one batch count too, like a second INSERT in the
+	// same transaction. Nothing is kept on failure (the tx rolls back).
+	if m.seenSessions == nil {
+		m.seenSessions = make(map[string]bool)
+	}
+	batch := make(map[string]bool, len(history))
 	for _, h := range history {
 		sessionKey := h.SessionID.String() + ":" + h.PlayerID.String()
-		if m.seenSessions == nil {
-			m.seenSessions = make(map[string]bool)
-		}
-		if m.seenSessions[sessionKey] {
+		if m.seenSessions[sessionKey] || batch[sessionKey] {
 			return store.ErrSessionAlreadyProcessed
 		}
+		batch[sessionKey] = true
 	}
-	for _, h := range history {
-		m.seenSessions[h.SessionID.String()+":"+h.PlayerID.String()] = true
+	for k := range batch {
+		m.seenSessions[k] = true
 	}
 	m.upserts = updates
 	m.history = append(m.history, history...)
@@ -286,5 +291,37 @@ func TestProcessGameFinished_InvalidPlayerID(t *testing.T) {
 
 	if err := svc.ProcessGameFinished(context.Background(), evt); err == nil {
 		t.Fatal("expected error for invalid player_id")
+	}
+}
+
+// A player listed twice is malformed data. The real store would hit the
+// UNIQUE(session_id, player_id) constraint and report the session as
+// already processed, silently dropping it, so the service must reject it
+// up front.
+func TestProcessGameFinished_DuplicatePlayerRejected(t *testing.T) {
+	st := newMockStore()
+	svc := New(st, rating.NewDefaultEngine(), slog.Default())
+
+	p := uuid.NewString()
+	evt := events.GameSessionFinished{
+		SessionID: uuid.NewString(),
+		ResultID:  uuid.NewString(),
+		GameID:    "tictactoe",
+		Mode:      "ranked",
+		Players: []events.SessionPlayer{
+			{PlayerID: p, Outcome: "win"},
+			{PlayerID: p, Outcome: "loss"},
+		},
+	}
+
+	err := svc.ProcessGameFinished(context.Background(), evt)
+	if err == nil {
+		t.Fatal("expected error for duplicate player_id")
+	}
+	if errors.Is(err, store.ErrSessionAlreadyProcessed) {
+		t.Fatalf("duplicate player must not read as an already-processed session: %v", err)
+	}
+	if len(st.history) != 0 {
+		t.Errorf("expected no history rows, got %d", len(st.history))
 	}
 }
