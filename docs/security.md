@@ -140,11 +140,12 @@ body `{"reason": "..."}`, reason required and at most 500 characters) as
 `session_force_closed` with the reason, through its task outbox in the same
 transaction as the close.
 
-chat-service has no audit trail yet. A hidden room message
+chat-service records a hidden room message
 (`DELETE /api/v1/rooms/{roomID}/messages/{messageID}`, scoped to that room)
-is recorded only as a structured log line (`admin: room message hidden`)
-with the actor and target. An owner reading another player's DMs is not
-recorded.
+as `message_hidden`, in the same transaction as the hide, and an owner
+reading a conversation they are not part of as `dm_read`. The DM read is
+recorded before any message is returned: when the task cannot be written
+the read answers 500.
 
 ## WebSocket Gateway
 

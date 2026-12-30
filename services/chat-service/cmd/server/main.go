@@ -8,12 +8,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hibiken/asynq"
+
 	"github.com/recess/services/chat-service/internal/api"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedredis "github.com/recess/shared/redis"
+	"github.com/recess/shared/taskoutbox"
 	"github.com/recess/shared/telemetry"
 )
 
@@ -75,8 +78,19 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// --- HTTP server ---------------------------------------------------------
+	// --- Audit task outbox (audit:record → user-service) --------------------
+	asynqClient := asynq.NewClient(asynq.RedisClientOpt{
+		Addr:     rdb.Options().Addr,
+		Password: rdb.Options().Password,
+		DB:       rdb.Options().DB,
+	})
+	defer func() { _ = asynqClient.Close() }()
+	taskRelay := taskoutbox.NewRelay(st.TaskOutbox(), asynqClient, slog.Default())
+	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
+
 	authMW := sharedmw.Require([]byte(jwtSecret), sharedmw.NewRedisDenylist(rdb))
 	pub := api.NewPublisher(rdb)
+	pub.SetTaskRelay(taskRelay)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags)
 	handler := sharedmw.Maintenance(flags)(router)
 

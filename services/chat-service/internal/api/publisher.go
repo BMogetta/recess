@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/recess/shared/taskoutbox"
 	sharedws "github.com/recess/shared/ws"
 )
 
@@ -33,11 +34,24 @@ type event struct {
 // The monolith hub subscribes to ws:room:{id} and ws:player:{id}
 // and fans out to connected WebSocket clients.
 type Publisher struct {
-	rdb *redis.Client
+	rdb   *redis.Client
+	tasks *taskoutbox.Relay
 }
 
 func NewPublisher(rdb *redis.Client) *Publisher {
 	return &Publisher{rdb: rdb}
+}
+
+// SetTaskRelay installs the relay that enqueues committed task_outbox rows
+// (audit:record). Without one (tests) tasks wait for the relay loop.
+func (p *Publisher) SetTaskRelay(r *taskoutbox.Relay) {
+	p.tasks = r
+}
+
+// RelayTasks enqueues committed outbox tasks right away; failures are left
+// to the relay loop.
+func (p *Publisher) RelayTasks(ctx context.Context, ids ...uuid.UUID) {
+	p.tasks.Relay(ctx, ids...)
 }
 
 // PublishRoomEvent publishes an event to ws:room:{roomID}.

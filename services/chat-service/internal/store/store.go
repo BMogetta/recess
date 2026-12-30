@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -9,7 +10,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/recess/shared/pgpool"
+	"github.com/recess/shared/taskoutbox"
 )
+
+// ErrNotFound means the row to change does not exist (or not in that scope).
+var ErrNotFound = errors.New("not found")
 
 // --- Models ------------------------------------------------------------------
 
@@ -54,7 +59,9 @@ type Store interface {
 	SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string) (RoomMessage, error)
 	GetRoomMessages(ctx context.Context, roomID uuid.UUID, limit, offset int) ([]RoomMessage, error)
 	CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int, error)
-	HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error
+	// HideRoomMessage hides the message and writes the audit:record task in
+	// the same transaction.
+	HideRoomMessage(ctx context.Context, roomID, messageID uuid.UUID, audit taskoutbox.Task) error
 	ReportRoomMessage(ctx context.Context, messageID uuid.UUID) error
 
 	// Direct messages
@@ -79,7 +86,15 @@ type Store interface {
 	// Reads from public.player_settings (owned by user-service).
 	// Returns "anyone" (the default) if no settings row exists.
 	GetAllowDMs(ctx context.Context, playerID uuid.UUID) (string, error)
+
+	// InsertOutboxTask records an audit:record task in task_outbox on its own
+	// (an owner's DM read, which changes nothing else).
+	InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error
 }
+
+// TaskProducer is chat-service's producer name in task_outbox and the service
+// name its audit:record tasks carry.
+const TaskProducer = "chat-service"
 
 // --- Postgres implementation -------------------------------------------------
 
@@ -97,6 +112,16 @@ func New(ctx context.Context, connStr string) (*pgStore, error) {
 		return nil, fmt.Errorf("ping: %w", err)
 	}
 	return &pgStore{db: pool}, nil
+}
+
+// TaskOutbox returns the relay store for chat-service's task_outbox rows.
+func (s *pgStore) TaskOutbox() *taskoutbox.PG {
+	return taskoutbox.NewPG(s.db, TaskProducer)
+}
+
+// InsertOutboxTask records t in task_outbox.
+func (s *pgStore) InsertOutboxTask(ctx context.Context, t taskoutbox.Task) error {
+	return taskoutbox.Insert(ctx, s.db, TaskProducer, t)
 }
 
 // Close releases the connection pool.
