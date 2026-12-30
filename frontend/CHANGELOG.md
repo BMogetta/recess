@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.4.0-alpha.1...frontend-v0.4.1-alpha.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **game-server:** repair bot search, room bots and ranked backfill ([#371](https://github.com/BMogetta/recess/issues/371)) ([351c5d6](https://github.com/BMogetta/recess/commit/351c5d6e85fec0c4dc7dcc5902ef1e4acd9593d2))
+
 ## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.3.0-alpha.1...frontend-v0.4.0-alpha.1) (2026-12-30)
 
 
