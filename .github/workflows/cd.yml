@@ -221,6 +221,14 @@ jobs:
       # OCI image refs must be lowercase. See build-services job above for context.
       - name: Lowercase image owner
         run: echo "IMAGE_OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      # The build context has no .git, so the bundle cannot derive its own
+      # version (VersionBadge). Both builds get the same value so the scanned
+      # image is the pushed one.
+      - name: Frontend version
+        id: fe_version
+        env:
+          SHA: ${{ needs.changes.outputs.sha }}
+        run: echo "version=sha-${SHA:0:7}" >> "$GITHUB_OUTPUT"
       - name: Build scan image (arm64 only, for Trivy)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v6.9.0
         with:
@@ -229,6 +237,8 @@ jobs:
           push: false
           load: true
           tags: recess-frontend:scan
+          build-args: |
+            VITE_APP_VERSION=${{ steps.fe_version.outputs.version }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
       - name: Trivy vulnerability scan
@@ -274,6 +284,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-frontend:latest
             ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-frontend:${{ needs.changes.outputs.sha }}
+          build-args: |
+            VITE_APP_VERSION=${{ steps.fe_version.outputs.version }}
           labels: ${{ steps.oci.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
