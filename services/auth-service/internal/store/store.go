@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -364,6 +365,39 @@ func (s *Store) RevokeAllFamilies(ctx context.Context, playerID uuid.UUID, reaso
 		return nil, fmt.Errorf("revoke all families: %w", err)
 	}
 	return ids, commit(ctx, tx)
+}
+
+// PruneSessions deletes what refresh can no longer use, once it is older
+// than retention (the refresh lifetime):
+//
+//   - families revoked or expired more than retention ago, with their
+//     refresh tokens (ON DELETE CASCADE);
+//   - rotated refresh tokens of live families rotated more than retention
+//     ago. Their cookie expired with them (it lives as long as the refresh
+//     lifetime from the rotation that set it), so only a stolen copy could
+//     still present one; the current token and recent predecessors stay, so
+//     reuse detection keeps working for every cookie a browser can hold.
+func (s *Store) PruneSessions(ctx context.Context, retention time.Duration) (families, tokens int64, err error) {
+	secs := retention.Seconds()
+	tag, err := s.pool.Exec(ctx,
+		`DELETE FROM player_sessions
+		 WHERE revoked_at < NOW() - make_interval(secs => $1)
+		    OR expires_at < NOW() - make_interval(secs => $1)`,
+		secs,
+	)
+	if err != nil {
+		return 0, 0, fmt.Errorf("prune families: %w", err)
+	}
+	families = tag.RowsAffected()
+	tag, err = s.pool.Exec(ctx,
+		`DELETE FROM refresh_tokens
+		 WHERE rotated_at < NOW() - make_interval(secs => $1)`,
+		secs,
+	)
+	if err != nil {
+		return families, 0, fmt.Errorf("prune refresh tokens: %w", err)
+	}
+	return families, tag.RowsAffected(), nil
 }
 
 // CheckActiveBan checks if a player has an active (non-expired) ban.

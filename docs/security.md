@@ -40,6 +40,13 @@ successor token is derived from the presented one with an HMAC keyed by the
 server secret, so no refresh token is ever stored in clear. Concurrent
 refreshes of one family are serialized on the family row.
 
+auth-service prunes hourly (every replica, idempotent): families revoked or
+expired more than 7 days ago are deleted with their tokens, and so are
+rotated tokens of live families rotated more than 7 days ago. A browser
+cannot hold a refresh cookie that old, so reuse detection still covers every
+cookie it can present; only a stolen copy older than that is answered as an
+unknown token (401) instead of revoking the family.
+
 The frontend runs at most one refresh at a time across all tabs of a browser
 (Web Locks, with a BroadcastChannel fallback), so tabs do not race each
 other into the reuse check.

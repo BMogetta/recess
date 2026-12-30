@@ -543,3 +543,72 @@ func TestUpsertOAuthIdentityLongLogin(t *testing.T) {
 		t.Fatal("second long login linked to the first player")
 	}
 }
+
+// Pruning removes dead families and long-rotated tokens, and keeps what a
+// browser can still present: live families, their current token and recent
+// predecessors (needed for reuse detection).
+func TestPruneSessions(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	p := env.newPlayer(t, "kim@example.com", "gh-k", "kim")
+	const retention = 7 * 24 * time.Hour
+
+	live := env.newFamily(t, p, "live0")
+	if _, err := env.rotate(t, "live0", "live1", time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.rotate(t, "live1", "live2", time.Second); err != nil {
+		t.Fatal(err)
+	}
+	// live0 was rotated long ago; live1 recently; live2 is current.
+	if _, err := env.pool.Exec(ctx,
+		`UPDATE refresh_tokens SET rotated_at = NOW() - INTERVAL '8 days' WHERE token_hash = $1`, tokenHash("live0"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	oldRevoked := env.newFamily(t, p, "rev0")
+	recentRevoked := env.newFamily(t, p, "rev1")
+	oldExpired := env.newFamily(t, p, "exp0")
+	if _, err := env.pool.Exec(ctx, `UPDATE player_sessions SET revoked_at = NOW() - INTERVAL '8 days' WHERE id = $1`, oldRevoked); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.pool.Exec(ctx, `UPDATE player_sessions SET revoked_at = NOW() - INTERVAL '1 day' WHERE id = $1`, recentRevoked); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.pool.Exec(ctx, `UPDATE player_sessions SET expires_at = NOW() - INTERVAL '8 days' WHERE id = $1`, oldExpired); err != nil {
+		t.Fatal(err)
+	}
+
+	families, tokens, err := env.store.PruneSessions(ctx, retention)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if families != 2 {
+		t.Errorf("families pruned = %d, want 2 (old revoked, old expired)", families)
+	}
+	if tokens != 1 {
+		t.Errorf("rotated tokens pruned = %d, want 1 (live0)", tokens)
+	}
+	exists := func(q string, arg any) bool {
+		var ok bool
+		if err := env.pool.QueryRow(ctx, q, arg).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	for _, id := range []uuid.UUID{live, recentRevoked} {
+		if !exists(`SELECT EXISTS(SELECT 1 FROM player_sessions WHERE id = $1)`, id) {
+			t.Errorf("family %s was pruned", id)
+		}
+	}
+	for _, tok := range []string{"live1", "live2"} {
+		if !exists(`SELECT EXISTS(SELECT 1 FROM refresh_tokens WHERE token_hash = $1)`, tokenHash(tok)) {
+			t.Errorf("token %s was pruned", tok)
+		}
+	}
+	// The recent predecessor still triggers reuse detection after pruning
+	// (no grace window here, so it counts as reuse).
+	if res, err := env.rotate(t, "live1", "live2", 0); err != nil || res.Outcome != handler.RotateReused {
+		t.Errorf("recent predecessor after pruning = %+v, %v; want reuse", res, err)
+	}
+}

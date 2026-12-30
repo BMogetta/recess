@@ -13,6 +13,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
+	"github.com/recess/auth-service/internal/cleanup"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
 	"github.com/recess/auth-service/internal/revocation"
@@ -70,6 +71,9 @@ func main() {
 	go func() {
 		consErr <- cons.Run(ctx)
 	}()
+
+	// Delete dead families and long-rotated refresh tokens hourly.
+	go cleanup.Run(ctx, st, time.Hour, sharedmw.RefreshTTL, slog.Default())
 
 	flags, err := featureflags.Init(config.LoadUnleash(serviceName))
 	if err != nil {
