@@ -53,7 +53,7 @@ when in sync.
 | Script | Config | What it manages |
 |---|---|---|
 | `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges, auto-merge, delete branch on merge |
-| `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, Dependabot alerts, secret scanning on, push protection off, Dependabot security updates off |
+| `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning on, push protection off, Dependabot security updates off |
 | `actions-settings.sh` | `actions-settings.json` | Allowed actions, required SHA pinning, read-only `GITHUB_TOKEN` that cannot create or approve PRs, fork PR approval policy |
 | `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. `--export` rewrites the JSON from the live config after a UI change |
 | `labels.sh` | `labels.json` | Work-tracking labels on both repos. Never deletes or edits other labels |
@@ -77,6 +77,12 @@ entry. Linear history already rejected merge commits; this removes the
 options that would be rejected or would skip the PR title. Auto-merge stays
 on and merged branches are deleted.
 
+### Wiki and discussions: off
+
+`has_wiki` and `has_discussions` are false (`repo-settings.json`). Docs live
+in `docs/` and change through reviewed PRs next to the code they describe; a
+wiki would be an unreviewed second copy that drifts.
+
 ### Ruleset `main protection` (branch, default branch)
 
 No bypass actors. Blocks deletion and force pushes, requires linear history
@@ -98,8 +104,9 @@ re-enable, then run `rulesets.sh --dry-run` to confirm it is back in sync.
 Blocks updates, deletions and force pushes of release tags
 (`<component>-v<version>`). A tag triggers `release.yml`, which publishes
 `:vX.Y.Z` images and bumps `recess-deploy`; moving or recreating a tag would
-publish different code under the same version. Re-cutting a failed release
-now needs the ruleset disabled first, on purpose.
+publish different code under the same version. Once its GitHub release is
+published, immutable releases lock the tag as well (see below), so a bad
+release is replaced by a new version, not re-cut.
 ([available rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets))
 
 Tag creation is not restricted. Restricting it needs the `recess-deploy-bot`
@@ -107,6 +114,29 @@ GitHub App (which release-please uses to push tags) as a bypass actor, and
 that needs the App's numeric ID, which the owner's CLI token cannot read
 (the App is private; the installation endpoints need an App token). To add
 it, see [manual steps](#manual-steps-the-api-cannot-do).
+
+### Immutable releases: on
+
+Release-please publishes one GitHub release per `<component>-v<version>`
+tag. With immutable releases on, once a release is published its tag is
+locked to its commit and cannot be moved or deleted while the release
+exists, its assets cannot be added, replaced or removed, and GitHub
+generates a release attestation (tag, commit SHA, assets) that anyone can
+check with `gh release verify <tag>` (and `gh release verify-asset <tag>
+<file>` for an asset). Title, notes and the pre-release / latest flags stay
+editable. It applies only to releases published after it was turned on.
+([docs](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases))
+
+It fits the release flow because nothing touches a release after it is
+published: release-please creates it (no assets, notes only) and
+`release.yml` pushes images to GHCR, not release assets. If a workflow ever
+needs to attach assets, it must create the release as a draft, attach
+everything, then publish.
+
+A bad release is fixed by a new version (a `fix:` commit, the next
+release-please PR), never by editing or re-cutting it. Even if an immutable
+release is deleted, its tag name can never be reused in this repository, nor
+in a new repository with the same name.
 
 ### Actions
 
@@ -155,7 +185,7 @@ Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
 |---|---|---|
 | `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
 | `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
-| `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Missing today, so uploads from `main` fail silently (`fail_ci_if_error: false`) |
+| `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Without it, uploads from `main` fail silently (`fail_ci_if_error: false`) |
 
 ## Labels
 

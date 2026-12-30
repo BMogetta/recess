@@ -1,5 +1,6 @@
 {
   "private_vulnerability_reporting": true,
+  "immutable_releases": true,
   "dependabot_alerts": true,
   "security_and_analysis": {
     "secret_scanning": "enabled",

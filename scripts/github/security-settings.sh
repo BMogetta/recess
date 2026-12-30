@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Apply the security settings in security-settings.json to --repo (public):
-# private vulnerability reporting, Dependabot alerts and the secret scanning
-# toggles under security_and_analysis.
+# private vulnerability reporting, immutable releases, Dependabot alerts and
+# the secret scanning toggles under security_and_analysis.
 #
 # Not managed here: secret scanning validity checks and non-provider
 # patterns. On a free personal public repo the API accepts the change and
@@ -28,6 +28,18 @@ elif change "set private vulnerability reporting $have_pvr -> $want_pvr"; then
     gh api -X PUT "repos/$REPO/private-vulnerability-reporting" >/dev/null
   else
     gh api -X DELETE "repos/$REPO/private-vulnerability-reporting" >/dev/null
+  fi
+fi
+
+want_imm="$(jq -r .immutable_releases <<<"$cfg")"
+have_imm="$(gh api "repos/$REPO/immutable-releases" --jq .enabled 2>/dev/null || echo false)"
+if [[ "$want_imm" == "$have_imm" ]]; then
+  ok "immutable releases = $have_imm"
+elif change "set immutable releases $have_imm -> $want_imm (applies to releases published from now on)"; then
+  if [[ "$want_imm" == "true" ]]; then
+    gh api -X PUT "repos/$REPO/immutable-releases" >/dev/null
+  else
+    gh api -X DELETE "repos/$REPO/immutable-releases" >/dev/null
   fi
 fi
 
