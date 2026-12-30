@@ -267,7 +267,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, uc userv1.UserServiceClient, 
 			spectator := c.IsSpectator()
 
 			h.UnsubscribeRoom(roomID, c)
-			if !spectator && ps != nil {
+			if !spectator && ps != nil && !h.HasParticipant(roomID, c.PlayerID) {
 				_ = ps.Del(context.Background(), c.PlayerID)
 			}
 			publishRoomLeave(h, ps, roomID, c.PlayerID, spectator)
@@ -307,7 +307,9 @@ func publishRoomLeave(h *hub.Hub, ps *presence.Store, roomID, playerID uuid.UUID
 		})
 		return
 	}
-	if ps == nil {
+	// Another socket of the same player is still in the room (second tab, or
+	// a reconnect that overlapped this socket's close): they are not gone.
+	if ps == nil || h.HasParticipant(roomID, playerID) {
 		return
 	}
 	h.Publish(ctx, roomID, hub.Event{

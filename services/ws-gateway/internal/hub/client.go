@@ -169,7 +169,7 @@ func (c *Client) ReadPump() {
 		// always remove it or its listener goroutine leaks.
 		c.hub.UnsubscribePlayer(c.PlayerID, c)
 		_ = c.conn.Close()
-		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() {
+		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() && !c.hub.HasParticipant(c.RoomID, c.PlayerID) {
 			_ = ps.Del(context.Background(), c.PlayerID)
 		}
 	}()

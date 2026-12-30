@@ -162,6 +162,19 @@ func (h *Hub) DisconnectPlayer(playerID uuid.UUID) {
 	}
 }
 
+// HasParticipant reports whether playerID still has a participant (non
+// spectator) connection in the room on this instance. A player can hold
+// several sockets (tabs, or a reconnect that overlaps the old socket's
+// close), and closing one must not mark them offline.
+func (h *Hub) HasParticipant(roomID, playerID uuid.UUID) bool {
+	for _, c := range h.roomClients(roomID) {
+		if c.PlayerID == playerID && !c.IsSpectator() {
+			return true
+		}
+	}
+	return false
+}
+
 // SpectatorCount returns the number of spectators in a room.
 func (h *Hub) SpectatorCount(roomID uuid.UUID) int {
 	h.mu.RLock()

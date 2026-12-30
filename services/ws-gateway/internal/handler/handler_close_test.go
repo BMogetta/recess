@@ -155,3 +155,45 @@ func TestPlayerHandler_SpectatorCloseBroadcastsSpectatorLeft(t *testing.T) {
 		t.Fatalf("expected spectator_count=0 after close, got %v", p)
 	}
 }
+
+// Closing one of two sockets of the same player (second tab, or a reconnect
+// overlapping the old socket's close) must not mark the player offline.
+func TestPlayerHandler_CloseWithAnotherSocketStaysOnline(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	h := hub.New(rdb)
+	ps := presence.New(rdb)
+	playerID, roomID := uuid.New(), uuid.New()
+	gc := &fakeGameClient{participant: true, players: []string{playerID.String()}}
+	ch := watchRoom(t, rdb, roomID)
+
+	first := connectAndSubscribe(t, gc, ps, h, playerID, roomID)
+	second := connectAndSubscribe(t, gc, ps, h, playerID, roomID)
+	_ = first.Close()
+
+	deadline := time.After(500 * time.Millisecond)
+	for done := false; !done; {
+		select {
+		case msg := <-ch:
+			var env sharedws.FilteredEnvelope
+			_ = json.Unmarshal([]byte(msg.Payload), &env)
+			var ev struct {
+				Type    sharedws.EventType `json:"type"`
+				Payload map[string]any     `json:"payload"`
+			}
+			_ = json.Unmarshal(env.Data, &ev)
+			if ev.Type == sharedws.EventPresenceUpdate && ev.Payload["online"] == false {
+				t.Fatal("player marked offline while another socket is still in the room")
+			}
+		case <-deadline:
+			done = true
+		}
+	}
+	if online, _ := ps.IsOnline(context.Background(), playerID); !online {
+		t.Error("presence key deleted while another socket is still connected")
+	}
+
+	_ = second.Close()
+	if p := nextRoomEvent(t, ch, sharedws.EventPresenceUpdate); p["online"] != false {
+		t.Fatalf("expected offline after the last socket closed, got %v", p)
+	}
+}
