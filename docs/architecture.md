@@ -55,6 +55,45 @@ events carry an `event_id` UUID for idempotency. Event structs live in
 
 Full contract map: `shared/contracts.md`.
 
+## Ranked matchmaking
+
+Players join `queue:ranked` (score = MMR from rating-service). Every
+`MATCHMAKER_TICK_INTERVAL` each match-service instance tries `queue:lock`;
+the holder snapshots the queue, evicts entries whose metadata expired (10
+minutes after the last enqueue), and runs the matchmaker in
+`shared/domain/matchmaking/` on the rest.
+
+Pairing rule (ranked is 1v1):
+
+- A pair is acceptable when their MMR gap is at most
+  `(1 - MinQuality) * (BaseSpread + SpreadPerSecond * longest wait)`, where
+  the longest wait is the older of the two players' `joined_at` (a re-queue
+  after a cancelled proposal keeps it; leaving and joining again resets it). Defaults: `BaseSpread` 200, `SpreadPerSecond` 2
+  (`MATCHMAKER_SPREAD_PER_SEC`), `MinQuality` 0.4, so 120 MMR at zero wait
+  plus 1.2 MMR per second. There is no cap; the 10-minute queue limit is the
+  ceiling in practice (840 MMR with the defaults).
+- Candidates are MMR neighbours in the sorted queue. The longest waiter is
+  served first, then the closest pair, then the lowest MMR; equal MMR and
+  join time fall back to player ID, so a tick is deterministic.
+- Players left without a partner when their neighbours are taken are
+  re-evaluated against their new neighbours in the same tick.
+- A player is never queued twice, so nobody is paired with themselves. A
+  single player or the odd one out stays queued.
+
+So a player waits only while nobody in the queue is within their allowed
+gap, and a fresh pair cannot take a neighbour that a longer waiter could
+already be matched with. Each proposal claims both players atomically and re-checks that they
+are still queued and not confirming another match, so a player who left,
+was banned or is still in a ranked session is never proposed.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `MATCHMAKER_TICK_INTERVAL` | `5s` | How often each instance runs a tick (Go duration, must be positive) |
+| `MATCHMAKER_SPREAD_PER_SEC` | `2` | MMR added to the spread per second waited (must be >= 0) |
+
+Invalid values are logged and ignored. `make up-test` uses `1s` and `20` so
+e2e matches form quickly.
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`

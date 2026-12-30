@@ -1,6 +1,7 @@
 package matchmaking_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -302,7 +303,7 @@ func TestMatchmaker_Enqueue_Concurrent(t *testing.T) {
 
 	for i := 0; i < 50; i++ {
 		go func(i int) {
-			mm.Enqueue(newPlayer(string(rune('a'+i%26)), float64(1400+i*10)))
+			mm.Enqueue(newPlayer(fmt.Sprintf("p%d", i), float64(1400+i*10)))
 			done <- struct{}{}
 		}(i)
 	}

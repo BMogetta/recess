@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"os/signal"
@@ -101,12 +102,7 @@ func main() {
 
 	// --- Queue service -------------------------------------------------------
 	rankedGameID := config.Env("RANKED_GAME_ID", queue.DefaultRankedGameID)
-	var queueOpts []queue.Option
-	if v := config.Env("MATCHMAKER_SPREAD_PER_SEC", ""); v != "" {
-		if f, err := strconv.ParseFloat(v, 64); err == nil {
-			queueOpts = append(queueOpts, queue.WithSpreadPerSecond(f))
-		}
-	}
+	tickInterval, queueOpts := loadMatchmakerConfig()
 	queueSvc := queue.New(rdb, ratingClient, lobbyClient, gameClient, rankedGameID, asynqClient, asynqInspector, queueOpts...)
 
 	// Backfill detector — when enabled, injects idle bots into queue for
@@ -144,12 +140,6 @@ func main() {
 		consErr <- sessionCons.Run(ctx)
 	}()
 
-	tickInterval := 5 * time.Second
-	if v := config.Env("MATCHMAKER_TICK_INTERVAL", ""); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			tickInterval = d
-		}
-	}
 	go func() {
 		ticker := time.NewTicker(tickInterval)
 		defer ticker.Stop()
@@ -230,6 +220,33 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("HTTP shutdown error", "error", err)
 	}
+}
+
+// defaultTickInterval is how often each instance runs a matchmaking tick.
+const defaultTickInterval = 5 * time.Second
+
+// loadMatchmakerConfig reads MATCHMAKER_TICK_INTERVAL and
+// MATCHMAKER_SPREAD_PER_SEC. A malformed or out-of-range value keeps the
+// default: a non-positive interval would panic in time.NewTicker, and a
+// negative rate would narrow the spread over time so long waiters never match.
+func loadMatchmakerConfig() (time.Duration, []queue.Option) {
+	tick := defaultTickInterval
+	if v := config.Env("MATCHMAKER_TICK_INTERVAL", ""); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			tick = d
+		} else {
+			slog.Warn("ignoring invalid MATCHMAKER_TICK_INTERVAL", "value", v)
+		}
+	}
+	var opts []queue.Option
+	if v := config.Env("MATCHMAKER_SPREAD_PER_SEC", ""); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 && !math.IsInf(f, 0) {
+			opts = append(opts, queue.WithSpreadPerSecond(f))
+		} else {
+			slog.Warn("ignoring invalid MATCHMAKER_SPREAD_PER_SEC", "value", v)
+		}
+	}
+	return tick, opts
 }
 
 // loadBackfillConfig reads BACKFILL_* env vars into a BackfillConfig.

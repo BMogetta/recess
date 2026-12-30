@@ -20,6 +20,11 @@ export function LeaderboardPanel({ gameId }: Props) {
     queryKey: keys.leaderboard(gameId, includeBots),
     queryFn: () => leaderboard.get(gameId, 20, includeBots),
     enabled: !!gameId,
+    // Ratings change after every ranked game. With the app-wide 30s
+    // staleTime, a player back from a game (or switching games) kept seeing
+    // the board cached before it, e.g. "No ranked games played yet" right
+    // after the game that qualified them, until the next 60s poll.
+    staleTime: 0,
     refetchInterval: 60_000, // poll every 60s
   })
 
