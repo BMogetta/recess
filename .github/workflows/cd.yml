@@ -1,5 +1,18 @@
 name: CD
 
+# Builds, scans, signs and pushes images for main after CI passes.
+#
+# Trust boundary: workflow_run runs in this repository's context with
+# packages: write, id-token: write (cosign identity) and write access to the
+# GitHub Actions cache that release.yml reads, but it checks out the
+# triggering run's head_sha. The `branches: [main]` filter below only
+# compares the head branch NAME, and a fork can name its branch `main`, so a
+# fork pull request whose CI passed would otherwise get its code built and
+# pushed here. Every job therefore also requires the CI run to come from a
+# push (`workflow_run.event == 'push'`) to this repository
+# (`head_repository.full_name == github.repository`). workflow_dispatch needs
+# write access to start and builds a ref of this repository.
+
 on:
   workflow_run:
     workflows: ["CI"]
@@ -43,7 +56,12 @@ env:
 jobs:
   changes:
     name: Detect changes
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    # Fork guard: see the header comment.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
       services: ${{ steps.resolve.outputs.services }}
@@ -66,14 +84,23 @@ jobs:
       # workflow_dispatch (inputs.target).
       - name: Resolve build targets
         id: resolve
+        # Expressions go through env, not into the script text, so no value
+        # can be parsed as shell.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_SHA: ${{ github.sha }}
+          TARGET: ${{ inputs.target }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          FILTER_CHANGES: ${{ steps.filter.outputs.changes }}
+          FILTER_FRONTEND: ${{ steps.filter.outputs.frontend }}
         run: |
           set -euo pipefail
           # Deployable services. paths-filters.yml also has CI-only groups
           # (shared, compose, ...) that must never become build targets.
           all_services='["auth-service","chat-service","game-server","match-service","notification-service","rating-service","user-service","ws-gateway"]'
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            sha="${{ github.sha }}"
-            target="${{ inputs.target }}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            sha="$DISPATCH_SHA"
+            target="$TARGET"
             case "$target" in
               all|all-services)
                 services="$all_services"
@@ -90,10 +117,10 @@ jobs:
               *)            frontend=false ;;
             esac
           else
-            sha="${{ github.event.workflow_run.head_sha }}"
-            raw='${{ steps.filter.outputs.changes }}'
+            sha="$RUN_HEAD_SHA"
+            raw="$FILTER_CHANGES"
             services=$(echo "$raw" | jq -c --argjson all "$all_services" '[.[] | select(. as $n | $all | any(.[]; . == $n))]')
-            frontend='${{ steps.filter.outputs.frontend }}'
+            frontend="$FILTER_FRONTEND"
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "services=$services" >> "$GITHUB_OUTPUT"
@@ -102,7 +129,13 @@ jobs:
   build-services:
     name: "Build: ${{ matrix.service }}"
     needs: changes
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && needs.changes.outputs.services != '[]' }}
+    # Fork guard repeated so this job cannot run on its own: see the header.
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)) &&
+      needs.changes.outputs.services != '[]'
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
     runs-on: ubuntu-24.04-arm
@@ -199,7 +232,13 @@ jobs:
   build-frontend:
     name: "Build: frontend"
     needs: changes
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && needs.changes.outputs.frontend == 'true' }}
+    # Fork guard repeated so this job cannot run on its own: see the header.
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository)) &&
+      needs.changes.outputs.frontend == 'true'
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
     runs-on: ubuntu-24.04-arm
