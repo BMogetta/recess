@@ -223,3 +223,17 @@ func TestModerationText_LengthLimits(t *testing.T) {
 		t.Fatalf("report reason: expected 400, got %d", rec.Code)
 	}
 }
+
+func TestListBans_EmptyIsArray(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := getJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/bans", uuid.New()), manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
+		t.Fatalf("expected [], got %s", got)
+	}
+}

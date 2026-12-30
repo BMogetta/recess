@@ -311,10 +311,7 @@ func (m *mockStore) ListBans(_ context.Context, playerID uuid.UUID) ([]store.Ban
 			out = append(out, b)
 		}
 	}
-	if out == nil {
-		out = []store.Ban{}
-	}
-	return out, nil
+	return out, nil // nil when empty, like a pgx scan loop
 }
 
 // --- Reports -----------------------------------------------------------------

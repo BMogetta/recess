@@ -151,6 +151,11 @@ func handleListBans(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to list bans")
 			return
 		}
+		// A nil slice encodes as null; the admin bans tab calls .filter()
+		// on the result and crashed on a player with no bans.
+		if bans == nil {
+			bans = []store.Ban{}
+		}
 		writeJSON(w, http.StatusOK, bans)
 	}
 }
