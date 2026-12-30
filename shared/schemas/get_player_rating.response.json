@@ -9,7 +9,10 @@
     "display_rating": { "type": "number" },
     "games_played": { "type": "integer" },
     "win_streak": { "type": "integer" },
-    "loss_streak": { "type": "integer" }
+    "loss_streak": { "type": "integer" },
+    "wins": { "type": "integer", "minimum": 0 },
+    "losses": { "type": "integer", "minimum": 0 },
+    "draws": { "type": "integer", "minimum": 0 }
   },
-  "required": ["player_id", "game_id", "display_rating", "games_played", "win_streak", "loss_streak"]
+  "required": ["player_id", "game_id", "display_rating", "games_played", "win_streak", "loss_streak", "wins", "losses", "draws"]
 }

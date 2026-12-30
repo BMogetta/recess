@@ -26,6 +26,7 @@ func newTestEnv(t *testing.T) testEnv {
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
 		testutil.Migration("008_rating_history_unique.up.sql"),
+		testutil.Migration("015_rating_win_loss_draw.up.sql"),
 	)
 
 	s, err := store.New(context.Background(), dsn)
@@ -159,6 +160,50 @@ func TestUpsertAndGetRating(t *testing.T) {
 	}
 	if r.WinStreak != 3 {
 		t.Errorf("expected win streak 3, got %d", r.WinStreak)
+	}
+}
+
+// Wins, losses and draws round-trip through the upsert, the single and batch
+// reads, the leaderboard, and the locked read ApplyRatings hands to compute.
+func TestWinLossDrawRoundTrip(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	p1 := env.seedPlayer(t, "alice")
+
+	if err := env.store.UpsertRatings(ctx, []*store.PlayerRating{
+		{PlayerID: p1, GameID: "tictactoe", MMR: 1550, DisplayRating: 1540, GamesPlayed: 9, Wins: 5, Losses: 3, Draws: 1},
+	}, nil); err != nil {
+		t.Fatalf("UpsertRatings: %v", err)
+	}
+
+	check := func(where string, r *store.PlayerRating) {
+		t.Helper()
+		if r.Wins != 5 || r.Losses != 3 || r.Draws != 1 {
+			t.Errorf("%s: W/L/D = %d/%d/%d, want 5/3/1", where, r.Wins, r.Losses, r.Draws)
+		}
+	}
+	r, err := env.store.GetRating(ctx, p1, "tictactoe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("GetRating", r)
+	batch, err := env.store.GetRatings(ctx, []uuid.UUID{p1}, "tictactoe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("GetRatings", batch[p1])
+	lb, err := env.store.GetLeaderboard(ctx, "tictactoe", 10, 0, 1, false)
+	if err != nil || len(lb) != 1 {
+		t.Fatalf("GetLeaderboard: %v (%d rows)", err, len(lb))
+	}
+	check("GetLeaderboard", &lb[0].PlayerRating)
+	err = env.store.ApplyRatings(ctx, "tictactoe", []uuid.UUID{p1},
+		func(cur map[uuid.UUID]*store.PlayerRating) ([]*store.PlayerRating, []store.HistoryEntry, error) {
+			check("ApplyRatings", cur[p1])
+			return nil, nil, nil
+		})
+	if err != nil {
+		t.Fatalf("ApplyRatings: %v", err)
 	}
 }
 

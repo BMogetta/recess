@@ -33,6 +33,9 @@ type PlayerRating struct {
 	GamesPlayed   int
 	WinStreak     int
 	LossStreak    int
+	Wins          int
+	Losses        int
+	Draws         int
 	UpdatedAt     time.Time
 }
 
@@ -121,14 +124,14 @@ func (s *pgStore) Close() {
 func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error) {
 	const q = `
 		SELECT player_id, game_id, mmr, display_rating, games_played,
-		       win_streak, loss_streak, updated_at
+		       win_streak, loss_streak, wins, losses, draws, updated_at
 		FROM ratings.ratings
 		WHERE player_id = $1 AND game_id = $2`
 
 	pr := &PlayerRating{}
 	err := s.db.QueryRow(ctx, q, playerID, gameID).Scan(
 		&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
-		&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
+		&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.Wins, &pr.Losses, &pr.Draws, &pr.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// A player with no rated games yet starts at the default rating.
@@ -164,7 +167,7 @@ func (s *pgStore) GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID 
 
 	const q = `
 		SELECT player_id, game_id, mmr, display_rating, games_played,
-		       win_streak, loss_streak, updated_at
+		       win_streak, loss_streak, wins, losses, draws, updated_at
 		FROM ratings.ratings
 		WHERE player_id = ANY($1) AND game_id = $2`
 
@@ -178,7 +181,7 @@ func (s *pgStore) GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID 
 		pr := &PlayerRating{}
 		if err := rows.Scan(
 			&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
-			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
+			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.Wins, &pr.Losses, &pr.Draws, &pr.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan rating row: %w", err)
 		}
@@ -194,7 +197,7 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 	// covers both modes.
 	const q = `
 		SELECT r.player_id, r.game_id, r.mmr, r.display_rating, r.games_played,
-		       r.win_streak, r.loss_streak, r.updated_at,
+		       r.win_streak, r.loss_streak, r.wins, r.losses, r.draws, r.updated_at,
 		       p.username, p.is_bot, p.bot_profile
 		FROM ratings.ratings r
 		JOIN players p ON p.id = r.player_id
@@ -216,7 +219,8 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 		row := &LeaderboardRow{}
 		if err := rows.Scan(
 			&row.PlayerID, &row.GameID, &row.MMR, &row.DisplayRating,
-			&row.GamesPlayed, &row.WinStreak, &row.LossStreak, &row.UpdatedAt,
+			&row.GamesPlayed, &row.WinStreak, &row.LossStreak,
+			&row.Wins, &row.Losses, &row.Draws, &row.UpdatedAt,
 			&row.Username, &row.IsBot, &row.BotProfile,
 		); err != nil {
 			return nil, fmt.Errorf("scan leaderboard row: %w", err)
@@ -281,7 +285,7 @@ func (s *pgStore) ApplyRatings(ctx context.Context, gameID string, playerIDs []u
 
 	rows, err := tx.Query(ctx, `
 		SELECT player_id, game_id, mmr, display_rating, games_played,
-		       win_streak, loss_streak, updated_at
+		       win_streak, loss_streak, wins, losses, draws, updated_at
 		FROM ratings.ratings
 		WHERE player_id = ANY($1) AND game_id = $2
 		ORDER BY player_id
@@ -294,7 +298,7 @@ func (s *pgStore) ApplyRatings(ctx context.Context, gameID string, playerIDs []u
 		pr := &PlayerRating{}
 		if err := rows.Scan(
 			&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
-			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.UpdatedAt,
+			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.Wins, &pr.Losses, &pr.Draws, &pr.UpdatedAt,
 		); err != nil {
 			rows.Close()
 			return fmt.Errorf("scan locked rating: %w", err)
@@ -345,20 +349,24 @@ func writeRatings(ctx context.Context, tx pgx.Tx, updates []*PlayerRating, histo
 
 	const upsertQ = `
 		INSERT INTO ratings.ratings (player_id, game_id, mmr, display_rating, games_played,
-		                             win_streak, loss_streak, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,NOW())
+		                             win_streak, loss_streak, wins, losses, draws, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
 		ON CONFLICT (player_id, game_id) DO UPDATE SET
 			mmr            = EXCLUDED.mmr,
 			display_rating = EXCLUDED.display_rating,
 			games_played   = EXCLUDED.games_played,
 			win_streak     = EXCLUDED.win_streak,
 			loss_streak    = EXCLUDED.loss_streak,
+			wins           = EXCLUDED.wins,
+			losses         = EXCLUDED.losses,
+			draws          = EXCLUDED.draws,
 			updated_at     = NOW()`
 
 	for _, u := range updates {
 		if _, err := tx.Exec(ctx, upsertQ,
 			u.PlayerID, u.GameID, u.MMR, u.DisplayRating,
 			u.GamesPlayed, u.WinStreak, u.LossStreak,
+			u.Wins, u.Losses, u.Draws,
 		); err != nil {
 			return fmt.Errorf("upsert rating %s: %w", u.PlayerID, err)
 		}

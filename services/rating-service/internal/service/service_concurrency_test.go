@@ -27,6 +27,7 @@ func TestProcessGameFinished_ConcurrentEventsForSamePlayer_NoLostUpdate(t *testi
 		testutil.MigrationRating,
 		testutil.MigrationBotProfile,
 		testutil.Migration("008_rating_history_unique.up.sql"),
+		testutil.Migration("015_rating_win_loss_draw.up.sql"),
 	)
 	ctx := context.Background()
 	st, err := store.New(ctx, dsn)

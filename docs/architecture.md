@@ -211,6 +211,13 @@ How a session becomes an update:
   mean pairwise score: above 0.5 is a win, below a loss, exactly 0.5 a draw.
 - MMR is hidden (gRPC only). The public `display_rating` moves 15% of the
   way toward MMR each game.
+- Each rated session also adds one to the player's `wins`, `losses` or
+  `draws` in `ratings.ratings`, from the per-player outcome (`forfeit` counts
+  as a loss), in the same transaction as the MMR, so a redelivered event does
+  not count twice. Cooperative and unrated sessions never count. The
+  leaderboard and `GET /api/v1/players/{id}/ratings/{game_id}` return the
+  three counts; the frontend leaderboard shows games, W, L, D and win rate
+  (wins over W + L + D).
 
 Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
 as a ranked session for it finishes, starting from 1500. Leaderboards are per
