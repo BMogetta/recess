@@ -386,14 +386,14 @@ Open the project (Your profile > Projects > Recess) and:
    on workflow.
 5. **Check the defaults.** Workflows > *Item closed* and *Pull request
    merged*: Status = Done, both on.
-6. **Auto-add from both repositories.** Workflows > *Auto-add to project* >
-   Edit > Repository: `recess` > Filter: `is:issue,pr is:open` > Save and
-   turn on workflow. Then `...` next to the workflow > Duplicate workflow >
-   Repository: `recess-deploy`, same filter > Save and turn on. If the plan
-   limit refuses a second auto-add workflow, keep it on `recess` and add
-   `recess-deploy` items with
-   `bash scripts/github/issue-status.sh N "Ready" --repo BMogetta/recess-deploy`.
-   Auto-add only picks up items created or updated after it is turned on.
+6. **Auto-add from `recess`.** Workflows > *Auto-add to project* > Edit >
+   Repository: `recess` > Filter: `is:issue,pr is:open` > Save and turn on
+   workflow. The free plan allows one auto-add workflow, so `recess-deploy`
+   has none: its issues are added when they are created (`/new-issue` runs
+   `bash scripts/github/issue-status.sh N "Ready" --repo BMogetta/recess-deploy`).
+   On a paid plan, duplicate the workflow for `recess-deploy` with the same
+   filter. Auto-add only picks up items created or updated after it is
+   turned on.
 7. **Optional**: Settings > Actions > General > Fork pull request workflows
    > "Require approval for all external contributors", then set
    `approval_policy` to `all_external_contributors` in
