@@ -122,6 +122,16 @@ describe('WsDevtools', () => {
     expect(screen.getByTestId('filter-input')).toBeInTheDocument()
   })
 
+  it('labels the filter input and leaves its focus ring to the stylesheet', () => {
+    render(<WsDevtools />)
+    fireEvent.click(screen.getByTestId('filter-mode-include'))
+    const input = screen.getByTestId('filter-input')
+    expect(input).toHaveAccessibleName('Event types to filter')
+    // Inline styles are not seen by the CSS rules check: the focus ring
+    // lives in the stylesheet.
+    expect(input.style.length).toBe(0)
+  })
+
   it('exclude mode shows filter input', () => {
     render(<WsDevtools />)
     fireEvent.click(screen.getByTestId('filter-mode-exclude'))

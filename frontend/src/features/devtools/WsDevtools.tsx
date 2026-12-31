@@ -3,6 +3,7 @@ import { useClipboard } from '@/hooks/useClipboard'
 import type { WsEventType } from '@/lib/ws'
 import { testId } from '@/utils/testId'
 import { type CapturedEvent, useWsDevtoolsStore } from './store'
+import styles from './WsDevtools.module.css'
 
 // ---------------------------------------------------------------------------
 // Filter mode
@@ -296,18 +297,8 @@ export function WsDevtools() {
             value={filterInput}
             onChange={e => setFilterInput(e.target.value)}
             placeholder='move_applied, game_over...'
-            style={{
-              flex: 1,
-              minWidth: 120,
-              padding: '3px 7px',
-              fontSize: 11,
-              border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
-              borderRadius: 3,
-              background: 'transparent',
-              color: 'var(--color-text-primary, #e8e4d9)',
-              outline: 'none',
-              fontFamily: 'var(--font-mono, monospace)',
-            }}
+            aria-label='Event types to filter'
+            className={styles.filterInput}
           />
         )}
 
