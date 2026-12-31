@@ -91,6 +91,10 @@ type Effective struct {
 	ExplorationC     float64 `json:"exploration_c"`
 	Aggressiveness   float64 `json:"aggressiveness"`
 	RiskAversion     float64 `json:"risk_aversion"`
+	// Left out at 0, so results from before the final-choice axes read as
+	// what they played: the most visited move, no root-level style.
+	Temperature float64 `json:"temperature,omitempty"`
+	StyleMargin float64 `json:"style_margin,omitempty"`
 }
 
 // ParseConfig decodes a configuration file, rejecting unknown fields.
@@ -236,6 +240,8 @@ func expand(g Game, e ConfigEntry) ([]Configuration, error) {
 				ExplorationC:     cfg.ExplorationC,
 				Aggressiveness:   cfg.Personality.Aggressiveness,
 				RiskAversion:     cfg.Personality.RiskAversion,
+				Temperature:      cfg.Personality.Temperature,
+				StyleMargin:      cfg.Personality.StyleMargin,
 			},
 		})
 	}

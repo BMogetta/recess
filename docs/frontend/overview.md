@@ -292,6 +292,41 @@ Session-specific endpoints (move, surrender, rematch, pause, etc.) are in `src/l
 
 The gateway URL is built by `wsPlayerUrl(playerId)`; room subscription is handled in-band by the `GatewaySocket`.
 
+## Feature flags
+
+Components read Unleash flags with `useFlag` / `useFlagsStatus` from
+`@unleash/proxy-client-react`, by the names in `Flags` (`src/lib/flags.ts`).
+Until flags are ready every gate keeps its own default, so a page renders the
+same with flags unreachable.
+
+The client reads the read-only Unleash frontend API on the app's own origin,
+at `/flags` (polled every 15 s). The edge proxy rewrites `/flags/*` to
+Unleash's `/api/frontend/*`: Traefik's file provider in compose
+(`infra/traefik/config/unleash.yml`), the cluster's IngressRoute in
+recess-deploy. Nothing about Unleash is baked into the bundle, so one image
+works in every environment.
+
+The client key is a frontend-scoped Unleash token (read-only, one
+environment; the environment comes from the token). It differs per
+environment, so it arrives at runtime:
+
+- The frontend container reads `UNLEASH_FRONTEND_TOKEN` at start and
+  `docker-entrypoint.d/40-runtime-config.sh` writes it into `/config.js`
+  (`window.__RECESS_CONFIG__`), which nginx serves uncached and `index.html`
+  loads before the app. The file lives under `/var/cache/nginx`, so a
+  read-only root filesystem works.
+- The Vite dev and preview servers serve the same script from the same env
+  var (`vite-plugins/runtimeConfig.ts`).
+- Empty, unset or malformed (anything but token characters): the client never
+  starts and every flag stays at its default.
+
+Every visitor can read this token, so it must never be an admin or backend
+token. In compose, Unleash creates the frontend token from
+`INIT_FRONTEND_API_TOKENS` on first start, and the frontend container and the
+dev server get the same value (`UNLEASH_FRONTEND_TOKEN` in `.env`, with a dev
+default). Unleash creates `INIT_*` tokens only while its token table is
+empty, so a volume from before this token needs `make reset`.
+
 ## i18n
 
 Two languages supported: English (`en.json`) and Spanish (`es.json`) in `src/locales/`.

@@ -388,7 +388,14 @@ func describe(c bench.Configuration) string {
 		return " (anchor)"
 	}
 	e := c.Effective
-	return fmt.Sprintf(" (%s: %d it, %d det, C %.2g)", c.Profile, e.Iterations, e.Determinizations, e.ExplorationC)
+	extra := ""
+	if e.Temperature > 0 {
+		extra += fmt.Sprintf(", T %.2g", e.Temperature)
+	}
+	if e.StyleMargin > 0 {
+		extra += fmt.Sprintf(", style %.2g (A %.2g, R %.2g)", e.StyleMargin, e.Aggressiveness, e.RiskAversion)
+	}
+	return fmt.Sprintf(" (%s: %d it, %d det, C %.2g%s)", c.Profile, e.Iterations, e.Determinizations, e.ExplorationC, extra)
 }
 
 func thinkNote(ms float64) string {

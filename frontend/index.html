@@ -23,6 +23,8 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Runtime config (feature flag token), written by the container at start. Must run before the app. -->
+    <script vite-ignore src="/config.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
