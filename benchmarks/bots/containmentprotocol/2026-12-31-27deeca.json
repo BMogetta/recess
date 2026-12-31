@@ -1,0 +1,2537 @@
+{
+ "schema_version": 2,
+ "game": "containmentprotocol",
+ "started_at": "2026-12-31T07:07:06Z",
+ "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
+ "go_version": "go1.26.12",
+ "seed": 1,
+ "deals": 20,
+ "table_size": 3,
+ "settings": {
+  "variant": "base"
+ },
+ "workers": 2,
+ "duration_seconds": 29,
+ "model": {
+  "name": "cooperative",
+  "scale": "success_rate",
+  "anchor": "",
+  "prior_games": 0,
+  "bootstrap": 1000,
+  "ci_level": 0.95
+ },
+ "configurations": [
+  {
+   "name": "random",
+   "kind": "random"
+  },
+  {
+   "name": "greedy",
+   "kind": "greedy"
+  },
+  {
+   "name": "policy",
+   "kind": "bot",
+   "group": "policy",
+   "profile": "medium",
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  }
+ ],
+ "games": [
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 23,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2.838,
+    2.037,
+    1.8290000000000002
+   ],
+   "decisions": [
+    8,
+    8,
+    7
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 1,
+     "plays": 3,
+     "turns": 8
+    },
+    {
+     "clues": 5,
+     "discards": 1,
+     "plays": 2,
+     "turns": 8
+    },
+    {
+     "clues": 4,
+     "discards": 3,
+     "turns": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.426,
+    0.42600000000000005,
+    0.422
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ],
+   "counters": [
+    {
+     "clues": 1,
+     "plays": 1,
+     "turns": 2
+    },
+    {
+     "discards": 1,
+     "plays": 1,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 39,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3.662,
+    3.3359999999999994,
+    3.5610000000000004
+   ],
+   "decisions": [
+    13,
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "clues": 8,
+     "discards": 5,
+     "turns": 13
+    },
+    {
+     "clues": 6,
+     "discards": 6,
+     "plays": 1,
+     "turns": 13
+    },
+    {
+     "clues": 5,
+     "discards": 4,
+     "plays": 4,
+     "turns": 13
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.0070000000000001,
+    0.675,
+    0.474
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ],
+   "counters": [
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 3,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 1,
+     "turns": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.205,
+    1.418,
+    0.958
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 2,
+     "plays": 1,
+     "turns": 7
+    },
+    {
+     "clues": 1,
+     "discards": 1,
+     "plays": 4,
+     "turns": 6
+    },
+    {
+     "clues": 3,
+     "discards": 2,
+     "plays": 1,
+     "turns": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 12,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.63,
+    0.5660000000000001,
+    0.807
+   ],
+   "decisions": [
+    4,
+    4,
+    4
+   ],
+   "counters": [
+    {
+     "clues": 2,
+     "discards": 2,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 2,
+     "turns": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.344,
+    1.054,
+    1.112
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "clues": 3,
+     "discards": 1,
+     "plays": 3,
+     "turns": 7
+    },
+    {
+     "clues": 3,
+     "discards": 1,
+     "plays": 2,
+     "turns": 6
+    },
+    {
+     "clues": 5,
+     "discards": 1,
+     "turns": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.572,
+    0.6649999999999999,
+    0.515
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ],
+   "counters": [
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 1,
+     "plays": 2,
+     "turns": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.557,
+    0.499,
+    0.34199999999999997
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ],
+   "counters": [
+    {
+     "clues": 2,
+     "plays": 2,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 2,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 1,
+     "turns": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.054,
+    0.9,
+    0.9790000000000001
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 2,
+     "plays": 1,
+     "turns": 7
+    },
+    {
+     "clues": 4,
+     "discards": 1,
+     "plays": 1,
+     "turns": 6
+    },
+    {
+     "clues": 3,
+     "discards": 2,
+     "plays": 1,
+     "turns": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.664,
+    0.826,
+    0.705
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 2,
+     "discards": 2,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 3,
+     "plays": 2,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 16,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.691,
+    0.672,
+    0.9390000000000001
+   ],
+   "decisions": [
+    6,
+    5,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 1,
+     "plays": 1,
+     "turns": 6
+    },
+    {
+     "clues": 1,
+     "discards": 2,
+     "plays": 2,
+     "turns": 5
+    },
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 2,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.174,
+    0.245,
+    0.246
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ],
+   "counters": [
+    {
+     "clues": 1,
+     "plays": 1,
+     "turns": 2
+    },
+    {
+     "clues": 1,
+     "plays": 1,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.5770000000000001,
+    0.7849999999999999,
+    0.609
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 2,
+     "discards": 2,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 4,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 2,
+     "discards": 2,
+     "plays": 1,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 31,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.6099999999999999,
+    1.2109999999999999,
+    1.4020000000000001
+   ],
+   "decisions": [
+    11,
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "clues": 6,
+     "discards": 2,
+     "plays": 3,
+     "turns": 11
+    },
+    {
+     "clues": 3,
+     "discards": 5,
+     "plays": 2,
+     "turns": 10
+    },
+    {
+     "clues": 8,
+     "discards": 2,
+     "turns": 10
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 17,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.7729999999999999,
+    0.673,
+    0.587
+   ],
+   "decisions": [
+    6,
+    6,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 3,
+     "discards": 1,
+     "plays": 2,
+     "turns": 6
+    },
+    {
+     "clues": 3,
+     "discards": 2,
+     "plays": 1,
+     "turns": 6
+    },
+    {
+     "clues": 3,
+     "discards": 1,
+     "plays": 1,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 10,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.355,
+    0.31599999999999995,
+    0.32099999999999995
+   ],
+   "decisions": [
+    4,
+    3,
+    3
+   ],
+   "counters": [
+    {
+     "clues": 1,
+     "discards": 1,
+     "plays": 2,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 1,
+     "turns": 3
+    },
+    {
+     "clues": 1,
+     "plays": 2,
+     "turns": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 12,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.554,
+    0.5680000000000001,
+    0.47
+   ],
+   "decisions": [
+    4,
+    4,
+    4
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 1,
+     "turns": 4
+    },
+    {
+     "clues": 2,
+     "plays": 2,
+     "turns": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.6549999999999999,
+    0.573,
+    0.497
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 4,
+     "discards": 1,
+     "turns": 5
+    },
+    {
+     "clues": 2,
+     "discards": 1,
+     "plays": 2,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 16,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.758,
+    0.5559999999999999,
+    0.607
+   ],
+   "decisions": [
+    6,
+    5,
+    5
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "plays": 2,
+     "turns": 6
+    },
+    {
+     "clues": 2,
+     "discards": 2,
+     "plays": 1,
+     "turns": 5
+    },
+    {
+     "clues": 4,
+     "plays": 1,
+     "turns": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 7,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1405.2730000000001,
+    986.3240000000001,
+    542.078
+   ],
+   "decisions": [
+    3,
+    2,
+    2
+   ],
+   "counters": [
+    {
+     "plays": 3,
+     "turns": 3
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1448.723,
+    1317.749,
+    641.946
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1606.23,
+    1491.982,
+    1342.679
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    849.451,
+    596.895,
+    301.407
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1051.331,
+    725.074,
+    415.078
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1376.172,
+    1134.894,
+    507.642
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1512.4009999999998,
+    916.4000000000001,
+    665.45
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1195.972,
+    566.914,
+    783.583
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1104.761,
+    938.515,
+    512.408
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1279.13,
+    460.835,
+    299.608
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1686.869,
+    971.5730000000001,
+    887.1189999999999
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1328.328,
+    645.458,
+    349.622
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 8,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2272.4010000000003,
+    2241.615,
+    1932.756
+   ],
+   "decisions": [
+    3,
+    3,
+    2
+   ],
+   "counters": [
+    {
+     "plays": 3,
+     "turns": 3
+    },
+    {
+     "plays": 3,
+     "turns": 3
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    933.993,
+    588.719,
+    304.953
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1335.715,
+    915.95,
+    409.041
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1154.0529999999999,
+    1233.9189999999999,
+    562.187
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1330.748,
+    713.172,
+    743.704
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1144.802,
+    740.655,
+    533.87
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 2,
+     "turns": 2
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    867.416,
+    510.125,
+    383.786
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1004.135,
+    567.686,
+    308.252
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ],
+   "counters": [
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    },
+    {
+     "plays": 1,
+     "turns": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 24,
+   "max_score": 25,
+   "think_ms": [
+    7.215,
+    7.522000000000001,
+    7.564000000000001
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 8,
+     "discards": 5,
+     "plays": 7,
+     "turns": 20
+    },
+    {
+     "clues": 4,
+     "discards": 2,
+     "plays": 13,
+     "turns": 19
+    },
+    {
+     "clues": 9,
+     "discards": 6,
+     "plays": 4,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    7.418000000000001,
+    7.012,
+    6.469999999999999
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 11,
+     "discards": 5,
+     "plays": 3,
+     "turns": 19
+    },
+    {
+     "clues": 7,
+     "discards": 6,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 3,
+     "discards": 8,
+     "plays": 8,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    8.098,
+    7.396000000000001,
+    7.97
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ],
+   "counters": [
+    {
+     "clues": 13,
+     "discards": 3,
+     "plays": 4,
+     "turns": 20
+    },
+    {
+     "clues": 6,
+     "discards": 6,
+     "plays": 8,
+     "turns": 20
+    },
+    {
+     "clues": 3,
+     "discards": 7,
+     "plays": 10,
+     "turns": 20
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    7.742000000000001,
+    6.87,
+    7.277
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 8,
+     "plays": 8,
+     "turns": 20
+    },
+    {
+     "clues": 8,
+     "discards": 5,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 8,
+     "discards": 3,
+     "plays": 8,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    7.601000000000001,
+    8.317,
+    6.953
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 7,
+     "plays": 9,
+     "turns": 20
+    },
+    {
+     "clues": 6,
+     "discards": 8,
+     "plays": 6,
+     "turns": 20
+    },
+    {
+     "clues": 12,
+     "discards": 5,
+     "plays": 2,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    7.122999999999999,
+    7.8370000000000015,
+    8.107999999999999
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 5,
+     "discards": 8,
+     "plays": 7,
+     "turns": 20
+    },
+    {
+     "clues": 6,
+     "discards": 7,
+     "plays": 7,
+     "turns": 20
+    },
+    {
+     "clues": 11,
+     "discards": 5,
+     "plays": 3,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    7.729,
+    8.247000000000002,
+    6.8740000000000006
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 8,
+     "discards": 4,
+     "plays": 8,
+     "turns": 20
+    },
+    {
+     "clues": 9,
+     "discards": 7,
+     "plays": 4,
+     "turns": 20
+    },
+    {
+     "clues": 4,
+     "discards": 5,
+     "plays": 10,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    8.085999999999999,
+    7.537999999999999,
+    6.575
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 8,
+     "discards": 7,
+     "plays": 5,
+     "turns": 20
+    },
+    {
+     "clues": 8,
+     "discards": 6,
+     "plays": 5,
+     "turns": 19
+    },
+    {
+     "clues": 5,
+     "discards": 5,
+     "plays": 9,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    8.759,
+    7.4430000000000005,
+    8.127
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ],
+   "counters": [
+    {
+     "clues": 10,
+     "discards": 6,
+     "plays": 4,
+     "turns": 20
+    },
+    {
+     "clues": 9,
+     "discards": 7,
+     "plays": 4,
+     "turns": 20
+    },
+    {
+     "clues": 4,
+     "discards": 7,
+     "plays": 9,
+     "turns": 20
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 16,
+   "max_score": 25,
+   "think_ms": [
+    8.539000000000001,
+    7.568999999999999,
+    8.492999999999999
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ],
+   "counters": [
+    {
+     "clues": 7,
+     "discards": 6,
+     "plays": 7,
+     "turns": 20
+    },
+    {
+     "clues": 7,
+     "discards": 9,
+     "plays": 4,
+     "turns": 20
+    },
+    {
+     "clues": 9,
+     "discards": 6,
+     "plays": 5,
+     "turns": 20
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    7.497,
+    7.436999999999999,
+    7.406
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 6,
+     "discards": 8,
+     "plays": 6,
+     "turns": 20
+    },
+    {
+     "clues": 10,
+     "discards": 3,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 4,
+     "discards": 5,
+     "plays": 10,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    7.079,
+    7.730999999999998,
+    6.668000000000001
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 10,
+     "discards": 4,
+     "plays": 6,
+     "turns": 20
+    },
+    {
+     "clues": 3,
+     "discards": 5,
+     "plays": 11,
+     "turns": 19
+    },
+    {
+     "clues": 7,
+     "discards": 7,
+     "plays": 5,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 56,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    6.896999999999999,
+    6.752999999999999,
+    7.127999999999998
+   ],
+   "decisions": [
+    19,
+    19,
+    18
+   ],
+   "counters": [
+    {
+     "clues": 5,
+     "discards": 4,
+     "plays": 10,
+     "turns": 19
+    },
+    {
+     "clues": 9,
+     "discards": 4,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 5,
+     "discards": 8,
+     "plays": 5,
+     "turns": 18
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    7.374,
+    8.24,
+    6.71
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 7,
+     "discards": 5,
+     "plays": 8,
+     "turns": 20
+    },
+    {
+     "clues": 6,
+     "discards": 5,
+     "plays": 9,
+     "turns": 20
+    },
+    {
+     "clues": 9,
+     "discards": 5,
+     "plays": 5,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    7.922,
+    7.691000000000001,
+    7.086
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 7,
+     "discards": 8,
+     "plays": 5,
+     "turns": 20
+    },
+    {
+     "clues": 3,
+     "discards": 9,
+     "plays": 8,
+     "turns": 20
+    },
+    {
+     "clues": 12,
+     "discards": 3,
+     "plays": 4,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    7.553,
+    7.767000000000001,
+    7.244999999999999
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 8,
+     "discards": 7,
+     "plays": 5,
+     "turns": 20
+    },
+    {
+     "clues": 8,
+     "discards": 5,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 5,
+     "discards": 6,
+     "plays": 8,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    7.526999999999999,
+    6.571999999999999,
+    7.091000000000001
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 6,
+     "discards": 7,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 8,
+     "discards": 5,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 6,
+     "discards": 4,
+     "plays": 9,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 18,
+   "max_score": 25,
+   "think_ms": [
+    7.293999999999999,
+    7.785999999999999,
+    6.895
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 4,
+     "discards": 7,
+     "plays": 9,
+     "turns": 20
+    },
+    {
+     "clues": 10,
+     "discards": 4,
+     "plays": 5,
+     "turns": 19
+    },
+    {
+     "clues": 6,
+     "discards": 8,
+     "plays": 5,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    7.7029999999999985,
+    7.077000000000002,
+    6.827000000000001
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 10,
+     "discards": 5,
+     "plays": 4,
+     "turns": 19
+    },
+    {
+     "clues": 5,
+     "discards": 8,
+     "plays": 6,
+     "turns": 19
+    },
+    {
+     "clues": 5,
+     "discards": 5,
+     "plays": 9,
+     "turns": 19
+    }
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    7.946,
+    7.552,
+    7.290000000000001
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ],
+   "counters": [
+    {
+     "clues": 12,
+     "discards": 5,
+     "plays": 3,
+     "turns": 20
+    },
+    {
+     "clues": 3,
+     "discards": 8,
+     "plays": 9,
+     "turns": 20
+    },
+    {
+     "clues": 6,
+     "discards": 3,
+     "plays": 10,
+     "turns": 19
+    }
+   ]
+  }
+ ],
+ "cooperative": [
+  {
+   "name": "random",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 0,
+   "score_low": 0,
+   "score_high": 0,
+   "max_score": 25,
+   "avg_think_ms": 0.172
+  },
+  {
+   "name": "greedy",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 0,
+   "score_low": 0,
+   "score_high": 0,
+   "max_score": 25,
+   "avg_think_ms": 621.753
+  },
+  {
+   "name": "policy",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 19.7,
+   "score_low": 18.65,
+   "score_high": 20.65,
+   "max_score": 25,
+   "avg_think_ms": 0.384
+  }
+ ],
+ "metrics": [
+  {
+   "name": "clue_share",
+   "label": "Clues among turns",
+   "num": "clues",
+   "den": "turns",
+   "percent": true
+  },
+  {
+   "name": "play_share",
+   "label": "Plays among turns",
+   "num": "plays",
+   "den": "turns",
+   "percent": true
+  },
+  {
+   "name": "discard_share",
+   "label": "Discards among turns",
+   "num": "discards",
+   "den": "turns",
+   "percent": true
+  },
+  {
+   "name": "turns",
+   "label": "Turns per seat per game",
+   "num": "turns"
+  }
+ ],
+ "behaviour": [
+  {
+   "name": "random",
+   "games": 60,
+   "values": {
+    "clue_share": 0.5294,
+    "discard_share": 0.2136,
+    "play_share": 0.257,
+    "turns": 5.3833
+   }
+  },
+  {
+   "name": "greedy",
+   "games": 60,
+   "values": {
+    "clue_share": 0,
+    "discard_share": 0,
+    "play_share": 1,
+    "turns": 1.5167
+   }
+  },
+  {
+   "name": "policy",
+   "games": 60,
+   "values": {
+    "clue_share": 0.3608,
+    "discard_share": 0.2991,
+    "play_share": 0.3402,
+    "turns": 19.45
+   }
+  }
+ ]
+}

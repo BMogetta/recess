@@ -26,12 +26,24 @@ configuration, the seed and every game, so any statistic can be recomputed.
   seats swapped, so deal luck and the first-move advantage cancel out.
 - **Cooperative games** report success rate (Wilson interval) and mean team
   score (bootstrap interval) per configuration instead of ratings.
+- **Mistakes**: a high-budget reference search re-plays a sample of the
+  decisions from the view the bot had. A decision agrees when the bot chose
+  the reference's best move; otherwise its mistake is the expected result
+  (win probability, or the adapter's evaluation where rollouts stop early)
+  the reference gives its best move minus the one it gives the chosen move,
+  each valued by a search restricted to that move, clipped at 0. Few large
+  mistakes and many small ones are different players at the same rating.
+  The reference shares the adapter's heuristics, so treat differences under
+  5% as noise.
+- **Behaviour**: counters each game reports for every move (how often a
+  card kind is played, sales per round, and so on), per configuration, to
+  show whether a parameter changes how a bot plays or only how well.
 
 ## borderwatch
 
-Latest run: `borderwatch/2026-12-31-3d7ea92.json` (2026-12-31, commit `3d7ea92`), 168 games, 3 deals per pairing, seed 1, 6 min. 1 run(s) on record.
+Latest run: `borderwatch/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 168 games, 3 deals per pairing, seed 1, 18 min. 2 run(s) on record, 1 with these settings (the charts show only those).
 
-Settings: `game_mode=base`.
+Settings: `game_mode=orders`.
 
 ![Rating over commits](borderwatch/history.svg)
 
@@ -39,14 +51,14 @@ Settings: `game_mode=base`.
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `hard` (hard: 2000 it, 30 det, C 1) | 651 | 522 to 800 | 35 | 0 | 7 | 83.3% | 943 ms |
-| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 581 | 446 to 722 | 31 | 0 | 11 | 73.8% | 111 ms |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 533 | 400 to 665 | 28 | 0 | 14 | 66.7% | 157 ms |
-| `easy` (easy: 100 it, 5 det, C 2) | 442 | 307 to 575 | 22 | 0 | 20 | 52.4% | 32 ms |
-| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 427 | 308 to 564 | 21 | 0 | 21 | 50.0% | 35 ms |
-| `greedy` (anchor) | 366 | 223 to 488 | 17 | 0 | 25 | 40.5% | 52 ms |
-| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 318 | 186 to 451 | 14 | 0 | 28 | 33.3% | 13 ms |
-| `random` (anchor) | 0 | 0 to 0 | 0 | 0 | 42 | 0.0% | 0.17 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 688 | 556 to 838 | 35 | 0 | 7 | 83.3% | 382 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 650 | 512 to 786 | 33 | 0 | 9 | 78.6% | 89 ms |
+| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 632 | 493 to 771 | 32 | 0 | 10 | 76.2% | 56 ms |
+| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 465 | 335 to 603 | 22 | 0 | 20 | 52.4% | 19 ms |
+| `easy` (easy: 100 it, 5 det, C 2) | 448 | 323 to 578 | 21 | 0 | 21 | 50.0% | 18 ms |
+| `greedy` (anchor) | 312 | 183 to 442 | 13 | 0 | 29 | 31.0% | 22 ms |
+| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 294 | 157 to 424 | 12 | 0 | 30 | 28.6% | 6 ms |
+| `random` (anchor) | 0 | 0 to 0 | 0 | 0 | 42 | 0.0% | 0.10 ms |
 
 Draw parameter (Davidson nu): 0.000.
 
@@ -55,19 +67,52 @@ Draw parameter (Davidson nu): 0.000.
 | | `random` | `greedy` | `easy` | `medium` | `hard` | `budget@iterations=30` | `budget@iterations=100` | `budget@iterations=300` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `random` | | 0% (0-0-6) | 0% (0-0-6) | 0% (0-0-6) | 0% (0-0-6) | 0% (0-0-6) | 0% (0-0-6) | 0% (0-0-6) |
-| `greedy` | 100% (6-0-0) | | 0% (0-0-6) | 17% (1-0-5) | 17% (1-0-5) | 50% (3-0-3) | 67% (4-0-2) | 33% (2-0-4) |
-| `easy` | 100% (6-0-0) | 100% (6-0-0) | | 33% (2-0-4) | 0% (0-0-6) | 83% (5-0-1) | 50% (3-0-3) | 0% (0-0-6) |
-| `medium` | 100% (6-0-0) | 83% (5-0-1) | 67% (4-0-2) | | 33% (2-0-4) | 100% (6-0-0) | 33% (2-0-4) | 50% (3-0-3) |
-| `hard` | 100% (6-0-0) | 83% (5-0-1) | 100% (6-0-0) | 67% (4-0-2) | | 100% (6-0-0) | 83% (5-0-1) | 50% (3-0-3) |
-| `budget@iterations=30` | 100% (6-0-0) | 50% (3-0-3) | 17% (1-0-5) | 0% (0-0-6) | 0% (0-0-6) | | 50% (3-0-3) | 17% (1-0-5) |
-| `budget@iterations=100` | 100% (6-0-0) | 33% (2-0-4) | 50% (3-0-3) | 67% (4-0-2) | 17% (1-0-5) | 50% (3-0-3) | | 33% (2-0-4) |
-| `budget@iterations=300` | 100% (6-0-0) | 67% (4-0-2) | 100% (6-0-0) | 50% (3-0-3) | 50% (3-0-3) | 83% (5-0-1) | 67% (4-0-2) | |
+| `greedy` | 100% (6-0-0) | | 33% (2-0-4) | 0% (0-0-6) | 0% (0-0-6) | 50% (3-0-3) | 17% (1-0-5) | 17% (1-0-5) |
+| `easy` | 100% (6-0-0) | 67% (4-0-2) | | 17% (1-0-5) | 0% (0-0-6) | 83% (5-0-1) | 67% (4-0-2) | 17% (1-0-5) |
+| `medium` | 100% (6-0-0) | 100% (6-0-0) | 83% (5-0-1) | | 50% (3-0-3) | 100% (6-0-0) | 83% (5-0-1) | 33% (2-0-4) |
+| `hard` | 100% (6-0-0) | 100% (6-0-0) | 100% (6-0-0) | 50% (3-0-3) | | 100% (6-0-0) | 67% (4-0-2) | 67% (4-0-2) |
+| `budget@iterations=30` | 100% (6-0-0) | 50% (3-0-3) | 17% (1-0-5) | 0% (0-0-6) | 0% (0-0-6) | | 17% (1-0-5) | 17% (1-0-5) |
+| `budget@iterations=100` | 100% (6-0-0) | 83% (5-0-1) | 33% (2-0-4) | 17% (1-0-5) | 33% (2-0-4) | 83% (5-0-1) | | 17% (1-0-5) |
+| `budget@iterations=300` | 100% (6-0-0) | 83% (5-0-1) | 83% (5-0-1) | 67% (4-0-2) | 33% (2-0-4) | 83% (5-0-1) | 83% (5-0-1) | |
 
 </details>
 
+### Mistakes
+
+Reference: `medium` profile, 4000 iterations, 40 determinizations, C 1.4. Evaluated one decision in 8 of each seat, in 50% of the games: 698 decisions, 20 min of reference time (17 min of bot thinking).
+
+![Mistake size per configuration](borderwatch/mistakes.svg)
+
+Mean is the clipped mistake; Unclipped keeps the negative differences of near ties, so the gap between them is roughly the noise.
+
+| Configuration | Decisions | Agrees | Mean | 95% interval | Unclipped | Median | p90 | >= 5% | >= 15% | >= 30% |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| `random` | 95 | 28% | 3.5% | 2.5% to 4.7% | 3.2% | 0.8% | 10.4% | 32% | 5% | 0% |
+| `greedy` | 67 | 24% | 3.8% | 2.7% to 5.0% | 3.4% | 0.9% | 10.4% | 28% | 4% | 0% |
+| `easy` | 85 | 41% | 3.0% | 1.8% to 4.2% | 2.4% | 0.0% | 9.5% | 21% | 7% | 1% |
+| `medium` | 91 | 43% | 1.5% | 1.1% to 1.9% | 0.9% | 0.0% | 4.9% | 10% | 1% | 0% |
+| `hard` | 98 | 45% | 0.7% | 0.4% to 1.1% | 0.2% | 0.0% | 3.4% | 5% | 0% | 0% |
+| `budget@iterations=30` | 92 | 33% | 2.2% | 1.7% to 2.6% | 1.7% | 0.0% | 7.5% | 17% | 1% | 0% |
+| `budget@iterations=100` | 94 | 37% | 2.1% | 1.5% to 2.7% | 1.8% | 0.0% | 6.8% | 16% | 0% | 0% |
+| `budget@iterations=300` | 76 | 42% | 1.4% | 0.9% to 1.9% | 0.9% | 0.0% | 5.0% | 10% | 0% | 0% |
+
+### Behaviour
+
+| Configuration | Order cards among plays | Maneuvers (Redeploy, Ambush, Defector) per game | Wild Troops played per game | Claims per game | Draws (Scout Report included) from the Order deck |
+|---|---:|---:|---:|---:|---:|
+| `random` | 13.2% | 1.26 | 1.45 | 0.76 | 51.6% |
+| `greedy` | 13.6% | 1.24 | 1.60 | 2.98 | 44.0% |
+| `easy` | 12.9% | 1.07 | 1.67 | 3.19 | 39.2% |
+| `medium` | 11.4% | 0.95 | 1.48 | 4.10 | 34.5% |
+| `hard` | 12.3% | 1.00 | 1.50 | 3.81 | 35.9% |
+| `budget@iterations=30` | 12.7% | 1.17 | 1.50 | 2.64 | 40.4% |
+| `budget@iterations=100` | 13.3% | 1.24 | 1.55 | 3.19 | 39.3% |
+| `budget@iterations=300` | 13.9% | 1.38 | 1.45 | 3.76 | 37.0% |
+
+
 ## centralyard
 
-Latest run: `centralyard/2026-12-31-3d7ea92.json` (2026-12-31, commit `3d7ea92`), 168 games, 3 deals per pairing, seed 1, 6 min. 1 run(s) on record.
+Latest run: `centralyard/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 168 games, 3 deals per pairing, seed 1, 12 min. 2 run(s) on record.
 
 Settings: `match_mode=quick`.
 
@@ -77,14 +122,14 @@ Settings: `match_mode=quick`.
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `hard` (hard: 2000 it, 30 det, C 1) | 837 | 697 to 991 | 39 | 0 | 3 | 92.9% | 723 ms |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 704 | 564 to 846 | 33 | 0 | 9 | 78.6% | 203 ms |
-| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 664 | 536 to 796 | 31 | 0 | 11 | 73.8% | 130 ms |
-| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 536 | 418 to 682 | 24 | 0 | 18 | 57.1% | 39 ms |
-| `easy` (easy: 100 it, 5 det, C 2) | 464 | 339 to 602 | 20 | 0 | 22 | 47.6% | 40 ms |
-| `greedy` (anchor) | 331 | 202 to 464 | 13 | 0 | 29 | 31.0% | 73 ms |
-| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 225 | 98 to 361 | 8 | 0 | 34 | 19.0% | 17 ms |
-| `random` (anchor) | 0 | 0 to 0 | 0 | 0 | 42 | 0.0% | 0.20 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 837 | 697 to 991 | 39 | 0 | 3 | 92.9% | 319 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 704 | 564 to 846 | 33 | 0 | 9 | 78.6% | 86 ms |
+| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 664 | 536 to 796 | 31 | 0 | 11 | 73.8% | 53 ms |
+| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 536 | 418 to 682 | 24 | 0 | 18 | 57.1% | 18 ms |
+| `easy` (easy: 100 it, 5 det, C 2) | 464 | 339 to 602 | 20 | 0 | 22 | 47.6% | 18 ms |
+| `greedy` (anchor) | 331 | 202 to 464 | 13 | 0 | 29 | 31.0% | 23 ms |
+| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 225 | 98 to 361 | 8 | 0 | 34 | 19.0% | 6 ms |
+| `random` (anchor) | 0 | 0 to 0 | 0 | 0 | 42 | 0.0% | 0.06 ms |
 
 Draw parameter (Davidson nu): 0.000.
 
@@ -103,9 +148,42 @@ Draw parameter (Davidson nu): 0.000.
 
 </details>
 
+### Mistakes
+
+Reference: `medium` profile, 4000 iterations, 40 determinizations, C 1.4. Evaluated one decision in 8 of each seat, in 50% of the games: 535 decisions, 14 min of reference time (10 min of bot thinking).
+
+![Mistake size per configuration](centralyard/mistakes.svg)
+
+Mean is the clipped mistake; Unclipped keeps the negative differences of near ties, so the gap between them is roughly the noise.
+
+| Configuration | Decisions | Agrees | Mean | 95% interval | Unclipped | Median | p90 | >= 5% | >= 15% | >= 30% |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| `random` | 70 | 9% | 4.2% | 2.8% to 5.6% | 4.2% | 0.1% | 14.5% | 26% | 10% | 1% |
+| `greedy` | 73 | 25% | 4.2% | 2.8% to 5.6% | 3.8% | 1.2% | 13.3% | 32% | 6% | 0% |
+| `easy` | 79 | 27% | 2.6% | 1.4% to 3.9% | 2.3% | 0.0% | 9.9% | 20% | 2% | 0% |
+| `medium` | 30 | 53% | 1.2% | 0.2% to 2.4% | 0.6% | 0.0% | 2.4% | 10% | 3% | 0% |
+| `hard` | 50 | 56% | 0.9% | 0.2% to 2.1% | 0.5% | 0.0% | 2.7% | 6% | 0% | 0% |
+| `budget@iterations=30` | 81 | 18% | 4.8% | 3.6% to 5.9% | 4.3% | 2.2% | 12.6% | 41% | 7% | 0% |
+| `budget@iterations=100` | 93 | 28% | 2.9% | 2.3% to 3.7% | 2.5% | 0.0% | 10.8% | 24% | 2% | 0% |
+| `budget@iterations=300` | 59 | 24% | 2.0% | 1.0% to 3.3% | 1.2% | 0.0% | 7.5% | 17% | 2% | 0% |
+
+### Behaviour
+
+| Configuration | Cards per sale | Sales per round | Exchanges per round | Take-guards turns per round |
+|---|---:|---:|---:|---:|
+| `random` | 1.60 | 9.19 | 11.86 | 2.57 |
+| `greedy` | 1.80 | 8.93 | 7.00 | 4.33 |
+| `easy` | 1.99 | 8.05 | 8.07 | 5.52 |
+| `medium` | 1.98 | 8.62 | 5.31 | 4.29 |
+| `hard` | 1.93 | 9.26 | 5.33 | 4.05 |
+| `budget@iterations=30` | 1.62 | 9.31 | 6.62 | 4.64 |
+| `budget@iterations=100` | 2.04 | 7.86 | 8.19 | 4.98 |
+| `budget@iterations=300` | 2.15 | 8.07 | 5.07 | 4.93 |
+
+
 ## containmentprotocol
 
-Latest run: `containmentprotocol/2026-12-31-3d7ea92.json` (2026-12-31, commit `3d7ea92`), 60 games, 20 deals per configuration, seed 1, 36 s. 1 run(s) on record.
+Latest run: `containmentprotocol/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 60 games, 20 deals per configuration, seed 1, 29 s. 2 run(s) on record.
 
 Settings: `variant=base`.
 
@@ -117,13 +195,22 @@ Tables of 3 seats, all played by the same configuration.
 
 | Configuration | Success rate | 95% interval | Mean team score | 95% interval | Games | Avg think |
 |---|---:|---|---:|---|---:|---:|
-| `random` | 0.0% | 0.0% to 16.1% | 0.0 / 25 | 0.0 to 0.0 | 20 | 0.27 ms |
-| `greedy` | 0.0% | 0.0% to 16.1% | 0.0 / 25 | 0.0 to 0.0 | 20 | 1.52 s |
-| `policy` | 0.0% | 0.0% to 16.1% | 19.7 / 25 | 18.6 to 20.6 | 20 | 1.00 ms |
+| `random` | 0.0% | 0.0% to 16.1% | 0.0 / 25 | 0.0 to 0.0 | 20 | 0.17 ms |
+| `greedy` | 0.0% | 0.0% to 16.1% | 0.0 / 25 | 0.0 to 0.0 | 20 | 622 ms |
+| `policy` | 0.0% | 0.0% to 16.1% | 19.7 / 25 | 18.6 to 20.6 | 20 | 0.38 ms |
+
+### Behaviour
+
+| Configuration | Clues among turns | Plays among turns | Discards among turns | Turns per seat per game |
+|---|---:|---:|---:|---:|
+| `random` | 52.9% | 25.7% | 21.4% | 5.38 |
+| `greedy` | 0.0% | 100.0% | 0.0% | 1.52 |
+| `policy` | 36.1% | 34.0% | 29.9% | 19.45 |
+
 
 ## rootaccess
 
-Latest run: `rootaccess/2026-12-31-fa53633.json` (2026-12-31, commit `fa53633`), 168 games, 3 deals per pairing, seed 1, 15 min. 1 run(s) on record.
+Latest run: `rootaccess/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 112 games, 2 deals per pairing, seed 1, 20 min. 2 run(s) on record.
 
 ![Rating over commits](rootaccess/history.svg)
 
@@ -131,14 +218,14 @@ Latest run: `rootaccess/2026-12-31-fa53633.json` (2026-12-31, commit `fa53633`),
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `hard` (hard: 2000 it, 30 det, C 1) | 327 | 205 to 466 | 30 | 0 | 12 | 71.4% | 1.96 s |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 271 | 148 to 409 | 26 | 0 | 16 | 61.9% | 328 ms |
-| `easy` (easy: 100 it, 5 det, C 2) | 257 | 132 to 403 | 25 | 0 | 17 | 59.5% | 94 ms |
-| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 231 | 106 to 373 | 23 | 0 | 19 | 54.8% | 136 ms |
-| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 217 | 86 to 355 | 22 | 0 | 20 | 52.4% | 507 ms |
-| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 178 | 48 to 321 | 19 | 0 | 23 | 45.2% | 47 ms |
-| `greedy` (anchor) | 137 | 11 to 268 | 16 | 0 | 26 | 38.1% | 29 ms |
-| `random` (anchor) | 0 | 0 to 0 | 7 | 0 | 35 | 16.7% | 0.01 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 265 | 130 to 419 | 21 | 0 | 7 | 75.0% | 733 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 187 | 39 to 340 | 17 | 0 | 11 | 60.7% | 187 ms |
+| `easy` (easy: 100 it, 5 det, C 2) | 169 | 37 to 313 | 16 | 0 | 12 | 57.1% | 37 ms |
+| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 151 | 9 to 300 | 15 | 0 | 13 | 53.6% | 36 ms |
+| `budget@iterations=300` (medium: 300 it, 10 det, C 1.4) | 114 | -34 to 256 | 13 | 0 | 15 | 46.4% | 104 ms |
+| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 96 | -51 to 251 | 12 | 0 | 16 | 42.9% | 11 ms |
+| `greedy` (anchor) | 78 | -61 to 228 | 11 | 0 | 17 | 39.3% | 18 ms |
+| `random` (anchor) | 0 | 0 to 0 | 7 | 0 | 21 | 25.0% | 0.00 ms |
 
 Draw parameter (Davidson nu): 0.000.
 
@@ -146,20 +233,53 @@ Draw parameter (Davidson nu): 0.000.
 
 | | `random` | `greedy` | `easy` | `medium` | `hard` | `budget@iterations=30` | `budget@iterations=100` | `budget@iterations=300` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `random` | | 17% (1-0-5) | 33% (2-0-4) | 17% (1-0-5) | 0% (0-0-6) | 17% (1-0-5) | 33% (2-0-4) | 0% (0-0-6) |
-| `greedy` | 83% (5-0-1) | | 0% (0-0-6) | 17% (1-0-5) | 33% (2-0-4) | 33% (2-0-4) | 33% (2-0-4) | 67% (4-0-2) |
-| `easy` | 67% (4-0-2) | 100% (6-0-0) | | 50% (3-0-3) | 33% (2-0-4) | 67% (4-0-2) | 50% (3-0-3) | 50% (3-0-3) |
-| `medium` | 83% (5-0-1) | 83% (5-0-1) | 50% (3-0-3) | | 50% (3-0-3) | 83% (5-0-1) | 33% (2-0-4) | 50% (3-0-3) |
-| `hard` | 100% (6-0-0) | 67% (4-0-2) | 67% (4-0-2) | 50% (3-0-3) | | 67% (4-0-2) | 50% (3-0-3) | 100% (6-0-0) |
-| `budget@iterations=30` | 83% (5-0-1) | 67% (4-0-2) | 33% (2-0-4) | 17% (1-0-5) | 33% (2-0-4) | | 50% (3-0-3) | 33% (2-0-4) |
-| `budget@iterations=100` | 67% (4-0-2) | 67% (4-0-2) | 50% (3-0-3) | 67% (4-0-2) | 50% (3-0-3) | 50% (3-0-3) | | 33% (2-0-4) |
-| `budget@iterations=300` | 100% (6-0-0) | 33% (2-0-4) | 50% (3-0-3) | 50% (3-0-3) | 0% (0-0-6) | 67% (4-0-2) | 67% (4-0-2) | |
+| `random` | | 25% (1-0-3) | 50% (2-0-2) | 25% (1-0-3) | 0% (0-0-4) | 25% (1-0-3) | 50% (2-0-2) | 0% (0-0-4) |
+| `greedy` | 75% (3-0-1) | | 0% (0-0-4) | 25% (1-0-3) | 25% (1-0-3) | 50% (2-0-2) | 50% (2-0-2) | 50% (2-0-2) |
+| `easy` | 50% (2-0-2) | 100% (4-0-0) | | 50% (2-0-2) | 25% (1-0-3) | 75% (3-0-1) | 25% (1-0-3) | 75% (3-0-1) |
+| `medium` | 75% (3-0-1) | 75% (3-0-1) | 50% (2-0-2) | | 50% (2-0-2) | 75% (3-0-1) | 25% (1-0-3) | 75% (3-0-1) |
+| `hard` | 100% (4-0-0) | 75% (3-0-1) | 75% (3-0-1) | 50% (2-0-2) | | 75% (3-0-1) | 50% (2-0-2) | 100% (4-0-0) |
+| `budget@iterations=30` | 75% (3-0-1) | 50% (2-0-2) | 25% (1-0-3) | 25% (1-0-3) | 25% (1-0-3) | | 50% (2-0-2) | 50% (2-0-2) |
+| `budget@iterations=100` | 50% (2-0-2) | 50% (2-0-2) | 75% (3-0-1) | 75% (3-0-1) | 50% (2-0-2) | 50% (2-0-2) | | 25% (1-0-3) |
+| `budget@iterations=300` | 100% (4-0-0) | 50% (2-0-2) | 25% (1-0-3) | 25% (1-0-3) | 0% (0-0-4) | 50% (2-0-2) | 75% (3-0-1) | |
 
 </details>
 
+### Mistakes
+
+Reference: `medium` profile, 4000 iterations, 40 determinizations, C 1.4. Evaluated one decision in 8 of each seat, in 50% of the games: 482 decisions, 24 min of reference time (16 min of bot thinking).
+
+![Mistake size per configuration](rootaccess/mistakes.svg)
+
+Mean is the clipped mistake; Unclipped keeps the negative differences of near ties, so the gap between them is roughly the noise.
+
+| Configuration | Decisions | Agrees | Mean | 95% interval | Unclipped | Median | p90 | >= 5% | >= 15% | >= 30% |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| `random` | 47 | 36% | 2.7% | 1.2% to 4.3% | 2.1% | 0.0% | 8.0% | 19% | 2% | 2% |
+| `greedy` | 85 | 36% | 2.0% | 1.5% to 2.5% | 1.3% | 0.0% | 6.6% | 15% | 1% | 0% |
+| `easy` | 66 | 46% | 2.1% | 1.4% to 2.8% | 1.5% | 0.0% | 8.7% | 18% | 2% | 0% |
+| `medium` | 35 | 46% | 1.8% | 0.7% to 2.8% | 1.4% | 0.0% | 8.1% | 11% | 3% | 0% |
+| `hard` | 51 | 53% | 0.6% | 0.3% to 0.9% | 0.0% | 0.0% | 1.3% | 6% | 0% | 0% |
+| `budget@iterations=30` | 73 | 45% | 2.6% | 1.7% to 3.5% | 1.9% | 0.0% | 8.8% | 22% | 3% | 0% |
+| `budget@iterations=100` | 63 | 46% | 1.6% | 0.9% to 2.4% | 1.3% | 0.0% | 5.5% | 11% | 0% | 0% |
+| `budget@iterations=300` | 62 | 42% | 2.0% | 1.2% to 3.1% | 1.8% | 0.0% | 6.3% | 16% | 2% | 0% |
+
+### Behaviour
+
+| Configuration | Plays that target an opponent | Firewall among plays | Encrypted Key among plays | Card plays per game |
+|---|---:|---:|---:|---:|
+| `random` | 57.5% | 7.7% | 4.9% | 28.68 |
+| `greedy` | 57.4% | 7.0% | 5.4% | 28.43 |
+| `easy` | 59.7% | 7.0% | 5.2% | 28.11 |
+| `medium` | 62.7% | 8.8% | 5.0% | 28.14 |
+| `hard` | 62.8% | 7.8% | 3.6% | 27.82 |
+| `budget@iterations=30` | 59.5% | 8.0% | 4.6% | 30.86 |
+| `budget@iterations=100` | 59.7% | 6.8% | 4.8% | 27.68 |
+| `budget@iterations=300` | 61.5% | 9.2% | 5.6% | 26.93 |
+
+
 ## tictactoe
 
-Latest run: `tictactoe/2026-12-31-3d7ea92.json` (2026-12-31, commit `3d7ea92`), 560 games, 10 deals per pairing, seed 1, 12 s. 1 run(s) on record.
+Latest run: `tictactoe/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 560 games, 10 deals per pairing, seed 1, 95 s. 2 run(s) on record.
 
 ![Rating over commits](tictactoe/history.svg)
 
@@ -167,14 +287,14 @@ Latest run: `tictactoe/2026-12-31-3d7ea92.json` (2026-12-31, commit `3d7ea92`), 
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `hard` (hard: 2000 it, 30 det, C 1) | 1250 | 1109 to 1407 | 74 | 66 | 0 | 76.4% | 71 ms |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 1217 | 1075 to 1383 | 69 | 70 | 1 | 74.3% | 14 ms |
-| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 1052 | 914 to 1202 | 57 | 62 | 21 | 62.9% | 3 ms |
-| `easy` (easy: 100 it, 5 det, C 2) | 1042 | 913 to 1191 | 57 | 60 | 23 | 62.1% | 3 ms |
-| `greedy` (anchor) | 903 | 774 to 1051 | 55 | 36 | 49 | 52.1% | 1 ms |
-| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 812 | 682 to 956 | 46 | 36 | 58 | 45.7% | 0.99 ms |
-| `budget@iterations=10` (medium: 10 it, 10 det, C 1.4) | 409 | 289 to 552 | 22 | 16 | 102 | 21.4% | 0.36 ms |
-| `random` (anchor) | 0 | 0 to 0 | 3 | 8 | 129 | 5.0% | 0.01 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 1250 | 1109 to 1407 | 74 | 66 | 0 | 76.4% | 35 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 1217 | 1075 to 1383 | 69 | 70 | 1 | 74.3% | 8 ms |
+| `budget@iterations=100` (medium: 100 it, 10 det, C 1.4) | 1052 | 914 to 1202 | 57 | 62 | 21 | 62.9% | 2 ms |
+| `easy` (easy: 100 it, 5 det, C 2) | 1042 | 913 to 1191 | 57 | 60 | 23 | 62.1% | 2 ms |
+| `greedy` (anchor) | 903 | 774 to 1051 | 55 | 36 | 49 | 52.1% | 0.93 ms |
+| `budget@iterations=30` (medium: 30 it, 10 det, C 1.4) | 812 | 682 to 956 | 46 | 36 | 58 | 45.7% | 0.54 ms |
+| `budget@iterations=10` (medium: 10 it, 10 det, C 1.4) | 409 | 289 to 552 | 22 | 16 | 102 | 21.4% | 0.20 ms |
+| `random` (anchor) | 0 | 0 to 0 | 3 | 8 | 129 | 5.0% | 0.00 ms |
 
 Draw parameter (Davidson nu): 1.761.
 
@@ -192,3 +312,23 @@ Draw parameter (Davidson nu): 1.761.
 | `budget@iterations=100` | 98% (19-1-0) | 60% (8-8-4) | 55% (6-10-4) | 40% (0-16-4) | 40% (0-16-4) | 80% (15-2-3) | 68% (9-9-2) | |
 
 </details>
+
+### Mistakes
+
+Reference: `medium` profile, 5000 iterations, 10 determinizations, C 1.4. Evaluated one decision in 2 of each seat, in 50% of the games: 876 decisions, 3 min of reference time (25 s of bot thinking).
+
+![Mistake size per configuration](tictactoe/mistakes.svg)
+
+Mean is the clipped mistake; Unclipped keeps the negative differences of near ties, so the gap between them is roughly the noise.
+
+| Configuration | Decisions | Agrees | Mean | 95% interval | Unclipped | Median | p90 | >= 5% | >= 15% | >= 30% |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| `random` | 81 | 22% | 19.6% | 15.7% to 23.4% | 19.6% | 14.2% | 49.8% | 52% | 49% | 36% |
+| `greedy` | 122 | 61% | 8.9% | 6.4% to 11.3% | 8.8% | 0.0% | 36.7% | 27% | 25% | 16% |
+| `easy` | 93 | 61% | 6.4% | 3.9% to 9.0% | 6.4% | 0.0% | 30.2% | 20% | 17% | 11% |
+| `medium` | 113 | 73% | 2.2% | 1.1% to 3.4% | 2.2% | 0.0% | 6.6% | 12% | 9% | 3% |
+| `hard` | 113 | 80% | 0.0% | 0.0% to 0.0% | 0.0% | 0.0% | 0.0% | 0% | 0% | 0% |
+| `budget@iterations=10` | 108 | 33% | 18.8% | 14.4% to 23.4% | 18.8% | 3.3% | 49.8% | 49% | 45% | 32% |
+| `budget@iterations=30` | 112 | 45% | 8.6% | 5.5% to 12.4% | 8.5% | 0.0% | 34.2% | 28% | 25% | 14% |
+| `budget@iterations=100` | 134 | 60% | 6.2% | 4.4% to 8.5% | 6.2% | 0.0% | 28.0% | 25% | 21% | 10% |
+

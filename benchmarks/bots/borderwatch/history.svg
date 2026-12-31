@@ -10,36 +10,38 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,san
 <text x="64" y="24" class="title">borderwatch: rating by run (random = 0)</text>
 <line x1="64.0" y1="316.0" x2="570.0" y2="316.0" stroke="var(--grid)" stroke-width="1"/>
 <text x="56.0" y="320.0" text-anchor="end" class="muted">0</text>
-<line x1="64.0" y1="248.0" x2="570.0" y2="248.0" stroke="var(--grid)" stroke-width="1"/>
-<text x="56.0" y="252.0" text-anchor="end" class="muted">200</text>
-<line x1="64.0" y1="180.0" x2="570.0" y2="180.0" stroke="var(--grid)" stroke-width="1"/>
-<text x="56.0" y="184.0" text-anchor="end" class="muted">400</text>
-<line x1="64.0" y1="112.0" x2="570.0" y2="112.0" stroke="var(--grid)" stroke-width="1"/>
-<text x="56.0" y="116.0" text-anchor="end" class="muted">600</text>
+<line x1="64.0" y1="261.6" x2="570.0" y2="261.6" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="265.6" text-anchor="end" class="muted">200</text>
+<line x1="64.0" y1="207.2" x2="570.0" y2="207.2" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="211.2" text-anchor="end" class="muted">400</text>
+<line x1="64.0" y1="152.8" x2="570.0" y2="152.8" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="156.8" text-anchor="end" class="muted">600</text>
+<line x1="64.0" y1="98.4" x2="570.0" y2="98.4" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="102.4" text-anchor="end" class="muted">800</text>
 <line x1="64.0" y1="44.0" x2="570.0" y2="44.0" stroke="var(--grid)" stroke-width="1"/>
-<text x="56.0" y="48.0" text-anchor="end" class="muted">800</text>
+<text x="56.0" y="48.0" text-anchor="end" class="muted">1000</text>
 <text transform="translate(16 180.0) rotate(-90)" text-anchor="middle" class="muted">rating</text>
 <line x1="317.0" y1="316.0" x2="317.0" y2="321.0" stroke="var(--grid)" stroke-width="1"/>
 <text x="317.0" y="335.0" text-anchor="middle" class="muted">12-31</text>
-<text x="317.0" y="349.0" text-anchor="middle" class="muted">3d7ea92</text>
+<text x="317.0" y="349.0" text-anchor="middle" class="muted">27deeca</text>
 <text x="317.0" y="363.0" text-anchor="middle" class="muted">3 deals</text>
 <text x="317.0" y="392.0" text-anchor="middle" class="muted">run (date, commit)</text>
 <line x1="292.5" y1="316.0" x2="292.5" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
 <circle cx="292.5" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
-<line x1="299.5" y1="240.0" x2="299.5" y2="150.0" stroke="var(--s1)" stroke-width="1.5"/>
-<circle cx="299.5" cy="191.6" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 366 [223, 488]</title></circle>
-<line x1="306.5" y1="211.5" x2="306.5" y2="120.6" stroke="var(--s2)" stroke-width="1.5"/>
-<circle cx="306.5" cy="165.7" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 442 [307, 575]</title></circle>
-<line x1="313.5" y1="180.1" x2="313.5" y2="90.0" stroke="var(--s3)" stroke-width="1.5"/>
-<circle cx="313.5" cy="134.7" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 533 [400, 665]</title></circle>
-<line x1="320.5" y1="138.6" x2="320.5" y2="44.2" stroke="var(--s4)" stroke-width="1.5"/>
-<circle cx="320.5" cy="94.8" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 651 [522, 800]</title></circle>
-<line x1="327.5" y1="252.8" x2="327.5" y2="162.6" stroke="var(--s5)" stroke-width="1.5"/>
-<circle cx="327.5" cy="208.0" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=30: 318 [186, 451]</title></circle>
-<line x1="334.5" y1="211.3" x2="334.5" y2="124.1" stroke="var(--s6)" stroke-width="1.5"/>
-<circle cx="334.5" cy="170.8" r="4" fill="var(--s6)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=100: 427 [308, 564]</title></circle>
-<line x1="341.5" y1="164.2" x2="341.5" y2="70.6" stroke="var(--s7)" stroke-width="1.5"/>
-<circle cx="341.5" cy="118.5" r="4" fill="var(--s7)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=300: 581 [446, 722]</title></circle>
+<line x1="299.5" y1="266.1" x2="299.5" y2="195.7" stroke="var(--s1)" stroke-width="1.5"/>
+<circle cx="299.5" cy="231.1" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 312 [183, 442]</title></circle>
+<line x1="306.5" y1="228.2" x2="306.5" y2="158.7" stroke="var(--s2)" stroke-width="1.5"/>
+<circle cx="306.5" cy="194.0" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 448 [323, 578]</title></circle>
+<line x1="313.5" y1="176.7" x2="313.5" y2="102.3" stroke="var(--s3)" stroke-width="1.5"/>
+<circle cx="313.5" cy="139.2" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 650 [512, 786]</title></circle>
+<line x1="320.5" y1="164.7" x2="320.5" y2="88.2" stroke="var(--s4)" stroke-width="1.5"/>
+<circle cx="320.5" cy="128.9" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 688 [556, 838]</title></circle>
+<line x1="327.5" y1="273.2" x2="327.5" y2="200.7" stroke="var(--s5)" stroke-width="1.5"/>
+<circle cx="327.5" cy="236.1" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=30: 294 [157, 424]</title></circle>
+<line x1="334.5" y1="224.9" x2="334.5" y2="151.9" stroke="var(--s6)" stroke-width="1.5"/>
+<circle cx="334.5" cy="189.6" r="4" fill="var(--s6)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=100: 465 [335, 603]</title></circle>
+<line x1="341.5" y1="181.8" x2="341.5" y2="106.2" stroke="var(--s7)" stroke-width="1.5"/>
+<circle cx="341.5" cy="144.2" r="4" fill="var(--s7)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=300: 632 [493, 771]</title></circle>
 <line x1="590.0" y1="52.0" x2="608.0" y2="52.0" stroke="var(--s0)" stroke-width="2"/>
 <circle cx="599.0" cy="52.0" r="4" fill="var(--s0)"/>
 <text x="616.0" y="56.0">random</text>
