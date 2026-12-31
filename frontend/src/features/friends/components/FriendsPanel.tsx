@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type Ref, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { friends, players, presence } from '@/features/friends/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
@@ -81,6 +81,15 @@ export function FriendsPanel({
   const safePending = pendingList ?? []
   const pendingCount = safePending.length
 
+  // A removed or blocked friend's row unmounts with focus on its menu
+  // trigger, which drops focus to <body>. Keep keyboard users in the panel.
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-checks when a row goes away
+  useEffect(() => {
+    const active = document.activeElement
+    if (!active || active === document.body) titleRef.current?.focus({ preventScroll: true })
+  }, [safeFriends.length, safePending.length])
+
   const acceptMut = useMutation({
     mutationFn: (requesterId: string) => friends.acceptRequest(player.id, requesterId),
     onError: e => toast.showError(catchToAppError(e)),
@@ -152,7 +161,7 @@ export function FriendsPanel({
       aria-labelledby='friends-title'
     >
       <div className={styles.header}>
-        <h2 className={styles.title} id='friends-title'>
+        <h2 ref={titleRef} className={styles.title} id='friends-title' tabIndex={-1}>
           {t('friends.title')}
         </h2>
         <button
@@ -228,6 +237,7 @@ export function FriendsPanel({
                   removeMut.mutate(id)
                 }}
                 onBlock={(id, username, avatar) => block({ targetId: id, username, avatar })}
+                onOpenProfile={onClose}
                 removePending={pendingId === f.friend_id}
                 blockPending={blockPending}
               />

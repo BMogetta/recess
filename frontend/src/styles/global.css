@@ -615,6 +615,9 @@
   /* Portaled popovers and menus (ui/popover): above modals so a menu opened
      inside a dialog is not hidden behind it */
   --z-popover: 350;
+  /* Confirmation dialogs (ui/ConfirmDialog): above the popover they are
+     opened from (friends panel, DM conversation) */
+  --z-confirm: 375;
   --z-toast: 400;
   --z-noise: 9999;
 

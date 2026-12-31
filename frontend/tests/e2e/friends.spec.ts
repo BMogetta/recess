@@ -89,7 +89,10 @@ test.describe('Friends', () => {
     await p1.getByTestId('friends-btn').click()
     const friendItem = p1.getByTestId(`friend-${p2Id}`)
     await expect(friendItem).toBeVisible({ timeout: 10_000 })
-    await friendItem.getByTestId('remove-btn').click()
+    // Remove sits in the row's options menu (portaled) and asks first.
+    await friendItem.getByTestId('friend-menu-trigger').click()
+    await p1.getByTestId('remove-btn').click()
+    await p1.getByTestId('remove-friend-dialog-confirm').click()
 
     // P2 should disappear from P1's list.
     await expect(p1.getByTestId(`friend-${p2Id}`)).not.toBeVisible({ timeout: 5000 })

@@ -182,11 +182,15 @@ What the primitive handles:
   and continues from the trigger; Shift+Tab before the first control lands
   on the trigger. Presses and focus inside nested portals rendered by its
   children count as inside. Only the innermost open popover answers Escape,
-  and it does so before a `ModalOverlay` underneath.
-- Known limit: a modal opened by something else while a page-level popover
-  (friends, messages) is open renders under that popover, and the first
-  Escape closes the popover. Close the popover before opening a modal from
-  outside it.
+  and it does so before a `ModalOverlay` underneath (one that holds the
+  popover's anchor). Escape pressed inside any other `ModalOverlay`, such as
+  a confirmation opened from the panel, belongs to that dialog: it closes the
+  dialog and leaves the popover open.
+- Known limit: a plain `ModalOverlay` (`--z-modal`) opened by something else
+  while a page-level popover (friends, messages) is open renders under that
+  popover. Close the popover before opening a modal from outside it.
+  `ConfirmDialog` sits at `--z-confirm`, above popovers, for exactly the
+  case of a confirmation opened from inside one.
 - Focus: moves to the first focusable element on open (`initialFocus` can
   pick another target, the panel itself, or nothing).
 - ARIA: `usePopover` sets `aria-haspopup`, `aria-expanded` and
@@ -214,6 +218,15 @@ Full dialogs (settings, the rulebook, confirmations) stay modal on
   the trigger.
 - With stacked dialogs (a confirmation opened from a dialog), only the
   newest one traps focus.
+
+Confirm a destructive action (remove a friend, block a player) with
+`ConfirmDialog` from `src/ui/confirm`, not `window.confirm` or a one-off
+modal. It is an `alertdialog` on `ModalOverlay` with a title, a message, a
+Cancel button (first, so it takes the initial focus) and a confirm button
+(`btn-danger` unless `danger={false}`). `pending` disables both buttons and
+ignores Escape and backdrop clicks while the action runs. Render it inside
+the component that opens it: from a popover's children it counts as inside
+the popover, and `--z-confirm` keeps it above the panel.
 
 ## Utility Classes
 

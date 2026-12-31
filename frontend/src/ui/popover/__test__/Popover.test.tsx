@@ -180,6 +180,28 @@ describe('Popover', () => {
     expect(screen.getByRole('dialog', { name: 'Panel' })).toBeInTheDocument()
   })
 
+  it('leaves Escape inside a dialog opened from the panel to that dialog', async () => {
+    render(<Nested />)
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    const yes = screen.getByRole('button', { name: 'Yes' })
+    act(() => yes.focus())
+    fireEvent.keyDown(yes, { key: 'Escape' })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Panel' })).toBeInTheDocument()
+  })
+
+  it('closes first on Escape from its trigger inside a modal', async () => {
+    const onModalClose = vi.fn()
+    render(<InModal onModalClose={onModalClose} />)
+    const trigger = screen.getByRole('button', { name: 'Pick' })
+    await userEvent.click(trigger)
+    act(() => trigger.focus())
+    fireEvent.keyDown(trigger, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Picker' })).toBeNull()
+    expect(onModalClose).not.toHaveBeenCalled()
+  })
+
   it('handles Escape before a modal underneath it', async () => {
     const onModalClose = vi.fn()
     render(<InModal onModalClose={onModalClose} />)

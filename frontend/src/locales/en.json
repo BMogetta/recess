@@ -476,13 +476,20 @@
     "pending": "Pending",
     "online": "Online",
     "offline": "Offline",
-    "removeFriend": "Remove Friend",
+    "removeFriend": "Remove friend",
     "noFriends": "No friends yet.",
     "noPending": "No pending requests.",
     "cantAddSelf": "You can't add yourself as a friend.",
     "requestSent": "Friend request sent to {{username}}!",
     "playerNotFound": "Player \"{{username}}\" not found.",
-    "friendsCount": "Friends ({{count}})"
+    "friendsCount": "Friends ({{count}})",
+    "message": "Message {{username}}",
+    "options": "Options for {{username}}",
+    "viewProfile": "View {{username}}'s profile",
+    "removeTitle": "Remove {{username}}?",
+    "removeBody": "{{username}} will leave your friends list. You can send a new friend request later.",
+    "blockTitle": "Block {{username}}?",
+    "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites."
   },
   "header": {
     "gameRules": "Game Rules",

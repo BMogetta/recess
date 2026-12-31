@@ -294,6 +294,13 @@ function PopoverPanel({
     function onKey(e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       if (openStack[openStack.length - 1] !== token) return
+      // Escape inside a dialog opened from this panel (a confirmation)
+      // belongs to that dialog. A dialog that holds the anchor sits under
+      // this popover instead, so the popover still closes first there.
+      const target = e.target instanceof Element ? e.target : null
+      const overlay = target?.closest('[data-modal-overlay]')
+      const anchorEl = getAnchor()
+      if (overlay && !(anchorEl && overlay.contains(anchorEl))) return
       e.preventDefault()
       close('escape')
     }

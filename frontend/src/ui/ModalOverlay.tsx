@@ -225,6 +225,7 @@ export function ModalOverlay({ onClose, children, className }: Props) {
     <div
       ref={overlayRef}
       className={`${styles.overlay} ${className ?? ''}`}
+      data-modal-overlay=''
       onFocus={e => {
         lastFocused.current = e.target as HTMLElement
       }}
