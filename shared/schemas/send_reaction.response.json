@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "send_reaction.response.json",
+  "title": "SendReactionResponse",
+  "$ref": "defs/quick_reaction.json"
+}

@@ -101,6 +101,7 @@ func NewRouter(
 	roomLimit := prl(sharedmw.PlayerActionRoom)
 	roomSettingsLimit := prl(sharedmw.PlayerActionRoomSettings)
 	sessionLimit := prl(sharedmw.PlayerActionSession)
+	reactionLimit := prl(sharedmw.PlayerActionReaction)
 
 	// Idempotency-Key on the writes a client retries after a timeout; nil
 	// without Redis (tests), which passes requests through. It runs last in
@@ -135,6 +136,7 @@ func NewRouter(
 		r.With(sessionLimit, validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
 		r.With(sessionLimit, validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
 		r.With(sessionLimit, validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
+		r.With(reactionLimit, validate("send_reaction.request")).Post("/sessions/{sessionID}/reactions", handleSendReaction(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))

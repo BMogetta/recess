@@ -20,6 +20,7 @@ import { useHintsEnabled } from '@/ui/hints'
 import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
 import { GameTable } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -905,7 +906,9 @@ function PlayerPlate({
     <header className={styles.plate}>
       <span className={styles.plateName}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        <SeatReaction playerId={playerId}>
+          <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        </SeatReaction>
         <span className={styles.playerName}>{name}</span>
         {isTurn && <span className={styles.turnChip}>{t('borderwatch.turn')}</span>}
       </span>

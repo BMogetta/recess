@@ -117,7 +117,7 @@ func TestACL_GameServer(t *testing.T) {
 
 	exerciseDenylistReader(t, rdb, game)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionForceClose)
-	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomCreate, sharedmw.PlayerActionRoom, sharedmw.PlayerActionRoomSettings, sharedmw.PlayerActionSession)
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomCreate, sharedmw.PlayerActionRoom, sharedmw.PlayerActionRoomSettings, sharedmw.PlayerActionSession, sharedmw.PlayerActionReaction)
 	exerciseIdempotency(t, rdb, "game-server")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())

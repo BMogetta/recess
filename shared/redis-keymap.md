@@ -590,7 +590,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   user-service (`friend_request`, `friendship`, `block`, `mute`, `profile`,
   `settings`, `report`), chat-service (`room_message`, `dm`, `dm_read`,
   `report`), game-server (`room_create`, `room`, `room_settings`,
-  `session`), match-service (`queue`, `match_response`),
+  `session`, `reaction`), match-service (`queue`, `match_response`),
   notification-service (`notification`). `report` is shared by user-service
   and chat-service, so one budget covers every report.
 - **Purpose:** Per-player budget for write endpoints; see "Rate Limiting"
@@ -726,7 +726,7 @@ Per service:
 |---|---|---|
 | auth-service | `player.banned` (group `auth-service`); publish `player.session.revoked` | Revokes every family of a banned player, then tells ws-gateway to close their sockets |
 | chat-service | `rl:admin:message_hide:*`, `rl:player:{room_message,dm,dm_read,report}:*`, `idem:chat-service:*`; publish `ws:room:*`, `ws:player:*`; add tasks to queue `user` | Admin and player rate limits (Lua token bucket: `HMGET`, `HSET`, `PEXPIRE`, `HGET`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), chat events to rooms and players, `audit:record` from the task outbox |
-| game-server | `rl:*`, `idem:game-server:*`, `events:session:*`, `game.session.finished` (produce); publish `ws:room:*`, `ws:player:*`; queue `game`; add tasks to queue `user`; `SCAN` | Per-IP sliding windows (`rl:{ip}`, `rl:move:{ip}`) its admin bucket (`rl:admin:force_close:*`) and player buckets (`rl:player:{room_create,room,room_settings,session}:*`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), the live session event log (`XADD`, `XRANGE`, `EXISTS`, `DEL`), game events, turn and ready timers, `audit:record`, the admin online count |
+| game-server | `rl:*`, `idem:game-server:*`, `events:session:*`, `game.session.finished` (produce); publish `ws:room:*`, `ws:player:*`; queue `game`; add tasks to queue `user`; `SCAN` | Per-IP sliding windows (`rl:{ip}`, `rl:move:{ip}`) its admin bucket (`rl:admin:force_close:*`) and player buckets (`rl:player:{room_create,room,room_settings,session,reaction}:*`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), the live session event log (`XADD`, `XRANGE`, `EXISTS`, `DEL`), game events, turn and ready timers, `audit:record`, the admin online count |
 | bot-runner | `bot:known`, `bot:available`; read `queue:ranked`; queues `bot-activate:*` | Registration and availability (`SADD`, `SREM`, `SISMEMBER`), the stale-activation check (`ZSCORE`), its activation server and the reconciler's queue inspection |
 | match-service | `queue:*`, `bot:known`, `bot:available`, `dedup:match-service:*`, `rl:player:{queue,match_response}:*`; `player.banned` and `game.session.finished` (group `match-service`); publish `ws:player:*`; queue `match`; add tasks to queues `bot-activate:*`; `MULTI`/`EXEC` | Matchmaking state and its Lua scripts, backfill bot selection, the `player.banned` dedupe, queue events to players, the expiry task, bot activations, the player queue and match response rate limits; `MULTI`/`EXEC` for the time-to-match samples (`TxPipeline`) |
 | notification-service | `rl:player:notification:*`; `player.banned` (group `notification-service`); publish `ws:player:*`; queue `notification` (read `asynq:queues`) | Player rate limit, ban notifications, real-time delivery, the notification task server and its queue metrics |
@@ -763,7 +763,7 @@ list when the Asynq version changes.
 - `rl:*` for game-server also covers the admin and player buckets of the
   other services (`rl:admin:*`, `rl:player:*`), because the per-IP limiter writes `rl:{ip}`
   with no prefix of its own. Moving it to `rl:ip:{ip}` would let the line
-  say `~rl:ip:* ~rl:move:* ~rl:admin:force_close:* ~rl:player:room_create:* ~rl:player:room:* ~rl:player:room_settings:* ~rl:player:session:*`.
+  say `~rl:ip:* ~rl:move:* ~rl:admin:force_close:* ~rl:player:room_create:* ~rl:player:room:* ~rl:player:room_settings:* ~rl:player:session:* ~rl:player:reaction:*`.
 - game-server's `SCAN` (online count for the admin stats) is not limited by
   key patterns: it can list every key name in the database. Counting online
   players in ws-gateway, which owns `presence:*`, would remove the need.

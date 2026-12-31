@@ -18,6 +18,7 @@ import {
 } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import { CENTRAL_YARD_HOTKEYS } from '../shortcuts'
@@ -713,7 +714,9 @@ function PlayerPanel({
     >
       <header className={styles.panelHeader}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        <SeatReaction playerId={playerId}>
+          <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        </SeatReaction>
         <span className={styles.playerName}>{username}</span>
         {info?.is_bot && (
           <span className={styles.botBadge}>

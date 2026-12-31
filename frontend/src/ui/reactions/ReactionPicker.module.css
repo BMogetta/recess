@@ -1,0 +1,21 @@
+.menu {
+  min-width: 12rem;
+}
+
+.glyph {
+  display: inline-block;
+  width: 1.5em;
+  font-size: var(--text-base);
+  text-align: center;
+}
+
+/* The trigger shows the sender's own reaction in the icon's box. */
+.current {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  font-size: var(--text-base);
+  line-height: 1;
+}

@@ -15,6 +15,13 @@ import type {
   TicTacToeState,
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
+import type { QuickReactionKind } from '@/lib/schema-generated.zod'
+import {
+  QUICK_REACTIONS,
+  ReactionPicker,
+  SeatReactionsProvider,
+  type ShownReaction,
+} from '@/ui/reactions'
 import { testId } from '@/utils/testId'
 import { applyBorderwatchMove, borderwatchOpponentMove } from './borderwatchFixtures'
 import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
@@ -333,6 +340,15 @@ function GameStage({
   const [live, setLive] = useState(false)
   const [rejectNext, setRejectNext] = useState(false)
   const timers = useRef<number[]>([])
+  // Quick reactions stay until the next one, so screenshots are stable.
+  const [reactions, setReactions] = useState<ReadonlyMap<string, ShownReaction>>(() => new Map())
+  const reactionSeq = useRef(0)
+
+  function react(playerId: string, kind: QuickReactionKind) {
+    reactionSeq.current += 1
+    const id = `preview-${reactionSeq.current}`
+    setReactions(prev => new Map(prev).set(playerId, { id, kind }))
+  }
 
   useEffect(() => {
     const pending = timers.current
@@ -513,6 +529,20 @@ function GameStage({
             >
               {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
             </button>
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              onClick={() =>
+                fixture.players
+                  .filter(p => p.id !== fixture.localPlayerId)
+                  .forEach((p, i) => {
+                    react(p.id, QUICK_REACTIONS[(i + 1) % QUICK_REACTIONS.length].kind)
+                  })
+              }
+              {...testId('preview-reactions')}
+            >
+              Opponents react
+            </button>
           </div>
         )}
         <GameTopBar
@@ -526,21 +556,32 @@ function GameStage({
           canPause={!fixture.isOver && !fixture.isSpectator}
           isPausePending={false}
           slotRef={setTopBarSlot}
+          reactions={
+            fixture.isSpectator ? undefined : (
+              <ReactionPicker
+                onPick={kind => react(fixture.localPlayerId, kind)}
+                current={reactions.get(fixture.localPlayerId)}
+                triggerClassName='btn btn-ghost btn-sm'
+              />
+            )
+          }
           onLobby={() => {}}
           onPause={() => {}}
         />
         <div className={gameStyles.boardWrapper}>
           {Renderer && (
             <GameTopBarSlotContext.Provider value={topBarSlot}>
-              <Renderer
-                gameId={game}
-                gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
-                localPlayerId={fixture.localPlayerId}
-                onMove={handleMove}
-                disabled={fixture.disabled}
-                isOver={fixture.isOver}
-                players={fixture.players}
-              />
+              <SeatReactionsProvider value={reactions}>
+                <Renderer
+                  gameId={game}
+                  gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
+                  localPlayerId={fixture.localPlayerId}
+                  onMove={handleMove}
+                  disabled={fixture.disabled}
+                  isOver={fixture.isOver}
+                  players={fixture.players}
+                />
+              </SeatReactionsProvider>
             </GameTopBarSlotContext.Provider>
           )}
         </div>

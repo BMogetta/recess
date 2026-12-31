@@ -531,6 +531,18 @@
       "ratingPending": "Actualizando tu rating…",
       "ratingUnavailable": "No se pudo cargar tu cambio de rating.",
       "show": "Ver resumen"
+    },
+    "reactions": {
+      "open": "Enviar una reacción",
+      "announce": "{{name}}: {{reaction}}",
+      "someone": "Un jugador",
+      "you": "Vos",
+      "hello": "Hola",
+      "good_game": "Buena partida",
+      "nice_move": "Buena jugada",
+      "wow": "Guau",
+      "oops": "Uy",
+      "thanks": "Gracias"
     }
   },
   "profile": {

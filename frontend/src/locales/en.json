@@ -531,6 +531,18 @@
       "ratingPending": "Updating your rating…",
       "ratingUnavailable": "Your rating change could not be loaded.",
       "show": "Show summary"
+    },
+    "reactions": {
+      "open": "Send a reaction",
+      "announce": "{{name}}: {{reaction}}",
+      "someone": "A player",
+      "you": "You",
+      "hello": "Hello",
+      "good_game": "Good game",
+      "nice_move": "Nice move",
+      "wow": "Wow",
+      "oops": "Oops",
+      "thanks": "Thanks"
     }
   },
   "profile": {

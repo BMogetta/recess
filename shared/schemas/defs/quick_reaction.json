@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/quick_reaction.json",
+  "title": "QuickReaction",
+  "description": "A reaction sent during a game: the send response and the payload of the quick_reaction WS event. Not stored.",
+  "type": "object",
+  "properties": {
+    "reaction_id": {
+      "type": "string",
+      "description": "Unique per send, so a client can drop the WS echo of its own reaction."
+    },
+    "session_id": { "type": "string" },
+    "player_id": { "type": "string" },
+    "reaction": { "$ref": "quick_reaction_kind.json" },
+    "sent_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["reaction_id", "session_id", "player_id", "reaction", "sent_at"]
+}

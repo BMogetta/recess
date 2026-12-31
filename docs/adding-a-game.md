@@ -343,6 +343,8 @@ The table draws its own look from theme tokens: on the live game page the space 
 
 Lay the board out in fixed pixels (the stage scales it), not in viewport or container units. Cards on the board should reuse the same face component as the hand, and show stacks as overlapping cascades rather than full cards side by side. Older games still render into `GameViewport`; both layouts keep the `gv-board` and `gv-hand` test ids, so `npm run test:fit` checks either.
 
+Wrap each seat's `Avatar` in `SeatReaction` (`frontend/src/ui/reactions/`), so players' quick reactions show beside their seat: `<SeatReaction playerId={id}><Avatar ... /></SeatReaction>`. The bubble overlays the name to the avatar's right and never moves the layout; outside the game page (no provider) the wrapper renders only the avatar.
+
 ## Checklist
 
 Backend:
@@ -361,6 +363,7 @@ Frontend:
 - [ ] `/** @package */` on all internal exports
 - [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules, lobby preview and sound map)
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
+- [ ] Every seat avatar wrapped in `SeatReaction` (quick reactions)
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`
 - [ ] No hardcoded user-visible text in the game package (card faces, aria labels, summaries); the game is listed in `AREAS` of `src/games/__tests__/localeKeys.test.ts`, which checks that the literal keys and key-map entries it passes to `t()` exist in both locales (strict areas also reject keys built at runtime)

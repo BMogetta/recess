@@ -519,6 +519,7 @@ Layers:
    | `room` | game-server join, leave, start, add and remove bot | 60 per minute |
    | `room_settings` | game-server `PUT /api/v1/rooms/{roomID}/settings/{key}` | 120 per minute |
    | `session` | game-server ready, surrender, rematch, pause and resume | 60 per minute |
+   | `reaction` | game-server `POST /api/v1/sessions/{id}/reactions` (quick reactions) | 20 per minute |
    | `queue` | match-service join and leave queue | 30 per minute |
    | `match_response` | match-service accept and decline match | 30 per minute |
    | `notification` | notification-service mark read, accept and decline | 120 per minute |
