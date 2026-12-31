@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rooms } from '@/features/room/api'
 import { players } from '@/lib/api'
@@ -149,5 +149,98 @@ describe('ChatPopover author avatars', () => {
     )
     expect(profile).not.toHaveBeenCalled()
     profile.mockRestore()
+  })
+})
+
+describe('ChatPopover resync on room subscription', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.mocked(rooms.messages).mockReset().mockResolvedValue({ items: [], total: 0 })
+    useAppStore.setState({
+      player: { id: 'p2', username: 'bob', role: 'user' } as never,
+    })
+  })
+
+  it('refetches the history once the room subscription is confirmed', async () => {
+    const { emit } = renderChat()
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(1))
+
+    // Sent after the first fetch but before the subscription was active, so
+    // this socket never got its event; only the history has it.
+    vi.mocked(rooms.messages).mockResolvedValueOnce({
+      items: [message({ content: 'sent right after the join' })],
+      total: 1,
+    })
+    emit({ type: 'room_subscribed', payload: { room_id: 'room-1', spectator: false } })
+
+    expect(await screen.findByText('sent right after the join')).toBeInTheDocument()
+    expect(rooms.messages).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts a new fetch when the subscription lands during the first one', async () => {
+    // The first fetch read the history before the message was saved and has
+    // not answered yet; joining it would never show the message.
+    let answerFirst: (v: { items: RoomMessage[]; total: number }) => void = () => {}
+    vi.mocked(rooms.messages)
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          answerFirst = resolve
+        }),
+      )
+      .mockResolvedValueOnce({
+        items: [message({ content: 'saved after the first read' })],
+        total: 1,
+      })
+    const { emit } = renderChat()
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(1))
+
+    emit({ type: 'room_subscribed', payload: { room_id: 'room-1', spectator: false } })
+
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(2))
+    answerFirst({ items: [], total: 0 })
+    expect(await screen.findByText('saved after the first read')).toBeInTheDocument()
+  })
+
+  it('does not refetch for a spectator, who cannot read the history', async () => {
+    const { emit } = renderChat()
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(1))
+
+    emit({ type: 'room_subscribed', payload: { room_id: 'room-1', spectator: true } })
+
+    await new Promise(r => setTimeout(r, 0))
+    expect(rooms.messages).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores the subscription of another room', async () => {
+    const { emit } = renderChat()
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(1))
+
+    emit({ type: 'room_subscribed', payload: { room_id: 'room-2', spectator: false } })
+
+    await new Promise(r => setTimeout(r, 0))
+    expect(rooms.messages).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a live message that lands while the resync is in flight', async () => {
+    const { emit } = renderChat()
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(1))
+
+    // The resync reads the history before the message is saved and answers
+    // after the message's WS event arrived.
+    let answer: (v: { items: RoomMessage[]; total: number }) => void = () => {}
+    vi.mocked(rooms.messages).mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve
+      }),
+    )
+    emit({ type: 'room_subscribed', payload: { room_id: 'room-1', spectator: false } })
+    await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(2))
+    emit({ type: 'chat_message', payload: message({ content: 'live during resync' }) })
+    await screen.findByText('live during resync')
+
+    answer({ items: [], total: 0 })
+    await new Promise(r => setTimeout(r, 0))
+
+    expect(screen.getByText('live during resync')).toBeInTheDocument()
   })
 })
