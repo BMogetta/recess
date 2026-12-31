@@ -3,7 +3,11 @@ import { useFlag, useFlagsStatus } from '@unleash/proxy-client-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mutes, rooms } from '@/features/room/api'
-import { appendRoomMessage, mergeRoomMessages } from '@/features/room/roomMessages'
+import {
+  appendRoomMessage,
+  mergeRoomMessages,
+  prependEarlierPage,
+} from '@/features/room/roomMessages'
 import { Flags } from '@/lib/flags'
 import { keys } from '@/lib/queryClient'
 import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
@@ -110,19 +114,23 @@ export function ChatPopover({
   const hasEarlier = messagesData?.has_more ?? false
 
   // Set when an older page lands: the list keeps the reader's place (its
-  // distance from the bottom) instead of jumping to the newest line. Tied to
-  // the cache value it was taken for, so a stale anchor never applies later.
-  const earlierAnchor = useRef<{ data: GetRoomMessagesResponse; fromBottom: number } | null>(null)
+  // distance from the bottom) instead of jumping to the newest line. Keyed by
+  // the oldest message the page brought (the cache stores a structurally
+  // shared copy, so object identity would never match), so a stale anchor
+  // never applies later.
+  const earlierAnchor = useRef<{ oldestId: string; fromBottom: number } | null>(null)
 
   const loadEarlier = useMutation({
     mutationFn: (before: string) => rooms.messages(roomId, { before }),
     onSuccess: page => {
       const queryKey = keys.roomMessages(roomId)
-      const next = mergeRoomMessages(page, qc.getQueryData<GetRoomMessagesResponse>(queryKey))
+      const next = prependEarlierPage(page, qc.getQueryData<GetRoomMessagesResponse>(queryKey))
       const list = messagesRef.current
-      earlierAnchor.current = list
-        ? { data: next, fromBottom: list.scrollHeight - list.scrollTop }
-        : null
+      const oldest = next.items[0]
+      earlierAnchor.current =
+        list && oldest
+          ? { oldestId: oldest.message_id, fromBottom: list.scrollHeight - list.scrollTop }
+          : null
       qc.setQueryData<GetRoomMessagesResponse>(queryKey, next)
     },
     onError: e => toast.showError(catchToAppError(e)),
@@ -317,6 +325,7 @@ export function ChatPopover({
   // scrollIntoView, which would also scroll the page around a docked chat.
   // After loading earlier messages, keep the reader's place instead.
   const lineCount = visibleMessages.length + systemMessages.length
+  const oldestId = messages[0]?.message_id
   const shownLines = useRef(-1)
   useLayoutEffect(() => {
     const list = messagesRef.current
@@ -324,13 +333,13 @@ export function ChatPopover({
     const grew = lineCount !== shownLines.current
     shownLines.current = lineCount
     if (!list) return
-    if (anchor && anchor.data === messagesData) {
+    if (anchor && anchor.oldestId === oldestId) {
       earlierAnchor.current = null
       list.scrollTop = list.scrollHeight - anchor.fromBottom
     } else if (grew) {
       list.scrollTop = list.scrollHeight
     }
-  }, [lineCount, messagesData])
+  }, [lineCount, oldestId])
 
   return (
     <div className={`${styles.chat} ${docked ? styles.docked : ''}`}>

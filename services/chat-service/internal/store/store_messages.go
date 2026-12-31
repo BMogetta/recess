@@ -35,10 +35,22 @@ func (s *pgStore) SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUI
 // by id so pages never overlap or skip a row. A cursor that is not a message
 // of the room is ErrNotFound.
 func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before *uuid.UUID, limit int) ([]RoomMessage, bool, error) {
-	var beforeAt *time.Time
-	if before != nil {
+	// Two fixed statements rather than one with an optional cursor: a cached
+	// generic plan could not turn "$n IS NULL OR ..." into an index bound.
+	var rows pgx.Rows
+	var err error
+	if before == nil {
+		rows, err = s.db.Query(ctx,
+			`SELECT id, room_id, player_id, content, reported, hidden, created_at
+			 FROM room_messages
+			 WHERE room_id = $1
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $2`,
+			roomID, limit+1, // one row past the page tells whether older ones remain
+		)
+	} else {
 		var at time.Time
-		err := s.db.QueryRow(ctx,
+		err = s.db.QueryRow(ctx,
 			`SELECT created_at FROM room_messages WHERE id = $1 AND room_id = $2`,
 			*before, roomID,
 		).Scan(&at)
@@ -48,19 +60,15 @@ func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before 
 		if err != nil {
 			return nil, false, fmt.Errorf("GetRoomMessages cursor: %w", err)
 		}
-		beforeAt = &at
+		rows, err = s.db.Query(ctx,
+			`SELECT id, room_id, player_id, content, reported, hidden, created_at
+			 FROM room_messages
+			 WHERE room_id = $1 AND (created_at, id) < ($2, $3)
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $4`,
+			roomID, at, *before, limit+1,
+		)
 	}
-
-	// One row past the page tells whether older messages remain.
-	rows, err := s.db.Query(ctx,
-		`SELECT id, room_id, player_id, content, reported, hidden, created_at
-		 FROM room_messages
-		 WHERE room_id = $1
-		   AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
-		 ORDER BY created_at DESC, id DESC
-		 LIMIT $4`,
-		roomID, beforeAt, before, limit+1,
-	)
 	if err != nil {
 		return nil, false, fmt.Errorf("GetRoomMessages: %w", err)
 	}
@@ -182,10 +190,21 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	var beforeAt *time.Time
-	if before != nil {
+	var rows pgx.Rows
+	var err error
+	if before == nil {
+		rows, err = s.db.Query(ctx,
+			`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			 FROM direct_messages
+			 WHERE (sender_id = $1 AND receiver_id = $2)
+			    OR (sender_id = $2 AND receiver_id = $1)
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $3`,
+			playerA, playerB, limit,
+		)
+	} else {
 		var at time.Time
-		err := s.db.QueryRow(ctx,
+		err = s.db.QueryRow(ctx,
 			`SELECT created_at FROM direct_messages
 			 WHERE id = $1
 			   AND ((sender_id = $2 AND receiver_id = $3) OR (sender_id = $3 AND receiver_id = $2))`,
@@ -197,19 +216,17 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 		if err != nil {
 			return nil, fmt.Errorf("GetDMHistory cursor: %w", err)
 		}
-		beforeAt = &at
+		rows, err = s.db.Query(ctx,
+			`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			 FROM direct_messages
+			 WHERE ((sender_id = $1 AND receiver_id = $2)
+			     OR (sender_id = $2 AND receiver_id = $1))
+			   AND (created_at, id) < ($3, $4)
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $5`,
+			playerA, playerB, at, *before, limit,
+		)
 	}
-
-	rows, err := s.db.Query(ctx,
-		`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
-		 FROM direct_messages
-		 WHERE ((sender_id = $1 AND receiver_id = $2)
-		     OR (sender_id = $2 AND receiver_id = $1))
-		   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
-		 ORDER BY created_at DESC, id DESC
-		 LIMIT $5`,
-		playerA, playerB, beforeAt, before, limit,
-	)
 	if err != nil {
 		return nil, fmt.Errorf("GetDMHistory: %w", err)
 	}

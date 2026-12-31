@@ -120,7 +120,7 @@ func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFun
 		}
 
 		writeJSON(w, http.StatusOK, map[string]any{
-			"items": withAuthorAvatars(r.Context(), avatars, messages),
+			"items":    withAuthorAvatars(r.Context(), avatars, messages),
 			"total":    total,
 			"has_more": hasMore,
 		})

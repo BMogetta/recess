@@ -42,7 +42,7 @@ const CASES: [string, z.ZodTypeAny][] = [
     z.object({ items: z.array(getRoomResponseSchema), total: z.number() }),
   ],
   [`${API}/rooms/room-preview`, getRoomResponseSchema],
-  [`${API}/rooms/room-preview/messages?limit=50&offset=0`, getRoomMessagesResponseSchema],
+  [`${API}/rooms/room-preview/messages?limit=50`, getRoomMessagesResponseSchema],
   [`${API}/ratings/rootaccess/leaderboard?limit=20`, getLeaderboardResponseSchema],
   [`${API}/players/p-you/sessions`, z.array(gameSessionSchema)],
   [`${API}/players/p-you/notifications?include_read=false`, listNotificationsResponseSchema],
