@@ -294,7 +294,7 @@ Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put 
 - `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge and lifts on hover.
 - `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens).
 - `overlay`: anything that floats over the board cell without taking layout space.
-- `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Give it `insets` for overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
+- `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Its zoom controls sit in the top-left corner and the fit view keeps them clear. Give it `insets` for other overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
 
 Lay the board out in fixed pixels (the stage scales it), not in viewport or container units. Cards on the board should reuse the same face component as the hand, and show stacks as overlapping cascades rather than full cards side by side. Older games still render into `GameViewport`; both layouts keep the `gv-board` and `gv-hand` test ids, so `npm run test:fit` checks either.
 
