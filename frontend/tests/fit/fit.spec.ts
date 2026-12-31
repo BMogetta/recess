@@ -6,7 +6,15 @@ import { expect, type Page, test } from '@playwright/test'
 // the real app header above the game.
 
 const GAMES: Record<string, string[]> = {
-  borderwatch: ['mid', 'claimable', 'ordersTargeting', 'scoutReturn', 'gameOver', 'spectator'],
+  borderwatch: [
+    'mid',
+    'claimable',
+    'ordersTargeting',
+    'scoutReturn',
+    'postStates',
+    'gameOver',
+    'spectator',
+  ],
   rootaccess: ['mid', 'myTurn', 'gameOver', 'spectator'],
   centralyard: ['mid', 'fullHand', 'gameOver', 'spectator'],
   containmentprotocol: ['mid', 'finalRound', 'victory', 'spectator'],

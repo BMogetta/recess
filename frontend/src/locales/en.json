@@ -1017,7 +1017,9 @@
       "securedByYou": "secured by you",
       "securedBy": "secured by {{name}}",
       "terrain": "Terrain: {{list}}.",
-      "claimable": "You can claim it now."
+      "claimable": "You can claim it now.",
+      "claimableByYou": "You can claim it.",
+      "claimableBy": "{{name}} can claim it."
     },
     "side": {
       "empty": "empty, {{capacity}} slots"

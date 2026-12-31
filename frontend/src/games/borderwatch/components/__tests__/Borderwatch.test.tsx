@@ -81,6 +81,67 @@ describe('Borderwatch', () => {
     expect(marker).not.toHaveTextContent('marshal')
   })
 
+  // postStates has one post per state: empty, fought over, claimable by me,
+  // claimable by the opponent, secured by me, secured by the opponent,
+  // Blizzard and Trench (secured by the opponent).
+  it.each([
+    [0, 'Post 1, contested.', undefined, 'contested'],
+    [1, 'Post 2, contested.', undefined, 'contested'],
+    [3, 'Post 4, contested. marshal can claim it.', undefined, 'contested'],
+    [4, 'Post 5, secured by you.', 'self', 'self'],
+    [5, 'Post 6, secured by marshal.', 'opp', 'opp'],
+    [6, 'Post 7, contested. · Blizzard', undefined, 'contested'],
+    [7, 'Post 8, secured by marshal. · Trench', 'opp', 'opp'],
+  ])('labels the post %i marker "%s"', (i, label, owner, control) => {
+    renderState('postStates')
+    const marker = screen.getByTestId(`bw-marker-${i}`)
+    expect(marker).toHaveAttribute('role', 'img')
+    expect(marker).toHaveAttribute('aria-label', label)
+    expect(screen.getByTestId(`bw-marker-tip-${i}`)).toHaveTextContent(label)
+    if (owner) expect(marker).toHaveAttribute('data-owner', owner)
+    else expect(marker).not.toHaveAttribute('data-owner')
+    expect(marker.querySelector('svg')).toHaveAttribute('data-control', control)
+  })
+
+  it('makes the marker of a post I can claim the claim button', () => {
+    renderState('postStates')
+    const claim = screen.getByTestId('bw-claim-2')
+    expect(claim.tagName).toBe('BUTTON')
+    expect(claim).toHaveAccessibleName('Claim post 3')
+    expect(claim).toHaveAccessibleDescription('Post 3, contested. You can claim it now.')
+    expect(claim.querySelector('svg')).toHaveAttribute('data-claim', 'self')
+    expect(screen.getByTestId('bw-post-2')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Post 3, contested. You can claim it now.'),
+    )
+    expect(screen.getByTestId('bw-post-3')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('marshal can claim it.'),
+    )
+  })
+
+  it('drops "now" when my claimable post has no claim on offer', () => {
+    renderState('postStates', s => ({ ...s, phase: 'draw' }))
+    expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
+    expect(screen.getByTestId('bw-marker-2')).toHaveAttribute(
+      'aria-label',
+      'Post 3, contested. You can claim it.',
+    )
+  })
+
+  it('names the bottom player when a spectator sees a claimable post', () => {
+    const { fixture } = renderState('spectator', s => ({
+      ...s,
+      posts: s.posts.map((p, i) => (i === 0 ? { ...p, owner: '', claimable_by: s.players[1] } : p)),
+    }))
+    const bottom = fixture.players.find(p => p.id === fixture.state.players[1])
+    const marker = screen.getByTestId('bw-marker-0')
+    expect(marker.getAttribute('aria-label')).toMatch(
+      new RegExp(`^Post 1, contested\\. ${bottom?.username} can claim it\\.`),
+    )
+    expect(marker.querySelector('svg')).toHaveAttribute('data-claim', 'self')
+  })
+
   it('cascades board cards with the hand card face, oldest first', () => {
     renderState('mid')
     const side = screen.getByTestId('bw-side-2-me')

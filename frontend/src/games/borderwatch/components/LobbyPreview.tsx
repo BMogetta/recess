@@ -2,11 +2,26 @@ import type { CSSProperties } from 'react'
 import { Card } from '@/ui/cards'
 import { CardFace } from './CardFace'
 import styles from './LobbyPreview.module.css'
+import type { PostView } from './postView'
+import { Watchtower } from './Watchtower'
 
 /** Your color run under the center post, and the rival's start above it. */
 const NEAR = ['CRIMSON_7', 'CRIMSON_8', 'CRIMSON_9']
 const FAR = ['SAPPHIRE_5', 'SAPPHIRE_6']
 const POSTS = [4, 5, 6]
+
+/** Post n as the vignette shows it: the center one secured by you. */
+function vignettePost(n: number): PostView {
+  const secured = n === 5
+  return {
+    n,
+    control: secured ? 'self' : 'contested',
+    claim: null,
+    occupied: secured,
+    blizzard: false,
+    trench: false,
+  }
+}
 
 /**
  * Lobby showcase vignette: three posts on the frontier, the center one
@@ -21,7 +36,7 @@ export function BorderwatchLobbyPreview({ variant = 'hero' }: { variant?: 'hero'
           <Card front={<CardFace card='CRIMSON_9' />} hoverLift={false} />
         </div>
         <span className={styles.marker} data-owner='self'>
-          5
+          <Watchtower view={vignettePost(5)} />
         </span>
       </div>
     )
@@ -38,7 +53,7 @@ export function BorderwatchLobbyPreview({ variant = 'hero' }: { variant?: 'hero'
       <div className={styles.frontier}>
         {POSTS.map(n => (
           <span key={n} className={styles.marker} data-owner={n === 5 ? 'self' : undefined}>
-            {n}
+            <Watchtower view={vignettePost(n)} />
           </span>
         ))}
       </div>

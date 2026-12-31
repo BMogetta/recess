@@ -1,0 +1,106 @@
+/* Post drawing parts on the 96x64 marker grid (SVG user units). The root
+   sets the owner accent (--post-acc) and the claimant accent (--claim-acc)
+   from the post's data attributes. */
+
+.root {
+  --post-acc: var(--color-text-secondary);
+  --claim-acc: var(--color-interactive);
+  --post-ink: var(--color-text-primary);
+  --post-ground: var(--color-bg-elevated);
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.root[data-control="self"] {
+  --post-acc: var(--color-interactive);
+}
+
+.root[data-control="opp"] {
+  --post-acc: var(--color-danger);
+}
+
+.root[data-claim="opp"] {
+  --claim-acc: var(--color-danger);
+}
+
+.hatchBg {
+  fill: var(--post-ground);
+}
+
+.hatchLine {
+  fill: var(--post-acc);
+}
+
+.plate {
+  fill: var(--post-ground);
+  stroke: var(--post-acc);
+  stroke-width: 1.2;
+}
+
+.numeral {
+  font-family: var(--font-display);
+  font-weight: 800;
+  fill: var(--post-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.badgeDisc {
+  fill: var(--color-bg-base);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1;
+}
+
+.badge {
+  --glyph-ink: var(--color-text-primary);
+  --glyph-halo: transparent;
+  --glyph-halo-w: 0;
+  --glyph-line-w: 2.2;
+}
+
+.chevron,
+.chevronHalo {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chevronHalo {
+  stroke: var(--color-bg-base);
+  stroke-width: 4.4;
+}
+
+.chevron {
+  stroke: var(--claim-acc);
+  stroke-width: 2.2;
+}
+
+.sword,
+.swordHalo {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.swordHalo {
+  stroke: var(--post-ground);
+  stroke-width: 3.6;
+}
+
+.sword {
+  stroke: var(--post-ink);
+  stroke-width: 1.6;
+}
+
+/* Compact column (see the bw-post container in Watchtower.module.css):
+   bolder chevrons, so the claim direction still reads on a phone. */
+@container bw-post (max-width: 96px) {
+  .chevronHalo {
+    stroke-width: 5.6;
+  }
+
+  .chevron {
+    stroke-width: 3;
+  }
+}
