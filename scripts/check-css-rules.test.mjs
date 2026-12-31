@@ -66,3 +66,71 @@ test('checks both bounds of a range', () => {
 test('ignores queries inside comments', () => {
   assert.deepEqual(msgs('/* @media (min-width: 10px) */\na { color: red }'), [])
 })
+
+const RING = 'box-shadow: 0 0 0 3px var(--color-focus-ring)'
+const NO_RING = 'outline: none without a box-shadow ring on var(--color-focus-ring) (same rule or a :focus-visible rule)'
+const focusMsgs = src => msgs(src).filter(m => m.includes('outline: none'))
+
+test('accepts outline: none with a ring in the same rule', () => {
+  const src = `.btn:focus-visible { outline: none; ${RING} }
+.card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 3px var(--color-focus-ring),
+    0 4px 8px black;
+}
+`
+  assert.deepEqual(focusMsgs(src), [])
+})
+
+test('accepts a ring in a separate :focus-visible or :focus rule for the same selector', () => {
+  const src = `.input { outline: none }
+.input:focus { ${RING} }
+.title:focus { outline: none }
+.title:focus-visible { outline: none; ${RING} }
+.a .b { outline: 0 }
+@media (max-width: 640px) { .a  .b:focus-visible { ${RING} } }
+`
+  assert.deepEqual(focusMsgs(src), [])
+})
+
+test('accepts dropping the outline only for focus that is not keyboard focus', () => {
+  assert.deepEqual(focusMsgs('.x:focus:not(:focus-visible) { outline: none }'), [])
+})
+
+test('flags outline: none with no ring anywhere', () => {
+  const src = `a { color: red }
+.slider {
+  outline: none;
+}
+.item { outline-style: none }
+`
+  assert.deepEqual(focusMsgs(src), [`2: .slider: ${NO_RING}`, `5: .item: ${NO_RING}`])
+})
+
+test('does not count another cue or another colour as a ring', () => {
+  const src = `.item:focus-visible { outline: none; background: var(--color-bg-hover) }
+.row:focus-visible { outline: none; box-shadow: inset 2px 0 0 var(--color-interactive) }
+`
+  assert.equal(focusMsgs(src).length, 2)
+})
+
+test('checks each selector of a list on its own', () => {
+  const src = `.menuItem:hover, .menuItem:focus-visible { outline: none }
+.menuItem:focus-visible { ${RING} }
+`
+  assert.deepEqual(focusMsgs(src), [`1: .menuItem:hover: ${NO_RING}`])
+})
+
+test('does not take a ring on a pseudo-element or :focus-within for the element itself', () => {
+  const src = `.slider { outline: none }
+.slider:focus-visible::-webkit-slider-thumb { ${RING} }
+.box { outline: none }
+.box:focus-within { ${RING} }
+`
+  assert.equal(focusMsgs(src).length, 2)
+})
+
+test('ignores outline: none inside comments', () => {
+  assert.deepEqual(focusMsgs('/* .x { outline: none } */\n.y { color: red }'), [])
+})

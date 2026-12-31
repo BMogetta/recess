@@ -293,7 +293,7 @@ No `min-width` in CSS `@media` or `@container` queries (`scripts/check-css-rules
 
 - Semantic elements: `<button>` for actions, `<a>` for navigation
 - Every `<input>` needs `<label>` via `htmlFor` or `aria-label`
-- Focus rings: never `outline: none` without `box-shadow` using `var(--color-focus-ring)` (mixed from the accent, 3:1 on every surface)
+- Focus rings: never `outline: none` without `box-shadow` using `var(--color-focus-ring)` (mixed from the accent, 3:1 on every surface), in the same rule or in a `:focus-visible` / `:focus` rule for the same selector in the same file. Another cue (a background change, an accent bar) does not replace the ring. `scripts/check-css-rules.mjs` fails on it.
 - Colour is never the only cue: pair it with a glyph, letter, shape or pattern
 - Dynamic content: `aria-live="polite"` on game state, chat, turn changes
 - Game boards: `role` + `aria-label` on non-native elements

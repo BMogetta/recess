@@ -370,7 +370,10 @@ Target: WCAG 2.1 AA compliance.
 - Interactive elements must be semantic: `<button>` for actions, `<a>` for navigation
 - Every `<input>` must have an associated `<label>` via `htmlFor` or `aria-label`
 - Never use `outline: none` without replacing with `box-shadow` focus ring
-  using `var(--color-focus-ring)`
+  using `var(--color-focus-ring)`, in the same rule or in a `:focus-visible`
+  (or `:focus`) rule for the same selector in the same file. A background
+  change or an accent bar is not a substitute. `scripts/check-css-rules.mjs`
+  enforces it.
 - Dynamic content that updates (game state, chat messages, turn changes)
   must use `aria-live="polite"`
 - Game board elements without native HTML equivalent must have `role` + `aria-label`
