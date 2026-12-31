@@ -23,6 +23,24 @@ function poseBox(page: Page, index: number) {
     })
 }
 
+/** Resolves once every hand card keeps its box for 200ms. */
+async function waitForStillHand(page: Page) {
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>(resolve => {
+        const read = () =>
+          [...document.querySelectorAll('[data-testid^="card-hand-slot-"] [data-card-pose]')]
+            .map(el => {
+              const r = el.getBoundingClientRect()
+              return `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)}`
+            })
+            .join(' ')
+        const first = read()
+        setTimeout(() => resolve(read() === first), 200)
+      }),
+  )
+}
+
 async function slotCount(page: Page) {
   return page.locator('[data-testid^="card-hand-slot-"]').count()
 }
@@ -81,10 +99,41 @@ for (const game of GAMES) {
   test(`${game}: a hovered hand card grows instantly with reduced motion`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, game, 1280, 800)
+    // Hover only once the hand has stopped moving: a late relayout or
+    // re-sort can carry the hovered card away from slot 0 or from under the
+    // pointer.
+    await waitForStillHand(page)
     const before = await poseBox(page, 0)
     await page.getByTestId('card-hand-slot-0').locator('[data-card-pose]').hover()
-    await page.waitForTimeout(60)
-    const after = await poseBox(page, 0)
-    expect(after.width / before.width).toBeGreaterThanOrEqual(1.2)
+    // Wait on the hover state itself, then measure the card two frames
+    // later, all inside the page so no round trip delays the reading: with
+    // reduced motion the pose jumps, so it is already grown, where an
+    // animated pose would still be on its way.
+    const { inspected, width } = await page.getByTestId('card-hand-slot-0').evaluate(
+      slot =>
+        new Promise<{ inspected: boolean; width: number }>(resolve => {
+          const pose = slot.querySelector('[data-card-pose]')
+          const measure = (inspected: boolean) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                resolve({ inspected, width: pose?.getBoundingClientRect().width ?? 0 }),
+              ),
+            )
+          if (slot.hasAttribute('data-inspected')) return measure(true)
+          const timer = setTimeout(() => {
+            observer.disconnect()
+            resolve({ inspected: false, width: 0 })
+          }, 2000)
+          const observer = new MutationObserver(() => {
+            if (!slot.hasAttribute('data-inspected')) return
+            observer.disconnect()
+            clearTimeout(timer)
+            measure(true)
+          })
+          observer.observe(slot, { attributes: true, attributeFilter: ['data-inspected'] })
+        }),
+    )
+    expect(inspected, 'the hovered card is inspected').toBe(true)
+    expect(width / before.width).toBeGreaterThanOrEqual(1.2)
   })
 }
