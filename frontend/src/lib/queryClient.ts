@@ -43,4 +43,5 @@ export const keys = {
   playerAchievements: (id: string) => ['players', id, 'achievements'] as const,
   achievementDefinitions: () => ['achievements', 'definitions'] as const,
   capabilities: () => ['capabilities'] as const,
+  queueCooldown: (playerId: string) => ['queue', playerId, 'cooldown'] as const,
 }

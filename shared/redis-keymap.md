@@ -30,6 +30,8 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 | `queue:in_session:` | STRING      | 2h (safety)  | queue            |
 | `queue:declines:` | LIST          | 1h           | queue            |
 | `queue:ban:`      | STRING        | ban duration | queue            |
+| `queue:noshows:`  | HASH          | 24h (sliding)| queue            |
+| `queue:cooldown:` | STRING        | cooldown step| queue            |
 | `queue:banned:`   | STRING        | min(ban, 15m)| queue            |
 | `queue:lock`      | STRING        | 4s           | queue            |
 | `queue:backfill:` | STRING        | 2m           | queue (backfill) |
@@ -277,6 +279,37 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 - **Read by:** `BanStatus()` on every enqueue attempt (429 with `Retry-After`)
 - **Purpose:** Temporary matchmaking ban for players who repeatedly decline
   or ignore matches. Enforced before the player joins the queue.
+
+---
+
+### `queue:noshows:{player_id}`
+- **Type:** HASH
+- **Fields:** `count` (no-shows in a row), `last_session` (the last ranked
+  session counted)
+- **TTL:** 24h (`NoShowResetWindow`), refreshed on every no-show, so the
+  count resets after 24h without one
+- **Set by:** `RecordNoShow()` (script) from the `game.session.finished`
+  consumer, for each player with a non-win outcome in a ranked
+  `ready_timeout` session. A redelivered event for the session in
+  `last_session` counts nothing.
+- **Deleted by:** `ResetNoShows()` when the player finishes a ranked game
+  that was played (not aborted); `ResetPlayer()` (test mode)
+- **Purpose:** Picks the cooldown step for the next `queue:cooldown:`.
+
+---
+
+### `queue:cooldown:{player_id}`
+- **Type:** STRING
+- **Value:** the no-show count that started it
+- **TTL:** the cooldown: 2m, 10m, 30m, then 2h for the 4th no-show and on
+  (`NoShowCooldownSteps`)
+- **Set by:** `RecordNoShow()`, with the count
+- **Read by:** `Enqueue()` (429 `queue cooldown active`, reason `no_show`)
+  and `CooldownStatus()` (`GET /api/v1/queue/cooldown`)
+- **Deleted by:** expiry; `ResetPlayer()` (test mode). Finishing a ranked
+  game resets the count but leaves a running cooldown alone.
+- **Purpose:** Keeps a player who missed a ranked ready check out of the
+  queue for a while.
 
 ---
 

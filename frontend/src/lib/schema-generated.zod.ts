@@ -331,6 +331,9 @@ export type GetPlayerRatingResponse = z.infer<typeof getPlayerRatingResponseSche
 export const getPlayerStatsResponseSchema = playerStatsSchema
 export type GetPlayerStatsResponse = z.infer<typeof getPlayerStatsResponseSchema>
 
+export const getQueueCooldownResponseSchema = z.object({ "retry_after_secs": z.number().int().gte(0).describe("Seconds left; 0 when the player may queue now."), "reason": z.enum(["no_show","declines"]).describe("no_show: missed the ready check of a ranked game. declines: declined or let expire too many match proposals. Absent with no cooldown.").optional() }).strict().describe("How long the player must wait before joining the ranked queue again: the longer of a no-show cooldown and a decline ban.")
+export type GetQueueCooldownResponse = z.infer<typeof getQueueCooldownResponseSchema>
+
 export const getRoomResponseSchema = z.object({
   "room": roomSchema,
   "players": z.array(roomPlayerSchema),

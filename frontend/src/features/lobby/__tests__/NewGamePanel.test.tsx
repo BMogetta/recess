@@ -17,7 +17,13 @@ vi.mock('@unleash/proxy-client-react', () => ({
 }))
 
 vi.mock('../api', () => ({
-  queue: { join: vi.fn(), leave: vi.fn(), accept: vi.fn(), decline: vi.fn() },
+  queue: {
+    join: vi.fn(),
+    leave: vi.fn(),
+    accept: vi.fn(),
+    decline: vi.fn(),
+    cooldown: vi.fn(),
+  },
 }))
 
 function renderPanel(effectiveGame = 'tictactoe') {
@@ -35,6 +41,7 @@ function openRanked() {
 
 describe('NewGamePanel queue errors', () => {
   beforeEach(() => {
+    vi.mocked(queue.cooldown).mockResolvedValue({ retry_after_secs: 0 })
     vi.mocked(queue.join).mockReset()
     vi.mocked(queue.accept).mockReset()
     useQueueStore.getState().clearQueue()
@@ -77,6 +84,7 @@ describe('NewGamePanel queue errors', () => {
 
 describe('NewGamePanel queue status', () => {
   beforeEach(() => {
+    vi.mocked(queue.cooldown).mockResolvedValue({ retry_after_secs: 0 })
     vi.mocked(queue.join).mockReset()
     useQueueStore.getState().clearQueue()
     useAppStore.setState({
@@ -131,5 +139,76 @@ describe('NewGamePanel ranked mode', () => {
     fireEvent.click(screen.getByTestId('tab-casual'))
     act(() => useQueueStore.getState().setMatchFound('m1'))
     expect(screen.getByTestId('accept-match-btn')).toBeInTheDocument()
+  })
+})
+
+describe('NewGamePanel queue cooldown', () => {
+  beforeEach(() => {
+    vi.mocked(queue.join).mockReset()
+    vi.mocked(queue.cooldown).mockReset()
+    useQueueStore.getState().clearQueue()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('shows the no-show cooldown with the time left instead of Find Match', async () => {
+    vi.mocked(queue.cooldown).mockResolvedValue({ retry_after_secs: 125, reason: 'no_show' })
+    renderPanel()
+    openRanked()
+
+    const remaining = await screen.findByTestId('queue-cooldown-remaining')
+    expect(remaining.textContent).toMatch(/2:0[45]/)
+    expect(remaining.getAttribute('role')).toBe('timer')
+    const status = screen.getByRole('status')
+    expect(status.getAttribute('aria-live')).toBe('polite')
+    expect(status.textContent).toMatch(/ready check/)
+    expect(status.contains(remaining)).toBe(true)
+    expect(screen.queryByTestId('find-match-btn')).toBeNull()
+  })
+
+  it('brings Find Match back once the cooldown ends', async () => {
+    vi.mocked(queue.cooldown)
+      .mockResolvedValueOnce({ retry_after_secs: 1, reason: 'declines' })
+      .mockResolvedValue({ retry_after_secs: 0 })
+    renderPanel()
+    openRanked()
+
+    await screen.findByTestId('queue-cooldown')
+    await waitFor(() => expect(screen.getByTestId('find-match-btn')).toBeTruthy(), {
+      timeout: 3000,
+    })
+  })
+
+  it('asks for the cooldown again when joining is refused with 429', async () => {
+    vi.mocked(queue.cooldown)
+      .mockResolvedValueOnce({ retry_after_secs: 0 })
+      .mockResolvedValue({ retry_after_secs: 120, reason: 'no_show' })
+    vi.mocked(queue.join).mockRejectedValue(new ApiError(429, 'queue cooldown active'))
+    renderPanel()
+    openRanked()
+    await waitFor(() => expect(queue.cooldown).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    expect(await screen.findByTestId('queue-cooldown')).toBeTruthy()
+    expect(screen.queryByText(/too many matches/)).toBeNull()
+  })
+
+  it('drops the refused join once the cooldown ends', async () => {
+    vi.mocked(queue.cooldown)
+      .mockResolvedValueOnce({ retry_after_secs: 0 })
+      .mockResolvedValueOnce({ retry_after_secs: 1, reason: 'declines' })
+      .mockResolvedValue({ retry_after_secs: 0 })
+    vi.mocked(queue.join).mockRejectedValue(new ApiError(429, 'queue ban active'))
+    renderPanel()
+    openRanked()
+    await waitFor(() => expect(queue.cooldown).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    await screen.findByTestId('queue-cooldown')
+    await waitFor(() => expect(screen.getByTestId('find-match-btn')).toBeTruthy(), {
+      timeout: 3000,
+    })
+    expect(screen.queryByText(/too many matches/)).toBeNull()
   })
 })
