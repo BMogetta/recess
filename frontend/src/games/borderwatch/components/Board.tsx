@@ -1,6 +1,7 @@
 import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, TableCard } from '@/ui/cards'
+import { HintMarker, hintTargetClass } from '@/ui/hints'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
 import { CardFace, useCardName } from './CardFace'
@@ -28,6 +29,8 @@ export interface BoardInteraction {
   picked?: { post: number; owner: 'self' | 'opp'; card: string }
   /** Claim button for a post, or null when it cannot be claimed now. */
   claim?: (post: number) => Affordance | null
+  /** Move hints on: every offered target and claim is outlined and badged. */
+  hints?: boolean
 }
 
 interface Props {
@@ -150,6 +153,7 @@ export function Board({
                 capture={captures?.get(i)}
                 target={interaction.markerTarget?.(i) ?? null}
                 claim={claim}
+                hint={interaction.hints ?? false}
               />
               <SideView
                 post={post}
@@ -205,6 +209,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
   const { t } = useTranslation()
   const describeSide = useSideDescription()
   const sideTarget = position === 'self' ? (interaction.sideTarget?.(index) ?? null) : null
+  const hinted = interaction.hints ?? false
   const tid = `bw-side-${index}-${position === 'self' ? 'me' : 'opp'}`
   const count = side.cards.length
 
@@ -257,7 +262,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
         <button
           key={id}
           type='button'
-          className={styles.item}
+          className={hinted ? `${styles.item} ${hintTargetClass}` : styles.item}
           data-target={true}
           style={style}
           aria-label={target.label}
@@ -265,6 +270,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
           {...testId(`${tid}-card-${i}`)}
         >
           {face}
+          {hinted && <HintMarker />}
         </button>
       )
     }
@@ -297,7 +303,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
       <div className={styles.sideWrap} data-position={position}>
         <button
           type='button'
-          className={styles.side}
+          className={hinted ? `${styles.side} ${hintTargetClass}` : styles.side}
           data-position={position}
           data-target={true}
           data-count={count}
@@ -307,6 +313,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
           {...testId(tid)}
         >
           {stack}
+          {hinted && <HintMarker />}
         </button>
         {hint}
       </div>
@@ -342,9 +349,11 @@ interface MarkerProps {
   capture: PostCapture | undefined
   target: Affordance | null
   claim: Affordance | null
+  /** Move hints on: outline and badge the marker when it is a target or claim. */
+  hint: boolean
 }
 
-function Marker({ post, index, owner, status, view, capture, target, claim }: MarkerProps) {
+function Marker({ post, index, owner, status, view, capture, target, claim, hint }: MarkerProps) {
   const { t } = useTranslation()
   const tipId = useId()
   // Escape hides the tooltip until focus moves (WCAG 1.4.13 dismissible).
@@ -371,7 +380,7 @@ function Marker({ post, index, owner, status, view, capture, target, claim }: Ma
       {action ? (
         <button
           type='button'
-          className={styles.marker}
+          className={hint ? `${styles.marker} ${hintTargetClass}` : styles.marker}
           data-owner={owner}
           data-target={target ? true : undefined}
           data-claim={claim ? true : undefined}
@@ -385,6 +394,7 @@ function Marker({ post, index, owner, status, view, capture, target, claim }: Ma
           {...testId(claim ? `bw-claim-${index}` : `bw-marker-${index}`)}
         >
           {content}
+          {hint && <HintMarker />}
         </button>
       ) : (
         // Focusable without an action so keyboard users can open the same

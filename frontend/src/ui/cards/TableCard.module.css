@@ -22,3 +22,14 @@
   transform-origin: 50% 120%;
   will-change: transform;
 }
+
+/* A hinted card: the outline follows the card's corners and the badge sits
+   on its corner (see HintMarker). */
+.pose[data-hint] {
+  position: relative;
+  border-radius: var(--radius-lg);
+}
+
+.pose[data-hint][data-size="sm"] {
+  border-radius: var(--radius-md);
+}

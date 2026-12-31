@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
+import { HintMarker, hintTargetClass } from '@/ui/hints/HintMarker'
 import { centerDelta, drawSpring, flightSpring, poseSpring, reflowSpring } from './animations'
 import { Card } from './Card'
 import styles from './TableCard.module.css'
@@ -55,6 +56,8 @@ export interface TableCardProps {
   disabled?: boolean
   selected?: boolean
   label?: string
+  /** Move hint: dashed outline and badge, travelling with the card's pose. */
+  hint?: boolean
   onActivate?: () => void
   buttonProps?: CardProps['buttonProps']
   slotProps?: Omit<HTMLMotionProps<'div'>, 'ref' | 'style' | 'layout'>
@@ -175,6 +178,7 @@ export function TableCard({
   disabled,
   selected,
   label,
+  hint = false,
   onActivate,
   buttonProps,
   slotProps,
@@ -461,9 +465,10 @@ export function TableCard({
       >
         <motion.div
           ref={poseRef}
-          className={styles.pose}
+          className={hint ? `${styles.pose} ${hintTargetClass}` : styles.pose}
           data-card-pose=''
           data-size={size}
+          data-hint={hint || undefined}
           initial={{ ...target, rotate: origin.rotate }}
           animate={target}
           // Reduced motion: pose changes (a hand card growing on focus) jump
@@ -471,6 +476,7 @@ export function TableCard({
           transition={reduced ? { duration: 0 } : scaleTransition(poseSpring, motionScale)}
         >
           {decorate ? decorate(card) : card}
+          {hint && <HintMarker />}
         </motion.div>
       </motion.div>
       {caption}

@@ -3,6 +3,8 @@ import {
   clueOptions,
   cluePayload,
   groupDiscard,
+  isPlayable,
+  knownPlayable,
   teamRatingKey,
   touchedBy,
   turnOrder,
@@ -84,5 +86,29 @@ describe('containmentprotocol logic', () => {
     ])
     expect(r(29, 30)).toBe('elite')
     expect(r(30, 30)).toBe('perfect')
+  })
+
+  it('a card is playable when it extends its stack by one', () => {
+    const stacks = { RED: 2, BLUE: 0 }
+    expect(isPlayable(stacks, 'RED', 3)).toBe(true)
+    expect(isPlayable(stacks, 'RED', 2)).toBe(false)
+    expect(isPlayable(stacks, 'BLUE', 1)).toBe(true)
+    expect(isPlayable(stacks, 'GREEN', 1)).toBe(true)
+    expect(isPlayable(stacks, '', 0)).toBe(false)
+  })
+
+  it('clues prove a hidden card playable only when every possibility is', () => {
+    const stacks = { RED: 2, BLUE: 0, GREEN: 0 }
+    const card = (colors: string[], values: number[]): HandCard => ({
+      id: 9,
+      color: '',
+      value: 0,
+      knowledge: { ...k, colors, values, touched: true },
+    })
+    expect(knownPlayable(stacks, card(['RED'], [3]))).toBe(true)
+    expect(knownPlayable(stacks, card(['BLUE', 'GREEN'], [1]))).toBe(true)
+    expect(knownPlayable(stacks, card(['RED', 'BLUE'], [1]))).toBe(false)
+    expect(knownPlayable(stacks, card(['RED'], [3, 4]))).toBe(false)
+    expect(knownPlayable(stacks, card([], [1]))).toBe(false)
   })
 })

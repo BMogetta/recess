@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { useRoomStore } from '@/stores/roomStore'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
+import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import styles from './TicTacToe.module.css'
@@ -33,6 +34,38 @@ function winningLine(board: string[]): readonly [number, number, number] | null 
   }
   return null
 }
+
+/**
+ * Move hints: empty cells that win right away for `mine`, or that stop
+ * `theirs` from winning on their next move. A win outranks a block.
+ *
+ * @package
+ */
+export function hintCells(
+  board: readonly string[],
+  mine: string,
+  theirs: string,
+): Map<number, 'win' | 'block'> {
+  const hints = new Map<number, 'win' | 'block'>()
+  if (winningLine([...board])) return hints
+  for (const mark of [mine, theirs]) {
+    if (!mark) continue
+    for (const line of LINES) {
+      const cells = line.map(i => board[i])
+      const empty = line.filter(i => board[i] === '')
+      if (
+        empty.length === 1 &&
+        cells.filter(c => c === mark).length === 2 &&
+        !hints.has(empty[0])
+      ) {
+        hints.set(empty[0], mark === mine ? 'win' : 'block')
+      }
+    }
+  }
+  return hints
+}
+
+const HINT_KEYS = { win: 'game.hints.winningMove', block: 'game.hints.blockingMove' } as const
 
 /** Center of a cell in the board's 0..300 SVG space. */
 function cellCenter(i: number): { x: number; y: number } {
@@ -108,6 +141,12 @@ export function TicTacToeBoard({
   const presenceMap = useRoomStore(s => s.presenceMap)
   const { t } = useTranslation()
   const motionScale = useMotionScale()
+  const hintsOn = useHintsEnabled()
+  const opponentMark = Object.entries(marks).find(([id]) => id !== localPlayerId)?.[1] ?? ''
+  const hints =
+    hintsOn && isMyTurn && localMark
+      ? hintCells(board, localMark, opponentMark)
+      : new Map<number, 'win' | 'block'>()
 
   const opponent = players.find(p => p.id !== localPlayerId) ?? null
   const opponentIsBot = opponent?.is_bot ?? false
@@ -185,6 +224,10 @@ export function TicTacToeBoard({
               const isEmpty = cell === ''
               const isClickable = isEmpty && isMyTurn
               const inWin = win?.includes(i) ?? false
+              const hint = isClickable ? hints.get(i) : undefined
+              const cellLabel = isEmpty
+                ? t('ttt.cell', { n: i })
+                : t('ttt.cellMark', { n: i, mark: cell })
 
               return (
                 <button
@@ -193,13 +236,13 @@ export function TicTacToeBoard({
                   key={i}
                   data-cell={i}
                   data-win={inWin || undefined}
-                  className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
+                  data-hint={hint}
+                  className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''} ${hint ? hintTargetClass : ''}`}
                   onClick={() => isClickable && onMove(i)}
                   disabled={!isClickable}
-                  aria-label={
-                    isEmpty ? t('ttt.cell', { n: i }) : t('ttt.cellMark', { n: i, mark: cell })
-                  }
+                  aria-label={hint ? `${cellLabel}. ${t(HINT_KEYS[hint])}` : cellLabel}
                 >
+                  {hint && <HintMarker kind={hint} />}
                   {cell !== '' && (
                     <>
                       <Mark mark={cell} />

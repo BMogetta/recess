@@ -1,5 +1,6 @@
 export { DimOverlay } from './DimOverlay'
 export { HighlightBorder } from './HighlightBorder'
-export { useHintsEnabled } from './HintContext'
+export { HintsAllowed, useHintsEnabled } from './HintContext'
+export { type HintKind, HintMarker, hintTargetClass } from './HintMarker'
 export { HintText } from './HintText'
 export { TooltipWrapper } from './TooltipWrapper'

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import { CardBack } from './CardBack'
@@ -17,6 +18,7 @@ import {
   intentPayload,
   marketGuardSlots,
   type Selection,
+  sellableGoods,
 } from './legality'
 import { RoundSummary } from './RoundSummary'
 import {
@@ -25,6 +27,7 @@ import {
   type CentralYardState,
   cardKey,
   GOODS,
+  type GoodName,
   GUARD,
   noProgressTurnsLeft,
   YARD_CONTROL_POINTS,
@@ -104,10 +107,17 @@ export function CentralYard({
   const [selectedHandIds, setSelectedHandIds] = useState<string[]>([])
   // biome-ignore lint/correctness/useExhaustiveDependencies: same reset as the selection
   useEffect(() => setSelectedHandIds([]), [stateKey])
+  // Hints mark the hand cards that can be sold now.
+  const hintsOn = useHintsEnabled() && isMyTurn && !pending
+  const sellable = hintsOn ? sellableGoods(ids.hand.map(h => h.data)) : null
   const handEntries: CardEntry<CardName>[] = ids.hand.map(e => {
     const sel = selectedHandIds.includes(e.id)
+    const hint = sellable?.has(e.data as GoodName) ?? false
     // The kit names a card button by its face text; the label only adds state.
-    return { ...e, label: sel ? t('centralyard.selected') : undefined }
+    const label = [sel ? t('centralyard.selected') : '', hint ? t('game.hints.canSell') : '']
+      .filter(Boolean)
+      .join('. ')
+    return { ...e, hint, label: label || undefined }
   })
 
   function toggleHand(entry: CardEntry<CardName> | null) {

@@ -59,7 +59,7 @@
     "reduceMotionDescription": "Desactivar animaciones",
     "gameplay": "Juego",
     "showMoveHints": "Mostrar pistas",
-    "showMoveHintsDescription": "Resaltar movimientos válidos",
+    "showMoveHintsDescription": "Marca las jugadas y objetivos válidos de cada juego con un borde punteado y una insignia. Nunca se muestran en partidas competitivas.",
     "confirmMove": "Confirmar movimiento",
     "confirmMoveDescription": "Pedir confirmación antes de enviar",
     "showTimerWarning": "Alerta de tiempo",
@@ -467,6 +467,14 @@
       "tabReplay": "REPETICIÓN",
       "loading": "Cargando datos de la sesión…",
       "noEvents": "No hay eventos registrados en esta sesión."
+    },
+    "hints": {
+      "legalPlay": "Jugada válida",
+      "canSell": "Se puede vender ya",
+      "playableNow": "Se puede jugar ya",
+      "knownPlayable": "Las pistas muestran que se puede jugar ya",
+      "winningMove": "Jugada ganadora",
+      "blockingMove": "Bloquea la victoria de tu rival"
     }
   },
   "profile": {

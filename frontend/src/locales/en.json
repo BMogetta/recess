@@ -59,7 +59,7 @@
     "reduceMotionDescription": "Disable animations",
     "gameplay": "Gameplay",
     "showMoveHints": "Show Move Hints",
-    "showMoveHintsDescription": "Highlight valid moves",
+    "showMoveHintsDescription": "Mark legal plays and targets in every game with a dashed outline and a badge. Never shown in ranked matches.",
     "confirmMove": "Confirm Move",
     "confirmMoveDescription": "Require confirmation before submitting",
     "showTimerWarning": "Timer Warning",
@@ -467,6 +467,14 @@
       "tabReplay": "REPLAY",
       "loading": "Loading session data…",
       "noEvents": "No events recorded for this session."
+    },
+    "hints": {
+      "legalPlay": "Legal play",
+      "canSell": "Can be sold now",
+      "playableNow": "Playable now",
+      "knownPlayable": "The clues show it can be played now",
+      "winningMove": "Winning move",
+      "blockingMove": "Blocks your opponent's win"
     }
   },
   "profile": {

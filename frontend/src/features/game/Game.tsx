@@ -12,6 +12,7 @@ import { useRoomStore } from '@/stores/roomStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { ErrorMessage } from '@/ui/ErrorMessage'
+import { HintsAllowed } from '@/ui/hints'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
 import { testAttr } from '@/utils/testId'
@@ -297,22 +298,25 @@ export function Game({ sessionId }: { sessionId: string }) {
           <div className={styles.boardWrapper}>
             {Renderer ? (
               <GameTopBarSlotContext.Provider value={topBarSlot}>
-                <Renderer
-                  gameId={session.game_id}
-                  gameData={gameData}
-                  localPlayerId={player.id}
-                  onMove={payload =>
-                    // onError above still surfaces the error; this only tells
-                    // the renderer whether the move went through.
-                    move.mutateAsync(payload).then(
-                      () => true,
-                      () => false,
-                    )
-                  }
-                  disabled={isSpectator || !isMyTurn || move.isPending}
-                  isOver={gameOver.isOver}
-                  players={roomPlayers}
-                />
+                {/* Move hints never show in ranked sessions. */}
+                <HintsAllowed allowed={session.mode !== 'ranked'}>
+                  <Renderer
+                    gameId={session.game_id}
+                    gameData={gameData}
+                    localPlayerId={player.id}
+                    onMove={payload =>
+                      // onError above still surfaces the error; this only tells
+                      // the renderer whether the move went through.
+                      move.mutateAsync(payload).then(
+                        () => true,
+                        () => false,
+                      )
+                    }
+                    disabled={isSpectator || !isMyTurn || move.isPending}
+                    isOver={gameOver.isOver}
+                    players={roomPlayers}
+                  />
+                </HintsAllowed>
               </GameTopBarSlotContext.Provider>
             ) : (
               <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>

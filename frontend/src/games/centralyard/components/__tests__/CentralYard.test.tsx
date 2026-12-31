@@ -1,7 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { centralYardFixture } from '@/features/devtools/games-preview/centralYardFixtures'
+import { DEFAULT_SETTINGS } from '@/lib/api'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { CentralYard } from '../CentralYard'
 import type { CentralYardState } from '../types'
 
@@ -36,6 +38,29 @@ function hand() {
 }
 
 describe('CentralYard', () => {
+  // Move hints default to on; most cases cover the plain table.
+  beforeEach(() =>
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: false } }),
+  )
+  afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+  it('marks the hand cards that can be sold now when move hints are on', () => {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: true } })
+    renderScenario('sellBonus')
+    const hinted = [...screen.getByTestId('card-hand').querySelectorAll('[data-hint]')]
+    expect(hinted.length).toBeGreaterThan(0)
+    for (const pose of hinted) {
+      expect(pose.querySelector('button')).toHaveAccessibleName(
+        expect.stringContaining('Can be sold now'),
+      )
+    }
+  })
+
+  it('marks no hand card with move hints off', () => {
+    renderScenario('sellBonus')
+    expect(screen.getByTestId('card-hand').querySelector('[data-hint]')).toBeNull()
+  })
+
   it('shows the opponent hand as a count and hides bonus values', () => {
     renderScenario('sellBonus')
     expect(screen.getByRole('group', { name: "warden's hand, 2 cards" })).toBeInTheDocument()
