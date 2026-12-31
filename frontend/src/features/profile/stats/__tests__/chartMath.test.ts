@@ -22,6 +22,13 @@ describe('yScale', () => {
     expect(ticks.length).toBeGreaterThanOrEqual(2)
   })
 
+  it('handles a negative domain', () => {
+    const { min, max, ticks } = yScale([-20, 5])
+    expect(min).toBeLessThanOrEqual(-20)
+    expect(max).toBeGreaterThanOrEqual(5)
+    expect(ticks).toContain(0)
+  })
+
   it('gives a flat series a visible band', () => {
     const { min, max } = yScale([1500, 1500])
     expect(min).toBeLessThan(1500)

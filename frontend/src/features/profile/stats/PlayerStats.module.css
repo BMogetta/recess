@@ -151,6 +151,12 @@
   overflow-x: auto;
   max-height: 18rem;
   overflow-y: auto;
+  border-radius: var(--radius-md);
+}
+
+.tableWrap:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .table {

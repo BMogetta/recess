@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RatingPoint } from '@/lib/schema-generated.zod'
 import { testId } from '@/utils/testId'
@@ -102,7 +102,7 @@ export function RatingChart({ points, startRating, total }: Props) {
           <path className={styles.line} d={linePath(plotted)} />
           {plotted.length <= 30 &&
             plotted.map((p, i) => (
-              <circle key={points[i].created_at} className={styles.dot} cx={p.x} cy={p.y} r={2.5} />
+              <circle key={firstGame + i} className={styles.dot} cx={p.x} cy={p.y} r={2.5} />
             ))}
           {last && <circle className={styles.lastDot} cx={last.x} cy={last.y} r={4.5} />}
         </svg>
@@ -119,7 +119,15 @@ export function RatingChart({ points, startRating, total }: Props) {
         {showTable ? t('profile.stats.hideTable') : t('profile.stats.showTable')}
       </button>
 
-      <div id={tableId} hidden={!showTable} className={styles.tableWrap}>
+      {/* A scrolling region must be focusable so keyboard users can scroll it (axe scrollable-region-focusable). */}
+      <section
+        id={tableId}
+        hidden={!showTable}
+        className={styles.tableWrap}
+        aria-label={t('profile.stats.ratingHistory')}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the table scrolls; focus lets the keyboard scroll it
+        tabIndex={0}
+      >
         <table className={styles.table} {...testId('rating-history-table')}>
           <caption className={styles.srOnly}>{summary}</caption>
           <thead>
@@ -136,7 +144,7 @@ export function RatingChart({ points, startRating, total }: Props) {
                 const before = i === 0 ? startRating : points[i - 1].rating
                 const change = p.rating - before
                 return (
-                  <tr key={p.created_at}>
+                  <tr key={firstGame + i}>
                     <td>{firstGame + i}</td>
                     <td>{date.format(new Date(p.created_at))}</td>
                     <td>{p.rating}</td>
@@ -147,15 +155,18 @@ export function RatingChart({ points, startRating, total }: Props) {
               .reverse()}
           </tbody>
         </table>
-      </div>
+      </section>
     </div>
   )
 }
 
-/** Width of the element in CSS pixels, tracking resizes. */
+/**
+ * Width of the element in CSS pixels, tracking resizes. Measured before
+ * paint, so a phone never shows the chart at the fallback width first.
+ */
 function useWidth(ref: React.RefObject<HTMLElement | null>, fallback: number): number {
   const [width, setWidth] = useState(fallback)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const measure = () => {

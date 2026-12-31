@@ -92,7 +92,8 @@ function GameRecord({ stats }: { stats: PlayerGameStats }) {
     ['best', t('profile.stats.bestStreak'), stats.best_streak],
   ]
   return (
-    <div {...testId(`player-stats-record-${stats.game_id}`)}>
+    // Announces the new record when the player picks another game.
+    <div aria-live='polite' {...testId(`player-stats-record-${stats.game_id}`)}>
       <h3 className={styles.gameTitle}>{gameName(t, stats.game_id)}</h3>
       <dl className={styles.tiles}>
         {tiles.map(([key, label, value]) => (
@@ -105,13 +106,12 @@ function GameRecord({ stats }: { stats: PlayerGameStats }) {
         ))}
       </dl>
       <p className={styles.record}>
-        {t('profile.stats.record', {
+        {t(stats.cooperative > 0 ? 'profile.stats.recordCoop' : 'profile.stats.record', {
           wins: stats.wins,
           losses: stats.losses + stats.forfeits,
           draws: stats.draws,
+          coop: stats.cooperative,
         })}
-        {stats.cooperative > 0 &&
-          `. ${t('profile.stats.cooperative', { count: stats.cooperative })}`}
       </p>
     </div>
   )
