@@ -199,7 +199,7 @@ re-enable, then run `rulesets.sh --dry-run` to confirm it is back in sync.
 
 Blocks creation, updates, deletions and force pushes of release tags
 (`<component>-v<version>`). A tag triggers `release.yml`, which publishes
-`:vX.Y.Z` images and bumps `recess-deploy`; moving or recreating a tag would
+`:vX.Y.Z` images and pins them in `recess-deploy` through a pull request; moving or recreating a tag would
 publish different code under the same version. Once its GitHub release is
 published, immutable releases lock the tag as well (see below), so a bad
 release is replaced by a new version, not re-cut.
@@ -252,7 +252,8 @@ in a new repository with the same name.
   `# zizmor: ignore[<audit>]` and a comment saying why (the current ones:
   the `workflow_run` trigger of `coverage.yml`, the
   `GITHUB_ENV` write of the lowercased owner in `cd.yml`, the deploy
-  checkout in `release.yml` that pushes, and `./` reusable workflow paths).
+  checkouts in `release.yml` and `db-migrate-image.yml` that push the
+  bump branch, and `./` reusable workflow paths).
   Run both locally before pushing a workflow change: `actionlint` and
   `zizmor .` (`brew install actionlint zizmor`, or `uvx zizmor .`).
   Dependabot bumps the zizmor-action pin but not the tool versions in the
@@ -294,7 +295,8 @@ in a new repository with the same name.
   accepted with `!` in the PR title or the `breaking-change` label; see
   "Protobuf compatibility check" in `shared/contracts.md`.
 - **Checkouts do not persist credentials** (`persist-credentials: false`)
-  except the recess-deploy checkout in `release.yml`, which pushes. Later
+  except the recess-deploy checkouts in `release.yml` and
+  `db-migrate-image.yml`, which push the deploy pull request branch. Later
   `git fetch` calls (the tag-on-main check in `release.yml`, change
   detection in `ci.yml` and `cd.yml`) run anonymously, which works because
   the repository is public; a private repository needs a token for them.
@@ -366,7 +368,7 @@ Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
 
 | Secret | Used by | How to create |
 |---|---|---|
-| `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
+| `APP_CLIENT_ID` | `release-please.yml`, `release.yml`, `db-migrate-image.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write and Checks read (Permissions & events > Repository permissions), and must be installed on both repos. Checks read lets the deploy pull requests in `recess-deploy` wait for its checks before merging (see "Deploy pull requests" in `RELEASING.md`); after adding it, accept the new permission on the installation (Settings > Applications > the App > Review request). Each workflow narrows its token to what it uses: the deploy steps ask for Contents write, Pull requests write and Checks read on `recess-deploy` only |
 | `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
 | `CODECOV_TOKEN` | `ci.yml` PR uploads, `coverage.yml` main uploads | codecov.io > the repo > Configuration > General > Repository upload token. Also set it as a Dependabot secret (`gh secret set CODECOV_TOKEN --app dependabot -R OWNER/NAME`): Dependabot PRs cannot read Actions secrets. Without a token, uploads fall back to tokenless, which works only while the Codecov organization does not require tokens for public repositories; set it for reliable uploads and the required `codecov/patch` |
 | `DISCORD_CI_WEBHOOK` | `notify-failure.yml`, through the workflows listed under Failure notifications in [Actions](#actions) | The Discord webhook URL the ArgoCD notifications already post to (or a new one: the Discord channel > Edit channel > Integrations > Webhooks > New webhook > Copy webhook URL). Optional: without it, failure notifications are skipped and the job stays green. Runs whose actor is Dependabot read Dependabot secrets instead; merges by the owner are not affected |

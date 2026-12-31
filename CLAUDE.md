@@ -688,9 +688,11 @@ Release-please creates tags like `<component>-v<version>` (e.g., `game-server-v1
 The release workflow parses this tag and builds/publishes
 `ghcr.io/<owner>/recess-<component>:v<version>` (+ `vX.Y` + `latest` tags)
 on a native arm64 runner (`ubuntu-24.04-arm`, no QEMU),
-then mints a GitHub App install token to push an image.tag bump to
-[`BMogetta/recess-deploy`](https://github.com/BMogetta/recess-deploy) so
-ArgoCD syncs the new tag onto the cluster.
+then mints a GitHub App install token and pins `v<version>@sha256:<digest>` in
+[`BMogetta/recess-deploy`](https://github.com/BMogetta/recess-deploy) through a
+pull request it merges once that repo's checks pass
+(`scripts/deploy-bump-pr.sh`; `db-migrate-image.yml` does the same for the
+migrations Job), so ArgoCD syncs the new image onto the cluster.
 
 ## Deployment
 

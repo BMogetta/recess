@@ -179,8 +179,11 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: recess-deploy
-          # The token only pushes the image.tag bump.
+          # Push the bump branch, open and merge its pull request, and read
+          # the checks that gate the merge.
           permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
 
       # Pin yq instead of relying on whatever the runner image ships: the
       # arm64 image is maintained separately from the x64 one.
@@ -200,7 +203,7 @@ jobs:
           echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
 
       # Keeps the deploy token in the git config on purpose: the next step
-      # pushes the image.tag bump with it. No artifact is uploaded here.
+      # pushes the bump branch with it. No artifact is uploaded here.
       - name: Checkout recess-deploy # zizmor: ignore[artipacked]
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -209,69 +212,21 @@ jobs:
           path: deploy-wt
           token: ${{ steps.deploy-token.outputs.token }}
 
-      - name: Bump image.tag in recess-deploy
+      # Pins tag@digest in the component's values file through a pull
+      # request in recess-deploy, waits for its checks and squash-merges it.
+      # Parallel releases use one branch each and rebuild it from the new
+      # main when a merge is refused. See scripts/deploy-bump-pr.sh and
+      # "Deploy pull requests" in RELEASING.md.
+      - name: Deploy pull request in recess-deploy
         working-directory: deploy-wt
         env:
-          IMAGE_TAG: v${{ steps.tag.outputs.version }}
-          COMPONENT: ${{ steps.tag.outputs.component }}
+          GH_TOKEN: ${{ steps.deploy-token.outputs.token }}
+          DEPLOY_REPO: ${{ github.repository_owner }}/recess-deploy
           APP_SLUG: ${{ steps.deploy-token.outputs.app-slug }}
-        run: |
-          set -euo pipefail
-          values_file="infra/k8s/charts/go-service/values/${COMPONENT}.yaml"
-
-          if [ ! -f "$values_file" ]; then
-            echo "::warning title=Values bump skipped::${values_file} does not exist in recess-deploy."
-            exit 0
-          fi
-
-          yq -i '.image.tag = strenv(IMAGE_TAG)' "$values_file"
-
-          if git diff --quiet -- "$values_file"; then
-            echo "values.yaml already at ${IMAGE_TAG} — nothing to commit"
-            exit 0
-          fi
-
-          bot_id=$(curl -sS "https://api.github.com/users/${APP_SLUG}%5Bbot%5D" | jq -r .id)
-          git config user.name  "${APP_SLUG}[bot]"
-          git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
-
-          git add "$values_file"
-          git commit -m "chore(${COMPONENT}): bump image.tag to ${IMAGE_TAG} [skip ci]"
-
-          # Releases of different components run in parallel and all push to
-          # recess-deploy/main, so a push can lose the race. Each component
-          # only touches its own values file, so rebasing onto the new tip does
-          # not conflict across components (two releases of the same
-          # component can, and then the job stops instead of guessing).
-          # Retry with capped exponential backoff plus jitter so the losers do
-          # not collide again on the next attempt. Fetch and rebase are the two
-          # halves of `git pull --rebase`, split to report which one failed.
-          max_attempts=8
-          for attempt in $(seq 1 "$max_attempts"); do
-            if git push origin HEAD:main; then
-              echo "Pushed ${COMPONENT} ${IMAGE_TAG} on attempt ${attempt}/${max_attempts}"
-              exit 0
-            fi
-            if [ "$attempt" -eq "$max_attempts" ]; then
-              break
-            fi
-            delay=$(( (1 << attempt) < 30 ? (1 << attempt) : 30 ))
-            delay=$(( delay + RANDOM % 5 ))
-            echo "::notice title=Deploy bump retry::push rejected (attempt ${attempt}/${max_attempts}), rebasing onto recess-deploy/main in ${delay}s"
-            sleep "$delay"
-            if ! git fetch origin main; then
-              echo "::warning title=Deploy bump retry::fetch of recess-deploy/main failed (attempt ${attempt}/${max_attempts})"
-              continue
-            fi
-            if ! git rebase FETCH_HEAD; then
-              git rebase --abort || true
-              echo "::error title=Deploy bump failed::rebase of ${values_file} onto recess-deploy/main conflicted (another ${COMPONENT} release changed it). Check its image.tag and bump it by hand to ${IMAGE_TAG} if that is newer."
-              exit 1
-            fi
-          done
-
-          echo "::error title=Deploy bump failed::could not push ${values_file} (${IMAGE_TAG}) to recess-deploy/main after ${max_attempts} attempts. The image is published and signed: bump the values file by hand."
-          exit 1
+          COMPONENT: ${{ steps.tag.outputs.component }}
+          IMAGE_TAG: v${{ steps.tag.outputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: '"${GITHUB_WORKSPACE}/scripts/deploy-bump-pr.sh" service "$COMPONENT" "$IMAGE_TAG" "$DIGEST"'
 
   # Posts the failed run to Discord on push, schedule and push-started
   # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
