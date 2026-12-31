@@ -37,6 +37,10 @@ type PlayerSettingMap struct {
 	// HandCardSize scales the cards of the player's own hand in every card
 	// game: "small", "medium" or "large".
 	HandCardSize *string `json:"hand_card_size,omitempty"`
+	// HandSort sorts the player's own hand, per card game id: "drawn",
+	// "value", "suit" or "type". A missing game keeps draw order; the client
+	// offers only the orders that make sense for each game.
+	HandSort map[string]string `json:"hand_sort,omitempty"`
 	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
 	// sender's client applies it when inserting an emoji; messages store the
 	// final emoji, so other players see exactly what was sent.
@@ -277,6 +281,9 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
 	mergePtr(&m.HandCardSize, stored.HandCardSize)
+	if stored.HandSort != nil {
+		m.HandSort = stored.HandSort
+	}
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
 	if stored.Hotkeys != nil {
 		m.Hotkeys = stored.Hotkeys

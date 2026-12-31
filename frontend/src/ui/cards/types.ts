@@ -105,6 +105,21 @@ export interface CardHandProps<T> {
   /** Small caption under a card (for example "must play"). */
   renderCaption?: (entry: CardEntry<T>) => ReactNode
   emptyLabel?: ReactNode
+  /**
+   * Lets the player reorder the hand: drag a card along the hand, or press
+   * Alt + Left / Right on a focused card. Called with the card id and its
+   * new display index; the game reorders `cards` (see `useHandOrder`).
+   * Works on the opponent's turn too (the cards stay focusable), and the
+   * moved card keeps focus. A drag released away from the hand (a missed
+   * play) springs back instead.
+   */
+  onReorder?: (id: string, toIndex: number) => void
+  /** Text announced after a move ("Moved to position 2 of 5"). */
+  movedLabel?: (position: number, count: number) => string
+  /** How to reorder, given to screen readers as the hand's description. */
+  reorderHint?: string
+  /** Small controls pinned to the hand's top corner (a sort menu). */
+  toolbar?: ReactNode
 }
 
 // ---------------------------------------------------------------------------

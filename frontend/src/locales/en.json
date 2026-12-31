@@ -507,6 +507,20 @@
       "knownPlayable": "The clues show it can be played now",
       "winningMove": "Winning move",
       "blockingMove": "Blocks your opponent's win"
+    },
+    "handSort": {
+      "button": "Sort hand: {{mode}}",
+      "current": "(current)",
+      "reorderNote": "Drag a card along your hand, or press Alt with Left or Right on a focused card, to put it where you like.",
+      "moved": "Moved to position {{position}} of {{count}}",
+      "goods": "By goods",
+      "modes": {
+        "drawn": "As drawn",
+        "value": "By value",
+        "suit": "By faction",
+        "type": "By type",
+        "manual": "Your order"
+      }
     }
   },
   "profile": {
@@ -1376,9 +1390,11 @@
       "ends": "Jump to the first or last card in your hand",
       "title": "Hand",
       "card": "Pick card {{n}} of your hand",
-      "cards": "Pick a card of your hand by its position, 1 is the leftmost (press again to play it where the game allows)"
+      "cards": "Pick a card of your hand by its position, 1 is the leftmost (press again to play it where the game allows)",
+      "reorder": "Move the focused card left or right in your hand"
     },
     "keys": {
+      "alt": "Alt",
       "arrows": "Arrow keys",
       "cmd": "Cmd",
       "ctrl": "Ctrl",

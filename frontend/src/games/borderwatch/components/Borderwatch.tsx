@@ -6,7 +6,16 @@ import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
-import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import {
+  type CardEntry,
+  CardHand,
+  CardPile,
+  CardTable,
+  CardZone,
+  HandSortMenu,
+  OpponentHand,
+  useHandOrder,
+} from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
@@ -20,6 +29,7 @@ import styles from './Borderwatch.module.css'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import { CAPTURE_SECONDS, captureStates, useCaptures } from './captures'
+import { BW_SORT_KEYS, BW_SORT_MODES } from './handSort'
 import {
   ambushPayload,
   canClaim,
@@ -205,6 +215,14 @@ export function Borderwatch({
           : undefined,
     }
   })
+
+  // Sorting by kind only matters with order cards in the game.
+  const handOrder = useHandOrder(
+    'borderwatch',
+    handEntries,
+    BW_SORT_KEYS,
+    state.mode === 'orders' ? BW_SORT_MODES : BW_SORT_MODES.filter(m => m !== 'type'),
+  )
 
   function onHandSelect(entry: CardEntry<string> | null) {
     if (returning) {
@@ -756,7 +774,7 @@ export function Borderwatch({
                 />
               ) : (
                 <CardHand
-                  cards={handEntries}
+                  cards={handOrder.cards}
                   renderCard={(c, entry) => (
                     <CardFace
                       card={c}
@@ -775,6 +793,16 @@ export function Borderwatch({
                   anchorName={handAnchor(localPlayerId)}
                   renderCaption={caption}
                   emptyLabel={t('borderwatch.handEmpty')}
+                  onReorder={handOrder.reorder}
+                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                  reorderHint={t('game.handSort.reorderNote')}
+                  toolbar={
+                    <HandSortMenu
+                      mode={handOrder.mode}
+                      modes={handOrder.modes}
+                      onChange={handOrder.setMode}
+                    />
+                  }
                 />
               )}
             </div>

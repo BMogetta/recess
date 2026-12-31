@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { type CardEntry, CardHand } from '@/ui/cards'
+import { type CardEntry, CardHand, HandSortMenu, type HandSortMode, useHandOrder } from '@/ui/cards'
 import { HintText, TooltipWrapper, useHintsEnabled } from '@/ui/hints'
 import { CARD_EFFECT_KEYS, CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
@@ -22,6 +22,9 @@ interface Props {
   /** Anchor name of the zone cards can be dragged onto. */
   dropTarget?: string
 }
+
+const RA_SORT_MODES: readonly HandSortMode[] = ['drawn', 'value', 'manual']
+const RA_SORT_KEYS = { value: (c: CardName) => [CARD_META[c].value] }
 
 const renderFace = (card: CardName) => (
   <div className={styles.face}>
@@ -53,6 +56,8 @@ export function HandDisplay({
     disabled: blockedCards.includes(card),
   }))
 
+  const handOrder = useHandOrder('rootaccess', entries, RA_SORT_KEYS, RA_SORT_MODES)
+
   // Without an explicit id, fall back to the first copy of the selected name.
   const effectiveSelectedId =
     selectedId ?? (selectedCard ? (entries.find(e => e.data === selectedCard)?.id ?? null) : null)
@@ -67,7 +72,7 @@ export function HandDisplay({
 
   return (
     <CardHand
-      cards={entries}
+      cards={handOrder.cards}
       renderCard={renderFace}
       label={t('rootaccess.yourHand')}
       selectedId={effectiveSelectedId}
@@ -80,6 +85,12 @@ export function HandDisplay({
       dragToPlay={Boolean(onPlay && dropTarget)}
       anchorName={LOCAL_HAND_ANCHOR}
       enterFrom={DECK_ANCHOR}
+      onReorder={handOrder.reorder}
+      movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+      reorderHint={t('game.handSort.reorderNote')}
+      toolbar={
+        <HandSortMenu mode={handOrder.mode} modes={handOrder.modes} onChange={handOrder.setMode} />
+      }
       decorate={
         hintsEnabled
           ? (entry, card) => (

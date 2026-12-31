@@ -40,6 +40,8 @@ export interface CardPose {
 export interface TableCardDrag {
   /** Return true when the drop was accepted (the card is being played). */
   onDrop: (target: string | null, point: { x: number; y: number }) => boolean
+  /** Drag a disabled card too (reordering a hand moves blocked cards as well). */
+  allowDisabled?: boolean
 }
 
 export interface TableCardProps {
@@ -433,7 +435,7 @@ export function TableCard({
         ref={flightRef}
         className={styles.flight}
         style={{ x: fx, y: fy, scale: fs }}
-        drag={drag && !disabled ? true : undefined}
+        drag={drag && (!disabled || drag.allowDisabled) ? true : undefined}
         dragMomentum={false}
         dragElastic={0.6}
         onDragStart={() => {

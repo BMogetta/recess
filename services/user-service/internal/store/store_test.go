@@ -1559,6 +1559,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		Hotkeys:            map[string]*string{"global.chat": &chatKey, "borderwatch.pass": nil},
 		SingleKeyShortcuts: &off,
 		UISoundProfile:     &sounds,
+		HandSort:           map[string]string{"borderwatch": "suit"},
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
@@ -1570,7 +1571,8 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	s := got.Settings
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
-		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.UISoundProfile != sounds {
+		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.UISoundProfile != sounds ||
+		s.HandSort["borderwatch"] != "suit" {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}
 	// An unbound action round-trips as an explicit null, not a dropped key.

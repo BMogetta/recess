@@ -11,6 +11,13 @@ import { HAND_SCOPE, type Shortcut, useActionHotkeys, useHotkeyScope } from '@/u
 export const CARD_HAND_NAV_SHORTCUTS: readonly Shortcut[] = [
   { keys: [['left'], ['right']], action: 'shortcuts.hand.move' },
   { keys: [['home'], ['end']], action: 'shortcuts.hand.ends' },
+  {
+    keys: [
+      ['alt', 'left'],
+      ['alt', 'right'],
+    ],
+    action: 'shortcuts.hand.reorder',
+  },
 ]
 
 // `name` takes the card number from the id (`actionLabel`); `group` names

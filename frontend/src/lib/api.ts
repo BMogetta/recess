@@ -166,6 +166,8 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   animation_speed: AnimationSpeed.Normal,
   friends_entry: FriendsEntry.Floating,
   hand_card_size: HandCardSize.Medium,
+  // Per card game id; a missing game keeps draw order.
+  hand_sort: {},
   emoji_skin_tone: EmojiSkinTone.Default,
   // Only the bindings that differ from the defaults, keyed by action id.
   hotkeys: {},

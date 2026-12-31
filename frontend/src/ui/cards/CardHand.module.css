@@ -39,6 +39,19 @@
   pointer-events: none;
 }
 
+/* Sort menu and similar controls, pinned to the hand's top corner and
+   lifted half out of it, so they clear resting cards without the hand
+   growing. Earlier in the DOM and without a z-index, so a lifted or
+   inspected card draws over them. */
+.toolbar {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  display: flex;
+  gap: var(--space-1);
+  transform: translateY(-60%);
+}
+
 .srOnly {
   position: absolute;
   width: 1px;
