@@ -1,14 +1,13 @@
 package config
 
 import (
-	"os"
 	"testing"
 )
 
 func TestLoadUnleash_Defaults(t *testing.T) {
-	os.Unsetenv("UNLEASH_URL")
-	os.Unsetenv("UNLEASH_API_TOKEN")
-	os.Unsetenv("UNLEASH_ENV")
+	unsetEnv(t, "UNLEASH_URL")
+	unsetEnv(t, "UNLEASH_API_TOKEN")
+	unsetEnv(t, "UNLEASH_ENV")
 
 	got := LoadUnleash("game-server")
 

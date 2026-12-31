@@ -70,7 +70,7 @@ func TestInit_FlagOn_ReturnsTrue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	defer c.Close()
+	defer closeClient(t, c)
 
 	if !waitForFlag(c, "lit", true) {
 		t.Fatal("flag 'lit' should have become true")
@@ -85,7 +85,7 @@ func TestInit_FlagOff_ReturnsFalse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	defer c.Close()
+	defer closeClient(t, c)
 
 	if !waitForFlag(c, "dark", false) {
 		t.Fatal("flag 'dark' should have become false")
@@ -100,7 +100,7 @@ func TestIsEnabled_UnknownFlag_UsesDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Init: %v", err)
 	}
-	defer c.Close()
+	defer closeClient(t, c)
 
 	// Wait a beat so the initial fetch completes, then ask for a flag we
 	// never registered server-side — the wrapper should fall through to the
@@ -137,3 +137,10 @@ func TestClose_NilClient_NoPanic(t *testing.T) {
 // ship runtime behavior; here for quick regression detection if someone
 // changes Checker's shape.
 var _ Checker = (*Client)(nil)
+
+func closeClient(t *testing.T, c *Client) {
+	t.Helper()
+	if err := c.Close(); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+}

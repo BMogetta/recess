@@ -215,7 +215,9 @@ func TestEngine_1v1_ZeroSum(t *testing.T) {
 	a, b := newPair(1500, 1500)
 	totalBefore := a.MMR + b.MMR
 
-	play1v1(e, a, b, 1, 2)
+	if _, err := play1v1(e, a, b, 1, 2); err != nil {
+		t.Fatalf("play1v1: %v", err)
+	}
 
 	totalAfter := a.MMR + b.MMR
 	if math.Abs(totalAfter-totalBefore) > eps {
@@ -266,7 +268,9 @@ func TestEngine_1v1_GamesPlayedIncrement(t *testing.T) {
 	e := rating.NewDefaultEngine()
 	a, b := newPair(1500, 1500)
 
-	play1v1(e, a, b, 1, 2)
+	if _, err := play1v1(e, a, b, 1, 2); err != nil {
+		t.Fatalf("play1v1: %v", err)
+	}
 
 	if a.GamesPlayed != 1 {
 		t.Errorf("expected GamesPlayed=1 for a, got %d", a.GamesPlayed)
@@ -280,7 +284,9 @@ func TestEngine_1v1_WinStreakUpdated(t *testing.T) {
 	e := rating.NewDefaultEngine()
 	a, b := newPair(1500, 1500)
 
-	play1v1(e, a, b, 1, 2)
+	if _, err := play1v1(e, a, b, 1, 2); err != nil {
+		t.Fatalf("play1v1: %v", err)
+	}
 
 	if a.WinStreak != 1 {
 		t.Errorf("expected WinStreak=1 for winner, got %d", a.WinStreak)
@@ -296,7 +302,9 @@ func TestEngine_1v1_DisplayRatingConverges(t *testing.T) {
 	a, b := newPair(1500, 1500)
 	displayBefore := a.DisplayRating
 
-	play1v1(e, a, b, 1, 2)
+	if _, err := play1v1(e, a, b, 1, 2); err != nil {
+		t.Fatalf("play1v1: %v", err)
+	}
 
 	// Winner's MMR went up; DisplayRating should follow toward it.
 	if a.DisplayRating <= displayBefore {
