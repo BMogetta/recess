@@ -61,6 +61,14 @@ describe('RoomCard', () => {
     expect(screen.getByText('Join →')).toBeDisabled()
   })
 
+  it('carries the room id in its test id', () => {
+    const view = makeRoomView({ settings: { room_visibility: 'private' } })
+    render(<RoomCard view={view} onJoin={vi.fn()} />)
+    expect(screen.getByTestId('room-card-room-1')).toContainElement(
+      screen.getByTestId('room-card-private-icon'),
+    )
+  })
+
   it('shows lock icon for private rooms', () => {
     const view = makeRoomView({ settings: { room_visibility: 'private' } })
     render(<RoomCard view={view} onJoin={vi.fn()} />)

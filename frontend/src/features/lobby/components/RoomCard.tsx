@@ -15,7 +15,7 @@ export function RoomCard({ view, onJoin, disabled }: Props) {
   const isPrivate = settings?.room_visibility === 'private'
 
   return (
-    <div {...testId('room-card')} className={styles.card}>
+    <div {...testId(`room-card-${room.id}`)} className={styles.card}>
       <div className={styles.info}>
         {isPrivate ? (
           <span

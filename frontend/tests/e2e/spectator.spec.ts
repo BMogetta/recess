@@ -216,15 +216,15 @@ test.describe('Private rooms', () => {
 
     await setRoomPrivate(p1, roomId, p1Id)
 
+    const privateCard = p2.getByTestId(`room-card-${roomId}`)
     await expect(async () => {
       await p2.reload()
       await expect(p2.getByTestId('lobby-room-list')).toBeVisible()
-      await expect(p2.locator('[data-testid="room-card"]').first()).toBeVisible()
+      await expect(privateCard.getByTestId('room-card-private-icon')).toBeVisible()
     }).toPass({ timeout: 15_000 })
 
     await expect(p2.locator(`text=${code}`)).not.toBeVisible()
-
-    await expect(p2.locator('[data-testid="room-card-private-icon"]').first()).toBeVisible()
+    await expect(privateCard.getByTestId('room-card-code')).toHaveCount(0)
   })
 
   test('private room has no direct join button in the lobby', async ({ players }) => {
@@ -237,18 +237,13 @@ test.describe('Private rooms', () => {
     const roomId = p1.url().split('/rooms/')[1]
     await setRoomPrivate(p1, roomId, p1Id)
 
+    const privateCard = p2.getByTestId(`room-card-${roomId}`)
     await expect(async () => {
       await p2.reload()
-      await expect(p2.locator('[data-testid="room-card-private-icon"]').first()).toBeVisible()
+      await expect(privateCard.getByTestId('room-card-private-icon')).toBeVisible()
     }).toPass({ timeout: 15_000 })
 
-    const privateCard = p2
-      .locator('[data-testid="room-card"]')
-      .filter({
-        has: p2.locator('[data-testid="room-card-private-icon"]'),
-      })
-      .first()
-    await expect(privateCard.getByRole('button', { name: 'Join →' })).not.toBeVisible()
+    await expect(privateCard.getByRole('button', { name: 'Join →' })).toHaveCount(0)
   })
 
   test('private room can be joined by entering the code manually', async ({ players }) => {
@@ -293,16 +288,15 @@ test.describe('Private rooms', () => {
     await p1.getByTestId('create-room-btn').click()
     await expect(p1).toHaveURL(/\/rooms\//)
 
+    const roomId = p1.url().split('/rooms/')[1]
     const code = await p1.getByTestId('room-code').textContent()
 
+    const publicCard = p2.getByTestId(`room-card-${roomId}`)
     await expect(async () => {
       await p2.reload()
-      await expect(p2.locator('[data-testid="room-card-code"]', { hasText: code! })).toBeVisible()
+      await expect(publicCard.getByTestId('room-card-code')).toHaveText(code!)
     }).toPass({ timeout: 15_000 })
 
-    const publicCard = p2.locator('[data-testid="room-card"]').filter({
-      has: p2.locator('[data-testid="room-card-code"]', { hasText: code! }),
-    })
     await expect(publicCard.getByRole('button', { name: 'Join →' })).toBeVisible()
   })
 
@@ -327,9 +321,10 @@ test.describe('Private rooms', () => {
 
     await p1.getByTestId('setting-select-room_visibility').selectOption('public')
 
+    const card = p2.getByTestId(`room-card-${roomId}`)
     await expect(async () => {
       await p2.reload()
-      await expect(p2.locator('[data-testid="room-card-code"]', { hasText: code! })).toBeVisible()
+      await expect(card.getByTestId('room-card-code')).toHaveText(code!)
     }).toPass({ timeout: 15_000 })
   })
 })
