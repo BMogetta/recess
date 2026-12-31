@@ -24,8 +24,21 @@ type SchemaRegistry struct {
 // NewSchemaRegistry compiles all embedded JSON schemas from shared/schemas/.
 // Defs are loaded first so $ref resolution works across files.
 func NewSchemaRegistry() (*SchemaRegistry, error) {
+	return newSchemaRegistry(false)
+}
+
+// NewContractSchemaRegistry is NewSchemaRegistry with "format" asserted
+// (date-time, uuid, ...). Under draft 2020-12 format is only an annotation
+// unless asserted, while the generated Zod schemas reject a bad format, so
+// response contract tests use this registry to fail where the frontend would.
+func NewContractSchemaRegistry() (*SchemaRegistry, error) {
+	return newSchemaRegistry(true)
+}
+
+func newSchemaRegistry(assertFormat bool) (*SchemaRegistry, error) {
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
+	compiler.AssertFormat = assertFormat
 
 	// Load all JSON files (defs + endpoint schemas) into the compiler.
 	if err := fs.WalkDir(schemas.FS, ".", func(path string, d fs.DirEntry, err error) error {
@@ -92,6 +105,21 @@ func (sr *SchemaRegistry) ValidateBody(name string) func(http.Handler) http.Hand
 	return func(next http.Handler) http.Handler {
 		return &validatingHandler{schema: schema, next: next}
 	}
+}
+
+// ValidateJSON validates a JSON document against the named schema. Tests use
+// it to check that a handler's real response matches its response schema,
+// the contract the frontend's generated Zod schema enforces.
+func (sr *SchemaRegistry) ValidateJSON(name string, data []byte) error {
+	schema, ok := sr.compiled[name]
+	if !ok {
+		return fmt.Errorf("validate: unknown schema %s", name)
+	}
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return fmt.Errorf("validate: invalid JSON: %w", err)
+	}
+	return schema.Validate(v)
 }
 
 // validatingHandler is what ValidateBody wraps around a handler. It is a

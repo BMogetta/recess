@@ -516,11 +516,9 @@ func (m *mockStore) UpsertAchievement(_ context.Context, playerID uuid.UUID, key
 func (m *mockStore) ListAchievements(_ context.Context, playerID uuid.UUID) ([]store.PlayerAchievement, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	out := m.achievements[playerID]
-	if out == nil {
-		out = []store.PlayerAchievement{}
-	}
-	return out, nil
+	// Like the Postgres store, a player with no rows gets a nil slice, so
+	// handler tests see the same empty value production serializes.
+	return m.achievements[playerID], nil
 }
 
 func (m *mockStore) ApplySessionAchievements(ctx context.Context, _, playerID uuid.UUID, compute func([]store.PlayerAchievement) (store.SessionAchievementWrites, error)) (bool, error) {
