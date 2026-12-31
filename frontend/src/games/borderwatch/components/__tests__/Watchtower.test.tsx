@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { PostView } from '../postView'
-import { Watchtower } from '../Watchtower'
+import { type PostCapture, Watchtower } from '../Watchtower'
 import styles from '../Watchtower.module.css'
 
 const BASE: PostView = {
@@ -13,8 +13,8 @@ const BASE: PostView = {
   trench: false,
 }
 
-function draw(over: Partial<PostView>) {
-  const { container } = render(<Watchtower view={{ ...BASE, ...over }} />)
+function draw(over: Partial<PostView>, capture?: PostCapture) {
+  const { container } = render(<Watchtower view={{ ...BASE, ...over }} capture={capture} />)
   const svg = container.querySelector('svg')
   if (!svg) throw new Error('no drawing')
   const part = (cls: string) => svg.querySelector(`.${cls}`)
@@ -29,6 +29,7 @@ function draw(over: Partial<PostView>) {
     chevrons: svg.querySelector('[data-side]'),
     badges: [...svg.querySelectorAll('[data-mark]')].map(b => b.getAttribute('data-mark')),
     numeral: svg.querySelector('text')?.textContent,
+    ring: svg.querySelector('[data-capture-ring]'),
   }
 }
 
@@ -118,5 +119,44 @@ describe('Watchtower', () => {
     )
     const ids = [...container.querySelectorAll('pattern')].map(p => p.id)
     expect(new Set(ids).size).toBe(2)
+  })
+
+  it('is at rest without a capture', () => {
+    const d = draw({ occupied: true, control: 'self' })
+    expect(d.svg).not.toHaveAttribute('data-capture')
+    expect(d.ring).toBeNull()
+  })
+
+  it('plays the capture of a secured post with its flag, portcullis and ring', () => {
+    const d = draw({ occupied: true, control: 'self' }, 7)
+    expect(d.svg).toHaveAttribute('data-capture', 'playing')
+    expect(d.flag).toHaveAttribute('data-flag', 'self')
+    expect(d.portcullis).not.toBeNull()
+    expect(d.ring).not.toBeNull()
+  })
+
+  it("plays the opponent's capture with their banner", () => {
+    const d = draw({ occupied: true, control: 'opp' }, 3)
+    expect(d.svg).toHaveAttribute('data-capture', 'playing')
+    expect(d.flag).toHaveAttribute('data-flag', 'opp')
+    expect(d.ring).not.toBeNull()
+  })
+
+  it('holds a queued capture as pending, with no ring yet', () => {
+    const d = draw({ occupied: true, control: 'opp' }, 'pending')
+    expect(d.svg).toHaveAttribute('data-capture', 'pending')
+    expect(d.ring).toBeNull()
+  })
+
+  it('never plays a capture on a contested post', () => {
+    const d = draw({ occupied: true }, 2)
+    expect(d.svg).not.toHaveAttribute('data-capture')
+    expect(d.ring).toBeNull()
+  })
+
+  it('never hides the claim flag of a contested post', () => {
+    const d = draw({ occupied: true, claim: 'self' }, 'pending')
+    expect(d.svg).not.toHaveAttribute('data-capture')
+    expect(d.flag).toHaveAttribute('data-flag', 'self')
   })
 })

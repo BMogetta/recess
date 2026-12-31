@@ -1038,6 +1038,10 @@
       "claimableByYou": "You can claim it.",
       "claimableBy": "{{name}} can claim it."
     },
+    "capture": {
+      "byYou": "Post {{n}} secured by you.",
+      "by": "Post {{n}} secured by {{name}}."
+    },
     "side": {
       "empty": "empty, {{capacity}} slots"
     },

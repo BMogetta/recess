@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
@@ -14,6 +15,7 @@ import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
+import { CAPTURE_SECONDS, captureStates, useCaptures } from './captures'
 import {
   ambushPayload,
   canClaim,
@@ -320,6 +322,24 @@ export function Borderwatch({
   })
   const announce = describeLastAction(state.last_action ?? null, getUsername, cardName, t)
 
+  // Securing a post plays its capture on the watchtower (visual only, never
+  // waited on) and is announced in the last action line: a claim names its
+  // post already, other posts secured in the same update are added.
+  const reducedMotion = useReducedMotionPreference()
+  const motionScale = useMotionScale()
+  const captureFeed = useCaptures(state.posts, {
+    lastClaim: state.last_action?.action === 'claim' ? state.last_action.post : undefined,
+    animate: !reducedMotion && motionScale > 0,
+    durationMs: CAPTURE_SECONDS * 1000 * motionScale,
+  })
+  const captureText = captureFeed.announce
+    .map(c =>
+      c.owner === localPlayerId
+        ? t('borderwatch.capture.byYou', { n: c.post + 1 })
+        : t('borderwatch.capture.by', { n: c.post + 1, name: getUsername(c.owner) }),
+    )
+    .join(' ')
+
   const myOrders = state.orders_played[self] ?? 0
   const oppOrders = state.orders_played[opponent] ?? 0
   const ordersMode = state.mode === 'orders'
@@ -529,8 +549,9 @@ export function Borderwatch({
         {notes}
       </NotesToggle>
       <div className={styles.statusText}>
+        {/* One live region for both, so neither is dropped when they change together. */}
         <p className={styles.announce} role='status' aria-live='polite' {...testId('bw-announce')}>
-          {announce}
+          {[announce, captureText].filter(Boolean).join(' ')}
         </p>
         {matchOver && (
           <p className={styles.gameOver} role='status' {...testId('bw-game-over')}>
@@ -637,6 +658,7 @@ export function Borderwatch({
               getUsername={getUsername}
               interaction={interaction}
               cardIds={ids.board}
+              captures={captureStates(captureFeed)}
             />
           </BoardStage>
         }

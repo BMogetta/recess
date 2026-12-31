@@ -1,7 +1,9 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { borderwatchFixture } from '@/features/devtools/games-preview/borderwatchFixtures'
+import { DEFAULT_SETTINGS } from '@/lib/api'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { Borderwatch } from '../Borderwatch'
 import type { BorderwatchState } from '../types'
 
@@ -452,5 +454,85 @@ describe('Borderwatch', () => {
       await user.click(screen.getByTestId('bw-draw-troop'))
     })
     expect(screen.getByTestId('bw-draw-troop')).not.toBeDisabled()
+  })
+
+  describe('capturing a post', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    })
+
+    function captureSetup() {
+      const f = borderwatchFixture('claimable')
+      const view = (state: BorderwatchState) => (
+        <Borderwatch
+          state={state}
+          currentPlayerId={f.currentPlayerId}
+          localPlayerId={f.localPlayerId}
+          onMove={vi.fn(() => Promise.resolve(true))}
+          disabled={f.disabled}
+          isOver={f.isOver}
+          players={f.players}
+        />
+      )
+      const utils = render(view(f.state))
+      const contested = f.state.posts.flatMap((p, i) => (p.owner === '' ? [i] : []))
+      const secure = (owners: Record<number, string>, la: BorderwatchState['last_action']) =>
+        utils.rerender(
+          view({
+            ...f.state,
+            posts: f.state.posts.map((p, i) =>
+              owners[i] ? { ...p, owner: owners[i], claimable_by: '' } : p,
+            ),
+            last_action: la,
+          }),
+        )
+      const drawing = (i: number) =>
+        screen.getByTestId(`bw-post-${i}`).querySelector('svg[data-control]')
+      return { contested, secure, drawing }
+    }
+
+    it('plays a claim on the watchtower and leaves its announcement to the action line', () => {
+      const { secure, drawing } = captureSetup()
+      expect(drawing(2)).not.toHaveAttribute('data-capture')
+      secure({ 2: ME }, { player_id: ME, action: 'claim', post: 2 })
+      expect(drawing(2)).toHaveAttribute('data-capture', 'playing')
+      // The action line names the claim once; nothing is added for it.
+      expect(screen.getByTestId('bw-announce')).toHaveTextContent(/^you secured post 3\.$/)
+    })
+
+    it('plays posts secured together in order and announces each politely', () => {
+      vi.useFakeTimers()
+      const { contested, secure, drawing } = captureSetup()
+      const [a, b] = contested.filter(i => i !== 2)
+      secure({ [a]: BOT, [b]: ME }, { player_id: BOT, action: 'pass' })
+      expect(drawing(a)).toHaveAttribute('data-capture', 'playing')
+      expect(drawing(b)).toHaveAttribute('data-capture', 'pending')
+      const live = screen.getByTestId('bw-announce')
+      expect(live).toHaveAttribute('aria-live', 'polite')
+      expect(live).toHaveTextContent(
+        `marshal passed. Post ${a + 1} secured by marshal. Post ${b + 1} secured by you.`,
+      )
+      act(() => vi.advanceTimersByTime(900))
+      expect(drawing(a)).not.toHaveAttribute('data-capture')
+      expect(drawing(b)).toHaveAttribute('data-capture', 'playing')
+      act(() => vi.advanceTimersByTime(900))
+      expect(drawing(b)).not.toHaveAttribute('data-capture')
+    })
+
+    it.each([
+      ['reduced motion', { reduce_motion: true }],
+      ['speed none', { animation_speed: 'none' as const }],
+    ])('shows the final state at once with %s, still announcing', (_, prefs) => {
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, ...prefs } })
+      const { contested, secure, drawing } = captureSetup()
+      const [a] = contested.filter(i => i !== 2)
+      secure({ [a]: BOT }, { player_id: BOT, action: 'pass' })
+      expect(drawing(a)).not.toHaveAttribute('data-capture')
+      expect(drawing(a)).toHaveAttribute('data-control', 'opp')
+      expect(screen.getByTestId('bw-announce')).toHaveTextContent(
+        `Post ${a + 1} secured by marshal.`,
+      )
+    })
   })
 })

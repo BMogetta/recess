@@ -8,7 +8,7 @@ import { isContested, sideOf } from './legality'
 import { type PostView, postView } from './postView'
 import type { BorderwatchState, Post, Side } from './types'
 import { sideKey } from './useCardIds'
-import { Watchtower } from './Watchtower'
+import { type PostCapture, Watchtower } from './Watchtower'
 
 /** A clickable affordance offered by the current targeting step. @package */
 export interface Affordance {
@@ -44,6 +44,8 @@ interface Props {
   interaction: BoardInteraction
   /** Stable card ids per post side (`sideKey`), so played cards fly in. */
   cardIds: Record<string, CardEntry<string>[]>
+  /** Capture animation state per post index; absent posts are at rest. */
+  captures?: ReadonlyMap<number, PostCapture>
 }
 
 /**
@@ -64,6 +66,7 @@ export function Board({
   getUsername,
   interaction,
   cardIds,
+  captures,
 }: Props) {
   const { t } = useTranslation()
   const describeSide = useSideDescription()
@@ -144,6 +147,7 @@ export function Board({
                 owner={owner}
                 status={status}
                 view={view}
+                capture={captures?.get(i)}
                 target={interaction.markerTarget?.(i) ?? null}
                 claim={claim}
               />
@@ -335,11 +339,12 @@ interface MarkerProps {
   /** "Post 3, secured by marshal." Shown as a tooltip, never inside the marker. */
   status: string
   view: PostView
+  capture: PostCapture | undefined
   target: Affordance | null
   claim: Affordance | null
 }
 
-function Marker({ post, index, owner, status, view, target, claim }: MarkerProps) {
+function Marker({ post, index, owner, status, view, capture, target, claim }: MarkerProps) {
   const { t } = useTranslation()
   const tipId = useId()
   // Escape hides the tooltip until focus moves (WCAG 1.4.13 dismissible).
@@ -348,7 +353,7 @@ function Marker({ post, index, owner, status, view, target, claim }: MarkerProps
   const edge = index < 2 ? 'start' : index > 6 ? 'end' : undefined
   // The drawing carries every state cue (shape, pattern and hue); the
   // label and tooltip carry the same state as text.
-  const content = <Watchtower view={view} />
+  const content = <Watchtower view={view} capture={capture} />
 
   // Claiming and terrain targeting never overlap (claims are offered only
   // with no card selected), so the marker itself is the one button.
