@@ -101,6 +101,14 @@ describe('BoardStage', () => {
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled()
   })
 
+  it('places the zoom controls in the top-left corner by default', () => {
+    renderStage()
+    expect(screen.getByRole('group', { name: 'Board zoom' })).toHaveAttribute(
+      'data-placement',
+      'top-start',
+    )
+  })
+
   it('zooms with the controls and returns to fit', () => {
     const { viewport } = renderStage()
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))

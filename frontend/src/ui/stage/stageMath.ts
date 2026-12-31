@@ -54,6 +54,31 @@ export function fitScale(b: StageBounds): number {
   return s > 0 && Number.isFinite(s) ? s : 1
 }
 
+export type StageCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+
+/**
+ * Insets that keep a box in one corner of the viewport (the zoom controls)
+ * clear of the content at fit. The box is cleared along whichever edge costs
+ * the fit view less scale: below it on a wide board in a tall stage, beside
+ * it on a board that already leaves room at the sides. Ties clear vertically.
+ */
+export function clearCorner(b: StageBounds, corner: StageCorner, box: Size): Insets {
+  if (box.width <= 0 || box.height <= 0) return b.insets
+  const vertical = corner.startsWith('top') ? 'top' : 'bottom'
+  const horizontal = corner.endsWith('start') ? 'left' : 'right'
+  const byHeight: Insets = {
+    ...b.insets,
+    [vertical]: Math.max(b.insets[vertical], box.height),
+  }
+  const byWidth: Insets = {
+    ...b.insets,
+    [horizontal]: Math.max(b.insets[horizontal], box.width),
+  }
+  return fitScale({ ...b, insets: byWidth }) > fitScale({ ...b, insets: byHeight })
+    ? byWidth
+    : byHeight
+}
+
 export function scaleLimits(b: StageBounds): { min: number; max: number } {
   const fit = fitScale(b)
   return { min: fit, max: fit * Math.max(1, b.maxZoom) }
