@@ -402,6 +402,8 @@ PostgreSQL with schema separation. All schemas live in the same `recess` databas
 
 Migrations are in `shared/db/migrations/`. In docker-compose the directory is mounted as the postgres `docker-entrypoint-initdb.d`, which runs only when the data volume is empty (first boot): a migration added later is not applied to an existing volume, so run `make reset` (wipes volumes) and start the stack again to apply it locally. In k8s the `db-migrations` Job applies pending migrations with golang-migrate (`migrate up`) from the `recess-db-migrate` image.
 
+Hot query indexes, the EXPLAIN test that proves them and local profiling with `pg_stat_statements`: `docs/database-performance.md`.
+
 A separate `unleash` database exists for the feature flag service (Unleash), with its own user and credentials.
 
 ### Redis
