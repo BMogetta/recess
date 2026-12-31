@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/logsafe"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -96,7 +97,7 @@ const maxAuditTargetLen = 320
 // middleware then reports the action as unaudited too.
 func logAudit(ctx context.Context, st store.Store, e store.AuditEntry) {
 	if err := st.LogAction(ctx, e); err != nil {
-		slog.ErrorContext(ctx, "admin: write audit log", "action", e.Action, "actor_id", e.ActorID, "target_id", e.TargetID, "error", err)
+		slog.ErrorContext(ctx, "admin: write audit log", "action", e.Action, "actor_id", e.ActorID, "target_id", logsafe.Value(e.TargetID), "error", logsafe.Err(err))
 		return
 	}
 	sharedmw.MarkAuditRecorded(ctx)

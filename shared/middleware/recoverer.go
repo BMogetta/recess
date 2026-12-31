@@ -1,9 +1,12 @@
 package middleware
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+
+	"github.com/recess/shared/logsafe"
 )
 
 // Recoverer is a chi-compatible middleware that recovers from panics,
@@ -14,9 +17,9 @@ func Recoverer(next http.Handler) http.Handler {
 		defer func() {
 			if rv := recover(); rv != nil {
 				slog.Error("panic recovered",
-					"error", rv,
+					"error", logsafe.Value(fmt.Sprint(rv)),
 					"method", r.Method,
-					"path", r.URL.Path,
+					"path", logsafe.Value(r.URL.Path),
 					"stack", string(debug.Stack()),
 				)
 

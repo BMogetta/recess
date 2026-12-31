@@ -12,6 +12,7 @@ import (
 
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/audit"
+	"github.com/recess/shared/logsafe"
 	sharedmw "github.com/recess/shared/middleware"
 	deadletterv1 "github.com/recess/shared/proto/deadletter/v1"
 )
@@ -218,7 +219,7 @@ func handleDeadLetterAction(st store.Store, owners []DeadLetterOwner, replay boo
 		})
 
 		if err != nil {
-			slog.WarnContext(r.Context(), "admin: dead letter "+verb, "service", req.Service, "source", req.Source, "id", req.ID, "error", err)
+			slog.WarnContext(r.Context(), "admin: dead letter "+verb, "service", logsafe.Value(req.Service), "source", logsafe.Value(req.Source), "id", logsafe.Value(req.ID), "error", logsafe.Err(err))
 			writeError(w, httpStatus, msg)
 			return
 		}

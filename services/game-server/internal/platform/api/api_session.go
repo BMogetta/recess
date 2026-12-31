@@ -19,6 +19,7 @@ import (
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
 	error_message "github.com/recess/shared/errors"
+	"github.com/recess/shared/logsafe"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -673,7 +674,7 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 		// ForceClose committed the audit:record task with the close.
 		sharedmw.MarkAuditRecorded(r.Context())
 		slog.InfoContext(r.Context(), "admin: session force-closed",
-			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID, "reason", reason)
+			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID, "reason", logsafe.Value(reason))
 
 		hub.Broadcast(r.Context(), session.RoomID, ws.Event{
 			Type: ws.EventRoomClosed,

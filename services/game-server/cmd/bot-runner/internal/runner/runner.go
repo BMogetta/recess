@@ -31,6 +31,7 @@ import (
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/shared/logsafe"
 )
 
 // Redis keys and Asynq routing mirrored from match-service/internal/queue/backfill.go.
@@ -533,7 +534,7 @@ func (r *Runner) enterMatch(ctx context.Context, playerWS *websocket.Conn, log *
 	if err != nil {
 		return mr, err
 	}
-	log.Info("match ready", "room_id", mr.RoomID, "session_id", mr.SessionID)
+	log.Info("match ready", "room_id", logsafe.Value(mr.RoomID), "session_id", logsafe.Value(mr.SessionID))
 	return mr, nil
 }
 
@@ -593,7 +594,7 @@ func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *
 	if err := readEventPayloadUnless(playerWS, evtMatchFound, evtQueueLeft, &mf); err != nil {
 		return fail("match_found", err)
 	}
-	log.Info("match found", "match_id", mf.MatchID)
+	log.Info("match found", "match_id", logsafe.Value(mf.MatchID))
 
 	if err := r.client.AcceptMatch(waitCtx, mf.MatchID); err != nil {
 		return fail("accept match", err)
@@ -841,10 +842,10 @@ func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engin
 			return ctx.Err()
 		}
 		if attempt == turnAttempts {
-			log.Error("turn failed, leaving it to the turn timer", "attempts", attempt, "error", err)
+			log.Error("turn failed, leaving it to the turn timer", "attempts", attempt, "error", logsafe.Err(err))
 			return nil
 		}
-		log.Warn("turn failed, retrying", "attempt", attempt, "error", err)
+		log.Warn("turn failed, retrying", "attempt", attempt, "error", logsafe.Err(err))
 		if err := sleepCtx(ctx, turnRetryDelay); err != nil {
 			return err
 		}
