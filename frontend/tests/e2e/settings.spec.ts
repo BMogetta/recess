@@ -162,18 +162,13 @@ async function setupRematchLobby(
   await expect(p1.getByTestId('game-status')).toContainText('You won', { timeout: 10_000 })
   await expect(p2.getByTestId('game-status')).toContainText('You lost', { timeout: 10_000 })
 
+  // The last vote starts the rematch session directly, whoever casts it.
+  const firstGameUrl = p1.url()
   await p1.getByTestId('rematch-btn').click()
   await p2.getByTestId('rematch-btn').click()
-  await expect(p1).toHaveURL(/\/rooms\//, { timeout: 15_000 })
-  await expect(p2).toHaveURL(/\/rooms\//, { timeout: 10_000 })
-
-  await waitForSocketConnected(p2)
-
-  await expect(p1.getByTestId('start-game-btn')).toBeEnabled({ timeout: 10_000 })
-  await p1.getByTestId('start-game-btn').click()
-
-  await expect(p1).toHaveURL(/\/game\//)
-  await expect(p2).toHaveURL(/\/game\//, { timeout: 10_000 })
+  await expect(p1).not.toHaveURL(firstGameUrl, { timeout: 15_000 })
+  await expect(p1).toHaveURL(/\/game\//, { timeout: 10_000 })
+  await expect(p2).toHaveURL(p1.url(), { timeout: 10_000 })
 }
 
 test.describe('Rematch first mover policy', () => {

@@ -71,23 +71,16 @@ test.describe('TicTacToe game', () => {
     // P2 receives the rematch_vote WS event — their button stays enabled.
     await expect(p2.getByTestId('rematch-btn')).toBeEnabled()
 
-    // P2 votes. Both players have now voted — the server resets the room to
-    // waiting and broadcasts rematch_ready. Both clients navigate to /rooms/:id.
+    // P2, a guest, casts the last vote. The server starts the next session
+    // at once (no owner check on a rematch) and both clients move to it.
     await p2.getByTestId('rematch-btn').click()
 
     await expect(p1).not.toHaveURL(p1GameUrl, { timeout: 15_000 })
-    await expect(p1).toHaveURL(/\/rooms\//, { timeout: 10_000 })
-    await expect(p2).toHaveURL(/\/rooms\//, { timeout: 10_000 })
-
-    // Both players should be in the same room (same URL).
-    expect(p1.url()).toBe(p2.url())
-
-    // The room should be back in waiting state — owner sees the start button
-    // (disabled until both players are present, which they already are).
-    await expect(p1.getByTestId('start-game-btn')).toBeEnabled({ timeout: 10_000 })
+    await expect(p1).toHaveURL(/\/game\//, { timeout: 10_000 })
+    await expect(p2).toHaveURL(p1.url(), { timeout: 10_000 })
   })
 
-  test('rematch full flow: vote, return to lobby, start second game', async ({ players }) => {
+  test('rematch full flow: guest votes last, second game starts directly', async ({ players }) => {
     const { p1, p2, p1Id } = players
 
     // Use fixed policy so p1 always goes first — deterministic assertions.
@@ -124,20 +117,15 @@ test.describe('TicTacToe game', () => {
     await expect(p1.getByTestId('game-status')).toContainText('You won', { timeout: 10_000 })
     await expect(p2.getByTestId('game-status')).toContainText('You lost', { timeout: 10_000 })
 
-    // Both vote for rematch — return to lobby.
+    // The owner votes first, the guest last: the second game starts without
+    // anyone going back to the room or pressing Start.
+    const firstGameUrl = p1.url()
     await p1.getByTestId('rematch-btn').click()
+    await expect(p1.getByTestId('rematch-btn')).toBeDisabled()
     await p2.getByTestId('rematch-btn').click()
-    await expect(p1).toHaveURL(/\/rooms\//, { timeout: 15_000 })
-    await expect(p2).toHaveURL(/\/rooms\//, { timeout: 10_000 })
-
-    await waitForSocketConnected(p2)
-
-    // Owner starts the second game from the lobby.
-    await expect(p1.getByTestId('start-game-btn')).toBeEnabled({ timeout: 10_000 })
-    await p1.getByTestId('start-game-btn').click()
-
-    await expect(p1).toHaveURL(/\/game\//)
-    await expect(p2).toHaveURL(/\/game\//, { timeout: 10_000 })
+    await expect(p1).not.toHaveURL(firstGameUrl, { timeout: 15_000 })
+    await expect(p1).toHaveURL(/\/game\//, { timeout: 10_000 })
+    await expect(p2).toHaveURL(p1.url(), { timeout: 10_000 })
 
     // rematch_first_mover_policy is 'fixed' (seat 0) — p1 goes first again.
     await expect(p1.getByTestId('game-status')).toContainText('Your turn', { timeout: 10_000 })
