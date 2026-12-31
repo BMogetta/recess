@@ -78,6 +78,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Blocks --------------------------------------------------------------
 	r.Post("/api/v1/players/{playerID}/block/{targetID}", handleBlockPlayer(st))
 	r.Delete("/api/v1/players/{playerID}/block/{targetID}", handleUnblockPlayer(st))
+	r.Get("/api/v1/players/{playerID}/blocks", handleListBlockedPlayers(st))
 
 	// --- Mutes ---------------------------------------------------------------
 	r.With(validate("mute_player.request")).Post("/api/v1/players/{playerID}/mute", handleMutePlayer(st))
