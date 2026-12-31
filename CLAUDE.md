@@ -121,17 +121,19 @@ Recess is a **microservices monorepo**. All services live under `services/` and 
 | `services/notification-service` | In-app notifications, Redis consumer | 8086 | — |
 | `services/match-service` | Ranked matchmaking queue | 8087 | — |
 
-game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant). match-service is the sole caller.
+game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, GetMoveLog, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers. GetMoveLog has no caller today.
+
+bot-runner (`services/game-server/cmd/bot-runner`) is not a service: it is a separate command, built from the game-server module but not into its image, that plays ranked matches as an external API client with game-server's bot engine. Bots sign in on auth-service's internal `/auth/bot-login` and play over the public HTTP and WebSocket routes. In backfill mode each bot serves its own Asynq queue and waits for match-service to activate it.
 
 All traffic from the frontend goes through **Traefik** (reverse proxy). There is no direct service-to-service HTTP — inter-service calls use gRPC (synchronous) or one of three async transports.
 
 ### Communication Patterns
 
-- **gRPC + Protobuf** — synchronous calls where the caller needs a response (e.g., game-server → rating-service to fetch MMR before matchmaking). Proto definitions live in `shared/proto/`.
+- **gRPC + Protobuf** — synchronous calls where the caller needs a response (e.g., match-service → rating-service to fetch a player's MMR when they join the ranked queue). Proto definitions live in `shared/proto/`.
 
 - **Redis Streams** — async fan-out events: one publisher, multiple consuming services, each service consumes once across its replicas via a consumer group. Used for `game.session.finished` (rating + user) and `player.banned` (auth + match + notification). Stream name = event name; one consumer group per consuming service. Producer + consumer helpers in `shared/streams/`.
 
-- **Asynq** — async point-to-point tasks: one producer, one consuming service. Used for game-server timers (turn timeouts), match-service expiry, `bot:activate:{botID}` (match → bot-runner), `notification:friendship-*` / `notification:achievement-unlocked` (user → notification), `audit:record` (game-server and chat-service → user-service, enqueued from a transactional outbox in `shared/taskoutbox`). Built-in retry, scheduling, DLQ. Tasks live on per-service queues (`match`, `notification`, `user`), except bot activations, which use one queue per bot (`bot-activate:{botID}`) because an Asynq server consumes every task in the queues it serves.
+- **Asynq** — async point-to-point tasks: one producer, one consuming service. Used for game-server timers (turn timeouts), match-service expiry, `bot:activate:{botID}` (match → bot-runner), `notification:friendship-*` / `notification:achievement-unlocked` (user → notification), `audit:record` (game-server and chat-service → user-service, enqueued from a transactional outbox in `shared/taskoutbox`). Built-in retry, scheduling, DLQ. Tasks live on per-service queues (`game`, `match`, `notification`, `user`), except bot activations, which use one queue per bot (`bot-activate:{botID}`) because an Asynq server consumes every task in the queues it serves.
 
 - **Redis Pub/Sub** — async fan-out where every consumer **replica** must see every message:
   - Per-connection WS hubs (`ws:room:{roomID}`, `ws:player:{playerID}`) — only the pod hosting the connection has a relevant subscription, so fan-out is naturally targeted.
@@ -159,7 +161,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/health/`: `/readyz` readiness handler and dependency checks. Every service serves a static `/healthz` (liveness) and a `/readyz` that probes only the dependencies it cannot serve without (listed in its `cmd/server/readiness.go`); optional ones (Unleash, OTel) never fail readiness
 - `shared/telemetry/` — OTel setup (traces, metrics, logs)
 - `shared/config/` — Environment variable loader
-- `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, applied by the `db-migrations` ArgoCD Job in k8s and by the postgres entrypoint in docker-compose). `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split.
+- `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, up only). In k8s the `db-migrations` ArgoCD Job applies them with `migrate up` from the `recess-db-migrate` image. In docker-compose the directory is mounted as the postgres `/docker-entrypoint-initdb.d`, which runs only on the first boot of an empty volume, so a new migration needs `make reset` locally; the `000_init-databases.sh` and `999_apply_dev_seed.sh` scripts there run only in that compose path. `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split.
 - `shared/errors/` — Shared API error types
 
 ### Frontend (`frontend/`)
@@ -172,8 +174,8 @@ React 19 + TypeScript app served via Nginx in Docker.
 - **Linting:** Biome
 - **Testing:** Vitest (unit), Playwright (e2e in `tests/e2e/`)
 
-Feature modules in `src/features/`: `auth`, `game`, `lobby`, `room`, `admin`, `devtools`.
-Game renderers (pluggable) in `src/games/`: `tictactoe`, `rootaccess`.
+Feature modules in `src/features/`: `admin`, `auth`, `devtools`, `errors`, `friends`, `game`, `lobby`, `notifications`, `profile`, `room`, `system-status`.
+Game renderers (pluggable) in `src/games/`: `borderwatch`, `centralyard`, `containmentprotocol`, `rootaccess`, `tictactoe`.
 
 #### Game Package Boundaries
 
