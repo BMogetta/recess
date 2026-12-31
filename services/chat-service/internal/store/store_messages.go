@@ -269,6 +269,27 @@ func (s *pgStore) MarkDMRead(ctx context.Context, messageID, receiverID uuid.UUI
 	return senderID, true, nil
 }
 
+// MarkDMConversationRead clears the receiver's unread messages from one
+// sender in one statement, so a conversation with more unread messages than
+// a history page still ends with none.
+func (s *pgStore) MarkDMConversationRead(ctx context.Context, receiverID, senderID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db.Query(ctx,
+		`UPDATE direct_messages
+		 SET read_at = NOW()
+		 WHERE receiver_id = $1 AND sender_id = $2 AND read_at IS NULL
+		 RETURNING id`,
+		receiverID, senderID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("MarkDMConversationRead: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("MarkDMConversationRead: %w", err)
+	}
+	return ids, nil
+}
+
 func (s *pgStore) GetUnreadDMCount(ctx context.Context, playerID uuid.UUID) (int, error) {
 	var count int
 	err := s.db.QueryRow(ctx,

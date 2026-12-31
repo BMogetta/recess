@@ -444,7 +444,7 @@ export const DM_CONVERSATIONS: DmConversation[] = [
   },
 ]
 
-export const DM_HISTORY: DirectMessage[] = [
+const DM_HISTORY: DirectMessage[] = [
   ['p-ada', 'that firewall at the end was brutal'],
   [ME.id, 'had to, you were one token away'],
   ['p-ada', 'fair'],
@@ -469,6 +469,33 @@ DM_HISTORY.push({
   hidden: false,
   timestamp: ago(3),
 })
+
+// Older small talk before DM_HISTORY, so the conversation is longer than a
+// history page and the preview shows "load earlier".
+const DM_EARLIER: DirectMessage[] = Array.from({ length: 56 }, (_, i) => {
+  const mine = i % 2 === 1
+  return {
+    message_id: `dm-old-${String(i).padStart(2, '0')}`,
+    sender_id: mine ? ME.id : 'p-ada',
+    receiver_id: mine ? 'p-ada' : ME.id,
+    content: `earlier message ${i + 1}`,
+    reported: false,
+    hidden: false,
+    read_at: ago(120),
+    timestamp: ago(200 - i * 2),
+  }
+})
+
+/** A DM history page, honouring the `before` and `limit` query parameters. */
+export function dmHistoryPage(path: string): DirectMessage[] {
+  const query = new URL(path, 'http://preview').searchParams
+  const all = [...DM_EARLIER, ...DM_HISTORY]
+  const limit = Number(query.get('limit') ?? 50)
+  const before = query.get('before')
+  const end = before ? all.findIndex(m => m.message_id === before) : all.length
+  if (end < 0) return []
+  return all.slice(Math.max(0, end - limit), end)
+}
 
 export const GAME_STATS: ListPlayerGameStatsResponse = {
   player_id: ME.id,
