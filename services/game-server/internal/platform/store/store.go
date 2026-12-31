@@ -446,7 +446,8 @@ type CreateGameResultParams struct {
 // every finished result (cooperative ones too); WinRate and the streaks only
 // look at competitive results (win, loss, draw, forfeit), so WinRate is nil
 // when the player has none in that game. A streak is consecutive wins;
-// anything else ends it, cooperative results are skipped.
+// a loss, draw or forfeit ends it, aborted and cooperative results are
+// skipped.
 type PlayerGameStats struct {
 	GameID        string   `json:"game_id"`
 	GamesPlayed   int      `json:"games_played"`

@@ -2,10 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "get_rating_history.response.json",
   "title": "GetRatingHistoryResponse",
-  "description": "GET /api/v1/players/{id}/ratings/{game_id}/history (rating-service): the latest rated games, oldest first. total counts every rated game, so points may be the tail of a longer history.",
+  "description": "GET /api/v1/players/{id}/ratings/{game_id}/history (rating-service): the latest rated games, oldest first. total counts every rated game, so points may be the tail of a longer history. Ratings are rounded to whole points; start_rating is the rating before the first point.",
   "type": "object",
   "properties": {
-    "player_id": { "type": "string" },
+    "player_id": { "type": "string", "format": "uuid" },
     "game_id": { "type": "string" },
     "start_rating": { "type": "number" },
     "points": {

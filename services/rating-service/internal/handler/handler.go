@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -242,7 +243,9 @@ func (h *Handler) handleRatingHistory(w http.ResponseWriter, r *http.Request) {
 // displayHistory replays the display rating over a full MMR history, the way
 // the engine moves it after every rated game (starting at DefaultMMR, then
 // display += DisplayConvergenceRate * (mmr - display)). It returns the last
-// limit points and the display rating just before the first of them. The
+// limit points and the display rating just before the first of them, rounded
+// to whole points (see docs/architecture.md: consecutive exact values would
+// give away the MMR behind them). The
 // replay runs forward over every row because each value depends on all the
 // earlier ones.
 func displayHistory(cfg rating.Config, history []store.MMRPoint, limit int) (float64, []ratingPoint) {
@@ -256,10 +259,10 @@ func displayHistory(cfg rating.Config, history []store.MMRPoint, limit int) (flo
 		}
 		display += cfg.DisplayConvergenceRate * (h.MMRAfter - display)
 		if i >= first {
-			points = append(points, ratingPoint{CreatedAt: h.CreatedAt, Rating: display})
+			points = append(points, ratingPoint{CreatedAt: h.CreatedAt, Rating: math.Round(display)})
 		}
 	}
-	return start, points
+	return math.Round(start), points
 }
 
 // --- helpers -----------------------------------------------------------------

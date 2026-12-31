@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
 	"math"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/rating-service/internal/store"
 	"github.com/recess/shared/domain/rating"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 // The replayed display rating matches what the engine stored after each
@@ -39,7 +41,7 @@ func TestDisplayHistory_MatchesEngine(t *testing.T) {
 		t.Fatalf("start %v, %d points", start, len(points))
 	}
 	for i, p := range points {
-		if math.Abs(p.Rating-displays[i]) > 1e-9 {
+		if p.Rating != math.Round(displays[i]) {
 			t.Fatalf("point %d = %v, engine stored %v", i, p.Rating, displays[i])
 		}
 		if !p.CreatedAt.Equal(history[i].CreatedAt) {
@@ -49,10 +51,10 @@ func TestDisplayHistory_MatchesEngine(t *testing.T) {
 
 	// A limit keeps the newest points; start is the rating just before them.
 	start, tail := displayHistory(rating.DefaultConfig(), history, 5)
-	if len(tail) != 5 || math.Abs(tail[4].Rating-displays[len(displays)-1]) > 1e-9 {
+	if len(tail) != 5 || tail[4].Rating != math.Round(displays[len(displays)-1]) {
 		t.Fatalf("tail = %+v", tail)
 	}
-	if math.Abs(start-displays[len(displays)-6]) > 1e-9 {
+	if start != math.Round(displays[len(displays)-6]) {
 		t.Fatalf("start = %v, want %v", start, displays[len(displays)-6])
 	}
 }
@@ -90,8 +92,8 @@ func TestHandleRatingHistory(t *testing.T) {
 	}
 	points := body["points"].([]any)
 	first := points[0].(map[string]any)
-	want := rating.DefaultMMR + rating.DisplayConvergenceRate*(1548-rating.DefaultMMR)
-	if math.Abs(first["rating"].(float64)-want) > 1e-9 {
+	want := math.Round(rating.DefaultMMR + rating.DisplayConvergenceRate*(1548-rating.DefaultMMR))
+	if first["rating"].(float64) != want {
 		t.Fatalf("first rating = %v, want %v", first["rating"], want)
 	}
 	for _, p := range points {
@@ -109,6 +111,32 @@ func TestHandleRatingHistory(t *testing.T) {
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %d", bad, rec.Code)
 		}
+	}
+}
+
+// The response matches get_rating_history.response.json.
+func TestHandleRatingHistory_MatchesSchema(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	st.history = map[string][]store.MMRPoint{
+		st.key(playerID, "tictactoe"): {{CreatedAt: time.Now().UTC(), MMRAfter: 1530}},
+	}
+	rec := httptest.NewRecorder()
+	newTestRouter(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/players/"+playerID.String()+"/ratings/tictactoe/history", nil))
+
+	reg, err := sharedmw.NewSchemaRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The registry validates bodies through its middleware, so the response
+	// is replayed as a request body: 400 means it breaks the schema.
+	check := reg.ValidateBody("get_rating_history.response")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	out := httptest.NewRecorder()
+	check.ServeHTTP(out, httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(rec.Body.Bytes())))
+	if out.Code != http.StatusNoContent {
+		t.Fatalf("response does not match its schema: %s\n%s", out.Body.String(), rec.Body.String())
 	}
 }
 

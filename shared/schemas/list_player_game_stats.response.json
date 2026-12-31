@@ -5,7 +5,7 @@
   "description": "GET /api/v1/players/{id}/stats/games (game-server): per game stats, most played first.",
   "type": "object",
   "properties": {
-    "player_id": { "type": "string" },
+    "player_id": { "type": "string", "format": "uuid" },
     "games": {
       "type": "array",
       "items": { "$ref": "defs/player_game_stats.json" }

@@ -55,6 +55,11 @@ func TestListPlayerGameStats(t *testing.T) {
 		}
 		record("tictactoe", o, opp)
 	}
+	// borderwatch: W, aborted, cooperative, W: the run is not broken.
+	record("borderwatch", win, loss)
+	record("borderwatch", store.OutcomeAborted, store.OutcomeAborted)
+	record("borderwatch", store.OutcomeCooperative, store.OutcomeCooperative)
+	record("borderwatch", win, loss)
 	// rootaccess: W L, then an aborted game that changes nothing.
 	record("rootaccess", win, loss)
 	record("rootaccess", loss, win)
@@ -66,12 +71,15 @@ func TestListPlayerGameStats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListPlayerGameStats: %v", err)
 	}
-	if len(got) != 3 {
-		t.Fatalf("got %d games, want 3: %+v", len(got), got)
+	if len(got) != 4 {
+		t.Fatalf("got %d games, want 4: %+v", len(got), got)
 	}
-	ttt, ra, coop := got[0], got[1], got[2]
-	if ttt.GameID != "tictactoe" || ra.GameID != "rootaccess" || coop.GameID != "containmentprotocol" {
-		t.Fatalf("order = %s, %s, %s; want most played first", ttt.GameID, ra.GameID, coop.GameID)
+	ttt, bw, ra, coop := got[0], got[1], got[2], got[3]
+	if ttt.GameID != "tictactoe" || bw.GameID != "borderwatch" || ra.GameID != "rootaccess" || coop.GameID != "containmentprotocol" {
+		t.Fatalf("order = %s, %s, %s, %s; want most played first", ttt.GameID, bw.GameID, ra.GameID, coop.GameID)
+	}
+	if bw.GamesPlayed != 3 || bw.Cooperative != 1 || bw.CurrentStreak != 2 || bw.BestStreak != 2 {
+		t.Errorf("borderwatch = %+v, want 3 played, streak 2 across the aborted and cooperative games", bw)
 	}
 	if ttt.GamesPlayed != 8 || ttt.Wins != 6 || ttt.Losses != 1 || ttt.Draws != 1 {
 		t.Errorf("tictactoe totals = %+v", ttt)

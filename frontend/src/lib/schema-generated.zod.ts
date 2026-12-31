@@ -126,7 +126,7 @@ export type PlayerSettingMap = z.infer<typeof playerSettingMapSchema>
 export const playerStatsSchema = z.object({ "player_id": z.string(), "total_games": z.number().int(), "wins": z.number().int(), "losses": z.number().int(), "draws": z.number().int(), "forfeits": z.number().int() })
 export type PlayerStats = z.infer<typeof playerStatsSchema>
 
-export const ratingPointSchema = z.object({ "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game.")
+export const ratingPointSchema = z.object({ "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game, rounded to a whole point. created_at is when rating-service processed the game.")
 export type RatingPoint = z.infer<typeof ratingPointSchema>
 
 export const readyVoteResultSchema = z.object({ "all_ready": z.boolean(), "ready_players": z.array(z.string()), "required": z.number().int() })
