@@ -56,3 +56,10 @@ linters:
         linters:
           - gosec
         text: G404
+      # The bot benchmark CLI reads the files named on its command line and
+      # writes reports that are committed to the repository, so they keep
+      # the usual 0755 / 0644 modes.
+      - path: game-server/(cmd/botbench|internal/bot/bench)/
+        linters:
+          - gosec
+        text: G30[146]|G703
