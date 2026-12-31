@@ -56,7 +56,7 @@ when in sync.
 
 | Script | Config | What it manages |
 |---|---|---|
-| `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges, auto-merge, delete branch on merge |
+| `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges titled by the PR, auto-merge, delete branch on merge |
 | `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning, push protection and Dependabot security updates on. Needs admin rights and stops on any API error other than a 404 |
 | `actions-settings.sh` | `actions-settings.json` | Allowed actions, required SHA pinning, read-only `GITHUB_TOKEN` that cannot create or approve PRs, fork PR approval policy |
 | `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. `--export` rewrites the JSON from the live config after a UI change |
@@ -81,6 +81,14 @@ PR title becomes the single commit on `main`, so one PR is one changelog
 entry. Linear history already rejected merge commits; this removes the
 options that would be rejected or would skip the PR title. Auto-merge stays
 on and merged branches are deleted.
+
+The squash commit's subject is always the PR title
+(`squash_merge_commit_title: PR_TITLE`), the text the `PR title` check
+validated. GitHub's default, `COMMIT_OR_PR_TITLE`, uses the commit subject
+for a single-commit PR, so release-please could read a message nobody
+checked. The body stays `COMMIT_MESSAGES`, so each commit's message
+(subject and body) lands in the squash commit. Release-please also reads
+the body (`BREAKING CHANGE:` footers), so commit messages still matter.
 
 ### Wiki and discussions: off
 
