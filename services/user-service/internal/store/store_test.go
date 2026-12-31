@@ -1564,7 +1564,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	sounds := "tabletop"
 	tilted := "tilted"
 	cursor := "tabletop"
-	music := "lounge"
+	music := "nature"
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
 		FontFamily:         &font,
 		Accent:             &accent,

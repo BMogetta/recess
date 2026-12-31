@@ -44,6 +44,25 @@ export const LOBBY_MUSIC_PROFILES: readonly LobbyMusicProfile[] = [
     mode: 'random-loop',
     tracks: ['lobby-time', 'dimly-lit', 'cozy-puzzle-in-game-2'],
   },
+  {
+    id: 'retro',
+    key: 'lobby:retro',
+    labelKey: 'settings.lobbyMusicRetro',
+    mode: 'shuffle',
+    tracks: ['flowerbed-fields-loop', 'crystal-cave', '8bit-bossa', 'in-the-end', 'ice-cave'],
+  },
+  {
+    id: 'nature',
+    key: 'lobby:nature',
+    labelKey: 'settings.lobbyMusicNature',
+    mode: 'random-loop',
+    tracks: [
+      'rainforest-night',
+      'ocean-surf',
+      'night-river-crickets-and-frogs',
+      'campfire-after-rain',
+    ],
+  },
 ]
 
 /** Each game's music, fixed per game, by game id. */

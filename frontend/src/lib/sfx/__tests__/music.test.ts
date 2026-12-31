@@ -19,7 +19,7 @@ import {
   normalizeLobbyMusic,
 } from '../music/places'
 import { CROSSFADE_S, MUSIC_GAIN, MusicPlayer, musicVolume } from '../music/player'
-import { MUSIC_TRACKS, type MusicTrack } from '../music/tracks'
+import { MUSIC_TRACKS, type MusicLicence, type MusicTrack } from '../music/tracks'
 import { GAME_MUSIC_GRACE_MS, useGameMusic, useMusicGameStore } from '../music/useMusic'
 
 const TRACKS: Record<string, MusicTrack> = MUSIC_TRACKS
@@ -85,6 +85,8 @@ describe('lobby music setting', () => {
   it('maps each profile id to its place and off to none', () => {
     expect(lobbyMusicPlace('tavern')?.key).toBe('lobby:tavern')
     expect(lobbyMusicPlace('lounge')?.key).toBe('lobby:lounge')
+    expect(lobbyMusicPlace('retro')?.key).toBe('lobby:retro')
+    expect(lobbyMusicPlace('nature')?.key).toBe('lobby:nature')
     expect(lobbyMusicPlace(LOBBY_MUSIC_OFF)).toBeNull()
   })
 
@@ -171,9 +173,14 @@ describe('music profile coverage', () => {
     const credits = readFileSync(resolve(REPO, 'docs/credits.md'), 'utf8')
     const readme = readFileSync(resolve(REPO, 'README.md'), 'utf8')
     const licence = readFileSync(resolve(REPO, 'frontend/public/sfx/music/LICENSE.txt'), 'utf8')
+    const ccBy: Partial<Record<MusicLicence, RegExp>> = {
+      'cc-by-3.0': /licensed under CC BY 3\.0/,
+      'cc-by-4.0': /licensed under CC BY 4\.0/,
+    }
     for (const [id, track] of Object.entries(TRACKS)) {
-      if (track.licence !== 'cc-by-4.0') continue
-      expect(track.credit, id).toMatch(/licensed under CC BY 4\.0/)
+      const line = ccBy[track.licence]
+      if (!line) continue
+      expect(track.credit, id).toMatch(line)
       const credit = track.credit ?? ''
       expect(credits, id).toContain(credit)
       expect(readme, id).toContain(credit)

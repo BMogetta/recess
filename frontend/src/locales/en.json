@@ -85,6 +85,8 @@
     "lobbyMusicDescription": "Plays outside a game. Each game has its own music.",
     "lobbyMusicTavern": "Tavern",
     "lobbyMusicLounge": "Lounge",
+    "lobbyMusicRetro": "Retro",
+    "lobbyMusicNature": "Nature",
     "lobbyMusicOff": "No music",
     "muteAll": "Mute All",
     "muteAllDescription": "Silence all audio",

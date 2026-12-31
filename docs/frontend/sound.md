@@ -140,6 +140,8 @@ profile, in user-service and in the client's cached copy.
 |---|---|---|
 | Lobby: Tavern (`tavern`, default) | shuffle | The Old Tower Inn, Midnight Tale, Suonatore di Liuto |
 | Lobby: Lounge (`lounge`) | random-loop | Lobby Time, Dimly lit, Cozy Puzzle In-Game 2 |
+| Lobby: Retro (`retro`) | shuffle | Flowerbed Fields (Loop), Crystal Cave + Mysterious Ambience, 8bit Bossa, In The End, Ice Cave (8 bit lofi) |
+| Lobby: Nature (`nature`) | random-loop | Rainforest Night, Ocean Surf, Night River, Crickets and Frogs, Campfire After Rain |
 | Borderwatch | random-loop | The Bard's Tale, Minstrel Dance, King's Feast |
 | Central Yard | random-loop | Dimly lit, Deadly Roulette, Dances and Dames |
 | Containment Protocol | random-loop | Laboratory X11, Morbid Technology |
