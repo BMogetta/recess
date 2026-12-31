@@ -7,10 +7,12 @@ import type {
   FriendshipView,
   GameInfo,
   GameSession,
+  GetRatingHistoryResponse,
   GetRoomResponse,
   LeaderboardEntry,
   ListAchievementDefinitionsResponse,
   ListNotificationsResponse,
+  ListPlayerGameStatsResponse,
   ListPlayerMatchesResponse,
   Player,
   PlayerAchievement,
@@ -402,6 +404,60 @@ export const DM_HISTORY: DirectMessage[] = [
   ...(sender === ME.id || i < 2 ? { read_at: ago(10) } : {}),
   timestamp: ago(12 - i * 2),
 }))
+
+export const GAME_STATS: ListPlayerGameStatsResponse = {
+  player_id: ME.id,
+  games: [
+    {
+      game_id: 'rootaccess',
+      games_played: 96,
+      wins: 58,
+      losses: 31,
+      draws: 5,
+      forfeits: 2,
+      cooperative: 0,
+      win_rate: 58 / 96,
+      current_streak: 4,
+      best_streak: 9,
+    },
+    {
+      game_id: 'tictactoe',
+      games_played: 41,
+      wins: 20,
+      losses: 17,
+      draws: 2,
+      forfeits: 2,
+      cooperative: 0,
+      win_rate: 20 / 41,
+      current_streak: 0,
+      best_streak: 5,
+    },
+    {
+      game_id: 'containmentprotocol',
+      games_played: 6,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      forfeits: 0,
+      cooperative: 6,
+      current_streak: 0,
+      best_streak: 0,
+    },
+  ],
+}
+
+/** Rating after each of the last 24 ranked games, a slow climb with dips. */
+export const RATING_HISTORY: GetRatingHistoryResponse = (() => {
+  const steps = [
+    12, 9, -14, 11, 8, 7, -10, -9, 13, 10, 6, -12, 9, 8, 7, 6, -11, 10, 9, -8, 7, 6, 5, 9,
+  ]
+  let rating = 1532
+  const points = steps.map((step, i) => {
+    rating += step
+    return { created_at: at(60 * 24 * (steps.length - i)), rating }
+  })
+  return { player_id: ME.id, game_id: 'rootaccess', start_rating: 1532, points, total: 61 }
+})()
 
 export const STATS: PlayerStats = {
   player_id: ME.id,

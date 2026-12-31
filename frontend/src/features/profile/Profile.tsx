@@ -15,6 +15,7 @@ import { MatchHistory } from './components/MatchHistory'
 import { ProfileEditor } from './components/ProfileEditor'
 import { ProfileHeader } from './components/ProfileHeader'
 import styles from './Profile.module.css'
+import { PlayerStats } from './stats/PlayerStats'
 import { useProfileMutations } from './useProfileMutations'
 
 const PAGE_SIZE = 20
@@ -208,6 +209,8 @@ export function Profile({ playerId }: { playerId: string }) {
             </div>
           </div>
         )}
+
+        <PlayerStats playerId={playerId} headingClassName={styles.sectionTitle} />
 
         <div className={styles.sectionTitle}>{t('profile.achievements')}</div>
         <AchievementGrid achievements={achievements ?? []} isLoading={achievementsLoading} />
