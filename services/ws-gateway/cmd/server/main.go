@@ -30,6 +30,8 @@ import (
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8084"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
