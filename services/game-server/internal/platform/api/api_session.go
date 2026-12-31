@@ -192,8 +192,39 @@ func handleMove(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFu
 	}
 }
 
+// authorizeSessionRead applies the spectator rules to the session read
+// routes (GET /sessions/{id}, /events, /history), so following a live game
+// over HTTP is allowed exactly where watching it over the WebSocket is:
+// seated players always, anyone else only where lobby.SessionAccessFor
+// admits them. A finished session stays open to every signed-in caller, as
+// replays are public. Lookup errors fail closed. It writes the error
+// response and returns false when the caller may not read the session.
+func authorizeSessionRead(w http.ResponseWriter, r *http.Request, lobbySvc *lobby.Service, session store.GameSession, callerID uuid.UUID) bool {
+	if session.FinishedAt != nil {
+		return true
+	}
+	access, err := lobbySvc.SessionAccessFor(r.Context(), session, callerID)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "session read: access check", "session_id", session.ID, "error", err)
+		if errors.Is(err, lobby.ErrFriendsUnavailable) {
+			writeError(w, http.StatusServiceUnavailable, "service unavailable")
+		} else {
+			writeError(w, http.StatusInternalServerError, "internal error")
+		}
+		return false
+	}
+	if !access.MayRead() {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return false
+	}
+	return true
+}
+
 // GET /api/v1/sessions/{sessionID}
-func handleGetSession(rt *runtime.Service) http.HandlerFunc {
+//
+// Seated players and allowed spectators only while the session runs; see
+// authorizeSessionRead.
+func handleGetSession(rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -206,6 +237,9 @@ func handleGetSession(rt *runtime.Service) http.HandlerFunc {
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if !authorizeSessionRead(w, r, lobbySvc, session, callerID) {
+			return
+		}
 		filteredState := rt.FilterState(session.GameID, state, callerID)
 		// Who still owes a move in a simultaneous phase, plus the caller's
 		// own committed move so a reconnecting player sees their choice.
@@ -226,18 +260,13 @@ func handleGetSession(rt *runtime.Service) http.HandlerFunc {
 
 // GET /api/v1/sessions/{sessionID}/events
 //
-// Public like /history; move payloads of an active session are filtered per
-// caller with the same rule.
-func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Service) http.HandlerFunc {
+// Same access as /history (authorizeSessionRead); move payloads of an active
+// session are filtered per caller with the same rule.
+func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid session id")
-			return
-		}
-		evts, err := ev.Read(r.Context(), sessionID)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to get events")
 			return
 		}
 		session, err := st.GetGameSession(r.Context(), sessionID)
@@ -246,6 +275,14 @@ func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Servic
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if !authorizeSessionRead(w, r, lobbySvc, session, callerID) {
+			return
+		}
+		evts, err := ev.Read(r.Context(), sessionID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get events")
+			return
+		}
 		dtos := make([]SessionEventDTO, len(evts))
 		for i, e := range evts {
 			dtos[i] = sessionEventToDTO(e)
@@ -409,13 +446,14 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 
 // GET /api/v1/sessions/{sessionID}/history
 //
-// Intentionally readable by any authenticated user, like GET /sessions/{id}:
-// replays are public. While the session is active, each move's state_after
-// goes through the game's StateFilter and each payload through its
-// MovePayloadFilter for the caller, so hidden information (other players'
-// hands, cards kept or returned) does not leak mid-game. Finished sessions
-// return everything so replays can show it.
-func handleGetSessionHistory(st store.Store, rt *runtime.Service) http.HandlerFunc {
+// A finished session is readable by any authenticated user: replays are
+// public. An active session only by its seated players and the callers who
+// may spectate it (authorizeSessionRead). While the session is active, each
+// move's state_after goes through the game's StateFilter and each payload
+// through its MovePayloadFilter for the caller, so hidden information (other
+// players' hands, cards kept or returned) does not leak mid-game. Finished
+// sessions return everything so replays can show it.
+func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
 		if err != nil {
@@ -439,12 +477,15 @@ func handleGetSessionHistory(st store.Store, rt *runtime.Service) http.HandlerFu
 			writeError(w, http.StatusNotFound, "session not found")
 			return
 		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if !authorizeSessionRead(w, r, lobbySvc, session, callerID) {
+			return
+		}
 		moves, err := st.ListSessionMoves(r.Context(), sessionID, limit, offset)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get history")
 			return
 		}
-		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		dtos := make([]MoveDTO, len(moves))
 		for i, m := range moves {
 			dtos[i] = moveToDTO(m)

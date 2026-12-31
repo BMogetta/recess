@@ -422,6 +422,28 @@ player joins or leaves the room (`player_joined`, `player_left`,
 `owner_changed`); a spectator whose re-check fails is dropped like one that
 no longer passes.
 
+### Session read routes
+
+game-server's session reads (`GET /api/v1/sessions/{id}`,
+`/sessions/{id}/events` and `/sessions/{id}/history`) follow the same rules,
+so a live game can be followed over HTTP exactly where it can be watched
+over the WebSocket. Both paths call one check (`lobby.Service`
+`RoomAccessFor` / `SessionAccessFor`). On the HTTP routes a game is ranked
+when the room's `session_mode` setting or the requested session's own mode
+says so (instead of the room's active session).
+
+- While the session runs, a player seated in its room reads it with no
+  further check (and no user-service lookup). Anyone else needs
+  `spectators_allowed` as defined above and gets 403 otherwise. State,
+  events and moves are still filtered per caller.
+- A finished session is readable by every signed-in player, whatever its
+  room's settings or blocks: replays (the replay viewer, opened from the
+  game-over screen and from any player's match history) are public.
+  `/history` and `/events` then return moves and events unfiltered;
+  `GET /sessions/{id}` still filters the state per caller.
+- Lookup errors fail closed: 503 when user-service cannot be read, 500 when
+  the room cannot be read from Postgres.
+
 ## Ownership Checks (Broken Access Control prevention)
 
 Every endpoint that takes `{playerID}` in the URL **must** verify the caller owns the resource:

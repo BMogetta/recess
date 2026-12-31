@@ -426,6 +426,13 @@ ws-gateway refuses the socket with 503. ws-gateway re-checks spectators when
 `allow_spectators` or `room_visibility` changes and when a player joins or
 leaves (rules in `docs/security.md`, "Spectator rules").
 
+The REST session reads (`GET /api/v1/sessions/{id}`, `/events`, `/history`)
+apply the same check while a session runs: seated players always, anyone
+else only when `spectators_allowed` would be true for them (403 otherwise,
+503 when user-service cannot answer, 500 when the room cannot be read). A
+finished session stays readable by every signed-in player, as replays are
+public (`docs/security.md`, "Session read routes").
+
 **GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
 of a room on connect. Returns the seated player IDs ordered by seat.
 

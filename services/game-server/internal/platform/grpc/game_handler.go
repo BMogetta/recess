@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -99,58 +98,19 @@ func (h *GameHandler) IsParticipant(ctx context.Context, req *gamev1.IsParticipa
 		return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
 	}
 
-	players, err := h.st.ListRoomPlayers(ctx, roomID)
+	// Same rules as the session read routes (lobby.RoomAccessFor). Every
+	// error fails closed: ws-gateway refuses the socket when this call errors.
+	access, err := h.lobbySvc.RoomAccessFor(ctx, roomID, playerID)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "list room players: %v", err)
-	}
-
-	isParticipant := false
-	for _, p := range players {
-		if p.PlayerID == playerID {
-			isParticipant = true
-			break
-		}
-	}
-
-	settings, err := h.st.GetRoomSettings(ctx, roomID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "get room settings: %v", err)
-	}
-
-	// A ranked room is never watched while it runs, whatever its
-	// allow_spectators setting: a spectator could relay the game to a player.
-	ranked := settings["session_mode"] == string(store.SessionModeRanked)
-	if !ranked {
-		session, err := h.st.GetActiveSessionByRoom(ctx, roomID)
-		switch {
-		case err == nil:
-			ranked = session.Mode == store.SessionModeRanked
-		case !errors.Is(err, pgx.ErrNoRows):
-			// Fail closed: ws-gateway refuses the socket when this call errors.
-			return nil, status.Errorf(codes.Internal, "get active session: %v", err)
-		}
-	}
-
-	allowed := settings["allow_spectators"] == "yes" && !ranked
-	// spectators_allowed answers for this caller. A participant never needs
-	// it, so the user-service lookup is skipped for them and an outage there
-	// never keeps a player out of their own room.
-	if allowed && !isParticipant {
-		seated := make([]uuid.UUID, len(players))
-		for i, p := range players {
-			seated[i] = p.PlayerID
-		}
-		private := settings["room_visibility"] == "private"
-		allowed, err = h.lobbySvc.MaySpectate(ctx, playerID, seated, private)
-		if err != nil {
-			// Fail closed: ws-gateway refuses the socket when this call errors.
+		if errors.Is(err, lobby.ErrFriendsUnavailable) {
 			return nil, status.Errorf(codes.Unavailable, "check spectator access: %v", err)
 		}
+		return nil, status.Errorf(codes.Internal, "room access: %v", err)
 	}
 
 	return &gamev1.IsParticipantResponse{
-		IsParticipant:     isParticipant,
-		SpectatorsAllowed: allowed,
+		IsParticipant:     access.Participant,
+		SpectatorsAllowed: access.SpectatorsAllowed,
 	}, nil
 }
 

@@ -50,24 +50,49 @@ func (g *stubHiddenGame) FilterMovePayload(payload map[string]any, mover, viewer
 	return out
 }
 
+// historyFixture is an active casual session of the "hidden" game with alice
+// and bob seated, in a public room that allows spectators. friends answers
+// the user-service lookup behind the spectator rules (no relations by
+// default) and can be replaced by a test.
 type historyFixture struct {
 	router    http.Handler
 	store     *fakeStore
 	sessionID uuid.UUID
+	roomID    uuid.UUID
 	alice     uuid.UUID
 	bob       uuid.UUID
+	friends   *lobby.FriendLookup
 }
 
 func newHistoryFixture(t *testing.T) historyFixture {
 	t.Helper()
+	return newHistoryFixtureWith(t, nil)
+}
+
+// newHistoryFixtureWith builds the fixture with the lobby service and the
+// router reading through wrap(store) when wrap is not nil, to inject store
+// failures or count reads. The runtime keeps the plain fake store.
+func newHistoryFixtureWith(t *testing.T, wrap func(*fakeStore) store.Store) historyFixture {
+	t.Helper()
 	s := newFakeStore()
+	var lobbyStore store.Store = s
+	if wrap != nil {
+		lobbyStore = wrap(s)
+	}
 	reg := newFakeRegistry(&stubGame{}, &stubHiddenGame{})
 	rt := runtime.New(s, reg, nil, nil, nil)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	ev := events.New(rdb, s)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil)
+	friends := new(lobby.FriendLookup)
+	*friends = func(context.Context, uuid.UUID) (lobby.ActivityFriends, error) {
+		return lobby.ActivityFriends{}, nil
+	}
+	lob := lobby.New(lobbyStore, reg, lobby.WithFriends(func(ctx context.Context, id uuid.UUID) (lobby.ActivityFriends, error) {
+		return (*friends)(ctx, id)
+	}))
+	router := api.NewRouter(lob, rt, lobbyStore, nil, nil, nil, ev, nil, nil, nil)
 
 	alice, bob := uuid.New(), uuid.New()
 	state, _ := json.Marshal(engine.GameState{
@@ -78,7 +103,10 @@ func newHistoryFixture(t *testing.T) historyFixture {
 		}},
 	})
 	ctx := context.Background()
-	session, err := s.CreateGameSession(ctx, uuid.New(), "hidden", state, nil, store.SessionModeCasual)
+	roomID := uuid.New()
+	s.RoomPlayers[roomID] = []store.RoomPlayer{{PlayerID: alice, Seat: 0}, {PlayerID: bob, Seat: 1}}
+	s.RoomSettings[roomID] = map[string]string{"allow_spectators": "yes", "room_visibility": "public"}
+	session, err := s.CreateGameSession(ctx, roomID, "hidden", state, nil, store.SessionModeCasual)
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -91,7 +119,7 @@ func newHistoryFixture(t *testing.T) historyFixture {
 		"move_number": 1,
 		"payload":     map[string]any{"card": "x", "secret": "alice-kept"},
 	})
-	return historyFixture{router: router, store: s, sessionID: session.ID, alice: alice, bob: bob}
+	return historyFixture{router: router, store: s, sessionID: session.ID, roomID: roomID, alice: alice, bob: bob, friends: friends}
 }
 
 func (f historyFixture) hands(t *testing.T, caller uuid.UUID) map[string]any {
@@ -130,7 +158,7 @@ func TestGetSessionHistory_ActiveSessionFiltersOtherHands(t *testing.T) {
 	}
 
 	if outsider := f.hands(t, uuid.New()); len(outsider) != 0 {
-		t.Errorf("a non-participant should see no hands, got %v", outsider)
+		t.Errorf("a spectator should see no hands, got %v", outsider)
 	}
 }
 

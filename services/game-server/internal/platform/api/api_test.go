@@ -549,7 +549,7 @@ func TestGetSessionHistory_Empty(t *testing.T) {
 	var session store.GameSession
 	_ = json.NewDecoder(startResp.Body).Decode(&session)
 
-	w := getJSON(t, router, "/api/v1/sessions/"+session.ID.String()+"/history")
+	w := getJSON(t, router, "/api/v1/sessions/"+session.ID.String()+"/history", owner.ID)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
