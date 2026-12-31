@@ -72,7 +72,7 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 	defer cancel()
 	session, err := h.lobbySvc.StartGame(startCtx, roomID, room.OwnerID, mode)
 	if err != nil {
-		if errors.Is(err, lobby.ErrCooperativeRanked) {
+		if errors.Is(err, lobby.ErrCooperativeRanked) || errors.Is(err, lobby.ErrSoloRanked) {
 			return nil, status.Errorf(codes.FailedPrecondition, "start game: %v", err)
 		}
 		return nil, status.Errorf(codes.Internal, "start game: %v", err)

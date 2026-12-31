@@ -522,6 +522,8 @@ func handleVotePause(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc {
 				writeError(w, http.StatusConflict, err.Error())
 			case errors.Is(err, runtime.ErrAlreadyPaused):
 				writeError(w, http.StatusConflict, err.Error())
+			case errors.Is(err, runtime.ErrSoloPause):
+				writeError(w, http.StatusConflict, err.Error())
 			case errors.Is(err, runtime.ErrNotParticipant):
 				writeError(w, http.StatusForbidden, err.Error())
 			default:

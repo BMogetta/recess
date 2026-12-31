@@ -399,7 +399,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	keepTurnClock := opts.withdraw && newState.CurrentPlayerID == state.CurrentPlayerID
 	over, result := game.IsOver(newState)
 	if over {
-		result = normalizeCooperative(game, newState, result, svc.log)
+		result = normalizeTeamResult(game, session, newState, result, svc.log)
 		result.EndedBy = string(store.EndedByNormal)
 		if result.Status == engine.ResultDraw {
 			result.EndedBy = string(store.EndedByDraw)
@@ -705,7 +705,8 @@ func isWithdrawPayload(p map[string]any) bool {
 // game that implements engine.Withdrawer (every one of three or more
 // players) the player leaves and the others play on: see withdraw.
 // Otherwise the session ends now: the opponent wins, or for a cooperative
-// game the team is defeated.
+// game or a solo session the team is defeated. A solo session never
+// withdraws, whatever the game implements.
 func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID) (MoveResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
@@ -736,7 +737,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, ErrNotParticipant
 	}
 
-	if game, err := svc.registry.Get(session.GameID); err == nil {
+	if game, err := svc.registry.Get(session.GameID); err == nil && !session.Solo {
 		if _, ok := game.(engine.Withdrawer); ok && !engine.IsCooperative(game) {
 			return svc.withdraw(ctx, sessionID, playerID)
 		}
@@ -748,10 +749,15 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	// A cooperative team has no opponent to hand the win to: one player
-	// leaving abandons the session for everyone, as a team defeat.
+	// leaving abandons the session for everyone, as a team defeat. A solo
+	// run is abandoned the same way.
 	var team *engine.TeamResult
 	if game, err := svc.registry.Get(session.GameID); err == nil {
-		if cg, ok := game.(engine.CooperativeGame); ok {
+		if session.Solo {
+			t := soloAbandonedResult(game, state)
+			team = &t
+			opponentID = nil
+		} else if cg, ok := game.(engine.CooperativeGame); ok {
 			t := cg.AbandonedResult(state)
 			team = &t
 			opponentID = nil
@@ -1328,6 +1334,7 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 		Players:      sessionPlayers,
 		Cooperative:  team != nil,
 		Team:         team,
+		Solo:         session.Solo,
 
 		SurrenderedPlayerIDs: surrenderedIDs,
 	}
@@ -1552,10 +1559,21 @@ func publicSession(s store.GameSession) store.GameSession {
 	return s
 }
 
-// normalizeCooperative makes sure a cooperative game always ends with a team
-// result and a competitive one never does, whatever the plugin returned. A
-// cooperative plugin that forgets the team result is recorded as abandoned.
-func normalizeCooperative(game engine.Game, state engine.GameState, result engine.Result, log *slog.Logger) engine.Result {
+// normalizeTeamResult makes sure a session against the game (a cooperative
+// game, or any solo session) always ends with a team result and a
+// competitive table never does, whatever the plugin returned. A plugin that
+// forgets the team result there is recorded as abandoned.
+func normalizeTeamResult(game engine.Game, session store.GameSession, state engine.GameState, result engine.Result, log *slog.Logger) engine.Result {
+	if session.Solo {
+		if result.Team == nil {
+			log.Error("solo session ended without a team result", "game_id", game.ID(), "session_id", session.ID)
+			team := soloAbandonedResult(game, state)
+			return engine.Result{Status: engine.ResultCooperative, Team: &team}
+		}
+		result.Status = engine.ResultCooperative
+		result.WinnerID = nil
+		return result
+	}
 	cg, cooperative := game.(engine.CooperativeGame)
 	switch {
 	case cooperative && result.Team == nil:
@@ -1570,6 +1588,20 @@ func normalizeCooperative(game engine.Game, state engine.GameState, result engin
 		result.Team = nil
 	}
 	return result
+}
+
+// soloAbandonedResult is the team result recorded when the platform ends a
+// solo session itself. A game that lost its SoloGame implementation while
+// the session was open falls back to its cooperative abandoned result, or
+// to a bare defeat.
+func soloAbandonedResult(game engine.Game, state engine.GameState) engine.TeamResult {
+	if sg, ok := game.(engine.SoloGame); ok {
+		return sg.SoloAbandonedResult(state)
+	}
+	if cg, ok := game.(engine.CooperativeGame); ok {
+		return cg.AbandonedResult(state)
+	}
+	return engine.TeamResult{Outcome: engine.TeamDefeat}
 }
 
 func storeTeam(t *engine.TeamResult) *store.TeamResult {

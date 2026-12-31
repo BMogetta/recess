@@ -1,6 +1,9 @@
 # Design: single-player rooms
 
-Status: design, not implemented. Tracking issue: #762.
+Status: step 1 of the [rollout](#rollout) (#779, backend core) implemented;
+the other steps are design. Tracking issue: #762. Notes marked
+"Implemented:" record where the code settled a detail this design left
+open.
 Implementation issues: see [Rollout](#rollout).
 
 Every game today needs at least two seats, and the lobby, room and session
@@ -201,6 +204,11 @@ timer rule below (none).
 - The game declares nothing about first movers for solo: with one player the
   first mover resolution already returns seat 0.
 
+Implemented: `lobby.CreateSoloRoom` creates the room (`ErrSoloNotSupported`
+for a game without `SoloGame`), and `StartGame` creates the session through
+a separate `store.CreateSoloGameSession` (casual, no turn timeout,
+`solo = true`), so `CreateGameSession` and its callers are unchanged.
+
 Reasons:
 
 - `rooms.max_players` already exists per room and every seat insert already
@@ -228,6 +236,9 @@ offered.
   the open rooms list.
 - `CreateRoom` overrides two defaults for a solo room: `room_visibility`
   becomes `private`; `allow_spectators` keeps its platform default `no`.
+  Implemented: `allow_spectators` is set to `no` for a solo room even when
+  a game declares another default through `LobbySettingsProvider`. The
+  owner may still open it.
 - The owner may still change both. They keep their current meaning for
   spectators (#716): with `allow_spectators = yes`, a public solo room can be
   watched by anyone with the link or from the friends panel, a private one
@@ -249,7 +260,9 @@ player chose to play alone.
   `turn_timeout_secs` empty, so nothing is armed per turn and no
   `TimeoutMove` ever plays for the player. The same holds for per-player
   timers in a simultaneous phase (#761).
-- Pause is refused in a solo session: `VotePause` returns a new error and
+- Pause is refused in a solo session: `VotePause` returns a new error
+  (implemented as `runtime.ErrSoloPause`, `409` on
+  `POST /sessions/{id}/pause`) and
   the frontend hides the button. Today one vote suspends a one-player
   session, a suspended session never expires, and resume does not touch
   `last_move_at`; so a pause would either keep the run open forever (if the
@@ -299,8 +312,8 @@ surrendered player has the `forfeit` outcome" true.
 ## 5. Rematch
 
 **Recommendation.** Keep the rematch flow. With one seated player, one vote is
-every vote, so the room returns to `waiting` and `StartGame` starts the next
-solo session at once; the only voter is the owner, so the owner check passes. The
+every vote, so the room returns to `waiting` and `StartRematch` starts the next
+solo session at once (it has no owner check, and the solo room has finished a game). The
 frontend labels the button "Play again" in a solo session instead of the
 vote count ("1/1"). `first_mover_policy`, `first_mover_seat` and
 `rematch_first_mover_policy` are hidden in a solo room.
@@ -336,7 +349,8 @@ result against the game; a solo run is that result with one player.
 A solo session records a team result: `game_results.team_outcome`,
 `team_score`, `team_max_score`, no winner, `is_draw = false`, and the player's
 outcome `cooperative` (`forfeit` after a surrender). `normalizeCooperative`
-becomes solo aware: for a solo session it keeps the team result even when the
+(implemented as `normalizeTeamResult`, which takes the session) becomes solo
+aware: for a solo session it keeps the team result even when the
 game is not a `CooperativeGame` (today it would strip it and record the run
 as a loss with `ended_by` win), and a solo session whose game returns no team
 result is recorded as `SoloAbandonedResult` and logged as an error, as a
@@ -484,8 +498,9 @@ deletes it (no human left), as today.
 
 ## Data model and migrations
 
-One migration, `029_solo_sessions.up.sql` (renumber if another branch takes
-029 first):
+One migration, `031_solo_sessions.up.sql` (029 went to simultaneous
+commits, 030 to per-service roles; no grant is needed: `svc_game` has
+table grants on `game_sessions`, which cover the new column):
 
 ```sql
 ALTER TABLE game_sessions

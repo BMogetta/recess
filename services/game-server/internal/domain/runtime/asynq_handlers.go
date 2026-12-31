@@ -305,9 +305,11 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 	slog.Info("turn timer: ready timeout ended session", "session_id", sessionID, "is_draw", isDraw, "not_ready_count", len(notReady))
 }
 
-// cooperativeReadyTimeout rewrites a ready-timeout outcome for a cooperative
-// game: nobody wins, every player gets the cooperative outcome and the team
-// result is the game's abandoned result. Competitive games are left as is.
+// cooperativeReadyTimeout rewrites a ready-timeout outcome for a session
+// against the game (a cooperative game or a solo session): nobody wins,
+// every player gets the cooperative outcome and the team result is the
+// game's abandoned result (SoloAbandonedResult in solo). Competitive tables
+// are left as is.
 func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, players []store.RoomPlayer, out *readyOutcome) {
 	if h.reg == nil {
 		return
@@ -316,15 +318,20 @@ func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, playe
 	if err != nil {
 		return
 	}
-	cg, ok := game.(engine.CooperativeGame)
-	if !ok {
+	cg, cooperative := game.(engine.CooperativeGame)
+	if !cooperative && !session.Solo {
 		return
 	}
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		slog.Error("turn timer: ready timeout unmarshal state failed", "session_id", session.ID, "error", err)
 	}
-	team := cg.AbandonedResult(state)
+	var team engine.TeamResult
+	if session.Solo {
+		team = soloAbandonedResult(game, state)
+	} else {
+		team = cg.AbandonedResult(state)
+	}
 	out.team = &team
 	out.winnerID = nil
 	out.isDraw = false
@@ -345,7 +352,7 @@ type readyOutcome struct {
 	winnerID *uuid.UUID
 	isDraw   bool
 	players  []store.GameResultPlayer
-	// team is set only for cooperative games.
+	// team is set only for cooperative games and solo sessions.
 	team *engine.TeamResult
 }
 
@@ -393,14 +400,19 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 	}
 	rescheduled, immediate := 0, 0
 	for _, s := range sessions {
-		if s.TurnTimeoutSecs == nil || *s.TurnTimeoutSecs <= 0 {
+		hasTurnTimer := s.TurnTimeoutSecs != nil && *s.TurnTimeoutSecs > 0
+		if !hasTurnTimer && !s.Solo {
 			continue
 		}
 		// No turn runs before the ready check completes: the last ready vote
 		// arms the first turn timer. Re-arm the ready timer instead, in case
-		// Redis lost it.
+		// Redis lost it. A solo session has no turn timer but still has this
+		// one.
 		if h.svc != nil && !h.svc.sessionStarted(ctx, s) {
 			h.timer.ScheduleReady(s.ID, max(time.Until(s.StartedAt.Add(DefaultReadyTimeout)), 0))
+			continue
+		}
+		if !hasTurnTimer {
 			continue
 		}
 		remaining := time.Until(s.LastMoveAt.Add(time.Duration(*s.TurnTimeoutSecs) * time.Second))

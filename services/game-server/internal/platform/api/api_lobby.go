@@ -31,6 +31,9 @@ type gameInfo struct {
 	Settings   []engine.LobbySetting `json:"settings"`
 	// Cooperative is true for games played by one team against the game.
 	Cooperative bool `json:"cooperative"`
+	// Solo is true for games one player can play alone in a solo room.
+	// MinPlayers stays the minimum for a table.
+	Solo bool `json:"solo"`
 }
 
 // FlagPrefixGame is the prefix for per-game toggle flags. For a game with ID
@@ -69,6 +72,7 @@ func handleListGames(flags featureflags.Checker) http.HandlerFunc {
 				MaxPlayers:  g.MaxPlayers(),
 				Settings:    settings,
 				Cooperative: engine.IsCooperative(g),
+				Solo:        engine.SupportsSolo(g),
 			})
 		}
 		writeJSON(w, http.StatusOK, result)
@@ -104,6 +108,8 @@ func hasActiveSession(ctx context.Context, st store.Store, playerID uuid.UUID) (
 type createRoomRequest struct {
 	GameID          string `json:"game_id"`
 	TurnTimeoutSecs *int   `json:"turn_timeout_secs,omitempty"`
+	// Solo asks for a solo room; TurnTimeoutSecs is then ignored.
+	Solo bool `json:"solo,omitempty"`
 }
 
 // POST /api/v1/rooms
@@ -136,7 +142,13 @@ func handleCreateRoom(svc *lobby.Service, st store.Store, flags featureflags.Che
 			return
 		}
 
-		view, err := svc.CreateRoom(r.Context(), req.GameID, ownerID, req.TurnTimeoutSecs)
+		var view lobby.RoomView
+		var err error
+		if req.Solo {
+			view, err = svc.CreateSoloRoom(r.Context(), req.GameID, ownerID)
+		} else {
+			view, err = svc.CreateRoom(r.Context(), req.GameID, ownerID, req.TurnTimeoutSecs)
+		}
 		if err != nil {
 			writeLobbyError(w, err)
 			return

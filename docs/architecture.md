@@ -304,6 +304,39 @@ session row lock, and only the request that removed rows resets the room and
 starts the rematch, owner or not. Only votes of players still seated count,
 so a vote left by someone who has since left never completes the set.
 
+## Solo rooms
+
+A game that implements `engine.SoloGame` can be played alone against the
+game, under its solo rules (design: `docs/design/single-player-rooms.md`).
+`GET /games` lists it with `solo: true`; `min_players` stays the minimum for
+a table (every game returns 2 or more, which a `cmd/server` test checks).
+
+- `POST /rooms` with `solo: true` creates a solo room: `max_players = 1`, so
+  joining by code and adding a bot fail as a full room, `room_visibility`
+  `private` and `allow_spectators` `no` by default (the owner may open both;
+  the spectator rules apply unchanged), and no turn timeout. A game without
+  `SoloGame` gets 400. Solo rooms never appear in the open rooms list or its
+  count.
+- Starting a solo room with its one seat creates a session with
+  `game_sessions.solo` set, in casual mode and with no turn timeout, so no
+  turn timer or phase deadline is ever armed. A ranked start is refused
+  (`lobby.ErrSoloRanked`, `FailedPrecondition` over gRPC), and the database
+  refuses a session that is both solo and ranked. Any other room is a table
+  and needs the game's `MinPlayers()`.
+- A solo session always ends with a team result (`team_outcome`,
+  `team_score`, `team_max_score`) and the player's `cooperative` outcome:
+  the game's own at a normal end, `SoloAbandonedResult` (a defeat) on a
+  surrender (`forfeit` outcome, never through `Withdrawer`) and on a ready
+  timeout. A solo game whose `IsOver` returns no team result is recorded as
+  abandoned and the error is logged.
+- A pause vote is refused (`409`): there is no turn timer to stop.
+- Rematch works as for any casual room: the one vote is every vote, and
+  `StartRematch` starts the next solo session at once.
+- `game.session.finished` carries `solo: true` with `cooperative: true` and
+  `team` (see `shared/contracts.md`). It is never rated, and user-service
+  counts it as a game played, never as a win, and leaves the win streak
+  alone.
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
@@ -405,7 +438,9 @@ Which sessions are rated:
   sessions and are skipped.
 - Cooperative sessions (`cooperative: true`) are skipped: the team wins or
   loses together against the game, so there is no opponent to rate against.
-  game-server never starts a cooperative game in ranked mode anyway.
+  game-server never starts a cooperative game in ranked mode anyway. Solo
+  sessions (`solo: true`, which also carry `cooperative: true`) are skipped
+  the same way, and are never ranked.
 - Forfeit and turn timeout are rated from the per-player outcome: the player
   with `forfeit` or `loss` takes a loss.
 - Bots are rated like humans (backfill needs their MMR to pick the closest
@@ -523,5 +558,5 @@ The monorepo uses a Go workspace (`go.work`). The repo root is not a module, so 
 
 Both use **Asynq**, a distributed task queue backed by Redis. Tasks are persisted and each one is handed to a single worker at a time, so horizontal scaling is safe. Delivery is at-least-once: a task is retried after a handler error, a timeout or a crash before the ack, so every task handler must be idempotent.
 
-- **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause.
+- **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause. A session without a turn timeout (every solo session) never schedules one.
 - **Match expiry** (match-service): scheduled when a match is proposed, cancelled when it is accepted or declined.

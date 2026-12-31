@@ -199,6 +199,26 @@ func TestHandle_CooperativeIsNotRated(t *testing.T) {
 	}
 }
 
+// A solo session (one player against the game) is never rated: it is
+// casual, cooperative and has a single player. Even an event that claims
+// ranked mode and carries only the solo marker is skipped.
+func TestHandle_SoloIsNotRated(t *testing.T) {
+	mock := &mockProcessor{}
+	c := newHandlerOnly(mock)
+	payloads := map[string]string{
+		"as published": `{"session_id":"s1","mode":"casual","ended_by":"win","solo":true,"cooperative":true,"team":{"outcome":"completed","score":18,"max_score":30},"players":[{"player_id":"p1","outcome":"cooperative"}]}`,
+		"solo only":    `{"session_id":"s2","mode":"ranked","ended_by":"win","solo":true,"players":[{"player_id":"p1","outcome":"win"},{"player_id":"p2","outcome":"loss"}]}`,
+	}
+	for name, payload := range payloads {
+		if err := c.handle(context.Background(), []byte(payload)); err != nil {
+			t.Fatalf("%s: handle: %v", name, err)
+		}
+	}
+	if n := mock.calls.Load(); n != 0 {
+		t.Fatalf("solo session reached the rating processor %d time(s)", n)
+	}
+}
+
 // Aborted sessions (nobody, or not everybody, readied up) must never reach
 // the rating engine, so a no-show cannot move anyone's MMR.
 func TestHandle_ReadyTimeoutIsNotRated(t *testing.T) {

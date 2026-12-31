@@ -23,7 +23,7 @@ The core interface (`services/game-server/internal/domain/engine/game.go`):
 type Game interface {
     ID() string                                              // unique id (e.g., "chess")
     Name() string                                            // display name
-    MinPlayers() int
+    MinPlayers() int                                         // minimum for a table: 2 or more
     MaxPlayers() int
     Init(players []Player) (GameState, error)                // set up initial state
     ValidateMove(state GameState, move Move) error           // check legality
@@ -96,7 +96,17 @@ type Withdrawer interface {
 }
 ```
 
-On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player of a table is left (a game that is also a `SoloGame` records at `Init` that it runs solo and skips this rule then: a solo session never withdraws). The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+
+**SoloGame**: let one player play alone against the game, under the game's solo rules.
+
+```go
+type SoloGame interface {
+    SoloAbandonedResult(state GameState) TeamResult
+}
+```
+
+The lobby then offers a solo room for the game (`solo: true` in `GET /games` and on `POST /rooms`). A solo session starts with exactly one player: `Init` gets a one-element slice, which is how the game knows it runs solo. `MinPlayers()` keeps meaning the minimum for a table and stays at 2 or more (`cmd/server` has a test for it). In solo, `IsOver` must return `engine.CooperativeResult(outcome, score, maxScore)`; a solo session that ends without one is recorded as `SoloAbandonedResult` and the error is logged. `SoloAbandonedResult` is the result recorded when the platform ends a solo session itself (a surrender or a ready timeout); it should be a `TeamDefeat`. The team columns are all set or all empty, so always report a `maxScore`; a game without a natural maximum reports its theoretical one. The platform records a team result with the player's `cooperative` outcome, publishes `game.session.finished` with `solo: true`, `cooperative: true` and `team`, arms no turn timer, refuses pause votes and never rates or ranks the session. A cooperative game that adds solo implements `SoloAbandonedResult` too, usually delegating to `AbandonedResult`. `internal/testutil/sologame` is a minimal example (test only, never registered).
 
 **SimultaneousGame**: let several players choose at the same time (for example everyone picking from one shared dice roll), with the choices revealed together.
 

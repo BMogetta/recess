@@ -11,6 +11,10 @@
     "turn_timeout_secs": {
       "type": "integer",
       "minimum": 5
+    },
+    "solo": {
+      "type": "boolean",
+      "description": "Create a solo room: one seat, private, not listed. Only for games with solo in GET /games; turn_timeout_secs is ignored."
     }
   },
   "required": ["game_id"]

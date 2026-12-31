@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/recess/game-server/internal/platform/store"
 )
 
 var (
@@ -16,6 +17,10 @@ var (
 	// ErrNotSuspended is returned when a resume vote is cast on a session
 	// that is not currently suspended.
 	ErrNotSuspended = fmt.Errorf("session is not paused")
+	// ErrSoloPause is returned when a pause vote is cast in a solo session.
+	// It has no turn timer, so there is nothing to pause, and a pause must
+	// not hold the run open past the platform's idle expiry.
+	ErrSoloPause = fmt.Errorf("a solo session cannot be paused")
 )
 
 // PauseVoteResult carries the outcome of a VotePause or VoteResume call.
@@ -34,6 +39,7 @@ type PauseVoteResult struct {
 // Returns ErrAlreadyPaused if the session is already suspended.
 // Returns ErrNotParticipant if the caller is not in the session's room.
 // Returns ErrGameOver if the session is already finished.
+// Returns ErrSoloPause in a solo session.
 func (svc *Service) VotePause(ctx context.Context, sessionID, playerID uuid.UUID) (PauseVoteResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
@@ -49,6 +55,12 @@ func (svc *Service) VotePause(ctx context.Context, sessionID, playerID uuid.UUID
 	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
 		return PauseVoteResult{}, fmt.Errorf("VotePause: list players: %w", err)
+	}
+	if session.Solo {
+		if !slices.ContainsFunc(players, func(p store.RoomPlayer) bool { return p.PlayerID == playerID }) {
+			return PauseVoteResult{}, ErrNotParticipant
+		}
+		return PauseVoteResult{}, ErrSoloPause
 	}
 
 	// Players who surrendered and left the session neither vote nor count.

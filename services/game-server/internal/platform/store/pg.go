@@ -252,7 +252,7 @@ func (s *PGStore) ListWaitingRooms(ctx context.Context, limit, offset int) ([]Ro
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, code, game_id, owner_id, status, max_players,
 		        turn_timeout_secs, created_at, updated_at, deleted_at
-		 FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL
+		 FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL AND max_players <> 1
 		 ORDER BY created_at DESC
 		 LIMIT $1 OFFSET $2`,
 		limit, offset,
@@ -276,7 +276,7 @@ func (s *PGStore) ListWaitingRooms(ctx context.Context, limit, offset int) ([]Ro
 func (s *PGStore) CountWaitingRooms(ctx context.Context) (int, error) {
 	var count int
 	err := s.pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL`,
+		`SELECT COUNT(*) FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL AND max_players <> 1`,
 	).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("CountWaitingRooms: %w", err)
@@ -537,8 +537,21 @@ func (s *PGStore) CreateGameSession(ctx context.Context, roomID uuid.UUID, gameI
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, room_id, game_id, name, state, mode, move_count, suspend_count,
                    suspended_at, suspended_reason, ready_players,
-                   turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at`,
+                   turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo`,
 		roomID, gameID, initialState, turnTimeoutSecs, mode,
+	)
+	return scanSession(row)
+}
+
+// CreateSoloGameSession inserts a solo session: casual, with no turn timeout.
+func (s *PGStore) CreateSoloGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte) (GameSession, error) {
+	row := s.db().QueryRow(ctx,
+		`INSERT INTO game_sessions (room_id, game_id, state, turn_timeout_secs, mode, solo)
+         VALUES ($1, $2, $3, NULL, $4, TRUE)
+         RETURNING id, room_id, game_id, name, state, mode, move_count, suspend_count,
+                   suspended_at, suspended_reason, ready_players,
+                   turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo`,
+		roomID, gameID, initialState, SessionModeCasual,
 	)
 	return scanSession(row)
 }
@@ -547,7 +560,7 @@ func (s *PGStore) GetGameSession(ctx context.Context, id uuid.UUID) (GameSession
 	row := s.db().QueryRow(ctx,
 		`SELECT id, room_id, game_id, name, state, mode, move_count,
 		        suspend_count, suspended_at, suspended_reason, ready_players,
-		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at
+		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo
 		 FROM game_sessions WHERE id = $1 AND deleted_at IS NULL`,
 		id,
 	)
@@ -575,7 +588,7 @@ func (s *PGStore) GetActiveSessionByRoom(ctx context.Context, roomID uuid.UUID) 
 	row := s.pool.QueryRow(ctx,
 		`SELECT id, room_id, game_id, name, state, mode, move_count,
 		        suspend_count, suspended_at, suspended_reason, ready_players,
-		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at
+		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo
 		 FROM game_sessions
 		 WHERE room_id = $1 AND finished_at IS NULL AND deleted_at IS NULL
 		 ORDER BY started_at DESC LIMIT 1`,
@@ -669,7 +682,7 @@ func (s *PGStore) ListActiveSessions(ctx context.Context, playerID uuid.UUID) ([
 		        gs.suspend_count, gs.suspended_at, gs.suspended_reason,
 		        gs.ready_players,
 		        gs.turn_timeout_secs, gs.last_move_at,
-		        gs.started_at, gs.finished_at, gs.deleted_at
+		        gs.started_at, gs.finished_at, gs.deleted_at, gs.solo
 		 FROM game_sessions gs
 		 JOIN room_players rp ON rp.room_id = gs.room_id
 		 WHERE rp.player_id = $1
@@ -757,7 +770,7 @@ func (s *PGStore) GetLastFinishedSession(ctx context.Context, roomID uuid.UUID) 
 	row := s.pool.QueryRow(ctx,
 		`SELECT id, room_id, game_id, name, state, mode, move_count,
 		        suspend_count, suspended_at, suspended_reason, ready_players,
-		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at
+		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo
 		 FROM game_sessions
 		 WHERE room_id = $1 AND finished_at IS NOT NULL AND deleted_at IS NULL
 		 ORDER BY finished_at DESC
@@ -1376,7 +1389,7 @@ func scanRoom(row scanner) (Room, error) {
 //
 //	id, room_id, game_id, name, state, mode, move_count,
 //	suspend_count, suspended_at, suspended_reason,   ready_players,
-//	turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at
+//	turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo
 func scanSession(row scanner) (GameSession, error) {
 	var gs GameSession
 	if err := row.Scan(
@@ -1384,6 +1397,7 @@ func scanSession(row scanner) (GameSession, error) {
 		&gs.MoveCount, &gs.SuspendCount, &gs.SuspendedAt, &gs.SuspendedReason,
 		&gs.ReadyPlayers,
 		&gs.TurnTimeoutSecs, &gs.LastMoveAt, &gs.StartedAt, &gs.FinishedAt, &gs.DeletedAt,
+		&gs.Solo,
 	); err != nil {
 		return GameSession{}, fmt.Errorf("scanSession: %w", err)
 	}

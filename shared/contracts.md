@@ -509,8 +509,9 @@ change.
 (`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
 outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`,
-rank), surrendered_player_ids, and for cooperative games only: cooperative (`true`) and team
-(outcome, score, max_score)
+rank), surrendered_player_ids, and for sessions against the game only
+(cooperative games and solo sessions): cooperative (`true`) and team
+(outcome, score, max_score), plus solo (`true`) for a solo session
 
 **Surrenders and placements.** `surrendered_player_ids` lists the players
 who surrendered, earliest first (omitted when nobody did), and each of them
@@ -540,8 +541,26 @@ games, so the change is additive within version 1: a consumer that predates
 it only sees an unknown `outcome` string. rating-service never rates a
 cooperative session (they are casual-only anyway: game-server refuses to
 start a cooperative game in ranked mode). user-service counts it as played
-for achievements; `cooperative` is not a win, a loss or a draw, so win
-counts and win streaks are left alone.
+for achievements; a session against the game is not a win, a loss or a
+draw, so win counts are left alone, and so is the win streak for every
+outcome of it, a surrender (`forfeit`) included.
+
+**Solo sessions.** A solo session (one player alone against the game, under
+the game's solo rules, `engine.SoloGame`, started from a solo room) sets
+`solo: true` together with `cooperative: true` and `team`, exactly as a
+cooperative session with one player: the player's `outcome` is
+`cooperative`, or `forfeit` after a surrender (listed in
+`surrendered_player_ids`), and the team outcome of a surrender or a ready
+timeout is the game's abandoned result (`defeat`). After an admin
+force-close it is aborted like any session: `solo: true`, no `team`, no
+`cooperative`. `solo` is omitted for every other session, so the field is
+additive within version 1 and consumers that only know cooperative sessions
+handle it unchanged: rating-service skips it (casual, cooperative, a single
+player), user-service counts a game played and nothing else, match-service
+clears a queue guard the player never had. `GameSessionFinished.IsCooperative()`
+is also true when only `solo` is set. A solo session is never ranked:
+game-server refuses a ranked start of a solo room and the database refuses
+a session that is both solo and ranked.
 
 Published exactly once for every session that ends with a `game_results`
 row (at most one per session: `UNIQUE (session_id)`): normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
@@ -705,7 +724,8 @@ row's `created_at` is the payload's `occurred_at`.
   `timer:ready:<session_id>`. In a simultaneous phase the turn timer is the
   phase deadline: a commit does not change `move_count`, and the handler
   commits the game's default move for every player still pending, then
-  reveals (docs/engine/simultaneous-turns.md).
+  reveals (docs/engine/simultaneous-turns.md). A solo session has no turn
+  timeout, so it never gets a `timer:turn` task; it still gets `timer:ready`.
 
 ---
 
