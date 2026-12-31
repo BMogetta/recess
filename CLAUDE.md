@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Docker (primary development workflow)
 
 ```bash
-make up          # Start data layer + game-server (postgres, redis, game-server)
-make up-app      # Add traefik + frontend
+make up          # Start data layer + every Go service (postgres, redis, all 8 services)
+make up-app      # Add traefik + frontend + unleash
 make up-all      # Add full observability stack (OTel, Tempo, Loki, Prometheus, Grafana)
 make up-prod     # Start with production profile (adds PgBouncer + pg-backup + cloudflared)
 make up-test     # Start with TEST_MODE=true for e2e tests
@@ -16,6 +16,9 @@ make up-test SERVICES="frontend user-service"  # Rebuild and restart only these 
 make down        # Stop all services
 make reset       # Hard reset — wipes volumes, images, and networks
 ```
+
+The base profile (no `--profile`) starts all eight Go services on purpose:
+game-server alone is not usable without auth-service and user-service.
 
 ### Backend (Go)
 

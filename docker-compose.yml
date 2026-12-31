@@ -14,8 +14,12 @@ x-oci-labels: &oci-labels
 
 # ── Profile guide ──────────────────────────────────────────────────────────────
 #
-#   (no profile)                          postgres + redis + game-server
-#   --profile app                         + traefik + frontend
+#   (no profile)                          postgres + redis + every Go service
+#                                         (game-server here, the other seven in
+#                                         docker-compose.services.yml). On
+#                                         purpose: game-server alone is not
+#                                         usable without auth and user-service.
+#   --profile app                         + traefik + frontend + unleash
 #   --profile monitoring                  + full observability stack
 #   --profile app --profile monitoring    everything
 #
