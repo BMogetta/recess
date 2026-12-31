@@ -156,6 +156,19 @@ func indexCases() []indexCase {
 			indexes: []string{"idx_game_result_players_player"},
 		},
 		{
+			name: "game-server ListPlayerHistory",
+			query: `SELECT gr.id, gr.session_id, gr.game_id, gr.winner_id, gr.is_draw,
+			        gr.ended_by, gr.duration_secs, gr.created_at,
+			        gr.team_outcome, gr.team_score, gr.team_max_score
+			 FROM game_results gr
+			 JOIN game_result_players grp ON grp.result_id = gr.id
+			 WHERE grp.player_id = $1
+			 ORDER BY gr.created_at DESC
+			 LIMIT $2 OFFSET $3`,
+			args:    []any{p, 20, 0},
+			indexes: []string{"idx_game_result_players_player"},
+		},
+		{
 			name:    "game-server CountPlayerMatches",
 			query:   `SELECT COUNT(*) FROM game_result_players WHERE player_id = $1`,
 			args:    []any{p},
@@ -175,7 +188,11 @@ func indexCases() []indexCase {
 		},
 		{
 			name: "game-server ListActiveSessions",
-			query: `SELECT gs.id
+			query: `SELECT gs.id, gs.room_id, gs.game_id, gs.name, gs.state, gs.mode, gs.move_count,
+			        gs.suspend_count, gs.suspended_at, gs.suspended_reason,
+			        gs.ready_players,
+			        gs.turn_timeout_secs, gs.last_move_at,
+			        gs.started_at, gs.finished_at, gs.deleted_at
 			 FROM game_sessions gs
 			 JOIN room_players rp ON rp.room_id = gs.room_id
 			 WHERE rp.player_id = $1
@@ -253,6 +270,14 @@ func indexCases() []indexCase {
 			ORDER BY created_at DESC
 			LIMIT $4 OFFSET $5`,
 			args:    []any{p, true, "2000-01-01T00:00:00Z", 20, 0},
+			indexes: []string{"idx_notifications_player_created"},
+		},
+		{
+			name: "notification-service CountNotifications",
+			query: `SELECT COUNT(*) FROM notifications
+			WHERE player_id = $1
+			  AND (read_at IS NULL OR (read_at IS NOT NULL AND $2 AND read_at > $3))`,
+			args:    []any{p, true, "2000-01-01T00:00:00Z"},
 			indexes: []string{"idx_notifications_player_created"},
 		},
 		{

@@ -19,9 +19,8 @@
 CREATE INDEX IF NOT EXISTS idx_game_result_players_player
     ON game_result_players (player_id);
 
--- game-server: "is this player already in a room" on join and create, the
--- player's active sessions, and the ranked room reaper's per player filter
--- (IsPlayerInActiveRoom, ListActiveSessions, DeleteUnstartedRankedRooms).
+-- game-server: "is this player already in a room" on join and create, and
+-- the player's active sessions (IsPlayerInActiveRoom, ListActiveSessions).
 -- The primary key leads with room_id.
 CREATE INDEX IF NOT EXISTS idx_room_players_player
     ON room_players (player_id);

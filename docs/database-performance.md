@@ -31,6 +31,7 @@ planner units, lower is better):
 |---|---|---|---|
 | `GetPlayerStats` (game-server) | `idx_game_result_players_player` | 18 | 253 |
 | `ListPlayerMatches` (game-server) | `idx_game_result_players_player` | 164 | 398 |
+| `ListPlayerHistory` (game-server) | `idx_game_result_players_player` | 51 | 286 |
 | `ListPlayerGameStats` results CTE (game-server) | `idx_game_result_players_player` | 51 | 315 |
 | `CountPlayerMatches` (game-server) | `idx_game_result_players_player` | 18 | 253 |
 | `IsPlayerInActiveRoom` (game-server) | `idx_room_players_player` | 51 | 296 |
@@ -42,6 +43,7 @@ planner units, lower is better):
 | `GetUnreadDMCount` (chat-service) | `idx_direct_messages_receiver_sender` | 40 | 783 |
 | `ListDMConversations` (chat-service) | both `idx_direct_messages_*` | 76 | 859 |
 | `List` inbox (notification-service) | `idx_notifications_player_created` | 40 | 835 |
+| `CountNotifications` (notification-service) | `idx_notifications_player_created` | 40 | 835 |
 | `ListFriends` (user-service) | `idx_friendships_addressee_status` | 32 | 270 |
 | `ListPendingFriendRequests` (user-service) | `idx_friendships_addressee_status` | 17 | 239 |
 | `FindPlayerByUsername` (user-service) | `idx_players_username_lower` | 8 | 74 |
