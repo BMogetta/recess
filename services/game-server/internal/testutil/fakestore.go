@@ -48,6 +48,9 @@ type FakeStore struct {
 	// Withdrawals holds each session's withdrawn players, earliest first.
 	Withdrawals map[uuid.UUID][]uuid.UUID
 
+	// Commits holds each session's simultaneous-phase commits, oldest first.
+	Commits map[uuid.UUID][]store.SimultaneousCommit
+
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
 	OnListSessionEvents       func(ctx context.Context, sessionID uuid.UUID) ([]store.SessionEvent, error)
@@ -677,6 +680,60 @@ func (f *FakeStore) ListWithdrawals(_ context.Context, sessionID uuid.UUID) ([]u
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.Withdrawals[sessionID]), nil
+}
+
+// --- Simultaneous phases -------------------------------------------------------
+
+// LockSessionTurn checks what PGStore checks. It holds no lock: FakeStore has
+// no transactions, so concurrent phase writes need the Postgres tests.
+func (f *FakeStore) LockSessionTurn(_ context.Context, id uuid.UUID, expectedMoveCount int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	gs, ok := f.Sessions[id]
+	if !ok || gs.FinishedAt != nil {
+		return store.ErrSessionFinished
+	}
+	if gs.MoveCount != expectedMoveCount {
+		return store.ErrStaleMoveCount
+	}
+	return nil
+}
+
+func (f *FakeStore) InsertSimultaneousCommit(_ context.Context, c store.SimultaneousCommit) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Commits == nil {
+		f.Commits = make(map[uuid.UUID][]store.SimultaneousCommit)
+	}
+	for _, e := range f.Commits[c.SessionID] {
+		if e.PhaseID == c.PhaseID && e.PlayerID == c.PlayerID {
+			return false, nil
+		}
+	}
+	if c.CommittedAt.IsZero() {
+		c.CommittedAt = time.Now()
+	}
+	f.Commits[c.SessionID] = append(f.Commits[c.SessionID], c)
+	return true, nil
+}
+
+func (f *FakeStore) ListSimultaneousCommits(_ context.Context, sessionID uuid.UUID, phaseID int) ([]store.SimultaneousCommit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []store.SimultaneousCommit
+	for _, c := range f.Commits[sessionID] {
+		if c.PhaseID == phaseID {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (f *FakeStore) DeleteSimultaneousCommits(_ context.Context, sessionID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.Commits, sessionID)
+	return nil
 }
 
 func (f *FakeStore) ListSessionMoves(_ context.Context, sessionID uuid.UUID, _, _ int) ([]store.Move, error) {

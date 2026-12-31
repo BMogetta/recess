@@ -45,6 +45,7 @@ const (
 	EventMatchReady           = sharedws.EventMatchReady
 	EventNotificationReceived = sharedws.EventNotificationReceived
 	EventQuickReaction        = sharedws.EventQuickReaction
+	EventSimultaneousCommit   = sharedws.EventSimultaneousCommit
 )
 
 // Hub publishes events to Redis pub/sub channels.

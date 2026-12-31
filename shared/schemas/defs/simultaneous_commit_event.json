@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/simultaneous_commit_event.json",
+  "title": "SimultaneousCommitEvent",
+  "description": "Payload of the simultaneous_commit WS event: player_id committed a move in a simultaneous phase that still waits for others. Carries no move.",
+  "type": "object",
+  "properties": {
+    "session_id": { "type": "string" },
+    "player_id": { "type": "string" },
+    "phase": { "$ref": "simultaneous_phase.json" }
+  },
+  "required": ["session_id", "player_id", "phase"]
+}

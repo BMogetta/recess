@@ -51,6 +51,11 @@ const (
 	// too; the frontend hides reactions from players the viewer muted or
 	// blocked.
 	EventQuickReaction EventType = "quick_reaction"
+	// EventSimultaneousCommit tells the room that a player committed a move
+	// in a simultaneous phase that still waits for others. It carries who
+	// committed and who is still pending, never the move itself
+	// (defs/simultaneous_commit_event.json).
+	EventSimultaneousCommit EventType = "simultaneous_commit"
 
 	// EventRoomUnsubscribed is sent by ws-gateway when it drops a socket's
 	// room subscription because the player may no longer see the room

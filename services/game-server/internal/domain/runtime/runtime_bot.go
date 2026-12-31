@@ -183,11 +183,7 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		return
 	}
-	current, err := uuid.Parse(string(state.CurrentPlayerID))
-	if err != nil {
-		return
-	}
-	svc.MaybeFireBot(ctx, hub, sessionID, current)
+	svc.fireBots(ctx, hub, session, state)
 }
 
 // ResumeBotTurns wakes the bot on the move in every casual session that has
@@ -212,11 +208,10 @@ func (svc *Service) ResumeBotTurns(ctx context.Context, hub *ws.Hub) {
 		if err := json.Unmarshal(s.State, &state); err != nil {
 			continue
 		}
-		current, err := uuid.Parse(string(state.CurrentPlayerID))
-		if err != nil {
+		if _, err := uuid.Parse(string(state.CurrentPlayerID)); err != nil {
 			continue
 		}
-		svc.MaybeFireBot(ctx, hub, s.ID, current)
+		svc.fireBots(ctx, hub, s, state)
 		woken++
 	}
 	svc.log.InfoContext(ctx, "resume bot turns complete", "woken", woken)
@@ -268,7 +263,7 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		// triggered the human move may already be cancelled by the time
 		// the bot finishes thinking.
 		turnCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), botTurnTimeout)
-		next, fireNext := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
+		next, fireNext, wake := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
 		cancel()
 		// The follow-up wake runs even when the turn timed out. It starts a
 		// fresh context so each bot turn gets its own trace instead of one
@@ -276,8 +271,10 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		botCtx := context.Background()
 
 		// A wake during the turn is replayed from the session's current
-		// state, which also covers the next player being a bot.
-		if svc.botTurns.release(sessionID) {
+		// state, which also covers the next player being a bot. A move in a
+		// simultaneous phase asks for the same: the phase's other bots, or
+		// the bots of whatever followed the reveal, come from that state.
+		if svc.botTurns.release(sessionID) || wake {
 			svc.WakeBot(botCtx, hub, sessionID) //nolint:contextcheck // fresh root per bot turn, see botCtx
 			return
 		}
@@ -287,12 +284,8 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		// bot again and nothing else will wake it (no HTTP /move call happens
 		// until the human plays, which they can't because it's not their
 		// turn). playBotTurn re-reads state and no-ops if the situation has
-		// changed, so redundant calls are safe.
-		//
-		// TODO(refactor): the same "after a move, wake the next bot" pattern
-		// is duplicated at api_session.go:149, api_bots.go:157 and
-		// api_lobby.go:287. Pull it into a shared helper so the rule lives
-		// in one place.
+		// changed, so redundant calls are safe. Every other "after a move,
+		// wake the next bot" path goes through FireBots.
 		if fireNext {
 			svc.MaybeFireBot(botCtx, hub, sessionID, next) //nolint:contextcheck // fresh root per bot turn, see botCtx
 		}
@@ -301,17 +294,19 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 
 // playBotTurn decides and applies the bot's move for one turn. It returns the
 // player to move next and whether that player should be fired, which is true
-// only when a move was applied and the game goes on.
-func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, bp *bot.BotPlayer, botRow store.Player) (uuid.UUID, bool) {
+// only when a move was applied and the game goes on. wake is true instead
+// when the move went to a simultaneous phase: the caller then wakes the
+// session's bots from its current state (WakeBot).
+func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, bp *bot.BotPlayer, botRow store.Player) (next uuid.UUID, fireNext, wake bool) {
 	// Re-fetch session to guard against races (surrender, timeout, etc.)
 	session, err := svc.store.GetGameSession(botCtx, sessionID)
 	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
 
 	if bp == nil {
 		if bp = svc.rebuildBot(session, botRow); bp == nil {
-			return uuid.Nil, false
+			return uuid.Nil, false, false
 		}
 		svc.bots.register(bp)
 	}
@@ -319,20 +314,39 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		slog.Error("bot: decode state failed", "session_id", sessionID, "error", err)
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
 
-	// Guard: only act when it is actually this bot's turn.
-	// This prevents spurious moves when the bot is registered but not
-	// the current player (e.g. when fired from handleAddBot on an
-	// already-active session where the human is still to move).
-	if state.CurrentPlayerID != engine.PlayerID(currentPlayerID.String()) {
-		return uuid.Nil, false
+	// Guard: only act when it is actually this bot's turn: it is the player
+	// on the move, or in a simultaneous phase it owes a move it has not
+	// committed yet. This prevents spurious moves when the bot is
+	// registered but not on the move (e.g. when fired from handleAddBot on
+	// an already-active session where the human is still to move).
+	me := engine.PlayerID(currentPlayerID.String())
+	var order []engine.PlayerID
+	if game, err := svc.registry.Get(session.GameID); err == nil {
+		order = engine.SimultaneousPlayers(game, state)
+	}
+	inPhase := len(order) > 0
+	if inPhase {
+		if !slices.Contains(order, me) {
+			return uuid.Nil, false, false
+		}
+		commits, err := svc.store.ListSimultaneousCommits(botCtx, sessionID, session.MoveCount)
+		if err != nil {
+			slog.Error("bot: list phase commits failed", "session_id", sessionID, "error", err)
+			return uuid.Nil, false, false
+		}
+		if hasCommit(commits, me) {
+			return uuid.Nil, false, false
+		}
+	} else if state.CurrentPlayerID != me {
+		return uuid.Nil, false, false
 	}
 
 	// Guard: don't call DecideMove on a terminal state.
 	if bp.Adapter.IsTerminal(bot.NewBotState(state)) {
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
 
 	// The turn the move is computed for. The move is applied only if the
@@ -345,10 +359,10 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	payload, err := bp.DecideMove(botCtx, state)
 	if err != nil {
 		if errors.Is(err, bot.ErrNoMoves) {
-			return uuid.Nil, false
+			return uuid.Nil, false, false
 		}
 		slog.Error("bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
 
 	// Pace the bot to at least botMinMoveDelay + random jitter so humans
@@ -362,13 +376,17 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	result, err := svc.applyMove(botCtx, sessionID, bp.ID, payload, applyOpts{expectedMoveCount: &thinkTurn})
 	if errors.Is(err, errStaleTurn) {
 		slog.Info("bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
-		return uuid.Nil, false
+		return uuid.Nil, false, false
+	}
+	if errors.Is(err, ErrAlreadyCommitted) {
+		// Another replica's turn for this bot committed first.
+		return uuid.Nil, false, false
 	}
 	if err != nil {
 		// ErrGameOver and ErrSessionNotFound are normal races (the game
 		// ended between DecideMove and ApplyMove), not bugs.
 		slog.Error("bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
 
 	eventType := ws.EventMoveApplied
@@ -380,13 +398,18 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	svc.BroadcastMove(botCtx, hub, result, eventType, players)
 
 	if result.IsOver {
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
-	next, err := uuid.Parse(string(result.State.CurrentPlayerID))
+	// A phase move, or a move that opened a phase: a phase has no single
+	// player on the move. Phase is always nil for games without phases.
+	if inPhase || result.Phase != nil {
+		return uuid.Nil, false, true
+	}
+	next, err = uuid.Parse(string(result.State.CurrentPlayerID))
 	if err != nil {
-		return uuid.Nil, false
+		return uuid.Nil, false, false
 	}
-	return next, true
+	return next, true, false
 }
 
 // rebuildBot recreates the BotPlayer of a room bot that is not in this

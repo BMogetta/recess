@@ -482,6 +482,10 @@ listed in `shared/contracts.md`.
 
 Turn timers (game-server) and match confirmation expiry (match-service) use **Asynq** — a distributed task queue backed by Redis. Tasks are persisted and each one is handed to a single worker at a time, so multi-instance horizontal scaling is safe. Delivery is at-least-once: a task is retried after a handler error, a timeout or a crash before the ack, so every task handler must be idempotent (applying the same task twice has the same effect as once).
 
+### Simultaneous phases
+
+A game that implements `engine.SimultaneousGame` can have phases where several players each commit one move against the same state (design: `docs/engine/simultaneous-turns.md`). The phase id is the session's `move_count`, which commits do not change, so the turn timer for that `move_count` is the phase deadline. Commits live in `simultaneous_commits`, never in the game state, and a commit is final. The last commit reveals in the same transaction: every move applied in `SimultaneousPlayers` order, one `moves` row each, then `IsOver`. Every phase write starts with `store.LockSessionTurn` (session row lock plus `move_count` check), which serializes commits, the reveal, the deadline and withdrawals. Never put a committed move in game state, an event or a log line before the reveal. Games without the interface never reach this code; after a move, wake bots with `FireBots(result)` rather than parsing `CurrentPlayerID`, so phase bots are woken too.
+
 ### Security
 
 #### Ownership checks (Broken Access Control prevention)

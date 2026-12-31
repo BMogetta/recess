@@ -194,3 +194,44 @@ func IsCooperative(g Game) bool {
 type TurnTimeoutHandler interface {
 	TimeoutMove(penalty string) map[string]any
 }
+
+// SimultaneousGame is an optional interface for games with simultaneous
+// phases, where several players each choose a move against the same state
+// (one shared dice roll, for example) and the choices are revealed together.
+// See docs/engine/simultaneous-turns.md for the full contract.
+//
+// While a phase collects moves the runtime validates each one with
+// ValidateMove against the phase's state and holds it server-side, without
+// applying it: the state does not change until every listed player has
+// committed. A committed move is final. Once the last one is in, the runtime
+// applies them all with ApplyMove, in the order SimultaneousPlayers lists
+// the players, records each as a move and only then calls IsOver.
+// ApplyMove must therefore accept every move that passed ValidateMove
+// against the phase's state, whatever its position in that order.
+//
+// CurrentPlayerID does not authorize moves during a phase; set it to "" so
+// clients and tools that read it do not show one player on the move.
+type SimultaneousGame interface {
+	// SimultaneousPlayers returns the players who each owe one move in the
+	// simultaneous phase state is in, in the order their moves are applied
+	// at reveal. An empty result means state is not in a phase: the turn
+	// belongs to CurrentPlayerID as usual. The list changes only through
+	// ApplyMove or Withdraw (Withdraw removes the leaver from it).
+	SimultaneousPlayers(state GameState) []PlayerID
+
+	// SimultaneousTimeoutMove returns the move committed for player when the
+	// phase deadline passes before they commit one. It must pass
+	// ValidateMove for state with FromTurnTimer set. penalty is the game
+	// config's timeout penalty, as for TurnTimeoutHandler.
+	SimultaneousTimeoutMove(state GameState, player PlayerID, penalty string) map[string]any
+}
+
+// SimultaneousPlayers returns the players of the simultaneous phase state is
+// in, or nil when g has no simultaneous phases or state is not in one.
+func SimultaneousPlayers(g Game, state GameState) []PlayerID {
+	sg, ok := g.(SimultaneousGame)
+	if !ok {
+		return nil
+	}
+	return sg.SimultaneousPlayers(state)
+}

@@ -36,6 +36,10 @@ const (
 	TypeRematchVoted       Type = "rematch_voted"
 	TypeSessionSuspended   Type = "session_suspended"
 	TypeSessionResumed     Type = "session_resumed"
+	// TypeSimultaneousCommit records that a player committed a move in a
+	// simultaneous phase. It never carries the move: the move_applied
+	// events of the reveal do.
+	TypeSimultaneousCommit Type = "simultaneous_commit"
 )
 
 // Event is a single entry in the event stream.

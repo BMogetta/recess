@@ -6,7 +6,8 @@
   "properties": {
     "session": { "$ref": "defs/game_session.json" },
     "state": {},
-    "result": { "$ref": "defs/game_result_record.json" }
+    "result": { "$ref": "defs/game_result_record.json" },
+    "phase": { "$ref": "defs/simultaneous_phase.json" }
   },
   "required": ["session", "state"]
 }

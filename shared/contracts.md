@@ -702,7 +702,10 @@ row's `created_at` is the payload's `occurred_at`.
   (`move_count` only on turn timers). Task IDs
   `timer:session:<session_id>:<move_count>` (one per turn, so the next
   turn's timer can be enqueued from the expiring one's handler) and
-  `timer:ready:<session_id>`.
+  `timer:ready:<session_id>`. In a simultaneous phase the turn timer is the
+  phase deadline: a commit does not change `move_count`, and the handler
+  commits the game's default move for every player still pending, then
+  reveals (docs/engine/simultaneous-turns.md).
 
 ---
 
@@ -820,6 +823,27 @@ everyone): each client drops reactions from players it muted or blocked
 (user-service lists) and shows nothing from others until those lists have
 loaded. The sender shows its own reaction from the 201 and drops the WS echo
 by `reaction_id`.
+
+##### Simultaneous phases (game-server → `ws:room:{roomID}`)
+
+Games that implement `engine.SimultaneousGame` have phases where every
+listed player commits one move against the same state and the moves are
+revealed together (design: `docs/engine/simultaneous-turns.md`). A committed
+move is never sent to anyone before the reveal: not in an event, the state,
+the move log or the session events.
+
+| Event | Payload | When |
+|---|---|---|
+| `simultaneous_commit` | `defs/simultaneous_commit_event.json`: session_id, player_id, phase | A player committed and the phase still waits for others. Room fan-out, spectators included. |
+| `move_applied` / `game_over` | the move result, plus `phase` (`defs/simultaneous_phase.json`: phase_id, players, committed, pending) when the new state is a phase | A move, a reveal or a deadline. `phase` is absent for turn-based states, so existing games' payloads do not change. |
+
+`phase_id` is the session's `move_count` while the phase collects moves.
+`POST /api/v1/sessions/{id}/move` answers `committed: true`
+(`apply_move.response.json`) for a commit that is held, and 409 for a second
+commit in the same phase (a commit is final). `GET /api/v1/sessions/{id}`
+(`get_session.response.json`) returns `phase` while the session is in one,
+with `own_move`: the caller's own committed move and nobody else's, so a
+client that reconnects mid-phase restores its choice.
 
 ### Trace context on async hops
 

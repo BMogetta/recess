@@ -162,6 +162,9 @@ export type RootaccessState = z.infer<typeof rootaccessStateSchema>
 export const sessionEventSchema = z.object({ "id": z.string(), "session_id": z.string(), "event_type": z.string(), "player_id": z.string().optional(), "payload": z.any().optional(), "occurred_at": z.string().datetime({ offset: true }) })
 export type SessionEvent = z.infer<typeof sessionEventSchema>
 
+export const simultaneousPhaseSchema = z.object({ "phase_id": z.number().int(), "players": z.array(z.string()), "committed": z.array(z.string()), "pending": z.array(z.string()), "own_move": z.record(z.string(), z.any()).describe("The caller's own committed move. Only in GET /sessions/{id}, only for a player who committed; nobody else's move is ever sent before the reveal.").optional() }).describe("A simultaneous phase: who owes a move and who committed one, never what they committed. phase_id is the session's move_count while the phase collects moves. players is in the order the moves are applied at reveal; committed and pending split it and keep that order.")
+export type SimultaneousPhase = z.infer<typeof simultaneousPhaseSchema>
+
 export const systemStatsSchema = z.object({ "online_players": z.number().int(), "active_rooms": z.number().int(), "active_sessions": z.number().int(), "total_players": z.number().int(), "total_sessions_today": z.number().int() })
 export type SystemStats = z.infer<typeof systemStatsSchema>
 
@@ -330,6 +333,13 @@ export const roomPlayerSchema = z.object({
 })
 export type RoomPlayer = z.infer<typeof roomPlayerSchema>
 
+export const simultaneousCommitEventSchema = z.object({
+  "session_id": z.string(),
+  "player_id": z.string(),
+  "phase": simultaneousPhaseSchema
+})
+export type SimultaneousCommitEvent = z.infer<typeof simultaneousCommitEventSchema>
+
 // ---- Endpoint schemas ----------------------------------------------------
 
 export const acceptMatchRequestSchema = z.object({ "match_id": z.string().min(1) })
@@ -350,7 +360,7 @@ export type AdminBroadcastRequest = z.infer<typeof adminBroadcastRequestSchema>
 export const applyMoveRequestSchema = z.object({ "payload": z.record(z.string(), z.any()) })
 export type ApplyMoveRequest = z.infer<typeof applyMoveRequestSchema>
 
-export const applyMoveResponseSchema = z.object({ "move_number": z.number().int(), "is_over": z.boolean() })
+export const applyMoveResponseSchema = z.object({ "move_number": z.number().int(), "is_over": z.boolean(), "committed": z.boolean().describe("True when the move was committed to a simultaneous phase that still waits for other players: nothing was applied yet.").optional() })
 export type ApplyMoveResponse = z.infer<typeof applyMoveResponseSchema>
 
 export const botLoginRequestSchema = z.object({ "player_id": z.string().uuid().regex(new RegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) }).strict()
@@ -455,7 +465,8 @@ export type GetRoomMessagesResponse = z.infer<typeof getRoomMessagesResponseSche
 export const getSessionResponseSchema = z.object({
   "session": gameSessionSchema,
   "state": z.unknown(),
-  "result": gameResultRecordSchema.nullish()
+  "result": gameResultRecordSchema.nullish(),
+  "phase": simultaneousPhaseSchema.nullish()
 })
 export type GetSessionResponse = z.infer<typeof getSessionResponseSchema>
 

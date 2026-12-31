@@ -5,7 +5,11 @@
   "type": "object",
   "properties": {
     "move_number": { "type": "integer" },
-    "is_over": { "type": "boolean" }
+    "is_over": { "type": "boolean" },
+    "committed": {
+      "type": "boolean",
+      "description": "True when the move was committed to a simultaneous phase that still waits for other players: nothing was applied yet."
+    }
   },
   "required": ["move_number", "is_over"]
 }

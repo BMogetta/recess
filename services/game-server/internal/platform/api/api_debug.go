@@ -145,9 +145,7 @@ func applyLoadedState(
 	players, _ := st.ListRoomPlayers(r.Context(), result.Session.RoomID)
 	rt.BroadcastMove(r.Context(), hub, result, ws.EventMoveApplied, players)
 
-	if currentPlayerID, perr := uuid.Parse(string(result.State.CurrentPlayerID)); perr == nil {
-		rt.MaybeFireBot(r.Context(), hub, sessionID, currentPlayerID)
-	}
+	rt.FireBots(r.Context(), hub, result)
 
 	writeJSON(w, http.StatusOK, MoveAckResponse{
 		MoveNumber: result.Session.MoveCount,

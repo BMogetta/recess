@@ -68,6 +68,15 @@ type MoveResult struct {
 	// the game has not started, so the caller fires no bot (the last ready
 	// vote does, through OnAllReady).
 	BeforeStart bool `json:"-"`
+	// Phase is the simultaneous phase the session is in after the call
+	// (engine.SimultaneousGame), nil outside one. It lists who owes a move
+	// and who committed one, never what they committed.
+	Phase *PhaseStatus `json:"phase,omitempty"`
+	// CommittedBy is set when the call committed a move to a simultaneous
+	// phase that still waits for other players: nothing was applied, State
+	// is the unchanged phase state, and BroadcastMove sends a
+	// simultaneous_commit event instead of the move.
+	CommittedBy *uuid.UUID `json:"-"`
 }
 
 // Service processes moves for active game sessions.
@@ -165,6 +174,12 @@ func (svc *Service) BroadcastMove(
 	eventType ws.EventType,
 	players []store.RoomPlayer,
 ) {
+	// A commit to a simultaneous phase applied nothing: the room learns who
+	// committed, never the move.
+	if result.CommittedBy != nil {
+		svc.broadcastCommit(ctx, hub, result)
+		return
+	}
 	// Session.State is the raw server state (every hand, the shuffle seed).
 	// Clients get the state through result.State, filtered per viewer below.
 	result.Session = publicSession(result.Session)
@@ -327,6 +342,21 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		FromTurnTimer: opts.fromTurnTimer,
 	}
 
+	// A simultaneous phase takes commits instead of moves. Games without
+	// phases never get here, so their path below is unchanged.
+	if order := engine.SimultaneousPlayers(game, state); len(order) > 0 {
+		return svc.applyInPhase(ctx, phaseCall{
+			session:     session,
+			game:        game,
+			state:       state,
+			order:       order,
+			move:        move,
+			playerID:    playerID,
+			opts:        opts,
+			beforeStart: beforeStart,
+		})
+	}
+
 	var newState engine.GameState
 	if opts.withdraw {
 		w, ok := game.(engine.Withdrawer)
@@ -412,38 +442,11 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}
 
 		if over {
-			if err := tx.FinishSession(ctx, sessionID); err != nil {
-				return fmt.Errorf("finish session: %w", err)
-			}
-			players, err := tx.ListRoomPlayers(ctx, session.RoomID)
+			id, err := finishInTx(ctx, tx, session, &result, moveNumber, opts.withdraw)
 			if err != nil {
-				return fmt.Errorf("list room players: %w", err)
-			}
-			// Earlier surrenders, and this one when it ends the game.
-			withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
-			if err != nil {
-				return fmt.Errorf("list withdrawals: %w", err)
-			}
-			// A withdrawal ends the session by forfeit only when it leaves
-			// one player; one that ends it by the game's own rule (the
-			// last round going to the remaining player) keeps that end.
-			if opts.withdraw && len(players)-len(withdrawn) <= 1 {
-				result.EndedBy = string(store.EndedByForfeit)
-			}
-			resultParams := buildGameResultParams(session, result, players)
-			resultParams.EndedBy = store.EndedBy(result.EndedBy)
-			markForfeits(resultParams.Players, withdrawn)
-			gameResult, err := tx.CreateGameResult(ctx, resultParams)
-			if err != nil {
-				return fmt.Errorf("create game result: %w", err)
-			}
-			// Publish for every mode. Subscribers filter on their own
-			// concerns: rating-service skips non-ranked, achievements count all.
-			finished := session
-			finished.MoveCount = moveNumber
-			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players, withdrawn); err != nil {
 				return err
 			}
+			outboxID = id
 		}
 		return nil
 	}); err != nil {
@@ -531,7 +534,45 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		State:       newState,
 		IsOver:      false,
 		BeforeStart: beforeStart,
+		Phase:       newPhaseStatus(game, newState, session.MoveCount),
 	}, nil
+}
+
+// finishInTx finishes the session inside tx with result, which a move ended
+// at moveNumber: the finish, the game result and game.session.finished in
+// the outbox. It may rewrite result.EndedBy. withdraw is set when the move
+// was a surrender applied through engine.Withdrawer.
+func finishInTx(ctx context.Context, tx store.Store, session store.GameSession, result *engine.Result, moveNumber int, withdraw bool) (uuid.UUID, error) {
+	if err := tx.FinishSession(ctx, session.ID); err != nil {
+		return uuid.Nil, fmt.Errorf("finish session: %w", err)
+	}
+	players, err := tx.ListRoomPlayers(ctx, session.RoomID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("list room players: %w", err)
+	}
+	// Earlier surrenders, and this one when it ends the game.
+	withdrawn, err := tx.ListWithdrawals(ctx, session.ID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("list withdrawals: %w", err)
+	}
+	// A withdrawal ends the session by forfeit only when it leaves
+	// one player; one that ends it by the game's own rule (the
+	// last round going to the remaining player) keeps that end.
+	if withdraw && len(players)-len(withdrawn) <= 1 {
+		result.EndedBy = string(store.EndedByForfeit)
+	}
+	resultParams := buildGameResultParams(session, *result, players)
+	resultParams.EndedBy = store.EndedBy(result.EndedBy)
+	markForfeits(resultParams.Players, withdrawn)
+	gameResult, err := tx.CreateGameResult(ctx, resultParams)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create game result: %w", err)
+	}
+	// Publish for every mode. Subscribers filter on their own
+	// concerns: rating-service skips non-ranked, achievements count all.
+	finished := session
+	finished.MoveCount = moveNumber
+	return enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players, withdrawn)
 }
 
 // FilterState applies the game's StateFilter (if any) to produce a view of the
@@ -1024,11 +1065,15 @@ func (svc *Service) LoadState(ctx context.Context, sessionID uuid.UUID, rawState
 		svc.timer.Schedule(session)
 	}
 
-	return MoveResult{
+	result := MoveResult{
 		Session: session,
 		State:   state,
 		IsOver:  false,
-	}, nil
+	}
+	if game, err := svc.registry.Get(session.GameID); err == nil {
+		result.Phase = newPhaseStatus(game, state, session.MoveCount)
+	}
+	return result, nil
 }
 
 func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, hub *ws.Hub) {
@@ -1062,11 +1107,7 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 		svc.log.Error("OnAllReady: unmarshal state", "session_id", session.ID, "error", err)
 		return
 	}
-	currentID, err := uuid.Parse(string(state.CurrentPlayerID))
-	if err != nil {
-		return
-	}
-	svc.MaybeFireBot(ctx, hub, session.ID, currentID)
+	svc.fireBots(ctx, hub, session, state)
 }
 
 // ErrNotFinished is returned when a rematch is requested on a session that is

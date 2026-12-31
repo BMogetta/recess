@@ -27,7 +27,7 @@ var storeMigrations = []testutil.Migration{
 
 func newTestStore(t *testing.T) store.Store {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, append(slices.Clone(storeMigrations), testutil.MigrationWithdrawals)...)
+	dsn := testutil.NewTestDB(t, append(slices.Clone(storeMigrations), testutil.MigrationWithdrawals, testutil.MigrationSimultaneousCommits)...)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
