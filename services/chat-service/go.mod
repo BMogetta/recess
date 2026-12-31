@@ -1,6 +1,6 @@
 module github.com/recess/services/chat-service
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/alicebob/miniredis/v2 v2.41.0
