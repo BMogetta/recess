@@ -10,10 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -30,6 +26,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
@@ -56,6 +53,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6085"))
 
 	// ── Store (Postgres via pgxpool) ──────────────────────────────────────────
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
@@ -127,26 +125,9 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// ── HTTP server ───────────────────────────────────────────────────────────
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
-	r.Use(sharedmw.Maintenance(flags))
-
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
-	})
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
-
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
-	r.Group(func(r chi.Router) {
-		r.Use(authMW)
-		httphandler.New(st, slog.Default(), userClient).RegisterRoutes(r)
-	})
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...),
+		authMW, httphandler.New(st, slog.Default(), userClient))
 
 	addr := config.Env("HTTP_ADDR", ":8085")
 	srv := &http.Server{
