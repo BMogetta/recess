@@ -41,6 +41,24 @@ func TestSessionFinished_ReadyTimeoutRecordsNoShows(t *testing.T) {
 	}
 }
 
+// Only loss and draw mark a no-show: a cooperative outcome never does.
+func TestSessionFinished_ReadyTimeoutCooperativeIsNoNoShow(t *testing.T) {
+	clr := &recordingClearer{}
+	c := &SessionFinishedConsumer{clearer: clr, log: slog.Default()}
+	payload, _ := json.Marshal(sharedevents.GameSessionFinished{
+		SessionID: uuid.NewString(), Mode: "ranked", EndedBy: sharedevents.EndedByReadyTimeout,
+		Players: []sharedevents.SessionPlayer{
+			{PlayerID: uuid.NewString(), Outcome: sharedevents.OutcomeCooperative},
+		},
+	})
+	if err := c.handle(context.Background(), payload); err != nil {
+		t.Fatalf("handle: %v", err)
+	}
+	if len(clr.noShows) != 0 {
+		t.Errorf("no-shows = %v, want none", clr.noShows)
+	}
+}
+
 // Nobody readied up: everyone is a no-show (all outcomes are draw).
 func TestSessionFinished_ReadyTimeoutNobodyReady(t *testing.T) {
 	clr := &recordingClearer{}

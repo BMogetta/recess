@@ -29,8 +29,9 @@ type SessionClearer interface {
 // For ranked sessions it also starts a no-show cooldown for each player who
 // did not ready up (ended_by ready_timeout), and resets the no-show count of
 // everyone in a ranked game that was played. Clearing and resetting are
-// idempotent and a no-show is counted once per session, so redeliveries need
-// no dedupe.
+// idempotent, and a redelivery of the latest counted no-show session counts
+// nothing (a player is in one ranked session at a time, so redeliveries are
+// of that session).
 type SessionFinishedConsumer struct {
 	worker  *streams.Worker
 	clearer SessionClearer
@@ -86,15 +87,16 @@ func (c *SessionFinishedConsumer) handle(ctx context.Context, payload []byte) er
 }
 
 // trackNoShows applies the no-show rules of a ranked session. In a
-// ready_timeout every player who did not ready up has a non-win outcome (loss,
-// or draw when nobody readied up); the ones who did are the winners.
+// ready_timeout every player who did not ready up has outcome loss, or draw
+// when nobody readied up; the ones who did are the winners. Other outcomes
+// (a cooperative team, an abort) are never no-shows.
 func (c *SessionFinishedConsumer) trackNoShows(ctx context.Context, evt sharedevents.GameSessionFinished) error {
 	if evt.Mode != "ranked" {
 		return nil
 	}
 	if evt.EndedBy == sharedevents.EndedByReadyTimeout {
 		for _, sp := range evt.Players {
-			if sp.Outcome == sharedevents.OutcomeWin {
+			if sp.Outcome != sharedevents.OutcomeLoss && sp.Outcome != sharedevents.OutcomeDraw {
 				continue
 			}
 			id, err := uuid.Parse(sp.PlayerID)

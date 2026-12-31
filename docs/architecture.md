@@ -157,7 +157,8 @@ No-show cooldown: a ranked session where a player does not ready up ends
 as `ready_timeout`, aborted and unrated, so a no-show costs queue time
 instead of rating. The match-service `game.session.finished` consumer
 counts a no-show for every player with a non-win outcome in a ranked
-`ready_timeout` session (once per session, so redeliveries count once) and
+`ready_timeout` session (a redelivery of the latest counted session counts
+nothing) and
 starts a cooldown: 2 minutes for the first no-show, 10 for the second, 30
 for the third and 2 hours for the fourth and every later one. The count
 resets after 24 hours without a no-show, or when the player finishes a
