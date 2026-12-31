@@ -1,0 +1,111 @@
+/* A crate tile. The state (data-state) changes the outline and the glyph as
+   well as the hue: sealed crates are solid planks with a wax seal, relics a
+   heavy solid frame with an intact vessel and a tick, the forgery a dashed
+   frame, a crack and a crossed-out vessel. Sized by --fp-crate. */
+
+.crate {
+  --fp-wood: color-mix(in oklab, var(--color-suit-amber) 28%, var(--color-bg-elevated));
+  --fp-line: var(--color-text-primary);
+  display: block;
+  width: var(--fp-crate, 40px);
+  height: var(--fp-crate, 40px);
+  overflow: visible;
+}
+
+.box {
+  fill: var(--fp-wood);
+  stroke: var(--fp-line);
+  stroke-width: 2;
+}
+
+.plank {
+  fill: none;
+  stroke: var(--fp-line);
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+
+.wax {
+  fill: var(--color-suit-red);
+  stroke: var(--fp-line);
+  stroke-width: 1.5;
+}
+
+.waxMark {
+  fill: none;
+  stroke: var(--color-bg-elevated);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.straw {
+  fill: none;
+  stroke: var(--color-suit-amber);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.vessel {
+  fill: color-mix(in oklab, var(--fp-ink) 22%, var(--color-bg-elevated));
+  stroke: var(--fp-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.mark,
+.crack {
+  fill: none;
+  stroke: var(--fp-ink);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.crack {
+  stroke: var(--fp-line);
+  stroke-width: 2;
+}
+
+.crate[data-state="relic"] {
+  --fp-ink: var(--color-success);
+}
+
+.crate[data-state="relic"] .box {
+  fill: color-mix(in oklab, var(--color-success) 12%, var(--color-bg-elevated));
+  stroke: var(--fp-ink);
+  stroke-width: 3;
+}
+
+.crate[data-state="forgery"] {
+  --fp-ink: var(--color-danger);
+}
+
+.crate[data-state="forgery"] .box {
+  fill: color-mix(in oklab, var(--color-danger) 14%, var(--color-bg-elevated));
+  stroke: var(--fp-ink);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 3;
+}
+
+.peekRelic {
+  fill: var(--color-success);
+  stroke: var(--fp-line);
+  stroke-width: 1;
+}
+
+.peekForgery {
+  fill: none;
+  stroke: var(--color-danger);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+@keyframes turnOver {
+  from {
+    transform: rotateY(90deg);
+  }
+}
+
+.crate[data-fresh] {
+  animation: turnOver calc(320ms * var(--motion-scale)) ease-out;
+}

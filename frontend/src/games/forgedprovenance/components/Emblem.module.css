@@ -1,0 +1,12 @@
+/* A dealer emblem: line art in the current colour, sized by its box. */
+
+.emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

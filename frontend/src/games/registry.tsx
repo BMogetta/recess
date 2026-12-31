@@ -1,3 +1,4 @@
+import type { SimultaneousPhase } from '@/lib/schema-generated.zod'
 import type { GameSounds } from '@/lib/sfx'
 import type { AvatarSpec } from '@/ui/avatar'
 import type { GameShortcuts } from '@/ui/shortcuts'
@@ -44,6 +45,15 @@ import {
   teamRatingKey,
 } from './containmentprotocol'
 import {
+  ForgedProvenance,
+  ForgedProvenanceLobbyPreview,
+  ForgedProvenanceRules,
+  type ForgedProvenanceState,
+  forgedProvenanceShortcuts,
+  forgedProvenanceSounds,
+  forgedProvenanceSummary,
+} from './forgedprovenance'
+import {
   RootAccess,
   RootAccessCardGallery,
   RootAccessLobbyPreview,
@@ -84,6 +94,12 @@ interface RendererProps {
   onMove: (payload: Record<string, unknown>) => Promise<boolean>
   disabled: boolean
   isOver: boolean
+  /**
+   * The simultaneous phase the session is in (who still owes a move, who
+   * committed, the local player's own committed move), null or absent
+   * outside one. Only games with simultaneous phases read it.
+   */
+  phase?: SimultaneousPhase | null
   players: {
     id: string
     username: string
@@ -102,6 +118,7 @@ export type {
   BureaucracyState,
   CentralYardState,
   ContainmentProtocolState,
+  ForgedProvenanceState,
   RootAccessState,
   TicTacToeState,
 }
@@ -218,6 +235,27 @@ const BureaucracyRenderer: RendererComponent = ({
   />
 )
 
+const ForgedProvenanceRenderer: RendererComponent = ({
+  gameData,
+  localPlayerId,
+  onMove,
+  disabled,
+  isOver,
+  players,
+  phase,
+}) => (
+  <ForgedProvenance
+    state={gameData.data as ForgedProvenanceState}
+    currentPlayerId={gameData.current_player_id}
+    localPlayerId={localPlayerId}
+    onMove={onMove}
+    disabled={disabled}
+    isOver={isOver}
+    players={players}
+    phase={phase}
+  />
+)
+
 export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   tictactoe: TicTacToeRenderer,
   rootaccess: RootAccessRenderer,
@@ -225,6 +263,7 @@ export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   borderwatch: BorderwatchRenderer,
   containmentprotocol: ContainmentProtocolRenderer,
   bureaucracy: BureaucracyRenderer,
+  forgedprovenance: ForgedProvenanceRenderer,
 }
 
 // ---------------------------------------------------------------------------
@@ -239,6 +278,7 @@ export const GAME_SUMMARIES: Partial<Record<string, GameMatchSummary<unknown>>> 
   borderwatch: borderwatchSummary as GameMatchSummary<unknown>,
   containmentprotocol: containmentProtocolSummary as GameMatchSummary<unknown>,
   bureaucracy: bureaucracySummary as GameMatchSummary<unknown>,
+  forgedprovenance: forgedProvenanceSummary as GameMatchSummary<unknown>,
 }
 
 // ---------------------------------------------------------------------------
@@ -282,6 +322,7 @@ export const GAME_LOBBY_PREVIEWS: Partial<
   borderwatch: BorderwatchLobbyPreview,
   containmentprotocol: ContainmentProtocolLobbyPreview,
   bureaucracy: BureaucracyLobbyPreview,
+  forgedprovenance: ForgedProvenanceLobbyPreview,
 }
 
 // ---------------------------------------------------------------------------
@@ -298,6 +339,7 @@ export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {
   borderwatch: borderwatchShortcuts,
   containmentprotocol: containmentProtocolShortcuts,
   bureaucracy: bureaucracyShortcuts,
+  forgedprovenance: forgedProvenanceShortcuts,
 }
 
 // ---------------------------------------------------------------------------
@@ -313,6 +355,7 @@ export const GAME_SOUNDS: Partial<Record<string, GameSounds>> = {
   borderwatch: borderwatchSounds,
   containmentprotocol: containmentProtocolSounds,
   bureaucracy: bureaucracySounds,
+  forgedprovenance: forgedProvenanceSounds,
 }
 
 // ---------------------------------------------------------------------------
@@ -338,4 +381,5 @@ export const GAME_RULES: RulesEntry[] = [
     component: ContainmentProtocolRules,
   },
   { id: 'bureaucracy', label: 'Bureaucracy', component: BureaucracyRules },
+  { id: 'forgedprovenance', label: 'Forged Provenance', component: ForgedProvenanceRules },
 ]

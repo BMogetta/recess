@@ -1,0 +1,82 @@
+/* A stack of crates: the top crate over offset edges (one per further
+   crate), a count badge, and revealed crates face up beside the pile.
+   --fp-crate sets the crate size. */
+
+.root {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.pile {
+  position: relative;
+  display: block;
+  width: calc(var(--fp-crate, 40px) + 12px);
+  height: calc(var(--fp-crate, 40px) + 12px);
+  flex: none;
+}
+
+/* Each edge sits a little lower and further right than the crate above. */
+.edge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--fp-crate, 40px);
+  height: calc(var(--fp-crate, 40px) * 0.75);
+  margin-top: calc(var(--fp-crate, 40px) * 0.125);
+  border: 2px solid var(--color-text-primary);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--color-suit-amber) 20%, var(--color-bg-elevated));
+  transform: translate(calc(var(--i) * 3px), calc(var(--i) * 3px));
+}
+
+.top {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* An empty stack: a dashed outline slashed through, never a blank. */
+.slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--fp-crate, 40px);
+  height: var(--fp-crate, 40px);
+  border: 2px dashed var(--color-border-bright);
+  border-radius: 4px;
+  background: linear-gradient(
+    135deg,
+    transparent calc(50% - 1px),
+    var(--color-border-bright) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 1.6em;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-bright);
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.revealed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: calc(var(--fp-crate, 40px) * 3 + 6px);
+}
+
+.open {
+  --fp-crate: calc(var(--fp-crate-open, 30px));
+  display: block;
+}

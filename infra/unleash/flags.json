@@ -55,6 +55,11 @@
     "type": "release"
   },
   {
+    "name": "game-forgedprovenance-enabled",
+    "description": "Enable Forged Provenance as a playable game. When off, it's filtered from the games list in the lobby.",
+    "type": "release"
+  },
+  {
     "name": "devtools-for-admins",
     "description": "Expose TanStack router/query devtools + WsDevtools + ScenarioPicker in production builds, but only to users with the owner role. Requires BOTH this flag and an owner role to render.",
     "type": "experiment"

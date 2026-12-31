@@ -28,6 +28,8 @@ describe('GamesPreview', () => {
           expect(screen.getByTestId('cp-board')).toBeInTheDocument()
         } else if (game === 'bureaucracy') {
           expect(screen.getByTestId('bu-board')).toBeInTheDocument()
+        } else if (game === 'forgedprovenance') {
+          expect(screen.getByTestId('fp-board')).toBeInTheDocument()
         } else {
           expect(screen.getByTestId('central-discard')).toBeInTheDocument()
         }

@@ -30,6 +30,11 @@ const AREAS: Record<string, Area> = {
     strict: false,
   },
   Bureaucracy: { dir: '../bureaucracy/', namespaces: ['bureaucracy'], strict: false },
+  'Forged Provenance': {
+    dir: '../forgedprovenance/',
+    namespaces: ['forgedprovenance'],
+    strict: false,
+  },
   // Game names are looked up with a default value, so the shell is not strict.
   'Game screen': { dir: '../../features/game/', namespaces: ['game.replay'], strict: false },
 }

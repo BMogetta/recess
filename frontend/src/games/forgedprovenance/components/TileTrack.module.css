@@ -1,0 +1,39 @@
+/* Crates owned out of four: solid planked crates for owned ones, dashed
+   slashed slots for lost ones (outline and glyph differ, not only hue). */
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.slot {
+  display: block;
+  width: var(--fp-tile, 14px);
+  height: var(--fp-tile, 14px);
+  flex: none;
+}
+
+.box {
+  fill: color-mix(in oklab, var(--color-suit-amber) 30%, var(--color-bg-elevated));
+  stroke: var(--color-text-primary);
+  stroke-width: 1.2;
+}
+
+.plank {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 1;
+}
+
+.slot[data-state="lost"] .box {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-dasharray: 2 1.5;
+}
+
+.slash {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.2;
+}

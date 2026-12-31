@@ -19,6 +19,7 @@ const GAMES: Record<string, string[]> = {
   centralyard: ['mid', 'fullHand', 'gameOver', 'spectator'],
   containmentprotocol: ['mid', 'finalRound', 'victory', 'spectator'],
   bureaucracy: ['start', 'mid', 'myTurn', 'opponentTurn', 'gameOver', 'spectator'],
+  forgedprovenance: ['start', 'mid', 'myTurn', 'opponentTurn', 'gameOver', 'spectator'],
   tictactoe: ['mid', 'gameOver'],
 }
 
@@ -188,6 +189,7 @@ const SUMMARIES: [game: string, scenario: string, dialog: string][] = [
   ['rootaccess', 'roundEnd', 'ra-round-summary'],
   ['containmentprotocol', 'victory', 'match-summary'],
   ['bureaucracy', 'gameOver', 'match-summary'],
+  ['forgedprovenance', 'gameOver', 'match-summary'],
   ['tictactoe', 'gameOver', 'match-summary'],
 ]
 

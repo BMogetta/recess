@@ -1,0 +1,9 @@
+{
+  "deals": 4,
+  "seed": 1,
+  "configurations": [
+    {"name": "easy", "profile": "easy"},
+    {"name": "medium", "profile": "medium"},
+    {"name": "hard", "profile": "hard"}
+  ]
+}
