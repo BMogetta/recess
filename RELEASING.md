@@ -27,14 +27,15 @@ commit to main (touching files under a component's directory)
      - emits SLSA provenance + SPDX SBOM
      - cosign-signs the image digest
      - mints a GitHub App install token (recess-deploy-bot)
-     - bumps infra/k8s/charts/go-service/values/<component>.yaml
-       in BMogetta/recess-deploy and pushes directly to its main
-       (rebase and retry with backoff if a parallel release won the push)
+     - pins vX.Y.Z@sha256:<digest> in
+       infra/k8s/charts/go-service/values/<component>.yaml through a
+       pull request in BMogetta/recess-deploy, waits for its checks and
+       squash-merges it (see "Deploy pull requests")
            │
            ▼
    ArgoCD (k3s cluster, watching recess-deploy)
      - detects the values.yaml change on recess-deploy/main
-     - syncs the new tag
+     - syncs the new image (tag and digest)
      - rolling update on the cluster
 ```
 
@@ -97,9 +98,10 @@ The `release-please.yml` workflow is one job that runs on every push to
 The workflow uses a GitHub App token (not `GITHUB_TOKEN`) so that the tags it
 creates fire `release.yml`. Merging the combined PR creates every tag at once
 and starts one `release.yml` run per tag. Runs for different tags proceed in
-parallel (concurrency is per tag), and the recess-deploy push in each run
-rebases and retries when another release pushed first (see below), so a full
-9-component batch takes about as long as the slowest single release.
+parallel (concurrency is per tag), and each run opens and merges its own
+recess-deploy pull request (see "Deploy pull requests"), so a full
+9-component batch takes about as long as the slowest single release plus the
+recess-deploy checks.
 
 ## Versions
 
@@ -131,10 +133,11 @@ config and a seed version in the manifest.
      for every component in the PR
    - one `.github/workflows/release.yml` run per tag builds and publishes the
      image
-   - each run commits an image.tag bump directly to `recess-deploy/main`
-     with `[skip ci]`
+   - each run opens a recess-deploy pull request that pins the new tag and
+     its digest, and merges it once the recess-deploy checks pass
 
-5. ArgoCD picks up the bumps on its next poll (~3 min) and syncs the new tags.
+5. ArgoCD picks up the merged bumps on its next poll (~3 min) and syncs the
+   new images.
 
 ### What runs when the release PR merges
 
@@ -163,18 +166,94 @@ and Scorecard. Path-filtered ones (`govulncheck.yml`,
 `release.yml` runs once per tag, whatever CI does.
 
 Releases are safe to run in parallel. `release.yml` serializes runs only
-per tag; runs for different components race on the push to
-`recess-deploy/main`, and the bump step handles that: when the push is
-rejected it fetches and rebases onto the new tip (`git pull --rebase` in two
-steps) and retries with capped exponential backoff plus jitter (8 attempts
-over two to three minutes). Each component edits only its own values file, so
-releases of different components never conflict. Two releases of the same
-component in flight at once can: the later rebase stops with a `Deploy bump
-failed` error rather than overwrite the other tag. When the bump step fails,
-the image is already published and signed, so bump
-`infra/k8s/charts/go-service/values/<component>.yaml` in recess-deploy by
-hand. Prefer that over re-running the job, which rebuilds and re-pushes the
-version tag with a new digest.
+per tag; runs for different components each open their own recess-deploy
+pull request and edit only their own values file, so they merge in any order
+(see "Deploy pull requests" for conflicts and failures).
+
+## Deploy pull requests
+
+The last step of `release.yml` (service and frontend images) and of
+`db-migrate-image.yml` (the migrations image, builds from `main` only) runs
+`scripts/deploy-bump-pr.sh` in a checkout of `recess-deploy`, with the
+`recess-deploy-bot` App token:
+
+1. Branch `release-bot/<component>-v<X.Y.Z>` (or
+   `release-bot/db-migrations-sha-<short>`) is created from the current
+   `recess-deploy/main`. One branch per release, so parallel releases never
+   push to the same ref.
+2. The edit, made with `yq` so comments stay:
+   - a service or the frontend: `image.tag` in
+     `infra/k8s/charts/go-service/values/<component>.yaml` becomes
+     `v<X.Y.Z>@sha256:<digest>`, the digest the build step pushed and
+     cosign signed. The chart renders `<repository>:<tag>`, so the pod spec
+     reads `repo:vX.Y.Z@sha256:...` and the runtime pulls by digest.
+   - migrations: in `infra/k8s/data/db-migrations/job.yaml`, the Job name
+     becomes `db-migrations-sha-<short>` and the `migrate` container image
+     `ghcr.io/<owner>/recess-db-migrate:sha-<short>@sha256:<digest>`. The new
+     name makes ArgoCD create and run a new Job once.
+3. The commit (`chore(<component>): deploy v<X.Y.Z>`, author
+   `recess-deploy-bot[bot]`, no `[skip ci]`) is force-pushed to that branch
+   and a pull request to `main` is opened, or the open one from an earlier
+   attempt is reused.
+4. The step waits for every check run on the pull request's head commit
+   (today the `validate` job of recess-deploy's `Validate` workflow, which
+   runs on every pull request) to finish, up to 25 minutes. Success, neutral
+   and skipped pass. A failed check, or no check run at all within 5 minutes
+   (the checks did not start), stops the step and leaves the pull request
+   open; nothing merges unvalidated.
+5. The pull request is squash-merged with the head sha it checked. If the
+   merge is refused (405: not mergeable, 409: the head moved), the branch is
+   rebuilt from the new `main`, the edit re-applied, the checks awaited again
+   (4 attempts). The branch is deleted after the merge.
+
+Guards against moving a pin backwards, since two runs for the same target
+can finish in either order:
+
+- A service release lower than the version `main` pins, by SemVer
+  precedence (`v0.7.0-alpha.1` < `v0.7.0-alpha.2` < `v0.7.0`), is skipped
+  with a warning and merges nothing.
+- The migrations pin only moves to a commit that descends from the one
+  `main` pins now (`git merge-base --is-ancestor`), because golang-migrate
+  fails against a database ahead of the image's migrations.
+  `db-migrate-image.yml` also runs one build at a time.
+
+Migrations deploy on their own: every merge to `main` that changes
+`shared/db/` reaches the cluster without waiting for a service release, while
+the running services are still the previous release. A migration must keep
+working with them (add columns and tables, backfill, grant), and a drop or
+rename that the current release still uses waits until the release that
+stops using it is deployed.
+
+When nothing changes (the pin is already there, or a guard skipped it) the
+step closes a leftover pull request from that branch and succeeds.
+
+Recess-deploy is private on the free plan: no branch protection, no GitHub
+auto-merge. The workflow is what waits for the checks before merging; nothing
+stops a person from merging a bump pull request early.
+
+### When the step fails
+
+The image is already published and signed when this step runs. Prefer
+finishing the bump by hand over re-running the job: a re-run rebuilds and
+re-pushes the version tag with a new digest.
+
+- **A check failed or timed out**: the pull request stays open in
+  recess-deploy. Fix the cause there (push to the same branch), let the
+  checks pass and squash-merge it. Do not re-run the job meanwhile: a re-run
+  force-pushes the `release-bot/*` branch again and drops those commits.
+- **No pull request exists** (the token, the push or the API failed): make
+  the change by hand. Get the digest from the run log (`Build and push`
+  step, `digest` output) or from the registry:
+
+  ```bash
+  docker buildx imagetools inspect ghcr.io/<owner>/recess-<component>:v<X.Y.Z> --format '{{.Manifest.Digest}}'
+  ```
+
+  Then, in a recess-deploy branch, set `image.tag` to
+  `v<X.Y.Z>@sha256:<digest>` in the component's values file (for
+  migrations, the Job name and image as in step 2 above), open a pull
+  request and merge it once `Validate` passes. The tag alone (without
+  `@sha256:...`) also deploys, but leaves the image unpinned.
 
 If some tags are missing after merging the release PR (release-please creates
 them one by one and stops at the first error), re-run the Release Please
@@ -209,10 +288,12 @@ tag at the previous version; nothing in this repository changes what runs.
 1. Find the previous version: the component's `CHANGELOG.md` or
    `gh release list` (tags `<component>-v<X.Y.Z>`). Its image is still in
    GHCR, already signed.
-2. In recess-deploy, revert the bump commit of the bad release (its message
-   is `chore(<component>): bump image.tag to v<X.Y.Z> [skip ci]`), or set
-   `image.tag` in the values file to the previous `v<X.Y.Z>` by hand, and
-   push it to `main`.
+2. In recess-deploy, revert the squash commit of the bad release's deploy
+   pull request (its title is `chore(<component>): deploy v<X.Y.Z> (#N)`;
+   older bumps read `chore(<component>): bump image.tag to v<X.Y.Z> [skip ci]`),
+   which restores the previous `tag@digest`, or set `image.tag` in the values
+   file to the previous `v<X.Y.Z>@sha256:<digest>` by hand, through a pull
+   request.
 3. ArgoCD picks up the change on its next poll (~3 min) and rolls the
    Deployment back to the previous image. Check that the component's
    Application in ArgoCD is Synced and Healthy on the previous tag.
@@ -323,8 +404,10 @@ ghcr.io/<repo-owner>/recess-<component>:latest     # always latest
 The floating minor comes from the version core, so a prerelease moves it
 too: `0.4.1-alpha.1` publishes `:v0.4.1-alpha.1`, `:v0.4` and `:latest`.
 
-ArgoCD values should pin to the exact `vX.Y.Z` tag (set by the bump step).
-Never use `:latest` in k8s manifests — it defeats the whole point of pinning.
+ArgoCD values pin the exact `vX.Y.Z` tag plus its digest
+(`vX.Y.Z@sha256:...`, set by the deploy pull request). The tag keeps the
+values readable; the digest is what the runtime pulls, so a re-pushed tag
+cannot change what runs. Never use `:latest` in k8s manifests.
 
 ## Image labels
 

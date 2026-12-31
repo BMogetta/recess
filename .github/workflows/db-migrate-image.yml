@@ -4,8 +4,10 @@ name: DB Migrate Image
 # changes on main. The image is consumed by the ArgoCD-managed Job at
 # recess-deploy/infra/k8s/data/db-migrations/job.yaml (sync-wave: -10).
 #
-# Tagging: `:latest` for ArgoCD (with imagePullPolicy: Always so each sync
-# pulls the current rolling tag) + `:sha-<short>` for forensic traceability.
+# Tagging: `:sha-<short>` is what the cluster runs, `:latest` follows main.
+# After signing, a build from main pins `sha-<short>@<digest>` in that Job
+# through a pull request in recess-deploy, merged once its checks pass
+# (scripts/deploy-bump-pr.sh, "Deploy pull requests" in RELEASING.md).
 # release-please does not manage this image (different cadence — it changes
 # only when the schema does, not on per-service feature work).
 
@@ -19,6 +21,13 @@ on:
 
 permissions:
   contents: read
+
+# One build and deploy bump at a time per ref, so the migrations pin only
+# moves forward. A newer push replaces a queued run; its image has every
+# migration. Per ref, so a manual run on a branch never replaces a main run.
+concurrency:
+  group: db-migrate-image-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -36,6 +45,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the deploy bump checks that the new commit descends
+          # from the one recess-deploy pins now.
+          fetch-depth: 0
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -89,6 +101,66 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-db-migrate
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+      # Only builds from main reach the cluster; a manual run on another
+      # branch publishes the image and stops here.
+      - name: Mint deploy repo token
+        if: github.ref == 'refs/heads/main'
+        id: deploy-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: recess-deploy
+          # Same scopes as release.yml: push the bump branch, open and merge
+          # its pull request, read the checks that gate the merge.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+
+      # Pinned like in release.yml.
+      - name: Install yq
+        if: github.ref == 'refs/heads/main'
+        env:
+          YQ_VERSION: v4.50.1
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64) asset=yq_linux_arm64; sha=cf0a663d8e4e00bb61507c5237b95b45a6aaa1fbedac77f4dc8abdadd5e2b745 ;;
+            x86_64)  asset=yq_linux_amd64; sha=c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4 ;;
+            *) echo "::error::unsupported runner arch $(uname -m)"; exit 1 ;;
+          esac
+          curl -sSfL -o "${RUNNER_TEMP}/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/${asset}"
+          echo "${sha}  ${RUNNER_TEMP}/yq" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/yq"
+          echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
+
+      # Keeps the deploy token in the git config on purpose: the next step
+      # pushes the bump branch with it. No artifact is uploaded here.
+      - name: Checkout recess-deploy # zizmor: ignore[artipacked]
+        if: github.ref == 'refs/heads/main'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/recess-deploy
+          ref: main
+          path: deploy-wt
+          token: ${{ steps.deploy-token.outputs.token }}
+
+      # Moves the db-migrations Job (name and image) to sha-<short>@<digest>
+      # through a pull request, merged once its checks pass.
+      - name: Deploy pull request in recess-deploy
+        if: github.ref == 'refs/heads/main'
+        working-directory: deploy-wt
+        env:
+          GH_TOKEN: ${{ steps.deploy-token.outputs.token }}
+          DEPLOY_REPO: ${{ github.repository_owner }}/recess-deploy
+          APP_SLUG: ${{ steps.deploy-token.outputs.app-slug }}
+          IMAGE_TAG: sha-${{ steps.sha.outputs.short }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          IMAGE_REPO: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-db-migrate
+          SOURCE_DIR: ${{ github.workspace }}
+        run: '"${GITHUB_WORKSPACE}/scripts/deploy-bump-pr.sh" migrations "$IMAGE_TAG" "$DIGEST" "$IMAGE_REPO"'
 
   # Posts the failed run to Discord on push, schedule and push-started
   # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.

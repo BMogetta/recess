@@ -26,7 +26,7 @@ on:
     # version manifests, none of which any unit test or lint exercises.
     # A release that includes the frontend also bumps
     # frontend/package.json and package-lock.json, which are not ignored,
-    # so CI still runs for those. Image.tag bumps go to recess-deploy,
+    # so CI still runs for those. Image pins go to recess-deploy,
     # not this repo, so no path filter is needed for them.
     paths-ignore:
       - '**/CHANGELOG.md'
