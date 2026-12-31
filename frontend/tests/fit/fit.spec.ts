@@ -153,7 +153,11 @@ for (const handSize of ['medium', 'large']) {
       }
       const m = await page.evaluate(() => {
         const objects = document.querySelector('[data-testid="gt-objects"]')
-        const felt = objects?.parentElement?.getBoundingClientRect()
+        // The felt's padding box: piles must not spill onto the rail.
+        const feltEl = objects?.parentElement
+        const box = feltEl?.getBoundingClientRect()
+        const rail = feltEl ? Number.parseFloat(getComputedStyle(feltEl).borderTopWidth) : 0
+        const felt = box ? { top: box.top + rail, bottom: box.bottom - rail } : null
         const items = [
           ...(objects?.querySelectorAll('[data-testid^="bw-deck"], [data-testid="bw-discard"]') ??
             []),

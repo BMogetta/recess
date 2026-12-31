@@ -119,6 +119,71 @@ describe('high contrast', () => {
   }
 })
 
+// --- Game table ------------------------------------------------------------
+
+// GameTable paints the room around the table and the felt under the board,
+// both off the surface tokens. Seat plates sit on the room and status text,
+// captions and labels on the felt, so every text token must read on each,
+// including where they are darkest or lightest: under the full vignette at
+// the room's edge, the shaded felt edge and the centre of the pool of light.
+// Not modelled: the band right under the felt where the table's drop shadow
+// falls, which is no place for bare text (docs/adding-a-game.md).
+const STRONG_IN_HIGH_CONTRAST = ['--color-text-secondary', '--color-text-muted']
+
+function tableGrounds(theme: string, prefs: Prefs): Record<string, RGBA> {
+  const room = prefColor(theme, '--color-room', prefs)
+  const felt = prefColor(theme, '--color-felt', prefs)
+  return {
+    room,
+    'room under the vignette': over(prefColor(theme, '--color-room-edge', prefs), room),
+    felt,
+    'shaded felt edge': over(prefColor(theme, '--color-felt-edge', prefs), felt),
+    'felt under the light': over(prefColor(theme, '--color-table-light', prefs), felt),
+  }
+}
+
+describe('game table room and felt', () => {
+  for (const theme of Object.keys(THEMES)) {
+    for (const highContrast of [false, true]) {
+      const prefs: Prefs = highContrast ? { contrast: 'high' } : {}
+      const label = `${theme}${highContrast ? ' / high contrast' : ''}`
+
+      it(`${label}: every text token reads on the room and the felt (>= 4.5:1)`, () => {
+        for (const [ground, bg] of Object.entries(tableGrounds(theme, prefs))) {
+          for (const token of TEXT_TOKENS) {
+            // High contrast holds secondary and muted text to 7:1 here too.
+            const min = highContrast && STRONG_IN_HIGH_CONTRAST.includes(token) ? 7 : 4.5
+            expect(
+              contrast(prefColor(theme, token, prefs), bg),
+              `${token} on ${ground}`,
+            ).toBeGreaterThanOrEqual(min)
+          }
+        }
+      })
+    }
+
+    it(`${theme}: accent text reads on the room and the felt (>= 4.5:1)`, () => {
+      for (const accent of ACCENTS) {
+        const prefs = accentPrefs(accent)
+        for (const [ground, bg] of Object.entries(tableGrounds(theme, prefs))) {
+          for (const token of ['--color-interactive', '--color-interactive-muted']) {
+            expect(
+              contrast(prefColor(theme, token, prefs), bg),
+              `${accent} ${token} on ${ground}`,
+            ).toBeGreaterThanOrEqual(4.5)
+          }
+        }
+      }
+    })
+
+    it(`${theme}: high contrast drops the vignette, edge shade and light`, () => {
+      for (const token of ['--color-room-edge', '--color-felt-edge', '--color-table-light']) {
+        expect(prefColor(theme, token, { contrast: 'high' })[3], token).toBe(0)
+      }
+    })
+  }
+})
+
 // --- Colour vision ---------------------------------------------------------
 
 // Machado, Oliveira and Fernandes (2009), severity 1.0, applied to linear RGB.
