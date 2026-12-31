@@ -48,7 +48,13 @@ function resolvePlayerId(): string {
         `run \`make seed-test\` so ${candidates[0]} exists.`,
     )
   }
-  const seed: unknown = JSON.parse(seedFile.raw)
+  let seed: unknown
+  try {
+    seed = JSON.parse(seedFile.raw)
+  } catch {
+    // An interrupted `make seed-test` leaves an empty or truncated file.
+    fail(`Seed file ${seedFile.path} is not valid JSON. Re-run \`make seed-test\`.`)
+  }
   if (typeof seed !== 'object' || seed === null) {
     fail(`Seed file ${seedFile.path} is not a JSON object.`)
   }

@@ -92,6 +92,47 @@ test('list_player_sessions defaults to the authenticated player', async () => {
   assert.equal(calls[1].url, `${BASE_URL}/api/v1/players/${PLAYER_ID}/sessions`)
 })
 
+test('apply_move sends an authenticated JSON POST with the payload', async () => {
+  const { fetch, calls } = mockFetch(call =>
+    call.url.includes('/auth/test-login')
+      ? new Response(null, { status: 204, headers: { 'set-cookie': 'access_token=tok; Path=/' } })
+      : json({ ok: true }),
+  )
+  const client = await connect(fetch)
+
+  await client.callTool({ name: 'apply_move', arguments: { session_id: 's1', payload: { card: 'ping' } } })
+  await client.callTool({ name: 'surrender', arguments: { session_id: 's1' } })
+
+  const [move, surrender] = calls.slice(1)
+  assert.equal(move.url, `${BASE_URL}/api/v1/sessions/s1/move`)
+  assert.equal(move.method, 'POST')
+  assert.equal(move.headers.get('content-type'), 'application/json')
+  assert.equal(move.headers.get('cookie'), 'access_token=tok')
+  assert.deepEqual(JSON.parse(move.body ?? ''), { payload: { card: 'ping' } })
+  assert.equal(surrender.url, `${BASE_URL}/api/v1/sessions/s1/surrender`)
+  assert.equal(surrender.method, 'POST')
+  assert.deepEqual(JSON.parse(surrender.body ?? ''), {})
+})
+
+test('cookies merge across responses and later values win', async () => {
+  const { fetch, calls } = mockFetch(call => {
+    if (call.url.includes('/auth/test-login')) {
+      const headers = new Headers()
+      headers.append('set-cookie', 'access_token=old; Path=/')
+      headers.append('set-cookie', 'refresh=a=b; Path=/; HttpOnly')
+      return new Response(null, { status: 204, headers })
+    }
+    return json([], { headers: { 'set-cookie': 'access_token=new; Path=/' } })
+  })
+  const client = await connect(fetch)
+
+  await client.callTool({ name: 'list_games', arguments: {} })
+  await client.callTool({ name: 'list_games', arguments: {} })
+
+  assert.equal(calls[1].headers.get('cookie'), 'access_token=old; refresh=a=b')
+  assert.equal(calls[2].headers.get('cookie'), 'access_token=new; refresh=a=b')
+})
+
 test('an HTTP error becomes an error tool result with status and body', async () => {
   const { fetch } = mockFetch(call =>
     call.url.includes('/auth/test-login') ? new Response(null, { status: 204 }) : json({ error: 'not found' }, { status: 404 }),
