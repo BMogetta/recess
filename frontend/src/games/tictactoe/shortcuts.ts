@@ -23,7 +23,7 @@ export const TIC_TAC_TOE_HOTKEYS = defineAppHotkeys({
 
 /** Keyboard shortcuts of Tic-Tac-Toe. @package */
 export const ticTacToeShortcuts: GameShortcuts = {
-  boardStage: false,
+  boardStage: true,
   hand: false,
   hotkeys: TIC_TAC_TOE_HOTKEYS,
   fixed: [],

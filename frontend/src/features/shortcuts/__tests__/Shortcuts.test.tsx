@@ -248,9 +248,9 @@ describe('ShortcutsOverlay', () => {
     expect(screen.queryByTestId('shortcuts-game')).not.toBeInTheDocument()
   })
 
-  it('leaves out the board and hand sections for a game without them', async () => {
+  it('leaves out the hand section for a game without a hand', async () => {
     await openFor('tictactoe')
-    expect(screen.queryByTestId('shortcuts-stage')).not.toBeInTheDocument()
+    expect(screen.getByTestId('shortcuts-stage')).toBeInTheDocument()
     expect(screen.queryByTestId('shortcuts-hand')).not.toBeInTheDocument()
     expect(screen.getByText(/Mark a square/)).toBeInTheDocument()
   })

@@ -21,7 +21,7 @@ export const CONTAINMENT_PROTOCOL_HOTKEYS = defineAppHotkeys({
 
 /** Keyboard shortcuts of Containment Protocol. @package */
 export const containmentProtocolShortcuts: GameShortcuts = {
-  boardStage: false,
+  boardStage: true,
   hand: true,
   hotkeys: CONTAINMENT_PROTOCOL_HOTKEYS,
   fixed: [],
