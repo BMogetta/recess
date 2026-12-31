@@ -37,16 +37,20 @@ function setup(playerId: string | undefined) {
   return { emit, invalidate, listeners, view }
 }
 
-const received = {
-  type: 'notification_received',
-  payload: {
-    id: 'n1',
-    player_id: 'p-me',
-    type: 'friend_request',
-    payload: {},
-    created_at: '2026-12-30T00:00:00Z',
-  },
-} as WsEvent
+function notification(type: string): WsEvent {
+  return {
+    type: 'notification_received',
+    payload: {
+      id: 'n1',
+      player_id: 'p-me',
+      type,
+      payload: {},
+      created_at: '2026-12-30T00:00:00Z',
+    },
+  } as WsEvent
+}
+
+const received = notification('friend_request')
 
 describe('useNotificationEvents', () => {
   afterEach(() => {
@@ -57,6 +61,25 @@ describe('useNotificationEvents', () => {
     const { emit, invalidate } = setup('p-me')
     act(() => emit(received))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.notifications('p-me') })
+  })
+
+  it('refetches the friends lists on a friend request', () => {
+    const { emit, invalidate } = setup('p-me')
+    act(() => emit(received))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.friends('p-me') })
+  })
+
+  it('refetches the friends lists when a request is accepted', () => {
+    const { emit, invalidate } = setup('p-me')
+    act(() => emit(notification('friend_request_accepted')))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.friends('p-me') })
+  })
+
+  it('leaves the friends lists alone for other notifications', () => {
+    const { emit, invalidate } = setup('p-me')
+    act(() => emit(notification('room_invitation')))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.notifications('p-me') })
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: keys.friends('p-me') })
   })
 
   it('ignores other gateway events', () => {
