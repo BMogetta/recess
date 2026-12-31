@@ -491,6 +491,16 @@
     "blockTitle": "Block {{username}}?",
     "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites."
   },
+  "dm": {
+    "back": "Back to conversations",
+    "options": "Options for {{username}}",
+    "conversationWith": "Conversation with {{username}}",
+    "empty": "No messages yet. Say hi!",
+    "inputLabel": "Direct message",
+    "placeholder": "Type a message...",
+    "send": "Send",
+    "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends."
+  },
   "header": {
     "gameRules": "Game Rules",
     "notifications": "Notifications",

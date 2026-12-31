@@ -159,6 +159,13 @@ block (blocked icon) live in the row's options menu (`more` icon, a `Menu`),
 and each opens a `ConfirmDialog` before anything is sent; the dialog renders
 inside the panel's React tree, so the panel stays open behind it.
 
+An open DM conversation (`DMConversation`, inside the inbox popover) works
+the same way: its header has the back button, the other player's avatar and
+name as one link to their profile (a plain click closes the inbox; a
+modified click opens a new tab and keeps it), and an
+options menu whose block item asks through `ConfirmDialog`. The menu is gone
+once the player is blocked, and focus moves to the back button.
+
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 
 ### WebSocket

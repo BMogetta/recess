@@ -63,6 +63,7 @@ export function DMInboxPanel({
           otherAvatar={selected ? (selected.other_avatar ?? null) : undefined}
           titleId='dm-conversation-title'
           onBack={() => setSelectedId(null)}
+          onOpenProfile={onClose}
         />
       </Popover>
     )
