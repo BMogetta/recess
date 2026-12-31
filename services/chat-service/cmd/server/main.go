@@ -16,6 +16,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/taskoutbox"
 	"github.com/recess/shared/telemetry"
@@ -42,6 +43,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6083"))
 
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
@@ -96,13 +98,13 @@ func main() {
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName), userChecker)
-	handler := sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption(verifier, denylist, api.IsModerationRoute))(router)
+	handler := newHandler(router, flags, verifier, denylist,
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	addr := config.Env("HTTP_ADDR", ":8083")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

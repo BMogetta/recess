@@ -1,0 +1,35 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/recess/auth-service/internal/handler"
+	"github.com/recess/shared/health"
+	sharedmw "github.com/recess/shared/middleware"
+	"github.com/riandyrn/otelchi"
+)
+
+// newRouter builds the main HTTP router, the one Traefik routes to. pprof is
+// never mounted here: it has its own internal listener (shared/profiling).
+func newRouter(serviceName string, h *handler.Handler, authMW func(http.Handler) http.Handler, schemaReg *sharedmw.SchemaRegistry, ready http.Handler) chi.Router {
+	r := chi.NewRouter()
+	r.Use(sharedmw.Recoverer)
+	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
+	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
+
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("ok"))
+	})
+	r.Method(http.MethodGet, health.Path, ready)
+
+	r.Get("/metrics", promhttp.HandlerFor(
+		prometheus.DefaultGatherer,
+		promhttp.HandlerOpts{},
+	).ServeHTTP)
+
+	h.Mount(r, authMW, schemaReg)
+	return r
+}

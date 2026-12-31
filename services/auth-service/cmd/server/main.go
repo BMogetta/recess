@@ -9,9 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/recess/auth-service/internal/cleanup"
 	"github.com/recess/auth-service/internal/consumer"
 	"github.com/recess/auth-service/internal/handler"
@@ -24,9 +21,9 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
-	"github.com/riandyrn/otelchi"
 )
 
 func main() {
@@ -50,6 +47,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6081"))
 
 	authKeys := loadKeys()
 	clientID, clientSecret, err := githubOAuth(handler.TestModeEnabled(), os.Getenv)
@@ -104,27 +102,13 @@ func main() {
 	h := handler.New(st, announcer, clientID, clientSecret, authKeys, secure, flags)
 	authMW := sharedmw.Require(authKeys.Verifier, sharedmw.NewRedisDenylist(rdb))
 
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
-
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
-	})
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
-
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-
 	schemaReg, err := sharedmw.NewSchemaRegistry()
 	if err != nil {
 		slog.Error("failed to compile JSON schemas", "error", err)
 		panic(err)
 	}
-	h.Mount(r, authMW, schemaReg)
+	r := newRouter(serviceName, h, authMW, schemaReg,
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{

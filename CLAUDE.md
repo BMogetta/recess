@@ -127,6 +127,11 @@ Recess is a **microservices monorepo**. All services live under `services/` and 
 | `services/notification-service` | In-app notifications, Redis consumer | 8086 | 9086 (dead letters only) |
 | `services/match-service` | Ranked matchmaking queue | 8087 | 9087 (dead letters only) |
 
+Each service also serves `net/http/pprof` on an internal port, its HTTP port
+minus 2000 (6080 to 6087), through `shared/profiling`, on loopback unless
+`PPROF_ADDR` opens it (`PPROF_ENABLED=false` disables it). Never route it through Traefik, publish it in Compose or mount
+it on a main router; see "Profiling (pprof)" in `docs/architecture.md`.
+
 game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers.
 
 Dead letters: every service with a Streams consumer group or an Asynq server serves `deadletter.v1.DeadLetterService` (`shared/deadletter`) for its own DLQ entries and archived tasks, with its own Redis ACL user. user-service is the only caller: its admin endpoints (`/api/v1/admin/dead-letters`) list, replay and discard them and audit every action.
@@ -168,6 +173,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/redis/` — Redis client wrapper
 - `shared/health/`: `/readyz` readiness handler and dependency checks. Every service serves a static `/healthz` (liveness) and a `/readyz` that probes only the dependencies it cannot serve without (listed in its `cmd/server/readiness.go`); optional ones (Unleash, OTel) never fail readiness. Service images are distroless (no shell), so every `cmd/server` main calls `health.ExitIfHealthcheck` first and Compose healthchecks run `["CMD", "<binary path>", "healthcheck"]` with the path from the Dockerfile (`/bin/...` or `/app/...`) (base image choice: `docs/infrastructure/docker.md`)
 - `shared/telemetry/` — OTel setup (traces, metrics, logs)
+- `shared/profiling/`: internal pprof listener (`profiling.Start(ctx, config.LoadProfiling("127.0.0.1:608x"))` in each `main`) for Pyroscope to scrape
 - `shared/config/` — Environment variable loader
 - `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, up only). In k8s the `db-migrations` ArgoCD Job applies them with `migrate up` from the `recess-db-migrate` image. In docker-compose the directory is mounted as the postgres `/docker-entrypoint-initdb.d`, which runs only on the first boot of an empty volume, so a new migration needs `make reset` locally; the `000_init-databases.sh` and `999_apply_dev_seed.sh` scripts there run only in that compose path. `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split.
 - `shared/errors/` — Shared API error types

@@ -421,6 +421,18 @@ All requests go through shared middleware (`shared/middleware/`):
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
 
+## Profiling endpoints
+
+pprof (`/debug/pprof/*`) has no authentication. It lives only on each
+service's internal profiling port (6080 to 6087, `shared/profiling`), never on
+the HTTP port Traefik routes to, and Compose does not publish it. It binds
+loopback unless `PPROF_ADDR` opens it. Heap and goroutine profiles reveal
+code paths and allocation sites, and a CPU profile or trace costs CPU while
+it runs, so a deployment that sets `PPROF_ADDR=:<port>` must also add a
+NetworkPolicy that lets only the profiler reach that port. `cmdline` is not served. Details and the
+checks that guard this: [architecture.md](architecture.md), "Profiling
+(pprof)".
+
 ## Traefik Security Headers
 
 Defined in `infra/traefik/config/security.yml`:
