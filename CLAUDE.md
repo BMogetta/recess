@@ -570,6 +570,17 @@ paths releases nothing. A component is released only when at least one of its
 commits is a changelog type (`feat`, `fix`, `perf`, `refactor`, `docs`) or a
 breaking change.
 
+A fix in `shared/` therefore reaches the cluster only through the services
+that consume it. The required `PR release scope` check (`pr-title.yml`) fails
+a PR whose title type is `feat`, `fix` or `perf` when it changes code under
+`shared/` that ships in services (Go files other than tests, `testdata/` and
+`shared/testutil/`, plus the JSON schemas `shared/schemas` embeds) and no
+file under `services/`. Fix it by changing a file
+under `services/<name>/` of each service that needs the change (usually the
+code that uses it), so release-please releases those services. When no
+service needs a release (for example code no service calls yet), add the
+`shared-no-release` label instead; the check re-runs on label changes.
+
 Still use a **component scope** matching the directory you changed, so the
 changelog reads well:
 
@@ -582,8 +593,8 @@ Examples:
 
 ```
 feat(game-server): add ranked tiebreaker rule
-fix(chat): dedupe dm_read notifications
-refactor(rating): move ELO to shared/domain
+fix(chat-service): dedupe dm_read notifications
+refactor(rating-service): move ELO to shared/domain
 ```
 
 Scopes outside the table (`ci`, `build`, `shared`, ad-hoc scopes) are fine
