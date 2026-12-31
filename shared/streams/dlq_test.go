@@ -106,7 +106,7 @@ func TestReplayDeadLetter_HandlerErrorKeepsEntry(t *testing.T) {
 	id := addDeadLetter(t, rdb, "ev", "svc-a", `{}`)
 
 	err := w.ReplayDeadLetter(context.Background(), id)
-	if err == nil || errors.Is(err, streams.ErrDeadLetterNotFound) {
+	if !errors.Is(err, streams.ErrReplayHandler) {
 		t.Fatalf("want the handler error, got %v", err)
 	}
 	if n, _ := rdb.XLen(context.Background(), "ev.dlq").Result(); n != 1 {

@@ -31,6 +31,14 @@ const dlqScanPage = 200
 // or belongs to another group).
 var ErrDeadLetterNotFound = errors.New("streams: dead letter not found")
 
+// ErrReplayHandler wraps the handler's error when a replay failed: the entry
+// stays in the DLQ.
+var ErrReplayHandler = errors.New("streams: replay handler failed")
+
+// ErrReplayedNotDeleted means the handler succeeded but the entry could not
+// be deleted from the DLQ afterwards: do not replay it again.
+var ErrReplayedNotDeleted = errors.New("streams: replayed but not deleted")
+
 // DeadLetter is one entry this worker's group moved to the DLQ stream.
 type DeadLetter struct {
 	ID         string // entry ID in the DLQ stream
@@ -87,10 +95,14 @@ func (w *Worker) ReplayDeadLetter(ctx context.Context, id string) error {
 	err = w.handler(ctx, payload)
 	tracing.EndSpan(span, err)
 	if err != nil {
-		return fmt.Errorf("replay %s: %w", id, err)
+		return fmt.Errorf("%w: %s: %w", ErrReplayHandler, id, err)
 	}
-	if err := w.rdb.XDel(ctx, w.dlqStream, id).Err(); err != nil {
-		return fmt.Errorf("xdel %s after replay: %w", id, err)
+	// The handler's effects are committed: delete the entry even if the
+	// caller's deadline ran out meanwhile, as processMessage settles acks.
+	settleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancel()
+	if err := w.rdb.XDel(settleCtx, w.dlqStream, id).Err(); err != nil {
+		return fmt.Errorf("%w: xdel %s: %w", ErrReplayedNotDeleted, id, err)
 	}
 	return nil
 }

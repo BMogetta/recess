@@ -154,8 +154,8 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/dead-letters", handleListDeadLetters(o.deadLetterOwners))
-		r.With(validate("dead_letter_action.request")).Post("/api/v1/admin/dead-letters/replay", handleDeadLetterAction(st, o.deadLetterOwners, true))
-		r.With(validate("dead_letter_action.request")).Post("/api/v1/admin/dead-letters/discard", handleDeadLetterAction(st, o.deadLetterOwners, false))
+		r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter)).Post("/api/v1/admin/dead-letters/replay", handleDeadLetterAction(st, o.deadLetterOwners, true))
+		r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter)).Post("/api/v1/admin/dead-letters/discard", handleDeadLetterAction(st, o.deadLetterOwners, false))
 	})
 
 	// --- Player: reports -----------------------------------------------------

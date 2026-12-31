@@ -33,6 +33,9 @@ const (
 	AdminActionAllowedEmail = "allowed_email"
 	// AdminActionFeedbackReview is user-service's feedback status changes.
 	AdminActionFeedbackReview = "feedback_review"
+	// AdminActionDeadLetter is user-service's dead-letter replays and
+	// discards: a replay runs the owning service's handler again.
+	AdminActionDeadLetter = "dead_letter"
 )
 
 // DefaultAdminRateLimits is each admin action's budget per actor per hour.
@@ -48,6 +51,7 @@ var DefaultAdminRateLimits = map[string]int{
 	AdminActionReportReview:   120,
 	AdminActionAllowedEmail:   30,
 	AdminActionFeedbackReview: 120,
+	AdminActionDeadLetter:     60,
 }
 
 // LimitScope says whose budget an ActorRateLimit spends: an admin's

@@ -6,12 +6,12 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
-| `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080 |
+| `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080, 9180 (dead letters) |
 | `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | 9081 (dead letters only) |
 | `user-service` | Profiles, friends, bans, mutes, reports, settings | 8082 | 9082 |
 | `chat-service` | Room messages, direct messages | 8083 | -- |
 | `ws-gateway` | WebSocket hub, real-time fan-out (room + player channels) | 8084 | -- |
-| `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
+| `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085, 9185 (dead letters) |
 | `notification-service` | In-app notifications, Redis event consumer | 8086 | 9086 (dead letters only) |
 | `match-service` | Ranked matchmaking queue, match confirmation | 8087 | 9087 (dead letters only) |
 

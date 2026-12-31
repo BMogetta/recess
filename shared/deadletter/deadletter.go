@@ -89,13 +89,13 @@ func (s *Server) ListDeadLetters(ctx context.Context, _ *deadletterv1.ListDeadLe
 		}
 		for _, dl := range dls {
 			resp.DeadLetters = append(resp.DeadLetters, &deadletterv1.DeadLetter{
-				Source:   source,
-				Id:       dl.ID,
-				Type:     src.Stream(),
-				Error:    dl.Error,
-				Attempts: clampInt32(dl.Attempts),
+				Source:         source,
+				Id:             dl.ID,
+				Type:           src.Stream(),
+				Error:          dl.Error,
+				Attempts:       clampInt32(dl.Attempts),
 				FailedAtUnixMs: unixMs(dl.FailedAt),
-				Payload:  preview(dl.Payload),
+				Payload:        preview(dl.Payload),
 			})
 		}
 	}
@@ -108,13 +108,13 @@ func (s *Server) ListDeadLetters(ctx context.Context, _ *deadletterv1.ListDeadLe
 		}
 		for _, t := range tasks {
 			resp.DeadLetters = append(resp.DeadLetters, &deadletterv1.DeadLetter{
-				Source:   source,
-				Id:       t.ID,
-				Type:     t.Type,
-				Error:    t.Error,
-				Attempts: clampInt32(t.Retried),
+				Source:         source,
+				Id:             t.ID,
+				Type:           t.Type,
+				Error:          t.Error,
+				Attempts:       clampInt32(t.Retried),
 				FailedAtUnixMs: unixMs(t.FailedAt),
-				Payload:  preview(t.Payload),
+				Payload:        preview(t.Payload),
 			})
 		}
 	}
@@ -163,11 +163,17 @@ func (s *Server) act(ctx context.Context, source *deadletterv1.Source, id string
 				return nil
 			case errors.Is(err, streams.ErrDeadLetterNotFound):
 				return status.Error(codes.NotFound, "dead letter not found")
+			case errors.Is(err, streams.ErrReplayHandler):
+				// The handler failed again: the entry stays.
+				return status.Error(codes.FailedPrecondition, err.Error())
+			case errors.Is(err, streams.ErrReplayedNotDeleted):
+				// Processed, but still listed: replaying it again would run
+				// the handler twice.
+				return status.Error(codes.DataLoss, err.Error())
 			case ctx.Err() != nil:
 				return status.FromContextError(ctx.Err()).Err()
 			default:
-				// A replay whose handler failed again: the entry stays.
-				return status.Error(codes.FailedPrecondition, err.Error())
+				return status.Error(codes.Unavailable, err.Error())
 			}
 		}
 	case deadletterv1.Kind_KIND_TASK:

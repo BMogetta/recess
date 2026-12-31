@@ -3,6 +3,7 @@ package deadletter_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -160,10 +161,29 @@ func TestReplay_StreamAndTask(t *testing.T) {
 
 func TestReplay_HandlerFailureIsFailedPrecondition(t *testing.T) {
 	srv, st, _ := newServer()
-	st.replay = errors.New("still broken")
+	st.replay = fmt.Errorf("%w: still broken", streams.ErrReplayHandler)
 	_, err := srv.ReplayDeadLetter(context.Background(), &deadletterv1.ReplayDeadLetterRequest{Source: streamSrc("player.banned"), Id: "2-0"})
 	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "still broken") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// Only a failed handler is FailedPrecondition: a processed entry that could
+// not be deleted, or Redis failing, must not read as "the handler failed".
+func TestReplay_OtherStreamErrors(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want codes.Code
+	}{
+		{fmt.Errorf("%w: xdel: timeout", streams.ErrReplayedNotDeleted), codes.DataLoss},
+		{errors.New("xrange: connection refused"), codes.Unavailable},
+	} {
+		srv, st, _ := newServer()
+		st.replay = tc.err
+		_, err := srv.ReplayDeadLetter(context.Background(), &deadletterv1.ReplayDeadLetterRequest{Source: streamSrc("player.banned"), Id: "2-0"})
+		if status.Code(err) != tc.want {
+			t.Errorf("%v: got %v, want %s", tc.err, err, tc.want)
+		}
 	}
 }
 

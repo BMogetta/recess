@@ -185,6 +185,10 @@ func handleDeadLetterAction(st store.Store, owners []DeadLetterOwner, replay boo
 			httpStatus, outcome, msg = http.StatusNotFound, "not_found", "dead letter not found"
 		case codes.InvalidArgument:
 			httpStatus, outcome, msg = http.StatusBadRequest, "invalid", "unknown source"
+		case codes.DataLoss:
+			// The replay ran but the entry is still listed: replaying it
+			// again would process it twice, so say so.
+			httpStatus, outcome, msg = http.StatusConflict, "replayed_not_deleted", "replayed, but still listed: discard it instead of replaying again"
 		case codes.FailedPrecondition:
 			// The owner's handler failed again; the entry stays listed with
 			// the new error.

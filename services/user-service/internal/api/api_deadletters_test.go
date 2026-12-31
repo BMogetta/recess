@@ -193,6 +193,7 @@ func TestDeadLetterAction_OwnerErrors(t *testing.T) {
 		outcome string
 	}{
 		{status.Error(codes.NotFound, "dead letter not found"), http.StatusNotFound, "not_found"},
+		{status.Error(codes.DataLoss, "replayed but not deleted"), http.StatusConflict, "replayed_not_deleted"},
 		{status.Error(codes.InvalidArgument, "unknown source"), http.StatusBadRequest, "invalid"},
 		{status.Error(codes.Unavailable, "connection refused"), http.StatusBadGateway, "unavailable"},
 		{errors.New("plain"), http.StatusBadGateway, "unavailable"},

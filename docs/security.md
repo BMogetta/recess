@@ -273,13 +273,17 @@ Dead letters (`GET /api/v1/admin/dead-letters`, `POST
 replay or discard that reaches the owning service is recorded as
 `dead_letter_replayed` or `dead_letter_discarded`, target
 `<service>/<kind>/<source>/<id>`, with `outcome` (`ok`, `failed` when a
-replayed handler failed again, `not_found`, `invalid`, `unavailable`) and
-the owner's error. The API answers failures with a generic message (409,
-404, 400 or 502); the error itself is only in the audit row and in the
-listed entry. Requests rejected before reaching the owner (unknown service,
+replayed handler failed again, `replayed_not_deleted` when it succeeded but
+the entry is still listed, `not_found`, `invalid`, `unavailable`) and the
+owner's error. The API answers failures with a generic message (409, 404,
+400 or 502); the error itself is only in the audit row and in the listed
+entry. Replays and discards share a per-admin budget of 60 per window
+(`AdminActionDeadLetter`). Requests rejected before reaching the owner (unknown service,
 missing fields) are not recorded. The owners' `deadletter.v1` gRPC servers
-have no authentication of their own, like every internal gRPC server: the
-network policy must only let user-service reach them.
+have no authentication of their own, like every internal gRPC server. Each
+listens on a port of its own (game-server :9180 and rating-service :9185 next
+to their other gRPC ports), so the network policy can let only user-service
+reach them.
 
 game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
 body `{"reason": "..."}`, reason required and at most 500 characters) as

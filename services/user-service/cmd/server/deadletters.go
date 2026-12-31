@@ -22,10 +22,10 @@ import (
 // The addresses default to the in-cluster names.
 var remoteDeadLetterOwners = []struct{ service, env, addr string }{
 	{"auth-service", "AUTH_SERVICE_ADDR", "auth-service:9081"},
-	{"game-server", "GAME_SERVER_ADDR", "game-server:9080"},
+	{"game-server", "GAME_SERVER_DEADLETTER_ADDR", "game-server:9180"},
 	{"match-service", "MATCH_SERVICE_ADDR", "match-service:9087"},
 	{"notification-service", "NOTIFICATION_SERVICE_ADDR", "notification-service:9086"},
-	{"rating-service", "RATING_SERVICE_ADDR", "rating-service:9085"},
+	{"rating-service", "RATING_SERVICE_DEADLETTER_ADDR", "rating-service:9185"},
 }
 
 // deadLetterOwners returns user-service's own dead letters (served in
