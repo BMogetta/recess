@@ -1,9 +1,10 @@
 # Design: single-player rooms
 
-Status: steps 1 (#779, backend core), 2 (#780, idle solo sessions) and 4
-(#782, lobby and room page) of the [rollout](#rollout) implemented; the
-other steps are design. Tracking issue: #762. Notes marked "Implemented:"
-record where the code settled a detail this design left open.
+Status: steps 1 (#779, backend core), 2 (#780, idle solo sessions), 4
+(#782, lobby and room page) and 5 (#783, game page and summary) of the
+[rollout](#rollout) implemented; the other steps are design. Tracking issue:
+#762. Notes marked "Implemented:" record where the code settled a detail this
+design left open.
 Implementation issues: see [Rollout](#rollout).
 
 Every game today needs at least two seats, and the lobby, room and session
@@ -517,6 +518,9 @@ deletes it (no human left), as today.
   The `GAME_TEAM_RATINGS` hook keeps `(score, maxScore)` until a game needs
   separate solo tiers. The dev games preview has a "Solo run" view
   (`/dev/games?game=solo`) with mocked results.
+
+  Implemented (#831): the replay page's result badge uses the same solo
+  wording.
 - **Profile**: match history shows "Solo" for solo sessions (no "with");
   game stats show solo plays and best solo score; the header win rate counts
   decided games only.
