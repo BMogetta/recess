@@ -42,7 +42,7 @@ describe('RoomsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAdmin.listRooms.mockResolvedValue({ items: ROOMS, total: ROOMS.length })
-    window.confirm = vi.fn().mockReturnValue(true)
+    mockAdmin.forceEndSession.mockResolvedValue(undefined)
   })
 
   it('renders rooms table', async () => {
@@ -134,8 +134,61 @@ describe('RoomsTab', () => {
       target: { value: ' stuck game ' },
     })
     fireEvent.click(screen.getByTestId('force-end-btn'))
+    expect(screen.getByRole('alertdialog', { name: 'Force-end this session?' })).toBeInTheDocument()
+    expect(mockAdmin.forceEndSession).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('force-end-dialog-confirm'))
     await waitFor(() =>
       expect(mockAdmin.forceEndSession).toHaveBeenCalledWith('session2', 'stuck game'),
     )
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(mockToast.showInfo).toHaveBeenCalledWith('Session ended.')
+  })
+
+  async function openForceEndDialog() {
+    mockAdmin.getRoom.mockResolvedValue({
+      room: ROOMS[1],
+      players: [],
+      settings: {},
+      active_session_id: 'session2',
+    })
+    render(<RoomsTab callerRole='manager' />)
+    await waitFor(() => expect(screen.getByTestId('room-row-room2')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('room-row-room2'))
+    await waitFor(() => expect(screen.getByTestId('force-end-btn')).toBeInTheDocument())
+    fireEvent.change(screen.getByTestId('force-end-reason'), { target: { value: 'stuck' } })
+    fireEvent.click(screen.getByTestId('force-end-btn'))
+  }
+
+  it('does not force-end when the confirmation is cancelled', async () => {
+    await openForceEndDialog()
+    fireEvent.click(screen.getByTestId('force-end-dialog-cancel'))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockAdmin.forceEndSession).not.toHaveBeenCalled()
+    expect(screen.getByTestId('room-detail')).toBeInTheDocument()
+  })
+
+  it('disables the dialog while the session is ending', async () => {
+    let finish: () => void = () => {}
+    mockAdmin.forceEndSession.mockReturnValue(
+      new Promise<void>(resolve => {
+        finish = resolve
+      }),
+    )
+    await openForceEndDialog()
+    fireEvent.click(screen.getByTestId('force-end-dialog-confirm'))
+    await waitFor(() => expect(screen.getByTestId('force-end-dialog-confirm')).toBeDisabled())
+    expect(screen.getByTestId('force-end-dialog-confirm')).toHaveTextContent('Ending...')
+    expect(screen.getByTestId('force-end-dialog-cancel')).toBeDisabled()
+    finish()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
+  it('closes the dialog and reports a failed force-end', async () => {
+    mockAdmin.forceEndSession.mockRejectedValue(new Error('end failed'))
+    await openForceEndDialog()
+    fireEvent.click(screen.getByTestId('force-end-dialog-confirm'))
+    await waitFor(() => expect(mockToast.showError).toHaveBeenCalled())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('room-detail')).toBeInTheDocument()
   })
 })
