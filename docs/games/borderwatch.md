@@ -230,3 +230,14 @@ Heraldic. Every card is a record in `frontend/src/games/borderwatch/components/c
 - Each faction has its own field division and charge, so factions never differ by hue alone: Crimson per bend with a sword, Sapphire a chevron with a bow, Emerald per pale with a pine, Amber a fess with a horseshoe, Purple a saltire with a star, Slate quarterly with a hammer.
 - Orders are sealed scrolls with notched corners: kind header, a wax seal with the order's own mark, the name, the effect and a "Sealed order" footer. Wild orders also hang a pennant with the values they stand for.
 - Backs: the troop deck shows a lozenge-diapered field with a central diamond, the order deck a scroll closed with a watchtower seal.
+
+## 14. Border Posts on the board
+Each post marker is a watchtower on the border line, drawn from the post's state by `Watchtower.tsx` (from the `postView` record) with small primitives in `postParts.tsx`. Each state differs by shape or pattern, never by hue alone:
+- **Contested, empty:** a dashed ruin with no flag.
+- **Contested, cards on it:** a bare keep with crossed swords at the gate.
+- **Claimable:** the claimant's flag drawn as a dashed outline, with chevrons on both flanks pointing at the claimant's side (down for the bottom player, up for the opponent). When the viewer can claim, the marker is the claim button.
+- **Secured by the bottom player:** solid walls in the accent colour, a swallow-tailed pennant and the portcullis down.
+- **Secured by the opponent:** hatched walls in the danger colour, a square banner, and the number on a plate.
+- **Terrain:** Blizzard adds a snowflake badge (top left) and snowcaps, Trench a ditch badge (top right) and a moat, with the same glyphs as the order seals.
+
+On compact tables the board column narrows; below 96px the drawing (its own `bw-post` size container) drops the portcullis, swords and snowcaps and draws the number, walls, flag and chevrons bolder, so every state still reads on a phone. Screen readers get each post's state, claimant and terrain from the post group's label and the marker's label; the hover or focus tooltip shows the same text.

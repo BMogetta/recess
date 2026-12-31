@@ -1,13 +1,14 @@
 import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, TableCard } from '@/ui/cards'
-import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
 import { CardFace, useCardName } from './CardFace'
 import { isContested, sideOf } from './legality'
+import { type PostView, postView } from './postView'
 import type { BorderwatchState, Post, Side } from './types'
 import { sideKey } from './useCardIds'
+import { Watchtower } from './Watchtower'
 
 /** A clickable affordance offered by the current targeting step. @package */
 export interface Affordance {
@@ -76,6 +77,16 @@ export function Board({
     return t('borderwatch.post.securedBy', { name: getUsername(post.owner) })
   }
 
+  // Who meets the claim conditions. No "now": claim_by is set in every
+  // phase, while a claim is only on offer at the start of that player's turn
+  // (the claim button then says "now").
+  function claimableText(side: 'self' | 'opp'): string {
+    if (side === 'self' && selfIsViewer) return t('borderwatch.post.claimableByYou')
+    return t('borderwatch.post.claimableBy', {
+      name: getUsername(side === 'self' ? self : opponent),
+    })
+  }
+
   return (
     // The BoardStage around the board names it; no second landmark here.
     <div className={styles.boardWrap}>
@@ -90,10 +101,16 @@ export function Board({
             post.trench ? t('borderwatch.orders.trench') : null,
           ].filter(Boolean)
           const claim = interaction.claim?.(i) ?? null
-          const label = [
+          const view = postView(post, i, self, opponent)
+          const status = [
             t('borderwatch.post.label', { n: i + 1, status: statusText(post) }),
+            claim ? t('borderwatch.post.claimable') : view.claim ? claimableText(view.claim) : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+          const label = [
+            status,
             terrain.length > 0 ? t('borderwatch.post.terrain', { list: terrain.join(', ') }) : '',
-            claim ? t('borderwatch.post.claimable') : '',
             `${selfName}: ${describeSide(post, sideOf(post, self))}.`,
             `${opponentName}: ${describeSide(post, sideOf(post, opponent))}.`,
           ]
@@ -125,7 +142,8 @@ export function Board({
                 post={post}
                 index={i}
                 owner={owner}
-                status={t('borderwatch.post.label', { n: i + 1, status: statusText(post) })}
+                status={status}
+                view={view}
                 target={interaction.markerTarget?.(i) ?? null}
                 claim={claim}
               />
@@ -316,70 +334,21 @@ interface MarkerProps {
   owner: 'self' | 'opp' | undefined
   /** "Post 3, secured by marshal." Shown as a tooltip, never inside the marker. */
   status: string
+  view: PostView
   target: Affordance | null
   claim: Affordance | null
 }
 
-const ICON_PROPS = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const
-
-/** Shield with a check: the post is secured. */
-function SecuredIcon() {
-  return <Icon name='shield-check' />
-}
-
-/** Flag: the post can be claimed now. */
-function ClaimIcon() {
-  return <Icon name='flag' />
-}
-
-function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
+function Marker({ post, index, owner, status, view, target, claim }: MarkerProps) {
   const { t } = useTranslation()
   const tipId = useId()
   // Escape hides the tooltip until focus moves (WCAG 1.4.13 dismissible).
   const [tipDismissed, setTipDismissed] = useState(false)
   // Edge posts anchor the tooltip inward so the board never clips it.
   const edge = index < 2 ? 'start' : index > 6 ? 'end' : undefined
-  const content = (
-    <>
-      <span className={styles.number} aria-hidden='true'>
-        {index + 1}
-      </span>
-      <span className={styles.icons} aria-hidden='true'>
-        {claim ? (
-          <span className={styles.icon} data-kind='claim'>
-            <ClaimIcon />
-          </span>
-        ) : (
-          owner && (
-            <span className={styles.icon} data-kind='secured' {...testId(`bw-secured-${index}`)}>
-              <SecuredIcon />
-            </span>
-          )
-        )}
-        {post.blizzard && (
-          <span className={styles.icon} data-kind='terrain'>
-            <svg {...ICON_PROPS} aria-hidden='true'>
-              <path d='M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9' />
-            </svg>
-          </span>
-        )}
-        {post.trench && (
-          <span className={styles.icon} data-kind='terrain'>
-            <svg {...ICON_PROPS} aria-hidden='true'>
-              <path d='M3 9h4v6h10V9h4' />
-            </svg>
-          </span>
-        )}
-      </span>
-    </>
-  )
+  // The drawing carries every state cue (shape, pattern and hue); the
+  // label and tooltip carry the same state as text.
+  const content = <Watchtower view={view} />
 
   // Claiming and terrain targeting never overlap (claims are offered only
   // with no card selected), so the marker itself is the one button.

@@ -24,6 +24,7 @@ export const PREVIEW_SCENARIOS = [
   'ordersTargeting',
   'drawPhase',
   'scoutReturn',
+  'postStates',
   'finalRound',
   'victory',
   'defeat',
@@ -39,6 +40,7 @@ type CommonScenario = Exclude<
   | 'ordersTargeting'
   | 'drawPhase'
   | 'scoutReturn'
+  | 'postStates'
   | 'finalRound'
   | 'victory'
   | 'defeat'
@@ -59,6 +61,7 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   ordersTargeting: 'Order targeting',
   drawPhase: 'Draw phase',
   scoutReturn: 'Scout return',
+  postStates: 'Post states',
   finalRound: 'Final round',
   victory: 'Victory',
   defeat: 'Defeat',
@@ -430,6 +433,7 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
     'ordersTargeting',
     'drawPhase',
     'scoutReturn',
+    'postStates',
     'gameOver',
     'opponentTurn',
     'spectator',

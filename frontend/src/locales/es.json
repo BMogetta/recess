@@ -1017,7 +1017,9 @@
       "securedByYou": "asegurado por vos",
       "securedBy": "asegurado por {{name}}",
       "terrain": "Terreno: {{list}}.",
-      "claimable": "Podés reclamarlo ahora."
+      "claimable": "Podés reclamarlo ahora.",
+      "claimableByYou": "Podés reclamarlo.",
+      "claimableBy": "{{name}} puede reclamarlo."
     },
     "side": {
       "empty": "vacío, {{capacity}} espacios"
