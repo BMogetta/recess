@@ -251,52 +251,27 @@
   list-style: none;
 }
 
+/* Each stack is a plate holding its pile of chits (YardToken), the good's
+   name and the values under the top token. The chit carries the good's hue
+   and shape; an empty stack shows a slashed dashed outline. */
 .stack {
-  --cy-accent: var(--color-interactive);
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: var(--space-2);
+  column-gap: var(--space-1);
   align-items: center;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-1);
   border-radius: var(--radius-md);
   background: var(--color-bg-elevated);
-  border-left: 3px solid var(--cy-accent);
   box-shadow: var(--shadow-card);
 }
 
-.stack[data-empty] {
-  opacity: 0.45;
-}
-
-.stack[data-card="phone"] {
-  --cy-accent: var(--color-sheet-tint-blue);
-}
-.stack[data-card="pills"] {
-  --cy-accent: var(--color-success);
-}
-.stack[data-card="shiv"] {
-  --cy-accent: var(--color-danger);
-}
-.stack[data-card="clothes"] {
-  --cy-accent: var(--color-text-secondary);
-}
-.stack[data-card="tea"] {
-  --cy-accent: var(--color-sheet-tint-green);
-}
-.stack[data-card="cigs"] {
-  --cy-accent: var(--color-warning);
-}
-
-.stackTop {
+.stackPile {
   grid-row: span 2;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  color: var(--color-text-primary);
-  font-variant-numeric: tabular-nums;
 }
 
 .stackName {
+  align-self: end;
   font-size: var(--text-2xs);
   color: var(--color-text-secondary);
   white-space: nowrap;
@@ -304,7 +279,14 @@
   text-overflow: ellipsis;
 }
 
+.stack[data-empty] .stackName {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
 .stackRest {
+  align-self: start;
+  min-height: 1lh;
   font-size: var(--text-3xs);
   color: var(--color-text-muted);
   letter-spacing: 0.06em;
@@ -316,6 +298,7 @@
   gap: var(--space-2);
 }
 
+/* Bonus piles and the yard control token: the piece above its caption. */
 .bonusPile,
 .yardToken {
   display: flex;
@@ -325,14 +308,10 @@
   gap: var(--space-1);
   padding: var(--space-2) var(--space-1);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-card-back) 22%, var(--color-bg-elevated));
-  border: 1px dashed var(--color-card-border);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
   color: var(--color-text-primary);
   box-shadow: var(--shadow-card);
-}
-
-.bonusPile[data-empty] {
-  opacity: 0.4;
 }
 
 .bonusTier,
@@ -340,17 +319,27 @@
   font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  text-align: center;
 }
 
-.bonusCount,
-.yardPoints {
+.bonusCount {
   font-size: var(--text-base);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-.yardToken {
-  background: color-mix(in srgb, var(--color-interactive) 16%, var(--color-bg-elevated));
+.bonusPile[data-empty] .bonusTier,
+.bonusPile[data-empty] .bonusCount {
+  color: var(--color-text-muted);
+}
+
+.yardToken[data-leading] {
+  background: color-mix(in srgb, var(--color-interactive) 12%, var(--color-bg-elevated));
   border-color: var(--color-interactive);
+}
+
+.yardToken:not([data-leading]) {
+  border-style: dashed;
 }
 
 .yardLeader {
@@ -360,6 +349,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.yardToken[data-leading] .yardLeader {
+  font-weight: 700;
+  color: var(--color-text-primary);
 }
 
 /* ---- Floating status bar --------------------------------------------------- */

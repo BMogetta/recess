@@ -58,7 +58,14 @@ import {
   MARKET_ANCHOR,
   useCardIds,
 } from './useCardIds'
-import { EarnedTokens, PileTag, SealTrack } from './YardToken'
+import {
+  BonusPile,
+  EarnedTokens,
+  GoodsStackPile,
+  PileTag,
+  SealTrack,
+  YardControlToken,
+} from './YardToken'
 
 interface PlayerInfo {
   id: string
@@ -300,17 +307,20 @@ export function CentralYard({
             <li
               key={g}
               className={styles.stack}
-              data-card={key}
               data-empty={stack.length === 0 || undefined}
-              aria-label={t('centralyard.stackLabel', {
-                good: cardName(g),
-                count: stack.length,
-                top: stack[0] ?? 0,
-              })}
+              aria-label={
+                stack.length > 0
+                  ? t('centralyard.stackLabel', {
+                      good: cardName(g),
+                      count: stack.length,
+                      top: stack[0],
+                    })
+                  : t('centralyard.stackEmptyLabel', { good: cardName(g) })
+              }
               {...testId(`cy-stack-${key}`)}
             >
-              <span className={styles.stackTop} aria-hidden='true'>
-                {stack.length > 0 ? stack[0] : '–'}
+              <span className={styles.stackPile} aria-hidden='true'>
+                <GoodsStackPile good={g} values={stack} />
               </span>
               <span className={styles.stackName} aria-hidden='true'>
                 {cardName(g)}
@@ -335,12 +345,14 @@ export function CentralYard({
             })}
             {...testId(`cy-bonus-${tier}`)}
           >
+            <BonusPile count={state.bonus_counts[tier] ?? 0} />
             <span className={styles.bonusTier}>{t(`centralyard.tiersShort.${tier}`)}</span>
             <span className={styles.bonusCount}>×{state.bonus_counts[tier] ?? 0}</span>
           </div>
         ))}
         <div
           className={styles.yardToken}
+          data-leading={yardLeader !== null || undefined}
           role='img'
           aria-label={t('centralyard.yardControlLabel', {
             points: YARD_CONTROL_POINTS,
@@ -348,7 +360,7 @@ export function CentralYard({
           })}
           {...testId('cy-yard-token')}
         >
-          <span className={styles.yardPoints}>+{YARD_CONTROL_POINTS}</span>
+          <YardControlToken points={YARD_CONTROL_POINTS} leader={yardLeader} />
           <span className={styles.yardName}>{t('centralyard.yardControl')}</span>
           <span className={styles.yardLeader}>
             {yardLeader ? getUsername(yardLeader) : t('centralyard.nobody')}

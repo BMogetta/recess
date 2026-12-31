@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { useSettledCount } from '@/hooks/useSettledCount'
 import { testId } from '@/utils/testId'
@@ -184,6 +184,166 @@ export function EarnedTokens({ goods, bonus, label }: EarnedProps) {
         />
       ))}
     </span>
+  )
+}
+
+/*
+ * Supply pieces on the yard. A pile shows one piece on top of up to
+ * SUPPLY_LAYERS edges, one per further token, so its height tracks the count
+ * until it is deep; the exact count is in the row's text and name. An empty
+ * pile is a dashed outline with a slash: it differs by outline and glyph, not
+ * only by fading.
+ */
+
+/** Edges drawn under the top piece of a supply pile, at most. @package */
+export const SUPPLY_LAYERS = 4
+
+/** Vertical step between stacked edges, in grid units. */
+const LAYER_STEP = 1.6
+
+const EMPTY_SLASH = 'M7 17L17 7'
+
+/** Edges under the top piece for a pile of `count`. @package */
+export function supplyLayers(count: number): number {
+  return Math.max(0, Math.min(count - 1, SUPPLY_LAYERS))
+}
+
+function PileSvg({
+  kind,
+  count,
+  shape,
+  value,
+  style,
+}: {
+  kind: 'stack' | 'bonus-pile'
+  count: number
+  shape: string
+  value: string
+  style?: CSSProperties
+}) {
+  const empty = count === 0
+  const layers = supplyLayers(count)
+  return (
+    <svg
+      className={styles.pile}
+      viewBox={`0 0 24 ${24 + SUPPLY_LAYERS * LAYER_STEP}`}
+      data-kind={kind}
+      data-empty={empty || undefined}
+      style={style}
+      aria-hidden='true'
+      focusable='false'
+    >
+      {/* The bottom edge rests on the base line: a pile grows upward. */}
+      <g transform={`translate(0 ${(SUPPLY_LAYERS - layers) * LAYER_STEP})`}>
+        {Array.from({ length: layers }, (_, i) => (
+          <path
+            // biome-ignore lint/suspicious/noArrayIndexKey: edges are positional
+            key={i}
+            className={styles.pileEdge}
+            d={shape}
+            transform={`translate(0 ${(layers - i) * LAYER_STEP})`}
+          />
+        ))}
+        <path className={styles.pileTop} d={shape} />
+        {empty ? <path className={styles.pileSlash} d={EMPTY_SLASH} /> : <Value value={value} />}
+      </g>
+    </svg>
+  )
+}
+
+/**
+ * A goods token stack in the supply: the good's chit with the top value,
+ * on one edge per further token. Decorative; its row is labelled.
+ * @package
+ */
+export function GoodsStackPile({ good, values }: { good: GoodName; values: readonly number[] }) {
+  return (
+    <PileSvg
+      kind='stack'
+      count={values.length}
+      shape={GOODS_TOKEN_SHAPES[good]}
+      value={String(values[0] ?? '')}
+      style={{ '--yard-acc': suitColor(CARD_ART[good].suit) } as CSSProperties}
+    />
+  )
+}
+
+/**
+ * A face-down bonus pile: notched tickets showing `?`, like a hidden earned
+ * bonus token, since their values vary inside a tier. The tier is in the
+ * caption. Decorative; its row is labelled.
+ * @package
+ */
+export function BonusPile({ count }: { count: number }) {
+  return <PileSvg kind='bonus-pile' count={count} shape={TICKET} value='?' />
+}
+
+/** How the yard control token reads with and without a leader. @package */
+export const YARD_CONTROL_STATES = {
+  /** A solid inked medallion with a star badge. */
+  leading: { badge: STAR },
+  /** A dashed rim with an equals badge: nobody holds it yet. */
+  tied: { badge: 'M9.6 10.8h4.8M9.6 13.2h4.8' },
+} as const
+
+/** When a leader change drops its flourish marker, in ms. */
+const HANDOVER_MS = 900
+
+/**
+ * A positive stamp for HANDOVER_MS after each change of `value`, 0 otherwise
+ * and on mount. A new change inside the window bumps the stamp and restarts
+ * the window, so the yard control token flips again when it changes hands.
+ */
+function useChangeStamp(value: string | null, ms: number): number {
+  const [shown, setShown] = useState(value)
+  const [stamp, setStamp] = useState(0)
+  const [active, setActive] = useState(false)
+  if (shown !== value) {
+    setShown(value)
+    setStamp(n => n + 1)
+    setActive(true)
+  }
+  useEffect(() => {
+    if (!active) return
+    const id = window.setTimeout(() => setActive(false), ms)
+    return () => window.clearTimeout(id)
+  }, [active, stamp, ms])
+  return active ? stamp : 0
+}
+
+/**
+ * The yard control token: a round medallion worth `points`. Inked solid with
+ * a star badge while someone leads, a dashed rim with an equals badge while
+ * tied. It flips when it changes hands, skipped when motion is reduced.
+ * Decorative; its row is labelled.
+ * @package
+ */
+export function YardControlToken({ points, leader }: { points: number; leader: string | null }) {
+  const reduced = useReducedMotionPreference()
+  const handover = useChangeStamp(leader, HANDOVER_MS)
+  const state = leader ? 'leading' : 'tied'
+  const flip = handover > 0 && !reduced
+  return (
+    <svg
+      // A new key per handover restarts the flip animation.
+      key={flip ? handover : 0}
+      className={styles.control}
+      viewBox='0 0 24 24'
+      data-state={state}
+      data-fresh={flip || undefined}
+      aria-hidden='true'
+      focusable='false'
+    >
+      <circle className={styles.controlRim} cx='12' cy='12' r='10.5' />
+      <circle className={styles.controlRing} cx='12' cy='12' r='8' />
+      <text className={styles.controlValue} x='12' y='12.5'>
+        +{points}
+      </text>
+      <g transform='translate(19 5) scale(0.7) translate(-12 -12)'>
+        <circle className={styles.controlBadge} cx='12' cy='12' r='5.5' />
+        <path className={styles.controlGlyph} d={YARD_CONTROL_STATES[state].badge} />
+      </g>
+    </svg>
   )
 }
 

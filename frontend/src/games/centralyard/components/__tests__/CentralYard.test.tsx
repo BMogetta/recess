@@ -104,6 +104,32 @@ describe('CentralYard', () => {
     )
   })
 
+  it('draws the supply piles with their state and one name each', () => {
+    renderScenario('stalled')
+    const phones = screen.getByTestId('cy-stack-phone')
+    expect(phones.getAttribute('aria-label')).toBe('Phones tokens: none left')
+    expect(phones.querySelector('[data-kind="stack"]')).toHaveAttribute('data-empty', 'true')
+    expect(
+      screen.getByTestId('cy-stack-tea').querySelector('[data-kind="stack"]'),
+    ).not.toHaveAttribute('data-empty')
+    expect(screen.getByTestId('cy-bonus-BON_5')).toHaveAccessibleName(
+      '5+ card bonus pile, 0 face-down tokens',
+    )
+    expect(
+      screen.getByTestId('cy-bonus-BON_5').querySelector('[data-kind="bonus-pile"]'),
+    ).toHaveAttribute('data-empty', 'true')
+    const yard = screen.getByTestId('cy-yard-token')
+    expect(yard).toHaveAccessibleName('Yard control token, worth 5 points. Leading: Tied')
+    expect(yard.querySelector('[data-state]')).toHaveAttribute('data-state', 'tied')
+  })
+
+  it('marks the yard control leader on the token', () => {
+    renderScenario('mid')
+    const yard = screen.getByTestId('cy-yard-token')
+    expect(yard.getAttribute('aria-label')).toMatch(/Leading: (?!Tied)/)
+    expect(yard.querySelector('[data-state]')).toHaveAttribute('data-state', 'leading')
+  })
+
   it('takes a market card', async () => {
     const user = userEvent.setup()
     const { onMove } = renderScenario('mid')

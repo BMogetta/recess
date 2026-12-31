@@ -908,6 +908,7 @@
     "marketLabel": "Ventanilla, elegí cartas para tomar o intercambiar",
     "goodsTokens": "Fichas de mercancía",
     "stackLabel": "Fichas de {{good}}: quedan {{count}}, la de arriba vale {{top}}",
+    "stackEmptyLabel": "Fichas de {{good}}: no queda ninguna",
     "bonusLabel": "Pila de bonus de {{tier}}, {{count}} fichas boca abajo",
     "tiers": {
       "BON_3": "3 cartas",

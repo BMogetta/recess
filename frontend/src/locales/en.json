@@ -908,6 +908,7 @@
     "marketLabel": "Market, select cards to take or exchange",
     "goodsTokens": "Goods tokens",
     "stackLabel": "{{good}} tokens: {{count}} left, top token worth {{top}}",
+    "stackEmptyLabel": "{{good}} tokens: none left",
     "bonusLabel": "{{tier}} bonus pile, {{count}} face-down tokens",
     "tiers": {
       "BON_3": "3-card",

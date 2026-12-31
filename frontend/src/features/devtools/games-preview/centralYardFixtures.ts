@@ -243,10 +243,15 @@ export function centralYardFixture(scenario: Scenario): PreviewFixture<CentralYa
     }
     case 'stalled': {
       // Both players have been swapping with the Market: 3 idle turns left.
+      // Late in the round: two stacks and one bonus pile are already empty,
+      // and nobody leads yard control.
       const s = mid()
       return fixture(
         {
           ...s,
+          favors: { [LOCAL_ID]: 2, [BOT]: 2 },
+          goods_tokens: { ...s.goods_tokens, GOOD_PHONE: [], GOOD_CIGS: [] },
+          bonus_counts: { ...s.bonus_counts, BON_5: 0 },
           no_progress_turns: 17,
           last_action: {
             player_id: BOT,
