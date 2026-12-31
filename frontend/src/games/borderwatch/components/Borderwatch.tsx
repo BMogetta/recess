@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
@@ -17,9 +17,8 @@ import {
   useHandOrder,
 } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
-import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
-import { GameTable } from '@/ui/layout'
+import { GameTable, TableNotes } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
@@ -618,12 +617,13 @@ export function Borderwatch({
       data-over={matchOver || undefined}
       {...testId('bw-status')}
     >
-      <NotesToggle
+      <TableNotes
         label={t('borderwatch.sidePanel')}
         flagged={orderLimitBlocked && ordersMode && !isSpectator && !matchOver}
+        tid='bw-notes'
       >
         {notes}
-      </NotesToggle>
+      </TableNotes>
       <div className={styles.statusText}>
         {/* One live region for both, so neither is dropped when they change together. */}
         <p className={styles.announce} role='status' aria-live='polite' {...testId('bw-announce')}>
@@ -811,63 +811,6 @@ export function Borderwatch({
         }
       />
     </CardTable>
-  )
-}
-
-/** Small disclosure for secondary table info (order limit, legend). */
-function NotesToggle({
-  label,
-  flagged,
-  children,
-}: {
-  label: string
-  flagged: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const rootRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [open])
-
-  return (
-    <div ref={rootRef} className={styles.notes}>
-      <button
-        type='button'
-        className={styles.notesToggle}
-        onKeyDown={e => {
-          if (e.key === 'Escape' && open) {
-            e.stopPropagation()
-            setOpen(false)
-          }
-        }}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={label}
-        title={label}
-        data-flagged={flagged || undefined}
-        onClick={() => setOpen(o => !o)}
-        {...testId('bw-notes-toggle')}
-      >
-        <Icon name='info' size='lg' />
-      </button>
-      <section
-        id={panelId}
-        className={styles.notesPanel}
-        aria-label={label}
-        hidden={!open}
-        {...testId('bw-notes')}
-      >
-        {children}
-      </section>
-    </div>
   )
 }
 
