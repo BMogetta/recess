@@ -32,7 +32,8 @@ type Param struct {
 // Values holds the parameters a configuration sets, by name.
 type Values map[string]float64
 
-// SearchParams are the IS-MCTS parameters, for games whose bot searches.
+// SearchParams are the IS-MCTS parameters, for games whose bot searches,
+// including the temperature of the final move choice.
 func SearchParams() []Param {
 	return []Param{
 		{Name: "iterations", Min: 1, Max: 1_000_000, Integer: true, Apply: func(c *bot.BotConfig, v float64) {
@@ -47,15 +48,18 @@ func SearchParams() []Param {
 			c.ExplorationC = v
 			c.Personality.ExplorationC = v
 		}},
+		{Name: "temperature", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Temperature = v }},
 	}
 }
 
-// PersonalityParams are the heuristic weights of bot.PersonalityProfile, for
-// adapters whose heuristics read them.
+// PersonalityParams are the personality weights of bot.PersonalityProfile
+// and the root-level style margin, for adapters whose heuristics read the
+// weights and that implement bot.Styler.
 func PersonalityParams() []Param {
 	return []Param{
 		{Name: "aggressiveness", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Aggressiveness = v }},
 		{Name: "risk_aversion", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.RiskAversion = v }},
+		{Name: "style_margin", Min: 0, Max: 0.5, Apply: func(c *bot.BotConfig, v float64) { c.Personality.StyleMargin = v }},
 	}
 }
 

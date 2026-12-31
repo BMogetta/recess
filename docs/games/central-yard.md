@@ -190,6 +190,8 @@ Bots search with information-set MCTS. The `easy`, `medium`, `hard` and `aggress
 - **Aggressiveness** holds out for bonus tiers: a sale of 1 or 2 cards loses up to 1.5 points per missing card (at 1.0) while the stack still has at least 3 tokens, and every exchange gains up to 0.5.
 - **RiskAversion** cashes in early and guards Yard Control: every sale gains up to 1 point and up to 1 more when the opponent is known to hold that good, taking Guards that win the Favors majority gains up to 3 more, and an exchange that gives up the majority loses up to 2 more.
 
+**Final move choice.** A profile's Temperature and StyleMargin apply after the search (docs/architecture.md, "Room bots"); the built-in profiles leave both at 0. For style the adapter rates each root move from the Market, the bot's own hand and the cards the opponent is known to hold: attack is 1 for a sale or a take of a good the opponent is known to hold (in an exchange, the share of taken cards that are) and for taking Guards that wins the Favors majority; risk is 0 for a sale and for taking Guards, 0.5 for taking one good and 1 for an exchange.
+
 ---
 
 ## 13. Localization

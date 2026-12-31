@@ -125,6 +125,18 @@ func (a *Adapter) Determinize(s bot.BotGameState, _ engine.PlayerID) bot.BotGame
 	return s
 }
 
+// Float64 implements bot.RandomSource, so a temperature draw comes from the
+// seeded source when the adapter has one. TicTacToe has no bot.Styler: no
+// move is more attacking or riskier than another in a way worth a style.
+func (a *Adapter) Float64() float64 {
+	if a.rng == nil {
+		return rand.Float64()
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.rng.Float64()
+}
+
 // RolloutPolicy delegates to uniform random selection. TicTacToe has no
 // meaningful heuristic that would justify a guided rollout.
 func (a *Adapter) RolloutPolicy(s bot.BotGameState, moves []bot.BotMove) bot.BotMove {
