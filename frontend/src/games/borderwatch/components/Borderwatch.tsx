@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
@@ -18,7 +18,7 @@ import {
 } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { isModalOpen } from '@/ui/isModalOpen'
-import { GameTable, TableNotes } from '@/ui/layout'
+import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
@@ -100,30 +100,6 @@ type Flow =
 const renderTroopBack = () => <CardBack deck='troop' />
 const renderOrderBack = () => <CardBack deck='order' />
 const IDLE: Flow = { step: 'idle' }
-
-/** Space kept between the floating status bar and the board at fit. */
-const STATUS_GAP = 8
-
-/**
- * Height of the status bar while it floats over the board (compact tables),
- * which the board stage keeps clear at fit; 0 while it sits in the seat.
- */
-function useFloatingHeight<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null)
-  const [height, setHeight] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () =>
-      setHeight(getComputedStyle(el).position === 'absolute' ? el.offsetHeight + STATUS_GAP : 0)
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, height] as const
-}
 
 /** Borderwatch renderer. @package */
 export function Borderwatch({
