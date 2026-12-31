@@ -125,10 +125,14 @@ module name as its Codecov flag (`shared` included). Uploads to Codecov:
 `codecov/patch` is a required check in the `main protection` ruleset: it
 fails when the lines a PR changes are covered less than the base commit's
 coverage minus 1% (`target: auto`, `threshold: 1%` in `codecov.yml`). Add
-tests for the changed lines to fix it. Codecov holds its statuses until every
-CI check has finished (`wait_for_ci`). The project statuses stay
-informational and never block. During a Codecov outage the required check
-cannot report; re-run the failed upload jobs once it is back.
+tests for the changed lines to fix it. `codecov.yml` sets `manual_trigger`:
+Codecov reports only when the `Codecov notify` job (`ci.yml` on PRs,
+`coverage.yml` on main) asks, after every upload of the commit, so a status
+never reflects partial coverage. The project statuses stay informational and
+never block. During a Codecov outage the required check cannot report; once
+it is back, re-run the failed upload jobs (they re-run `Codecov notify`), or
+`Codecov empty upload` on a PR without Go tests. Re-running some other failed
+job does not touch the Codecov statuses.
 
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at

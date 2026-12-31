@@ -4,12 +4,18 @@
 # Go test sends an empty upload from ci.yml so the required status still
 # reports (docs/testing.md).
 codecov:
-  # Hold statuses until every CI check on the commit has finished, so a
-  # required `codecov/patch` cannot pass on the first of several uploads
-  # (one per changed module, three for game-server).
+  # Statuses wait for a `send-notifications` call that ci.yml (PRs) and
+  # coverage.yml (main) make after every upload of the commit finished.
+  # Otherwise Codecov reports on the first of several uploads (one per
+  # changed module, three for game-server), and a required `codecov/patch`
+  # could pass on partial coverage. The default wait_for_ci does not wait
+  # for Actions check runs.
   notify:
-    wait_for_ci: true
-  require_ci_to_pass: true
+    manual_trigger: true
+  # The notification job runs after the Test jobs whatever else is still
+  # running, and CI Success already gates CI, so Codecov does not hold or
+  # error its statuses on the state of other checks.
+  require_ci_to_pass: false
 
 coverage:
   precision: 2

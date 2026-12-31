@@ -258,7 +258,29 @@ jobs:
         with:
           run_command: empty-upload
           force: true
-          # The PR head, not the merge commit GitHub checks out.
+          # The PR head (the action's default too), stated for clarity.
+          override_commit: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+
+  # codecov.yml sets manual_trigger, so Codecov reports its statuses (the
+  # required `codecov/patch` included) only when this job asks, once every
+  # Test job has uploaded. Re-running a failed Test job re-runs this too.
+  codecov-notify:
+    name: Codecov notify
+    needs: [changes, go-test]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.changes.result == 'success' && needs.changes.outputs.go-test != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Send Codecov notifications
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          run_command: send-notifications
           override_commit: ${{ github.event.pull_request.head.sha }}
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -582,7 +604,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-tidy, go-test, codecov-empty, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:
