@@ -235,7 +235,7 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 - **Read by:** the status script (`HGET` of the player fields and the
   caller's accept flag, `TTL` for `expires_in_secs`). Its key comes from
   `queue:player_match:`, read in the same script, so it is not passed in
-  `KEYS` (match-service uses one Redis node).
+  `KEYS` (match-service uses one Valkey node).
 - **Purpose:** Match confirmation handshake. Both players must accept within
   the window. On a decline or expiry, an opponent who had accepted goes back
   to the queue with `mmr_*` and `joined_*` (a backfill bot is not re-queued);
@@ -664,7 +664,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   the stored response (`Idempotent-Replayed: true`) instead of applying the
   write twice; the same key with another request answers 422
   `idempotency_key_reused`, and a retry while the first request runs 409
-  `idempotency_key_in_progress`. When Redis is unavailable the write runs
+  `idempotency_key_in_progress`. When Valkey is unavailable the write runs
   without the check.
 - **Example:** `idem:game-server:8026de9e-1a40-4396-ab00-0a8dca6e130d:3f1c...`
   → `{"state":"done","hash":"9b2e...","status":201,"content_type":"application/json","body":"eyJpZCI6..."}`
@@ -682,7 +682,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   replica: a sliding window that lets at most `GIPHY_HOURLY_BUDGET` (90)
   calls into any hour, under GIPHY's beta cap of 100 per hour. A refused
   call answers 429 `gif_search_busy` with `Retry-After` (when the oldest
-  call leaves the window). Without Redis the search refuses (503): the
+  call leaves the window). Without Valkey the search refuses (503): the
   budget cannot be proven.
 - **Example:** `gif:budget` → `{"1767100000000-4f6e...": 1767100000000}`
 
@@ -724,7 +724,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
 - **Value:** `"1"`
 - **TTL:** `middleware.RevokedSessionTTL` (17 min): the access token lifetime
   (15 min) plus a margin for a token signed while the revocation committed and
-  for clock skew between Redis and the services. A revoked family mints no new
+  for clock skew between Valkey and the services. A revoked family mints no new
   access token, so after that every token carrying the `sid` has expired.
 - **Set by:** `middleware.RedisDenylist.Revoke()` whenever a refresh token
   family is revoked: auth-service on logout, on refresh token reuse and on

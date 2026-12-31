@@ -60,9 +60,9 @@ stores return nil where the real store does.
 
 #### Container-backed tests
 
-Store, queue and stream tests run against real Postgres and Redis through
+Store, queue and stream tests run against real Postgres and Valkey through
 testcontainers (`shared/testutil`), so they need Docker. Each test package
-starts at most one Postgres and one Redis container, on first use, and every
+starts at most one Postgres and one Valkey container, on first use, and every
 test in the package shares them. Both run the exact images of
 `docker-compose.yml` (Postgres 19 and Valkey 9, digest-pinned);
 `TestPGImageMatchesCompose` and `TestRedisImageMatchesCompose` in

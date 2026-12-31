@@ -30,7 +30,7 @@ model and rotation: [security.md](security.md), "Token keys".
 Every service serves two probes on its HTTP port, with no Traefik route:
 
 - `GET /healthz`: liveness. Static `ok`, never looks at dependencies, so a
-  Postgres or Redis outage does not restart every pod.
+  Postgres or Valkey outage does not restart every pod.
 - `GET /readyz`: readiness. Probes the dependencies the service cannot serve
   without, all concurrently within 2 seconds, and answers 200
   `{"status":"ready"}`, or 503 `{"status":"not_ready","failing":["redis"]}`
@@ -43,14 +43,14 @@ Every service serves two probes on its HTTP port, with no Traefik route:
 
 | Service | `/readyz` checks | Left out, and why |
 |---------|------------------|-------------------|
-| `game-server` | Postgres, Redis | user-service: no request path waits on it |
-| `auth-service` | Postgres, Redis | |
-| `user-service` | Postgres, Redis | the dead-letter owners: only the admin dead-letter view needs them, and it lists an owner that does not answer as unavailable |
-| `chat-service` | Postgres, Redis | user-service: only DM permission checks, which fail closed |
-| `ws-gateway` | Redis, user-service | game-server: only room sockets need it, and the game is down with it anyway |
-| `rating-service` | Postgres, Redis | |
-| `notification-service` | Postgres, Redis | user-service: only friend-request actions |
-| `match-service` | Redis | rating-service and game-server, on purpose: joining and accepting fail per request when a peer is down, while leaving and declining (Redis only) keep working. Probing downstream peers would cascade their outages into this service |
+| `game-server` | Postgres, Valkey | user-service: no request path waits on it |
+| `auth-service` | Postgres, Valkey | |
+| `user-service` | Postgres, Valkey | the dead-letter owners: only the admin dead-letter view needs them, and it lists an owner that does not answer as unavailable |
+| `chat-service` | Postgres, Valkey | user-service: only DM permission checks, which fail closed |
+| `ws-gateway` | Valkey, user-service | game-server: only room sockets need it, and the game is down with it anyway |
+| `rating-service` | Postgres, Valkey | |
+| `notification-service` | Postgres, Valkey | user-service: only friend-request actions |
+| `match-service` | Valkey | rating-service and game-server, on purpose: joining and accepting fail per request when a peer is down, while leaving and declining (Valkey only) keep working. Probing downstream peers would cascade their outages into this service |
 
 Unleash and the OTel exporter are optional everywhere and never fail
 readiness. The gRPC checks form no cycle (user-service, rating-service and
@@ -526,7 +526,9 @@ Hot query indexes, the EXPLAIN test that proves them and local profiling with `p
 
 A separate `unleash` database exists for the feature flag service (Unleash), with its own user and credentials.
 
-### Redis
+### Valkey
+
+Valkey 9, Redis-compatible; the code and configuration keep the Redis name.
 
 Used for caching, Pub/Sub, rate limiting, presence tracking, matchmaking queues, and turn timers (via Asynq).
 
@@ -545,7 +547,7 @@ The `shared/` directory contains code used by multiple services:
 | `shared/middleware/` | JWT auth, OpenTelemetry, JSON Schema validation, body limits, panic recovery |
 | `shared/schemas/` | JSON Schema definitions (source of truth for API DTOs) |
 | `shared/redis/` | Redis client wrapper |
-| `shared/health/` | `/readyz` handler and dependency checks (Postgres, Redis, gRPC peers) |
+| `shared/health/` | `/readyz` handler and dependency checks (Postgres, Valkey, gRPC peers) |
 | `shared/telemetry/` | OpenTelemetry setup (traces, metrics, logs) |
 | `shared/profiling/` | Internal pprof listener for Pyroscope (see "Profiling (pprof)") |
 | `shared/config/` | Environment variable loader |

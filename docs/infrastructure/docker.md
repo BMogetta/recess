@@ -126,7 +126,7 @@ The digests do not move on their own (Dependabot does not watch compose files or
 
 ## Redis server: Valkey
 
-The `redis` service runs Valkey 9 (`valkey/valkey:9-alpine`, pinned by multi-arch index digest), the newest stable major, instead of `redis:7-alpine`. The rebuilt cluster plans Valkey for its Redis tier, so the code is tested on it first. Local compose, testcontainers (`shared/testutil/redistest.go` and the ACL server in `redisacl.go`) and CI (the Go test jobs and the E2E stack) all run the same image; `TestRedisImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`. The service name, `REDIS_URL`, the `shared/redis` package and the docs keep the Redis name: Valkey speaks the same protocol and go-redis, Asynq and the services connect to it unchanged.
+The `redis` service runs Valkey 9 (`valkey/valkey:9-alpine`, pinned by multi-arch index digest), the newest stable major, instead of `redis:7-alpine`. The rebuilt cluster plans Valkey for its Redis tier, so the code is tested on it first. Local compose, testcontainers (`shared/testutil/redistest.go` and the ACL server in `redisacl.go`) and CI (the Go test jobs and the E2E stack) all run the same image; `TestRedisImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`. The service name, `REDIS_URL`, and the `shared/redis` package keep the Redis name (the docs call the server Valkey): Valkey speaks the same protocol and go-redis, Asynq and the services connect to it unchanged.
 
 What was checked against Valkey 9.2:
 
