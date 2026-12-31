@@ -102,8 +102,9 @@ Facts from the code, so the recommendations below can be checked.
 - Pause and resume need a vote from every human still in the session; with
   one human, one vote pauses. A paused session has no expiry.
 - Rematch: when every seated player voted (bots vote automatically), the
-  room goes back to `waiting` and `StartGame` runs with the player whose
-  vote completed the set as the requester (the owner check applies). Ranked sessions refuse rematch. Finished rooms are soft-deleted
+  room goes back to `waiting` and `StartRematch` starts the next game for
+  the room, whoever cast the last vote (no owner check; it only starts a
+  casual rematch). Ranked sessions refuse rematch. Finished rooms are soft-deleted
   by the reaper after 10 minutes.
 - `ListWaitingRooms` lists every waiting room, private ones with the code
   redacted. The lobby's open rooms list has no filters today.

@@ -370,10 +370,11 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 			return
 		}
 		if rematchReady {
-			// Auto-start a new session preserving the original mode. Ranked is
-			// already rejected upstream in VoteRematch; passing sessionMode
-			// through protects us if that guard is ever relaxed.
-			newSession, err := lobbySvc.StartGame(r.Context(), roomID, playerID, sessionMode)
+			// This request won the rematch claim, so it starts the next
+			// session for the room whoever cast the last vote: StartRematch
+			// has no owner check. It keeps the original mode and refuses
+			// ranked, which VoteRematch already rejects upstream.
+			newSession, err := lobbySvc.StartRematch(r.Context(), roomID, sessionMode)
 			if err != nil {
 				slog.Error("rematch: auto-start failed", "room_id", roomID, "error", err)
 				// Fall back to sending players to the room.

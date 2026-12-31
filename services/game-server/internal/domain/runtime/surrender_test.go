@@ -413,6 +413,37 @@ func TestVoteRematch_LostClaimDoesNotComplete(t *testing.T) {
 	}
 }
 
+// A vote left by a player who is no longer seated does not count: the claim
+// starts the next game with no owner check, so a departed player's vote must
+// not stand in for the vote of whoever took the seat.
+func TestVoteRematch_DepartedPlayerVoteDoesNotCount(t *testing.T) {
+	svc, fs := newRuntimeWithStore(t)
+	ctx := context.Background()
+	_, p2, room, session := finishedTwoPlayerRoom(t, fs, "DEPARTED", store.RoomStatusFinished)
+
+	if _, _, _, _, _, err := svc.VoteRematch(ctx, session.ID, p2.ID); err != nil {
+		t.Fatalf("VoteRematch p2: %v", err)
+	}
+	if err := fs.RemovePlayerFromRoom(ctx, room.ID, p2.ID); err != nil {
+		t.Fatalf("RemovePlayerFromRoom: %v", err)
+	}
+	p3, _ := fs.CreatePlayer(ctx, "DEPARTEDc")
+	if err := fs.AddPlayerToRoom(ctx, room.ID, p3.ID, 1); err != nil {
+		t.Fatalf("AddPlayerToRoom: %v", err)
+	}
+
+	votes, total, _, unanimous, _, err := svc.VoteRematch(ctx, session.ID, p3.ID)
+	if err != nil {
+		t.Fatalf("VoteRematch p3: %v", err)
+	}
+	if unanimous {
+		t.Fatal("a departed player's vote completed the rematch")
+	}
+	if len(votes) != 1 || total != 2 {
+		t.Errorf("expected 1 of 2 votes, got %d of %d", len(votes), total)
+	}
+}
+
 // failingResultStore refuses to record game results.
 type failingResultStore struct {
 	*testutil.FakeStore
