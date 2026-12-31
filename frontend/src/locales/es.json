@@ -211,7 +211,8 @@
       "resetShort": "Restablecer",
       "resetAll": "Volver todas las teclas a las de siempre",
       "conflict": "Ya la usa \"{{action}}\" ({{group}}). Pulsá otra tecla, o Escape para cancelar.",
-      "invalid": "Esa tecla no sirve para un atajo. Pulsá otra."
+      "invalid": "Esa tecla no sirve para un atajo. Pulsá otra.",
+      "resetConflict": "La tecla de siempre ahora la usa \"{{action}}\". Cambiá esa primero."
     },
     "singleKeyShortcuts": "Atajos de una sola tecla",
     "singleKeyShortcutsDescription": "Atajos de una letra, número o símbolo, como C para los mensajes. Desactivalos si molestan a tu lector de pantalla o al control por voz; las teclas con Ctrl o Cmd siguen funcionando."

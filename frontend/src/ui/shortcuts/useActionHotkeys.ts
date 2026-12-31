@@ -42,6 +42,9 @@ export function useActionHotkeys(bindings: readonly ActionBinding[]) {
       options: {
         enabled: () => (b.enabled ?? true) && (b.ignoreModals || !isModalOpen()),
         requireReset: !b.repeat,
+        // A key the focused control already handled (arrows in a hand, on
+        // the board) stays with it, even if the player bound it here too.
+        ignoreDefaultPrevented: true,
         // The React adapter reads an explicit undefined target as "wait for
         // the element", so leave it out for document-wide actions.
         ...(b.target ? { target: b.target } : {}),

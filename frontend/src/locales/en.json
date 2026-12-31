@@ -211,7 +211,8 @@
       "resetShort": "Reset",
       "resetAll": "Reset all keys to defaults",
       "conflict": "Already used by \"{{action}}\" ({{group}}). Press another key, or Escape to cancel.",
-      "invalid": "That key cannot be used for a shortcut. Press another one."
+      "invalid": "That key cannot be used for a shortcut. Press another one.",
+      "resetConflict": "The default key is now used by \"{{action}}\". Change that one first."
     },
     "singleKeyShortcuts": "Single-key shortcuts",
     "singleKeyShortcutsDescription": "Shortcuts that are one letter, number or symbol, like C for messages. Turn them off if they get in the way of a screen reader or voice control; keys with Ctrl or Cmd keep working."

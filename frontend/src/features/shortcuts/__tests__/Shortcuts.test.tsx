@@ -350,6 +350,30 @@ describe('keyboard settings', () => {
     expect(screen.getByTestId('hotkey-reset-all')).toBeDisabled()
   })
 
+  it('refuses a reset when the default key is taken by now', async () => {
+    const user = userEvent.setup()
+    renderBindings({ hotkeys: { 'global.chat': 'M', 'global.friends': 'C' } })
+    await user.click(screen.getByTestId('hotkey-reset-global.chat'))
+    expect(screen.getByTestId('hotkey-error-global.chat')).toHaveTextContent(
+      'Open or close the friends list',
+    )
+    expect(useSettingsStore.getState().settings.hotkeys).toEqual({
+      'global.chat': 'M',
+      'global.friends': 'C',
+    })
+  })
+
+  it('keeps saved bindings of actions this build does not know', async () => {
+    const user = userEvent.setup()
+    renderBindings({ hotkeys: { 'futuregame.jump': 'J' } })
+    await user.click(screen.getByTestId('hotkey-change-global.chat'))
+    await user.keyboard('m')
+    expect(useSettingsStore.getState().settings.hotkeys).toEqual({
+      'futuregame.jump': 'J',
+      'global.chat': 'M',
+    })
+  })
+
   it('lists every action of the catalog once, by group', () => {
     renderBindings()
     const listed = ACTION_GROUPS.flatMap(g => g.ids)
@@ -466,6 +490,19 @@ describe('scopesOverlap', () => {
     expect(scopesOverlap('hand', 'stage', { ...games, c: { boardStage: true, hand: true } })).toBe(
       true,
     )
+  })
+
+  it('counts a press that fires another chord, like numpad 1 for 1', () => {
+    const numpad = new KeyboardEvent('keydown', { key: '1', code: 'Numpad1' })
+    const conflicts = findBindingConflicts(
+      'borderwatch.claim',
+      '[Numpad1]' as never,
+      APP_HOTKEYS,
+      GAME_SCOPE_USES,
+      'windows',
+      numpad,
+    )
+    expect(conflicts.map(c => c.id)).toContain('hand.card1')
   })
 
   it('finds the hand key a game action would collide with', () => {

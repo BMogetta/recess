@@ -16,8 +16,16 @@ export function HotkeysRoot({ children }: { children: ReactNode }) {
   const custom = useSettingsStore(s => s.settings.hotkeys)
   const singleKeys = useSettingsStore(s => s.settings.single_key_shortcuts)
   const change = usePlayerSettingChange()
+  // TanStack drops ids it does not know; keep those saved by a newer
+  // client (or for a game this build lacks) instead of deleting them.
   const onCustomHotkeysChange = useCallback(
-    (next: CustomHotkeys) => change('hotkeys', next as Record<string, string | null>),
+    (next: CustomHotkeys) => {
+      const saved = useSettingsStore.getState().settings.hotkeys
+      const unknown = Object.fromEntries(
+        Object.entries(saved).filter(([id]) => !(id in APP_HOTKEYS)),
+      )
+      change('hotkeys', { ...unknown, ...(next as Record<string, string | null>) })
+    },
     [change],
   )
 

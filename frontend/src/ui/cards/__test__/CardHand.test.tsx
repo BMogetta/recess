@@ -1,9 +1,10 @@
-import { HotkeyManager } from '@tanstack/react-hotkeys'
+import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CardHand } from '../CardHand'
+import { HAND_HOTKEYS } from '../shortcuts'
 import type { CardEntry } from '../types'
 
 interface TestCard {
@@ -239,6 +240,19 @@ describe('CardHand number keys', () => {
     expect(onPlay).not.toHaveBeenCalled()
     await user.keyboard('3')
     expect(onPlay).toHaveBeenCalledWith(withDisabled[2])
+  })
+
+  it('leaves an arrow bound to a hand key with the focused card', async () => {
+    const user = userEvent.setup()
+    const onPlay = vi.fn()
+    render(
+      <HotkeysProvider appHotkeys={HAND_HOTKEYS} customHotkeys={{ 'hand.card1': 'ArrowRight' }}>
+        <CardHand cards={cards} renderCard={renderCard} onPlay={onPlay} />
+      </HotkeysProvider>,
+    )
+    screen.getAllByRole('button')[0].focus()
+    await user.keyboard('{ArrowRight}')
+    expect(onPlay).not.toHaveBeenCalled()
   })
 
   it('leaves number keys to a text input', async () => {

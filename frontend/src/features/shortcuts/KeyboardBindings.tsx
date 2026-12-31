@@ -96,20 +96,34 @@ function BindingRow({ appHotkey, isCustom }: { appHotkey: AppHotkey; isCustom: b
   const conflictsOf = (hotkey: Hotkey, pressed?: RecordedKeyPresses): AppHotkey[] => {
     const found = [
       ...findConflicts(id, hotkey, pressed),
-      ...findBindingConflicts(id, hotkey, appHotkeys, GAME_SCOPE_USES, platform),
+      ...findBindingConflicts(id, hotkey, appHotkeys, GAME_SCOPE_USES, platform, pressed?.event),
     ]
     return found.filter((a, i) => found.findIndex(b => b.id === a.id) === i)
+  }
+
+  const conflictMessage = (other: AppHotkey) =>
+    t('settings.keyboard.conflict', {
+      action: actionLabel(other, t),
+      group: scopeTitle(other.scope, t),
+    })
+
+  // TanStack resets without a check: the default may be taken by now.
+  const reset = () => {
+    const [other] = appHotkey.defaultHotkey
+      ? findBindingConflicts(id, appHotkey.defaultHotkey, appHotkeys, GAME_SCOPE_USES, platform)
+      : []
+    if (other) {
+      setError(t('settings.keyboard.resetConflict', { action: actionLabel(other, t) }))
+      return
+    }
+    setError(null)
+    resetCustomHotkey(id)
   }
 
   const recorder = useHotkeyRecorder({
     validate: (hotkey, pressed) => {
       const [other] = conflictsOf(hotkey, pressed)
-      return other
-        ? t('settings.keyboard.conflict', {
-            action: actionLabel(other, t),
-            group: scopeTitle(other.scope, t),
-          })
-        : true
+      return other ? conflictMessage(other) : true
     },
     onRecord: (hotkey, pressed) => {
       setError(null)
@@ -179,10 +193,7 @@ function BindingRow({ appHotkey, isCustom }: { appHotkey: AppHotkey; isCustom: b
           <button
             type='button'
             className='btn btn-ghost btn-sm'
-            onClick={() => {
-              setError(null)
-              resetCustomHotkey(id)
-            }}
+            onClick={reset}
             aria-label={t('settings.keyboard.reset', { action: label })}
             {...testId(`hotkey-reset-${id}`)}
           >

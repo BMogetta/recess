@@ -2,6 +2,7 @@ import { useFlag } from '@unleash/proxy-client-react'
 import type { TFunction } from 'i18next'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { APP_HOTKEYS } from '@/features/shortcuts/catalog'
 import { KeyboardBindings } from '@/features/shortcuts/KeyboardBindings'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -108,7 +109,8 @@ export function categorySummaries(
       timer: onOff(s.show_timer_warning),
     }),
     keyboard: t('settings.summary.keyboard', {
-      count: Object.keys(s.hotkeys).length,
+      // Ids this build does not know are kept but do not count.
+      count: Object.keys(s.hotkeys).filter(id => id in APP_HOTKEYS).length,
       single: onOff(s.single_key_shortcuts),
     }),
     sound: s.mute_all

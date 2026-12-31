@@ -2,6 +2,7 @@ import {
   type AppHotkey,
   type AppHotkeyBinding,
   type HotkeyPlatform,
+  matchesKeyboardEvent,
   normalizeHotkey,
   resolveHotkeys,
 } from '@tanstack/react-hotkeys'
@@ -58,7 +59,9 @@ export function bindingChords(binding: AppHotkeyBinding, platform: HotkeyPlatfor
 
 /**
  * Other actions that would share a key with `id` if it used `binding`.
- * `appHotkeys` are the effective ones (custom bindings applied).
+ * `appHotkeys` are the effective ones (custom bindings applied). With the
+ * recorded key press, a chord written differently that the same press
+ * fires (numpad 1 and `1`) counts too.
  */
 export function findBindingConflicts(
   id: string,
@@ -66,6 +69,7 @@ export function findBindingConflicts(
   appHotkeys: Readonly<Record<string, AppHotkey>>,
   games: GameScopeUses,
   platform: HotkeyPlatform,
+  pressed?: KeyboardEvent,
 ): AppHotkey[] {
   const self = appHotkeys[id]
   if (!self) return []
@@ -76,6 +80,18 @@ export function findBindingConflicts(
     other =>
       other.id !== id &&
       scopesOverlap(scope, other.scope ?? GLOBAL_SCOPE, games) &&
-      bindingChords(other.hotkey, platform).some(c => wanted.has(c)),
+      bindingChords(other.hotkey, platform).some(
+        c => wanted.has(c) || (pressed !== undefined && firesOn(pressed, c, platform)),
+      ),
   )
+}
+
+function firesOn(event: KeyboardEvent, chord: string, platform: HotkeyPlatform): boolean {
+  // A sequence (joined with spaces) never matches a single press.
+  if (chord.includes(' ')) return false
+  try {
+    return matchesKeyboardEvent(event, chord as never, platform)
+  } catch {
+    return false
+  }
 }
