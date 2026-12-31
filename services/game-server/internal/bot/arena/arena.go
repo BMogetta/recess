@@ -25,6 +25,23 @@ type Options struct {
 	// MaxMoves aborts a game that has not ended after this many moves.
 	// Zero means 2000.
 	MaxMoves int
+
+	// OnMove, when set, is called after every applied move. Benchmarks use
+	// it to time decisions and to inspect the positions bots face.
+	OnMove func(MoveEvent)
+}
+
+// MoveEvent describes one applied move.
+type MoveEvent struct {
+	Ply    int
+	Player engine.PlayerID
+	// Before is the full state the move was played in; View is what the
+	// bot saw (Before itself unless Options.Filtered).
+	Before, View engine.GameState
+	Move         engine.Move
+	After        engine.GameState
+	// Think is how long DecideMove took.
+	Think time.Duration
 }
 
 // Outcome is the end of one game.
@@ -64,7 +81,9 @@ func Play(ctx context.Context, game engine.Game, state engine.GameState, bots ma
 		if opts.Filtered && filter != nil {
 			view = filter.FilterState(state, cur)
 		}
+		start := time.Now()
 		payload, err := bp.DecideMove(ctx, view)
+		think := time.Since(start)
 		if err != nil {
 			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: move %d: %w", moves, err)
 		}
@@ -75,6 +94,9 @@ func Play(ctx context.Context, game engine.Game, state engine.GameState, bots ma
 		next, err := game.ApplyMove(state, move)
 		if err != nil {
 			return Outcome{Moves: moves, State: state}, fmt.Errorf("arena: move %d: apply %v: %w", moves, payload, err)
+		}
+		if opts.OnMove != nil {
+			opts.OnMove(MoveEvent{Ply: moves, Player: cur, Before: state, View: view, Move: move, After: next, Think: think})
 		}
 		state = next
 	}

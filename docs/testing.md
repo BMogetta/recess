@@ -131,6 +131,72 @@ BOT_TOURNAMENT=1 go test -run TestTournament -v ./games/centralyard/
 BOT_TOURNAMENT=1 BOT_TOURNAMENT_PAIRS=5 go test -run TestTournament -v -timeout 30m ./games/rootaccess/
 ```
 
+#### Bot benchmark
+
+The ladder only says who wins. `cmd/botbench` measures how far apart bot
+configurations are, and keeps that history in the repo. It is not run in CI
+(a run takes minutes):
+
+```bash
+make bench-bots GAME=borderwatch                          # benchmarks/bots/configs/borderwatch.json
+make bench-bots GAME=tictactoe CONFIG=my-config.json WORKERS=2
+cd services/game-server && go run ./cmd/botbench report   # regenerate charts and README only
+cd services/game-server && go run ./cmd/botbench analyze ../../benchmarks/bots/tictactoe/*.json
+```
+
+A run writes `benchmarks/bots/<game>/<date>-<sha>.json` (with `-dirty` when
+tracked files differ from the commit) and regenerates the SVG charts and
+`benchmarks/bots/README.md`. Commit the results file with the change it
+measures; run from a clean tree so the file names a real commit.
+
+The config file lists configurations as a base profile plus parameters:
+
+```json
+{
+  "deals": 3,
+  "seed": 1,
+  "settings": {"game_mode": "orders"},
+  "configurations": [
+    {"name": "hard", "profile": "hard"},
+    {"name": "budget", "profile": "medium", "params": {"iterations": [30, 100, 300]}},
+    {"name": "explore", "profile": "medium", "params": {"exploration_c": {"from": 0.5, "to": 2, "step": 0.5}}},
+    {"name": "geo", "profile": "medium", "params": {"iterations": {"from": 50, "to": 1600, "factor": 2}}}
+  ]
+}
+```
+
+- A parameter given as a list or a range is a sweep: one configuration per
+  value (`budget@iterations=30`, ...), the cartesian product when several
+  sweep. Each game declares which parameters it accepts in its `bench.go`
+  (search parameters, personality weights, or none for Containment
+  Protocol), and the run refuses an undeclared or out-of-range value.
+- `deals` is per pairing. Head-to-head games play every pair of
+  configurations on every deal twice, seats swapped, so deal luck and the
+  first-move advantage cancel. Containment Protocol plays each deal once per
+  configuration at a table of `table_size` copies of it.
+- Every game's deal and bot seeds derive from `seed` and the game's identity,
+  so the games are identical for any `WORKERS` value; only think times vary.
+  `bootstrap` (default 1000) sets the resamples behind each interval.
+- Every run adds two code-stable anchors: `random` (uniform random legal
+  moves, pinned at rating 0) and `greedy` (one move of lookahead, eight uniform
+  random playouts per move). They use the adapter's rules but not the search or
+  its heuristics, so ratings stay comparable across engine changes. Changing a
+  game's rules or move generation moves them too; the history chart shows it.
+- Ratings are a Bradley-Terry fit with draws (Davidson) on an Elo-like scale,
+  with 95% percentile bootstrap intervals resampling mirrored deals within each
+  pairing. Every pair that met gets one virtual game split evenly, so a side
+  that wins every game still gets a finite rating; that rating partly reflects
+  the prior. Cooperative games report success rate (Wilson interval) and mean
+  team score (bootstrap interval) instead.
+- Bots search to their full iteration budget: `MaxThinkTime` is lifted, so a
+  slow machine measures the same strength as a fast one.
+
+The results file has a `schema_version` and keeps every game, so statistics
+can be recomputed (`botbench analyze`) or charted elsewhere later. The run
+also exposes an `Observer` hook (`bench.Runner.Observe`, fed by
+`arena.Options.OnMove`) that sees every move with the state before and after,
+for analyses beyond outcomes.
+
 ### TypeScript (frontend)
 
 Vitest with React Testing Library:

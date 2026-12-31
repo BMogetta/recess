@@ -1,0 +1,10 @@
+{
+  "deals": 10,
+  "seed": 1,
+  "configurations": [
+    {"name": "easy", "profile": "easy"},
+    {"name": "medium", "profile": "medium"},
+    {"name": "hard", "profile": "hard"},
+    {"name": "budget", "profile": "medium", "params": {"iterations": [10, 30, 100]}}
+  ]
+}

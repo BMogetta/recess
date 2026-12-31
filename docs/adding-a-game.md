@@ -158,6 +158,34 @@ type Decider interface {
 
 `BotPlayer.DecideMove` then calls `Decide` and skips MCTS. In-process bots receive the full server state, so `Decide` must project it to the bot's own view first (for example through the game's `FilterState`). See `games/containmentprotocol/adapter.go`.
 
+#### Bot benchmark
+
+To rate the bot with `make bench-bots GAME=mygame` (see "Bot benchmark" in `docs/testing.md`), register the game with the benchmark from `games/mygame/bench.go`:
+
+```go
+func init() {
+    bench.Register(bench.Game{
+        Game: &MyGame{},
+        // Build the starting state from seed, deterministically.
+        Deal: func(seed int64, players []engine.Player, settings map[string]string) (engine.GameState, error) {
+            return newGame(players, settings, seed)
+        },
+        // A fresh adapter whose every random choice comes from seed.
+        NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
+            return newSeededAdapter(cfg.Personality, seed)
+        },
+        // The parameters a configuration may set: what your adapter reads.
+        Params:   append(bench.SearchParams(), bench.PersonalityParams()...),
+        Filtered: true, // bots see the filtered state, as the bot-runner does
+    })
+}
+```
+
+- The adapter must take its randomness (determinization, rollouts) from a seeded `*rand.Rand`, never the process-wide source or `randutil`, or runs stop being reproducible. Keep the production constructor unseeded and add a seeded one for the benchmark.
+- Declare only the parameters the adapter actually reads (Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
+- Set `Cooperative: true` and `TableSize` for a cooperative game; the run then reports success rate and team score instead of ratings.
+- Add `benchmarks/bots/configs/mygame.json`, add the game to the blank imports of `cmd/botbench/main.go` and to the determinism cases in `internal/bot/bench/bench_test.go`, and commit a first run.
+
 ### 5. Achievements (optional)
 
 Each game's achievements live in `shared/achievements/games/<gameid>/<gameid>.go` and self-register from `init()`:
@@ -306,6 +334,7 @@ Backend:
 - [ ] `_ "github.com/recess/game-server/games/mygame"` in `cmd/server/main.go` (and `cmd/bot-runner/main.go` if botted)
 - [ ] JSON Schema for any new move payloads under `shared/schemas/` (run `make gen-types` after)
 - [ ] Bot adapter in `games/mygame/adapter.go` + `init()` calling `botadapter.Register("mygame", ...)` — same package, no new blank import needed
+- [ ] Bot benchmark (if botted): `games/mygame/bench.go` with `bench.Register`, a config in `benchmarks/bots/configs/`, the blank import in `cmd/botbench/main.go` and a first committed run
 - [ ] Achievements (if any) in `shared/achievements/games/mygame/mygame.go` + blank import in `services/user-service/cmd/server/main.go`
 - [ ] Routing entries in `scripts/test-routing.sh` if you added new HTTP endpoints
 
