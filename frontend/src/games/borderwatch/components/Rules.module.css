@@ -27,7 +27,7 @@
 .list {
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
-  line-height: var(--line-height-relaxed);
+  line-height: var(--line-height-loose);
   padding-left: var(--space-5);
   margin: 0;
 }
