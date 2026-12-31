@@ -33,6 +33,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -80,6 +81,9 @@ type Hub struct {
 	// cap in AcquireConn holds under concurrent handshakes.
 	cmu   sync.Mutex
 	conns map[uuid.UUID]int
+
+	// draining is set by Drain: readiness fails and new sockets are refused.
+	draining atomic.Bool
 
 	rdb *redis.Client
 }

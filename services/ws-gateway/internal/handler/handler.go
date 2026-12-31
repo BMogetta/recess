@@ -67,6 +67,18 @@ func checkOrigin(r *http.Request) bool {
 	return ok
 }
 
+// refuseWhileDraining answers 503 once the replica is draining, so a client
+// reconnecting before readiness has pulled this replica out of rotation
+// retries and reaches another one instead of a socket about to close.
+func refuseWhileDraining(w http.ResponseWriter, h *hub.Hub) bool {
+	if !h.Draining() {
+		return false
+	}
+	w.Header().Set("Retry-After", "1")
+	http.Error(w, "shutting down", http.StatusServiceUnavailable)
+	return true
+}
+
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
@@ -121,6 +133,9 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 			return
 		}
 
+		if refuseWhileDraining(w, h) {
+			return
+		}
 		if !h.AcquireConn(playerID) {
 			http.Error(w, "too many connections", http.StatusTooManyRequests)
 			return
@@ -205,6 +220,9 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			}
 		}
 
+		if refuseWhileDraining(w, h) {
+			return
+		}
 		if !h.AcquireConn(playerID) {
 			http.Error(w, "too many connections", http.StatusTooManyRequests)
 			return

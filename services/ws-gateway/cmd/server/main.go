@@ -92,10 +92,14 @@ func main() {
 	vis := presence.NewVisibilityCache(userClient, presence.DefaultVisibilityTTL, presence.DefaultVisibilityMaxEntries, slog.Default())
 
 	// --- Event consumer (player.session.revoked) ------------------------------
+	// The consumer outlives the signal: revocations must still close
+	// sockets while the drain runs.
+	consCtx, stopCons := context.WithCancel(context.Background())
+	defer stopCons()
 	cons := consumer.New(rdb, h, h, slog.Default())
 	consErr := make(chan error, 1)
 	go func() {
-		consErr <- cons.Run(ctx)
+		consErr <- cons.Run(consCtx)
 	}()
 
 	// --- Feature flags -------------------------------------------------------
@@ -116,7 +120,7 @@ func main() {
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn)...))
+	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn, h.Draining)...))
 	r.Get("/metrics", promhttp.HandlerFor(
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
@@ -156,8 +160,21 @@ func main() {
 		}
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// A second signal now kills the process instead of waiting for the drain.
+	cancel()
+
+	// Drain: fail readiness, refuse new sockets and close the open ones with
+	// CloseServiceRestart spread over the window, so clients reconnect to
+	// other replicas a few at a time. The pod's termination grace period
+	// must cover the window plus the HTTP shutdown below.
+	window := time.Duration(config.EnvInt("WS_DRAIN_WINDOW_SECONDS", 10)) * time.Second
+	slog.Info("draining ws-gateway", "connections", h.ConnCount(), "window", window)
+	h.Drain(context.Background(), window)
+	slog.Info("ws-gateway drained", "connections", h.ConnCount())
+	stopCons()
+
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("HTTP shutdown error", "error", err)
 	}

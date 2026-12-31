@@ -53,7 +53,8 @@ const (
 	EventRoomUnsubscribed EventType = "room_unsubscribed"
 )
 
-// Close codes ws-gateway sends when it ends a socket (RFC 6455 private range).
+// Close codes ws-gateway sends when it ends a socket: the private range
+// (4000-4999) plus the registered 1012.
 const (
 	// CloseTokenExpired: the access token the socket was opened with reached
 	// its exp. The client refreshes and reconnects.
@@ -62,6 +63,10 @@ const (
 	// (logout, refresh token reuse, role change) or the player was banned.
 	// The client must not reconnect with the same session.
 	CloseSessionRevoked = 4003
+	// CloseServiceRestart (RFC 6455 "Service Restart"): the replica is
+	// shutting down. The session is still valid: the client reconnects after
+	// a short random delay, lands on another replica and resubscribes.
+	CloseServiceRestart = 1012
 )
 
 // SpectatorBlocklist lists events that must never be delivered to spectators.
