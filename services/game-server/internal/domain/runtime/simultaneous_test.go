@@ -294,6 +294,91 @@ func TestSimultaneous_RejectsBadCommits(t *testing.T) {
 	}
 }
 
+// A commit that names a phase is taken only while that phase is open. One
+// made for a phase that was revealed meanwhile is refused with a conflict
+// and never lands in the next phase.
+func TestSimultaneous_CommitBoundToItsPhase(t *testing.T) {
+	e := newSimEnv(t, simgame.Game{Rounds: 3}, 2, 0)
+	ctx := context.Background()
+	pick := func(n int) map[string]any { return map[string]any{"pick": float64(n)} }
+
+	if _, err := e.svc.ApplyPhaseMove(ctx, e.session.ID, e.players[0], pick(2), 1); !errors.Is(err, runtime.ErrMoveConflict) {
+		t.Errorf("a phase not open yet: err = %v, want ErrMoveConflict", err)
+	}
+	r, err := e.svc.ApplyPhaseMove(ctx, e.session.ID, e.players[0], pick(2), 0)
+	if err != nil || r.CommittedBy == nil {
+		t.Fatalf("commit for the open phase: %+v, %v", r, err)
+	}
+	e.commit(t, 1, 3) // no phase: reveals phase 0 as before
+
+	gs, _ := e.state(t)
+	if gs.MoveCount != 2 {
+		t.Fatalf("move_count after the reveal = %d, want 2", gs.MoveCount)
+	}
+	if _, err := e.svc.ApplyPhaseMove(ctx, e.session.ID, e.players[1], pick(1), 0); !errors.Is(err, runtime.ErrMoveConflict) {
+		t.Fatalf("late commit for phase 0: err = %v, want ErrMoveConflict", err)
+	}
+	if commits, _ := e.fs.ListSimultaneousCommits(ctx, e.session.ID, 2); len(commits) != 0 {
+		t.Fatalf("the late commit landed in phase 2: %d commits", len(commits))
+	}
+	if gs2, _ := e.state(t); gs2.MoveCount != 2 || len(e.moves(t)) != 2 {
+		t.Errorf("the refused commit changed the session: move_count %d, moves %d", gs2.MoveCount, len(e.moves(t)))
+	}
+	if _, err := e.svc.ApplyPhaseMove(ctx, e.session.ID, e.players[1], pick(1), 2); err != nil {
+		t.Errorf("commit for phase 2: %v", err)
+	}
+}
+
+// staleSessionStore answers GetGameSession with a fixed snapshot, as when a
+// request read the session just before another request revealed the phase.
+// Every other call, the lock included, sees the live store.
+type staleSessionStore struct {
+	*testutil.FakeStore
+	snapshot store.GameSession
+}
+
+func (s *staleSessionStore) GetGameSession(context.Context, uuid.UUID) (store.GameSession, error) {
+	return s.snapshot, nil
+}
+
+// The phase is revealed between the commit's read of the session and its
+// lock: the read still shows the named phase open, so the lock is what
+// refuses the commit.
+func TestSimultaneous_PhaseCommitRefusedAtTheLock(t *testing.T) {
+	e := newSimEnv(t, simgame.Game{Rounds: 3}, 2, 0)
+	ctx := context.Background()
+	before, _ := e.state(t)
+	e.commit(t, 0, 2)
+	e.commit(t, 1, 3) // reveals phase 0
+
+	stale := runtime.New(&staleSessionStore{FakeStore: e.fs, snapshot: before}, &fakeRegistry{game: e.game}, nil, nil, nil)
+	stale.SetTimer(e.timer)
+	if _, err := stale.ApplyPhaseMove(ctx, e.session.ID, e.players[1], map[string]any{"pick": float64(1)}, 0); !errors.Is(err, runtime.ErrMoveConflict) {
+		t.Fatalf("commit locked after the reveal: err = %v, want ErrMoveConflict", err)
+	}
+	for _, phase := range []int{0, 2} {
+		if commits, _ := e.fs.ListSimultaneousCommits(ctx, e.session.ID, phase); len(commits) != 0 {
+			t.Errorf("phase %d holds %d commits after the refused one", phase, len(commits))
+		}
+	}
+}
+
+// A move that names a phase is refused on a turn-based step, even from the
+// player on the move: the phase it was made for is over.
+func TestSimultaneous_PhaseNamedOnTurnBasedStep(t *testing.T) {
+	e := newSimEnv(t, simgame.Game{Roll: true}, 2, 0)
+	ctx := context.Background()
+	if _, err := e.svc.ApplyPhaseMove(ctx, e.session.ID, e.players[0], map[string]any{"roll": true}, 0); !errors.Is(err, runtime.ErrMoveConflict) {
+		t.Fatalf("phase move on a turn: err = %v, want ErrMoveConflict", err)
+	}
+	if gs, _ := e.state(t); gs.MoveCount != 0 {
+		t.Fatalf("the refused move was applied: move_count %d", gs.MoveCount)
+	}
+	if _, err := e.svc.ApplyMove(ctx, e.session.ID, e.players[0], map[string]any{"roll": true}); err != nil {
+		t.Fatalf("roll without a phase: %v", err)
+	}
+}
+
 // A game with phases still enforces the turn outside them.
 func TestSimultaneous_TurnBasedStepStillChecksTurn(t *testing.T) {
 	e := newSimEnv(t, simgame.Game{Roll: true}, 2, 0)

@@ -947,7 +947,11 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		}
 	}
 
-	err = r.client.Move(ctx, sessionID, payload)
+	if fresh.Phase != nil {
+		err = r.client.Commit(ctx, sessionID, fresh.Phase.PhaseID, payload)
+	} else {
+		err = r.client.Move(ctx, sessionID, payload)
+	}
 	if fresh.Phase != nil && err == nil {
 		r.committedPhase = fresh.Phase.PhaseID
 		return nil

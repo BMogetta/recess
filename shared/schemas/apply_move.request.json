@@ -6,6 +6,11 @@
   "properties": {
     "payload": {
       "type": "object"
+    },
+    "phase": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Simultaneous phase id (phase.phase_id) the move was made for. When set, the move is refused with 409 unless that phase is still open. Omit it outside simultaneous phases."
     }
   },
   "required": ["payload"]

@@ -868,7 +868,14 @@ the move log or the session events.
 | `move_applied` / `game_over` | the move result, plus `phase` (`defs/simultaneous_phase.json`: phase_id, players, committed, pending) when the new state is a phase | A move, a reveal or a deadline. `phase` is absent for turn-based states, so existing games' payloads do not change. |
 
 `phase_id` is the session's `move_count` while the phase collects moves.
-`POST /api/v1/sessions/{id}/move` answers `committed: true`
+`POST /api/v1/sessions/{id}/move` takes an optional `phase`
+(`apply_move.request.json`): the `phase_id` the commit was made for. With
+it, the move is refused with 409 unless that phase is still open (revealed
+meanwhile, a withdrawal moved the phase to a new id, or the session is on a
+turn-based step), so a commit sent as the
+deadline reveals is never taken for the next phase. Without it a commit goes
+to whatever phase is open, as before. Clients that commit in phases send it
+(bot-runner does). The endpoint answers `committed: true`
 (`apply_move.response.json`) for a commit that is held, and 409 for a second
 commit in the same phase (a commit is final). `GET /api/v1/sessions/{id}`
 (`get_session.response.json`) returns `phase` while the session is in one,

@@ -49,6 +49,12 @@ type phaseAPI struct {
 	// suspended: the game is paused; commits get a 409 and the session
 	// reports suspended_at.
 	suspended bool
+	// revealBeforeBotCommit: the phase deadline reveals the first phase
+	// (the human's pick and the bot's default) just before the bot's first
+	// commit reaches the server, so that commit arrives for a closed phase.
+	// The human is held until then.
+	revealBeforeBotCommit bool
+	revealOnce            sync.Once
 	// startOnce starts the human once, however many ready votes arrive
 	// (a reconnecting bot votes again).
 	startOnce sync.Once
@@ -63,6 +69,8 @@ type phaseAPI struct {
 	// ones included; conflicts counts the 409s.
 	botPosts  map[int]int
 	conflicts int
+	// namedPhases is the phase each bot submission named, -1 for none.
+	namedPhases []int
 	// revealed lists, per revealed phase, the players in apply order.
 	revealed [][]string
 	gameOver chan struct{}
@@ -117,17 +125,33 @@ func (f *phaseAPI) start() *httptest.Server {
 	mux.HandleFunc("POST /api/v1/sessions/s1/move", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Payload map[string]any `json:"payload"`
+			Phase   *int           `json:"phase"`
 		}
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &body)
+		if f.revealBeforeBotCommit {
+			f.revealOnce.Do(f.deadline)
+		}
 		f.mu.Lock()
 		if f.suspended {
 			f.mu.Unlock()
 			http.Error(w, "game is suspended", http.StatusConflict)
 			return
 		}
-		f.botPosts[f.moveCount]++
-		first := f.botPosts[f.moveCount] == 1
+		named := -1
+		if body.Phase != nil {
+			named = *body.Phase
+		}
+		f.namedPhases = append(f.namedPhases, named)
+		f.botPosts[named]++
+		first := f.botPosts[named] == 1
+		// The server refuses a commit for a phase that is no longer open.
+		if body.Phase != nil && *body.Phase != f.moveCount {
+			f.conflicts++
+			f.mu.Unlock()
+			http.Error(w, "the turn changed before the move was applied", http.StatusConflict)
+			return
+		}
 		f.mu.Unlock()
 		status, err := f.commit(f.botID, body.Payload)
 		if err != nil {
@@ -241,6 +265,21 @@ func (f *phaseAPI) commit(player string, payload map[string]any) (int, error) {
 	return http.StatusOK, nil
 }
 
+// deadline reveals the open phase as the phase deadline does: the human's
+// pick and the bot's default, then lets the human play on.
+func (f *phaseAPI) deadline() {
+	if _, err := f.commit(f.humanID, map[string]any{"pick": 3}); err != nil {
+		f.t.Errorf("deadline: human commit: %v", err)
+	}
+	f.mu.Lock()
+	def := f.game.SimultaneousTimeoutMove(f.state, engine.PlayerID(f.botID), "")
+	f.mu.Unlock()
+	if _, err := f.commit(f.botID, def); err != nil {
+		f.t.Errorf("deadline: bot default: %v", err)
+	}
+	close(f.release)
+}
+
 // humanCommit commits the human's pick in the phase at phaseID.
 func (f *phaseAPI) humanCommit(phaseID int) {
 	if f.holdHuman {
@@ -256,6 +295,12 @@ func (f *phaseAPI) humanCommit(phaseID int) {
 	if _, err := f.commit(f.humanID, map[string]any{"pick": 3}); err != nil {
 		f.t.Errorf("human commit: %v", err)
 	}
+}
+
+func (f *phaseAPI) named() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.namedPhases)
 }
 
 func (f *phaseAPI) snapshot() (posts map[int]int, conflicts int, revealed [][]string) {
@@ -330,6 +375,12 @@ func assertOnePerPhase(t *testing.T, f *phaseAPI, wantPhases int) {
 	for phase, n := range posts {
 		if n != 1 {
 			t.Errorf("phase %d: bot submitted %d times, want 1", phase, n)
+		}
+	}
+	for _, p := range f.named() {
+		if p < 0 {
+			t.Errorf("a bot commit named no phase: %v", f.named())
+			break
 		}
 	}
 }
@@ -479,6 +530,33 @@ func TestOwesMove(t *testing.T) {
 		if got := owesMove(bot, c.state, c.phase, c.committed); got != c.want {
 			t.Errorf("%s: owesMove = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// The deadline reveals the phase while the bot's commit is on its way: the
+// commit names the closed phase, so it is refused instead of being taken for
+// the next phase, and the bot commits again for the phase it then reads.
+func TestPhase_CommitForARevealedPhaseIsRefused(t *testing.T) {
+	shortPoll(t)
+	f := newPhaseAPI(t)
+	f.revealBeforeBotCommit = true
+	f.holdHuman = true
+	srv := f.start()
+	r := newPhaseRunner(t, f, srv)
+
+	awaitGame(t, playPhaseGame(context.Background(), t, r))
+	if got, want := f.named(), []int{0, 2}; !slices.Equal(got, want) {
+		t.Fatalf("bot commits named phases %v, want %v (the late one for 0, then 2)", got, want)
+	}
+	if _, conflicts, revealed := f.snapshot(); conflicts != 1 || len(revealed) != 2 {
+		t.Fatalf("conflicts %d, revealed %d phases; want 1 and 2", conflicts, len(revealed))
+	}
+	f.mu.Lock()
+	st := f.state
+	f.mu.Unlock()
+	// The default 1 in the first phase, the bot's own 2 in the second.
+	if got := simgame.Score(st, engine.PlayerID(f.botID)); got != 3 {
+		t.Errorf("bot score = %v, want 3", got)
 	}
 }
 

@@ -138,6 +138,15 @@ deadline is serialized by the row lock: whichever locks first decides, and
 the other finds the phase revealed (the commit gets `ErrMoveConflict`, 409).
 Session events record a `turn_timeout` for each player who got the default.
 
+A commit that reads the session only after the reveal would otherwise be
+taken for the next phase. A client prevents that by naming the phase: the
+move request's optional `phase` is the `phase_id` the move was made for
+(`ApplyPhaseMove` in the runtime). A move that names a phase is refused with
+`ErrMoveConflict` (409) unless the session is in a phase with that id, and
+the commit then locks the session at that id, so a reveal that lands between
+the read and the lock refuses it too. A move without `phase` goes to
+whatever phase is open, as before.
+
 ## Bots
 
 Each pending bot commits once. `FireBots` fires every uncommitted bot of the
@@ -166,9 +175,10 @@ committed in, a reconnecting bot reads `own_move` from the session instead,
 and a 409 on a commit (already committed, revealed first, or the game over)
 ends its attempts for that phase instead of being retried; a 409 because
 the game is paused does not, since the phase is still open after the
-resume. The commit request carries no phase id, so a commit sent just as the
-deadline reveals the phase lands in the next phase, validated against that
-state (#818).
+resume. Each commit names the phase it was decided for (`phase` on the move
+request), so a commit sent just as the deadline reveals the phase is refused
+with a 409 instead of landing in the next phase; the bot then decides again
+for the phase it reads next.
 
 A bot adapter for a simultaneous game decides for `bp.ID`, not for
 `CurrentPlayer`: implement `bot.Decider`, or make the search treat the bot as
@@ -203,8 +213,9 @@ Nothing about a move before the reveal except who committed.
   phase: `{phase_id, players, committed, pending}`
   (`defs/simultaneous_phase.json`), all pending right after a reveal. It is
   absent for turn-based states, so existing games' payloads are unchanged.
-- `POST /sessions/{id}/move` answers `{move_number, is_over, committed:
-  true}` for a held commit.
+- `POST /sessions/{id}/move` takes an optional `phase` (the `phase_id` the
+  commit is for; 409 when that phase is no longer open) and answers
+  `{move_number, is_over, committed: true}` for a held commit.
 - `GET /sessions/{id}` returns `phase` while the session is in one, with
   `own_move`: the caller's own committed move, and only theirs.
 
@@ -235,11 +246,9 @@ phase never spans sessions.
 
 ## Known limits (follow-ups)
 
-- A commit names no phase (#818): one sent just as the deadline reveals the
-  phase is taken for the next phase if the player is pending there and the
-  move is valid against the new state.
 - No frontend UI yet: the first simultaneous game adds it, reading `phase`
-  with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`).
+  with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`)
+  and sending its `phase_id` as `phase` with each commit.
   The session cache written from `move_applied` (`useGameSocket`) does not
   keep `phase` yet, and the replay has no label for `simultaneous_commit`.
 - Bots of one phase commit one after another (about 1.5 s each), not in
