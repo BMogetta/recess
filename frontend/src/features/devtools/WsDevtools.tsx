@@ -86,7 +86,7 @@ function EventRow({ event, isExpanded, onToggle }: EventRowProps) {
           alignItems: 'center',
           gap: 8,
           padding: '5px 10px',
-          cursor: 'pointer',
+          cursor: 'var(--cursor-pointer)',
           userSelect: 'none',
         }}
       >
@@ -121,7 +121,7 @@ function EventRow({ event, isExpanded, onToggle }: EventRowProps) {
             border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
             color: copied ? 'var(--color-interactive, #7b8cde)' : 'var(--color-text-muted, #555)',
             borderRadius: 3,
-            cursor: 'pointer',
+            cursor: 'var(--cursor-pointer)',
             fontFamily: 'inherit',
           }}
         >
@@ -274,7 +274,7 @@ export function WsDevtools() {
                 textTransform: 'uppercase',
                 border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
                 borderRadius: 3,
-                cursor: 'pointer',
+                cursor: 'var(--cursor-pointer)',
                 background:
                   filterMode === mode
                     ? 'var(--color-interactive-glow, rgba(123,140,222,0.2))'
@@ -330,7 +330,7 @@ export function WsDevtools() {
             textTransform: 'uppercase',
             border: '1px solid var(--color-border, rgba(255,255,255,0.1))',
             borderRadius: 3,
-            cursor: 'pointer',
+            cursor: 'var(--cursor-pointer)',
             background: 'transparent',
             color: 'var(--color-danger, #c0392b)',
           }}

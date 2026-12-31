@@ -881,16 +881,18 @@ a {
 
 /* Cursor tokens on the elements whose cursor comes from the browser's own
    styles, so a cursor style preference reaches them too. With the system
-   style each token is the keyword the browser would use anyway. */
+   style each token is the keyword the browser would use anyway. :where()
+   keeps them at zero specificity, like the browser styles they replace, so
+   any component rule still wins. */
 html {
   cursor: var(--cursor-auto);
 }
 
-a:any-link {
+:where(a:any-link) {
   cursor: var(--cursor-pointer);
 }
 
-:is(
+:where(
   textarea,
   input:not([type]),
   input[type="text"],
@@ -900,8 +902,11 @@ a:any-link {
   input[type="url"],
   input[type="tel"],
   input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
   [contenteditable]:not([contenteditable="false"])
-):not(:disabled) {
+):where(:not(:disabled)) {
   cursor: var(--cursor-text);
 }
 

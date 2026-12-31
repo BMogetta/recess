@@ -70,13 +70,13 @@ const styles = {
     color: 'var(--color-interactive, #7b8cde)',
     border: '1px solid var(--color-interactive, #7b8cde)',
     borderRadius: 3,
-    cursor: 'pointer',
+    cursor: 'var(--cursor-pointer)',
     alignSelf: 'flex-start' as const,
   },
   applyBtnDisabled: {
     color: 'var(--color-text-muted, #555)',
     borderColor: 'var(--color-border, rgba(255,255,255,0.1))',
-    cursor: 'default' as const,
+    cursor: 'var(--cursor-default)',
   },
   ok: {
     color: 'var(--color-interactive, #7b8cde)',
