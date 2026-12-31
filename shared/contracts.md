@@ -571,6 +571,13 @@ accepted the message, not that any client received it.
 (see below), chat-service publisher (room messages, DMs),
 notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
+The gateway answers a socket's handshake only after Redis confirmed the
+SUBSCRIBE to its player channel (and room channel for a room socket), and
+sends `room_subscribed` only after the room channel's SUBSCRIBE is
+confirmed, so an event published once the client sees the socket open, or
+after the ack, is delivered. The wait is bounded (5 seconds, or a Redis
+error): past it the socket is served anyway and events published before the
+subscription lands can still be missed.
 
 ##### Ranked queue events (match-service → `ws:player:{playerID}`)
 
