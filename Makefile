@@ -56,7 +56,7 @@ up-prod: networks
 	@ENV_FILE=$$( [ -f .env.prod ] && echo .env.prod || echo .env ); \
 	set -a; [ -f $$ENV_FILE ] && . ./$$ENV_FILE; set +a; \
 	test -n "$$CLOUDFLARE_TUNNEL_TOKEN" || { \
-	  echo "CLOUDFLARE_TUNNEL_TOKEN is required for up-prod (see tasks/cloudflared-prod.md)"; \
+	  echo "CLOUDFLARE_TUNNEL_TOKEN is required for up-prod (see docs/infrastructure/docker.md#production-profile)"; \
 	  exit 1; \
 	}; \
 	echo "Using env file: $$ENV_FILE"; \
