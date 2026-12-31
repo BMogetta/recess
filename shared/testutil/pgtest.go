@@ -183,10 +183,11 @@ func startPG(ctx context.Context) (*pgServer, error) {
 			"-c", "full_page_writes=off",
 			"-c", "max_connections=500",
 		),
-		testcontainers.WithWaitStrategy(
-			wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(60*time.Second),
+		// The log line alone can pass before Docker reports the port
+		// binding; waiting for the listening port also waits for the mapping.
+		testcontainers.WithWaitStrategyAndDeadline(60*time.Second,
+			wait.ForLog("database system is ready to accept connections").WithOccurrence(2),
+			wait.ForListeningPort("5432/tcp"),
 		),
 	)
 	if err != nil {
@@ -201,12 +202,10 @@ func startPG(ctx context.Context) (*pgServer, error) {
 		_ = container.Terminate(ctx)
 		return nil, fmt.Errorf("postgres container host: %w", err)
 	}
-	port, err := container.MappedPort(ctx, "5432/tcp")
-	if err != nil {
+	if srv.port, err = mappedPort(ctx, container, "5432/tcp"); err != nil {
 		_ = container.Terminate(ctx)
 		return nil, fmt.Errorf("postgres container port: %w", err)
 	}
-	srv.port = port.Port()
 
 	if srv.admin, err = pgxpool.New(ctx, srv.dsn(pgAdminDB)); err != nil {
 		_ = container.Terminate(ctx)

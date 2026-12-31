@@ -113,8 +113,10 @@ func startRedis(ctx context.Context) (*redisServer, error) {
 		Image:        redisImage,
 		ExposedPorts: []string{"6379/tcp"},
 		Cmd:          []string{"valkey-server", "--databases", strconv.Itoa(redisDatabases), "--save", "", "--appendonly", "no"},
-		WaitingFor: wait.ForLog("Ready to accept connections").
-			WithStartupTimeout(60 * time.Second),
+		WaitingFor: wait.ForAll(
+			wait.ForLog("Ready to accept connections"),
+			wait.ForListeningPort("6379/tcp"),
+		).WithDeadline(60 * time.Second),
 	}
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: req,
@@ -132,10 +134,10 @@ func startRedis(ctx context.Context) (*redisServer, error) {
 		_ = container.Terminate(ctx)
 		return nil, fmt.Errorf("redis container host: %w", err)
 	}
-	port, err := container.MappedPort(ctx, "6379/tcp")
+	port, err := mappedPort(ctx, container, "6379/tcp")
 	if err != nil {
 		_ = container.Terminate(ctx)
 		return nil, fmt.Errorf("redis container port: %w", err)
 	}
-	return &redisServer{container: container, addr: net.JoinHostPort(host, port.Port())}, nil
+	return &redisServer{container: container, addr: net.JoinHostPort(host, port)}, nil
 }
