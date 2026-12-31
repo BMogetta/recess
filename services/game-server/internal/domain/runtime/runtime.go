@@ -32,8 +32,8 @@ var (
 	// this move was being applied. The client should refresh and retry.
 	ErrMoveConflict = errors.New("the turn changed before the move was applied")
 
-	// errStaleTurn is returned when a turn-timer move targets a turn that
-	// already ended.
+	// errStaleTurn is returned when a turn-timer or bot move targets a turn
+	// that already ended.
 	errStaleTurn = errors.New("turn already ended")
 )
 

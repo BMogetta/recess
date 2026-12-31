@@ -96,6 +96,8 @@ func (r *botRegistry) get(id uuid.UUID) (*bot.BotPlayer, bool) {
 // a stale move. A wake that arrives while a turn is in flight is remembered
 // and replayed when that turn ends, so it is never lost.
 // The guard is per process: a wake handled by another replica is not seen.
+// Across replicas, playBotTurn applies a move only on the turn it read, so
+// the move that commits second is dropped.
 type botTurns struct {
 	mu sync.Mutex
 	// inFlight maps a session to whether a wake arrived during its turn.
@@ -280,6 +282,12 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		return uuid.Nil, false
 	}
 
+	// The turn the move is computed for. The move is applied only if the
+	// session is still on it, so a turn that ended while the bot thought (a
+	// timeout, another replica's bot turn) never receives this move, even
+	// when the turn has come back to the bot.
+	thinkTurn := session.MoveCount
+
 	startedAt := time.Now()
 	payload, err := bp.DecideMove(botCtx, state)
 	if err != nil {
@@ -298,7 +306,11 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		time.Sleep(target - elapsed)
 	}
 
-	result, err := svc.ApplyMove(botCtx, sessionID, bp.ID, payload)
+	result, err := svc.applyMove(botCtx, sessionID, bp.ID, payload, applyOpts{expectedMoveCount: &thinkTurn})
+	if errors.Is(err, errStaleTurn) {
+		slog.Info("bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
+		return uuid.Nil, false
+	}
 	if err != nil {
 		// ErrGameOver and ErrSessionNotFound are normal races (the game
 		// ended between DecideMove and ApplyMove), not bugs.
