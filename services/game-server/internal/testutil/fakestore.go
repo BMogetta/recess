@@ -788,11 +788,12 @@ func (f *FakeStore) ListRematchVotes(_ context.Context, sessionID uuid.UUID) ([]
 	return f.RematchVotes[sessionID], nil
 }
 
-func (f *FakeStore) DeleteRematchVotes(_ context.Context, sessionID uuid.UUID) error {
+func (f *FakeStore) DeleteRematchVotes(_ context.Context, sessionID uuid.UUID) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	n := int64(len(f.RematchVotes[sessionID]))
 	delete(f.RematchVotes, sessionID)
-	return nil
+	return n, nil
 }
 
 // --- Session events ----------------------------------------------------------

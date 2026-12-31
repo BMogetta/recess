@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import { useRematch } from '../useRematch'
 
 // --- Mocks -------------------------------------------------------------------
@@ -19,8 +20,10 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
 }))
 
+const mockShowError = vi.fn()
+
 vi.mock('@/ui/Toast', () => ({
-  useToast: () => ({ showError: vi.fn() }),
+  useToast: () => ({ showError: mockShowError }),
 }))
 
 vi.mock('@/utils/errors', () => ({
@@ -40,6 +43,7 @@ describe('useRematch', () => {
     qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     mockRematch.mockReset()
     mockNavigate.mockReset()
+    mockShowError.mockReset()
   })
 
   function render() {
@@ -102,5 +106,37 @@ describe('useRematch', () => {
     expect(mockRematch).toHaveBeenCalledWith('session-1')
     expect(result.current.rematchVotes).toBe(1)
     expect(result.current.totalPlayers).toBe(2)
+  })
+
+  it('retries a vote sent while the session is still finishing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mockRematch
+        .mockRejectedValueOnce(new ApiError(409, 'game is not finished yet'))
+        .mockResolvedValueOnce({ votes: 1, total_players: 2 })
+      const { result } = render()
+
+      act(() => result.current.voteRematch())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000)
+      })
+
+      await waitFor(() => expect(result.current.votedRematch).toBe(true))
+      expect(mockRematch).toHaveBeenCalledTimes(2)
+      expect(mockShowError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not retry a vote the server closed', async () => {
+    mockRematch.mockRejectedValue(new ApiError(409, 'rematch already decided'))
+    const { result } = render()
+
+    act(() => result.current.voteRematch())
+
+    await waitFor(() => expect(mockShowError).toHaveBeenCalled())
+    expect(mockRematch).toHaveBeenCalledTimes(1)
+    expect(result.current.votedRematch).toBe(false)
   })
 })

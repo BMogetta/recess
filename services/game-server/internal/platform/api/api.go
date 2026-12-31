@@ -279,6 +279,12 @@ func writeRuntimeError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, runtime.ErrRematchNotAllowedRanked):
 		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, runtime.ErrNotFinished):
+		// The session is still finishing: the same request succeeds shortly.
+		w.Header().Set("Retry-After", "1")
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, runtime.ErrRematchClosed):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, runtime.ErrNotYourTurn):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, runtime.ErrInvalidMove):

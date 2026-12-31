@@ -769,7 +769,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 
 	// Outside the transaction: a failed statement aborts a Postgres
 	// transaction, and a stale room status must not undo the finish.
-	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
 		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
 	}
 
@@ -958,7 +958,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 
 	// Outside the transaction: a failed statement aborts a Postgres
 	// transaction, and a stale room status must not undo the finish.
-	if err := svc.store.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
+	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
 		svc.log.Error("ForceClose: finish room", "room_id", session.RoomID, "error", err)
 	}
 	if svc.timer != nil {
@@ -1069,8 +1069,14 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 	svc.MaybeFireBot(ctx, hub, session.ID, currentID)
 }
 
-// ErrNotFinished is returned when a rematch is requested on an active session.
+// ErrNotFinished is returned when a rematch is requested on a session that is
+// still active, or whose finish is committed but whose room has not been
+// marked finished yet. Both clear on their own, so the vote can be retried.
 var ErrNotFinished = errors.New("game is not finished yet")
+
+// ErrRematchClosed is returned when a rematch vote arrives after the room
+// moved on: a rematch already started a new session.
+var ErrRematchClosed = errors.New("rematch already decided")
 
 // ErrRematchNotAllowedRanked is returned when a player tries to rematch a
 // finished ranked session. Ranked matches must go back through matchmaking so
@@ -1108,6 +1114,9 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	if !callerFound {
 		return nil, 0, uuid.Nil, false, session.Mode, ErrNotParticipant
 	}
+	if err := svc.rematchOpen(ctx, session); err != nil {
+		return nil, 0, uuid.Nil, false, session.Mode, err
+	}
 
 	if err := svc.store.UpsertRematchVote(ctx, sessionID, playerID); err != nil {
 		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: upsert vote: %w", err)
@@ -1134,8 +1143,15 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 		return votes, len(players), session.RoomID, false, session.Mode, nil
 	}
 
-	if err := svc.store.DeleteRematchVotes(ctx, sessionID); err != nil {
+	// Two votes that land together can both count every vote. Deleting them
+	// is the claim: only the call that removed rows resets the room and
+	// starts the rematch; the other answers like a normal vote.
+	removed, err := svc.store.DeleteRematchVotes(ctx, sessionID)
+	if err != nil {
 		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: delete votes: %w", err)
+	}
+	if removed == 0 {
+		return votes, len(players), session.RoomID, false, session.Mode, nil
 	}
 
 	if svc.timer != nil {
@@ -1147,6 +1163,35 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	}
 
 	return votes, len(players), session.RoomID, true, session.Mode, nil
+}
+
+// rematchFinishGrace bounds how long after finished_at a room still in
+// progress counts as finishing. Past it, the room status update was lost (a
+// logged failure or a crash between the commit and the update) and the vote
+// goes through, so the rematch resets the stranded room as it always did.
+const rematchFinishGrace = 5 * time.Second
+
+// rematchOpen reports whether the room of a finished session can take a
+// rematch vote. The finish commits before the room is marked finished (see
+// ApplyMove), so a vote in between sees the room still in progress: it gets
+// ErrNotFinished to retry, because resetting the room to waiting now would
+// be overwritten by the pending finished status and strand the room. A room
+// in progress with another active session already started its rematch.
+func (svc *Service) rematchOpen(ctx context.Context, session store.GameSession) error {
+	room, err := svc.store.GetRoom(ctx, session.RoomID)
+	if err != nil {
+		return fmt.Errorf("VoteRematch: get room: %w", err)
+	}
+	if room.Status != store.RoomStatusInProgress {
+		return nil
+	}
+	if active, err := svc.store.GetActiveSessionByRoom(ctx, session.RoomID); err == nil && active.ID != session.ID {
+		return ErrRematchClosed
+	}
+	if session.FinishedAt != nil && time.Since(*session.FinishedAt) > rematchFinishGrace {
+		return nil
+	}
+	return ErrNotFinished
 }
 
 // --- Rating ------------------------------------------------------------------

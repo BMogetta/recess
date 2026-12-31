@@ -727,6 +727,84 @@ func TestRematch_ForbiddenOnRanked(t *testing.T) {
 	}
 }
 
+// rematchRoom seats two players with a finished casual session and leaves
+// the room at roomStatus.
+func rematchRoom(t *testing.T, s *fakeStore, code string, roomStatus store.RoomStatus) (owner store.Player, room store.Room, session store.GameSession) {
+	t.Helper()
+	ctx := context.Background()
+	owner, _ = s.CreatePlayer(ctx, code+"-owner")
+	guest, _ := s.CreatePlayer(ctx, code+"-guest")
+	room, _ = s.CreateRoom(ctx, store.CreateRoomParams{
+		Code: code, GameID: "tictactoe", OwnerID: owner.ID, MaxPlayers: 2,
+	})
+	_ = s.AddPlayerToRoom(ctx, room.ID, owner.ID, 0)
+	_ = s.AddPlayerToRoom(ctx, room.ID, guest.ID, 1)
+	session, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{}`), nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := s.FinishSession(ctx, session.ID); err != nil {
+		t.Fatalf("finish session: %v", err)
+	}
+	if err := s.UpdateRoomStatus(ctx, room.ID, roomStatus); err != nil {
+		t.Fatalf("update room status: %v", err)
+	}
+	return owner, room, session
+}
+
+// A vote sent between the finish commit and the room being marked finished
+// gets a retryable 409, not a 500.
+func TestRematch_WhileFinishingIsRetryable(t *testing.T) {
+	router, s := newTestRouter(t)
+	owner, _, session := rematchRoom(t, s, "FINISHING", store.RoomStatusInProgress)
+
+	w := postJSONAs(t, router, "/api/v1/sessions/"+session.ID.String()+"/rematch", owner.ID, "player", map[string]string{})
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Retry-After"); got != "1" {
+		t.Errorf("expected Retry-After 1, got %q", got)
+	}
+}
+
+// A vote on an active session is a 409 too, not a 500.
+func TestRematch_ActiveSessionIsConflict(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, room, _ := rematchRoom(t, s, "ACTIVE", store.RoomStatusInProgress)
+	active, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{}`), nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	w := postJSONAs(t, router, "/api/v1/sessions/"+active.ID.String()+"/rematch", owner.ID, "player", map[string]string{})
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// A late vote on the previous session once the rematch is running is a 409
+// without Retry-After: retrying will not help.
+func TestRematch_AfterRematchStartedIsClosed(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, room, finished := rematchRoom(t, s, "STARTED", store.RoomStatusInProgress)
+	if _, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{}`), nil, store.SessionModeCasual); err != nil {
+		t.Fatalf("create rematch session: %v", err)
+	}
+
+	w := postJSONAs(t, router, "/api/v1/sessions/"+finished.ID.String()+"/rematch", owner.ID, "player", map[string]string{})
+
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Retry-After"); got != "" {
+		t.Errorf("expected no Retry-After, got %q", got)
+	}
+}
+
 // --- POST /api/v1/sessions/{sessionID}/move ----------------------------------
 
 func TestMove_InvalidSessionID(t *testing.T) {

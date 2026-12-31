@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -278,6 +279,137 @@ func TestVoteRematch_TwoPlayers_PartialThenConsensus(t *testing.T) {
 	}
 	if !unanimous {
 		t.Error("expected unanimous true after both votes")
+	}
+}
+
+// finishedTwoPlayerRoom seats two players in a room whose casual session has
+// finished, with the room left at roomStatus.
+func finishedTwoPlayerRoom(t *testing.T, fs *testutil.FakeStore, code string, roomStatus store.RoomStatus) (p1, p2 store.Player, room store.Room, session store.GameSession) {
+	t.Helper()
+	ctx := context.Background()
+	p1, _ = fs.CreatePlayer(ctx, code+"a")
+	p2, _ = fs.CreatePlayer(ctx, code+"b")
+	room, _ = fs.CreateRoom(ctx, store.CreateRoomParams{
+		Code: code, GameID: "tictactoe", OwnerID: p1.ID, MaxPlayers: 2,
+	})
+	_ = fs.AddPlayerToRoom(ctx, room.ID, p1.ID, 0)
+	_ = fs.AddPlayerToRoom(ctx, room.ID, p2.ID, 1)
+	state := engine.GameState{CurrentPlayerID: engine.PlayerID(p1.ID.String()), Data: map[string]any{}}
+	stateBytes, _ := json.Marshal(state)
+	session, _ = fs.CreateGameSession(ctx, room.ID, "tictactoe", stateBytes, nil, store.SessionModeCasual)
+	if err := fs.FinishSession(ctx, session.ID); err != nil {
+		t.Fatalf("FinishSession: %v", err)
+	}
+	if err := fs.UpdateRoomStatus(ctx, room.ID, roomStatus); err != nil {
+		t.Fatalf("UpdateRoomStatus: %v", err)
+	}
+	return p1, p2, room, session
+}
+
+// A vote between the finish commit and the room being marked finished must
+// be retryable and leave no trace: resetting the room to waiting then would
+// be overwritten by the pending finished status and strand the room.
+func TestVoteRematch_WhileRoomStillFinishing(t *testing.T) {
+	svc, fs := newRuntimeWithStore(t)
+	ctx := context.Background()
+	p1, _, _, session := finishedTwoPlayerRoom(t, fs, "REMA0005", store.RoomStatusInProgress)
+
+	_, _, _, unanimous, _, err := svc.VoteRematch(ctx, session.ID, p1.ID)
+	if !errors.Is(err, runtime.ErrNotFinished) {
+		t.Fatalf("expected ErrNotFinished, got %v", err)
+	}
+	if unanimous {
+		t.Error("unanimous must be false while the session is finishing")
+	}
+	if votes, _ := fs.ListRematchVotes(ctx, session.ID); len(votes) != 0 {
+		t.Errorf("expected no vote recorded, got %d", len(votes))
+	}
+
+	// Once the room is marked finished, the same vote goes through.
+	_ = fs.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished)
+	if _, _, _, _, _, err := svc.VoteRematch(ctx, session.ID, p1.ID); err != nil {
+		t.Fatalf("VoteRematch after finish: %v", err)
+	}
+}
+
+// A room whose finished status update was lost (it stays in progress long
+// after finished_at) must not block the rematch forever: the vote goes
+// through and the rematch resets the stranded room.
+func TestVoteRematch_StrandedRoomHeals(t *testing.T) {
+	svc, fs := newRuntimeWithStore(t)
+	ctx := context.Background()
+	p1, p2, room, session := finishedTwoPlayerRoom(t, fs, "REMA0008", store.RoomStatusInProgress)
+	old := time.Now().Add(-time.Minute)
+	session.FinishedAt = &old
+	fs.Sessions[session.ID] = session
+
+	if _, _, _, _, _, err := svc.VoteRematch(ctx, session.ID, p1.ID); err != nil {
+		t.Fatalf("VoteRematch p1: %v", err)
+	}
+	_, _, _, unanimous, _, err := svc.VoteRematch(ctx, session.ID, p2.ID)
+	if err != nil {
+		t.Fatalf("VoteRematch p2: %v", err)
+	}
+	if !unanimous {
+		t.Error("expected the rematch to complete")
+	}
+	got, _ := fs.GetRoom(ctx, room.ID)
+	if got.Status != store.RoomStatusWaiting {
+		t.Errorf("expected room waiting, got %s", got.Status)
+	}
+}
+
+// A vote on the old session after the rematch started a new one is closed,
+// not retryable, and must not touch the running session's room.
+func TestVoteRematch_AfterRematchStarted(t *testing.T) {
+	svc, fs := newRuntimeWithStore(t)
+	ctx := context.Background()
+	p1, _, room, session := finishedTwoPlayerRoom(t, fs, "REMA0006", store.RoomStatusInProgress)
+	if _, err := fs.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{}`), nil, store.SessionModeCasual); err != nil {
+		t.Fatalf("create rematch session: %v", err)
+	}
+
+	_, _, _, _, _, err := svc.VoteRematch(ctx, session.ID, p1.ID)
+	if !errors.Is(err, runtime.ErrRematchClosed) {
+		t.Fatalf("expected ErrRematchClosed, got %v", err)
+	}
+	got, _ := fs.GetRoom(ctx, room.ID)
+	if got.Status != store.RoomStatusInProgress {
+		t.Errorf("room status changed to %s", got.Status)
+	}
+}
+
+// lostClaimStore simulates the other request deleting the votes first.
+type lostClaimStore struct {
+	*testutil.FakeStore
+}
+
+func (lostClaimStore) DeleteRematchVotes(context.Context, uuid.UUID) (int64, error) {
+	return 0, nil
+}
+
+// The request that loses the claim answers like a plain vote and leaves the
+// room alone for the winner to reset.
+func TestVoteRematch_LostClaimDoesNotComplete(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	svc := runtime.New(lostClaimStore{fs}, &fakeRegistry{game: &stubTicTacToe{}}, nil, nil, nil)
+	ctx := context.Background()
+	p1, p2, room, session := finishedTwoPlayerRoom(t, fs, "REMA0007", store.RoomStatusFinished)
+	_ = fs.UpsertRematchVote(ctx, session.ID, p2.ID)
+
+	votes, total, _, unanimous, _, err := svc.VoteRematch(ctx, session.ID, p1.ID)
+	if err != nil {
+		t.Fatalf("VoteRematch: %v", err)
+	}
+	if unanimous {
+		t.Error("the request that lost the claim must not complete the rematch")
+	}
+	if len(votes) != 2 || total != 2 {
+		t.Errorf("expected 2/2 votes, got %d/%d", len(votes), total)
+	}
+	got, _ := fs.GetRoom(ctx, room.ID)
+	if got.Status != store.RoomStatusFinished {
+		t.Errorf("room status changed to %s", got.Status)
 	}
 }
 

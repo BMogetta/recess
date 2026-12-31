@@ -274,6 +274,25 @@ a turn picked up twice (two replicas, or a timer and a restart) lands once.
 The restart test (`restart_pg_test.go` in the runtime package) stops one
 service mid-game and checks every kind of game on a fresh one.
 
+## Rematch votes
+
+Players of a finished casual session vote with
+`POST /sessions/{id}/rematch`; bots vote with the first human. The last vote
+resets the room to waiting and, when the owner cast it, starts the next
+session at once; otherwise every client gets `rematch_ready` and goes back to
+the room. A session finishes in two steps: the transaction that sets
+`finished_at`, then the room status update to `finished`. A vote between the
+two gets `409 game is not finished yet` with `Retry-After: 1` (the frontend
+retries it), because resetting the room then would be overwritten by the
+pending `finished` status. Past a 5 second grace after `finished_at` the
+room status update is taken as lost and the vote goes through, so the
+rematch still resets a stranded room. A vote on a session whose room already
+started its rematch gets `409 rematch already decided`. When two last votes
+land together, deleting the votes is the claim: the deletion takes the
+session row lock, and only the request that removed rows resets the room and
+starts the rematch (so the next session starts at once only when that
+request is the owner's).
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
