@@ -68,7 +68,8 @@ test('ignores queries inside comments', () => {
 })
 
 const RING = 'box-shadow: 0 0 0 3px var(--color-focus-ring)'
-const NO_RING = 'outline: none without a box-shadow ring on var(--color-focus-ring) (same rule or a :focus-visible rule)'
+const NO_RING =
+  'outline: none without a box-shadow ring on var(--color-focus-ring) (same rule, or a :focus or :focus-visible rule for the same selector)'
 const focusMsgs = src => msgs(src).filter(m => m.includes('outline: none'))
 
 test('accepts outline: none with a ring in the same rule', () => {
@@ -88,10 +89,61 @@ test('accepts a ring in a separate :focus-visible or :focus rule for the same se
 .input:focus { ${RING} }
 .title:focus { outline: none }
 .title:focus-visible { outline: none; ${RING} }
-.a .b { outline: 0 }
-@media (max-width: 640px) { .a  .b:focus-visible { ${RING} } }
+.a  >  .b { outline: 0 }
+.a > .b:focus-visible { ${RING} }
+@media (max-width: 640px) {
+  .c { outline: none }
+  .c:focus-visible { ${RING} }
+}
+.d { outline: none }
+.d:focus-visible { box-shadow: 0 0 0 3px var(--color-focus-ring, currentColor) }
+.e:is(.f, .g) { outline: none }
+.e:is(.f, .g):focus-visible { ${RING} }
 `
   assert.deepEqual(focusMsgs(src), [])
+})
+
+test('does not take a ring that applies only under an at-rule', () => {
+  const src = `.a { outline: none }
+@media (max-width: 640px) { .a:focus-visible { ${RING} } }
+`
+  assert.deepEqual(focusMsgs(src), [`1: .a: ${NO_RING}`])
+})
+
+test('does not take a ring on a focused ancestor for the element itself', () => {
+  const src = `.a .b { outline: none }
+.a:focus .b { ${RING} }
+.a:not(:focus-visible) .c { outline: none }
+`
+  assert.deepEqual(focusMsgs(src), [`1: .a .b: ${NO_RING}`, `3: .a:not(:focus-visible) .c: ${NO_RING}`])
+})
+
+test('flags every way of removing the outline, but not a transparent outline', () => {
+  const src = `.a { outline: 0px }
+.b { outline: 1px none }
+.c { outline-width: 0 }
+.d { outline: none !important }
+.e { outline: 2px solid transparent }
+`
+  assert.deepEqual(
+    focusMsgs(src).map(m => m.split(':')[0]),
+    ['1', '2', '3', '4'],
+  )
+})
+
+test('reads strings and skips keyframes and font-face blocks', () => {
+  const src = `.a:focus { content: "}"; outline: none }
+@keyframes pulse { from { outline: none } to { opacity: 1 } }
+@font-face { font-family: x; src: url("a;b.woff2") }
+.b[data-x="a,b"] { outline: none }
+.b[data-x="a,b"]:focus-visible { ${RING} }
+`
+  assert.deepEqual(focusMsgs(src), [`1: .a:focus: ${NO_RING}`])
+})
+
+test('reports nested rules it cannot follow', () => {
+  const got = msgs('.a { color: red; &:focus { outline: none } }')
+  assert.ok(got.some(m => m.includes('nested CSS rules are not supported')))
 })
 
 test('accepts dropping the outline only for focus that is not keyboard focus', () => {
