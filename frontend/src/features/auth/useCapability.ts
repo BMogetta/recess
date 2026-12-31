@@ -1,10 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { validatedRequest } from '@/lib/api'
+import { auth } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
-import {
-  type GetMeCapabilitiesResponse,
-  getMeCapabilitiesResponseSchema,
-} from '@/lib/schema-generated.zod'
+import type { GetMeCapabilitiesResponse } from '@/lib/schema-generated.zod'
 
 const EMPTY_CAPABILITIES: GetMeCapabilitiesResponse = {
   canSeeDevtools: false,
@@ -12,8 +9,9 @@ const EMPTY_CAPABILITIES: GetMeCapabilitiesResponse = {
 
 /**
  * useCapability fetches the current user's server-computed capability flags
- * from `/auth/me/capabilities`. The hook returns a `GetMeCapabilitiesResponse`
- * always — if the user is unauthenticated, the request 401s and the hook
+ * from auth-service's `/auth/me/capabilities` (outside the `/api/v1` base
+ * that `request()` prefixes, so it goes through `auth.capabilities`).
+ * The hook returns a `GetMeCapabilitiesResponse` always — if the user is unauthenticated, the request 401s and the hook
  * falls back to a zero-capability object so consumers can render safely.
  *
  * The server pairs JWT role with live Unleash flag state, so client-side code
@@ -28,7 +26,7 @@ const EMPTY_CAPABILITIES: GetMeCapabilitiesResponse = {
 export function useCapability() {
   const query = useQuery({
     queryKey: keys.capabilities(),
-    queryFn: () => validatedRequest(getMeCapabilitiesResponseSchema, '/auth/me/capabilities'),
+    queryFn: auth.capabilities,
     staleTime: 5 * 60_000,
     retry: false,
   })

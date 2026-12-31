@@ -4,10 +4,10 @@ import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useCapability } from '../useCapability'
 
-const mockValidatedRequest = vi.fn()
+const mockCapabilities = vi.fn()
 
 vi.mock('@/lib/api', () => ({
-  validatedRequest: (...args: unknown[]) => mockValidatedRequest(...args),
+  auth: { capabilities: () => mockCapabilities() },
 }))
 
 describe('useCapability', () => {
@@ -19,11 +19,11 @@ describe('useCapability', () => {
 
   beforeEach(() => {
     qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    mockValidatedRequest.mockReset()
+    mockCapabilities.mockReset()
   })
 
   it('returns server capabilities on success', async () => {
-    mockValidatedRequest.mockResolvedValueOnce({ canSeeDevtools: true })
+    mockCapabilities.mockResolvedValueOnce({ canSeeDevtools: true })
 
     const { result } = renderHook(() => useCapability(), { wrapper })
 
@@ -35,7 +35,7 @@ describe('useCapability', () => {
   })
 
   it('falls back to a zero-capability object on 401/error', async () => {
-    mockValidatedRequest.mockRejectedValueOnce(new Error('unauthorized'))
+    mockCapabilities.mockRejectedValueOnce(new Error('unauthorized'))
 
     const { result } = renderHook(() => useCapability(), { wrapper })
 
@@ -47,7 +47,7 @@ describe('useCapability', () => {
   })
 
   it('returns isLoading=true before the request settles', () => {
-    mockValidatedRequest.mockImplementation(() => new Promise(() => {}))
+    mockCapabilities.mockImplementation(() => new Promise(() => {}))
 
     const { result } = renderHook(() => useCapability(), { wrapper })
 

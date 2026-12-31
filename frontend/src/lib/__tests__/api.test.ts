@@ -26,6 +26,7 @@ vi.mock('@opentelemetry/api', () => ({
 
 import {
   ApiError,
+  auth,
   IDEMPOTENCY_HEADER,
   request,
   resetRateLimitNotifyForTests,
@@ -456,5 +457,75 @@ describe('request() with an Idempotency-Key', () => {
     await expect(keyed).rejects.toBeInstanceOf(ApiError)
     await expect(request('/y', { method: 'POST', body: '{}' })).rejects.toThrow('Failed to fetch')
     expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// auth.me()
+// ---------------------------------------------------------------------------
+
+describe('auth.me()', () => {
+  it('refreshes an expired token once and retries /auth/me', async () => {
+    const me = { id: 'p1', username: 'ada', role: 'player', is_bot: false, created_at: '' }
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 200 })) // POST /auth/refresh
+      .mockResolvedValueOnce(jsonResponse(me))
+
+    await expect(auth.me()).resolves.toEqual(me)
+    expect(mockFetch.mock.calls.map(c => c[0])).toEqual(['/auth/me', '/auth/refresh', '/auth/me'])
+  })
+
+  it('throws ApiError without redirecting when the refresh fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+
+    await expect(auth.me()).rejects.toBeInstanceOf(ApiError)
+    expect(window.location.href).toBe('')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// auth.capabilities()
+// ---------------------------------------------------------------------------
+
+describe('auth.capabilities()', () => {
+  it('asks auth-service at /auth/me/capabilities, outside the /api/v1 base', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ canSeeDevtools: true }))
+
+    await expect(auth.capabilities()).resolves.toEqual({ canSeeDevtools: true })
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(mockFetch.mock.calls[0][0]).toBe('/auth/me/capabilities')
+    expect(mockFetch.mock.calls[0][1]).toEqual({ credentials: 'include' })
+  })
+
+  it('refreshes an expired token once and retries', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 200 })) // POST /auth/refresh
+      .mockResolvedValueOnce(jsonResponse({ canSeeDevtools: false }))
+
+    await expect(auth.capabilities()).resolves.toEqual({ canSeeDevtools: false })
+    expect(mockFetch.mock.calls.map(c => c[0])).toEqual([
+      '/auth/me/capabilities',
+      '/auth/refresh',
+      '/auth/me/capabilities',
+    ])
+  })
+
+  it('throws ApiError without redirecting when the caller is signed out', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 401 })) // refresh fails
+
+    await expect(auth.capabilities()).rejects.toBeInstanceOf(ApiError)
+    expect(window.location.href).toBe('')
+  })
+
+  it('rejects a response that does not match the schema', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ canSeeDevtools: 'yes' }))
+
+    await expect(auth.capabilities()).rejects.toBeInstanceOf(SchemaError)
   })
 })

@@ -28,7 +28,9 @@ import type {
   UpsertProfileRequest,
 } from './schema-generated.zod'
 import {
+  type GetMeCapabilitiesResponse,
   gameSessionSchema,
+  getMeCapabilitiesResponseSchema,
   getPlayerStatsResponseSchema,
   listAchievementDefinitionsResponseSchema,
   listAchievementsResponseSchema,
@@ -474,7 +476,10 @@ export async function validatedRequest<T extends z.ZodTypeAny>(
   path: string,
   init?: RequestInit,
 ): Promise<z.infer<T>> {
-  const data = await request<unknown>(path, init)
+  return parseResponse(schema, await request<unknown>(path, init), path)
+}
+
+function parseResponse<T extends z.ZodTypeAny>(schema: T, data: unknown, path: string): z.infer<T> {
   const result = schema.safeParse(data)
   if (!result.success) {
     const details = isDev
@@ -515,30 +520,43 @@ export class ApiError extends Error {
 // the request() helper. Tracing is handled automatically by FetchInstrumentation.
 // The GitHub login is a browser redirect and cannot be traced.
 
-export const auth = {
-  me: async (): Promise<Player> => {
-    let res = await fetch('/auth/me', { credentials: 'include' })
+/**
+ * GETs an auth-service route. An expired access token is refreshed once and
+ * the request retried; any other failure throws ApiError without redirecting,
+ * because these calls also run on public pages such as /login.
+ */
+async function authGet(path: string): Promise<unknown> {
+  let res = await fetch(path, { credentials: 'include' })
 
-    // If access token expired, try refresh then retry.
-    if (res.status === 401) {
-      const body = await res
-        .clone()
-        .json()
-        .catch(() => null)
-      if (isRefreshableAuthError(body)) {
-        const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
-        if (refreshed) {
-          res = await fetch('/auth/me', { credentials: 'include' })
-        }
+  if (res.status === 401) {
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null)
+    if (isRefreshableAuthError(body)) {
+      const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
+      if (refreshed) {
+        res = await fetch(path, { credentials: 'include' })
       }
     }
+  }
 
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      throw new ApiError(res.status, body.error ?? res.statusText)
-    }
-    return res.json() as Promise<Player>
-  },
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}))
+    throw new ApiError(res.status, body.error ?? res.statusText)
+  }
+  return res.json()
+}
+
+export const auth = {
+  me: async (): Promise<Player> => (await authGet('/auth/me')) as Player,
+  /** Server-computed capability flags (owner role plus live flags) for the caller. */
+  capabilities: async (): Promise<GetMeCapabilitiesResponse> =>
+    parseResponse(
+      getMeCapabilitiesResponseSchema,
+      await authGet('/auth/me/capabilities'),
+      '/auth/me/capabilities',
+    ),
   logout: () => fetch('/auth/logout', { method: 'POST', credentials: 'include' }),
   loginUrl: '/auth/github',
 }
