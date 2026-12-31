@@ -272,6 +272,102 @@ func TestBlockAndUnblock(t *testing.T) {
 	}
 }
 
+// A block replaces the friendship in both directions: whoever sent the
+// original request, no row afterwards says the players are friends or have a
+// request open, and unblocking leaves room for a fresh request.
+func TestBlockFriend_BothDirections(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	for _, tc := range []struct {
+		name               string
+		accepted           bool
+		blockerIsRequester bool
+	}{
+		{"requester blocks friend", true, true},
+		{"addressee blocks friend", true, false},
+		{"requester blocks pending", false, true},
+		{"addressee blocks pending", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requester := env.seedPlayer(t, "r-"+uuid.NewString()[:8])
+			addressee := env.seedPlayer(t, "a-"+uuid.NewString()[:8])
+			if _, err := env.store.SendFriendRequest(ctx, requester, addressee); err != nil {
+				t.Fatal(err)
+			}
+			if tc.accepted {
+				if _, err := env.store.AcceptFriendRequest(ctx, requester, addressee); err != nil {
+					t.Fatal(err)
+				}
+			}
+			blocker, blocked := addressee, requester
+			if tc.blockerIsRequester {
+				blocker, blocked = requester, addressee
+			}
+
+			if _, err := env.store.BlockPlayer(ctx, blocker, blocked); err != nil {
+				t.Fatalf("BlockPlayer: %v", err)
+			}
+			rows := friendshipRows(t, env, blocker, blocked)
+			if len(rows) != 1 || rows[0].RequesterID != blocker || rows[0].Status != store.FriendshipStatusBlocked {
+				t.Fatalf("after block: got %+v, want only the blocker's block", rows)
+			}
+			for _, p := range []uuid.UUID{blocker, blocked} {
+				if friends, _ := env.store.ListFriends(ctx, p); len(friends) != 0 {
+					t.Errorf("friends of %v after block: %+v", p, friends)
+				}
+				if pending, _ := env.store.ListPendingFriendRequests(ctx, p); len(pending) != 0 {
+					t.Errorf("pending requests of %v after block: %+v", p, pending)
+				}
+			}
+			if err := env.store.RemoveFriend(ctx, blocker, blocked); !errors.Is(err, store.ErrNotFound) {
+				t.Errorf("RemoveFriend on a block: got %v, want ErrNotFound", err)
+			}
+
+			if err := env.store.UnblockPlayer(ctx, blocker, blocked); err != nil {
+				t.Fatalf("UnblockPlayer: %v", err)
+			}
+			if rows := friendshipRows(t, env, blocker, blocked); len(rows) != 0 {
+				t.Fatalf("after unblock: got %+v, want no rows", rows)
+			}
+			f, err := env.store.SendFriendRequest(ctx, blocked, blocker)
+			if err != nil {
+				t.Fatalf("request after unblock: %v", err)
+			}
+			if f.Status != store.FriendshipStatusPending {
+				t.Errorf("request after unblock: status %s, want pending", f.Status)
+			}
+		})
+	}
+}
+
+// When both players block each other, each block is lifted only by its owner.
+func TestBlockPlayer_MutualBlocks(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+
+	for _, pair := range [][2]uuid.UUID{{alice, bob}, {bob, alice}} {
+		if _, err := env.store.BlockPlayer(ctx, pair[0], pair[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rows := friendshipRows(t, env, alice, bob); len(rows) != 2 {
+		t.Fatalf("after mutual blocks: got %+v, want both blocks", rows)
+	}
+	if err := env.store.UnblockPlayer(ctx, alice, bob); err != nil {
+		t.Fatal(err)
+	}
+	rows := friendshipRows(t, env, alice, bob)
+	if len(rows) != 1 || rows[0].RequesterID != bob || rows[0].Status != store.FriendshipStatusBlocked {
+		t.Fatalf("after alice unblocks: got %+v, want bob's block", rows)
+	}
+	if _, err := env.store.SendFriendRequest(ctx, alice, bob); !errors.Is(err, store.ErrFriendshipBlocked) {
+		t.Errorf("request while bob still blocks: got %v, want ErrFriendshipBlocked", err)
+	}
+}
+
 func TestListBlockedPlayers(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
