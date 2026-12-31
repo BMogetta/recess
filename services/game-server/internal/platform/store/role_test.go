@@ -42,6 +42,7 @@ func TestRoleCannotTouchOtherTables(t *testing.T) {
 		`SELECT 1 FROM ratings.ratings`,
 		`SELECT 1 FROM admin.audit_logs`,
 		`UPDATE game_configs SET default_timeout_secs = 1`,
+		`UPDATE players SET deleted_at = NOW()`,
 		`DELETE FROM players`,
 		`DELETE FROM game_results`,
 		`UPDATE moves SET payload = '{}'`,

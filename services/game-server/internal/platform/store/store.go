@@ -281,7 +281,6 @@ type Store interface {
 	CreateBotPlayer(ctx context.Context, username, profile string) (Player, error)
 	GetPlayer(ctx context.Context, id uuid.UUID) (Player, error)
 	GetPlayerByUsername(ctx context.Context, username string) (Player, error)
-	SoftDeletePlayer(ctx context.Context, id uuid.UUID) error
 
 	// Rooms
 	CreateRoom(ctx context.Context, params CreateRoomParams) (Room, error)
