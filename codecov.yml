@@ -80,4 +80,7 @@ ignore:
   - "services/*/cmd/server/main.go"
   # Fakes and fixtures only tests import: a change there (a fake realigned
   # after a store method is removed) is not production code.
-  - "**/testutil/"
+  - "**/testutil/**"
+  # Test helper packages named like httptest (openbaotest, tokentest, ...):
+  # fakes imported only by tests.
+  - "**/*test/**"

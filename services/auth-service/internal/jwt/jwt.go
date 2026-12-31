@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"crypto/ed25519"
 	"errors"
 	"net/http"
@@ -11,34 +12,50 @@ import (
 	"github.com/recess/shared/middleware"
 )
 
-// Signer issues access tokens. It holds auth-service's Ed25519 private key,
-// the only key in the system that can mint tokens; every other service
-// verifies with the public key.
-type Signer struct {
+// Signer issues access tokens. LocalSigner holds the private key in
+// memory; TransitSigner asks OpenBao to sign, so the key never leaves it.
+// Both issue the same token: EdDSA, kid the RFC 7638 thumbprint of the
+// public key, verified by every service with JWT_PUBLIC_KEYS.
+type Signer interface {
+	// Sign issues an access token for the given player. Role is embedded
+	// so downstream services don't need a DB call to authorize. sessionID
+	// is the refresh session the token belongs to (sid claim); uuid.Nil
+	// omits it.
+	Sign(ctx context.Context, playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error)
+}
+
+// LocalSigner signs with auth-service's Ed25519 private key held in memory
+// (JWT_SIGNING_KEY), the only key in the system that can mint tokens; every
+// other service verifies with the public key.
+type LocalSigner struct {
 	key ed25519.PrivateKey
 	kid string
 }
 
-// NewSigner returns a Signer for key. The tokens' kid header is the key's
-// RFC 7638 thumbprint, the same one verifiers compute from their public keys.
-func NewSigner(key ed25519.PrivateKey) (*Signer, error) {
+// NewLocalSigner returns a LocalSigner for key. The tokens' kid header is
+// the key's RFC 7638 thumbprint, the same one verifiers compute from their
+// public keys.
+func NewLocalSigner(key ed25519.PrivateKey) (*LocalSigner, error) {
 	if len(key) != ed25519.PrivateKeySize {
 		return nil, errors.New("signer: not an Ed25519 private key")
 	}
-	return &Signer{key: key, kid: middleware.KeyID(key.Public().(ed25519.PublicKey))}, nil
+	return &LocalSigner{key: key, kid: middleware.KeyID(key.Public().(ed25519.PublicKey))}, nil
 }
 
 // KID is the kid header of the tokens the signer issues.
-func (s *Signer) KID() string { return s.kid }
+func (s *LocalSigner) KID() string { return s.kid }
 
 // PublicKey is the public half of the signing key.
-func (s *Signer) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.PublicKey) }
+func (s *LocalSigner) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.PublicKey) }
 
-// Sign issues an EdDSA-signed access token for the given player.
-// Role is embedded so downstream services don't need a DB call to authorize.
-// Each token gets a unique jti (JWT ID) for traceability. sessionID is the
-// refresh session the token belongs to (sid claim); uuid.Nil omits it.
-func (s *Signer) Sign(playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error) {
+// Sign issues an EdDSA-signed access token. Each token gets a unique jti
+// (JWT ID) for traceability.
+func (s *LocalSigner) Sign(_ context.Context, playerID uuid.UUID, username, role string, sessionID uuid.UUID) (string, error) {
+	return newToken(playerID, username, role, sessionID, s.kid).SignedString(s.key)
+}
+
+// newToken builds the unsigned access token both signers sign.
+func newToken(playerID uuid.UUID, username, role string, sessionID uuid.UUID, kid string) *gojwt.Token {
 	now := time.Now()
 	sid := ""
 	if sessionID != uuid.Nil {
@@ -56,8 +73,8 @@ func (s *Signer) Sign(playerID uuid.UUID, username, role string, sessionID uuid.
 		},
 	}
 	tok := gojwt.NewWithClaims(gojwt.SigningMethodEdDSA, c)
-	tok.Header["kid"] = s.kid
-	return tok.SignedString(s.key)
+	tok.Header["kid"] = kid
+	return tok
 }
 
 // SetSessionCookie writes the JWT as an HttpOnly session cookie.

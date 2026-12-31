@@ -18,7 +18,9 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 ### Access tokens
 
 auth-service is the only service that can mint access tokens: it signs them
-with an Ed25519 key (`JWT_SIGNING_KEY`, EdDSA, `kid` header). Every service
+with an Ed25519 key (EdDSA, `kid` header), held in memory (`JWT_SIGNING_KEY`)
+or kept in OpenBao's transit engine (`JWT_SIGNER=openbao-transit`, where
+sign-in then depends on OpenBao at runtime). Every service
 verifies them locally in the shared auth middleware with the public keys in
 `JWT_PUBLIC_KEYS` (one, or two during a rotation), so authentication needs no
 call to auth-service. auth-service also derives its refresh token and OAuth

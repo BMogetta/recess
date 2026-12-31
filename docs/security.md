@@ -28,7 +28,7 @@ Only auth-service can mint access tokens. Key material and who holds it:
 
 | Secret | Holder | Use |
 |---|---|---|
-| `JWT_SIGNING_KEY` | auth-service | Ed25519 private key that signs access tokens. PEM (PKCS#8) or base64 PKCS#8 DER. Not derived from anything, so it rotates on its own. |
+| `JWT_SIGNING_KEY` | auth-service | Ed25519 private key that signs access tokens. PEM (PKCS#8) or base64 PKCS#8 DER. Not derived from anything, so it rotates on its own. Unset with the OpenBao transit signer, where the key stays in OpenBao ("Signing in OpenBao transit"). |
 | `JWT_PUBLIC_KEYS` | every service (auth-service included) | Ed25519 public keys that verify access tokens. PEM or base64 SPKI DER, comma separated. One key normally, two during a rotation. Not secret. |
 | `AUTH_KEY_SEED` | auth-service | At least 32 bytes. The refresh key and the OAuth state key are derived from it with HKDF-SHA256, one versioned info label per purpose: `recess/refresh/v1`, `recess/oauth-state/v1` (`services/auth-service/internal/keys`). |
 
@@ -41,7 +41,8 @@ session denylist is checked, as before. The `kid` is the RFC 7638 JWK
 thumbprint of the public key, computed from the key itself, so the
 configuration only lists keys and a kid can never point at the wrong one.
 auth-service refuses to start when its signing key's public half is not in
-its own `JWT_PUBLIC_KEYS`.
+its own `JWT_PUBLIC_KEYS` (with the transit signer, it never signs with a key
+version that is not listed there).
 
 Services read their keys from the environment through `shared/config` at
 startup and never fetch them. For tooling, auth-service serves the
@@ -89,6 +90,144 @@ players refresh into tokens signed with the new key (refresh tokens are not
 signed with it). Revoke families as well if the leaked key may have minted
 tokens for them: a forged token with a new `sid` is not on any denylist, but
 it stops working at step 3.
+
+#### Signing in OpenBao transit
+
+auth-service can sign inside OpenBao's transit engine instead of holding
+`JWT_SIGNING_KEY`, so the private key never exists in a pod, a Secret or an
+env var. `JWT_SIGNER` picks the signer (`shared/config`, `LoadTokenSigner`):
+
+| Variable | Default | Use |
+|---|---|---|
+| `JWT_SIGNER` | `local` | `local` signs with `JWT_SIGNING_KEY` in memory. `openbao-transit` signs in OpenBao; `JWT_SIGNING_KEY` must then be unset (auth-service refuses to start otherwise). |
+| `OPENBAO_ADDR` | none (required for transit) | OpenBao's base URL, scheme, host and port only (`https://openbao.openbao.svc:8200`). |
+| `OPENBAO_TOKEN_FILE` | none (required for transit) | Path of a file holding the OpenBao token. Read before every request, so a token the platform rewrites in a mounted file is used without a restart. The token itself is never in the environment. |
+| `OPENBAO_CACERT_FILE` | system roots | PEM bundle that verifies OpenBao's TLS certificate (the internal CA). |
+| `OPENBAO_TRANSIT_MOUNT` | `transit` | Mount path of the transit engine. |
+| `OPENBAO_TRANSIT_KEY` | `recess-jwt` | Name of the `ed25519` transit key. |
+
+Tokens are the same as with the local signer: EdDSA, the `kid` is the RFC
+7638 thumbprint of the public key, and every service verifies them with
+`JWT_PUBLIC_KEYS` as before. Nothing changes for verifiers. auth-service
+builds the JWS signing input, sends it to `POST /v1/<mount>/sign/<key>` with
+an explicit `key_version` (Ed25519 signs the input itself, no prehash), and
+checks the returned signature against that version's public key before it
+issues the token.
+
+Which version signs: the newest version OpenBao still signs with (at or above
+`min_encryption_version`) whose public key is in auth-service's own
+`JWT_PUBLIC_KEYS`. A version created by a rotation in OpenBao is therefore
+never used before it is listed, and rotating in OpenBao alone cannot produce
+tokens other services refuse. auth-service re-reads the key's public half
+(`GET /v1/<mount>/keys/<key>`) at most once a minute when it signs, on every
+readiness probe, and on a refresh when its last OpenBao call failed or is more
+than 10 s old. No lock is held across an OpenBao call.
+
+Runtime dependency: every sign-in (GitHub, bot, test) and every refresh signs
+in OpenBao. With the transit signer `/readyz` probes OpenBao by reading the
+key, and answers 503 `failing: ["openbao"]` when OpenBao is down or sealed,
+the token cannot read the key, the key is not `ed25519`, or no version is in
+`JWT_PUBLIC_KEYS`. An OpenBao outage therefore takes every auth-service
+replica out of rotation: sign-in, refresh, `/auth/me` and logout are
+unreachable until OpenBao is back. Token verification in the other services
+never calls OpenBao or auth-service, so players with a valid access token keep
+playing until it expires. auth-service starts without OpenBao (it logs a
+warning and stays not ready).
+
+Before the probe notices an outage, requests still reach auth-service.
+Sign-ins then fail (GitHub redirects with `internal_error`, bot and test login
+answer 500). `POST /auth/refresh` asks the signer before it rotates the
+refresh token and answers 503 when OpenBao is known to be failing, so the
+refresh token stays valid for a retry: rotating first and then failing to sign
+would leave the client with an already exchanged token, which revokes the
+family once the grace window is over. The check trusts an OpenBao call that
+succeeded in the last 10 s, so OpenBao failing inside that window, or a token
+that can still read the key but no longer sign, still takes the rotate then
+500 path.
+
+Each OpenBao call has a 5 s timeout, ignores `HTTP_PROXY`, and does not follow
+redirects (the token header would follow them). Errors carry the HTTP status
+and OpenBao's error text, never the token or the signed data. Use `https` for
+`OPENBAO_ADDR` outside local development; auth-service logs a warning at
+startup for plain `http`.
+
+Setup (OpenBao CLI, as an operator):
+
+```sh
+bao secrets enable transit
+bao write -f transit/keys/recess-jwt type=ed25519   # not exportable (the default)
+bao policy write auth-service - <<'POLICY'
+path "transit/keys/recess-jwt" { capabilities = ["read"] }
+path "transit/sign/recess-jwt" { capabilities = ["update"] }
+POLICY
+```
+
+auth-service's token gets only that policy. How the token reaches
+`OPENBAO_TOKEN_FILE` (an OpenBao Agent sidecar, a Kubernetes auth login, a
+mounted Secret) belongs to the deployment. `TestTransitSigner_OpenBao`
+(`services/auth-service/internal/jwt`) runs this setup and policy against a
+real OpenBao.
+
+`JWT_PUBLIC_KEYS` takes SPKI, and transit prints the raw 32-byte key. Prepend
+the fixed Ed25519 SPKI header to get the base64 entry for version `N` (run it
+on the operator's machine: it needs `jq`, which the OpenBao image lacks; the
+octal escapes work in every `printf`):
+
+```sh
+N=1
+bao read -format=json transit/keys/recess-jwt \
+  | jq -r ".data.keys[\"$N\"].public_key" | base64 -d \
+  | { printf '\060\052\060\005\006\003\053\145\160\003\041\000'; cat; } | base64
+```
+
+Rotating with transit replaces the three steps above; no private key is ever
+handled:
+
+1. `bao write -f transit/keys/recess-jwt/rotate`. Nothing changes yet:
+   auth-service keeps signing with the old version, which is the newest one
+   listed.
+2. Add the new version's public key to `JWT_PUBLIC_KEYS` on every service and
+   roll them out, auth-service last: it signs with the new version as soon as
+   it runs with the new list, and a service still on the old list would answer
+   those tokens `token_expired` until its own restart.
+3. Wait at least the access token TTL plus the rollout time, remove the old
+   public key from `JWT_PUBLIC_KEYS` everywhere and roll out. Then retire the
+   old version in OpenBao (`bao write transit/keys/recess-jwt/config
+   min_decryption_version=<new> min_encryption_version=<new>`, then
+   `bao write -f transit/keys/recess-jwt/trim min_available_version=<new>`).
+
+A leaked OpenBao token is a signing oracle, not a leaked key: revoke the token
+(`bao token revoke`), then rotate as above without the wait.
+
+Moving from the local signer: create the transit key, add its public key to
+`JWT_PUBLIC_KEYS` everywhere next to the local one, then switch auth-service
+to `JWT_SIGNER=openbao-transit` with `JWT_SIGNING_KEY` unset. After the TTL,
+drop the local public key from `JWT_PUBLIC_KEYS` and destroy the local private
+key.
+
+Trying it locally: `make up-openbao` (after `make gen-keys`) starts the app
+stack with auth-service on the transit signer, through the opt-in `openbao`
+Compose profile (`docker-compose.openbao.yml`):
+
+1. `openbao-init` (`infra/openbao/init.sh`) initializes and unseals a local
+   OpenBao (in-memory storage, plain http on `data_network`, no published
+   port, same image digest as the integration tests), enables transit,
+   creates `recess-jwt` and the policy above, and writes a token limited to
+   it to the `openbao_token` volume, readable only by auth-service's user.
+   The init output (unseal key, root token) stays in the `openbao_state`
+   volume; the script prints neither.
+2. The script's last line is the key's public half in SPKI form. The target
+   appends it to `JWT_PUBLIC_KEYS` from `.env` for this run only (`.env` is
+   not changed), so every service accepts the tokens, and starts the stack
+   with auth-service set to `JWT_SIGNER=openbao-transit` and no
+   `JWT_SIGNING_KEY`.
+
+Sign in as usual; the `kid` of the `recess_session` cookie is the transit
+key's. `make up` and the other targets keep the local signer. OpenBao keeps
+everything in memory, so after the `openbao` container is recreated or
+restarted (auth-service then fails `/readyz` with `openbao`), run `make
+up-openbao` again: it sets up a new key and restarts the services with its
+public key. `make down` stops these containers too.
 
 #### Rotating a derived key
 

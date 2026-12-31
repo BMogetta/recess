@@ -1,6 +1,7 @@
 package jwt
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"net/http"
@@ -12,13 +13,13 @@ import (
 	"github.com/recess/shared/middleware"
 )
 
-func newTestSigner(t *testing.T) *Signer {
+func newTestSigner(t *testing.T) *LocalSigner {
 	t.Helper()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSigner(priv)
+	s, err := NewLocalSigner(priv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestSigner_Sign(t *testing.T) {
 		t.Fatal(err)
 	}
 	playerID, sid := uuid.New(), uuid.New()
-	token, err := s.Sign(playerID, "alice", "player", sid)
+	token, err := s.Sign(context.Background(), playerID, "alice", "player", sid)
 	if err != nil {
 		t.Fatalf("Sign: %v", err)
 	}
@@ -61,7 +62,7 @@ func TestSigner_Sign(t *testing.T) {
 }
 
 func TestSigner_OtherKeyDoesNotVerify(t *testing.T) {
-	token, err := newTestSigner(t).Sign(uuid.New(), "alice", "player", uuid.New())
+	token, err := newTestSigner(t).Sign(context.Background(), uuid.New(), "alice", "player", uuid.New())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func TestSigner_OtherKeyDoesNotVerify(t *testing.T) {
 }
 
 func TestNewSigner_RefusesBadKey(t *testing.T) {
-	if _, err := NewSigner(nil); err == nil {
+	if _, err := NewLocalSigner(nil); err == nil {
 		t.Error("nil key accepted")
 	}
 }
