@@ -184,7 +184,8 @@ The config file lists configurations as a base profile plus parameters:
   game's rules or move generation moves them too; the history chart shows it.
 - Ratings are a Bradley-Terry fit with draws (Davidson) on an Elo-like scale,
   with 95% parametric bootstrap intervals (the same schedule replayed with
-  outcomes drawn from the fit, then refitted). Every pair that met gets one
+  outcomes drawn from the fit, then refitted; basic intervals, so a sweep
+  reads as a lower bound with room above). Every pair that met gets one
   virtual game split evenly, so a side that wins every game still gets a
   finite rating, but that rating then mostly reflects the number of games:
   compare runs with the same `deals`. Cooperative games report success rate

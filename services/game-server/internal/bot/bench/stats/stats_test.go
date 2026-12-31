@@ -181,6 +181,9 @@ func TestRate_SweepGetsAWidth(t *testing.T) {
 	if r.High[1]-r.Low[1] < 50 {
 		t.Errorf("sweep interval [%.1f, %.1f] is too narrow", r.Low[1], r.High[1])
 	}
+	if r.Elo[1] < r.Low[1]-1e-9 || r.Elo[1] > r.High[1] {
+		t.Errorf("estimate %.1f outside its interval [%.1f, %.1f]", r.Elo[1], r.Low[1], r.High[1])
+	}
 }
 
 func TestFitDavidson_ReportsNonConvergence(t *testing.T) {

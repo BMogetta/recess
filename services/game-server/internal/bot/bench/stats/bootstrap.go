@@ -90,11 +90,18 @@ func Rate(n int, games []Game, opts RatingOptions) (Ratings, error) {
 	if out.Resamples < resamples/2 {
 		return Ratings{}, fmt.Errorf("stats: only %d of %d bootstrap fits succeeded", out.Resamples, resamples)
 	}
+	// Basic (reverse percentile) intervals: [2e - q(1-a/2), 2e - q(a/2)].
+	// Refitting simulated data with the prior shrinks it a second time, so
+	// the bootstrap distribution sits closer to 0 than the estimate; plain
+	// percentiles would then exclude the estimate itself. The basic
+	// interval reflects that shift back around the estimate. For a sweep
+	// (most resamples repeat it) it runs from about the estimate upward,
+	// which reads as the lower bound such a record supports.
 	alpha := (1 - level) / 2
 	out.Low, out.High = make([]float64, n), make([]float64, n)
 	for i := range samples {
-		out.Low[i] = Quantile(samples[i], alpha)
-		out.High[i] = Quantile(samples[i], 1-alpha)
+		out.Low[i] = 2*out.Elo[i] - Quantile(samples[i], 1-alpha)
+		out.High[i] = 2*out.Elo[i] - Quantile(samples[i], alpha)
 	}
 	return out, nil
 }

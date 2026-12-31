@@ -120,8 +120,8 @@ configuration, the seed and every game, so any statistic can be recomputed.
   ` + "`greedy`" + ` (one move of lookahead over uniform random playouts). Neither uses
   the search or the adapter heuristics, so an engine change does not move
   them; a change to a game's rules or move generation does.
-- **Interval**: 95% parametric bootstrap: the same schedule replayed with
-  outcomes drawn from the fitted model, then refitted. Every pair that met
+- **Interval**: 95% parametric bootstrap (basic interval): the same schedule
+  replayed with outcomes drawn from the fitted model, then refitted. Every pair that met
   also gets one virtual game split evenly, which keeps ratings finite when one
   side wins every game. Such a rating mostly reflects how many games were
   played: a 6-0 sweep and a 20-0 sweep give different ratings for the same
