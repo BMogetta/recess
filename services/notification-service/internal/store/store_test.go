@@ -14,11 +14,20 @@ import (
 	"github.com/recess/shared/testutil"
 )
 
+// newTestDB returns a fully migrated database: dsn logs in as the
+// superuser, for seeding, and roleDSN as notification-service's role, which
+// every store under test uses so a missing grant fails here.
+func newTestDB(t *testing.T) (dsn, roleDSN string) {
+	t.Helper()
+	dsn = testutil.NewTestDB(t, testutil.AllMigrations(t)...)
+	return dsn, testutil.NewServiceDSN(t, dsn, testutil.RoleNotification)
+}
+
 func newTestStore(t *testing.T) (*store.Store, uuid.UUID) {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.Migration("009_notifications_source_event_id.up.sql"))
+	dsn, roleDSN := newTestDB(t)
 
-	s, err := store.New(context.Background(), dsn)
+	s, err := store.New(context.Background(), roleDSN)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
@@ -344,9 +353,9 @@ func TestCreateWithActionExpiry(t *testing.T) {
 }
 
 func TestListIsolationBetweenPlayers(t *testing.T) {
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.Migration("009_notifications_source_event_id.up.sql"))
+	dsn, roleDSN := newTestDB(t)
 
-	s, err := store.New(context.Background(), dsn)
+	s, err := store.New(context.Background(), roleDSN)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}

@@ -59,16 +59,10 @@ func TestJoinRoom_Concurrent_RespectsCapacityAndSeats(t *testing.T) {
 	if testing.Short() {
 		t.Skip("requires docker")
 	}
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
-		testutil.Migration("012_room_players_unique_seat.up.sql"),
-	)
+	dsn := testutil.NewTestDB(t, testutil.AllMigrations(t)...)
 	ctx := context.Background()
-	st, err := store.New(ctx, dsn)
+	// The store runs as game-server's database role, as in production.
+	st, err := store.New(ctx, testutil.NewServiceDSN(t, dsn, testutil.RoleGame))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,15 +38,14 @@ All other variables have sensible defaults for local development. See `.env.exam
 
 ### Database Passwords
 
-Three separate database credentials:
-
 | Variable | Purpose |
 |----------|---------|
-| `POSTGRES_PASSWORD` | Superuser (`postgres`), admin only |
-| `RECESS_DB_PASSWORD` | Application user, owns the `recess` database |
+| `POSTGRES_PASSWORD` | Superuser (`postgres`): runs the migrations and owns the schema; admin tooling only (`make seed-test`, pg-backup, pgbouncer's auth lookup) |
+| `RECESS_DB_PASSWORD` | Default password of the six service login roles (`game_server`, `auth_service`, `user_service`, `chat_service`, `rating_service`, `notification_service`) |
+| `<SERVICE>_DB_PASSWORD` | Optional own password for one service role, e.g. `GAME_SERVER_DB_PASSWORD` |
 | `UNLEASH_DB_PASSWORD` | Feature flags user, owns the `unleash` database |
 
-Both application users are created automatically on first Postgres startup by `shared/db/migrations/000_init-databases.sh`.
+Each service connects as its own login role, a member of the service's group role, which reaches only the tables that service uses (`shared/db/README.md`). The roles are created on first Postgres startup: the unleash user by `shared/db/migrations/000_init-databases.sh`, the service login roles by `998_grant_permissions.sh` after the migrations. A volume created before the per-service roles has none of them: run `make reset` once.
 
 ## Running the Project
 

@@ -76,6 +76,14 @@ test in the package shares them. Both run the exact images of
   `testutil.AllMigrations(t)` lists the whole chain, for tests that need the
   complete schema (the EXPLAIN index test in `shared/db`, see
   `docs/database-performance.md`).
+- `testutil.NewServiceDSN(t, dsn, testutil.RoleGame)` returns a connection
+  string to the same database that logs in as a new member of a service's
+  group role (the database needs the whole chain, which creates the roles).
+  Each service's store tests run the store through it and keep `dsn` for
+  seeding, so a query missing a grant fails in the test, and a `role_test.go`
+  asserts a few statements outside the grants are refused
+  (`testutil.AssertPermissionDenied`). Tests of a data migration that need an
+  earlier schema keep the superuser DSN.
 - `testutil.NewTestRedisContainer(t)` returns a client selected on a logical
   database no other test in the package uses, flushed when the test ends. A
   second client for the same test, such as asynq options or an inspector, must

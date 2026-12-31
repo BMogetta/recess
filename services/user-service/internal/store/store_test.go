@@ -18,7 +18,11 @@ import (
 
 type testEnv struct {
 	store store.Store
-	pool  *pgxpool.Pool
+	// pool connects as the superuser, for seeding and assertions.
+	pool *pgxpool.Pool
+	// roleDSN logs in as user-service's role; empty when the store runs as
+	// the superuser (data migration tests on a partial schema).
+	roleDSN string
 }
 
 // migrationsUpToProfileIdentity is the schema the store runs on, before the
@@ -31,21 +35,33 @@ func auditBy(actor uuid.UUID) store.AuditEntry {
 	return store.AuditEntry{ActorID: actor, Action: "test_action", TargetType: "test", TargetID: "t"}
 }
 
+// newTestEnv runs the store as user-service's database role on the full
+// schema, so a query that needs a grant the role lacks fails here.
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, append(migrationsUpToProfileIdentity, testutil.MigrationDefaultAvatars)...)
-	return newTestEnvFromDSN(t, dsn)
+	dsn := testutil.NewTestDB(t, testutil.AllMigrations(t)...)
+	roleDSN := testutil.NewServiceDSN(t, dsn, testutil.RoleUser)
+	env := newEnv(t, roleDSN, dsn)
+	env.roleDSN = roleDSN
+	return env
 }
 
+// newTestEnvFromDSN runs the store as the superuser on dsn, for tests of a
+// data migration that need an earlier schema than the one with the roles.
 func newTestEnvFromDSN(t *testing.T, dsn string) testEnv {
 	t.Helper()
+	return newEnv(t, dsn, dsn)
+}
 
-	s, err := store.New(context.Background(), dsn)
+func newEnv(t *testing.T, storeDSN, adminDSN string) testEnv {
+	t.Helper()
+
+	s, err := store.New(context.Background(), storeDSN)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
 
-	pool, err := pgxpool.New(context.Background(), dsn)
+	pool, err := pgxpool.New(context.Background(), adminDSN)
 	if err != nil {
 		t.Fatalf("failed to connect pool: %v", err)
 	}

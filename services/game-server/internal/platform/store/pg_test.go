@@ -2,7 +2,6 @@ package store_test
 
 import (
 	"context"
-	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,10 +24,19 @@ var storeMigrations = []testutil.Migration{
 	testutil.MigrationResultsUnique,
 }
 
+// newRoleDB returns a fully migrated database: dsn logs in as the
+// superuser, for seeding and assertions, and roleDSN as game-server's role,
+// which the store under test uses so a missing grant fails here.
+func newRoleDB(t *testing.T) (dsn, roleDSN string) {
+	t.Helper()
+	dsn = testutil.NewTestDB(t, testutil.AllMigrations(t)...)
+	return dsn, testutil.NewServiceDSN(t, dsn, testutil.RoleGame)
+}
+
 func newTestStore(t *testing.T) store.Store {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, append(slices.Clone(storeMigrations), testutil.MigrationWithdrawals, testutil.MigrationSimultaneousCommits)...)
-	s, err := store.New(context.Background(), dsn)
+	_, roleDSN := newRoleDB(t)
+	s, err := store.New(context.Background(), roleDSN)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}

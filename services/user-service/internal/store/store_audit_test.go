@@ -7,25 +7,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/recess/services/user-service/internal/store"
-	"github.com/recess/shared/testutil"
 )
 
 func newAuditEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows, testutil.MigrationAuditLogReason)
-	s, err := store.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatalf("store.New: %v", err)
-	}
-	pool, err := pgxpool.New(context.Background(), dsn)
-	if err != nil {
-		t.Fatalf("pool: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return testEnv{store: s, pool: pool}
+	return newTestEnv(t)
 }
 
 // Rows from other services land once per event_id, keep the time of the

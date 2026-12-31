@@ -1,5 +1,6 @@
 // Package db_test proves the query indexes of the shared migrations with
-// EXPLAIN against seeded volumes. The directory holds no Go code otherwise;
+// EXPLAIN against seeded volumes, and checks the service roles' grants
+// against shared/db/README.md. The directory holds no Go code otherwise;
 // the migrations it tests live in shared/db/migrations.
 package db_test
 

@@ -7,13 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
-	"github.com/recess/shared/testutil"
 )
 
 func newFeedbackEnv(t *testing.T) testEnv {
 	t.Helper()
-	migrations := append(migrationsUpToProfileIdentity, testutil.MigrationDefaultAvatars, testutil.MigrationPlayerFeedback)
-	return newTestEnvFromDSN(t, testutil.NewTestDB(t, migrations...))
+	return newTestEnv(t)
 }
 
 func TestFeedbackFlow(t *testing.T) {

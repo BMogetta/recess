@@ -122,7 +122,9 @@ reset:
 
 # Create test players for Playwright and save their IDs.
 # Runs seed-test binary inside a temporary container on data_network
-# so it can reach postgres without exposing any ports.
+# so it can reach postgres without exposing any ports. It writes fixtures
+# across several services' tables, so it connects as the superuser (the
+# role that owns the schema in compose), like the dev seed.
 # Requires: make up-test first. PREBUILT=1 reuses a loaded recess-seed-test.
 # Output: frontend/tests/e2e/.players.json
 seed-test:
@@ -130,7 +132,7 @@ seed-test:
 	$(if $(PREBUILT),,docker build -t recess-seed-test tools/seed-test)
 	docker run --rm \
 		--network data_network \
-		-e DATABASE_URL=postgres://recess:$${RECESS_DB_PASSWORD:-recess}@postgres:5432/recess?sslmode=disable \
+		-e DATABASE_URL=postgres://postgres:$${POSTGRES_PASSWORD:-recess}@postgres:5432/recess?sslmode=disable \
 		recess-seed-test \
 	> frontend/tests/e2e/.players.json
 	@echo "Test players created:"

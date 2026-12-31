@@ -18,14 +18,20 @@ import (
 
 type testEnv struct {
 	store *store.Store
-	pool  *pgxpool.Pool
+	// pool connects as the superuser, for seeding and assertions.
+	pool *pgxpool.Pool
+	// roleDSN logs in as auth-service's role, the one store uses.
+	roleDSN string
 }
 
+// newTestEnv runs the store as auth-service's database role, so a query
+// that needs a grant the role lacks fails here.
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationRefreshFamilies)
+	dsn := testutil.NewTestDB(t, testutil.AllMigrations(t)...)
+	roleDSN := testutil.NewServiceDSN(t, dsn, testutil.RoleAuth)
 
-	s, err := store.New(context.Background(), dsn)
+	s, err := store.New(context.Background(), roleDSN)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)
 	}
@@ -37,7 +43,7 @@ func newTestEnv(t *testing.T) testEnv {
 	}
 	t.Cleanup(pool.Close)
 
-	return testEnv{store: s, pool: pool}
+	return testEnv{store: s, pool: pool, roleDSN: roleDSN}
 }
 
 func (e testEnv) seedAllowedEmail(t *testing.T, email, role string) {
