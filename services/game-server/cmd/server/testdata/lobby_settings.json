@@ -1,0 +1,674 @@
+{
+  "borderwatch": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    },
+    {
+      "key": "game_mode",
+      "label": "Mode",
+      "description": "Base uses the 54 troop cards and 6-card hands. Orders adds the 10 order cards in their own deck and 7-card hands.",
+      "type": "select",
+      "default": "base",
+      "options": [
+        {
+          "value": "base",
+          "label": "Base"
+        },
+        {
+          "value": "orders",
+          "label": "Orders"
+        }
+      ]
+    }
+  ],
+  "bureaucracy": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    }
+  ],
+  "centralyard": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    },
+    {
+      "key": "match_mode",
+      "label": "Match",
+      "description": "Standard is best of 3 rounds (first to 2 Respect Seals). Quick is a single round.",
+      "type": "select",
+      "default": "standard",
+      "options": [
+        {
+          "value": "standard",
+          "label": "Standard (best of 3)"
+        },
+        {
+          "value": "quick",
+          "label": "Quick (1 round)"
+        }
+      ]
+    }
+  ],
+  "containmentprotocol": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    },
+    {
+      "key": "variant",
+      "label": "Mode",
+      "description": "Base uses 5 cable colors (max score 25). Advanced adds the multicolor cables as a 6th system (max score 30).",
+      "type": "select",
+      "default": "base",
+      "options": [
+        {
+          "value": "base",
+          "label": "Base (5 systems)"
+        },
+        {
+          "value": "advanced",
+          "label": "Advanced (6 systems, multicolor)"
+        }
+      ]
+    }
+  ],
+  "rootaccess": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    },
+    {
+      "key": "player_count",
+      "label": "Players",
+      "description": "Number of players in the game (2–5).",
+      "type": "int",
+      "default": "2",
+      "min": 2,
+      "max": 5
+    }
+  ],
+  "tictactoe": [
+    {
+      "key": "room_visibility",
+      "label": "Visibility",
+      "description": "Public rooms appear in the lobby list. Private rooms are hidden — only joinable by code.",
+      "type": "select",
+      "default": "public",
+      "options": [
+        {
+          "value": "public",
+          "label": "Public"
+        },
+        {
+          "value": "private",
+          "label": "Private"
+        }
+      ]
+    },
+    {
+      "key": "allow_spectators",
+      "label": "Spectators",
+      "description": "Allow other players to watch the game without participating.",
+      "type": "select",
+      "default": "no",
+      "options": [
+        {
+          "value": "no",
+          "label": "Not allowed"
+        },
+        {
+          "value": "yes",
+          "label": "Allowed"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_policy",
+      "label": "First move",
+      "description": "Who takes the first turn at the start of a game.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        }
+      ]
+    },
+    {
+      "key": "first_mover_seat",
+      "label": "First mover seat",
+      "description": "Which seat goes first when policy is set to Fixed seat (0 = host).",
+      "type": "int",
+      "default": "0",
+      "min": 0
+    },
+    {
+      "key": "rematch_first_mover_policy",
+      "label": "Rematch first move",
+      "description": "Who takes the first turn on rematches.",
+      "type": "select",
+      "default": "random",
+      "options": [
+        {
+          "value": "random",
+          "label": "Random"
+        },
+        {
+          "value": "fixed",
+          "label": "Fixed seat"
+        },
+        {
+          "value": "game_default",
+          "label": "Decided by the game"
+        },
+        {
+          "value": "winner_first",
+          "label": "Winner goes first"
+        },
+        {
+          "value": "loser_first",
+          "label": "Loser goes first"
+        },
+        {
+          "value": "winner_chooses",
+          "label": "Winner chooses"
+        },
+        {
+          "value": "loser_chooses",
+          "label": "Loser chooses"
+        }
+      ]
+    }
+  ]
+}

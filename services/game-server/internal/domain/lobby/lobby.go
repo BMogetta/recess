@@ -690,14 +690,7 @@ func (svc *Service) buildRoomView(ctx context.Context, room store.Room) (RoomVie
 // game-specific settings declared by the game via LobbySettingsProvider.
 // Game-specific settings take precedence on key collisions.
 func buildDefaultSettings(game engine.Game) map[string]string {
-	settings := engine.DefaultLobbySettings()
-
-	if provider, ok := game.(engine.LobbySettingsProvider); ok {
-		for _, s := range provider.LobbySettings() {
-			settings = upsertSetting(settings, s)
-		}
-	}
-
+	settings := engine.LobbySettingsFor(game)
 	result := make(map[string]string, len(settings))
 	for _, s := range settings {
 		result[s.Key] = s.Default
@@ -705,34 +698,11 @@ func buildDefaultSettings(game engine.Game) map[string]string {
 	return result
 }
 
-// upsertSetting replaces an existing LobbySetting with the same key, or appends it.
-func upsertSetting(settings []engine.LobbySetting, s engine.LobbySetting) []engine.LobbySetting {
-	for i, existing := range settings {
-		if existing.Key == s.Key {
-			settings[i] = s
-			return settings
-		}
-	}
-	return append(settings, s)
-}
-
-// lobbySettingsForGame returns the full merged list of LobbySetting descriptors
-// for a game. Used by validateSetting to look up allowed values and types.
-func lobbySettingsForGame(game engine.Game) []engine.LobbySetting {
-	settings := engine.DefaultLobbySettings()
-	if provider, ok := game.(engine.LobbySettingsProvider); ok {
-		for _, s := range provider.LobbySettings() {
-			settings = upsertSetting(settings, s)
-		}
-	}
-	return settings
-}
-
 // validateSetting checks that key is known and value is valid for the given game.
 // For first_mover_seat it also validates the upper bound against game.MaxPlayers()-1,
 // since the descriptor intentionally omits Max — see engine/lobby_settings.go.
 func validateSetting(key, value string, game engine.Game) error {
-	settings := lobbySettingsForGame(game)
+	settings := engine.LobbySettingsFor(game)
 
 	for _, s := range settings {
 		if s.Key != key {

@@ -68,6 +68,8 @@ Without this, the platform applies its default timeout penalty.
 
 **LobbySettingsProvider** — declare custom pre-game settings the room owner can tune.
 
+The labels a game declares are the English fallback only: the room panel shows each setting's name, description and option labels from the locale files, under `room.settingText.games.<gameId>.<key>` (`label`, `description`, `options.<value>`), or `room.settingText.platform.<key>` for the settings every game shares. After adding or changing a setting, regenerate the fixture with `go test -run TestLobbySettingsFixture . -args -update` in `services/game-server/cmd/server` and add the English and Spanish entries; `cmd/server` fails while the fixture is stale, and `frontend/src/features/room/__tests__/settingText.test.ts` fails on a setting or option without locale strings.
+
 **SettingsInitializer**: read those settings when the match starts.
 
 ```go

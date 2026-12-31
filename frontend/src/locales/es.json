@@ -371,6 +371,90 @@
     "roomTools": "Herramientas de la sala",
     "settingsHostOnly": "Solo el anfitrión puede cambiar esta configuración.",
     "saving": "Guardando...",
+    "settingText": {
+      "platform": {
+        "room_visibility": {
+          "label": "Visibilidad",
+          "description": "Las salas públicas aparecen en la lista del lobby. Las privadas quedan ocultas y solo se entra con el código.",
+          "options": {
+            "public": "Pública",
+            "private": "Privada"
+          }
+        },
+        "allow_spectators": {
+          "label": "Espectadores",
+          "description": "Permite que otros jugadores miren la partida sin participar.",
+          "options": {
+            "no": "No permitidos",
+            "yes": "Permitidos"
+          }
+        },
+        "first_mover_policy": {
+          "label": "Primer turno",
+          "description": "Quién juega primero al comenzar la partida.",
+          "options": {
+            "random": "Al azar",
+            "fixed": "Asiento fijo",
+            "game_default": "Lo decide el juego"
+          }
+        },
+        "first_mover_seat": {
+          "label": "Asiento que empieza",
+          "description": "Qué asiento juega primero cuando la regla es Asiento fijo (0 = anfitrión)."
+        },
+        "rematch_first_mover_policy": {
+          "label": "Primer turno en la revancha",
+          "description": "Quién juega primero en las revanchas.",
+          "options": {
+            "random": "Al azar",
+            "fixed": "Asiento fijo",
+            "game_default": "Lo decide el juego",
+            "winner_first": "Empieza el ganador",
+            "loser_first": "Empieza el perdedor",
+            "winner_chooses": "Elige el ganador",
+            "loser_chooses": "Elige el perdedor"
+          }
+        }
+      },
+      "games": {
+        "borderwatch": {
+          "game_mode": {
+            "label": "Modo",
+            "description": "Base usa las 54 cartas de tropa y manos de 6 cartas. Órdenes agrega las 10 cartas de orden en su propio mazo y manos de 7 cartas.",
+            "options": {
+              "base": "Base",
+              "orders": "Órdenes"
+            }
+          }
+        },
+        "centralyard": {
+          "match_mode": {
+            "label": "Partida",
+            "description": "Estándar es al mejor de 3 rondas (gana el primero en juntar 2 Sellos de Respeto). Rápida es una sola ronda.",
+            "options": {
+              "standard": "Estándar (al mejor de 3)",
+              "quick": "Rápida (1 ronda)"
+            }
+          }
+        },
+        "containmentprotocol": {
+          "variant": {
+            "label": "Modo",
+            "description": "Base usa 5 colores de cable (puntaje máximo 25). Avanzado suma los cables multicolor como 6.º sistema (puntaje máximo 30).",
+            "options": {
+              "base": "Base (5 sistemas)",
+              "advanced": "Avanzado (6 sistemas, multicolor)"
+            }
+          }
+        },
+        "rootaccess": {
+          "player_count": {
+            "label": "Jugadores",
+            "description": "Cantidad de jugadores en la partida (2 a 5)."
+          }
+        }
+      }
+    },
     "chat": "Chat",
     "roomChat": "Chat de sala",
     "noMessages": "Sin mensajes. Escribí /help para ver comandos.",
