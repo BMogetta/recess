@@ -558,7 +558,10 @@ the game's solo rules, `engine.SoloGame`, started from a solo room) sets
 cooperative session with one player: the player's `outcome` is
 `cooperative`, or `forfeit` after a surrender (listed in
 `surrendered_player_ids`), and the team outcome of a surrender or a ready
-timeout is the game's abandoned result (`defeat`). After an admin
+timeout is the game's abandoned result (`defeat`). A solo session that goes
+`SOLO_IDLE_EXPIRY` (default 24 hours) without a move is ended by game-server
+with `ended_by` `timeout`, the `cooperative` outcome and the same abandoned
+result: a finished run, not an aborted one. After an admin
 force-close it is aborted like any session: `solo: true`, no `team`, no
 `cooperative`. `solo` is omitted for every other session, so the field is
 additive within version 1 and consumers that only know cooperative sessions

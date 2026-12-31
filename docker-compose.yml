@@ -206,6 +206,7 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost}
       - TEST_MODE=${TEST_MODE:-false}
       - ALLOW_DEBUG_SCENARIOS=${ALLOW_DEBUG_SCENARIOS:-false}
+      - SOLO_IDLE_EXPIRY=${SOLO_IDLE_EXPIRY:-24h}
       - GRPC_ADDR=:9080
     depends_on:
       postgres:

@@ -375,6 +375,17 @@ a table (every game returns 2 or more, which a `cmd/server` test checks).
   surrender (`forfeit` outcome, never through `Withdrawer`) and on a ready
   timeout. A solo game whose `IsOver` returns no team result is recorded as
   abandoned and the error is logged.
+- An idle run is ended by the platform. Every game-server replica runs a
+  loop (`RunSoloIdleExpiry`, every 5 minutes) that ends each unfinished solo
+  session whose last move is older than `SOLO_IDLE_EXPIRY` (Go duration,
+  default `24h`): `SoloAbandonedResult` (a defeat), `ended_by` `timeout`,
+  the player's `cooperative` outcome, `game.session.finished` through the
+  outbox, the room finished and `game_over` broadcast, like the other finish
+  paths. The finish is one compare-and-set on the session row (unfinished,
+  solo, last move still older than the cutoff) in the same transaction as
+  the result, so two replicas end a run once, and a move that lands first
+  keeps it open. A suspended solo session is ended too (solo sessions cannot
+  be paused).
 - A pause vote is refused (`409`): there is no turn timer to stop.
 - Rematch works as for any casual room: the one vote is every vote, and
   `StartRematch` starts the next solo session at once.
