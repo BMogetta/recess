@@ -158,6 +158,8 @@ func main() {
 			slog.Error("asynq server error", "error", err)
 		}
 	}()
+	// Bot turns run in goroutines, so the ones a restart cut short are gone.
+	runtimeService.ResumeBotTurns(ctx, hub)
 
 	testMode := config.Env("TEST_MODE", "false") == "true"
 

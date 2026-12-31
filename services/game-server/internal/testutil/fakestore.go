@@ -2,6 +2,7 @@ package testutil
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sync"
@@ -561,6 +562,33 @@ func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSes
 	return result, nil
 }
 
+// ListSessionsOnBotTurn returns active, non-suspended casual sessions whose
+// current player is a bot.
+func (f *FakeStore) ListSessionsOnBotTurn(_ context.Context) ([]store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var result []store.GameSession
+	for _, gs := range f.Sessions {
+		if gs.FinishedAt != nil || gs.DeletedAt != nil || gs.SuspendedAt != nil || gs.Mode != store.SessionModeCasual {
+			continue
+		}
+		var state struct {
+			CurrentPlayerID string `json:"current_player_id"`
+		}
+		if json.Unmarshal(gs.State, &state) != nil {
+			continue
+		}
+		id, err := uuid.Parse(state.CurrentPlayerID)
+		if err != nil {
+			continue
+		}
+		if p, ok := f.Players[id]; ok && p.IsBot {
+			result = append(result, gs)
+		}
+	}
+	return result, nil
+}
+
 // --- Moves -------------------------------------------------------------------
 
 func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams) (store.Move, error) {
@@ -842,11 +870,9 @@ func (f *FakeStore) ForceCloseSession(_ context.Context, sessionID uuid.UUID) er
 
 // checkAllVoted es el original — recibe []string, usado para ready players.
 // Compares total vote count (including bots) against total player count.
-// NOTE: The PG store (pg_ready.go) compares array_length(ready_players) against
-// human-only count, which means a bot auto-confirming in a 1v1 with a human
-// triggers consensus before the human votes. This is a known bug in the real DB
-// query that needs a separate fix. The FakeStore intentionally does NOT reproduce
-// this bug to keep existing tests passing — fix both together.
+// The PG store requires every human seat to have voted and ignores bot votes;
+// bots auto-confirm before any human vote, so counting every seat here gives
+// the same result in every flow the runtime has.
 func (f *FakeStore) checkAllVoted(sessionID uuid.UUID, votes []string) bool {
 	gs, ok := f.Sessions[sessionID]
 	if !ok {

@@ -618,6 +618,49 @@ func TestListSessionsNeedingTimer_ExcludesSuspended(t *testing.T) {
 	}
 }
 
+func TestListSessionsOnBotTurn(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	human, _, room := setupRoom(t, s)
+	b, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
+	if err != nil {
+		t.Fatalf("CreateBotPlayer: %v", err)
+	}
+	newSession := func(current uuid.UUID, mode store.SessionMode) store.GameSession {
+		t.Helper()
+		state := []byte(`{"current_player_id":"` + current.String() + `","data":{}}`)
+		gs, err := s.CreateGameSession(ctx, room.ID, "tictactoe", state, nil, mode)
+		if err != nil {
+			t.Fatalf("CreateGameSession: %v", err)
+		}
+		return gs
+	}
+	botTurn := newSession(b.ID, store.SessionModeCasual)
+	newSession(human.ID, store.SessionModeCasual)
+	newSession(b.ID, store.SessionModeRanked)
+	suspended := newSession(b.ID, store.SessionModeCasual)
+	if err := s.SuspendSession(ctx, suspended.ID, "test"); err != nil {
+		t.Fatal(err)
+	}
+	finished := newSession(b.ID, store.SessionModeCasual)
+	if err := s.FinishSession(ctx, finished.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	sessions, err := s.ListSessionsOnBotTurn(ctx)
+	if err != nil {
+		t.Fatalf("ListSessionsOnBotTurn: %v", err)
+	}
+	if len(sessions) != 1 || sessions[0].ID != botTurn.ID {
+		ids := make([]uuid.UUID, len(sessions))
+		for i, gs := range sessions {
+			ids[i] = gs.ID
+		}
+		t.Fatalf("got %v, want only the active casual session on the bot's turn %s", ids, botTurn.ID)
+	}
+}
+
 // --- Results -----------------------------------------------------------------
 
 func TestCreateGameResultAndStats(t *testing.T) {
@@ -1086,6 +1129,36 @@ func TestReadyVotesExcludeBots(t *testing.T) {
 	}
 	if !allReady {
 		t.Error("expected allReady=true with 1 human (bot excluded)")
+	}
+}
+
+// A bot's auto-confirm must not stand in for a human: with two humans and a
+// bot, the game starts only on the second human's vote.
+func TestReadyVotes_BotDoesNotCountForAHuman(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	h1, _ := s.CreatePlayer(ctx, "readyh1-"+uuid.NewString()[:8])
+	h2, _ := s.CreatePlayer(ctx, "readyh2-"+uuid.NewString()[:8])
+	b, _ := s.CreateBotPlayer(ctx, "readybot-"+uuid.NewString()[:8], "")
+	room, _ := s.CreateRoom(ctx, store.CreateRoomParams{
+		Code: uuid.NewString()[:8], GameID: "rootaccess", OwnerID: h1.ID, MaxPlayers: 3,
+	})
+	for i, id := range []uuid.UUID{h1.ID, h2.ID, b.ID} {
+		if err := s.AddPlayerToRoom(ctx, room.ID, id, i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := createSession(t, s, room.ID)
+
+	if _, err := s.VoteReady(ctx, session.ID, b.ID); err != nil {
+		t.Fatalf("VoteReady bot: %v", err)
+	}
+	if all, err := s.VoteReady(ctx, session.ID, h1.ID); err != nil || all {
+		t.Fatalf("first human vote: allReady=%v err=%v, want false", all, err)
+	}
+	if all, err := s.VoteReady(ctx, session.ID, h2.ID); err != nil || !all {
+		t.Fatalf("second human vote: allReady=%v err=%v, want true", all, err)
 	}
 }
 

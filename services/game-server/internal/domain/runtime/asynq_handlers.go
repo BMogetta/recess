@@ -371,6 +371,13 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 		if s.TurnTimeoutSecs == nil || *s.TurnTimeoutSecs <= 0 {
 			continue
 		}
+		// No turn runs before the ready check completes: the last ready vote
+		// arms the first turn timer. Re-arm the ready timer instead, in case
+		// Redis lost it.
+		if h.svc != nil && !h.svc.sessionStarted(ctx, s) {
+			h.timer.ScheduleReady(s.ID, max(time.Until(s.StartedAt.Add(DefaultReadyTimeout)), 0))
+			continue
+		}
 		remaining := time.Until(s.LastMoveAt.Add(time.Duration(*s.TurnTimeoutSecs) * time.Second))
 		if remaining <= 0 {
 			immediate++

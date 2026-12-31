@@ -212,6 +212,18 @@ registry is only a cache: a replica that never saw the add (a restart, or
 another replica handling the move) rebuilds the bot from that row. Ranked
 sessions are never played this way; their bots are bot-runner clients.
 
+A game survives a game-server restart: state, moves, pause and ready votes
+live in Postgres and timers in Asynq. On startup `ReschedulePending` re-arms
+each started session's turn timer with the time left (sessions still in the
+ready check keep only their ready timer), and `ResumeBotTurns` wakes the bot
+on the move in every started casual session, since a bot turn is a goroutine
+that a restart loses. "Started" means every human seat has confirmed ready,
+the same rule the ready vote uses (bot confirmations never stand in for a
+human). A bot or timer move applies only on the turn it was computed for, so
+a turn picked up twice (two replicas, or a timer and a restart) lands once.
+The restart test (`restart_pg_test.go` in the runtime package) stops one
+service mid-game and checks every kind of game on a fresh one.
+
 ## Ranked bot backfill
 
 On each matchmaking tick, the match-service instance holding `queue:lock`
