@@ -1,11 +1,7 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RoundSummary } from '../RoundSummary'
-
-vi.mock('@/hooks/useFocusTrap', () => ({
-  useFocusTrap: () => ({ current: null }),
-}))
 
 const basePlayers = [
   {
@@ -28,6 +24,19 @@ const basePlayers = [
 
 let onDismiss: ReturnType<typeof vi.fn>
 
+function renderSummary(props: Partial<Parameters<typeof RoundSummary>[0]> = {}) {
+  return render(
+    <RoundSummary
+      round={3}
+      winnerId='p1'
+      players={basePlayers}
+      localPlayerId='p2'
+      onDismiss={onDismiss}
+      {...props}
+    />,
+  )
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   onDismiss = vi.fn()
@@ -38,87 +47,74 @@ afterEach(() => {
 })
 
 describe('RoundSummary', () => {
-  it('renders round number and winner', () => {
-    render(<RoundSummary round={3} winnerId='p1' players={basePlayers} onDismiss={onDismiss} />)
-    expect(screen.getByText(/Alice wins the round/)).toBeInTheDocument()
-    // Round label uses i18n key
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  it('is a dialog named by the round and its winner', () => {
+    renderSummary()
+    const dialog = screen.getByRole('dialog', { name: 'Round 3 complete Alice wins the round' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
   })
 
-  it('renders draw when no winner', () => {
-    render(<RoundSummary round={1} winnerId={null} players={basePlayers} onDismiss={onDismiss} />)
-    // With no winner the draw text is shown
-    const headings = screen.getAllByRole('heading')
-    expect(headings.length).toBeGreaterThan(0)
+  it('says so when the local player wins', () => {
+    renderSummary({ localPlayerId: 'p1' })
+    expect(screen.getByTestId('ra-round-summary-title')).toHaveTextContent('You win the round')
   })
 
-  it('renders all player rows', () => {
-    render(<RoundSummary round={1} winnerId='p1' players={basePlayers} onDismiss={onDismiss} />)
-    expect(screen.getByText('Alice')).toBeInTheDocument()
-    expect(screen.getByText('Bob')).toBeInTheDocument()
+  it('renders a drawn round', () => {
+    renderSummary({ winnerId: null })
+    expect(screen.getByTestId('ra-round-summary-title')).toHaveTextContent('Round drawn')
   })
 
-  it('renders token track with correct filled count', () => {
-    const { container } = render(
-      <RoundSummary round={1} winnerId='p1' players={basePlayers} onDismiss={onDismiss} />,
-    )
-    // Alice has 2/3 tokens, Bob has 1/3
-    const filledTokens = container.querySelectorAll('[class*="tokenFilled"]')
-    expect(filledTokens.length).toBe(3) // 2 + 1
+  it('lists every player with tokens, and tags the winner in text', () => {
+    renderSummary()
+    const rows = within(screen.getByTestId('ra-summary-standings')).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('Alice')
+    expect(rows[0]).toHaveTextContent('Round winner')
+    expect(rows[0]).toHaveTextContent('2/3')
+    expect(rows[1]).not.toHaveTextContent('Round winner')
+    expect(rows[1]).toHaveTextContent('1/3')
   })
 
   it('shows backdoor bonus when earned', () => {
-    const players = [{ ...basePlayers[0], earnedBackdoorBonus: true }, basePlayers[1]]
-    render(<RoundSummary round={1} winnerId='p1' players={players} onDismiss={onDismiss} />)
+    renderSummary({ players: [{ ...basePlayers[0], earnedBackdoorBonus: true }, basePlayers[1]] })
     expect(screen.getByText('Backdoor bonus')).toBeInTheDocument()
     expect(screen.getByText(/Alice earned \+1 token/)).toBeInTheDocument()
-  })
-
-  it('shows hand card when present', () => {
-    const players = [{ ...basePlayers[0], handCard: 'ROOT' }, basePlayers[1]]
-    render(<RoundSummary round={1} winnerId='p1' players={players} onDismiss={onDismiss} />)
-    expect(screen.getByText('ROOT')).toBeInTheDocument()
   })
 
   it('calls onDismiss when continue button clicked', async () => {
     vi.useRealTimers()
     const user = userEvent.setup()
-    render(
-      <RoundSummary
-        round={1}
-        winnerId='p1'
-        players={basePlayers}
-        autoDismissMs={999_999}
-        onDismiss={onDismiss}
-      />,
-    )
-    const btn = screen.getByRole('button')
-    await user.click(btn)
+    renderSummary({ autoDismissMs: 999_999 })
+    await user.click(screen.getByTestId('ra-summary-continue'))
     expect(onDismiss).toHaveBeenCalled()
   })
 
-  it('auto-dismisses after timeout', () => {
-    render(
+  it('closes on Escape', async () => {
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    renderSummary({ autoDismissMs: 999_999 })
+    await user.keyboard('{Escape}')
+    expect(onDismiss).toHaveBeenCalled()
+  })
+
+  it('auto-dismisses after timeout, even when the parent re-renders', () => {
+    const { rerender } = renderSummary({ autoDismissMs: 500 })
+    act(() => {
+      vi.advanceTimersByTime(300)
+    })
+    // A new inline callback must not restart the countdown.
+    rerender(
       <RoundSummary
-        round={1}
+        round={3}
         winnerId='p1'
         players={basePlayers}
+        localPlayerId='p2'
         autoDismissMs={500}
-        onDismiss={onDismiss}
+        onDismiss={() => onDismiss()}
       />,
     )
-    // The component uses setInterval(100ms) decrementing remaining.
-    // Wrap in act to flush React state updates from timers.
     act(() => {
-      vi.advanceTimersByTime(600)
+      vi.advanceTimersByTime(300)
     })
     expect(onDismiss).toHaveBeenCalled()
-  })
-
-  it('has accessible dialog role and label', () => {
-    render(<RoundSummary round={1} winnerId='p1' players={basePlayers} onDismiss={onDismiss} />)
-    const dialog = screen.getByRole('dialog')
-    expect(dialog).toHaveAttribute('aria-modal', 'true')
-    expect(dialog).toHaveAttribute('aria-labelledby', 'round-summary-title')
   })
 })

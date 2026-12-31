@@ -521,6 +521,16 @@
         "type": "Por tipo",
         "manual": "Tu orden"
       }
+    },
+    "summary": {
+      "matchOver": "Fin de la partida",
+      "youWon": "Ganaste",
+      "playerWon": "Gana {{name}}",
+      "draw": "Empate",
+      "rating": "Rating {{before}} → {{after}} ({{delta}})",
+      "ratingPending": "Actualizando tu rating…",
+      "ratingUnavailable": "No se pudo cargar tu cambio de rating.",
+      "show": "Ver resumen"
     }
   },
   "profile": {
@@ -726,6 +736,22 @@
     "shortcuts": {
       "square": "Marcar la casilla {{n}}",
       "squares": "Marcar una casilla: la 1 es la de arriba a la izquierda y la 9 la de abajo a la derecha, en orden de lectura"
+    },
+    "summary": {
+      "line": {
+        "rowTop": "la fila de arriba",
+        "rowMiddle": "la fila del medio",
+        "rowBottom": "la fila de abajo",
+        "colLeft": "la columna izquierda",
+        "colCenter": "la columna del medio",
+        "colRight": "la columna derecha",
+        "diagDown": "la diagonal de arriba a la izquierda hacia abajo a la derecha",
+        "diagUp": "la diagonal de arriba a la derecha hacia abajo a la izquierda"
+      },
+      "reasonLine": "Tres en línea en {{line}}.",
+      "reasonFull": "El tablero se llenó sin tres en línea.",
+      "board": "Tablero final: {{cells}}",
+      "winningLine": "Línea ganadora: {{line}} ({{mark}})"
     }
   },
   "rootaccess": {
@@ -819,6 +845,14 @@
       "select": "Seleccionar la carta enfocada; pulsá de nuevo para jugarla. Una carta que necesita objetivo se juega cuando elegís uno",
       "clear": "Quitar la selección de la carta",
       "confirm": "Jugar la carta elegida, una vez elegido su objetivo"
+    },
+    "summary": {
+      "youWinRound": "Ganás la ronda",
+      "roundWinnerTag": "Ganó la ronda",
+      "matchWinnerTag": "Ganó",
+      "tokens": "Access Tokens",
+      "reasonTokens": "Gana el primero en juntar {{n}} Access Tokens.",
+      "lastRound": "Última ronda: {{name}}"
     }
   },
   "centralyard": {
@@ -922,8 +956,6 @@
       "title": "Ronda {{n}} terminada",
       "tie": "Ronda empatada",
       "roundWinner": "{{name}} gana la ronda",
-      "matchWinner": "{{name}} gana la partida",
-      "matchDraw": "La partida termina empatada",
       "reason": {
         "stacks_empty": "Se agotaron tres pilas de fichas",
         "deck_exhausted": "Se agotó el mazo",
@@ -943,7 +975,14 @@
       "bonusTokens": "Cantidad de bonus",
       "goodsTokens": "Cantidad de fichas de mercancía",
       "seals": "Sellos de Respeto",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "youWinRound": "Ganás la ronda",
+      "reasonForfeit": "{{name}} abandonó.",
+      "reasonMatch_one": "Gana el primero en juntar {{count}} Sello de Respeto. Última ronda: {{round}}.",
+      "reasonMatch_other": "Gana el primero en juntar {{count}} Sellos de Respeto. Última ronda: {{round}}.",
+      "reasonDraw": "Nadie llegó a los sellos para ganar. Última ronda: {{round}}.",
+      "sealsOf_one": "{{name}}: {{n}}/{{count}} Sello de Respeto",
+      "sealsOf_other": "{{name}}: {{n}}/{{count}} Sellos de Respeto"
     },
     "rules": {
       "objective": "Objetivo",
@@ -1353,6 +1392,21 @@
       "pass": "Pasar, cuando no tenés ninguna jugada válida",
       "drawTroop": "Robar del mazo de tropas",
       "drawOrder": "Robar del mazo de órdenes"
+    },
+    "summary": {
+      "reason": {
+        "lineAt": "Tres puestos adyacentes: del {{from}} al {{to}}.",
+        "line": "Tres puestos adyacentes.",
+        "majority": "Cinco puestos asegurados.",
+        "stalemateWin": "Los dos pasaron: gana quien tiene más puestos.",
+        "stalemateDraw": "Los dos pasaron con la misma cantidad de puestos.",
+        "forfeit": "{{name}} abandonó."
+      },
+      "finalPosts": "Puestos al final",
+      "postHeld": "Puesto {{n}}: {{name}}",
+      "postContested": "Puesto {{n}}: en disputa",
+      "postsHeld_one": "{{name}}: {{count}} puesto",
+      "postsHeld_other": "{{name}}: {{count}} puestos"
     }
   },
   "boardStage": {

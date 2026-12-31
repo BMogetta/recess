@@ -1,0 +1,101 @@
+/* Backdoor bonus: awarded when exactly one player executed a Backdoor this round */
+.backdoorBonus {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-interactive-glow);
+  border: 1px solid color-mix(in srgb, var(--color-interactive) 20%, transparent);
+  border-radius: var(--radius);
+}
+
+.backdoorLabel {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-interactive-muted);
+}
+
+.backdoorNames {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.standings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.playerRow[data-winner] {
+  border-color: var(--color-interactive-dim);
+  background: var(--color-interactive-glow);
+}
+
+.playerName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.winnerTag {
+  padding: 1px var(--space-2);
+  border: 1px solid var(--color-interactive-dim);
+  border-radius: var(--radius);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.tokenTrack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.token {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--color-interactive-dim);
+  background: transparent;
+}
+
+.token[data-filled] {
+  background: var(--color-interactive);
+  border-color: var(--color-interactive);
+}
+
+.tokenCount {
+  min-width: 28px;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  text-align: right;
+  color: var(--color-text-secondary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,0 +1,46 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+  color: var(--color-text-secondary);
+}
+
+.table th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.table thead th {
+  color: var(--color-text-primary);
+}
+
+/* The round winner's column head: accent and underline, not only colour. */
+.table thead th[data-winner] {
+  color: var(--color-interactive);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.table tr[data-strong] td,
+.table tr[data-strong] th {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

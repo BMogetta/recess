@@ -1,0 +1,10 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lastRound {
+  margin: 0;
+  text-align: center;
+}

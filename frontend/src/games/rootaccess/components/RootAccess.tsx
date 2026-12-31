@@ -639,12 +639,13 @@ export function RootAccess({
           />
         )}
 
-      {/* Round summary overlay */}
-      {showRoundSummary && (
+      {/* The last round of a match shows in the platform's match summary instead. */}
+      {showRoundSummary && !isOver && state.phase !== 'game_over' && (
         <RoundSummary
           round={state.round - 1}
           winnerId={state.round_winner_id}
           players={roundSummaryPlayers}
+          localPlayerId={localPlayerId}
           onDismiss={() => setShowRoundSummary(false)}
         />
       )}

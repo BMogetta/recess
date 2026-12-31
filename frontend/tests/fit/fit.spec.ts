@@ -133,6 +133,62 @@ for (const [game, scenarios] of Object.entries(GAMES)) {
   })
 }
 
+// End of round and end of match summaries: the dialog stays inside the
+// viewport with its headline and actions on screen (a long body scrolls
+// inside the dialog, never the page), at every size and in Spanish.
+const SUMMARIES: [game: string, scenario: string, dialog: string][] = [
+  ['borderwatch', 'gameOver', 'match-summary'],
+  ['centralyard', 'gameOver', 'match-summary'],
+  ['centralyard', 'roundEnd', 'cy-round-summary'],
+  ['rootaccess', 'gameOver', 'match-summary'],
+  ['rootaccess', 'roundEnd', 'ra-round-summary'],
+  ['containmentprotocol', 'victory', 'match-summary'],
+  ['tictactoe', 'gameOver', 'match-summary'],
+]
+
+for (const [game, scenario, dialog] of SUMMARIES) {
+  for (const [width, height] of [[1280, 720], ...NARROW, [390, 844]] as const) {
+    for (const lang of ['en', 'es']) {
+      test(`${game} ${dialog} fits ${width}x${height} (${lang})`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await open(page, game, scenario, 'dark', lang)
+        await page.getByTestId(dialog).waitFor()
+        const m = await page.evaluate(id => {
+          const box = (sel: string) => {
+            const r = document.querySelector(sel)?.getBoundingClientRect()
+            return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null
+          }
+          const body = document.querySelector<HTMLElement>(`[data-testid="${id}-body"]`)
+          return {
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            scrollHeight: document.documentElement.scrollHeight,
+            scrollWidth: document.documentElement.scrollWidth,
+            dialog: box(`[data-testid="${id}"]`),
+            title: box(`[data-testid="${id}-title"]`),
+            actions: box(`[data-testid="${id}-actions"]`),
+            bodyOverflowX: body ? body.scrollWidth - body.clientWidth : 0,
+          }
+        }, dialog)
+        const inside = (b: typeof m.dialog) =>
+          b !== null &&
+          b.top >= 0 &&
+          b.left >= 0 &&
+          b.bottom <= m.innerHeight + 1 &&
+          b.right <= m.innerWidth + 1
+        expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+        if (width >= 1280) {
+          expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+        }
+        expect(inside(m.dialog), 'dialog inside the viewport').toBe(true)
+        expect(inside(m.title), 'headline on screen').toBe(true)
+        expect(inside(m.actions), 'actions on screen').toBe(true)
+        expect(m.bodyOverflowX, 'body scrolls sideways').toBeLessThanOrEqual(1)
+      })
+    }
+  }
+}
+
 // GameTable objects (decks, discard) must stay on the felt and clear of the
 // own hand at every desktop size, with the order deck shown, and on a short
 // window too, also with large hand cards (a taller own seat leaves the felt
