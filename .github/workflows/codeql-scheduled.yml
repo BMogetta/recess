@@ -11,9 +11,23 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   codeql:
+    permissions:
+      contents: read
+      security-events: write
     # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
     uses: ./.github/workflows/codeql.yml # zizmor: ignore[self-repository]
+
+  # Posts the failed run to Discord on push, schedule and push-started
+  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  notify-failure:
+    name: Notify failure
+    needs: [codeql]
+    if: ${{ failure() && !cancelled() }}
+    permissions: {}
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

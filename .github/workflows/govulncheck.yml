@@ -94,3 +94,15 @@ jobs:
       - name: govulncheck (fail on reachable vulnerabilities)
         working-directory: ${{ matrix.module }}
         run: govulncheck ./...
+
+  # Posts the failed run to Discord on push, schedule and push-started
+  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  notify-failure:
+    name: Notify failure
+    needs: [modules, scan]
+    if: ${{ failure() && !cancelled() }}
+    permissions: {}
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

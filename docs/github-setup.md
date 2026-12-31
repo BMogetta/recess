@@ -223,6 +223,20 @@ in a new repository with the same name.
   job (`ACTIONLINT_VERSION` with its sha256, zizmor `version:`); bump those
   by hand. Online zizmor audits can turn the job red when an advisory is
   published against a pinned action: update that action.
+- **Failure notifications (`notify-failure.yml`).** A run nobody watches
+  posts to Discord when it fails: the last job of `ci.yml`, `e2e.yml`,
+  `cd.yml`, `coverage.yml`, `release.yml`, `release-please.yml`,
+  `db-migrate-image.yml`, `asynqmon-mirror.yml`, `govulncheck.yml`,
+  `trivy-images.yml` and `codeql-scheduled.yml` calls it with
+  `if: failure() && !cancelled()`. It posts only for push runs (main,
+  release tags), scheduled runs and `workflow_run` runs started by a push;
+  pull request and manual runs, successes and cancellations post nothing.
+  The message names the workflow, ref, event and commit and links the run.
+  The webhook comes from the `DISCORD_CI_WEBHOOK` secret
+  ([Secrets](#secrets)); when it is unset the job logs a notice and
+  succeeds. `scorecard.yml` has no notification job: `publish_results`
+  limits that workflow to approved actions, and it is not a gate. A new
+  workflow that runs on push to main or on a schedule gets the same job.
 - **Proto check (`Proto check` job in `ci.yml`, part of `CI Success`).**
   Runs `buf lint` and, on PRs, `buf breaking` against the base branch when
   `shared/proto/` or `ci.yml` changes (rules in `shared/proto/buf.yaml`).
@@ -305,6 +319,7 @@ Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
 |---|---|---|
 | `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
 | `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
+| `DISCORD_CI_WEBHOOK` | `notify-failure.yml`, called by the release, CD, CI, E2E, coverage and scheduled workflows | The Discord webhook URL the ArgoCD notifications already post to (or a new one: the Discord channel > Edit channel > Integrations > Webhooks > New webhook > Copy webhook URL). Optional: without it, failure notifications are skipped and the job stays green |
 | `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Without it, uploads from `main` fail silently (`fail_ci_if_error: false`) |
 
 ### Tokens for agent sessions
