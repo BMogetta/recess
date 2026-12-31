@@ -76,8 +76,9 @@ var (
 	feedbackImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
 	appVersionPattern  = regexp.MustCompile(`^[A-Za-z0-9._+-]+$`)
 	// routePattern accepts route templates ("/profile/$playerId"), not
-	// concrete paths, so no ids other than the sender's reach the row.
-	routePattern = regexp.MustCompile(`^/[A-Za-z0-9/$._-]*$`)
+	// concrete paths: segments are letters (a dynamic one starts with $) and
+	// digits are refused, so ids such as UUIDs cannot be stored as the route.
+	routePattern = regexp.MustCompile(`^/([$]?[A-Za-z][A-Za-z._-]*(/[$]?[A-Za-z][A-Za-z._-]*)*)?$`)
 	// feedbackPathPattern is the create route, which needs the larger body.
 	feedbackPathPattern = regexp.MustCompile(`^/api/v1/players/[^/]+/feedback$`)
 )
@@ -245,6 +246,7 @@ func handleGetFeedbackScreenshot(st store.Store) http.HandlerFunc {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
 		h.Set("Cache-Control", "private, no-store")
+		h.Set("Content-Disposition", "inline")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(shot.Data)
 	}

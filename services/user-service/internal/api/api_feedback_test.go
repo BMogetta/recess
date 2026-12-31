@@ -88,7 +88,8 @@ func TestCreateFeedback_RejectsInvalidInput(t *testing.T) {
 		"unknown category":       {"category": "rant"},
 		"empty description":      {"description": ""},
 		"description too long":   {"description": strings.Repeat("a", maxFeedbackDescription+1)},
-		"concrete path as route": {"route": "/profile/0b7e?x=<script>"},
+		"concrete path as route": {"route": "/profile/0b7e9c1a-5d2f-4c3e-9a1b-2f3e4d5c6b7a"},
+		"query in route":         {"route": "/profile/$playerId?x=<script>"},
 		"bad app version":        {"app_version": "1.0 beta"},
 		"gif screenshot":         {"screenshot": screenshot("image/gif", []byte("GIF89a......"))},
 		"type mismatch":          {"screenshot": screenshot("image/jpeg", pngBytes)},
@@ -176,17 +177,34 @@ func TestBodyLimit_LargeOnlyForFeedback(t *testing.T) {
 		t.Fatalf("feedback with a 1 MiB screenshot: expected 201, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// The same size on another route is cut off by the default limit.
-	body := bytes.NewBufferString(`{"reported_id":"` + uuid.NewString() + `","reason":"` + strings.Repeat("a", defaultBodyLimit) + `"}`)
-	req := withAuth(httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v1/players/%s/report", player), body), player, sharedmw.RolePlayer)
+	// Past the feedback limit the body is cut off before decoding.
+	pad := strings.Repeat(" ", feedbackBodyLimit)
+	over := `{"category":"bug","description":"x","app_version":"1","route":"/"` + pad + `}`
+	if code := postRaw(router, feedbackPath(player), player, over); code != http.StatusBadRequest {
+		t.Fatalf("feedback body over the limit: expected 400, got %d", code)
+	}
+
+	// Other routes keep the default limit. Whitespace padding keeps the JSON
+	// valid, so only the body limit can refuse it: the mute handler has no
+	// length check of its own.
+	muted := uuid.NewString()
+	small := `{"muted_id":"` + muted + `"}`
+	mutePath := fmt.Sprintf("/api/v1/players/%s/mute", player)
+	padded := `{"muted_id":"` + muted + `"` + strings.Repeat(" ", defaultBodyLimit) + `}`
+	if code := postRaw(router, mutePath, player, padded); code != http.StatusBadRequest {
+		t.Fatalf("mute body over the default limit: expected 400, got %d", code)
+	}
+	if code := postRaw(router, mutePath, player, small); code >= 300 {
+		t.Fatalf("small mute body: expected success, got %d", code)
+	}
+}
+
+func postRaw(router http.Handler, path string, player uuid.UUID, body string) int {
+	req := withAuth(httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body)), player, sharedmw.RolePlayer)
+	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
-	if rr.Code != http.StatusBadRequest {
-		t.Fatalf("oversized report body: expected 400 from the body limit, got %d", rr.Code)
-	}
-	if len(st.reports) != 0 {
-		t.Fatal("oversized report must not be stored")
-	}
+	return rr.Code
 }
 
 func TestAdminFeedback_RequiresManager(t *testing.T) {
@@ -284,6 +302,7 @@ func TestAdminFeedback_ScreenshotHeaders(t *testing.T) {
 		"X-Content-Type-Options":  "nosniff",
 		"Content-Security-Policy": "default-src 'none'; sandbox",
 		"Cache-Control":           "private, no-store",
+		"Content-Disposition":     "inline",
 	} {
 		if got := rec.Header().Get(header); got != want {
 			t.Errorf("%s = %q, want %q", header, got, want)

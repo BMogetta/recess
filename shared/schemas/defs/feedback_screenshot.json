@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/feedback_screenshot.json",
+  "title": "FeedbackScreenshot",
+  "description": "A screenshot attached to feedback: base64 (standard alphabet, padded) of at most 1 MiB decoded, whose bytes must match content_type.",
+  "type": "object",
+  "properties": {
+    "content_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp"] },
+    "data": { "type": "string", "minLength": 4, "maxLength": 1398104, "pattern": "^[A-Za-z0-9+/]*={0,2}$" }
+  },
+  "required": ["content_type", "data"],
+  "additionalProperties": false
+}

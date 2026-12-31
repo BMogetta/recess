@@ -3,8 +3,10 @@
 --
 -- In-app feedback and bug reports (user-service). A player sends a category,
 -- a description, the app version and the route template of the page they
--- were on, plus an optional screenshot; admins triage them as new, seen or
--- closed. Nothing beyond the sender's player id identifies them.
+-- were on ("/profile/$playerId", never the concrete path), plus an optional
+-- screenshot; admins triage them as new, seen or closed. The only identifier
+-- stored is the sender's player id (what the player writes or captures is
+-- their own choice).
 --
 -- The screenshot is stored inline (bytea, at most 1 MiB, PNG, JPEG or
 -- WebP): the volume is a few small images per player per hour, bounded by

@@ -78,6 +78,9 @@ export type DirectMessage = z.infer<typeof directMessageSchema>
 export const feedbackCategorySchema = z.enum(["bug","suggestion","other"])
 export type FeedbackCategory = z.infer<typeof feedbackCategorySchema>
 
+export const feedbackScreenshotSchema = z.object({ "content_type": z.enum(["image/png","image/jpeg","image/webp"]), "data": z.string().regex(new RegExp("^[A-Za-z0-9+/]*={0,2}$")).min(4).max(1398104) }).strict().describe("A screenshot attached to feedback: base64 (standard alphabet, padded) of at most 1 MiB decoded, whose bytes must match content_type.")
+export type FeedbackScreenshot = z.infer<typeof feedbackScreenshotSchema>
+
 export const feedbackStatusSchema = z.enum(["new","seen","closed"])
 export type FeedbackStatus = z.infer<typeof feedbackStatusSchema>
 
@@ -308,7 +311,7 @@ export const createFeedbackRequestSchema = z.object({
   "description": z.string().min(1),
   "app_version": z.string().min(1),
   "route": z.string().min(1),
-  "screenshot": z.record(z.string(), z.unknown()).optional()
+  "screenshot": feedbackScreenshotSchema.nullish()
 })
 export type CreateFeedbackRequest = z.infer<typeof createFeedbackRequestSchema>
 
