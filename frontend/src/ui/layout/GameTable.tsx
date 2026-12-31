@@ -32,8 +32,8 @@ export interface GameTableProps {
 /**
  * Game-agnostic table layout: a felt that dominates the screen, a seat across
  * it and the player's own seat, both overlapping the felt edges, with table
- * objects beside the board and a floating overlay. Like GameViewport it fits
- * its parent exactly, so the page never scrolls. The felt sits in a rail
+ * objects beside the board and a floating overlay. It fits its parent
+ * exactly, so the page never scrolls. The felt sits in a rail
  * (its border) that drops a shadow onto the room around the table, under a
  * pool of light; the game page paints the room.
  *
@@ -57,7 +57,6 @@ export function GameTable({
   return (
     <div
       className={className ? `${styles.root} ${className}` : styles.root}
-      data-game-viewport=''
       data-game-table=''
       {...testId(tid)}
     >

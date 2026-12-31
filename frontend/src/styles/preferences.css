@@ -55,7 +55,7 @@
 
 /* -----------------------------------------------------------------------------
    Hand card size: the game layouts multiply the own hand's card width by
-   --hand-card-scale (GameViewport, GameTable and games that size their own
+   --hand-card-scale (GameTable and games that size their own
    hand). Card faces are drawn in card units, so their text scales along.
    ----------------------------------------------------------------------------- */
 

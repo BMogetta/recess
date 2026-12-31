@@ -9,7 +9,7 @@
 }
 
 /* A game stage fits the viewport like the real game page does. */
-.root:has([data-game-page] [data-game-viewport]) {
+.root:has([data-game-page] [data-game-table]) {
   height: 100%;
   min-height: 0;
 }

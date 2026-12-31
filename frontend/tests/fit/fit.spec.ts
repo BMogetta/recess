@@ -190,47 +190,56 @@ for (const [game, scenario, dialog] of SUMMARIES) {
 }
 
 // GameTable objects (decks, discard) must stay on the felt and clear of the
-// own hand at every desktop size, with the order deck shown, and on a short
-// window too, also with large hand cards (a taller own seat leaves the felt
-// less height). Only Borderwatch uses GameTable today.
-for (const handSize of ['medium', 'large']) {
-  for (const [width, height] of [...DESKTOP, [1280, 600]] as const) {
-    test(`borderwatch table objects stay on the felt at ${width}x${height}, ${handSize} hand`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height })
-      await open(page, 'borderwatch', 'ordersTargeting')
-      if (handSize !== 'medium') {
-        await page.evaluate(
-          v => document.documentElement.setAttribute('data-hand-size', v),
-          handSize,
-        )
-        await page.waitForTimeout(300)
-      }
-      const m = await page.evaluate(() => {
-        const objects = document.querySelector('[data-testid="gt-objects"]')
-        // The felt's padding box: piles must not spill onto the rail.
-        const feltEl = objects?.parentElement
-        const box = feltEl?.getBoundingClientRect()
-        const rail = feltEl ? Number.parseFloat(getComputedStyle(feltEl).borderTopWidth) : 0
-        const felt = box ? { top: box.top + rail, bottom: box.bottom - rail } : null
-        const items = [
-          ...(objects?.querySelectorAll('[data-testid^="bw-deck"], [data-testid="bw-discard"]') ??
-            []),
-        ].map(el => el.getBoundingClientRect())
-        return {
-          felt: felt ? { top: felt.top, bottom: felt.bottom } : null,
-          top: Math.min(...items.map(r => r.top)),
-          bottom: Math.max(...items.map(r => r.bottom)),
-          count: items.length,
+// own hand at every desktop size, and on a short window too, also with large
+// hand cards (a taller own seat leaves the felt less height). Borderwatch
+// shows its order deck in this scenario, the tallest column of objects.
+const TABLE_OBJECTS: [game: string, scenario: string, piles: number][] = [
+  ['borderwatch', 'ordersTargeting', 3],
+  ['centralyard', 'mid', 2],
+  ['rootaccess', 'mid', 2],
+  ['containmentprotocol', 'mid', 2],
+]
+
+for (const [game, scenario, piles] of TABLE_OBJECTS) {
+  for (const handSize of ['medium', 'large']) {
+    for (const [width, height] of [...DESKTOP, [1280, 600]] as const) {
+      test(`${game} table objects stay on the felt at ${width}x${height}, ${handSize} hand`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await open(page, game, scenario)
+        if (handSize !== 'medium') {
+          await page.evaluate(
+            v => document.documentElement.setAttribute('data-hand-size', v),
+            handSize,
+          )
+          await page.waitForTimeout(300)
         }
+        const m = await page.evaluate(() => {
+          const objects = document.querySelector('[data-testid="gt-objects"]')
+          // The felt's padding box: piles must not spill onto the rail.
+          const feltEl = objects?.parentElement
+          const box = feltEl?.getBoundingClientRect()
+          const rail = feltEl ? Number.parseFloat(getComputedStyle(feltEl).borderTopWidth) : 0
+          const felt = box ? { top: box.top + rail, bottom: box.bottom - rail } : null
+          // Each child of the game's objects wrapper is one pile with its caption.
+          const items = [...(objects?.firstElementChild?.children ?? [])].map(el =>
+            el.getBoundingClientRect(),
+          )
+          return {
+            felt: felt ? { top: felt.top, bottom: felt.bottom } : null,
+            top: Math.min(...items.map(r => r.top)),
+            bottom: Math.max(...items.map(r => r.bottom)),
+            count: items.length,
+          }
+        })
+        expect(m.felt, 'felt').not.toBeNull()
+        expect(m.count, 'piles on the felt').toBe(piles)
+        expect(m.top, 'objects below the felt top').toBeGreaterThanOrEqual((m.felt?.top ?? 0) - 1)
+        expect(m.bottom, 'objects above the felt bottom').toBeLessThanOrEqual(
+          (m.felt?.bottom ?? 0) + 1,
+        )
       })
-      expect(m.felt, 'felt').not.toBeNull()
-      expect(m.count, 'troop deck, order deck and discard').toBe(3)
-      expect(m.top, 'objects below the felt top').toBeGreaterThanOrEqual((m.felt?.top ?? 0) - 1)
-      expect(m.bottom, 'objects above the felt bottom').toBeLessThanOrEqual(
-        (m.felt?.bottom ?? 0) + 1,
-      )
-    })
+    }
   }
 }
