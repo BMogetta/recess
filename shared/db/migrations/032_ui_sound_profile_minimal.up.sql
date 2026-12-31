@@ -1,5 +1,5 @@
 -- =============================================================================
--- 031_ui_sound_profile_minimal.up.sql
+-- 032_ui_sound_profile_minimal.up.sql
 --
 -- The "quiet" UI sound profile is renamed "minimal" (and "retro" is added).
 -- player_settings.settings is JSONB written by user-service; rewrite the
