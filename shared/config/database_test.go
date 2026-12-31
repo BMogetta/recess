@@ -28,10 +28,7 @@ func TestLoadDatabase_URLWithoutFile(t *testing.T) {
 	unsetEnv(t, "DATABASE_URL_FILE")
 	t.Setenv("DATABASE_URL", "postgres://u@db/recess")
 
-	cfg, err := loadDatabase()
-	if err != nil {
-		t.Fatal(err)
-	}
+	cfg := LoadDatabase()
 	if cfg.URL != "postgres://u@db/recess" || cfg.URLFile != "" {
 		t.Errorf("got %+v", cfg)
 	}
