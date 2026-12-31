@@ -1,0 +1,45 @@
+/* Narrow screens scroll the table sideways instead of the page. */
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* One line per row in the list; the detail view shows the full text. */
+.summary {
+  max-width: 28rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shotTag {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: var(--space-4) 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.shotLink {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.shot {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}

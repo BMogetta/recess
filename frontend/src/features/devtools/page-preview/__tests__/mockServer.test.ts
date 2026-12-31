@@ -4,6 +4,7 @@ import {
   allowedEmailSchema,
   auditLogSchema,
   dmConversationSchema,
+  feedbackSchema,
   friendshipViewSchema,
   gameInfoSchema,
   gameSessionSchema,
@@ -58,6 +59,8 @@ const CASES: [string, z.ZodTypeAny][] = [
   [`${API}/admin/allowed-emails`, z.array(allowedEmailSchema)],
   [`${API}/admin/audit-logs?limit=50`, z.array(auditLogSchema)],
   [`${API}/admin/reports?status=pending`, z.array(playerReportSchema)],
+  [`${API}/admin/feedback?status=new`, z.array(feedbackSchema)],
+  [`${API}/admin/feedback`, z.array(feedbackSchema)],
 ]
 
 describe('page preview mock server', () => {

@@ -4,6 +4,7 @@ import type {
   BotProfile,
   DirectMessage,
   DmConversation,
+  Feedback,
   FriendshipView,
   GameInfo,
   GameSession,
@@ -531,6 +532,38 @@ export const REPORTS: PlayerReport[] = [
     created_at: ago(90),
   },
 ]
+
+export const FEEDBACK: Feedback[] = (
+  [
+    [
+      'bug',
+      'new',
+      'The board stopped updating after my phone went to sleep and came back. I had to reload the page to see the last two moves.',
+      '/game/$sessionId',
+      true,
+    ],
+    [
+      'suggestion',
+      'new',
+      'A rematch button on the end-of-game summary would save a trip back to the lobby.',
+      '/rooms/$roomId',
+      false,
+    ],
+    ['other', 'seen', 'Love the new card art in Borderwatch.', '/', false],
+    ['bug', 'closed', 'The friends panel covered the chat input on a small phone.', '/', true],
+  ] as const
+).map(([category, status, description, route, has_screenshot], i) => ({
+  id: `fb-${i + 1}`,
+  player_id: PEOPLE[i % PEOPLE.length].id,
+  category,
+  description,
+  app_version: '1.8.2',
+  route,
+  has_screenshot,
+  status,
+  created_at: at(60 * (i * 7 + 2)),
+  updated_at: at(60 * (i * 7 + 2)),
+}))
 
 export const AUDIT_LOGS: AuditLog[] = (
   [

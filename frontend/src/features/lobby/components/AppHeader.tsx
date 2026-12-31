@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
 import { FRIENDS_ANCHOR_ID, FRIENDS_PANEL_ID } from '@/features/friends/components/FriendsPanel'
 import { usePendingFriendCount } from '@/features/friends/hooks/usePendingFriendCount'
@@ -34,6 +35,7 @@ export function AppHeader({ onLogout }: Props) {
   const player = useAppStore(s => s.player)!
   const { t } = useTranslation()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const notifPopover = usePopover()
   const dmTarget = useAppStore(s => s.dmTarget)
   const friendsOpen = useAppStore(s => s.friendsOpen)
@@ -204,6 +206,9 @@ export function AppHeader({ onLogout }: Props) {
                 {t('header.admin')}
               </Link>
             )}
+            <MenuItem onClick={() => setFeedbackOpen(true)} testId='feedback-menu-item'>
+              {t('header.feedback')}
+            </MenuItem>
             <MenuSeparator />
             <MenuItem danger={true} onClick={onLogout}>
               {t('auth.logout')}
@@ -237,6 +242,11 @@ export function AppHeader({ onLogout }: Props) {
 
       {/* Settings modal */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+
+      {/* Feedback form */}
+      {feedbackOpen && (
+        <FeedbackDialog playerId={player.id} onClose={() => setFeedbackOpen(false)} />
+      )}
     </>
   )
 }

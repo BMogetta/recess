@@ -6,6 +6,7 @@ import { AllowedEmailsTab } from './components/AllowedEmailsTab'
 import { AuditLogTab } from './components/AuditLogTab'
 import { BansTab } from './components/BansTab'
 import { BroadcastTab } from './components/BroadcastTab'
+import { FeedbackTab } from './components/FeedbackTab'
 import { ModerationTab } from './components/ModerationTab'
 import { PlayersTab } from './components/PlayersTab'
 import { RoomsTab } from './components/RoomsTab'
@@ -16,6 +17,7 @@ const Tab = {
   emails: 'emails',
   players: 'players',
   moderation: 'moderation',
+  feedback: 'feedback',
   bans: 'bans',
   rooms: 'rooms',
   audit: 'audit',
@@ -28,6 +30,7 @@ const TAB_LABELS: Record<Tab, string> = {
   emails: 'Allowed Emails',
   players: 'Players',
   moderation: 'Moderation',
+  feedback: 'Feedback',
   bans: 'Bans',
   rooms: 'Rooms',
   audit: 'Audit Log',
@@ -80,6 +83,7 @@ export function Admin() {
         {tab === Tab.moderation && (
           <ModerationTab callerRole={player.role} onBanPlayer={handleBanFromReport} />
         )}
+        {tab === Tab.feedback && <FeedbackTab />}
         {tab === Tab.bans && <BansTab callerRole={player.role} initialPlayerId={banTargetId} />}
         {tab === Tab.rooms && <RoomsTab callerRole={player.role} />}
         {tab === Tab.audit && <AuditLogTab />}
