@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -874,12 +875,68 @@ func TestRematchVotes(t *testing.T) {
 		t.Errorf("expected 2 votes, got %d", len(votes))
 	}
 
-	if err := s.DeleteRematchVotes(ctx, session.ID); err != nil {
+	removed, err := s.DeleteRematchVotes(ctx, session.ID)
+	if err != nil {
 		t.Fatalf("DeleteRematchVotes: %v", err)
+	}
+	if removed != 2 {
+		t.Errorf("expected 2 votes removed, got %d", removed)
 	}
 	votes, _ = s.ListRematchVotes(ctx, session.ID)
 	if len(votes) != 0 {
 		t.Errorf("expected 0 votes after delete, got %d", len(votes))
+	}
+	// A second delete finds nothing: the rematch was already claimed.
+	removed, err = s.DeleteRematchVotes(ctx, session.ID)
+	if err != nil {
+		t.Fatalf("DeleteRematchVotes again: %v", err)
+	}
+	if removed != 0 {
+		t.Errorf("expected 0 votes removed the second time, got %d", removed)
+	}
+}
+
+// Two requests that both counted every vote race to delete them: exactly one
+// removes rows, so only one of them starts the rematch.
+func TestDeleteRematchVotes_ConcurrentClaim(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	owner, guest, room := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+
+	for i := 0; i < 20; i++ {
+		if err := s.UpsertRematchVote(ctx, session.ID, owner.ID); err != nil {
+			t.Fatalf("UpsertRematchVote owner: %v", err)
+		}
+		if err := s.UpsertRematchVote(ctx, session.ID, guest.ID); err != nil {
+			t.Fatalf("UpsertRematchVote guest: %v", err)
+		}
+
+		var wg sync.WaitGroup
+		results := make([]int64, 2)
+		errs := make([]error, 2)
+		for j := range results {
+			wg.Add(1)
+			go func(j int) {
+				defer wg.Done()
+				results[j], errs[j] = s.DeleteRematchVotes(ctx, session.ID)
+			}(j)
+		}
+		wg.Wait()
+
+		winners := 0
+		for j := range results {
+			if errs[j] != nil {
+				t.Fatalf("round %d: DeleteRematchVotes: %v", i, errs[j])
+			}
+			if results[j] > 0 {
+				winners++
+			}
+		}
+		if winners != 1 {
+			t.Fatalf("round %d: expected exactly one claim, got %d (%v)", i, winners, results)
+		}
 	}
 }
 

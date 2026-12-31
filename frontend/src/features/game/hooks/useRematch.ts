@@ -1,9 +1,23 @@
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { ApiError } from '@/lib/api'
 import { sessions } from '@/lib/api/sessions'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
+
+/**
+ * game-server answers 409 with this error (and Retry-After) to a vote sent
+ * while the session is still finishing, right after game_over. It clears
+ * within moments, so the vote is retried instead of shown as an error.
+ */
+const REMATCH_NOT_READY = 'game is not finished yet'
+const REMATCH_RETRIES = 3
+const REMATCH_RETRY_DELAY_MS = 1000
+
+function isRematchNotReady(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409 && e.message === REMATCH_NOT_READY
+}
 
 interface UseRematchOptions {
   sessionId: string
@@ -46,6 +60,8 @@ export function useRematch({ sessionId }: UseRematchOptions): RematchState {
 
   const mutation = useMutation({
     mutationFn: () => sessions.rematch(sessionId),
+    retry: (failures, e) => failures < REMATCH_RETRIES && isRematchNotReady(e),
+    retryDelay: REMATCH_RETRY_DELAY_MS,
     onSuccess: res => {
       setVotedRematch(true)
       setRematchVotes(res.votes)

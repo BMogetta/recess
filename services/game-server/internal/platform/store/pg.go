@@ -1167,15 +1167,33 @@ func (s *PGStore) ListRematchVotes(ctx context.Context, sessionID uuid.UUID) ([]
 	return votes, rows.Err()
 }
 
-func (s *PGStore) DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) error {
-	_, err := s.pool.Exec(ctx,
+// DeleteRematchVotes takes the session row lock before deleting, so two
+// concurrent calls run one after the other: the second waits, then finds the
+// votes gone. Without it each could lock a different vote row first, split
+// the votes between them (both seeing a non-zero count) or deadlock.
+func (s *PGStore) DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) (int64, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("DeleteRematchVotes begin: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx,
+		`SELECT 1 FROM game_sessions WHERE id = $1 FOR UPDATE`, sessionID,
+	); err != nil {
+		return 0, fmt.Errorf("DeleteRematchVotes lock session: %w", err)
+	}
+	tag, err := tx.Exec(ctx,
 		`DELETE FROM rematch_votes WHERE session_id = $1`,
 		sessionID,
 	)
 	if err != nil {
-		return fmt.Errorf("DeleteRematchVotes: %w", err)
+		return 0, fmt.Errorf("DeleteRematchVotes: %w", err)
 	}
-	return nil
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("DeleteRematchVotes commit: %w", err)
+	}
+	return tag.RowsAffected(), nil
 }
 
 // --- Admin stats -------------------------------------------------------------

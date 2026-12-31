@@ -358,7 +358,10 @@ type Store interface {
 	// Rematch
 	UpsertRematchVote(ctx context.Context, sessionID, playerID uuid.UUID) error
 	ListRematchVotes(ctx context.Context, sessionID uuid.UUID) ([]RematchVote, error)
-	DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) error
+	// DeleteRematchVotes removes the session's votes and returns how many it
+	// removed. Of two requests that both counted every vote, only one removes
+	// any rows, so the caller that gets a non-zero count owns the rematch.
+	DeleteRematchVotes(ctx context.Context, sessionID uuid.UUID) (int64, error)
 
 	// Pause / resume votes
 	VotePause(ctx context.Context, sessionID uuid.UUID, playerID uuid.UUID) (allVoted bool, err error)
