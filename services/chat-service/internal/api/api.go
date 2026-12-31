@@ -9,11 +9,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/riandyrn/otelchi"
 )
 
 // UserChecker abstracts the gRPC call to user-service that decides whether a
@@ -80,20 +80,20 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 
-	// --- Room chat -----------------------------------------------------------
-	r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
-	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
-	r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
-	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide)), sharedmw.Audited(audit.ActionMessageHidden)).
-		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
+		// --- Room chat -----------------------------------------------------------
+		r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
+		r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
+		r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
+		r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide)), sharedmw.Audited(audit.ActionMessageHidden)).
+			Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
-	// --- Direct messages -----------------------------------------------------
-	r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
-	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
-	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
-	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
-	r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
-	r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
+		// --- Direct messages -----------------------------------------------------
+		r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
+		r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
+		r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
+		r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
+		r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
+		r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
 	}) // end auth group
 
 	return r

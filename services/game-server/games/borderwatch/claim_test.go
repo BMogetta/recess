@@ -1,9 +1,10 @@
 package borderwatch
 
 import (
-	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"testing"
+
+	"github.com/recess/game-server/internal/bot/arena"
 )
 
 // claimTable gives alice (seat 0) a full side on post 0 and bob the given

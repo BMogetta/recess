@@ -1,10 +1,11 @@
 package centralyard
 
 import (
-	"github.com/recess/game-server/internal/bot/arena"
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/recess/game-server/internal/bot/arena"
 
 	"github.com/recess/game-server/internal/domain/engine"
 )

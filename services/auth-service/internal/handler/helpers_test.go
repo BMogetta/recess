@@ -11,11 +11,11 @@ func TestMaskEmail(t *testing.T) {
 		want  string
 	}{
 		{"alice@example.com", "al***@example.com"},
-		{"ab@example.com", "***@example.com"},     // len == 2, falls into <=2 branch
-		{"a@example.com", "***@example.com"},    // len <= 2
-		{"@example.com", "***"},                  // at == 0
-		{"noemail", "***"},                       // no @
-		{"", "***"},                              // empty
+		{"ab@example.com", "***@example.com"}, // len == 2, falls into <=2 branch
+		{"a@example.com", "***@example.com"},  // len <= 2
+		{"@example.com", "***"},               // at == 0
+		{"noemail", "***"},                    // no @
+		{"", "***"},                           // empty
 		{"alice+tag@example.com", "al***@example.com"},
 	}
 	for _, tt := range tests {
@@ -125,6 +125,9 @@ type responseRecorder struct {
 	body    []byte
 }
 
-func (r *responseRecorder) Header() http.Header         { return r.headers }
-func (r *responseRecorder) WriteHeader(s int)            { r.status = s }
-func (r *responseRecorder) Write(b []byte) (int, error)  { r.body = append(r.body, b...); return len(b), nil }
+func (r *responseRecorder) Header() http.Header { return r.headers }
+func (r *responseRecorder) WriteHeader(s int)   { r.status = s }
+func (r *responseRecorder) Write(b []byte) (int, error) {
+	r.body = append(r.body, b...)
+	return len(b), nil
+}

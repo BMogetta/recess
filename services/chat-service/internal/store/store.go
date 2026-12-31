@@ -45,12 +45,12 @@ type DirectMessage struct {
 
 // DMConversation represents a unique DM conversation partner with summary info.
 type DMConversation struct {
-	OtherPlayerID  uuid.UUID  `json:"other_player_id"`
-	OtherUsername  string     `json:"other_username"`
-	OtherAvatarURL *string    `json:"other_avatar_url,omitempty"`
-	LastMessage    string     `json:"last_message"`
-	LastMessageAt  time.Time  `json:"last_message_at"`
-	UnreadCount    int        `json:"unread_count"`
+	OtherPlayerID  uuid.UUID `json:"other_player_id"`
+	OtherUsername  string    `json:"other_username"`
+	OtherAvatarURL *string   `json:"other_avatar_url,omitempty"`
+	LastMessage    string    `json:"last_message"`
+	LastMessageAt  time.Time `json:"last_message_at"`
+	UnreadCount    int       `json:"unread_count"`
 }
 
 // --- Store interface ---------------------------------------------------------

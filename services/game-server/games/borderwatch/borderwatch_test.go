@@ -1,11 +1,12 @@
 package borderwatch
 
 import (
-	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/recess/game-server/internal/bot/arena"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"

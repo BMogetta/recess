@@ -50,8 +50,8 @@ func signToken(t *testing.T, claims Claims, key ed25519.PrivateKey) string {
 
 func validClaims(playerID uuid.UUID) Claims {
 	return Claims{
-		PlayerID: playerID,
-		Username: "testuser",
+		PlayerID:  playerID,
+		Username:  "testuser",
 		Role:      RolePlayer,
 		SessionID: uuid.NewString(),
 		RegisteredClaims: jwt.RegisteredClaims{

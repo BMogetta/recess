@@ -62,7 +62,7 @@ func TestCreateAndGet(t *testing.T) {
 
 	payload, _ := json.Marshal(store.PayloadFriendRequest{
 		FromPlayerID: uuid.New().String(),
-		FromUsername:  "alice",
+		FromUsername: "alice",
 	})
 
 	created, err := s.Create(ctx, store.CreateParams{
@@ -318,7 +318,7 @@ func TestCreateWithActionExpiry(t *testing.T) {
 	expiry := time.Now().Add(24 * time.Hour).Truncate(time.Microsecond)
 	payload, _ := json.Marshal(store.PayloadRoomInvitation{
 		FromPlayerID: uuid.New().String(),
-		FromUsername:  "bob",
+		FromUsername: "bob",
 		RoomID:       uuid.New().String(),
 		RoomCode:     "ABCD",
 		GameID:       "tictactoe",

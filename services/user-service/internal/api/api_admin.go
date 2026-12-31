@@ -91,7 +91,7 @@ func handleListAllowedEmails(st store.Store) http.HandlerFunc {
 }
 
 type addAllowedEmailRequest struct {
-	Email string          `json:"email"`
+	Email string           `json:"email"`
 	Role  store.PlayerRole `json:"role"`
 }
 

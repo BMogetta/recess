@@ -172,7 +172,7 @@ func TestListAllowedEmails(t *testing.T) {
 	router := newTestRouter(st)
 
 	manager := st.addPlayer(store.RoleManager)
-	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
+	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{
 		Email: "a@test.com",
 		Role:  store.RolePlayer,
 	}, store.AuditEntry{}); err != nil {
@@ -269,7 +269,7 @@ func TestRemoveAllowedEmail(t *testing.T) {
 	router := newTestRouter(st)
 
 	manager := st.addPlayer(store.RoleManager)
-	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
+	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{
 		Email: "rm@test.com",
 		Role:  store.RolePlayer,
 	}, store.AuditEntry{}); err != nil {

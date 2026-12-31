@@ -8,9 +8,9 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/testutil"
+	"github.com/redis/go-redis/v9"
 )
 
 func newTestStore(t *testing.T) (*Store, *redis.Client, *miniredis.Miniredis, *testutil.FakeStore) {

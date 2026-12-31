@@ -1,11 +1,12 @@
 package borderwatch
 
 import (
-	"github.com/recess/game-server/internal/bot/arena"
 	"math/bits"
 	"math/rand"
 	"sort"
 	"testing"
+
+	"github.com/recess/game-server/internal/bot/arena"
 )
 
 // identity is a (faction, value) pair: what a Troop card is, or what a Wild

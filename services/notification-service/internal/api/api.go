@@ -12,10 +12,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/recess/notification-service/internal/store"
 	apierrors "github.com/recess/shared/errors"
 	sharedmw "github.com/recess/shared/middleware"
 	sharedws "github.com/recess/shared/ws"
-	"github.com/recess/notification-service/internal/store"
 )
 
 const (

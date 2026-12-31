@@ -392,4 +392,3 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 	}
 	slog.Info("turn timer: reschedule pending complete", "rescheduled", rescheduled, "immediate", immediate)
 }
-

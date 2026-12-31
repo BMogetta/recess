@@ -26,9 +26,11 @@ func (g *stubGame) MaxPlayers() int { return 2 }
 func (g *stubGame) Init(players []engine.Player) (engine.GameState, error) {
 	return engine.GameState{CurrentPlayerID: players[0].ID, Data: map[string]any{}}, nil
 }
-func (g *stubGame) ValidateMove(engine.GameState, engine.Move) error              { return nil }
-func (g *stubGame) ApplyMove(s engine.GameState, _ engine.Move) (engine.GameState, error) { return s, nil }
-func (g *stubGame) IsOver(engine.GameState) (bool, engine.Result)                 { return false, engine.Result{} }
+func (g *stubGame) ValidateMove(engine.GameState, engine.Move) error { return nil }
+func (g *stubGame) ApplyMove(s engine.GameState, _ engine.Move) (engine.GameState, error) {
+	return s, nil
+}
+func (g *stubGame) IsOver(engine.GameState) (bool, engine.Result) { return false, engine.Result{} }
 
 type stubRegistry struct{ games map[string]engine.Game }
 

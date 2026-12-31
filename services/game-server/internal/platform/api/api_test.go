@@ -494,7 +494,6 @@ func TestGetSessionHistory_InvalidID(t *testing.T) {
 	}
 }
 
-
 // Maintenance mode lets admins through on admin routes and force-close only.
 func TestIsModerationRoute(t *testing.T) {
 	sid := uuid.NewString()

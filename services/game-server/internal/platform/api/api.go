@@ -12,8 +12,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/redis/go-redis/v9"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
@@ -23,6 +21,8 @@ import (
 	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/redis/go-redis/v9"
+	"github.com/riandyrn/otelchi"
 )
 
 // NewRouter builds and returns the main HTTP router.
