@@ -86,25 +86,6 @@ export const GAMES: GameInfo[] = [
     cooperative: true,
   },
   { id: 'tictactoe', name: 'TicTacToe', min_players: 2, max_players: 2, settings: [] },
-  {
-    id: 'centralyard',
-    name: 'Central Yard',
-    min_players: 2,
-    max_players: 5,
-    settings: [
-      {
-        key: 'first_mover_policy',
-        label: 'First player',
-        description: 'Who takes the first turn.',
-        type: 'select',
-        default: 'random',
-        options: [
-          { value: 'random', label: 'Random' },
-          { value: 'fixed', label: 'Fixed seat' },
-        ],
-      },
-    ],
-  },
 ]
 
 function roomPlayer(
@@ -209,14 +190,14 @@ const roomScenarios: Record<RoomScenario, () => GetRoomResponse> = {
     settings: {},
   }),
   five: () => ({
-    room: { ...ROOM.room, game_id: 'centralyard', max_players: 5 },
+    room: { ...ROOM.room, game_id: 'containmentprotocol', max_players: 5 },
     players: [
       ROOM.players[0],
       roomPlayer(PEOPLE[0], 1),
       roomPlayer({ id: 'p-longname', username: 'theverylongusername_42' }, 2),
       roomPlayer({ id: 'p-bot', username: 'sentinel' }, 3, { is_bot: true, bot_profile: 'medium' }),
     ],
-    settings: { first_mover_policy: 'random' },
+    settings: {},
   }),
   spectator: () => ({
     ...ROOM,
