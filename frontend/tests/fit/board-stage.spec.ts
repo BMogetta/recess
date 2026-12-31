@@ -167,8 +167,25 @@ test('keeps the zoom controls in the top-left corner, clear of the board and sea
 test.describe('on the tilted table', () => {
   async function openTilted(page: Page) {
     await open(page)
-    await page.evaluate(() => document.documentElement.setAttribute('data-table-tilt', 'tilted'))
-    await page.waitForTimeout(600)
+    // The plane leans in with a 480ms transition that starts on the next
+    // style recalc, which a busy CI runner can push back by a few hundred
+    // milliseconds. Measured mid-transition, the marker keeps moving with
+    // the plane after the start point is read, and the zoom check fails by
+    // several pixels. Start the transition here (reading the computed
+    // transform flushes the style) and wait for it to finish, plus for web
+    // fonts, which can still resize the seats and re-fit the stage.
+    await page.evaluate(async () => {
+      document.documentElement.setAttribute('data-table-tilt', 'tilted')
+      const plane = document.querySelector<HTMLElement>('[data-table-plane]')
+      if (!plane) throw new Error('no table plane')
+      getComputedStyle(plane).transform
+      await document.fonts.ready
+      // A transition replaced mid-way (its end value changed) rejects
+      // `finished` and starts a new one, so wait until none is left.
+      for (let a = plane.getAnimations(); a.length > 0; a = plane.getAnimations()) {
+        await Promise.allSettled(a.map(x => x.finished))
+      }
+    })
     await page.evaluate(() => {
       const content = document.querySelector<HTMLElement>('[data-testid="bw-stage-content"]')
       if (!content) throw new Error('no stage content')
@@ -179,11 +196,25 @@ test.describe('on the tilted table', () => {
     })
   }
 
+  /** Marker position once it has held still for a few frames. */
   function marker(page: Page) {
-    return page.evaluate(() => {
-      const r = document.getElementById('tilt-marker')?.getBoundingClientRect()
-      if (!r) throw new Error('no marker')
-      return { x: r.left, y: r.top }
+    return page.evaluate(async () => {
+      const read = () => {
+        const r = document.getElementById('tilt-marker')?.getBoundingClientRect()
+        if (!r) throw new Error('no marker')
+        return { x: r.left, y: r.top }
+      }
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+      let last = read()
+      let still = 0
+      for (let i = 0; i < 120 && still < 3; i++) {
+        await frame()
+        const p = read()
+        still = Math.abs(p.x - last.x) < 0.01 && Math.abs(p.y - last.y) < 0.01 ? still + 1 : 0
+        last = p
+      }
+      if (still < 3) throw new Error('tilt marker did not settle')
+      return last
     })
   }
 
@@ -195,7 +226,6 @@ test.describe('on the tilted table', () => {
     for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60)
     await page.keyboard.up('Control')
     await expect.poll(() => zoom(page)).toBeGreaterThan(1.2)
-    await page.waitForTimeout(250)
     const zoomed = await marker(page)
     // Same tolerance as on the flat table: wheel steps round to whole pixels.
     expect(Math.abs(zoomed.x - start.x), 'zoom keeps x under the cursor').toBeLessThan(3)
