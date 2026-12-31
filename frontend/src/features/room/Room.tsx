@@ -197,6 +197,9 @@ export function Room({ roomId }: { roomId: string }) {
     refreshRef.current()
 
     const off = gateway.on(event => {
+      // A reconnect (a gateway restart, a dropped network) may have missed
+      // room events: refetch the view, which also catches a game that started.
+      if (event.type === 'ws_connected') refreshRef.current()
       if (event.type === 'player_joined' || event.type === 'player_left') refreshRef.current()
       if (event.type === 'game_started') {
         if (!startingRef.current) {
