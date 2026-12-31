@@ -1,8 +1,8 @@
-/* Containment Protocol inside the GameViewport. Wide screens: the systems
-   and supplies sit in the side rail, teammates' hands fill the board in one
-   row, the own hand docks at the bottom. At 768px the table folds into a
-   strip above the board and teammates wrap into two columns. Card sizes
-   come from --cp-card-size, solved per region from container units. */
+/* Containment Protocol on a GameTable: teammates sit across the table with
+   their open hands dipping over the rail, the supplies, systems and discards
+   lie on the felt in a BoardStage, the module deck beside them, and the own
+   (hidden) hand straddles the near rail with a slim status bar beside it.
+   Card sizes come from --cp-card-size (the module card height). */
 
 /* Registered as a length so each region resolves its container units where
    it declares the size; cards nest their own containers, and an unregistered
@@ -13,208 +13,32 @@
   initial-value: 90px;
 }
 
-.viewport {
-  --cp-gap: var(--space-2);
-  color: var(--color-text-primary);
-}
+/* ---- Teammates (top seat) ------------------------------------------------- */
 
-.actionsStack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-4);
-  min-height: var(--space-5);
-  font-size: var(--text-sm);
-}
-
-.turn {
-  font-family: var(--font-display);
-  letter-spacing: 0.06em;
-  color: var(--color-interactive);
-}
-
-.lastAction {
-  color: var(--color-text-secondary);
-}
-
-.table {
-  --cp-card-size: clamp(44px, 9cqh, 76px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--cp-gap);
-}
-
-.supplies {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-bg-surface);
-}
-
-.tokenGroup {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.tokenLabel {
-  min-width: 56px;
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
-.tokens {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.scanToken {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--color-sheet-tint-blue);
-  border: 1px solid var(--color-border-bright);
-}
-
-.scanToken[data-spent="true"] {
-  background: transparent;
-  opacity: 0.4;
-}
-
-.tokenCount {
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
-}
-
-.faultToken {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  border: 1px solid var(--color-border-bright);
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
-  opacity: 0.5;
-}
-
-.faultToken[data-triggered="true"] {
-  background: color-mix(in srgb, var(--color-danger) 25%, transparent);
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-  opacity: 1;
-}
-
-.deck {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.deckPile {
-  --card-w-sm: var(--space-6);
-  display: inline-flex;
-}
-
-.finalRound {
-  padding: var(--space-1) var(--space-2);
-  border-radius: 4px;
-  border: 1px solid var(--color-warning);
-  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-}
-
-.systems {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-table);
-}
-
-.stackList {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.emptyStack {
-  --cp-tint: var(--color-border-bright);
-  display: block;
-  width: calc(var(--cp-card-size) * 0.71);
-  height: var(--cp-card-size);
-  border: 2px dashed var(--cp-tint);
-  border-radius: 8px;
-}
-
-.stackName {
-  font-size: var(--text-xs);
-  color: var(--color-text-primary);
-}
-
-.score {
-  margin: 0;
-  text-align: center;
-  font-family: var(--font-display);
-  font-size: var(--text-base);
-  color: var(--color-text-primary);
-}
-
-/* One row of teammates. A panel's fixed part (header, clue pips, padding
-   and room for the clue panel) is reserved, the cards get the rest of the
-   height, capped so the largest hand fits the panel width. */
+/* One row of teammates. Cards take the hand card height of the table, capped
+   so the largest hand fits a teammate's share of the width. */
 .teammates {
   --cp-cols: 3;
-  --cp-rows: 1;
   --cp-hand: 4;
-  --cp-panel-fixed: calc(var(--space-12) * 2);
   --cp-card-size: clamp(
-    36px,
+    40px,
     min(
-      calc(100cqh / var(--cp-rows) - var(--cp-panel-fixed)),
+      calc(var(--gt-card-w) * 1.15),
       calc(
-        (100cqw / var(--cp-cols) - var(--space-6) - var(--space-2) * var(--cp-hand)) /
+        (100cqw / var(--cp-cols) - var(--space-8) - var(--space-2) * var(--cp-hand)) /
         var(--cp-hand) /
         0.71
       )
     ),
-    104px
+    100px
   );
   display: grid;
-  grid-template-columns: repeat(var(--cp-cols), minmax(0, 1fr));
-  align-content: center;
-  gap: var(--cp-gap);
-  width: 100%;
-  max-height: 100%;
+  grid-template-columns: repeat(var(--cp-cols), minmax(0, max-content));
+  justify-content: center;
+  align-items: end;
+  gap: var(--space-3);
+  max-width: 100%;
+  color: var(--color-text-primary);
 }
 
 .teammates[data-hand="5"] {
@@ -231,44 +55,21 @@
   --cp-cols: 4;
 }
 .teammates[data-count="5"] {
-  --cp-cols: 3;
-  --cp-rows: 2;
+  --cp-cols: 5;
 }
 
-/* An open clue panel needs room in its row: cards shrink while it shows. */
-.teammates:has(.cluePanel) {
-  --cp-panel-fixed: calc(var(--space-12) * 4);
-}
-
-.player,
-.ownHand {
+.player {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
+  padding: var(--space-1) var(--space-2) 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: var(--color-bg-surface);
 }
 
-.ownHand {
-  /* The own hand follows the player's hand card size preference. */
-  --cp-card-size: calc(clamp(48px, 11cqh, 96px) * var(--hand-card-scale));
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-4);
-}
-
-.ownHand .playerHeader {
-  flex-direction: column;
-  align-items: flex-start;
-  max-width: 14rem;
-}
-
-.player[data-current="true"],
-.ownHand[data-current="true"] {
+.player[data-current="true"] {
   border-color: var(--color-interactive);
   box-shadow: 0 0 0 1px var(--color-interactive-glow);
 }
@@ -282,7 +83,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
 }
 
 .playerName {
@@ -291,6 +92,7 @@
   gap: var(--space-2);
   font-weight: var(--font-weight-bold);
   font-size: var(--text-sm);
+  color: var(--color-text-primary);
 }
 
 .turnMarker {
@@ -326,15 +128,25 @@
   flex: none;
 }
 
+/* Opens over the felt under the teammate's hand, so choosing a clue never
+   pushes the table down. */
 .cluePanel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 50%;
+  z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-width: 0;
+  width: max-content;
+  max-width: min(22rem, 90cqw);
   margin: 0;
-  padding: var(--space-2) 0 0;
-  border: none;
-  border-top: 1px solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card-raised);
+  transform: translateX(-50%);
 }
 
 .cluePanel > button {
@@ -393,23 +205,158 @@
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
-.actions {
+/* ---- Table objects -------------------------------------------------------- */
+
+.deck {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
   gap: var(--space-2);
 }
 
-.hint {
+.deckLabel {
+  max-width: 7rem;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ---- The centre of the table (on the BoardStage) -------------------------- */
+
+/* Fixed natural size: the stage scales it to the felt. */
+.centre {
+  --cp-card-size: 96px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  color: var(--color-text-primary);
+}
+
+.supplies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-6);
+}
+
+.tokenGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tokenLabel {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.tokens {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.scanToken {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--color-sheet-tint-blue);
+  border: 1px solid var(--color-border-bright);
+}
+
+.scanToken[data-spent="true"] {
+  background: transparent;
+  opacity: 0.4;
+}
+
+.tokenCount {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
 
-.discard {
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
+.faultToken {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border-bright);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  opacity: 0.5;
+}
+
+.faultToken[data-triggered="true"] {
+  background: color-mix(in srgb, var(--color-danger) 25%, transparent);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  opacity: 1;
+}
+
+.finalRound {
+  padding: var(--space-1) var(--space-2);
+  border-radius: 4px;
+  border: 1px solid var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.systems {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.stackList {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.emptyStack {
+  --cp-tint: var(--color-border-bright);
+  display: block;
+  width: calc(var(--cp-card-size) * 0.71);
+  height: var(--cp-card-size);
+  border: 2px dashed var(--cp-tint);
   border-radius: 8px;
-  background: var(--color-bg-surface);
+}
+
+.stackName {
+  font-size: var(--text-xs);
+  color: var(--color-text-primary);
+}
+
+.score {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+}
+
+/* Discards: one column per colour, under the systems they belong to. */
+.discard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .sectionTitle {
@@ -421,10 +368,10 @@
 }
 
 .discardGroups {
-  --cp-card-size: calc(var(--space-12) * 1.25);
+  --cp-card-size: 56px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  grid-template-columns: repeat(5, 92px);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -432,12 +379,12 @@
 
 .discardGroup {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1);
 }
 
 .discardColor {
-  min-width: 64px;
   font-size: var(--text-xs);
   color: var(--color-text-primary);
 }
@@ -445,26 +392,148 @@
 .discardValues {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
+}
+
+/* ---- Own seat and status bar ---------------------------------------------- */
+
+/* The hidden hand centered on the rail, the plate and status bar to its
+   left. The side columns mirror each other so the hand stays centered. */
+.seat {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, calc(var(--gt-hand-card-w) * 6))
+    minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--space-3);
+  /* The own hand follows the hand card size preference, like every hand. */
+  --cp-card-size: var(--gt-card-h);
+}
+
+.seat[data-current="true"] .plate {
+  color: var(--color-interactive);
+}
+
+/* Absolute inside its grid column, so a long status grows up over the rail
+   instead of making the seat (and so the table) change height. */
+.seatInfo {
+  position: absolute;
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+/* Spectators have no hand: the status bar alone, centered on the near rail. */
+.seat[data-spectator] {
+  display: flex;
+  justify-content: center;
+}
+
+.seat[data-spectator] .seatInfo {
+  position: static;
+  align-items: center;
+}
+
+.plate {
+  display: flex;
+}
+
+.handArea {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+
+.statusBar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  background: color-mix(in srgb, var(--color-bg-elevated) 94%, transparent);
+  border: 1px solid var(--color-border-bright);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: var(--shadow-card-raised);
+  backdrop-filter: blur(6px);
+}
+
+.statusBar[data-turn] {
+  border-color: color-mix(in srgb, var(--color-interactive) 70%, var(--color-border));
+}
+
+.statusBar[data-over] {
+  border-color: var(--color-interactive);
+}
+
+.statusText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--text-sm);
+}
+
+.turn {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+  color: var(--color-interactive);
+}
+
+.lastAction {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.hint {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 
 .debrief {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: center;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border-bright);
-  border-radius: 8px;
-  background: var(--color-bg-elevated);
-  text-align: center;
+  gap: 0 var(--space-3);
 }
 
 .debriefTitle {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-text-primary);
@@ -481,83 +550,80 @@
 .debriefScore {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-xl);
+  font-size: var(--text-base);
 }
 
 .debriefRating,
 .debriefReason {
   margin: 0;
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.rulesNote {
-  margin: 0;
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
-  text-align: center;
 }
 
-/* Narrow: the table is a strip above the board, teammates take two
-   columns, and the own hand stacks its header over the cards. */
-@container game-viewport (max-width: 768px) {
-  .table {
-    --cp-card-size: clamp(36px, 7cqh, 60px);
-    flex-direction: row;
-    align-items: stretch;
-  }
+/* ---- Compact tables -------------------------------------------------------- */
 
-  .supplies {
-    flex: 0 0 auto;
-    justify-content: center;
-  }
-
-  .systems {
-    flex: 1 1 auto;
-  }
-
-  .teammates,
-  .teammates[data-count] {
-    --cp-cols: 2;
-    --cp-rows: 2;
-  }
-
-  .teammates[data-count="1"] {
-    --cp-cols: 1;
-    --cp-rows: 1;
-  }
-
-  .teammates[data-count="2"] {
-    --cp-rows: 1;
-  }
-
+/* Tablets and phones: four teammates take two columns, the plate sits beside
+   the hand and the status bar floats over the board. */
+@container game-table (max-width: 768px) {
+  .teammates[data-count="4"],
   .teammates[data-count="5"] {
-    --cp-rows: 3;
+    --cp-cols: 2;
   }
 
-  .ownHand {
+  .seat {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .seatInfo {
+    display: contents;
+  }
+
+  .plate {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 6rem;
+    padding-bottom: var(--space-2);
+  }
+
+  .handArea {
+    grid-column: 2;
+  }
+
+  .statusBar {
+    position: absolute;
+    grid-column: 1 / -1;
+    bottom: calc(100% + var(--space-2));
+    left: var(--space-2);
+    max-width: calc(100% - var(--space-4));
+    margin: 0;
+  }
+
+  .seat[data-spectator] .seatInfo {
     display: flex;
   }
 
-  .ownHand .playerHeader {
-    flex-direction: row;
-    max-width: none;
+  .seat[data-spectator] .statusBar {
+    position: static;
   }
 }
 
-@container game-viewport (max-width: 640px) {
-  .table {
-    flex-direction: column;
+@container game-table (max-width: 640px) {
+  .teammates[data-count="3"] {
+    --cp-cols: 2;
   }
 
-  .supplies {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-3);
+  /* A narrower centre, so the stage can scale it up on a phone. */
+  .centre {
+    --cp-card-size: 72px;
   }
 
   .stackList {
-    gap: var(--space-1);
+    gap: var(--space-2);
+  }
+
+  .discardGroups {
+    grid-template-columns: repeat(5, 64px);
   }
 
   .cards {

@@ -6,9 +6,10 @@ import { useGameSounds } from '@/lib/sfx'
 import { Avatar, avatarFromList } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard, useHandHotkeys } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
-import { GameViewport } from '@/ui/layout'
+import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
+import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
 import { CONTAINMENT_PROTOCOL_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
@@ -60,6 +61,7 @@ export function ContainmentProtocol({
   const [clueTarget, setClueTarget] = useState<string | null>(null)
   const [clue, setClue] = useState<ClueChoice | null>(null)
   const [pending, setPending] = useState(false)
+  const [statusRef, statusHeight] = useFloatingHeight<HTMLDivElement>()
   // Hints: teammates' cards that extend a stack now, and own cards the
   // clues prove playable.
   const hintsOn = useHintsEnabled() && !isSpectator && !gameOver
@@ -95,20 +97,47 @@ export function ContainmentProtocol({
     : []
   const noClues = state.clues <= 0
 
+  const notes = (
+    <TableNotes label={t('containmentprotocol.sidePanel')} tid='cp-notes'>
+      {!isSpectator && <p className={styles.note}>{t('containmentprotocol.ownHandHint')}</p>}
+      <p className={styles.note}>{t('containmentprotocol.communicationNote')}</p>
+    </TableNotes>
+  )
+
+  // The slim status bar: notes, whose turn, the last move, and the moves of
+  // the own hand (or the debrief once the protocol ends).
+  const statusBar = (actions?: ReactNode) => (
+    <div
+      ref={statusRef}
+      className={styles.statusBar}
+      data-turn={isMyTurn || undefined}
+      data-over={gameOver || undefined}
+    >
+      {notes}
+      <div className={styles.statusText}>
+        <StatusLine
+          t={t}
+          state={state}
+          currentPlayerId={currentPlayerId}
+          isMyTurn={isMyTurn}
+          gameOver={gameOver}
+          name={name}
+          colorName={colorName}
+        />
+        {/* A session the platform ended early (surrender, ready timeout) never
+            reaches game_over in the game state; the platform team result
+            banner covers it. */}
+        {state.phase === 'game_over' && <Debrief t={t} state={state} />}
+        {actions}
+      </div>
+    </div>
+  )
+
   return (
     <CardTable>
-      <GameViewport
+      <GameTable
         tid='cp-board'
-        className={styles.viewport}
-        opponentsPlacement='side'
-        sideLabel={t('containmentprotocol.sidePanel')}
-        opponents={
-          <div className={styles.table}>
-            <Supplies t={t} state={state} />
-            <Systems t={t} state={state} colorName={colorName} />
-          </div>
-        }
-        board={
+        top={
           <section
             className={styles.teammates}
             data-count={teammates.length}
@@ -188,6 +217,8 @@ export function ContainmentProtocol({
                       />
                     )}
                   />
+                  {/* Opens over the felt under the hand, so it never pushes
+                      the table down. */}
                   {isTarget && (
                     <fieldset
                       className={styles.cluePanel}
@@ -242,31 +273,47 @@ export function ContainmentProtocol({
             })}
           </section>
         }
-        side={
-          <>
-            <DiscardPile t={t} state={state} colorName={colorName} />
-            <p className={styles.rulesNote}>{t('containmentprotocol.communicationNote')}</p>
-          </>
+        board={
+          <BoardStage
+            label={t('containmentprotocol.systems')}
+            maxFitScale={1.5}
+            maxZoom={3}
+            insets={{ bottom: statusHeight }}
+            tid='cp-stage'
+          >
+            <div className={styles.centre}>
+              <Supplies t={t} state={state} />
+              <Systems t={t} state={state} colorName={colorName} />
+              <DiscardPile t={t} state={state} colorName={colorName} />
+            </div>
+          </BoardStage>
         }
-        actions={
-          <div className={styles.actionsStack}>
-            <StatusLine
-              t={t}
-              state={state}
-              currentPlayerId={currentPlayerId}
-              isMyTurn={isMyTurn}
-              gameOver={gameOver}
-              name={name}
-              colorName={colorName}
-            />
-            {/* A session the platform ended early (surrender, ready timeout) never
-              reaches game_over in the game state; the platform team result
-              banner covers it. */}
-            {state.phase === 'game_over' && <Debrief t={t} state={state} />}
+        objects={
+          <div className={styles.deck} {...testId('cp-deck')}>
+            {/* The pile is the anchor drawn cards fly out of; the text names it. */}
+            <span aria-hidden='true'>
+              <CardPile
+                count={state.deck_count}
+                anchorName={DECK_ANCHOR}
+                size='sm'
+                renderBack={renderBack}
+              />
+            </span>
+            <span className={styles.deckLabel}>
+              {t('containmentprotocol.deck', { count: state.deck_count })}
+            </span>
           </div>
         }
-        hand={
-          isSpectator ? undefined : (
+        bottom={
+          isSpectator ? (
+            <section
+              className={styles.seat}
+              data-spectator=''
+              aria-label={t('game.spectating')}
+            >
+              <div className={styles.seatInfo}>{statusBar()}</div>
+            </section>
+          ) : (
             <OwnHand
               t={t}
               state={state}
@@ -284,6 +331,7 @@ export function ContainmentProtocol({
               onPlay={id => send({ action: 'play', card_id: id })}
               onDiscard={id => send({ action: 'discard', card_id: id })}
               colorName={colorName}
+              renderStatus={statusBar}
             />
           )
         }
@@ -470,18 +518,6 @@ function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState 
           ))}
         </span>
       </div>
-      <div className={styles.deck} {...testId('cp-deck')}>
-        {/* The pile is the anchor drawn cards fly out of; the text names it. */}
-        <span className={styles.deckPile} aria-hidden='true'>
-          <CardPile
-            count={state.deck_count}
-            anchorName={DECK_ANCHOR}
-            size='sm'
-            renderBack={renderBack}
-          />
-        </span>
-        <span>{t('containmentprotocol.deck', { count: state.deck_count })}</span>
-      </div>
       {state.final_round && state.phase !== 'game_over' && (
         <div className={styles.finalRound} role='status' {...testId('cp-final-round')}>
           {t('containmentprotocol.finalRound', { count: state.final_turns_left })}
@@ -548,6 +584,7 @@ function OwnHand({
   onPlay,
   onDiscard,
   colorName,
+  renderStatus,
 }: {
   t: TFunction
   state: ContainmentProtocolState
@@ -562,6 +599,8 @@ function OwnHand({
   onPlay: (id: number) => void
   onDiscard: (id: number) => void
   colorName: ColorName
+  /** The table's status bar, given the hand's move buttons on the player's turn. */
+  renderStatus: (actions?: ReactNode) => ReactNode
 }) {
   const discardAllowed = canDiscard(state)
   // Number keys pick a card by position; confirm and discard act on it.
@@ -582,73 +621,77 @@ function OwnHand({
       enabled: isMyTurn && selected !== null && !pending && discardAllowed,
     },
   ])
+  const actions = isMyTurn ? (
+    <div className={styles.actions}>
+      <button
+        type='button'
+        className='btn btn-primary btn-sm'
+        disabled={selected === null || pending}
+        onClick={() => selected !== null && onPlay(selected)}
+        {...testId('cp-play')}
+      >
+        {t('containmentprotocol.play')}
+      </button>
+      <button
+        type='button'
+        className='btn btn-ghost btn-sm'
+        disabled={selected === null || pending || !discardAllowed}
+        title={discardAllowed ? undefined : t('containmentprotocol.discardFull')}
+        onClick={() => selected !== null && onDiscard(selected)}
+        {...testId('cp-discard')}
+      >
+        {t('containmentprotocol.discard')}
+      </button>
+      {!discardAllowed && (
+        <span className={styles.hint}>{t('containmentprotocol.discardFull')}</span>
+      )}
+    </div>
+  ) : undefined
   return (
     <section
-      className={styles.ownHand}
+      className={styles.seat}
       data-current={isCurrent}
       aria-label={t('containmentprotocol.yourHand')}
       {...testId('cp-own-hand')}
     >
-      <header className={styles.playerHeader}>
-        <span className={styles.playerName}>
-          {isCurrent && (
-            <span className={styles.turnMarker} aria-hidden='true'>
-              ▶
-            </span>
-          )}
-          {t('containmentprotocol.yourHand')}
-        </span>
-        <span className={styles.hint}>{t('containmentprotocol.ownHandHint')}</span>
-      </header>
-      <HandCards
-        hand={hand}
-        colors={state.colors}
-        lifted={c => selected === c.id}
-        hinted={c => hints && knownPlayable(state.stacks, c)}
-        renderCard={(c, i) => (
-          <ModuleCard
-            color={c.color}
-            value={c.value}
-            knowledge={c.knowledge}
-            colors={state.colors}
-            showKnowledge={false}
-            selected={selected === c.id}
-            label={withHint(
-              cardLabel(t, c, i, hand.length, colorName),
-              hints && knownPlayable(state.stacks, c) ? t('game.hints.knownPlayable') : '',
+      <div className={styles.seatInfo}>
+        {renderStatus(actions)}
+        <header className={styles.plate}>
+          <span className={styles.playerName}>
+            {isCurrent && (
+              <span className={styles.turnMarker} aria-hidden='true'>
+                ▶
+              </span>
             )}
-            onClick={isMyTurn ? () => onSelect(c.id) : undefined}
-            disabled={pending}
-            testIdValue={`cp-own-card-${c.id}`}
-          />
-        )}
-      />
-      {isMyTurn && (
-        <div className={styles.actions}>
-          <button
-            type='button'
-            className='btn btn-primary btn-sm'
-            disabled={selected === null || pending}
-            onClick={() => selected !== null && onPlay(selected)}
-            {...testId('cp-play')}
-          >
-            {t('containmentprotocol.play')}
-          </button>
-          <button
-            type='button'
-            className='btn btn-ghost btn-sm'
-            disabled={selected === null || pending || !discardAllowed}
-            title={discardAllowed ? undefined : t('containmentprotocol.discardFull')}
-            onClick={() => selected !== null && onDiscard(selected)}
-            {...testId('cp-discard')}
-          >
-            {t('containmentprotocol.discard')}
-          </button>
-          {!discardAllowed && (
-            <span className={styles.hint}>{t('containmentprotocol.discardFull')}</span>
+            {t('containmentprotocol.yourHand')}
+          </span>
+        </header>
+      </div>
+      <div className={styles.handArea}>
+        <HandCards
+          hand={hand}
+          colors={state.colors}
+          lifted={c => selected === c.id}
+          hinted={c => hints && knownPlayable(state.stacks, c)}
+          renderCard={(c, i) => (
+            <ModuleCard
+              color={c.color}
+              value={c.value}
+              knowledge={c.knowledge}
+              colors={state.colors}
+              showKnowledge={false}
+              selected={selected === c.id}
+              label={withHint(
+                cardLabel(t, c, i, hand.length, colorName),
+                hints && knownPlayable(state.stacks, c) ? t('game.hints.knownPlayable') : '',
+              )}
+              onClick={isMyTurn ? () => onSelect(c.id) : undefined}
+              disabled={pending}
+              testIdValue={`cp-own-card-${c.id}`}
+            />
           )}
-        </div>
-      )}
+        />
+      </div>
     </section>
   )
 }
