@@ -33,6 +33,46 @@ with feature flags at their defaults because Unleash is not up.
 | `docker-compose.monitoring.yml` | Full observability stack + network definitions |
 | `docker-compose.override.yml` | Development overrides |
 
+## Base images
+
+| Image | Build stage | Runtime stage |
+|-------|-------------|---------------|
+| Go services (`services/*/Dockerfile`) and `tools/seed-test` | `golang:<minor>-alpine` | `gcr.io/distroless/static-debian13:nonroot`, pinned by the digest of its multi-arch index |
+| Frontend | `node:<major>-alpine` | `nginx:alpine` (nginx runs its own workers and needs writable cache dirs) |
+| Migrations (`shared/db`) | `migrate/migrate` (binary only) | `alpine` (the entrypoint is a shell script that runs `migrate` and `psql`) |
+
+The Go runtime base is distroless static because:
+
+- the binaries are built with `CGO_ENABLED=0`, so they need no libc, only CA
+  certificates and tzdata, which the image ships;
+- there is no shell, package manager, `wget` or BusyBox, so an attacker with
+  code execution has no tools to work with and image scans report almost no
+  OS packages (Alpine images needed an `apk upgrade` on every build to keep
+  Trivy green);
+- the `nonroot` variant runs as uid/gid 65532. The Dockerfiles set
+  `USER 65532:65532` numerically, so Kubernetes `runAsNonRoot` can verify it.
+  The cluster's pod security context may still pin another uid; the binary is
+  world-executable, so any non-root uid works.
+
+Consequences:
+
+- Compose healthchecks cannot run a shell or `wget`. Each service binary has a
+  `healthcheck` mode (`shared/health.ExitIfHealthcheck`): `<binary path>
+  healthcheck` GETs `/healthz` on its own listen address (the same
+  `ADDR`/`HTTP_ADDR` variable the server uses) and exits 0 on 200, 1
+  otherwise. Compose calls it in exec form with the path the Dockerfile
+  copies the binary to (`/bin/...` for most services, `/app/...` for
+  rating-service, match-service and notification-service):
+  `test: ["CMD", "/bin/auth-service", "healthcheck"]`. Kubernetes probes use
+  `httpGet` and are unaffected.
+- `docker compose exec <service> sh` (or `env`, `ls`) does not work. Inspect
+  configuration with `docker compose config <service>` or `docker inspect`,
+  and debug a running container with a sidecar that shares its namespaces,
+  for example
+  `docker run --rm -it --pid container:<id> --network container:<id> busybox`.
+  In Kubernetes, use `kubectl debug -it <pod> --image=busybox --target=<container>`
+  (an ephemeral container) instead of `kubectl exec`.
+
 ## Networks
 
 Three isolated networks control which services can communicate:

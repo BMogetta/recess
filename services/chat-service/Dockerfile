@@ -21,19 +21,19 @@ COPY shared/ ./shared/
 COPY services/chat-service/ ./services/chat-service/
 
 # 4. Build the binary
-# CGO_ENABLED=0 ensures a statically linked binary for the slim alpine image
+# CGO_ENABLED=0 ensures a statically linked binary for the distroless image
 WORKDIR /app/services/chat-service
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOWORK=off go build -o /bin/chat-service ./cmd/server
 
 # --- Run stage ---
-FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-# The base digest lags Alpine security fixes; upgrade so Trivy sees patched packages.
-RUN apk --no-cache upgrade && apk --no-cache add ca-certificates tzdata wget
+# Distroless static, nonroot (uid 65532): the binary is static, so the image
+# needs no shell or package manager. It ships CA certificates and tzdata.
+# See docs/infrastructure/docker.md, "Base images".
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 # Copy the compiled binary from the builder stage
 COPY --from=builder /bin/chat-service /bin/chat-service
 
-RUN adduser -D -u 1001 appuser
-USER appuser
+USER 65532:65532
 
 ENTRYPOINT ["/bin/chat-service"]
