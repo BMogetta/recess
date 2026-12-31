@@ -1,6 +1,11 @@
+/* Fills the panel, which only caps its height (max-height): as a shrinkable
+   flex item the root stays within the cap, so the message list scrolls and
+   the input row stays on screen. height: 100% alone resolves to auto there. */
 .root {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   height: 100%;
 }
 
@@ -87,11 +92,18 @@
 
 .messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-3) var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* Pages back through the history; scrolls away with the oldest messages. */
+.loadEarlier {
+  align-self: center;
+  flex-shrink: 0;
 }
 
 .empty {

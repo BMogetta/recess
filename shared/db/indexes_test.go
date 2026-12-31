@@ -266,6 +266,18 @@ func indexCases() []indexCase {
 			indexes: []string{"idx_direct_messages_receiver_sender"},
 		},
 		{
+			// EXPLAIN without ANALYZE plans the UPDATE without running it.
+			name: "chat-service MarkDMConversationRead",
+			query: `UPDATE direct_messages
+			 SET read_at = NOW()
+			 WHERE receiver_id = $1 AND sender_id = $2 AND read_at IS NULL
+			 RETURNING id`,
+			args: []any{player(41*7%3000 + 1), p},
+			// Both composite indexes fix sender and receiver.
+			indexes: []string{"idx_direct_messages_sender_receiver", "idx_direct_messages_receiver_sender"},
+			anyOf:   true,
+		},
+		{
 			name: "chat-service ListDMConversations (conversations CTE)",
 			query: `SELECT DISTINCT
 				CASE WHEN sender_id = $1 THEN receiver_id ELSE sender_id END as other_id

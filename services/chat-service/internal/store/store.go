@@ -94,6 +94,9 @@ type Store interface {
 	// sender their message was read) and a bool indicating whether the row
 	// was actually updated. When marked is false, senderID is uuid.Nil.
 	MarkDMRead(ctx context.Context, messageID, receiverID uuid.UUID) (senderID uuid.UUID, marked bool, err error)
+	// MarkDMConversationRead marks every unread DM from senderID to
+	// receiverID read and returns the IDs it changed (empty when none).
+	MarkDMConversationRead(ctx context.Context, receiverID, senderID uuid.UUID) ([]uuid.UUID, error)
 	GetUnreadDMCount(ctx context.Context, playerID uuid.UUID) (int, error)
 	ListDMConversations(ctx context.Context, playerID uuid.UUID) ([]DMConversation, error)
 	ReportDM(ctx context.Context, messageID, playerA, playerB uuid.UUID) error

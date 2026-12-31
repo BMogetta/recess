@@ -686,6 +686,8 @@
     "back": "Back to conversations",
     "options": "Options for {{username}}",
     "conversationWith": "Conversation with {{username}}",
+    "loadEarlier": "Load earlier messages",
+    "loadingEarlier": "Loading...",
     "empty": "No messages yet. Say hi!",
     "inputLabel": "Direct message",
     "placeholder": "Type a message...",

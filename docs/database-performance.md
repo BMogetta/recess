@@ -41,6 +41,7 @@ planner units, lower is better):
 | `ListSessionEvents` (game-server) | `idx_session_events_session` | 23 | 685 |
 | `GetDMHistory` (chat-service) | either `idx_direct_messages_*` | 13 | 1008 |
 | `GetUnreadDMCount` (chat-service) | `idx_direct_messages_receiver_sender` | 40 | 783 |
+| `MarkDMConversationRead` (chat-service) | either `idx_direct_messages_*` | 8 | 858 |
 | `ListDMConversations` (chat-service) | both `idx_direct_messages_*` | 76 | 859 |
 | `List` inbox (notification-service) | `idx_notifications_player_created` | 40 | 835 |
 | `CountNotifications` (notification-service) | `idx_notifications_player_created` | 40 | 835 |
