@@ -41,7 +41,8 @@ Order matters for two settings on a new repo:
   (must print nothing; local reusable workflows are exempt).
 - **Required checks**: the `main protection` ruleset requires `CI Success`,
   `CodeQL: go`, `CodeQL: javascript-typescript`, `Playwright E2E`,
-  `Dependency review`, `PR title` and `PR attribution`. Push the workflows
+  `Dependency review`, `PR title`, `PR attribution` and `PR release scope`.
+  Push the workflows
   first, or the first PR waits on checks that never report.
 - **Release tag bypass**: `rulesets/release-tags.json` names the release bot
   App by its App ID. With a new App, put its App ID in `actor_id` before
@@ -134,6 +135,22 @@ The other checks gate what a PR brings in and what it writes to `main`:
   fixed by editing the PR, which re-runs the check (`edited`). It reads the
   PR through the API on every run, so a re-run sees the current text, not
   the event's. Not covered: a squash message edited by hand at merge time.
+- `PR release scope` (same workflow) fails when the title type is `feat`,
+  `fix` or `perf` and the PR changes code under `shared/` that ships in
+  services (Go files other than `_test.go`, `testdata/` and
+  `shared/testutil/`, plus the JSON schemas `shared/schemas` embeds) but no
+  file under `services/`. Other types, breaking ones included, are not
+  checked. Release-please
+  releases by path, so such a change would release no service and never
+  deploy. The fix is a change under `services/<name>/` of each service that
+  needs it, or the `shared-no-release` label when none does.
+  The workflow also runs on `labeled` and `unlabeled`, so adding or removing
+  the label re-judges the PR. That is safe against the latest-run rule
+  above because every job of the workflow runs on every trigger (no
+  job-level `if`, so nothing is skipped) and reads the title, body,
+  commits, files and labels from the API at run time: a label event cannot
+  post a passing run over a failure for another reason, and a re-run of an
+  old run judges the current PR.
 
 `go mod tidy` is checked inside CI (`Tidy: <module>` jobs, part of
 `CI Success`), so it needs no ruleset entry.
@@ -346,6 +363,9 @@ Created on both repos by `labels.sh` from `labels.json`:
 - `breaking-change`: a PR with a non-backward-compatible contract change
   (API shape, event payload, env var, token format, a migration that drops
   or renames).
+- `shared-no-release`: a `feat`, `fix` or `perf` PR that changes shipped
+  code under `shared/` but needs no service release; it turns the
+  `PR release scope` check green (see the `main protection` ruleset above).
 - `needs-decision`, `blocked`, `parked`, `good-first-task`.
 
 Labels used by automation are left alone: release-please's

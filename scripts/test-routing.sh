@@ -92,6 +92,7 @@ check     "GET /api/v1/players/{id}/friends"        401 GET  "/api/v1/players/$F
 check     "GET /api/v1/players/{id}/settings"       401 GET  "/api/v1/players/$FAKE_UUID/settings"
 check     "GET /api/v1/players/search"              401 GET  "/api/v1/players/search?q=test"
 check     "POST /api/v1/players/{id}/block/{tid}"    401 POST "/api/v1/players/$FAKE_UUID/block/$FAKE_UUID"
+check     "GET /api/v1/players/{id}/blocks"         401 GET  "/api/v1/players/$FAKE_UUID/blocks"
 check     "GET /api/v1/players/{id}/achievements"   401 GET  "/api/v1/players/$FAKE_UUID/achievements"
 check     "GET /api/v1/achievements/definitions"    200 GET  "/api/v1/achievements/definitions"
 check     "POST /api/v1/players/{id}/report"        401 POST "/api/v1/players/$FAKE_UUID/report"

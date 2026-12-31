@@ -216,6 +216,32 @@ func (s *pgStore) UnblockPlayer(ctx context.Context, requesterID, addresseeID uu
 	return nil
 }
 
+func (s *pgStore) ListBlockedPlayers(ctx context.Context, playerID uuid.UUID) ([]BlockedPlayer, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT f.addressee_id, p.username, pp.avatar, f.updated_at
+		FROM users.friendships f
+		JOIN public.players p ON p.id = f.addressee_id
+		LEFT JOIN users.player_profiles pp ON pp.player_id = p.id
+		WHERE f.requester_id = $1 AND f.status = 'blocked'
+		ORDER BY f.updated_at DESC
+	`, playerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []BlockedPlayer{}
+	for rows.Next() {
+		var b BlockedPlayer
+		var spec []byte
+		if err := rows.Scan(&b.PlayerID, &b.Username, &spec, &b.BlockedAt); err != nil {
+			return nil, err
+		}
+		b.Avatar = storedOrDefaultAvatar(ctx, b.PlayerID, spec)
+		out = append(out, b)
+	}
+	return out, rows.Err()
+}
+
 func (s *pgStore) RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) error {
 	tag, err := s.db.Exec(ctx, `
 		DELETE FROM users.friendships

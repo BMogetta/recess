@@ -23,6 +23,7 @@ import styles from './BoardStage.module.css'
 import {
   canPan,
   clampView,
+  clearCorner,
   fitView,
   type Insets,
   NO_INSETS,
@@ -32,6 +33,7 @@ import {
   revealRect,
   type Size,
   type StageBounds,
+  type StageCorner,
   type StageView,
   sameView,
   scaleLimits,
@@ -59,7 +61,7 @@ function capturePointer(el: HTMLElement | null, id: number) {
   }
 }
 
-export type BoardStageCorner = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+export type BoardStageCorner = StageCorner
 
 /** Read-only snapshot of the view, for games that react to zoom. */
 export interface BoardStageViewInfo {
@@ -105,7 +107,11 @@ export interface BoardStageProps {
   maxFitScale?: number
   /** Viewport padding kept clear at fit, for overlays drawn over the stage. */
   insets?: Partial<Insets>
-  /** Corner of the zoom controls, or false to hide them. */
+  /**
+   * Corner of the zoom controls, or false to hide them. Default top-start,
+   * away from the hand and actions at the bottom of a game. The fit view
+   * keeps the controls clear on its own; `insets` need not include them.
+   */
   controls?: BoardStageCorner | false
   onViewChange?: (view: BoardStageViewInfo) => void
   className?: string
@@ -183,7 +189,7 @@ export function BoardStage({
   maxZoom = 3,
   maxFitScale = 1,
   insets,
-  controls = 'bottom-end',
+  controls = 'top-start',
   onViewChange,
   className,
   tid = 'board-stage',
@@ -201,6 +207,9 @@ export function BoardStage({
     animate: false,
   })
   const [panning, setPanning] = useState(false)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const controlsRef = useRef<HTMLDivElement | null>(null)
+  const [controlsBox, setControlsBox] = useState<Size>(ZERO)
   const [announcement, setAnnouncement] = useState('')
 
   const top = insets?.top ?? NO_INSETS.top
@@ -208,16 +217,27 @@ export function BoardStage({
   const bottom = insets?.bottom ?? NO_INSETS.bottom
   const left = insets?.left ?? NO_INSETS.left
 
-  const bounds: StageBounds = useMemo(
-    () => ({
+  const bounds: StageBounds = useMemo(() => {
+    const b: StageBounds = {
       viewport: viewportSize,
       content: contentSize,
       insets: { top, right, bottom, left },
       maxFitScale,
       maxZoom,
-    }),
-    [viewportSize, contentSize, top, right, bottom, left, maxFitScale, maxZoom],
-  )
+    }
+    return controls ? { ...b, insets: clearCorner(b, controls, controlsBox) } : b
+  }, [
+    viewportSize,
+    contentSize,
+    top,
+    right,
+    bottom,
+    left,
+    maxFitScale,
+    maxZoom,
+    controls,
+    controlsBox,
+  ])
 
   const measured = viewportSize.width > 0 && contentSize.width > 0
   // Derived every render, so a resize never paints one frame at a stale view.
@@ -252,6 +272,36 @@ export function BoardStage({
     ro.observe(content)
     return () => ro.disconnect()
   }, [])
+
+  // The controls' corner box, with the same gap on its open sides as from
+  // the stage edges, so the fit view leaves them a clear margin.
+  useLayoutEffect(() => {
+    const el = controlsRef.current
+    const stage = stageRef.current
+    if (!controls || !el || !stage) {
+      setControlsBox(s => (s === ZERO ? s : ZERO))
+      return
+    }
+    const measure = () => {
+      // Hidden (display none somewhere above): nothing to measure yet; the
+      // observer fires again once the stage gets a size.
+      if (el.offsetParent === null) return
+      const fromTop = el.offsetTop
+      const fromBottom = stage.clientHeight - el.offsetTop - el.offsetHeight
+      const fromLeft = el.offsetLeft
+      const fromRight = stage.clientWidth - el.offsetLeft - el.offsetWidth
+      const gapY = controls.startsWith('top') ? fromTop : fromBottom
+      const gapX = controls.endsWith('start') ? fromLeft : fromRight
+      const box = { width: el.offsetWidth + 2 * gapX, height: el.offsetHeight + 2 * gapY }
+      setControlsBox(s => (s.width === box.width && s.height === box.height ? s : box))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    ro.observe(stage)
+    return () => ro.disconnect()
+  }, [controls])
 
   // ---- View updates -------------------------------------------------------
 
@@ -575,8 +625,30 @@ export function BoardStage({
     e.currentTarget.scrollLeft = 0
   }
 
+  const zoomControls = controls && (
+    <ZoomControls
+      ref={controlsRef}
+      placement={controls}
+      onZoomIn={zoomIn}
+      onZoomOut={zoomOut}
+      onFit={showAll}
+      canZoomIn={!atMax}
+      canZoomOut={!atMin}
+      fitted={fitted}
+      tid={tid}
+    />
+  )
+  // DOM order follows the visual order: controls in a top corner are read
+  // and tabbed to before the board, controls in a bottom corner after it.
+  const controlsFirst = controls !== false && controls.startsWith('top')
+
   return (
-    <div className={[styles.stage, className].filter(Boolean).join(' ')} {...testId(tid)}>
+    <div
+      ref={stageRef}
+      className={[styles.stage, className].filter(Boolean).join(' ')}
+      {...testId(tid)}
+    >
+      {controlsFirst && zoomControls}
       {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the board */}
       <div
         ref={viewportRef}
@@ -620,18 +692,7 @@ export function BoardStage({
       <span className={styles.srOnly} role='status' aria-live='polite'>
         {announcement}
       </span>
-      {controls && (
-        <ZoomControls
-          placement={controls}
-          onZoomIn={zoomIn}
-          onZoomOut={zoomOut}
-          onFit={showAll}
-          canZoomIn={!atMax}
-          canZoomOut={!atMin}
-          fitted={fitted}
-          tid={tid}
-        />
-      )}
+      {!controlsFirst && zoomControls}
     </div>
   )
 }
@@ -647,6 +708,7 @@ interface ZoomControlsProps {
   /** Corner inside the stage; omitted when the controls sit elsewhere. */
   placement?: BoardStageCorner
   className?: string
+  ref?: Ref<HTMLDivElement>
 }
 
 function ZoomControls({
@@ -659,11 +721,13 @@ function ZoomControls({
   tid,
   placement,
   className,
+  ref,
 }: ZoomControlsProps) {
   const { t } = useTranslation()
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the controls
     <div
+      ref={ref}
       className={[styles.controls, className].filter(Boolean).join(' ')}
       data-placement={placement}
       role='group'
