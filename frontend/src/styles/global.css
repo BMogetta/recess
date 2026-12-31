@@ -573,6 +573,9 @@
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
+  /* Semibold and bold share 600: the house face (JetBrains Mono) ships
+     300-500, so the browser synthesizes the heavier weight either way. */
+  --font-weight-semibold: 600;
   --font-weight-bold: 600;
 
   --line-height-tight: 1.4;
