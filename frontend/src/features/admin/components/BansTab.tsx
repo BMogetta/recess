@@ -6,6 +6,7 @@ import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import styles from '../Admin.module.css'
+import { MAX_REASON_LENGTH, ReasonDialog } from './ReasonDialog'
 
 interface Props {
   callerRole: string
@@ -25,6 +26,9 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
   const [banReason, setBanReason] = useState('')
   const [banDuration, setBanDuration] = useState<'permanent' | 'temp'>('temp')
   const [banDays, setBanDays] = useState(7)
+  // Ban being lifted, while the reason dialog is open.
+  const [liftingBanId, setLiftingBanId] = useState<string | null>(null)
+  const [liftPending, setLiftPending] = useState(false)
 
   async function handleSearch() {
     if (!searchId.trim()) return
@@ -41,26 +45,29 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
     }
   }
 
-  async function handleLiftBan(banId: string) {
-    if (!confirm('Lift this ban?')) return
+  async function handleLiftBan(banId: string, reason: string) {
+    setLiftPending(true)
     try {
-      await admin.liftBan(banId)
+      await admin.liftBan(banId, reason)
       setBans(prev =>
         prev.map(b => (b.id === banId ? { ...b, lifted_at: new Date().toISOString() } : b)),
       )
+      setLiftingBanId(null)
     } catch (e) {
       toast.showError(catchToAppError(e))
+    } finally {
+      setLiftPending(false)
     }
   }
 
   async function handleBanSubmit() {
-    if (!banPlayerId.trim()) return
+    if (!banPlayerId.trim() || !banReason.trim()) return
     const expiresAt =
       banDuration === 'permanent'
         ? undefined
         : new Date(Date.now() + banDays * 86_400_000).toISOString()
     try {
-      const ban = await admin.banPlayer(banPlayerId.trim(), banReason || undefined, expiresAt)
+      const ban = await admin.banPlayer(banPlayerId.trim(), banReason.trim(), expiresAt)
       setBans(prev => [ban, ...prev])
       setShowDialog(false)
       setBanReason('')
@@ -139,8 +146,9 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
             <input
               id='ban-reason'
               className='input'
-              placeholder='Optional reason'
-              maxLength={500}
+              placeholder='Recorded in the audit log'
+              required={true}
+              maxLength={MAX_REASON_LENGTH}
               value={banReason}
               onChange={e => setBanReason(e.target.value)}
               {...testId('ban-reason-input')}
@@ -182,6 +190,7 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
                 type='button'
                 className='btn btn-danger'
                 onClick={handleBanSubmit}
+                disabled={!banPlayerId.trim() || !banReason.trim()}
                 {...testId('confirm-ban-btn')}
               >
                 Confirm Ban
@@ -189,6 +198,17 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
             </div>
           </div>
         </ModalOverlay>
+      )}
+
+      {liftingBanId && (
+        <ReasonDialog
+          title='Lift ban'
+          description='The player can sign in and play again right away.'
+          confirmLabel='Lift ban'
+          pending={liftPending}
+          onConfirm={reason => handleLiftBan(liftingBanId, reason)}
+          onCancel={() => setLiftingBanId(null)}
+        />
       )}
 
       {loading ? (
@@ -234,7 +254,7 @@ export function BansTab({ callerRole, initialPlayerId }: Props) {
                           <button
                             type='button'
                             className='btn btn-ghost btn-sm'
-                            onClick={() => handleLiftBan(b.id)}
+                            onClick={() => setLiftingBanId(b.id)}
                             {...testId(`lift-ban-${b.id}`)}
                           >
                             Lift Ban

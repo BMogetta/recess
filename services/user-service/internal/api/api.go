@@ -14,6 +14,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -101,8 +102,8 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Admin: bans ---------------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("issue_ban.request"), rl(sharedmw.AdminActionBan)).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
-		r.With(rl(sharedmw.AdminActionUnban)).Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
+		r.With(validate("issue_ban.request"), rl(sharedmw.AdminActionBan), sharedmw.Audited(audit.ActionBanIssued)).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
+		r.With(validate("lift_ban.request"), rl(sharedmw.AdminActionUnban), sharedmw.Audited(audit.ActionBanLifted)).Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
 		r.Get("/api/v1/admin/players/{playerID}/bans", handleListBans(st))
 	})
 
@@ -111,7 +112,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/reports", handleListPendingReports(st))
 		r.Get("/api/v1/admin/players/{playerID}/reports", handleListReportsByPlayer(st))
-		r.With(validate("review_report.request"), rl(sharedmw.AdminActionReportReview)).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
+		r.With(validate("review_report.request"), rl(sharedmw.AdminActionReportReview), sharedmw.Audited(audit.ActionReportReviewed)).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
 	})
 
 	// --- Admin: feedback -----------------------------------------------------
@@ -119,23 +120,23 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/feedback", handleListFeedback(st))
 		r.Get("/api/v1/admin/feedback/{feedbackID}/screenshot", handleGetFeedbackScreenshot(st))
-		r.With(validate("update_feedback_status.request"), rl(sharedmw.AdminActionFeedbackReview)).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
+		r.With(validate("update_feedback_status.request"), rl(sharedmw.AdminActionFeedbackReview), sharedmw.Audited(audit.ActionFeedbackStatusChanged)).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
 	})
 
 	// --- Admin: broadcast ----------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("admin_broadcast.request"), rl(sharedmw.AdminActionBroadcast)).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
+		r.With(validate("admin_broadcast.request"), rl(sharedmw.AdminActionBroadcast), sharedmw.Audited(audit.ActionBroadcastSent)).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
 	})
 
 	// --- Admin: players & allowed emails -------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/allowed-emails", handleListAllowedEmails(st))
-		r.With(validate("add_allowed_email.request"), rl(sharedmw.AdminActionAllowedEmail)).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
-		r.With(rl(sharedmw.AdminActionAllowedEmail)).Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
+		r.With(validate("add_allowed_email.request"), rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailAdded)).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
+		r.With(rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailRemoved)).Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
-		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
+		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange), sharedmw.Audited(audit.ActionRoleChanged)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
 	})
 
@@ -184,6 +185,22 @@ func tooLong(s string) bool {
 	return utf8.RuneCountInString(s) > maxReasonLen
 }
 
+// requireReason checks the reason an admin action must give: present,
+// not blank and at most maxReasonLen. It writes the 400 and returns false
+// otherwise; the reason comes back trimmed.
+func requireReason(w http.ResponseWriter, reason *string) (string, bool) {
+	if reason == nil || strings.TrimSpace(*reason) == "" {
+		writeError(w, http.StatusBadRequest, "reason is required")
+		return "", false
+	}
+	trimmed := strings.TrimSpace(*reason)
+	if tooLong(trimmed) {
+		writeError(w, http.StatusBadRequest, "reason is too long")
+		return "", false
+	}
+	return trimmed, true
+}
+
 func decodeJSON(r *http.Request, v any) error {
 	return json.NewDecoder(r.Body).Decode(v)
 }
@@ -195,7 +212,7 @@ func decodeJSON(r *http.Request, v any) error {
 // see that role through callerRole.
 func requireRole(st store.Store, role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return &roleGate{next: next, check: func(w http.ResponseWriter, r *http.Request) {
 			tokenRole, ok := sharedmw.RoleFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
@@ -227,9 +244,18 @@ func requireRole(st store.Store, role string) func(http.Handler) http.Handler {
 			}
 			ctx := context.WithValue(r.Context(), currentRoleKey{}, string(current))
 			next.ServeHTTP(w, r.WithContext(ctx))
-		})
+		}}
 	}
 }
+
+// roleGate is the handler requireRole wraps around a route. It is a named
+// type so route tests can tell admin routes apart by their chain.
+type roleGate struct {
+	next  http.Handler
+	check http.HandlerFunc
+}
+
+func (g *roleGate) ServeHTTP(w http.ResponseWriter, r *http.Request) { g.check(w, r) }
 
 type currentRoleKey struct{}
 

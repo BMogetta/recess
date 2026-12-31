@@ -20,6 +20,7 @@ const LOGS: AuditLog[] = [
     action: 'ban_issued',
     target_type: 'player',
     target_id: 'target-ccc-ddd',
+    reason: 'Spam after two warnings',
     service: 'user-service',
     created_at: '2025-01-15T10:00:00Z',
   },
@@ -106,6 +107,61 @@ describe('AuditLogTab', () => {
         expect.objectContaining({ target_type: 'player', offset: 0 }),
       ),
     )
+  })
+
+  it('shows the reason of each row', async () => {
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+    expect(screen.getByTestId('audit-row-log1')).toHaveTextContent('Spam after two warnings')
+  })
+
+  it('filters by actor and target ID', async () => {
+    const actor = '0f8c5b6e-3b0a-4c43-9a55-7a1f7d3c2b11'
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+
+    fireEvent.change(screen.getByTestId('audit-filter-actor'), { target: { value: actor } })
+    fireEvent.change(screen.getByTestId('audit-filter-target-id'), {
+      target: { value: ' ban-123 ' },
+    })
+    await waitFor(() =>
+      expect(mockAdmin.listAuditLogs).toHaveBeenCalledWith(
+        expect.objectContaining({ actor, target: 'ban-123', offset: 0 }),
+      ),
+    )
+  })
+
+  it('does not query with an actor that is not a player ID', async () => {
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+    mockAdmin.listAuditLogs.mockClear()
+
+    fireEvent.change(screen.getByTestId('audit-filter-actor'), { target: { value: 'bob' } })
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Actor ID'))
+    expect(mockAdmin.listAuditLogs).not.toHaveBeenCalled()
+    // The previous filter's rows are not left under the invalid filter.
+    expect(screen.queryByTestId('audit-table')).not.toBeInTheDocument()
+  })
+
+  it('shows the legacy details reason when a row has no reason', async () => {
+    mockAdmin.listAuditLogs.mockResolvedValue([
+      { ...LOGS[1], id: 'old', reason: undefined, details: { reason: 'stuck game' } },
+    ])
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-row-old')).toHaveTextContent('stuck game'))
+  })
+
+  it('filters by the actor or target of a row when its ID is clicked', async () => {
+    render(<AuditLogTab />)
+    await waitFor(() => expect(screen.getByTestId('audit-table')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('audit-target-log1'))
+    await waitFor(() =>
+      expect(mockAdmin.listAuditLogs).toHaveBeenCalledWith(
+        expect.objectContaining({ target: 'target-ccc-ddd' }),
+      ),
+    )
+    expect(screen.getByTestId('audit-filter-target-id')).toHaveValue('target-ccc-ddd')
   })
 
   it('paginates with next/prev buttons', async () => {

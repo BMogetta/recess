@@ -7,6 +7,7 @@ import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import styles from '../Admin.module.css'
+import { ReasonDialog } from './ReasonDialog'
 
 const ROLES = Object.values(PlayerRole)
 
@@ -19,6 +20,11 @@ export function PlayersTab({ callerRole, callerID }: Props) {
   const toast = useToast()
   const [players, setPlayers] = useState<Player[]>([])
   const [loading, setLoading] = useState(true)
+  // Role change waiting for its reason.
+  const [pendingChange, setPendingChange] = useState<{ player: Player; role: PlayerRole } | null>(
+    null,
+  )
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     admin
@@ -28,12 +34,16 @@ export function PlayersTab({ callerRole, callerID }: Props) {
       .finally(() => setLoading(false))
   }, [toast.showError])
 
-  async function handleRoleChange(playerID: string, role: PlayerRole) {
+  async function handleRoleChange(playerID: string, role: PlayerRole, reason: string) {
+    setSaving(true)
     try {
-      await admin.setRole(playerID, role)
+      await admin.setRole(playerID, role, reason)
       setPlayers(prev => prev.map(p => (p.id === playerID ? { ...p, role } : p)))
+      setPendingChange(null)
     } catch (e) {
       toast.showError(catchToAppError(e))
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -41,6 +51,18 @@ export function PlayersTab({ callerRole, callerID }: Props) {
 
   return (
     <div className={styles.panel} {...testId('players-panel')}>
+      {pendingChange && (
+        <ReasonDialog
+          title='Change role'
+          description={`${pendingChange.player.username}: ${pendingChange.player.role} to ${pendingChange.role}. They are signed out everywhere and sign in again with the new role.`}
+          confirmLabel='Change role'
+          pending={saving}
+          onConfirm={reason =>
+            handleRoleChange(pendingChange.player.id, pendingChange.role, reason)
+          }
+          onCancel={() => setPendingChange(null)}
+        />
+      )}
       {loading ? (
         <p className={styles.empty}>Loading...</p>
       ) : (
@@ -69,7 +91,10 @@ export function PlayersTab({ callerRole, callerID }: Props) {
                       aria-label={`Role for ${p.username}`}
                       value={p.role}
                       onChange={e =>
-                        handleRoleChange(p.id, e.target.value as (typeof ROLES)[number])
+                        setPendingChange({
+                          player: p,
+                          role: e.target.value as (typeof ROLES)[number],
+                        })
                       }
                       disabled={p.role === PlayerRole.Owner}
                       {...testId(`role-select-${p.id}`)}

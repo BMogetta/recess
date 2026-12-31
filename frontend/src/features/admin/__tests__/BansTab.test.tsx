@@ -37,7 +37,6 @@ describe('BansTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAdmin.listPlayerBans.mockResolvedValue([ACTIVE_BAN, EXPIRED_BAN])
-    window.confirm = vi.fn().mockReturnValue(true)
   })
 
   it('shows initial empty state before search', () => {
@@ -95,7 +94,17 @@ describe('BansTab', () => {
     )
   })
 
-  it('lifts a ban', async () => {
+  it('does not submit a ban without a reason', () => {
+    render(<BansTab callerRole='manager' />)
+    fireEvent.click(screen.getByTestId('open-ban-dialog-btn'))
+    fireEvent.change(screen.getByTestId('ban-player-id-input'), { target: { value: 'p5' } })
+    fireEvent.change(screen.getByTestId('ban-reason-input'), { target: { value: '   ' } })
+    expect(screen.getByTestId('confirm-ban-btn')).toBeDisabled()
+    fireEvent.click(screen.getByTestId('confirm-ban-btn'))
+    expect(mockAdmin.banPlayer).not.toHaveBeenCalled()
+  })
+
+  it('lifts a ban with the reason given', async () => {
     mockAdmin.liftBan.mockResolvedValue(undefined)
     render(<BansTab callerRole='manager' />)
     fireEvent.change(screen.getByTestId('bans-search-input'), { target: { value: 'p1' } })
@@ -103,7 +112,23 @@ describe('BansTab', () => {
     await waitFor(() => expect(screen.getByTestId('active-bans-table')).toBeInTheDocument())
 
     fireEvent.click(screen.getByTestId('lift-ban-b1'))
-    await waitFor(() => expect(mockAdmin.liftBan).toHaveBeenCalledWith('b1'))
+    expect(screen.getByTestId('reason-confirm')).toBeDisabled()
+    fireEvent.change(screen.getByTestId('reason-input'), { target: { value: ' Appeal accepted ' } })
+    fireEvent.click(screen.getByTestId('reason-confirm'))
+    await waitFor(() => expect(mockAdmin.liftBan).toHaveBeenCalledWith('b1', 'Appeal accepted'))
+    await waitFor(() => expect(screen.queryByTestId('reason-dialog')).not.toBeInTheDocument())
+  })
+
+  it('cancelling the lift dialog lifts nothing', async () => {
+    render(<BansTab callerRole='manager' />)
+    fireEvent.change(screen.getByTestId('bans-search-input'), { target: { value: 'p1' } })
+    fireEvent.click(screen.getByTestId('bans-search-btn'))
+    await waitFor(() => expect(screen.getByTestId('active-bans-table')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('lift-ban-b1'))
+    fireEvent.click(screen.getByTestId('reason-cancel'))
+    expect(screen.queryByTestId('reason-dialog')).not.toBeInTheDocument()
+    expect(mockAdmin.liftBan).not.toHaveBeenCalled()
   })
 
   it('hides ban actions for player role', () => {

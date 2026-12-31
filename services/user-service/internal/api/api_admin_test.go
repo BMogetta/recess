@@ -175,7 +175,7 @@ func TestListAllowedEmails(t *testing.T) {
 	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
 		Email: "a@test.com",
 		Role:  store.RolePlayer,
-	}); err != nil {
+	}, store.AuditEntry{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -272,7 +272,7 @@ func TestRemoveAllowedEmail(t *testing.T) {
 	if _, err := st.AddAllowedEmail(context.Background(),store.AddAllowedEmailParams{
 		Email: "rm@test.com",
 		Role:  store.RolePlayer,
-	}); err != nil {
+	}, store.AuditEntry{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -308,7 +308,7 @@ func TestAllowedEmails_ManagerCannotTouchHigherInvites(t *testing.T) {
 			router := newTestRouter(st)
 			manager := st.addPlayer(store.RoleManager)
 			email := "boss@test.com"
-			if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: email, Role: role}); err != nil {
+			if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: email, Role: role}, store.AuditEntry{}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -333,7 +333,7 @@ func TestAllowedEmails_OwnerCanRemoveManagerInvite(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
 	owner := st.addPlayer(store.RoleOwner)
-	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: "m@test.com", Role: store.RoleManager}); err != nil {
+	if _, err := st.AddAllowedEmail(context.Background(), store.AddAllowedEmailParams{Email: "m@test.com", Role: store.RoleManager}, store.AuditEntry{}); err != nil {
 		t.Fatal(err)
 	}
 	rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/m@test.com", owner, sharedmw.RoleOwner)
@@ -390,7 +390,7 @@ func TestSetPlayerRole(t *testing.T) {
 	owner := st.addPlayer(store.RoleOwner)
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", target)
 	rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{
-		"role": "manager",
+		"role": "manager", "reason": "promotion",
 	})
 
 	if rec.Code != http.StatusNoContent {
@@ -425,7 +425,7 @@ func TestSetPlayerRole_RevokesTargetSessions(t *testing.T) {
 	owner := st.addPlayer(store.RoleOwner)
 
 	rec := putJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/role", target), owner, sharedmw.RoleOwner,
-		map[string]any{"role": "player"})
+		map[string]any{"role": "player", "reason": "demotion"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -469,7 +469,7 @@ func TestSetPlayerRole_ManagerForbidden(t *testing.T) {
 	manager := st.addPlayer(store.RoleManager)
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", target)
 	rec := putJSONAs(t, router, path, manager, sharedmw.RoleManager, map[string]any{
-		"role": "manager",
+		"role": "manager", "reason": "promotion",
 	})
 
 	if rec.Code != http.StatusForbidden {
@@ -488,7 +488,7 @@ func TestSetPlayerRole_CannotDemoteSelf(t *testing.T) {
 
 	path := fmt.Sprintf("/api/v1/admin/players/%s/role", owner)
 	rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{
-		"role": "player",
+		"role": "player", "reason": "promotion",
 	})
 
 	if rec.Code != http.StatusForbidden {
@@ -538,7 +538,7 @@ func TestSetPlayerRole_GenericErrors(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			path := fmt.Sprintf("/api/v1/admin/players/%s/role", c.target)
-			rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{"role": c.role})
+			rec := putJSONAs(t, router, path, owner, sharedmw.RoleOwner, map[string]any{"role": c.role, "reason": "test"})
 			if rec.Code != c.want {
 				t.Fatalf("expected %d, got %d: %s", c.want, rec.Code, rec.Body.String())
 			}
@@ -555,7 +555,7 @@ func TestListAuditLogs_FilterByService(t *testing.T) {
 	router := newTestRouter(st)
 	manager := st.addPlayer(store.RoleManager)
 
-	_ = st.LogAction(context.Background(), manager, "ban_issued", "player", uuid.NewString(), nil)
+	_ = st.LogAction(context.Background(), store.AuditEntry{ActorID: manager, Action: "ban_issued", TargetType: "player", TargetID: uuid.NewString()})
 	_, _ = st.RecordRemoteAudit(context.Background(), store.RemoteAuditEntry{
 		EventID: uuid.New(), Service: "chat-service", ActorID: manager,
 		Action: "message_hidden", TargetType: "room_message", TargetID: uuid.NewString(),
@@ -603,7 +603,7 @@ func TestAdminRateLimits(t *testing.T) {
 	// Another admin has their own budget; another action has its own too.
 	other := st.addPlayer(store.RoleManager)
 	target := st.addPlayer(store.RolePlayer)
-	if rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", other, sharedmw.RoleManager, map[string]any{}); rec.Code != http.StatusCreated {
+	if rec := postJSONAs(t, router, "/api/v1/admin/players/"+target.String()+"/ban", other, sharedmw.RoleManager, map[string]any{"reason": "spam"}); rec.Code != http.StatusCreated {
 		t.Fatalf("other admin: got %d, want 201", rec.Code)
 	}
 	if rec := postJSONAs(t, router, "/api/v1/admin/broadcast", manager, sharedmw.RoleManager, map[string]any{"message": "hi"}); rec.Code != http.StatusNoContent {

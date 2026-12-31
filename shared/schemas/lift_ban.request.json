@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lift_ban.request.json",
+  "title": "LiftBanRequest",
+  "type": "object",
+  "properties": {
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+  },
+  "required": ["reason"]
+}

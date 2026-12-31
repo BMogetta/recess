@@ -70,8 +70,11 @@ test.describe('Admin panel', () => {
     // Lift the ban and confirm the row disappears from the active list.
     const liftBtn = admin.locator('[data-testid^="lift-ban-"]').first()
     await expect(liftBtn).toBeVisible({ timeout: 10_000 })
-    admin.once('dialog', d => d.accept()) // window.confirm prompt
     await liftBtn.click()
+    // Lifting asks for the reason recorded in the audit log.
+    await admin.getByTestId('reason-input').fill('e2e appeal accepted')
+    await admin.getByTestId('reason-confirm').click()
+    await expect(admin.getByTestId('reason-dialog')).not.toBeVisible({ timeout: 10_000 })
 
     // After lift, the player should have no active bans.
     await expect(async () => {

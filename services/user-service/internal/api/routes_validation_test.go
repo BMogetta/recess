@@ -19,7 +19,6 @@ var bodilessRoutes = []string{
 	"POST /api/v1/players/{playerID}/block/{targetID}",
 	"DELETE /api/v1/players/{playerID}/block/{targetID}",
 	"DELETE /api/v1/players/{playerID}/mute/{mutedID}",
-	"DELETE /api/v1/admin/bans/{banID}",
 	"DELETE /api/v1/admin/allowed-emails/{email}",
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -55,10 +56,16 @@ func handleBroadcast(st store.Store, pub *Publisher) http.HandlerFunc {
 		}
 		// The attempt is audited either way: a failed broadcast is still an
 		// admin action someone may need to explain.
-		logAudit(r.Context(), st, callerID, "broadcast_sent", "broadcast", "all", map[string]any{
-			"message":  req.Message,
-			"type":     req.Type,
-			"delivery": delivery,
+		logAudit(r.Context(), st, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionBroadcastSent,
+			TargetType: "broadcast",
+			TargetID:   "all",
+			Details: map[string]any{
+				"message":  req.Message,
+				"type":     req.Type,
+				"delivery": delivery,
+			},
 		})
 		if pubErr != nil {
 			// Not refundable: the attempt is audited and the publish may
@@ -116,6 +123,12 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			Role:      req.Role,
 			InvitedBy: &callerID,
 			MaxRole:   maxRole,
+		}, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionEmailAdded,
+			TargetType: "allowed_email",
+			TargetID:   req.Email,
+			Details:    map[string]any{"role": string(req.Role)},
 		})
 		if errors.Is(err, store.ErrForbidden) {
 			writeError(w, http.StatusForbidden, "forbidden")
@@ -125,9 +138,7 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to add email")
 			return
 		}
-		logAudit(r.Context(), st, callerID, "email_added", "allowed_email", req.Email, map[string]any{
-			"role": string(req.Role),
-		})
+		sharedmw.MarkAuditRecorded(r.Context())
 		writeJSON(w, http.StatusCreated, entry)
 	}
 }
@@ -149,7 +160,13 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "email is required")
 			return
 		}
-		err := st.RemoveAllowedEmail(r.Context(), email, manageableRole(callerRole(r.Context())))
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		err := st.RemoveAllowedEmail(r.Context(), email, manageableRole(callerRole(r.Context())), store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionEmailRemoved,
+			TargetType: "allowed_email",
+			TargetID:   email,
+		})
 		if errors.Is(err, store.ErrForbidden) {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
@@ -162,8 +179,7 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to remove email")
 			return
 		}
-		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		logAudit(r.Context(), st, callerID, "email_removed", "allowed_email", email, nil)
+		sharedmw.MarkAuditRecorded(r.Context())
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
@@ -193,7 +209,8 @@ func handleListPlayers(st store.Store) http.HandlerFunc {
 }
 
 type setRoleRequest struct {
-	Role store.PlayerRole `json:"role"`
+	Role   store.PlayerRole `json:"role"`
+	Reason *string          `json:"reason"`
 }
 
 // PUT /api/v1/admin/players/{playerID}/role
@@ -217,6 +234,10 @@ func handleSetPlayerRole(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "role is required")
 			return
 		}
+		reason, ok := requireReason(w, req.Reason)
+		if !ok {
+			return
+		}
 
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		if callerID == playerID {
@@ -226,7 +247,14 @@ func handleSetPlayerRole(st store.Store, pub *Publisher) http.HandlerFunc {
 			}
 		}
 
-		revoked, err := st.SetPlayerRole(r.Context(), playerID, req.Role)
+		revoked, err := st.SetPlayerRole(r.Context(), playerID, req.Role, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionRoleChanged,
+			TargetType: "player",
+			TargetID:   playerID.String(),
+			Reason:     reason,
+			Details:    map[string]any{"new_role": string(req.Role)},
+		})
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "player not found")
 			return
@@ -240,12 +268,10 @@ func handleSetPlayerRole(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to set role")
 			return
 		}
+		sharedmw.MarkAuditRecorded(r.Context())
 		if len(revoked) > 0 {
 			pub.PublishSessionsRevoked(r.Context(), playerID, revoked, "role_changed")
 		}
-		logAudit(r.Context(), st, callerID, "role_changed", "player", playerID.String(), map[string]any{
-			"new_role": string(req.Role),
-		})
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

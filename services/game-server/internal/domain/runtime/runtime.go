@@ -911,7 +911,10 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 		Action:     audit.ActionSessionForceClosed,
 		TargetType: "session",
 		TargetID:   session.ID.String(),
+		Reason:     p.Reason,
 		Details: map[string]any{
+			// Also in details for one release: a user-service that predates
+			// the reason field would drop it.
 			"reason":  p.Reason,
 			"room_id": session.RoomID.String(),
 			"game_id": session.GameID,

@@ -13,6 +13,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -280,8 +281,14 @@ func handleSetFeedbackStatus(st store.Store) http.HandlerFunc {
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		logAudit(r.Context(), st, callerID, "feedback_status_changed", "feedback", feedbackID.String(), map[string]any{
-			"status": req.Status,
+		// The status lives on the feedback row alone; its audit row is written
+		// after it, like a broadcast's.
+		logAudit(r.Context(), st, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionFeedbackStatusChanged,
+			TargetType: "feedback",
+			TargetID:   feedbackID.String(),
+			Details:    map[string]any{"status": req.Status},
 		})
 		w.WriteHeader(http.StatusNoContent)
 	}

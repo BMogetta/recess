@@ -16,7 +16,7 @@ export type AchievementDefinition = z.infer<typeof achievementDefinitionSchema>
 export const allowedEmailSchema = z.object({ "email": z.string(), "role": z.enum(["player","manager","owner"]), "note": z.string().optional(), "invited_by": z.string().optional(), "expires_at": z.string().datetime({ offset: true }).optional(), "created_at": z.string().datetime({ offset: true }) })
 export type AllowedEmail = z.infer<typeof allowedEmailSchema>
 
-export const auditLogSchema = z.object({ "id": z.string(), "actor_id": z.string(), "action": z.string(), "target_type": z.string(), "target_id": z.string(), "details": z.record(z.string(), z.any()).optional(), "service": z.enum(["user-service","game-server","chat-service"]), "created_at": z.string().datetime({ offset: true }), "last_page_read_at": z.string().datetime({ offset: true }).describe("dm_read only: the latest page the owner read in this access, when more than one page was read. created_at is the first page.").optional() })
+export const auditLogSchema = z.object({ "id": z.string(), "actor_id": z.string(), "action": z.string(), "target_type": z.string(), "target_id": z.string(), "reason": z.string().describe("The admin's stated reason: required for bans, unbans, role changes and session force-closes, the resolution note of a report review. Absent for actions that take none.").optional(), "details": z.record(z.string(), z.any()).optional(), "service": z.enum(["user-service","game-server","chat-service"]), "created_at": z.string().datetime({ offset: true }), "last_page_read_at": z.string().datetime({ offset: true }).describe("dm_read only: the latest page the owner read in this access, when more than one page was read. created_at is the first page.").optional() })
 export type AuditLog = z.infer<typeof auditLogSchema>
 
 export const avatarSpecSchema = z.object({ "version": z.literal(1), "style": z.literal("lorelei"), "options": z.object({ "head": z.enum(["variant01","variant02","variant03","variant04"]), "hair": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13","variant14","variant15","variant16","variant17","variant18","variant19","variant20","variant21","variant22","variant23","variant24","variant25","variant26","variant27","variant28","variant29","variant30","variant31","variant32","variant33","variant34","variant35","variant36","variant37","variant38","variant39","variant40","variant41","variant42","variant43","variant44","variant45","variant46","variant47","variant48"]), "hairColor": z.enum(["000000","2c1b18","4a312c","724133","a55728","b58143","d6b370","e8e1e1","c93305","ec6a8f","5b7fd6","5aa36b"]), "eyes": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13","variant14","variant15","variant16","variant17","variant18","variant19","variant20","variant21","variant22","variant23","variant24"]), "eyebrows": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06","variant07","variant08","variant09","variant10","variant11","variant12","variant13"]), "mouth": z.enum(["happy01","happy02","happy03","happy04","happy05","happy06","happy07","happy08","happy09","happy10","happy11","happy12","happy13","happy14","happy15","happy16","happy17","happy18","sad01","sad02","sad03","sad04","sad05","sad06","sad07","sad08","sad09"]), "nose": z.enum(["variant01","variant02","variant03","variant04","variant05","variant06"]), "skinColor": z.enum(["ffffff","fde7d6","f8d2b4","efbf98","d9a066","b5794a","8d5524","5f3920"]), "freckles": z.enum(["none","variant01"]), "beard": z.enum(["none","variant01","variant02"]), "glasses": z.enum(["none","variant01","variant02","variant03","variant04","variant05"]), "glassesColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "earrings": z.enum(["none","variant01","variant02","variant03"]), "earringsColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "hairAccessories": z.enum(["none","flowers"]), "hairAccessoriesColor": z.enum(["000000","5a3e2b","b58143","c0c0c0","c93305","5b7fd6","5aa36b","8e5bd6"]), "backgroundColor": z.enum(["transparent","f3e3c3","f6d3c5","dfe8d0","d3e2f2","e6daf2","f2e6a8","d9d9d9"]) }).strict() }).strict().describe("Versioned avatar spec, rendered client-side as SVG with the DiceBear Lorelei style. Every option is an enum, so no free-form string reaches the renderer. Optional parts use \"none\". Colors are 6-digit hex without \"#\".")
@@ -405,7 +405,7 @@ export const getSessionResponseSchema = z.object({
 })
 export type GetSessionResponse = z.infer<typeof getSessionResponseSchema>
 
-export const issueBanRequestSchema = z.object({ "reason": z.string().max(500).optional(), "expires_at": z.string().optional() })
+export const issueBanRequestSchema = z.object({ "reason": z.string().min(1).max(500), "expires_at": z.string().optional() })
 export type IssueBanRequest = z.infer<typeof issueBanRequestSchema>
 
 export const joinQueueResponseSchema = z.object({ "estimated_wait_secs": z.union([z.number().int().gte(0), z.null()]) })
@@ -424,6 +424,9 @@ export type JoinRoomResponse = z.infer<typeof joinRoomResponseSchema>
 
 export const leaveRoomRequestSchema = z.object({})
 export type LeaveRoomRequest = z.infer<typeof leaveRoomRequestSchema>
+
+export const liftBanRequestSchema = z.object({ "reason": z.string().min(1).max(500) })
+export type LiftBanRequest = z.infer<typeof liftBanRequestSchema>
 
 export const listAchievementDefinitionsResponseSchema = z.object({
   "definitions": z.array(achievementDefinitionSchema)
@@ -496,7 +499,7 @@ export type SendRoomMessageRequest = z.infer<typeof sendRoomMessageRequestSchema
 export const sendRoomMessageResponseSchema = roomMessageSchema
 export type SendRoomMessageResponse = z.infer<typeof sendRoomMessageResponseSchema>
 
-export const setPlayerRoleRequestSchema = z.object({ "role": z.enum(["player","manager","owner"]) })
+export const setPlayerRoleRequestSchema = z.object({ "role": z.enum(["player","manager","owner"]), "reason": z.string().min(1).max(500) })
 export type SetPlayerRoleRequest = z.infer<typeof setPlayerRoleRequestSchema>
 
 export const startGameRequestSchema = z.object({})

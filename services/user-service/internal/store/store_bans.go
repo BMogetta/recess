@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,8 +14,16 @@ import (
 // (player < manager < owner), so this also rules out banning an owner.
 const banHierarchySQL = `t.id <> a.id AND t.role <> 'owner' AND t.role < a.role`
 
-func (s *pgStore) IssueBan(ctx context.Context, params IssueBanParams) (Ban, error) {
-	row := s.db.QueryRow(ctx, `
+// IssueBan inserts the ban and audit in one transaction. The new ban's id is
+// added to audit.Details as ban_id.
+func (s *pgStore) IssueBan(ctx context.Context, params IssueBanParams, audit AuditEntry) (Ban, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Ban{}, fmt.Errorf("IssueBan: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	row := tx.QueryRow(ctx, `
 		INSERT INTO users.bans (player_id, banned_by, reason, expires_at)
 		SELECT t.id, a.id, $3, $4
 		FROM players t, players a
@@ -26,7 +35,17 @@ func (s *pgStore) IssueBan(ctx context.Context, params IssueBanParams) (Ban, err
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Ban{}, ErrForbidden
 	}
-	return ban, err
+	if err != nil {
+		return Ban{}, err
+	}
+	audit.Details = withDetail(audit.Details, "ban_id", ban.ID.String())
+	if err := insertAudit(ctx, tx, audit); err != nil {
+		return Ban{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Ban{}, fmt.Errorf("IssueBan: commit: %w", err)
+	}
+	return ban, nil
 }
 
 func (s *pgStore) GetBan(ctx context.Context, banID uuid.UUID) (Ban, error) {
@@ -37,8 +56,15 @@ func (s *pgStore) GetBan(ctx context.Context, banID uuid.UUID) (Ban, error) {
 	return scanBan(row)
 }
 
-func (s *pgStore) LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error {
-	tag, err := s.db.Exec(ctx, `
+// LiftBan lifts the ban and records audit in one transaction.
+func (s *pgStore) LiftBan(ctx context.Context, banID, liftedBy uuid.UUID, audit AuditEntry) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("LiftBan: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	tag, err := tx.Exec(ctx, `
 		UPDATE users.bans b
 		SET lifted_at = NOW(), lifted_by = a.id
 		FROM players t, players a
@@ -49,11 +75,17 @@ func (s *pgStore) LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error 
 		return err
 	}
 	if tag.RowsAffected() > 0 {
+		if err := insertAudit(ctx, tx, audit); err != nil {
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("LiftBan: commit: %w", err)
+		}
 		return nil
 	}
 	// Tell "no such active ban" apart from "not allowed".
 	var active bool
-	err = s.db.QueryRow(ctx, `SELECT lifted_at IS NULL FROM users.bans WHERE id = $1`, banID).Scan(&active)
+	err = tx.QueryRow(ctx, `SELECT lifted_at IS NULL FROM users.bans WHERE id = $1`, banID).Scan(&active)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
 		return ErrNotFound
 	}

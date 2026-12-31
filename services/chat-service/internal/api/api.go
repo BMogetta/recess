@@ -11,6 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 )
@@ -79,7 +80,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
 	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
 	r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
-	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide))).
+	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide)), sharedmw.Audited(audit.ActionMessageHidden)).
 		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 	// --- Direct messages -----------------------------------------------------
@@ -139,7 +140,7 @@ func decodeJSON(r *http.Request, v any) error {
 
 func requireRole(role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return roleGate(func(w http.ResponseWriter, r *http.Request) {
 			callerRole, ok := sharedmw.RoleFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
@@ -153,6 +154,12 @@ func requireRole(role string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// roleGate is the handler requireRole wraps around a route. It is a named
+// type so route tests can tell admin routes apart by their chain.
+type roleGate func(http.ResponseWriter, *http.Request)
+
+func (g roleGate) ServeHTTP(w http.ResponseWriter, r *http.Request) { g(w, r) }
 
 func hasRole(callerRole, required string) bool {
 	rank := map[string]int{
