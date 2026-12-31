@@ -424,7 +424,7 @@ make clean-test                    # remove auth state + fixtures
 `frontend/playwright.config.ts`:
 - Fully parallel, 4 workers locally, 3 per shard in CI (two shards)
 - Base URL: `http://localhost`
-- 30s timeout per test
+- 30s timeout per test (a spec that plays a full game with bots raises its own with `test.setTimeout`)
 - Retries: 0 locally, 1 in CI
 - Trace on first retry, screenshots only on failure
 - Projects: `setup` (auth) then `tests` (Chrome Desktop)
@@ -476,6 +476,7 @@ worker can change at the same time:
 | Presence | `presence.spec.ts` | 5 | Online/offline dots, disconnect detection |
 | Session History | `session-history.spec.ts` | 10 | Replay, event log, stats, navigation |
 | Bot | `bot.spec.ts` | — | Playing against bot opponents |
+| Containment Protocol | `containment-protocol.spec.ts` | 1 | One human and two bots play a live cooperative game to its end and see the team outcome |
 | Lobby | `lobby.spec.ts` | — | Room list, game selection, join by code |
 
 ### Accessibility checks
