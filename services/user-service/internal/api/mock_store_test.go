@@ -203,6 +203,23 @@ func (m *mockStore) UnblockPlayer(_ context.Context, requesterID, addresseeID uu
 	return nil
 }
 
+func (m *mockStore) ListBlockedPlayers(_ context.Context, playerID uuid.UUID) ([]store.BlockedPlayer, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []store.BlockedPlayer{}
+	for _, f := range m.friendships {
+		if f.Status == store.FriendshipStatusBlocked && f.RequesterID == playerID {
+			out = append(out, store.BlockedPlayer{
+				PlayerID:  f.AddresseeID,
+				Username:  "mock-user",
+				Avatar:    avatar.Default(f.AddresseeID.String()),
+				BlockedAt: f.UpdatedAt,
+			})
+		}
+	}
+	return out, nil
+}
+
 func (m *mockStore) RemoveFriend(_ context.Context, playerA, playerB uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

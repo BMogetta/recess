@@ -7,12 +7,7 @@ import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
 import { GameTable } from '@/ui/layout'
-import {
-  BoardStage,
-  BoardStageControls,
-  type BoardStageHandle,
-  type BoardStageViewInfo,
-} from '@/ui/stage'
+import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
@@ -138,17 +133,6 @@ export function Borderwatch({
   const [pending, setPending] = useState(false)
 
   const [statusRef, statusHeight] = useFloatingHeight<HTMLDivElement>()
-  const stageRef = useRef<BoardStageHandle | null>(null)
-  const [stageView, setStageView] = useState<BoardStageViewInfo | null>(null)
-  const onStageView = (v: BoardStageViewInfo) =>
-    setStageView(prev =>
-      prev &&
-      prev.canZoomIn === v.canZoomIn &&
-      prev.canZoomOut === v.canZoomOut &&
-      prev.fitted === v.fitted
-        ? prev
-        : v,
-    )
 
   const getUsername = (id: string) => players.find(p => p.id === id)?.username ?? id.slice(0, 8)
 
@@ -632,13 +616,10 @@ export function Borderwatch({
         }
         board={
           <BoardStage
-            ref={stageRef}
             label={t('borderwatch.board')}
             maxFitScale={1.4}
             maxZoom={3}
             insets={{ bottom: statusHeight }}
-            controls={false}
-            onViewChange={onStageView}
             tid='bw-stage'
           >
             <Board
@@ -658,12 +639,7 @@ export function Borderwatch({
             />
           </BoardStage>
         }
-        objects={
-          <>
-            {supply}
-            <BoardStageControls stage={stageRef} view={stageView} tid='bw-stage' />
-          </>
-        }
+        objects={supply}
         bottom={
           <section
             className={styles.seat}

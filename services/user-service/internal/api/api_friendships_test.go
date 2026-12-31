@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -193,6 +195,48 @@ func TestUnblockPlayer(t *testing.T) {
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestListBlockedPlayers(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+
+	player, target, other := uuid.New(), uuid.New(), uuid.New()
+	postJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/block/%s", player, target), player, sharedmw.RolePlayer, nil)
+	// A block someone else placed on the player is not in their list.
+	postJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/block/%s", other, player), other, sharedmw.RolePlayer, nil)
+
+	rec := getJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/blocks", player), player, sharedmw.RolePlayer)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var list []store.BlockedPlayer
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(list) != 1 || list[0].PlayerID != target {
+		t.Fatalf("expected only the blocked target, got %+v", list)
+	}
+
+	// After unblocking, the list is empty (an array, not null).
+	deleteJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/block/%s", player, target), player, sharedmw.RolePlayer)
+	rec = getJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/blocks", player), player, sharedmw.RolePlayer)
+	if got := strings.TrimSpace(rec.Body.String()); got != "[]" {
+		t.Fatalf("expected [], got %s", got)
+	}
+}
+
+func TestListBlockedPlayers_OnlyOwnList(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+
+	player, caller := uuid.New(), uuid.New()
+	for _, role := range []string{sharedmw.RolePlayer, sharedmw.RoleManager} {
+		rec := getJSONAs(t, router, fmt.Sprintf("/api/v1/players/%s/blocks", player), caller, role)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("role %s: expected 403, got %d: %s", role, rec.Code, rec.Body.String())
+		}
 	}
 }
 

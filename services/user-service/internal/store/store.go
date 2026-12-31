@@ -41,6 +41,15 @@ type FriendshipView struct {
 	CreatedAt    time.Time        `json:"created_at"`
 }
 
+// BlockedPlayer is a player the owner of a block list has blocked. Avatar
+// is the stored spec, or the default for the player's id.
+type BlockedPlayer struct {
+	PlayerID  uuid.UUID   `json:"player_id"`
+	Username  string      `json:"username"`
+	Avatar    avatar.Spec `json:"avatar"`
+	BlockedAt time.Time   `json:"blocked_at"`
+}
+
 type PlayerMute struct {
 	MuterID   uuid.UUID `json:"muter_id"`
 	MutedID   uuid.UUID `json:"muted_id"`
@@ -184,6 +193,9 @@ type Store interface {
 	DeclineFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error
 	BlockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error)
 	UnblockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) error
+	// ListBlockedPlayers returns the players playerID has blocked, newest
+	// first. Blocks other players placed on playerID are not included.
+	ListBlockedPlayers(ctx context.Context, playerID uuid.UUID) ([]BlockedPlayer, error)
 	RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) error
 
 	// Mutes

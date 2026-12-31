@@ -209,7 +209,7 @@ Game table (new direction, Borderwatch first; other games move once it is approv
 
 Emoji picker: message inputs get emoji through `EmojiPickerButton` plus `useInsertAtCaret` (`src/ui/emoji/`), never a new picker. It is frimousse in a `Popover`, with the sender's `emoji_skin_tone` applied on insert (only to emoji that take a modifier; received emoji are never re-toned). Emojibase data is served from our own origin by `vite-plugins/emojibase.ts` (`/emojibase/<version>/`); never point frimousse at a CDN.
 
-Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scrolling box. The content keeps a fixed natural layout size and is scaled to fit (`maxFitScale` lets big screens enlarge it); players zoom with pinch, Ctrl/Cmd + wheel, `+` / `-` or the controls, pan by dragging or with the arrow keys when zoomed, and `0` fits again. A press becomes a pan only after a few pixels, so board buttons keep working; elements with their own drag opt out with `data-stage-nopan`. `insets` keeps floating overlays clear at fit, `controls={false}` plus `BoardStageControls` places the zoom buttons elsewhere, and the `ref` handle (`zoomIn`, `zoomOut`, `fit`, `zoomTo`, `panBy`, `reveal`, `getView`) drives it from game code. The view math is pure (`stageMath.ts`) and unit tested. Card kit flights compensate for the stage scale, so cards fly into a zoomed board correctly.
+Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scrolling box. The content keeps a fixed natural layout size and is scaled to fit (`maxFitScale` lets big screens enlarge it); players zoom with pinch, Ctrl/Cmd + wheel, `+` / `-` or the controls, pan by dragging or with the arrow keys when zoomed, and `0` fits again. A press becomes a pan only after a few pixels, so board buttons keep working; elements with their own drag opt out with `data-stage-nopan`. The zoom controls sit in the top-left corner of the stage in every game (away from the hand, actions and status at the bottom), and the fit view keeps them clear on its own. `insets` keeps other floating overlays clear at fit, `controls={false}` plus `BoardStageControls` is only for a game that must place the zoom buttons elsewhere, and the `ref` handle (`zoomIn`, `zoomOut`, `fit`, `zoomTo`, `panBy`, `reveal`, `getView`) drives it from game code. The view math is pure (`stageMath.ts`) and unit tested. Card kit flights compensate for the stage scale, so cards fly into a zoomed board correctly.
 
 #### Styling Guidelines
 
@@ -570,6 +570,17 @@ paths releases nothing. A component is released only when at least one of its
 commits is a changelog type (`feat`, `fix`, `perf`, `refactor`, `docs`) or a
 breaking change.
 
+A fix in `shared/` therefore reaches the cluster only through the services
+that consume it. The required `PR release scope` check (`pr-title.yml`) fails
+a PR whose title type is `feat`, `fix` or `perf` when it changes code under
+`shared/` that ships in services (Go files other than tests, `testdata/` and
+`shared/testutil/`, plus the JSON schemas `shared/schemas` embeds) and no
+file under `services/`. Fix it by changing a file
+under `services/<name>/` of each service that needs the change (usually the
+code that uses it), so release-please releases those services. When no
+service needs a release (for example code no service calls yet), add the
+`shared-no-release` label instead; the check re-runs on label changes.
+
 Still use a **component scope** matching the directory you changed, so the
 changelog reads well:
 
@@ -582,8 +593,8 @@ Examples:
 
 ```
 feat(game-server): add ranked tiebreaker rule
-fix(chat): dedupe dm_read notifications
-refactor(rating): move ELO to shared/domain
+fix(chat-service): dedupe dm_read notifications
+refactor(rating-service): move ELO to shared/domain
 ```
 
 Scopes outside the table (`ci`, `build`, `shared`, ad-hoc scopes) are fine
