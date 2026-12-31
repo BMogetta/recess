@@ -222,6 +222,11 @@ db-migrations:
   - 'scripts/check-migrations.sh'
   - '.github/workflows/ci.yml'
 
+# CI-only: buf lint and buf breaking for the gRPC contracts (Proto check job).
+proto:
+  - 'shared/proto/**'
+  - '.github/workflows/ci.yml'
+
 # The shared module itself: any change under shared/ runs its own tests and lint.
 # Not a deployable, so CD ignores this group.
 shared:

@@ -44,6 +44,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       compose: ${{ steps.filter.outputs.compose }}
       db-migrations: ${{ steps.filter.outputs.db-migrations }}
+      proto: ${{ steps.filter.outputs.proto }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,6 +387,88 @@ jobs:
       - name: Fail if generated files drifted
         run: git diff --exit-code frontend/src/lib/schema-generated.zod.ts shared/proto/
 
+  # buf lint and buf breaking for shared/proto (rules in shared/proto/buf.yaml).
+  # Breaking runs on PRs only, against the merge commit's first parent (the
+  # base branch the PR merges into), extracted with git archive. A PR whose
+  # title has `!` or that carries the `breaking-change` label still runs it
+  # but only warns: that is how an intentional break is accepted
+  # (shared/contracts.md, "Protobuf compatibility check"). The label is read
+  # from the API at run time, so re-running the job after adding it picks it
+  # up (a re-run reuses the original event payload, title included).
+  proto-check:
+    name: Proto check
+    needs: changes
+    if: ${{ needs.changes.outputs.proto == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # Pinned release binary checked against its published sha256, like
+      # actionlint in the Workflow lint job.
+      - name: Install buf
+        env:
+          BUF_VERSION: 1.76.0
+          BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -sSfL -o "${RUNNER_TEMP}/bin/buf" \
+            "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
+          echo "${BUF_SHA256}  ${RUNNER_TEMP}/bin/buf" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/bin/buf"
+          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+
+      - name: buf lint
+        run: buf lint shared/proto --error-format github-actions
+
+      - name: buf breaking
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base="${RUNNER_TEMP}/proto-base"
+          mkdir -p "$base"
+          git archive HEAD^1 shared/proto | tar -x -C "$base"
+          # Accepted when the title has `!` (pr-labels.yml may not have added
+          # the label yet when this runs) or the PR carries the label.
+          accepted=false
+          breaking_title='^[a-z]+(\([^)]*\))?!:'
+          if [[ "$PR_TITLE" =~ $breaking_title ]]; then
+            accepted=true
+          fi
+          labels=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          if grep -qx 'breaking-change' <<<"$labels"; then
+            accepted=true
+          fi
+          rc=0
+          out=$(buf breaking shared/proto --against "${base}/shared/proto" --error-format github-actions) || rc=$?
+          # Exit 100 means breaking findings; anything else is a buf or
+          # build error and fails the job either way.
+          if [ "$rc" -ne 0 ] && [ "$rc" -ne 100 ]; then
+            echo "$out"
+            exit "$rc"
+          fi
+          if [ "$rc" -eq 100 ] && [ "$accepted" = true ]; then
+            echo "::notice::PR is marked breaking: proto breaking changes are reported as warnings."
+            echo "${out//::error/::warning}"
+            exit 0
+          fi
+          echo "$out"
+          if [ "$rc" -eq 100 ]; then
+            echo "::error::shared/proto breaks compatibility with the base branch. If the break is intentional, mark the PR title with '!' or add the breaking-change label (fork PRs: a maintainer adds it), then re-run this job. See shared/contracts.md, Protobuf compatibility check."
+            exit 1
+          fi
+
   gitleaks:
     name: Gitleaks
     runs-on: ubuntu-latest
@@ -468,7 +551,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-tidy, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-tidy, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

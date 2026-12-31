@@ -1,0 +1,18 @@
+# buf configuration for the gRPC contracts. CI runs `buf lint` and
+# `buf breaking` (against the PR base) from the `Proto check` job in
+# .github/workflows/ci.yml; see "Protobuf compatibility check" in
+# shared/contracts.md for how to accept an intentional break.
+#
+# The module root is this directory, so package `game.v1` lives in
+# `game/v1/` as PACKAGE_DIRECTORY_MATCH expects. Code generation still uses
+# protoc from the repo root (`make gen-proto`); buf only checks.
+version: v2
+lint:
+  use:
+    - STANDARD
+breaking:
+  # PACKAGE: wire and JSON compatibility plus the generated Go API (removed
+  # RPCs, services, renamed fields), while still allowing a type to move
+  # between files of the same package.
+  use:
+    - PACKAGE
