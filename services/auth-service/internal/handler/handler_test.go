@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -196,7 +197,7 @@ func mustTestKeys() (*tokentest.Issuer, Keys) {
 		panic(err)
 	}
 	iss := &tokentest.Issuer{Key: priv, KID: middleware.KeyID(pub), Verifier: verifier}
-	signer, err := authjwt.NewSigner(priv)
+	signer, err := authjwt.NewLocalSigner(priv)
 	if err != nil {
 		panic(err)
 	}
@@ -388,7 +389,7 @@ func TestHandleLogout(t *testing.T) {
 	sessID, _ := st.newFamily(t, playerID)
 	rev := &recordingRevoker{}
 	h.revoker = rev
-	token, err := h.keys.Signer.Sign(playerID, "alice", "player", sessID)
+	token, err := h.keys.Signer.Sign(context.Background(), playerID, "alice", "player", sessID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -808,4 +809,35 @@ func containsHelper(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// unavailableSigner is a remote signer whose service is down.
+type unavailableSigner struct{ authjwt.Signer }
+
+func (unavailableSigner) Available(context.Context) error { return errors.New("openbao: status 503") }
+
+// With the signing service down, refresh answers 503 before rotating, so
+// the same refresh token still works once the service is back.
+func TestHandleRefresh_SignerDownLeavesTokenValid(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, tok := st.newFamily(t, playerID)
+
+	local := h.keys.Signer
+	h.keys.Signer = unavailableSigner{local}
+	st.now = func() time.Time { return time.Now().Add(-time.Hour) }
+	if rec := refreshWith(h, tok); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	h.keys.Signer = local
+	st.now = time.Now
+	if rec := refreshWith(h, tok); rec.Code != http.StatusNoContent {
+		t.Fatalf("retry after the outage: %d %s", rec.Code, rec.Body.String())
+	}
+	if !st.familyActive(sessID) {
+		t.Fatal("family revoked by the failed refresh")
+	}
 }

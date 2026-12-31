@@ -89,8 +89,9 @@ type Handler struct {
 // Keys is the key material the handler works with. Each field has one
 // purpose; none is reused for another.
 type Keys struct {
-	// Signer signs access tokens (JWT_SIGNING_KEY).
-	Signer *authjwt.Signer
+	// Signer signs access tokens: JWT_SIGNING_KEY in memory, or a key in
+	// OpenBao transit (JWT_SIGNER).
+	Signer authjwt.Signer
 	// Verifier checks access tokens on logout and behind authMW
 	// (JWT_PUBLIC_KEYS, which must include the signer's public key).
 	Verifier *middleware.TokenVerifier
@@ -100,6 +101,12 @@ type Keys struct {
 	// OAuthState keys the oauth_state cookie MAC (derived from
 	// AUTH_KEY_SEED).
 	OAuthState []byte
+}
+
+// remoteSigner is a Signer that signs through another service and can tell
+// whether that service is usable now (authjwt.TransitSigner).
+type remoteSigner interface {
+	Available(ctx context.Context) error
 }
 
 // New constructs a Handler. flags may be nil — capability lookups fall back
@@ -285,7 +292,7 @@ func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Pla
 	if err != nil {
 		return fmt.Errorf("create family: %w", err)
 	}
-	token, err := h.keys.Signer.Sign(player.ID, player.Username, player.Role, sessionID)
+	token, err := h.keys.Signer.Sign(r.Context(), player.ID, player.Username, player.Role, sessionID)
 	if err != nil {
 		return fmt.Errorf("sign token: %w", err)
 	}
@@ -383,6 +390,19 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	// The rotation below is final: if signing then failed, the client
+	// would keep the old refresh token, and presenting it again after the
+	// grace window revokes the family. A signer that depends on another
+	// service (OpenBao transit) is asked first, so a known outage answers
+	// 503 and leaves the refresh token valid for a retry. OpenBao failing
+	// between this check and the signature still takes the 500 path below.
+	if remote, ok := h.keys.Signer.(remoteSigner); ok {
+		if err := remote.Available(ctx); err != nil {
+			slog.ErrorContext(ctx, "auth: token signer unavailable on refresh", "error", err)
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily unavailable"})
+			return
+		}
+	}
 	successor := successorToken(h.keys.Refresh, cookie.Value)
 	res, err := h.store.RotateRefreshToken(ctx, RotateParams{
 		OldHash:   hashRefreshToken(cookie.Value),
@@ -437,7 +457,7 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.keys.Signer.Sign(player.ID, player.Username, player.Role, res.SessionID)
+	token, err := h.keys.Signer.Sign(ctx, player.ID, player.Username, player.Role, res.SessionID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})

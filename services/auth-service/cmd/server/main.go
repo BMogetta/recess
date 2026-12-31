@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/recess/auth-service/internal/handler"
 	authjwt "github.com/recess/auth-service/internal/jwt"
 	"github.com/recess/auth-service/internal/keys"
+	"github.com/recess/auth-service/internal/openbao"
 	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
@@ -50,7 +52,7 @@ func main() {
 	}()
 	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6081"))
 
-	authKeys := loadKeys()
+	authKeys, transit := loadKeys(ctx)
 	clientID, clientSecret, err := githubOAuth(handler.TestModeEnabled(), os.Getenv)
 	if err != nil {
 		slog.Error("invalid GitHub OAuth config", "error", err)
@@ -112,7 +114,7 @@ func main() {
 		panic(err)
 	}
 	r := newRouter(serviceName, h, authMW, schemaReg,
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb, transit)...))
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{
@@ -148,28 +150,57 @@ func main() {
 	}
 }
 
-// loadKeys reads the signing key, the verification keys and the seed, and
-// derives the per-purpose keys. It exits on any misconfiguration, including
-// a signing key whose public half is missing from JWT_PUBLIC_KEYS: tokens
-// this replica issued would then fail verification everywhere.
-func loadKeys() handler.Keys {
+// loadKeys reads the signer configuration, the verification keys and the
+// seed, and derives the per-purpose keys. It exits on any misconfiguration,
+// including a local signing key whose public half is missing from
+// JWT_PUBLIC_KEYS: tokens this replica issued would then fail verification
+// everywhere. The transit signer applies the same rule per key version
+// (authjwt.TransitSigner) and is returned too, for the readiness probe; it
+// is nil for the local signer.
+func loadKeys(ctx context.Context) (handler.Keys, *authjwt.TransitSigner) {
 	fail := func(msg string, err error) {
 		slog.Error(msg, "error", err)
 		os.Exit(1)
 	}
-	signer, err := authjwt.NewSigner(config.MustJWTSigningKey())
-	if err != nil {
-		fail("invalid signing key", err)
-	}
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
-	if !verifier.HasKey(signer.KID()) {
-		slog.Error("JWT_SIGNING_KEY's public key is not listed in JWT_PUBLIC_KEYS", "kid", signer.KID())
-		os.Exit(1)
-	}
 	derived, err := keys.Derive(config.MustAuthKeySeed())
 	if err != nil {
 		fail("invalid AUTH_KEY_SEED", err)
 	}
-	slog.Info("token keys loaded", "signing_kid", signer.KID(), "verification_keys", len(verifier.PublicKeys()))
-	return handler.Keys{Signer: signer, Verifier: verifier, Refresh: derived.Refresh, OAuthState: derived.OAuthState}
+	k := handler.Keys{Verifier: verifier, Refresh: derived.Refresh, OAuthState: derived.OAuthState}
+
+	signerCfg := config.LoadTokenSigner()
+	if signerCfg.Kind == config.SignerOpenBaoTransit {
+		client, err := openbao.New(signerCfg.Transit)
+		if err != nil {
+			fail("invalid OpenBao configuration", err)
+		}
+		if strings.HasPrefix(signerCfg.Transit.Addr, "http://") {
+			slog.Warn("OPENBAO_ADDR is plain http: the OpenBao token crosses the network unencrypted; use https outside local development")
+		}
+		transit := authjwt.NewTransitSigner(client, signerCfg.Transit.Key, verifier)
+		// OpenBao may not be up yet: the service starts anyway and stays
+		// not ready (/readyz) until the transit key can sign.
+		if err := transit.Check(ctx); err != nil {
+			slog.Warn("OpenBao transit signer not usable yet", "error", err)
+		}
+		slog.Info("token keys loaded", "signer", config.SignerOpenBaoTransit,
+			"transit_key", signerCfg.Transit.Key, "signing_kid", transit.KID(),
+			"verification_keys", len(verifier.PublicKeys()))
+		k.Signer = transit
+		return k, transit
+	}
+
+	local, err := authjwt.NewLocalSigner(signerCfg.LocalKey)
+	if err != nil {
+		fail("invalid signing key", err)
+	}
+	if !verifier.HasKey(local.KID()) {
+		slog.Error("JWT_SIGNING_KEY's public key is not listed in JWT_PUBLIC_KEYS", "kid", local.KID())
+		os.Exit(1)
+	}
+	slog.Info("token keys loaded", "signer", config.SignerLocal, "signing_kid", local.KID(),
+		"verification_keys", len(verifier.PublicKeys()))
+	k.Signer = local
+	return k, nil
 }

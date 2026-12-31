@@ -33,7 +33,7 @@ func TestJWKS_ServesPublicKeysOnly(t *testing.T) {
 		t.Fatalf("keys = %d, want 1", len(doc.Keys))
 	}
 	k := doc.Keys[0]
-	if k["kid"] != testKeys.Signer.KID() || k["alg"] != middleware.SigningAlg || k["kty"] != "OKP" {
+	if k["kid"] != testIssuer.KID || k["alg"] != middleware.SigningAlg || k["kty"] != "OKP" {
 		t.Errorf("key = %v", k)
 	}
 	if _, ok := k["d"]; ok {
