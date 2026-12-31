@@ -50,11 +50,6 @@ makes sense until this layer is stable.
 - [ ] Polaris re-audit expected to land ≈90%.
 - **Parallelizable with:** P0.1, P0.2 (different files entirely).
 
-### P0.4 — Folder rename `tableforge/` → `recess/`
-- [ ] Follow `docs/runbooks/folder-rename.md` end to end.
-- **Parallelizable with:** nothing — requires this Claude session to be
-  closed, so it's blocking on itself. 5-minute task.
-
 ### P0.5 — Close task #20 (root sync stall)
 The sync-wave removal + controller concurrency bump from the previous
 session fixed the symptom but we never verified the root reconciles in
@@ -145,7 +140,7 @@ silently invalidate them.
 - **Parallelizable with:** P2.2, P2.3, P2.4.
 - **Touches:** chart + new operator namespace; orthogonal to observability.
 
-### P2.2 — Velero + DR drill (GOVERNANCE_PLAN Phase C)
+### P2.2 — Velero + DR drill
 - [ ] Provision S3-compatible bucket (Cloudflare R2 free tier).
 - [ ] Install Velero via ArgoCD Application.
 - [ ] Seal the bucket credentials.
@@ -155,7 +150,7 @@ silently invalidate them.
 - **Parallelizable with:** P2.1, P2.3, P2.4.
 - **Human-input blocker:** needs the bucket credentials (one-time 10 min).
 
-### P2.3 — Alertmanager routing + initial rules (GOVERNANCE_PLAN Phase D)
+### P2.3 — Alertmanager routing + initial rules
 - [ ] Discord workspace with 5 channels + webhooks.
 - [ ] Seal webhooks as `alertmanager-discord-webhooks` SealedSecret.
 - [ ] `AlertmanagerConfig` CR with severity-based routing.
@@ -177,7 +172,7 @@ Currently every namespace is wide-open cross-namespace. Polaris flags
 - **Parallelizable with:** P2.1, P2.2, P2.3, P2.5.
 - **Touches:** infrastructure only, no code changes.
 
-### P2.5 — Goldilocks + VPA (GOVERNANCE_PLAN Phase B)
+### P2.5 — Goldilocks + VPA
 - [ ] Install VPA.
 - [ ] Install Goldilocks Application.
 - [ ] Label `recess`, `recess-data`, `observability` namespaces.
@@ -258,8 +253,7 @@ Define SLIs/SLOs in Prometheus recording rules, alert on burn rate.
 ### P3.6 — Hybrid Pub/Sub → Streams + Asynq refactor
 Replace `redis.Subscribe` service-level consumers (block horizontal scaling — fan-out
 duplicates events across replicas). Hybrid migration: **Streams** for fan-out events,
-**Asynq** for point-to-point. Per-connection WS hubs stay as Pub/Sub. See memory
-`project_pubsub_streams_asynq_plan.md` for full decision log + per-channel mapping.
+**Asynq** for point-to-point. Per-connection WS hubs stay as Pub/Sub.
 
 Pinned decisions: stream names = current channel names; consumer group = service name;
 `MAXLEN ~ 10000` per stream; keep `event_id` + `processed_events` table for at-least-once
@@ -271,7 +265,7 @@ defense in depth.
 - [x] **Phase 3a** — `bot.activate` → Asynq (match-service → game-server/bot-runner).
 - [x] **Phase 3b** — `friendship.requested/accepted` + `achievement.unlocked` → Asynq (notification-service consumer).
 - [x] **Phase 3c** — ws-gateway service consumer **stays on Pub/Sub** (`session.revoked`, `broadcast.sent`). Both events require fan-out to every ws-gateway replica — Asynq with a single queue would deliver to only one pod, breaking either the disconnect targeting or the broadcast reach. Removed the global SETNX dedupe that broke fan-out semantics; handlers are now naturally idempotent. CLAUDE.md § Communication Patterns updated to document the rule.
-- [~] **Phase 4** — `shared/contracts.md` updated ✓, memory `project_redis_pubsub_scaling.md` superseded ✓, replicaCount bumps landed in `recess-deploy` ✓. Deferred: Asynqmon UI deployment (upstream `hibiken/asynqmon` is amd64-only and the multi-arch mirror build kept hitting stack-specific snags; not worth more cycles on a nice-to-have ops UI when the 3 Asynq queues are inspectable via `kubectl` + `redis-cli`. Mirror workflow + custom Dockerfile remain in the repo dormant — see `.github/workflows/asynqmon-mirror.yml` and `.github/docker/asynqmon.Dockerfile`). Optional follow-up: consumer-lag + PEL-size Prometheus metrics in `shared/streams/`.
+- [~] **Phase 4** — `shared/contracts.md` updated ✓, replicaCount bumps landed in `recess-deploy` ✓. Deferred: Asynqmon UI deployment (upstream `hibiken/asynqmon` is amd64-only and the multi-arch mirror build kept hitting stack-specific snags; not worth more cycles on a nice-to-have ops UI when the 3 Asynq queues are inspectable via `kubectl` + `redis-cli`. Mirror workflow + custom Dockerfile remain in the repo dormant — see `.github/workflows/asynqmon-mirror.yml` and `.github/docker/asynqmon.Dockerfile`). Optional follow-up: consumer-lag + PEL-size Prometheus metrics in `shared/streams/`.
 - **Depends on:** none — already running on what it replaces. Unblocks horizontal scaling for 6 services currently pinned at replicaCount=1.
 - **Parallelizable with:** anything outside the affected services.
 
@@ -284,12 +278,6 @@ Self-contained improvements that don't block anything.
 - [ ] **Frontend PWA opt-in** — move `Notification.requestPermission()`
       from Game.tsx auto-call into a settings toggle. Trivial UX fix
       spotted in task #23.
-- [ ] **BOOTSTRAP.md gaps** — sections for Phase 5.5 (full services
-      rollout), 5.8 (cloudflared), 6.3/6.4 (Tempo + OTel), A.1 (Polaris).
-      Each is ≤30 min.
-- [ ] **`/tmp/seal-canary-secrets.sh`** — move to
-      `scripts/seal-canary-secrets.sh` with the urlencode wrapper the
-      ad-hoc script already has. Parallel of `reseal-dsn-secrets.sh`.
 - [ ] **Public portfolio README** — once P1 lands, write a top-of-repo
       overview explaining the architecture. This repo is meant to
       *simulate a real environment*; a reader hitting GitHub should get
@@ -363,8 +351,7 @@ the App is fully configured. It's only P1.3 that has to wait on both.
 Do these in order; items on the same line are safe to run in parallel.
 
 ```
-Day 1    P0.4 (folder rename, 5 min)
-         └─ then P0.1 (ruleset)
+Day 1    P0.1 (ruleset)
 Day 1–2  P0.2 (release.yml PR flow)  ||  P0.3 (commit A.2 follow-ups)
 Day 3    P0.5 (measure task #20 closure)
 Day 4–5  P1.1 (GitHub App)           ||  P1.2 (create recess-deploy repo)
