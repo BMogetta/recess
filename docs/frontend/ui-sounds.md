@@ -75,5 +75,6 @@ a `quiet` in its cached settings on load.
 
 `src/lib/sfx/__tests__/soundMaps.test.ts` fails if a profile misses one of
 the ten events, names a key that is not in the catalog, plays another file
-than the table above, or if a file in `public/sfx/ui/` is unused or missing
-from its `LICENSE.txt`.
+than the picks recorded in the test (keep them in step with the table
+above), or if a file in `public/sfx/ui/` is unused or missing from its
+`LICENSE.txt`.

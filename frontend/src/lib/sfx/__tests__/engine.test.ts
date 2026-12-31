@@ -38,6 +38,7 @@ class FakeAudioContext {
 function okResponse() {
   return {
     ok: true,
+    headers: new Headers({ 'content-type': 'audio/mpeg' }),
     arrayBuffer: async () => new ArrayBuffer(8),
     clone() {
       return this
@@ -108,6 +109,22 @@ describe('sfx engine without the Cache API', () => {
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
     expect(fetchMock).toHaveBeenCalledWith('/sfx/ui/i-click-001.mp3', { mode: 'cors' })
     expect(put).toHaveBeenCalledWith('/sfx/ui/i-click-001.mp3', expect.anything())
+  })
+
+  it('never caches a text page served in place of a missing file', async () => {
+    const put = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('caches', {
+      open: vi.fn().mockResolvedValue({ match: vi.fn().mockResolvedValue(undefined), put }),
+      delete: vi.fn().mockResolvedValue(true),
+    })
+    fetchMock.mockImplementation(async () => ({
+      ...okResponse(),
+      headers: new Headers({ 'content-type': 'text/html' }),
+    }))
+    sfx.play('ui.classic.button')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await flush()
+    expect(put).not.toHaveBeenCalled()
   })
 
   it('keeps decoded sounds in memory, so a replay does not fetch again', async () => {

@@ -185,7 +185,10 @@ async function fetchAndCache(url: string): Promise<Response> {
   if (cached) return cached
 
   const res = await fetch(url, { mode: 'cors' })
-  if (res.ok && cache) {
+  // A text body (an HTML fallback page for a missing file) is never audio;
+  // caching it would keep the sound silent until site data is cleared.
+  const isText = (res.headers.get('content-type') ?? '').startsWith('text/')
+  if (res.ok && !isText && cache) {
     // Clone before consuming — one copy for cache, one for caller. A failed
     // write (quota) must not stop this playback.
     await cache.put(url, res.clone()).catch(() => {})
