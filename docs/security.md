@@ -419,7 +419,6 @@ Two layers:
    | `role_change` | user-service `PUT /api/v1/admin/players/{id}/role` | 10 |
    | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
    | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 |
-   | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
-   not implemented.
+   | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 |
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.
