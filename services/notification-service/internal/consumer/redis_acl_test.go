@@ -115,6 +115,19 @@ func TestConsumer_RunsAsNotificationServiceACLUser(t *testing.T) {
 	// server, so it issues no more commands; keep this the only
 	// notification-service ACL test in the package all the same.
 	cancel()
+	// Wait for the server's shutdown commands (heartbeat and worker key
+	// cleanup), so their grants are checked too.
+	deadline = time.Now().Add(15 * time.Second)
+	for {
+		n, err := acl.Admin.ZCard(context.Background(), "asynq:servers").Result()
+		if err == nil && n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("asynq server still registered after shutdown: %d, %v", n, err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	acl.AssertNoDenials(t)
 	user.AssertNoDenials(t)
 }

@@ -311,8 +311,9 @@ jobs:
       - name: Check the Redis ACL log
         if: ${{ !cancelled() }}
         run: |
-          pass=$(grep '^REDIS_PASSWORD=' .env | cut -d= -f2-)
-          log=$(docker exec redis valkey-cli --user admin --pass "$pass" --no-auth-warning ACL LOG 128)
+          # The admin password is read inside the container, from the same
+          # variable start.sh used.
+          log=$(docker exec redis sh -c 'valkey-cli --user admin --pass "$REDIS_PASSWORD" --no-auth-warning ACL LOG 128')
           if printf '%s' "$log" | grep -q .; then
             echo "::error::Redis refused commands to a service ACL user during the E2E run"
             printf '%s\n' "$log"

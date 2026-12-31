@@ -51,7 +51,7 @@ func TestConsumer_RunsAsRatingServiceACLUser(t *testing.T) {
 		t.Fatalf("publish game.session.finished as game-server: %v", err)
 	}
 	deadline := time.Now().Add(10 * time.Second)
-	for proc.calls.Load() < 1 {
+	for proc.calls.Load() < 1 || !groupDrained(ctx, acl) {
 		if time.Now().After(deadline) {
 			t.Fatal("game.session.finished not processed")
 		}
@@ -65,4 +65,19 @@ func TestConsumer_RunsAsRatingServiceACLUser(t *testing.T) {
 	<-done
 	acl.AssertNoDenials(t)
 	game.AssertNoDenials(t)
+}
+
+// groupDrained reports whether the group read and acked the entry, so the
+// XACK grant is checked too.
+func groupDrained(ctx context.Context, acl *testutil.ACLRedis) bool {
+	groups, err := acl.Admin.XInfoGroups(ctx, streamGameSessionFinished).Result()
+	if err != nil {
+		return false
+	}
+	for _, g := range groups {
+		if g.Name == consumerGroup {
+			return g.EntriesRead >= 1 && g.Pending == 0
+		}
+	}
+	return false
 }
