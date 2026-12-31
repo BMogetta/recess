@@ -240,3 +240,49 @@ func TestSearch_StyleFollowsPersonality(t *testing.T) {
 		t.Errorf("attacking moves: aggressive %d, passive %d of 40; want a clear gap", attacks["aggressive"], attacks["passive"])
 	}
 }
+
+// Tilt at sensitivity 0 changes nothing: with a history of falling
+// estimates fed to it, the search plays exactly what it plays without a
+// tilt and, at temperature 0, draws no random number.
+func TestSearch_TiltSensitivityZeroIsNoTilt(t *testing.T) {
+	for seed := int64(1); seed <= 30; seed++ {
+		salt := strconv.FormatInt(seed, 10)
+		for _, temp := range []float64{0, 0.2} {
+			cfg := hashCfg(80 + int(seed)*5)
+			cfg.Personality.Temperature = temp
+			want := search(t, newHashAdapter(seed), salt, cfg)
+
+			tilted := cfg
+			tilted.Tilt = &bot.Tilt{}
+			tilted.Tilt.Observe(1, 1) // a baseline the search's estimate falls from
+			h := newHashAdapter(seed)
+			if got := search(t, h, salt, tilted); got != want {
+				t.Errorf("seed %d, temperature %v: played %s with sensitivity 0, want %s", seed, temp, got, want)
+			}
+			if temp == 0 && h.draws != 0 {
+				t.Errorf("seed %d: drew %d random numbers at sensitivity 0", seed, h.draws)
+			}
+		}
+	}
+}
+
+// The search feeds its estimate to the tilt before choosing: a bot whose
+// estimate fell since its last decision samples its move even at
+// temperature 0, within the cap.
+func TestSearch_TiltWarmsTheChoice(t *testing.T) {
+	cfg := hashCfg(200)
+	cfg.Personality.TiltSensitivity = 1
+	cfg.Tilt = &bot.Tilt{}
+	cfg.Tilt.Observe(1, 1)
+	h := newHashAdapter(7)
+	search(t, h, "7", cfg)
+	if cfg.Tilt.Level() == 0 {
+		t.Fatal("a search whose estimate fell from 1 left the tilt calm")
+	}
+	if got := cfg.MoveTemperature(); got <= 0 || got > bot.TiltMaxTemperature {
+		t.Fatalf("move temperature %v, want in (0, %v]", got, bot.TiltMaxTemperature)
+	}
+	if h.draws != 1 {
+		t.Fatalf("drew %d random numbers, want the one draw of a sampled choice", h.draws)
+	}
+}

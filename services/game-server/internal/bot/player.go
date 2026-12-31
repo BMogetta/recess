@@ -28,8 +28,9 @@ type SearchFunc func(
 // BotPlayer represents a single bot instance attached to a game session.
 // It holds the adapter and config needed to run MCTS and produce a move payload.
 //
-// BotPlayer is stateless with respect to the game — it does not store game
-// state between calls. All state is passed in via DecideMove.
+// BotPlayer does not store game state between calls: all state is passed in
+// via DecideMove. The only state it keeps is its tilt (see Tilt), tied to a
+// session with BindSession. A BotPlayer must not be copied.
 type BotPlayer struct {
 	// ID is the store.Player UUID for this bot.
 	// Bots are registered as real player rows so AddPlayerToRoom works unchanged.
@@ -48,6 +49,22 @@ type BotPlayer struct {
 	// Exposed as a field so tests can substitute a fast fake without running
 	// full MCTS.
 	Search SearchFunc
+
+	// tilt is this bot's tilt, handed to the search through BotConfig.Tilt.
+	tilt Tilt
+}
+
+// BindSession ties the bot's tilt to a session: a different session than the
+// last one starts calm. Callers that reuse a BotPlayer across sessions (a
+// room bot through rematches, a bot-runner bot across matches) call it
+// before DecideMove; a BotPlayer used for one game needs no call.
+func (bp *BotPlayer) BindSession(sessionID string) {
+	bp.tilt.Bind(sessionID)
+}
+
+// TiltLevel returns the bot's current tilt level in [0, 1].
+func (bp *BotPlayer) TiltLevel() float64 {
+	return bp.tilt.Level()
 }
 
 // NewBotPlayer constructs a BotPlayer with a freshly generated UUID.
@@ -89,7 +106,9 @@ func (bp *BotPlayer) DecideMove(ctx context.Context, state engine.GameState) (ma
 	if d, ok := bp.Adapter.(Decider); ok {
 		move, err = d.Decide(botState, engine.PlayerID(bp.ID.String()))
 	} else {
-		move, err = bp.Search(ctx, botState, engine.PlayerID(bp.ID.String()), bp.Adapter, bp.Config)
+		cfg := bp.Config
+		cfg.Tilt = &bp.tilt
+		move, err = bp.Search(ctx, botState, engine.PlayerID(bp.ID.String()), bp.Adapter, cfg)
 	}
 	if err != nil {
 		if errors.Is(err, ErrNoMoves) {
