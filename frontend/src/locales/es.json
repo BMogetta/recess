@@ -689,6 +689,10 @@
       "swap": "Flechas cruzadas",
       "encrypted_key": "Candado con dientes de llave",
       "root": "Nodo raíz de un árbol"
+    },
+    "shortcuts": {
+      "select": "Seleccionar la carta enfocada; pulsá de nuevo para jugarla. Una carta que necesita objetivo se juega cuando elegís uno",
+      "clear": "Quitar la selección de la carta"
     }
   },
   "centralyard": {
@@ -841,7 +845,11 @@
     "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida.",
     "inDeck": "{{n}} en el mazo",
     "expensive": "Caro",
-    "offTheBooks": "Por izquierda"
+    "offTheBooks": "Por izquierda",
+    "shortcuts": {
+      "select": "Seleccionar o quitar la carta enfocada",
+      "clear": "Quitar toda tu selección (con una carta seleccionada de tu mano enfocada)"
+    }
   },
   "containmentprotocol": {
     "you": "Vos",
@@ -1198,7 +1206,11 @@
       "cardAmbush": "Emboscada: descartá una carta rival de un puesto en disputa.",
       "cardDefector": "Desertor: tomá una tropa rival (no un comodín) de un puesto en disputa y ponela en tu lado de otro puesto en disputa con espacio libre."
     },
-    "sealedOrder": "Orden sellada"
+    "sealedOrder": "Orden sellada",
+    "shortcuts": {
+      "select": "Elegir la carta enfocada para jugarla, o devolverla. Al devolver cartas exploradas, marcarla o desmarcarla",
+      "cancel": "Cancelar la jugada que empezaste, o quitar las cartas marcadas para devolver"
+    }
   },
   "boardStage": {
     "controls": "Zoom del tablero",
@@ -1208,6 +1220,47 @@
     "fitted": "Tablero entero a la vista",
     "zoomLevel": "Zoom {{percent}}%",
     "description": "Pellizcá, usá Ctrl o Cmd con la rueda, o las teclas más y menos para hacer zoom. Con zoom, arrastrá o usá las flechas para moverte. Pulsá 0 para ver el tablero entero."
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "open": "Atajos de teclado",
+    "openTitle": "Atajos de teclado (?)",
+    "or": "o",
+    "noGameKeys": "Este juego no tiene teclas propias. Usá Tab para llegar a sus botones y Enter o Espacio para pulsarlos.",
+    "general": {
+      "title": "General",
+      "open": "Mostrar esta lista",
+      "close": "Cerrar esta lista o cualquier otro diálogo"
+    },
+    "stage": {
+      "title": "Tablero",
+      "hint": "Las teclas de zoom funcionan mientras el tablero o una pieza tiene el foco. Las flechas mueven el tablero cuando el tablero mismo tiene el foco: hacé clic en un lugar vacío o llegá a él con Tab.",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "wheel": "Hacer zoom con la rueda del mouse o pellizcando el trackpad",
+      "wheelPan": "Moverte con zoom (con Mayús, de costado)",
+      "fit": "Ver el tablero entero",
+      "pan": "Moverte por el tablero con zoom",
+      "panFast": "Moverte en pasos más grandes"
+    },
+    "hand": {
+      "move": "Ir a la carta anterior o siguiente de tu mano",
+      "ends": "Saltar a la primera o la última carta de tu mano"
+    },
+    "keys": {
+      "arrows": "Flechas",
+      "cmd": "Cmd",
+      "ctrl": "Ctrl",
+      "end": "Fin",
+      "enter": "Enter",
+      "escape": "Esc",
+      "home": "Inicio",
+      "left": "Flecha izquierda",
+      "right": "Flecha derecha",
+      "shift": "Mayús",
+      "space": "Espacio",
+      "wheel": "Rueda"
+    }
   },
   "errors": {
     "unauthorized": "Necesitás iniciar sesión para hacer eso.",

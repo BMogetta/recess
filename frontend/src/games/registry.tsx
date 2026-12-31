@@ -1,10 +1,12 @@
 import type { AvatarSpec } from '@/ui/avatar'
+import type { GameShortcuts } from '@/ui/shortcuts'
 import {
   Borderwatch,
   BorderwatchCardGallery,
   BorderwatchLobbyPreview,
   BorderwatchRules,
   type BorderwatchState,
+  borderwatchShortcuts,
 } from './borderwatch'
 import {
   CentralYard,
@@ -12,6 +14,7 @@ import {
   CentralYardLobbyPreview,
   CentralYardRules,
   type CentralYardState,
+  centralYardShortcuts,
 } from './centralyard'
 import {
   ContainmentProtocol,
@@ -19,6 +22,7 @@ import {
   ContainmentProtocolLobbyPreview,
   ContainmentProtocolRules,
   type ContainmentProtocolState,
+  containmentProtocolShortcuts,
   teamRatingKey,
 } from './containmentprotocol'
 import {
@@ -27,12 +31,14 @@ import {
   RootAccessLobbyPreview,
   RootAccessRules,
   type RootAccessState,
+  rootAccessShortcuts,
 } from './rootaccess'
 import {
   TicTacToeBoard,
   TicTacToeLobbyPreview,
   TicTacToeRules,
   type TicTacToeState,
+  ticTacToeShortcuts,
 } from './tictactoe'
 
 // ---------------------------------------------------------------------------
@@ -217,6 +223,20 @@ export const GAME_LOBBY_PREVIEWS: Partial<
   centralyard: CentralYardLobbyPreview,
   borderwatch: BorderwatchLobbyPreview,
   containmentprotocol: ContainmentProtocolLobbyPreview,
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard shortcuts: each game's own keys, and whether its board sits in a
+// BoardStage (whose keys the overlay then lists too). Used by the in-game
+// shortcuts overlay.
+// ---------------------------------------------------------------------------
+
+export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {
+  tictactoe: ticTacToeShortcuts,
+  rootaccess: rootAccessShortcuts,
+  centralyard: centralYardShortcuts,
+  borderwatch: borderwatchShortcuts,
+  containmentprotocol: containmentProtocolShortcuts,
 }
 
 // ---------------------------------------------------------------------------

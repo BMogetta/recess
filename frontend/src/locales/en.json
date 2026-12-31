@@ -689,6 +689,10 @@
       "swap": "Crossing arrows",
       "encrypted_key": "Padlock with key bits",
       "root": "Root node of a tree"
+    },
+    "shortcuts": {
+      "select": "Select the focused card; press again to play it. A card that needs a target plays once you pick one",
+      "clear": "Unselect the card"
     }
   },
   "centralyard": {
@@ -841,7 +845,11 @@
     "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match.",
     "inDeck": "{{n}} in deck",
     "expensive": "Expensive",
-    "offTheBooks": "Off the books"
+    "offTheBooks": "Off the books",
+    "shortcuts": {
+      "select": "Select or unselect the focused card",
+      "clear": "Clear your whole selection (while a selected hand card is focused)"
+    }
   },
   "containmentprotocol": {
     "you": "You",
@@ -1198,7 +1206,11 @@
       "cardAmbush": "Ambush: discard one opponent card from a contested post.",
       "cardDefector": "Defector: take one opponent troop card (not a wild card) from a contested post onto your side of a different contested post with an open slot."
     },
-    "sealedOrder": "Sealed order"
+    "sealedOrder": "Sealed order",
+    "shortcuts": {
+      "select": "Pick the focused card to play, or put it back. When returning scouted cards, mark or unmark it",
+      "cancel": "Cancel the play you started, or clear the cards marked to return"
+    }
   },
   "boardStage": {
     "controls": "Board zoom",
@@ -1208,6 +1220,47 @@
     "fitted": "Whole board shown",
     "zoomLevel": "Zoom {{percent}}%",
     "description": "Pinch, Ctrl or Cmd with the scroll wheel, or the plus and minus keys zoom the board. When zoomed in, drag or use the arrow keys to move around. Press 0 to show the whole board."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts",
+    "openTitle": "Keyboard shortcuts (?)",
+    "or": "or",
+    "noGameKeys": "This game has no keys of its own. Use Tab to reach its buttons and Enter or Space to press them.",
+    "general": {
+      "title": "General",
+      "open": "Show this list",
+      "close": "Close this list or any other dialog"
+    },
+    "stage": {
+      "title": "Board",
+      "hint": "Zoom keys work while the board or a piece on it has focus. Arrow keys move the board when the board itself has focus: click an empty spot or reach it with Tab.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "wheel": "Zoom with the mouse wheel or a trackpad pinch",
+      "wheelPan": "Move around when zoomed in (Shift moves sideways)",
+      "fit": "Show the whole board",
+      "pan": "Move around the board when zoomed in",
+      "panFast": "Move around in bigger steps"
+    },
+    "hand": {
+      "move": "Move to the previous or next card in your hand",
+      "ends": "Jump to the first or last card in your hand"
+    },
+    "keys": {
+      "arrows": "Arrow keys",
+      "cmd": "Cmd",
+      "ctrl": "Ctrl",
+      "end": "End",
+      "enter": "Enter",
+      "escape": "Esc",
+      "home": "Home",
+      "left": "Left arrow",
+      "right": "Right arrow",
+      "shift": "Shift",
+      "space": "Space",
+      "wheel": "Wheel"
+    }
   },
   "errors": {
     "unauthorized": "You need to log in to do that.",

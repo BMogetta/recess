@@ -6,6 +6,7 @@ import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
+import { isModalOpen } from '@/ui/isModalOpen'
 import { GameTable } from '@/ui/layout'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -160,10 +161,10 @@ export function Borderwatch({
   useEffect(() => {
     if (flow.step === 'idle' && returnIds.length === 0) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setFlow(IDLE)
-        setReturnIds([])
-      }
+      // A dialog over the game (shortcuts, rules) takes this Escape to close.
+      if (e.key !== 'Escape' || e.defaultPrevented || isModalOpen()) return
+      setFlow(IDLE)
+      setReturnIds([])
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
