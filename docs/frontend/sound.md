@@ -83,9 +83,10 @@ across devices:
 
 | Profile | Sounds |
 |---|---|
-| `classic` (default) | The app's own slots, one per event: the chat chime, the rest waiting for files |
-| `tabletop` | Card, chip and dice files for every event |
-| `quiet` | Only what needs attention: received DMs, invites, friend requests, other notifications, match found and errors |
+| `classic` (default) | Interface clicks and chimes; the player's own room chat messages are silent |
+| `tabletop` | Wood, plank, bell and glass impacts, like objects on a table |
+| `minimal` | Softer, quieter sounds; the player's own chat messages and DMs are silent. Replaces `quiet`: a stored `quiet` reads as `minimal` |
+| `retro` | 8-bit blips |
 | `off` | None |
 
 Every profile maps all ten events. The events, their trigger points and the
@@ -93,7 +94,7 @@ current file of each event in each profile are in
 [ui-sounds.md](ui-sounds.md).
 
 Each UI event keeps its own category whatever file the profile uses, so a
-chip sound standing in for a DM still follows the notification volume, the
+plank knock standing in for a DM still follows the notification volume, the
 notification sound toggle and do not disturb. Button sounds come from one
 document listener (`listenForButtonSounds`) for `.btn` buttons, silent while a
 game page is open (its dialogs included). DMs from the player whose

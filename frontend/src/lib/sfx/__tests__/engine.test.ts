@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { useSettingsStore } from '@/stores/settingsStore'
+import type { SfxId } from '../catalog'
 import { sfx } from '../engine'
 
 vi.mock('../catalog', () => ({
@@ -9,8 +10,14 @@ vi.mock('../catalog', () => ({
     'chat.receive': 'https://cdn.test/chat.mp3',
     'notification.dm': 'https://cdn.test/dm.mp3',
     'queue.match_found': 'https://cdn.test/match.mp3',
+    'ui.classic.button': '/sfx/ui/i-click-001.mp3',
   },
 }))
+
+// Keys whose prefix is the category under test; the real catalog has none.
+const CHAT = 'chat.receive' as SfxId
+const DM = 'notification.dm' as SfxId
+const MATCH = 'queue.match_found' as SfxId
 
 const start = vi.fn()
 const fetchMock = vi.fn()
@@ -31,6 +38,7 @@ class FakeAudioContext {
 function okResponse() {
   return {
     ok: true,
+    headers: new Headers({ 'content-type': 'audio/mpeg' }),
     arrayBuffer: async () => new ArrayBuffer(8),
     clone() {
       return this
@@ -91,6 +99,34 @@ describe('sfx engine without the Cache API', () => {
     expect(put).toHaveBeenCalled()
   })
 
+  it('fetches and caches a self-hosted file by its same-origin URL', async () => {
+    const put = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('caches', {
+      open: vi.fn().mockResolvedValue({ match: vi.fn().mockResolvedValue(undefined), put }),
+      delete: vi.fn().mockResolvedValue(true),
+    })
+    sfx.play('ui.classic.button')
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+    expect(fetchMock).toHaveBeenCalledWith('/sfx/ui/i-click-001.mp3', { mode: 'cors' })
+    expect(put).toHaveBeenCalledWith('/sfx/ui/i-click-001.mp3', expect.anything())
+  })
+
+  it('never caches a text page served in place of a missing file', async () => {
+    const put = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('caches', {
+      open: vi.fn().mockResolvedValue({ match: vi.fn().mockResolvedValue(undefined), put }),
+      delete: vi.fn().mockResolvedValue(true),
+    })
+    fetchMock.mockImplementation(async () => ({
+      ...okResponse(),
+      headers: new Headers({ 'content-type': 'text/html' }),
+    }))
+    sfx.play('ui.classic.button')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await flush()
+    expect(put).not.toHaveBeenCalled()
+  })
+
   it('keeps decoded sounds in memory, so a replay does not fetch again', async () => {
     vi.stubGlobal('caches', undefined)
     sfx.play('card.play')
@@ -107,14 +143,14 @@ describe('sfx engine settings', () => {
   it('keeps game and chat sounds when notification sounds are off', async () => {
     setSettings({ notify_sound: false })
     sfx.play('card.play')
-    sfx.play('chat.receive')
+    sfx.play(CHAT)
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
   })
 
   it('silences notification and queue sounds when notification sounds are off', async () => {
     setSettings({ notify_sound: false })
-    sfx.play('notification.dm')
-    sfx.play('queue.match_found')
+    sfx.play(DM)
+    sfx.play(MATCH)
     await flush()
     expect(fetchMock).not.toHaveBeenCalled()
     expect(start).not.toHaveBeenCalled()
@@ -122,7 +158,7 @@ describe('sfx engine settings', () => {
 
   it('plays notification sounds when the toggle is on', async () => {
     setSettings({ notify_sound: true })
-    sfx.play('notification.dm')
+    sfx.play(DM)
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
   })
 
@@ -137,8 +173,8 @@ describe('sfx engine settings', () => {
       dnd_end: hhmm(new Date(now.getTime() - 60_000)),
       time_zone: '',
     })
-    sfx.play('notification.dm')
-    sfx.play('queue.match_found')
+    sfx.play(DM)
+    sfx.play(MATCH)
     sfx.play('card.play')
     await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(2))
     await flush()
@@ -149,7 +185,7 @@ describe('sfx engine settings', () => {
   it('silences every category with mute all', async () => {
     setSettings({ mute_all: true, notify_sound: true })
     sfx.play('card.play')
-    sfx.play('notification.dm')
+    sfx.play(DM)
     await flush()
     expect(fetchMock).not.toHaveBeenCalled()
   })

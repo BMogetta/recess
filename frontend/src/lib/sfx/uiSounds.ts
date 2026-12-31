@@ -7,7 +7,7 @@
  */
 
 import { NotificationType } from '@/lib/api'
-import { UiSoundProfile } from '@/lib/preferences'
+import { normalizeUiSoundProfile, UiSoundProfile } from '@/lib/preferences'
 import { useSettingsStore } from '@/stores/settingsStore'
 import type { SfxCategory } from './engine'
 import { playCue, type SoundMap } from './soundMap'
@@ -46,48 +46,64 @@ export const UI_SOUND_CATEGORY: Record<UiSoundEvent, SfxCategory> = {
   error: 'ui',
 }
 
-/** The sound of every UI event in each profile. */
+/**
+ * The sound of every UI event in each profile. Each profile has its own
+ * files (catalog keys `ui.{profile}.{event}`, sources in
+ * public/sfx/ui/LICENSE.txt); null is silence chosen on purpose.
+ */
 export const UI_SOUND_PROFILES: Record<UiSoundProfile, SoundMap<UiSoundEvent>> = {
-  // The app's own slots: chat messages chime, the rest keep their slots
-  // until their files exist.
+  // Interface clicks and chimes; the player's own room chat messages are
+  // silent.
   [UiSoundProfile.Classic]: {
-    button: 'ui.click',
-    chat_send: 'chat.send',
-    chat_receive: 'chat.receive',
-    dm_send: 'chat.dm_send',
-    dm_receive: 'notification.dm',
-    invite: 'notification.invite',
-    friend_request: 'notification.friend_request',
-    notification: 'notification.generic',
-    match_found: 'queue.match_found',
-    error: 'ui.error',
-  },
-  // Table sounds from the card, chip and dice sets, so the whole app sounds
-  // like the games.
-  [UiSoundProfile.Tabletop]: {
-    button: 'chip.place',
-    chat_send: 'card.play',
-    chat_receive: 'card.draw',
-    dm_send: 'chip.stack',
-    dm_receive: 'chip.handle',
-    invite: 'chip.collide',
-    friend_request: 'card.deal',
-    notification: 'dice.grab',
-    match_found: 'card.shuffle',
-    error: 'card.discard',
-  },
-  // Only what needs attention: no button, chat or send sounds.
-  [UiSoundProfile.Quiet]: {
-    button: null,
+    button: 'ui.classic.button',
     chat_send: null,
-    chat_receive: null,
+    chat_receive: 'ui.classic.chat_receive',
+    dm_send: 'ui.classic.dm_send',
+    dm_receive: 'ui.classic.dm_receive',
+    invite: 'ui.classic.invite',
+    friend_request: 'ui.classic.friend_request',
+    notification: 'ui.classic.notification',
+    match_found: 'ui.classic.match_found',
+    error: 'ui.classic.error',
+  },
+  // Wood, plank, bell and glass impacts, like objects on a table.
+  [UiSoundProfile.Tabletop]: {
+    button: 'ui.tabletop.button',
+    chat_send: 'ui.tabletop.chat_send',
+    chat_receive: 'ui.tabletop.chat_receive',
+    dm_send: 'ui.tabletop.dm_send',
+    dm_receive: 'ui.tabletop.dm_receive',
+    invite: 'ui.tabletop.invite',
+    friend_request: 'ui.tabletop.friend_request',
+    notification: 'ui.tabletop.notification',
+    match_found: 'ui.tabletop.match_found',
+    error: 'ui.tabletop.error',
+  },
+  // Softer, quieter versions; the player's own sends are silent.
+  [UiSoundProfile.Minimal]: {
+    button: 'ui.minimal.button',
+    chat_send: null,
+    chat_receive: 'ui.minimal.chat_receive',
     dm_send: null,
-    dm_receive: 'notification.dm',
-    invite: 'notification.invite',
-    friend_request: 'notification.friend_request',
-    notification: 'notification.generic',
-    match_found: 'queue.match_found',
-    error: 'ui.error',
+    dm_receive: 'ui.minimal.dm_receive',
+    invite: 'ui.minimal.invite',
+    friend_request: 'ui.minimal.friend_request',
+    notification: 'ui.minimal.notification',
+    match_found: 'ui.minimal.match_found',
+    error: 'ui.minimal.error',
+  },
+  // 8-bit blips.
+  [UiSoundProfile.Retro]: {
+    button: 'ui.retro.button',
+    chat_send: 'ui.retro.chat_send',
+    chat_receive: 'ui.retro.chat_receive',
+    dm_send: 'ui.retro.dm_send',
+    dm_receive: 'ui.retro.dm_receive',
+    invite: 'ui.retro.invite',
+    friend_request: 'ui.retro.friend_request',
+    notification: 'ui.retro.notification',
+    match_found: 'ui.retro.match_found',
+    error: 'ui.retro.error',
   },
   [UiSoundProfile.Off]: {
     button: null,
@@ -103,9 +119,15 @@ export const UI_SOUND_PROFILES: Record<UiSoundProfile, SoundMap<UiSoundEvent>> =
   },
 }
 
-/** The profile's map, falling back to classic for an unknown stored value. */
+/**
+ * The profile's map. A renamed value plays its new profile (`quiet` is
+ * `minimal`); an unknown stored value falls back to classic.
+ */
 export function uiSoundMap(profile: string | undefined): SoundMap<UiSoundEvent> {
-  return UI_SOUND_PROFILES[profile as UiSoundProfile] ?? UI_SOUND_PROFILES[UiSoundProfile.Classic]
+  return (
+    UI_SOUND_PROFILES[normalizeUiSoundProfile(profile) as UiSoundProfile] ??
+    UI_SOUND_PROFILES[UiSoundProfile.Classic]
+  )
 }
 
 /**

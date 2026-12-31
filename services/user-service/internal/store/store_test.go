@@ -1610,6 +1610,43 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	}
 }
 
+// "quiet" is the old name of the "minimal" UI sound profile: a row that still
+// holds it (written by an older user-service) reads as "minimal".
+func TestSettingsQuietSoundProfileReadsAsMinimal(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "quiet-sounds")
+
+	quiet := "quiet"
+	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
+		UISoundProfile: &quiet,
+	}); err != nil {
+		t.Fatalf("UpsertPlayerSettings: %v", err)
+	}
+	got, err := env.store.GetPlayerSettings(ctx, player)
+	if err != nil {
+		t.Fatalf("GetPlayerSettings: %v", err)
+	}
+	if *got.Settings.UISoundProfile != "minimal" {
+		t.Fatalf("ui_sound_profile: got %q, want minimal", *got.Settings.UISoundProfile)
+	}
+
+	for _, profile := range []string{"classic", "tabletop", "minimal", "retro", "off"} {
+		if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
+			UISoundProfile: &profile,
+		}); err != nil {
+			t.Fatalf("UpsertPlayerSettings %s: %v", profile, err)
+		}
+		got, err := env.store.GetPlayerSettings(ctx, player)
+		if err != nil {
+			t.Fatalf("GetPlayerSettings: %v", err)
+		}
+		if *got.Settings.UISoundProfile != profile {
+			t.Errorf("ui_sound_profile: got %q, want %q", *got.Settings.UISoundProfile, profile)
+		}
+	}
+}
+
 // Only accepted friends who show their online status are listed; blocks in
 // either direction land in blocked, and a pending request counts for neither.
 func TestListActivityFriends(t *testing.T) {

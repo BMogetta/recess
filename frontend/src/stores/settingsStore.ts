@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { PlayerSettingMap, PlayerSettings } from '@/lib/api'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
-import { applyPreferences } from '@/lib/preferences'
+import { applyPreferences, normalizeUiSoundProfile } from '@/lib/preferences'
 
 /** All keys guaranteed non-optional after merging stored values over defaults. */
 export type ResolvedSettings = Required<PlayerSettingMap>
@@ -28,11 +28,23 @@ function applyAll(settings: ResolvedSettings, prevLanguage?: string) {
   }
 }
 
+/**
+ * Merges stored settings over the defaults, renaming values that changed
+ * name since they were stored (a cached `quiet` sound profile is `minimal`).
+ */
+function resolve(stored: PlayerSettingMap): ResolvedSettings {
+  const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...stored }
+  merged.ui_sound_profile = normalizeUiSoundProfile(
+    merged.ui_sound_profile,
+  ) as ResolvedSettings['ui_sound_profile']
+  return merged
+}
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   settings: { ...DEFAULT_SETTINGS },
 
   hydrateSettings: (raw: PlayerSettings) => {
-    const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...raw.settings }
+    const merged = resolve(raw.settings)
     set({ settings: merged })
     applyAll(merged)
   },
@@ -46,7 +58,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   // Cached settings may predate newer keys: merge them over the defaults.
   setSettings: settings => {
-    const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...settings }
+    const merged = resolve(settings)
     set({ settings: merged })
     applyAll(merged)
   },

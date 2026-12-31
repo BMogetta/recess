@@ -90,7 +90,9 @@ type PlayerSettingMap struct {
 	VolumeNotifications *float64 `json:"volume_notifications,omitempty"`
 	VolumeMusic         *float64 `json:"volume_music,omitempty"`
 	// UISoundProfile picks the sound set of the global UI sounds (buttons,
-	// chat, alerts, match found): "classic", "tabletop", "quiet" or "off".
+	// chat, alerts, match found): "classic", "tabletop", "minimal", "retro"
+	// or "off". A stored "quiet", the old name of "minimal", reads as
+	// "minimal".
 	// Game sounds are fixed per game and not affected.
 	UISoundProfile *string `json:"ui_sound_profile,omitempty"`
 
@@ -114,6 +116,14 @@ const (
 	AllowDMsAnyone      = "anyone"
 	AllowDMsFriendsOnly = "friends_only"
 	AllowDMsNobody      = "nobody"
+)
+
+// UI sound profile values: "quiet" was renamed "minimal". Migration 031
+// rewrites stored rows; a row an older user-service writes during the
+// rollout still reads as "minimal".
+const (
+	legacyQuietSounds = "quiet"
+	minimalSounds     = "minimal"
 )
 
 // Allowed values for AllowGameInvites.
@@ -313,6 +323,10 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.TimeZone, stored.TimeZone)
 	mergePtr(&m.AllowGameInvites, stored.AllowGameInvites)
 	mergePtr(&m.UISoundProfile, stored.UISoundProfile)
+	if m.UISoundProfile != nil && *m.UISoundProfile == legacyQuietSounds {
+		minimal := minimalSounds
+		m.UISoundProfile = &minimal
+	}
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM
 	}
