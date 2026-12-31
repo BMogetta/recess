@@ -96,6 +96,7 @@ yet.
 | `public.game_results` | SI | | | | | |
 | `public.game_result_players` | SI | | | | | |
 | `public.rematch_votes` | SID | | | | | |
+| `public.simultaneous_commits` | SID | | | | | |
 | `public.event_outbox` | SIUD | | | | | |
 | `public.task_outbox` | SIUD | | | SIUD | | |
 | `public.tournaments` | | | | | | |

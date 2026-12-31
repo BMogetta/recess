@@ -43,7 +43,7 @@
 -- Additive for data. Prerequisite for deployments: the role running the
 -- migrations needs CREATEROLE, or the six group roles must exist before
 -- this file runs; otherwise it fails and leaves schema_migrations dirty at
--- 29. Services keep working on their current DSN until each moves to a
+-- 30. Services keep working on their current DSN until each moves to a
 -- login role in its group role (shared/db/README.md).
 -- =============================================================================
 
@@ -88,6 +88,7 @@ GRANT SELECT, INSERT                 ON session_withdrawals TO svc_game;
 GRANT SELECT, INSERT                 ON game_results        TO svc_game;
 GRANT SELECT, INSERT                 ON game_result_players TO svc_game;
 GRANT SELECT, INSERT, DELETE         ON rematch_votes       TO svc_game;
+GRANT SELECT, INSERT, DELETE         ON simultaneous_commits TO svc_game;
 GRANT SELECT, INSERT, UPDATE, DELETE ON event_outbox        TO svc_game;
 GRANT SELECT, INSERT, UPDATE, DELETE ON task_outbox         TO svc_game;
 
