@@ -26,11 +26,14 @@ import {
 } from '../games-preview/GamesPreview'
 import styles from '../games-preview/GamesPreview.module.css'
 import {
+  LOBBY_SCENARIOS,
+  type LobbyScenario,
   ME,
   NOTIFICATIONS,
   ROOM_ID,
   ROOM_SCENARIOS,
   type RoomScenario,
+  setLobbyScenario,
   setRoomScenario,
 } from './fixtures'
 import { installMockServer } from './mockServer'
@@ -65,6 +68,8 @@ export interface PagePreviewSelection {
   theme: PreviewTheme
   /** Which room state the Room page shows. */
   room?: RoomScenario
+  /** Which game list the Lobby page shows. */
+  lobby?: LobbyScenario
   lang?: PreviewLang
 }
 
@@ -76,6 +81,12 @@ const ROOM_LABELS: Record<RoomScenario, string> = {
   full: 'Full 2/2',
   five: '5 seats',
   spectator: 'Spectator',
+  solo: 'Solo',
+}
+
+const LOBBY_LABELS: Record<LobbyScenario, string> = {
+  default: 'Default',
+  solo: 'Solo game',
 }
 
 /** Switches the UI language for the preview and restores it on unmount. */
@@ -102,7 +113,14 @@ interface Props extends PagePreviewSelection {
  * fixtures and sockets open but stay silent, so the real page components
  * render unchanged without a server.
  */
-export function PagePreview({ page, theme, room = 'host', lang, onChange }: Props) {
+export function PagePreview({
+  page,
+  theme,
+  room = 'host',
+  lobby = 'default',
+  lang,
+  onChange,
+}: Props) {
   usePreviewTheme(theme)
   usePreviewLang(lang)
   const [ready, setReady] = useState(false)
@@ -160,6 +178,16 @@ export function PagePreview({ page, theme, room = 'host', lang, onChange }: Prop
           onSelect={l => onChange({ lang: l })}
           idPrefix='preview-lang'
         />
+        {page === 'lobby' && (
+          <Segmented
+            label='Lobby'
+            options={LOBBY_SCENARIOS}
+            value={lobby}
+            getLabel={l => LOBBY_LABELS[l]}
+            onSelect={l => onChange({ lobby: l })}
+            idPrefix='preview-lobby'
+          />
+        )}
         {page === 'room' && (
           <Segmented
             label='Room'
@@ -171,20 +199,32 @@ export function PagePreview({ page, theme, room = 'host', lang, onChange }: Prop
           />
         )}
       </div>
-      {ready && <PageBody key={`${page}-${room}`} page={page} room={room} />}
+      {ready && <PageBody key={`${page}-${room}-${lobby}`} page={page} room={room} lobby={lobby} />}
     </div>
   )
 }
 
 function noop() {}
 
-function PageBody({ page, room }: { page: PreviewPage; room: RoomScenario }) {
+function PageBody({
+  page,
+  room,
+  lobby,
+}: {
+  page: PreviewPage
+  room: RoomScenario
+  lobby: LobbyScenario
+}) {
+  // Set before the page mounts and fetches, so the first response matches.
+  setLobbyScenario(page === 'lobby' ? lobby : 'default')
+  setRoomScenario(page === 'room' ? room : 'host')
+  // PageBody remounts per page and scenario: drop the previous scenario's
+  // cached responses (games, active sessions) once, before the page queries.
+  useState(() => queryClient.clear())
   switch (page) {
     case 'lobby':
       return <Lobby />
     case 'room':
-      // Set before the room mounts and fetches, so the first response matches.
-      setRoomScenario(room)
       return <Room roomId={ROOM_ID} />
     case 'profile':
       return <Profile playerId={ME.id} />

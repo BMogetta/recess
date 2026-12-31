@@ -183,14 +183,16 @@
 }
 
 .badge[data-kind="ranked"],
-.badge[data-kind="coop"] {
+.badge[data-kind="coop"],
+.badge[data-kind="solo"] {
   color: var(--color-text-primary);
   border-color: color-mix(in srgb, var(--game-accent) 60%, transparent);
   background: color-mix(in srgb, var(--game-accent) 12%, transparent);
 }
 
 .badge[data-kind="ranked"]::before,
-.badge[data-kind="coop"]::before {
+.badge[data-kind="coop"]::before,
+.badge[data-kind="solo"]::before {
   content: "";
   width: 6px;
   height: 6px;

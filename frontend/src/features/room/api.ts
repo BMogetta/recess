@@ -37,10 +37,12 @@ export const rooms = {
   list: (limit = 20, offset = 0) =>
     validatedRequest(paginatedRoomsSchema, `/rooms?limit=${limit}&offset=${offset}`),
   get: (id: string) => validatedRequest(getRoomResponseSchema, `/rooms/${id}`),
-  create: (gameId: string, _playerId: string, turnTimeoutSecs?: number) => {
+  /** `solo` creates a one-seat solo room (only for games with `solo` in GET /games). */
+  create: (gameId: string, _playerId: string, turnTimeoutSecs?: number, solo = false) => {
     const body: CreateRoomRequest = {
       game_id: gameId,
       ...(turnTimeoutSecs != null && { turn_timeout_secs: turnTimeoutSecs }),
+      ...(solo && { solo: true }),
     }
     return validatedRequest(
       createRoomResponseSchema,

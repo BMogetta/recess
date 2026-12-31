@@ -12,6 +12,8 @@ interface Props {
   code: string
   isPrivate: boolean
   isCooperative: boolean
+  /** A solo room: nobody can join it, so it shows no room code. */
+  isSolo?: boolean
   isSpectator: boolean
 }
 
@@ -22,6 +24,7 @@ export function RoomHeader({
   code,
   isPrivate,
   isCooperative,
+  isSolo = false,
   isSpectator,
 }: Props) {
   const { t } = useTranslation()
@@ -51,34 +54,41 @@ export function RoomHeader({
               {isPrivate ? t('room.privateBadge') : t('room.publicBadge')}
             </span>
             {isCooperative && <span className='badge badge-muted'>{t('room.cooperative')}</span>}
+            {isSolo && (
+              <span className='badge badge-muted' {...testId('room-solo-badge')}>
+                {t('room.soloBadge')}
+              </span>
+            )}
             {isSpectator && <span className='badge badge-muted'>{t('room.spectating')}</span>}
           </div>
         </div>
       </div>
 
-      <div className={styles.codeBlock}>
-        <span className={styles.codeLabel}>{t('room.roomCode')}</span>
-        <div className={styles.codeRow}>
-          <p {...testId('room-code')} className={styles.code}>
-            {code}
-          </p>
-          <button
-            type='button'
-            className={styles.iconBtn}
-            onClick={handleCopy}
-            aria-label={t('room.copyCode')}
-            title={t('room.copyCode')}
-            data-copied={copied || undefined}
-            {...testId('room-code-copy')}
-          >
-            {copied ? CheckIcon : CopyIcon}
-          </button>
-          {/* Announces the copy for screen readers; empty otherwise. */}
-          <span className={styles.copiedNote} role='status'>
-            {copied ? t('room.copied') : ''}
-          </span>
+      {!isSolo && (
+        <div className={styles.codeBlock}>
+          <span className={styles.codeLabel}>{t('room.roomCode')}</span>
+          <div className={styles.codeRow}>
+            <p {...testId('room-code')} className={styles.code}>
+              {code}
+            </p>
+            <button
+              type='button'
+              className={styles.iconBtn}
+              onClick={handleCopy}
+              aria-label={t('room.copyCode')}
+              title={t('room.copyCode')}
+              data-copied={copied || undefined}
+              {...testId('room-code-copy')}
+            >
+              {copied ? CheckIcon : CopyIcon}
+            </button>
+            {/* Announces the copy for screen readers; empty otherwise. */}
+            <span className={styles.copiedNote} role='status'>
+              {copied ? t('room.copied') : ''}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </header>
   )
 }

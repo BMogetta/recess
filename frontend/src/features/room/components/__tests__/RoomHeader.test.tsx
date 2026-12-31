@@ -32,6 +32,14 @@ describe('RoomHeader', () => {
     expect(screen.getByText('Spectating')).toBeInTheDocument()
   })
 
+  it('shows no room code for a solo room, and marks it solo', () => {
+    render(<RoomHeader {...props} playerRange='1 player' isPrivate={true} isSolo={true} />)
+    expect(screen.queryByTestId('room-code')).toBeNull()
+    expect(screen.queryByTestId('room-code-copy')).toBeNull()
+    expect(screen.getByTestId('room-solo-badge')).toHaveTextContent('Solo')
+    expect(screen.getByText('1 player')).toBeInTheDocument()
+  })
+
   it('copies the code and confirms it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
