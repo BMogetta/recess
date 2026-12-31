@@ -127,7 +127,14 @@ export function Bureaucracy({
   const hand = state.hands[localPlayerId] ?? []
   const selectedCard = hand.find(c => entryId(c) === selected) ?? null
   const sendCard: Dossier | null = offering ? selectedCard : passing ? (round?.card ?? null) : null
-  const canSend = composing && !pending && sendCard !== null && target !== null && declared !== null
+  // A target who left since it was picked no longer counts.
+  const canSend =
+    composing &&
+    !pending &&
+    sendCard !== null &&
+    target !== null &&
+    targets.includes(target) &&
+    declared !== null
 
   async function send(payload: Record<string, unknown>) {
     if (!canAct || pending) return

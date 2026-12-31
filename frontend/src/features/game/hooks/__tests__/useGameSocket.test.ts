@@ -199,14 +199,25 @@ describe('useGameSocket', () => {
     gateway.emit({ type: 'game_over', payload: makeGameOverPayload('winner-1', false) })
 
     expect(getCache()?.is_over).toBe(true)
-    expect(cbs.onGameOver).toHaveBeenCalledWith('winner-1', false, null)
+    expect(cbs.onGameOver).toHaveBeenCalledWith('winner-1', false, null, null)
   })
 
   it('handles game_over draw', () => {
     render()
     gateway.emit({ type: 'game_over', payload: makeGameOverPayload(undefined, true) })
 
-    expect(cbs.onGameOver).toHaveBeenCalledWith(null, true, null)
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, true, null, null)
+  })
+
+  it('passes the loser of a game with no single winner', () => {
+    render()
+    const payload = {
+      ...makeGameOverPayload(undefined, false),
+      result: { status: 'win' as const, loser_id: 'p3' },
+    }
+    gateway.emit({ type: 'game_over', payload })
+
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, false, null, 'p3')
   })
 
   it('passes the team result of a cooperative game_over', () => {
@@ -218,7 +229,7 @@ describe('useGameSocket', () => {
     }
     gateway.emit({ type: 'game_over', payload })
 
-    expect(cbs.onGameOver).toHaveBeenCalledWith(null, false, team)
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, false, team, null)
     expect(getCache()?.result?.team).toEqual(team)
   })
 

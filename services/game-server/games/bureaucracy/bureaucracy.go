@@ -335,8 +335,10 @@ func (w *wireState) end(loser, reason string) {
 }
 
 // timeoutAction is the action the turn timer plays for p (section 10): the
-// lowest card of the hand to the next seat, declared truthfully; a verdict
-// of true; a pass to the next uninvolved seat with the same declaration.
+// lowest card of the hand to the next seat, declaring a type drawn from the
+// game seed (a fixed truthful declaration would tell every player the
+// verdict); a verdict of true; a pass to the next uninvolved seat with the
+// same declaration.
 func (w *wireState) timeoutAction(p string) action {
 	switch w.Phase {
 	case phaseOffer:
@@ -344,7 +346,9 @@ func (w *wireState) timeoutAction(p string) action {
 			return action{kind: ActionTimeout}
 		}
 		c := slices.MinFunc(w.Hands[p], func(a, b wireCard) int { return a.ID - b.ID })
-		return action{kind: ActionOffer, cardID: c.ID, to: seatsAfter(w.Players, p)[0], declared: c.Type}
+		rng := rand.New(rand.NewSource(w.GameSeed + int64(w.RoundsPlayed)*deckSize + int64(c.ID)))
+		declared := typeNames[rng.Intn(numTypes)]
+		return action{kind: ActionOffer, cardID: c.ID, to: seatsAfter(w.Players, p)[0], declared: declared}
 	case phasePassOn:
 		if next := w.uninvolved(p); len(next) > 0 {
 			return action{kind: ActionPassOn, to: next[0], declared: w.Round.Declared}
@@ -429,6 +433,8 @@ func (g *Bureaucracy) Withdraw(state engine.GameState, playerID engine.PlayerID)
 		if holder != "" {
 			w.Hands[holder] = append(w.Hands[holder], *r.Card)
 			w.Round = nil
+			// The cut round keeps its number; the next one gets a new one.
+			w.RoundsPlayed++
 			current = w.startRound(holder, -1)
 		}
 	} else if current == p {

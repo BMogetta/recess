@@ -119,6 +119,10 @@ describe('Bureaucracy', () => {
     expect(screen.queryByTestId('bu-own-seat')).not.toBeInTheDocument()
     expect(screen.queryByTestId('bu-respond')).not.toBeInTheDocument()
     expect(screen.getByTestId('bu-desk')).toHaveTextContent('Round 15')
+    // The card in play stays face down for a spectator.
+    expect(
+      within(screen.getByTestId('bu-desk')).getByRole('img', { name: /face-down/i }),
+    ).toBeInTheDocument()
   })
 
   it('says how the game ended', () => {

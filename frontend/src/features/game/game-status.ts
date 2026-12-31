@@ -13,6 +13,10 @@ export interface GameStatusInput {
     winnerId: string | null
     isDraw: boolean
     team: TeamResult | null
+    /** The one loser of a game with no single winner (every other player won). */
+    loserId?: string | null
+    /** Set once the game ended, even when the result names no winner. */
+    isOver?: boolean
   }
 }
 
@@ -23,8 +27,9 @@ export function gameStatusText(t: TFunction, s: GameStatusInput): string {
   if (gameOver.team) return teamSummary(t, s.gameId, gameOver.team, s.isSolo)
   if (s.isSpectator) {
     if (s.isSuspended) return t('game.status.paused')
-    if (gameOver.winnerId) return t('game.gameOver')
+    if (gameOver.winnerId || gameOver.loserId) return t('game.gameOver')
     if (gameOver.isDraw) return t('game.draw')
+    if (gameOver.isOver) return t('game.gameOver')
     return t('game.status.watching')
   }
   if (s.isSuspended) return t('game.status.paused')
@@ -33,7 +38,11 @@ export function gameStatusText(t: TFunction, s: GameStatusInput): string {
       ? t('game.status.youWon')
       : t('game.status.youLost')
   }
+  if (gameOver.loserId) {
+    return gameOver.loserId === s.localPlayerId ? t('game.status.youLost') : t('game.status.youWon')
+  }
   if (gameOver.isDraw) return t('game.draw')
+  if (gameOver.isOver) return t('game.gameOver')
   if (s.isMyTurn) return t('game.yourTurn')
   return s.isSolo ? t('game.status.soloWaiting') : t('game.opponentTurn')
 }

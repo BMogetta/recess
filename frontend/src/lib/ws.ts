@@ -73,6 +73,8 @@ export interface WsPayloadMoveResult {
   result?: {
     status?: 'win' | 'draw' | 'cooperative'
     winner_id?: string
+    /** Games with one loser and no single winner: every other player won. */
+    loser_id?: string
     ended_by?: string
     /** Set only for cooperative games: the result every player shares. */
     team?: { outcome: 'victory' | 'defeat' | 'completed'; score: number; max_score: number }

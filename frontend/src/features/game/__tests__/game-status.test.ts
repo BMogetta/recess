@@ -35,6 +35,15 @@ describe('gameStatusText', () => {
     expect(gameStatusText(en, { ...base, gameOver: over })).toBe('Team victory: 42/42')
   })
 
+  it('reads a result with one loser and no single winner', () => {
+    const over = { winnerId: null, isDraw: false, team: null, loserId: 'p2', isOver: true }
+    expect(gameStatusText(en, { ...base, gameOver: over })).toBe('You won!')
+    expect(gameStatusText(en, { ...base, gameOver: { ...over, loserId: 'p1' } })).toBe('You lost.')
+    expect(gameStatusText(en, { ...base, isSpectator: true, gameOver: over })).toBe('Game over')
+    // A result without a loser (a reload) never reads as someone's turn.
+    expect(gameStatusText(en, { ...base, gameOver: { ...over, loserId: null } })).toBe('Game over')
+  })
+
   it('keeps the competitive results', () => {
     expect(gameStatusText(en, { ...base, gameOver: { ...base.gameOver, winnerId: 'p1' } })).toBe(
       'You won!',

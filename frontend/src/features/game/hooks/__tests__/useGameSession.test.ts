@@ -100,7 +100,7 @@ describe('useGameSession', () => {
 
     render()
 
-    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith('p1', false, null))
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith('p1', false, null, null))
   })
 
   it('calls onGameOver with draw', async () => {
@@ -117,7 +117,7 @@ describe('useGameSession', () => {
 
     render()
 
-    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, true, null))
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, true, null, null))
   })
 
   it('calls onGameOver with the team result of a cooperative game', async () => {
@@ -135,7 +135,7 @@ describe('useGameSession', () => {
 
     render()
 
-    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, false, team))
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, false, team, null))
   })
 
   it('does not call onGameOver when session is active', async () => {

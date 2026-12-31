@@ -341,18 +341,23 @@ func TestTimeout_PlaysTheDefaultActionOfThePhase(t *testing.T) {
 	st := table([][]int{{cid(zoning, 0), cid(tax, 1)}, {cid(zoning, 1)}, {cid(noise, 0)}}, nil, 0)
 	st = timeout(st)
 	w := wireOf(t, st)
-	if w.Round == nil || w.Round.Card.ID != cid(tax, 1) || w.Round.Receiver != "p1" || w.Round.Declared != "tax_audit" {
+	if w.Round == nil || w.Round.Card.ID != cid(tax, 1) || w.Round.Receiver != "p1" || typeIndex(w.Round.Declared) < 0 {
 		t.Fatalf("offer timeout: round %+v", w.Round)
 	}
+	timerDeclared := w.Round.Declared
 	st = mustApply(t, st, pid(1), look())
 	st = timeout(st)
 	w = wireOf(t, st)
-	if w.Round.Receiver != "p2" || w.Round.Declared != "tax_audit" {
+	if w.Round.Receiver != "p2" || w.Round.Declared != timerDeclared {
 		t.Fatalf("pass-on timeout: round %+v", w.Round)
 	}
-	st = timeout(st) // judge: true, which is right
+	st = timeout(st) // judge: true
 	w = wireOf(t, st)
-	if w.LastRound == nil || w.LastRound.Verdict != verdictTrue || w.LastRound.Taker != "p1" {
+	wantTaker := "p2" // a wrong verdict
+	if timerDeclared == "tax_audit" {
+		wantTaker = "p1"
+	}
+	if w.LastRound == nil || w.LastRound.Verdict != verdictTrue || w.LastRound.Taker != wantTaker {
 		t.Fatalf("judge timeout: last round %+v", w.LastRound)
 	}
 }
@@ -379,7 +384,7 @@ func TestWithdraw(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := wireOf(t, st)
-		if st.CurrentPlayerID != pid(0) || w.Phase != phaseOffer || w.Round != nil || len(w.Hands["p0"]) != 2 {
+		if st.CurrentPlayerID != pid(0) || w.Phase != phaseOffer || w.Round != nil || len(w.Hands["p0"]) != 2 || w.RoundsPlayed != 1 {
 			t.Fatalf("current %s phase %s hand %v", st.CurrentPlayerID, w.Phase, w.Hands["p0"])
 		}
 	})
