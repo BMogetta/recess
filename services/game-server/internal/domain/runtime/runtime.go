@@ -336,7 +336,8 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	// Persist all DB writes atomically: move recording, state update,
-	// and (if game over) session finish + room status + game result.
+	// and (if game over) session finish + game result. The room status is
+	// updated after commit, see below.
 	var outboxID uuid.UUID
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {
 		// First, and conditional on the turn this move was validated against:
@@ -362,10 +363,6 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		if over {
 			if err := tx.FinishSession(ctx, sessionID); err != nil {
 				return fmt.Errorf("finish session: %w", err)
-			}
-			// Non-fatal: stale room status is a minor inconsistency.
-			if err := tx.UpdateRoomStatus(ctx, session.RoomID, store.RoomStatusFinished); err != nil {
-				svc.log.Error("ApplyMove: update room status", "room_id", session.RoomID, "error", err)
 			}
 			players, err := tx.ListRoomPlayers(ctx, session.RoomID)
 			if err != nil {
@@ -397,6 +394,16 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			return MoveResult{}, ErrMoveConflict
 		}
 		return MoveResult{}, fmt.Errorf("ApplyMove: %w", err)
+	}
+
+	// Outside the transaction, as in Surrender and ForceClose: a failed
+	// statement aborts a Postgres transaction, and a stale room status must
+	// not undo the move or the finish. The move is committed, so a client
+	// that disconnected must not leave the room stale.
+	if over {
+		if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
+			svc.log.ErrorContext(ctx, "ApplyMove: finish room", "room_id", session.RoomID, "error", err)
+		}
 	}
 
 	// Reload session after commit to get updated state/move_count/finished_at.
