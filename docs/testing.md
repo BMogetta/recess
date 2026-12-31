@@ -252,6 +252,16 @@ The config file lists configurations as a base profile plus parameters:
   sweep. Each game declares which parameters it accepts in its `bench.go`
   (search parameters, personality weights, or none for Containment
   Protocol), and the run refuses an undeclared or out-of-range value.
+- The search parameters are `iterations`, `determinizations`,
+  `exploration_c` and `temperature` (0 to 1, in expected-result points; 0
+  plays the most visited move). The personality parameters are
+  `aggressiveness`, `risk_aversion` and `style_margin` (0 to 0.5; 0 turns
+  root-level style off), declared by the games whose adapter implements
+  `bot.Styler` (Borderwatch, Central Yard, Root Access). TicTacToe takes
+  `temperature` but no style. How the bot applies them: docs/architecture.md,
+  "Room bots". A style-only
+  configuration sets `style_margin` with the two weights, for example
+  `{"aggressiveness": 1, "risk_aversion": 0, "style_margin": 0.04}`.
 - `deals` is per pairing. Head-to-head games play every pair of
   configurations on every deal twice, seats swapped, so deal luck and the
   first-move advantage cancel. Containment Protocol plays each deal once per

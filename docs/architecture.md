@@ -248,14 +248,48 @@ waiting room left with only bots closes.
 Profiles differ in search budget, which is what sets their strength: easy
 runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
 over 30 and aggressive 1000 over 20. Profiles also carry two personality
-weights, Aggressiveness and RiskAversion, that the search engine ignores;
-each game adapter decides what they mean, and each game's page under
+weights, Aggressiveness and RiskAversion. The search engine reads them only
+at the final move choice, and only with a style margin (below); in their
+heuristics each game adapter decides what they mean, and each game's page under
 `docs/games/` says so. Root Access, Central Yard and Borderwatch bias their
 rollout heuristics with them (Borderwatch also its move pruning); TicTacToe
 and Containment Protocol ignore them, so there the aggressive profile
 differs from the others only in search budget and exploration constant
 (TicTacToe) or not in how it plays at all (Containment Protocol, whose
-rule-based bot does not search). Each
+rule-based bot does not search).
+
+Two more profile fields act on the final move choice, after the search
+(`internal/bot/mcts/choose.go`). Every built-in profile leaves both at 0,
+which plays the most visited root move as before, until the bot benchmark
+calibrates them:
+
+- `Temperature` samples the move instead of always playing the best one:
+  a root move whose value is d below the best is picked exp(-d / T) times as
+  often. The softmax runs over root values (in expected-result points), not
+  visit counts, so a temperature means the same mistake size at every search
+  budget; a move's value is capped at the most visited move's, and moves
+  with under a tenth of its visits (values that are mostly rollout noise)
+  never take part. The draw comes from the adapter's own random source
+  (`bot.RandomSource`), so a seeded benchmark bot replays identically.
+  `BotConfig.MoveTemperature` is the single place the search reads it, so
+  state that changes during a game (tilt) can add to it there.
+- `StyleMargin` lets Aggressiveness and RiskAversion choose among near-best
+  moves. Adapters that implement `bot.Styler` rate each root move's attack
+  and risk in [0, 1]; the personality turns them into a preference in
+  [-1, 1] (0.5 is neutral on both axes: above it favours attacking or safe
+  moves, below it building or risky ones), and a move gains margin times its
+  preference. A move can therefore beat a better one only by less than the
+  margin, and only on style. `bot.DefaultStyleMargin` (0.04) is the
+  suggested value. With a temperature, the sampling runs over these
+  style-adjusted values.
+
+The personality weights still bias the adapters' rollout and pruning
+heuristics as described per game. That bias is kept: in Borderwatch and
+Central Yard the same heuristic that reads the weights also decides which
+moves the search sees and how well rollouts play, so dropping it is a
+strength change for every profile, which belongs with their recalibration.
+
+Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
 aggressive 2 s). It is a UX limit, not a strength knob: every game's
 think-budget test checks the budget fits the cap (1/20 of it by default,

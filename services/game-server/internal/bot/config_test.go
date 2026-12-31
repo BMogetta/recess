@@ -161,3 +161,24 @@ func TestConfigFromProfile_EnvOverridesEveryThinkCap(t *testing.T) {
 		}
 	}
 }
+
+// The built-in profiles keep the final choice the search always made (the
+// most visited move, no root-level style) until the new axes are calibrated.
+func TestProfiles_KeepBestMoveChoice(t *testing.T) {
+	for name, p := range bot.Profiles {
+		if p.Temperature != 0 || p.StyleMargin != 0 {
+			t.Errorf("%s: temperature %v, style margin %v; want 0 and 0", name, p.Temperature, p.StyleMargin)
+		}
+		cfg, err := bot.ConfigFromProfile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MoveTemperature() != 0 {
+			t.Errorf("%s: move temperature %v, want 0", name, cfg.MoveTemperature())
+		}
+	}
+	cfg := bot.BotConfig{Personality: bot.PersonalityProfile{Temperature: 0.2}}
+	if cfg.MoveTemperature() != 0.2 {
+		t.Errorf("MoveTemperature = %v, want the profile's 0.2", cfg.MoveTemperature())
+	}
+}

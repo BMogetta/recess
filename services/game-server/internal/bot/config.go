@@ -9,8 +9,9 @@ import (
 )
 
 // PersonalityProfile is a named preset that controls bot strength and style.
-// The MCTS parameters determine search depth; the heuristic weights are
-// passed to the game adapter for use in rollout/evaluation heuristics.
+// The MCTS parameters determine search depth, Temperature how often the bot
+// strays from its best move, and the personality weights its style: in the
+// adapter's heuristics and, with StyleMargin, at the final move choice.
 type PersonalityProfile struct {
 	// Name is the unique identifier for this profile (e.g. "easy", "hard").
 	Name string
@@ -23,10 +24,26 @@ type PersonalityProfile struct {
 	Determinizations int
 	ExplorationC     float64
 
-	// Heuristic weights in [0.0, 1.0].
-	// Interpreted per game adapter — the MCTS engine itself ignores them.
+	// Personality weights in [0.0, 1.0]. Adapters may read them in their
+	// rollout and pruning heuristics. The search also applies them at the
+	// final move choice when StyleMargin is above zero: 0.5 is neutral on
+	// both axes.
 	Aggressiveness float64 // 0.0 = passive, 1.0 = aggressive
 	RiskAversion   float64 // 0.0 = risk-loving, 1.0 = risk-averse
+
+	// Temperature samples the final move from the root statistics instead
+	// of always playing the best one, in expected-result points: a move
+	// whose value is d below the best is picked exp(-d/Temperature) times
+	// as often. 0 plays the most visited move, as the search always did.
+	// See mcts.Search for the full rule.
+	Temperature float64
+
+	// StyleMargin is the most expected result (0 to 1) the final choice
+	// gives up for style: Aggressiveness and RiskAversion pick among the
+	// moves within this margin of the best, using the adapter's per-move
+	// style signals (bot.Styler). 0 turns root-level style off.
+	// DefaultStyleMargin is the suggested value.
+	StyleMargin float64
 
 	// Response-time envelope used by the bot-runner to pace moves so humans
 	// perceive the bot as thinking rather than reacting instantly. Total
@@ -47,8 +64,15 @@ type PersonalityProfile struct {
 	MaxThinkTime time.Duration
 }
 
+// DefaultStyleMargin is the suggested StyleMargin: 4 points of expected
+// result, about the noise of a root value at the built-in budgets, so style
+// only decides between moves the search cannot tell apart.
+const DefaultStyleMargin = 0.04
+
 // Profiles contains the built-in personality presets.
-// Keys match the profile Name field.
+// Keys match the profile Name field. Every profile keeps Temperature and
+// StyleMargin at 0 (the best-move choice) until the axes are calibrated
+// with the bot benchmark.
 var Profiles = map[string]PersonalityProfile{
 	"easy": {
 		Name:             "easy",
@@ -108,6 +132,13 @@ type BotConfig struct {
 	MaxThinkTime     time.Duration
 	ExplorationC     float64
 	Personality      PersonalityProfile
+}
+
+// MoveTemperature is the temperature of the final move choice. It is the
+// profile's Temperature today; state that changes during a game (tilt) adds
+// to it here, so the search reads a single value.
+func (c BotConfig) MoveTemperature() float64 {
+	return c.Personality.Temperature
 }
 
 // DefaultConfig returns a BotConfig with the "medium" personality and

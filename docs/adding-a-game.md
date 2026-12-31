@@ -186,7 +186,8 @@ See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tic
 - `ApplyMove` and `Determinize` must not mutate their input, and `Clone` must share nothing: concurrent searches share one adapter and one root state.
 - `Clone` runs thousands of times per decision, so never JSON round-trip in it. An engine-backed state gets `engine.DeepCopyData` (a hand-written copy that returns exactly what the JSON round-trip would) through `bot.NewBotState`; a simulation state copies its own fields. Prove it with `arena.CheckEngineClone` / `arena.CheckSimClone` on random reachable states.
 - Add a `TestTournament_HarderProfilesWin` (see `docs/testing.md`), an `arena.CheckParallelSearch` test run under `-race`, and a `TestAdapter_SearchFitsThinkCap` built on `arena.CheckThinkBudget`.
-- The engine ignores the profile's `Aggressiveness` and `RiskAversion`; the adapter decides what they mean (through `NewWithProfile`). State what they change in the game's `docs/games/` page, or that they do nothing.
+- The search applies the profile's `Aggressiveness` and `RiskAversion` only at the final move choice, and only when the profile's `StyleMargin` is above 0 and the adapter implements `bot.Styler` (`MoveStyles` rates each root move's attack and risk in [0, 1], reading only what the player to move may see). Otherwise the adapter decides what the weights mean in its heuristics (through `NewWithProfile`). State what they change in the game's `docs/games/` page, or that they do nothing, and declare `bench.PersonalityParams()` in `bench.go` when they do.
+- An adapter with its own random source implements `bot.RandomSource` (`Float64`), so a temperature draw uses the same seeded stream and the benchmark replays identically.
 
 A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:
 
