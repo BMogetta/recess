@@ -165,14 +165,16 @@
   }
 }
 
-/* Pile captions: a swallow-tailed ribbon under each pile. */
+/* Pile captions: a swallow-tailed ribbon under each pile. No vertical
+   padding: the caption stays one text line tall, so three piles still fit
+   the felt on short tables (1280x600). */
 
 .ribbon {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 2px var(--space-3);
+  padding: 0 var(--space-3);
   font-size: var(--text-2xs);
   color: var(--color-text-secondary);
   white-space: nowrap;
