@@ -231,7 +231,7 @@ in a new repository with the same name.
   credentials, broad App tokens and missing Dependabot cooldowns. Any
   finding fails CI. Fix it, or ignore it on the flagged line with
   `# zizmor: ignore[<audit>]` and a comment saying why (the current ones:
-  the `workflow_run` triggers of `cd.yml` and `coverage.yml`, the
+  the `workflow_run` trigger of `coverage.yml`, the
   `GITHUB_ENV` write of the lowercased owner in `cd.yml`, the deploy
   checkout in `release.yml` that pushes, and `./` reusable workflow paths).
   Run both locally before pushing a workflow change: `actionlint` and
@@ -240,9 +240,20 @@ in a new repository with the same name.
   job (`ACTIONLINT_VERSION` with its sha256, zizmor `version:`); bump those
   by hand. Online zizmor audits can turn the job red when an advisory is
   published against a pinned action: update that action.
+- **CD runs inside CI on pushes to `main`.** The `CD` job of `ci.yml`
+  calls `cd.yml` (a reusable workflow) once `CI Success` passed for the
+  pushed commit, in the same run and the push's own context, so no
+  privileged `workflow_run` run checks out another run's commit. The caller
+  job grants only what CD's jobs need (`contents: read`, `actions: read`,
+  `packages: write`, `id-token: write`); every other CI job stays
+  read-only. Pull requests never reach it. `main` CI runs do not cancel in
+  progress (a newer push waits, a pending run is replaced), so a push never
+  interrupts an image push or signature; pull request runs still cancel.
+  `cd.yml` keeps `workflow_dispatch` for manual rebuilds. How CD picks what
+  to build: "Main builds" in `RELEASING.md`.
 - **Failure notifications (`notify-failure.yml`).** A run nobody watches
-  posts to Discord when it fails: the last job of `ci.yml`, `e2e.yml`,
-  `cd.yml`, `coverage.yml`, `release.yml`, `release-please.yml`,
+  posts to Discord when it fails: the last job of `ci.yml` (which covers
+  its CD job), `e2e.yml`, `coverage.yml`, `release.yml`, `release-please.yml`,
   `db-migrate-image.yml`, `codeql.yml` (which also covers the weekly
   `codeql-scheduled.yml` run it is called from), `govulncheck.yml`,
   `trivy-images.yml` and `asynqmon-mirror.yml` calls it with

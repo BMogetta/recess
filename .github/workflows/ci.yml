@@ -5,6 +5,10 @@
 # cancelled, so jobs can be added, split or renamed without touching the
 # ruleset as long as they stay in its `needs` list.
 #
+# CD: on a push to main, the `CD` job calls cd.yml once `CI Success` passed,
+# so main's images are built from the commit CI just checked, in the same
+# run. Pull requests never reach it.
+#
 # Go tests: one `Test:` job per changed module, game-server split into
 # shards (see the go-test job). Container-backed packages share one Postgres
 # and one Redis container per package (docs/testing.md).
@@ -27,9 +31,13 @@ on:
       - '**/.release-please-manifest.json'
       - '**/release-please-config.json'
 
+# Pull requests cancel their superseded run. Main does not: its run may be
+# inside CD (pushing and signing images), so a newer push waits instead, and
+# a run still pending is replaced by the newest one. CD diffs against the
+# last commit it built, so a replaced run drops no changes.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -614,11 +622,33 @@ jobs:
         run: |
           echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'
 
+  # Builds, scans, signs and pushes main's changed images (cd.yml). Runs only
+  # for a push to main whose `CI Success` passed. `!cancelled()` instead of
+  # the default success(): a job skipped further up the chain (any path-
+  # filtered job) would otherwise skip this one too. The grants are exactly
+  # what CD's jobs need; every other CI job stays read-only.
+  cd:
+    # cd.yml finds the last built commit by the job name "CD / Detect
+    # changes": rename both together.
+    name: CD
+    needs: [ci-success]
+    if: >-
+      !cancelled() && needs.ci-success.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+      id-token: write
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/cd.yml # zizmor: ignore[self-repository]
+
   # Posts the failed run to Discord on push, schedule and push-started
-  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  # workflow_run runs (notify-failure.yml), CD failures included. Cancelled
+  # runs post nothing.
   notify-failure:
     name: Notify failure
-    needs: [ci-success]
+    needs: [ci-success, cd]
     if: ${{ failure() && !cancelled() }}
     permissions: {}
     # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.

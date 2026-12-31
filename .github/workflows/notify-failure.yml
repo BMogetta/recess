@@ -1,11 +1,12 @@
 name: Notify failure
 
 # Posts a failed run to the CI Discord channel. Called as the last job of the
-# release, CD, main CI and scheduled workflows with `if: failure() &&
-# !cancelled()`, so a successful or cancelled run posts nothing.
+# release, main CI (which includes CD) and scheduled workflows with
+# `if: failure() && !cancelled()`, so a successful or cancelled run posts
+# nothing.
 #
 # Only runs that nobody is watching notify: pushes (main, release tags),
-# scheduled runs, and workflow_run runs started by a push (CD, coverage).
+# scheduled runs, and workflow_run runs started by a push (coverage).
 # Pull request runs, workflow_run runs started by a pull request and manual
 # workflow_dispatch runs report on their own page and post nothing.
 #
@@ -36,8 +37,8 @@ jobs:
       - name: Post the failed run
         env:
           WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
-          # workflow_run runs (CD) check out the commit CI ran on, not the
-          # tip of main that GITHUB_SHA names.
+          # workflow_run runs (coverage) report on the commit CI ran on, not
+          # the tip of main that GITHUB_SHA names.
           COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail

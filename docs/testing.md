@@ -123,10 +123,12 @@ module name as its Codecov flag (`shared` included). Uploads to Codecov:
   `.github/workflows/coverage.yml`, which runs after CI and uploads each
   artifact with `fail_ci_if_error: true`. A failed upload turns that run red
   in the Actions tab instead of failing silently. It is a separate workflow,
-  not a job in `ci.yml`, because CD starts only when the whole CI run
-  succeeds, and any failed job in it would stop the deploy. Only green CI
-  runs upload, so a failed or cancelled run leaves that commit without
-  coverage rather than with a partial profile.
+  not a job in `ci.yml`, because any failed job turns main's CI run red, and
+  CD's change detection only counts a green run as built, so later pushes
+  would rebuild its components. Only runs whose `CI Success` passed upload
+  (a run that failed or was cancelled only in CD still does), so a failed
+  test or a run cancelled before its tests finished leaves that commit
+  without coverage rather than with a partial profile.
 - After a Codecov outage, re-run the failed `Codecov:` jobs of that Coverage
   run within 7 days. Later re-runs find no artifacts and upload nothing.
 
