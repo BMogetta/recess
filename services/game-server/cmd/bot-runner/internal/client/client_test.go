@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -204,5 +205,41 @@ func TestMove_ConflictIsReported(t *testing.T) {
 	status = http.StatusInternalServerError
 	if err := c.Move(context.Background(), "s1", map[string]any{"pick": 1}); err == nil || IsConflict(err) {
 		t.Fatalf("Move error %v, want a non-conflict failure", err)
+	}
+}
+
+// Commit names its phase in the move body; Move sends no phase, as before.
+func TestCommit_NamesThePhase(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/bot-login" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		_, _ = w.Write([]byte(`{"move_number":0,"is_over":false,"committed":true}`))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, uuid.New(), Options{BotSecret: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := c.Commit(ctx, "s1", 4, map[string]any{"pick": 1}); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if err := c.Move(ctx, "s1", map[string]any{"cell": 1}); err != nil {
+		t.Fatalf("Move: %v", err)
+	}
+	if len(bodies) != 2 {
+		t.Fatalf("%d move requests, want 2", len(bodies))
+	}
+	if got, ok := bodies[0]["phase"].(float64); !ok || got != 4 {
+		t.Errorf("commit phase = %v, want 4", bodies[0]["phase"])
+	}
+	if _, ok := bodies[1]["phase"]; ok {
+		t.Errorf("a plain move sent a phase: %v", bodies[1])
 	}
 }

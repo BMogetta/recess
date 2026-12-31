@@ -56,6 +56,11 @@ type applyOpts struct {
 	// withdraw applies a surrender through engine.Withdrawer instead of a
 	// player move: no turn check, recorded as a move and a withdrawal.
 	withdraw bool
+	// phaseID, when set, is the simultaneous phase the client made its move
+	// for. The move is refused with ErrMoveConflict unless that phase is
+	// still the open one, so a commit that loses the race with the reveal is
+	// never taken for the next phase or turn.
+	phaseID *int
 }
 
 // MoveResult is returned after a move is successfully applied.
@@ -295,6 +300,14 @@ func (svc *Service) ApplyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	return svc.applyMove(ctx, sessionID, playerID, payload, applyOpts{})
 }
 
+// ApplyPhaseMove is ApplyMove for a commit the client made for the
+// simultaneous phase phaseID. It fails with ErrMoveConflict when that phase
+// is no longer open (revealed, or the session left the phase), instead of
+// taking the move for whatever turn or phase the session is in now.
+func (svc *Service) ApplyPhaseMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any, phaseID int) (MoveResult, error) {
+	return svc.applyMove(ctx, sessionID, playerID, payload, applyOpts{phaseID: &phaseID})
+}
+
 func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID, payload map[string]any, opts applyOpts) (MoveResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
@@ -344,7 +357,14 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 
 	// A simultaneous phase takes commits instead of moves. Games without
 	// phases never get here, so their path below is unchanged.
-	if order := engine.SimultaneousPlayers(game, state); len(order) > 0 {
+	order := engine.SimultaneousPlayers(game, state)
+	// A move made for a phase that is not the open one. The check is
+	// repeated under the session lock in applyInPhase, which catches a
+	// reveal that lands between this read and the commit.
+	if opts.phaseID != nil && (len(order) == 0 || *opts.phaseID != session.MoveCount) {
+		return MoveResult{}, ErrMoveConflict
+	}
+	if len(order) > 0 {
 		return svc.applyInPhase(ctx, phaseCall{
 			session:     session,
 			game:        game,

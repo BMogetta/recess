@@ -144,6 +144,10 @@ func handleListPlayerMatches(st store.Store) http.HandlerFunc {
 
 type moveRequest struct {
 	Payload map[string]any `json:"payload"`
+	// Phase is the simultaneous phase id the move was made for, when the
+	// client names one: the move is refused with 409 unless that phase is
+	// still open. Without it a commit goes to whatever phase is open.
+	Phase *int `json:"phase,omitempty"`
 }
 
 // POST /api/v1/sessions/{sessionID}/move
@@ -166,7 +170,12 @@ func handleMove(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFu
 			return
 		}
 
-		result, err := rt.ApplyMove(r.Context(), sessionID, playerID, req.Payload)
+		var result runtime.MoveResult
+		if req.Phase != nil {
+			result, err = rt.ApplyPhaseMove(r.Context(), sessionID, playerID, req.Payload, *req.Phase)
+		} else {
+			result, err = rt.ApplyMove(r.Context(), sessionID, playerID, req.Payload)
+		}
 		if err != nil {
 			writeRuntimeError(w, err)
 			return

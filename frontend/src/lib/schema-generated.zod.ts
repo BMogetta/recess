@@ -358,7 +358,7 @@ export type AddBotResponse = z.infer<typeof addBotResponseSchema>
 export const adminBroadcastRequestSchema = z.object({ "message": z.string().min(1).max(500), "type": z.enum(["info","warning"]).optional() })
 export type AdminBroadcastRequest = z.infer<typeof adminBroadcastRequestSchema>
 
-export const applyMoveRequestSchema = z.object({ "payload": z.record(z.string(), z.any()) })
+export const applyMoveRequestSchema = z.object({ "payload": z.record(z.string(), z.any()), "phase": z.number().int().gte(0).describe("Simultaneous phase id (phase.phase_id) the move was made for. When set, the move is refused with 409 unless that phase is still open. Omit it outside simultaneous phases.").optional() })
 export type ApplyMoveRequest = z.infer<typeof applyMoveRequestSchema>
 
 export const applyMoveResponseSchema = z.object({ "move_number": z.number().int(), "is_over": z.boolean(), "committed": z.boolean().describe("True when the move was committed to a simultaneous phase that still waits for other players: nothing was applied yet.").optional() })

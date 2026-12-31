@@ -204,7 +204,19 @@ func IsConflict(err error) bool {
 // move is a commit; a second commit in the same phase fails with a 409
 // (IsConflict).
 func (c *Client) Move(ctx context.Context, sessionID string, payload map[string]any) error {
-	body, err := json.Marshal(map[string]any{"payload": payload})
+	return c.postMove(ctx, sessionID, map[string]any{"payload": payload})
+}
+
+// Commit submits the bot's move for the simultaneous phase phaseID. The
+// server refuses it with a 409 (IsConflict) when that phase is no longer
+// open, so a pick made for a phase that was revealed meanwhile never lands
+// in the next one.
+func (c *Client) Commit(ctx context.Context, sessionID string, phaseID int, payload map[string]any) error {
+	return c.postMove(ctx, sessionID, map[string]any{"payload": payload, "phase": phaseID})
+}
+
+func (c *Client) postMove(ctx context.Context, sessionID string, req map[string]any) error {
+	body, err := json.Marshal(req)
 	if err != nil {
 		return fmt.Errorf("marshal move: %w", err)
 	}

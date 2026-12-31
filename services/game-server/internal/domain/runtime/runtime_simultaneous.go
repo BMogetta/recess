@@ -155,6 +155,9 @@ func (svc *Service) applyInPhase(ctx context.Context, c phaseCall) (MoveResult, 
 		return MoveResult{}, fmt.Errorf("ApplyMove: marshal payload: %w", err)
 	}
 
+	// A phase the client named was checked against this move_count in
+	// applyMove; the lock fails with ErrStaleMoveCount (ErrMoveConflict)
+	// if the phase was revealed since.
 	phaseID := c.session.MoveCount
 	var out phaseOutcome
 	if err := svc.store.WithTx(ctx, func(tx store.Store) error {

@@ -139,6 +139,61 @@ func TestSimultaneousPG_ConcurrentDuplicateCommit(t *testing.T) {
 	}
 }
 
+// A commit that names phase 0 races the phase 0 deadline: whichever order
+// the race takes, it either lands in phase 0 or is refused, never held for
+// the next phase. TestSimultaneous_PhaseCommitRefusedAtTheLock forces the
+// reveal between the read and the lock.
+func TestSimultaneousPG_PhaseCommitRacesDeadline(t *testing.T) {
+	rt := newPGRuntime(t)
+	svc := newPGSimService(rt)
+	h := runtime.NewTimerHandlers(svc, ws.NewHub(), rt.st, nil, nil, &fakeRegistry{game: simgame.Game{Rounds: 3}})
+	ctx := context.Background()
+
+	for round := range 20 {
+		gs, ids := seedPGSimSession(t, rt.st, 2)
+		if _, err := svc.ApplyMove(ctx, gs.ID, ids[0], map[string]any{"pick": float64(2)}); err != nil {
+			t.Fatalf("round %d: first commit: %v", round, err)
+		}
+		var commitErr, timerErr error
+		var wg sync.WaitGroup
+		start := make(chan struct{})
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, commitErr = svc.ApplyPhaseMove(ctx, gs.ID, ids[1], map[string]any{"pick": float64(3)}, 0)
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			timerErr = h.HandleTurnTimeout(ctx, turnTask(gs.ID, 0))
+		}()
+		close(start)
+		wg.Wait()
+
+		if timerErr != nil {
+			t.Errorf("round %d: timer: %v", round, timerErr)
+		}
+		if commitErr != nil && !errors.Is(commitErr, runtime.ErrMoveConflict) {
+			t.Errorf("round %d: commit: %v", round, commitErr)
+		}
+		if n := countRows(t, rt.pool, `SELECT COUNT(*) FROM simultaneous_commits WHERE session_id = $1`, gs.ID); n != 0 {
+			t.Errorf("round %d: %d commits held after the reveal (commit err %v)", round, n, commitErr)
+		}
+		if n := countRows(t, rt.pool, `SELECT move_count FROM game_sessions WHERE id = $1`, gs.ID); n != 2 {
+			t.Errorf("round %d: move_count = %d, want 2", round, n)
+		}
+		want := 1 // the default pick
+		if commitErr == nil {
+			want = 3
+		}
+		got := countRows(t, rt.pool, `SELECT (payload->>'pick')::INT FROM moves WHERE session_id = $1 AND player_id = $2`, gs.ID, ids[1])
+		if got != want {
+			t.Errorf("round %d: player 1 pick = %d, want %d (commit err %v)", round, got, want, commitErr)
+		}
+	}
+}
+
 // The last commit races the phase deadline: whichever locks the session
 // first decides, and the phase is revealed exactly once.
 func TestSimultaneousPG_CommitRacesDeadline(t *testing.T) {
