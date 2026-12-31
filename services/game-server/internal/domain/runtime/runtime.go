@@ -71,6 +71,7 @@ type Service struct {
 	producer *streams.Producer
 	tasks    *taskoutbox.Relay
 	bots     *botRegistry
+	botTurns *botTurns
 	log      *slog.Logger
 }
 
@@ -91,6 +92,7 @@ func New(st store.Store, registry engine.Registry, ev *events.Store, rdb *redis.
 		events:   ev,
 		producer: prod,
 		bots:     newBotRegistry(),
+		botTurns: newBotTurns(),
 		log:      log,
 	}
 }

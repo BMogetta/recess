@@ -28,6 +28,11 @@ const (
 	botMoveDelayJitter = 600 * time.Millisecond
 )
 
+// botTurnTimeout bounds one bot turn. Search has its own think limit; this
+// covers a hung store call, which would otherwise hold the session's turn
+// guard (botTurns) and silence the bot until a restart.
+const botTurnTimeout = time.Minute
+
 // botRegistry holds the in-memory map of active bot players keyed by their
 // store.Player UUID. It is safe for concurrent use.
 // It is a cache: a replica that never saw the add (a restart, or another
@@ -59,6 +64,45 @@ func (r *botRegistry) get(id uuid.UUID) (*bot.BotPlayer, bool) {
 	defer r.mu.RUnlock()
 	bp, ok := r.bots[id]
 	return bp, ok
+}
+
+// botTurns tracks the sessions with a bot turn in flight, so a session never
+// has two think goroutines at once: a pause and resume inside a think window
+// wakes the bot again, and a second think for the same turn would only end in
+// a stale move. A wake that arrives while a turn is in flight is remembered
+// and replayed when that turn ends, so it is never lost.
+// The guard is per process: a wake handled by another replica is not seen.
+type botTurns struct {
+	mu sync.Mutex
+	// inFlight maps a session to whether a wake arrived during its turn.
+	inFlight map[uuid.UUID]bool
+}
+
+func newBotTurns() *botTurns {
+	return &botTurns{inFlight: make(map[uuid.UUID]bool)}
+}
+
+// claim marks a bot turn in flight for sessionID. It returns false, and
+// records the wake for replay, when one already is.
+func (t *botTurns) claim(sessionID uuid.UUID) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, busy := t.inFlight[sessionID]; busy {
+		t.inFlight[sessionID] = true
+		return false
+	}
+	t.inFlight[sessionID] = false
+	return true
+}
+
+// release ends the turn in flight for sessionID and reports whether a wake
+// arrived during it.
+func (t *botTurns) release(sessionID uuid.UUID) (woken bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	woken = t.inFlight[sessionID]
+	delete(t.inFlight, sessionID)
+	return woken
 }
 
 // isBot returns true if the player is a bot. It checks the in-memory registry
@@ -112,7 +156,9 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 // rebuildBot).
 // Must only be called when the game is not yet over.
 // The goroutine re-checks session state before acting to handle races with
-// surrender, timeout, and other concurrent operations.
+// surrender, timeout, and other concurrent operations. Only one bot turn
+// runs per session at a time; a call made while one is in flight is replayed
+// once it ends (see botTurns).
 func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUID, currentPlayerID uuid.UUID) {
 	bp, ok := svc.bots.get(currentPlayerID)
 	var botRow store.Player
@@ -124,96 +170,122 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		botRow = p
 	}
 
+	if !svc.botTurns.claim(sessionID) {
+		return
+	}
+
 	go func() {
-		// Use a fresh background context — the HTTP request context that
+		// Use a fresh background context: the HTTP request context that
 		// triggered the human move may already be cancelled by the time
 		// the bot finishes thinking.
+		turnCtx, cancel := context.WithTimeout(context.Background(), botTurnTimeout)
+		next, fireNext := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
+		cancel()
+		// The follow-up wake runs even when the turn timed out.
 		botCtx := context.Background()
 
-		// Re-fetch session to guard against races (surrender, timeout, etc.)
-		session, err := svc.store.GetGameSession(botCtx, sessionID)
-		if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
+		// A wake during the turn is replayed from the session's current
+		// state, which also covers the next player being a bot.
+		if svc.botTurns.release(sessionID) {
+			svc.WakeBot(botCtx, hub, sessionID)
 			return
 		}
-
-		if bp == nil {
-			if bp = svc.rebuildBot(session, botRow); bp == nil {
-				return
-			}
-			svc.bots.register(bp)
-		}
-
-		var state engine.GameState
-		if err := json.Unmarshal(session.State, &state); err != nil {
-			slog.Error("bot: decode state failed", "session_id", sessionID, "error", err)
-			return
-		}
-
-		// Guard: only act when it is actually this bot's turn.
-		// This prevents spurious moves when the bot is registered but not
-		// the current player (e.g. when fired from handleAddBot on an
-		// already-active session where the human is still to move).
-		if state.CurrentPlayerID != engine.PlayerID(currentPlayerID.String()) {
-			return
-		}
-
-		// Guard: don't call DecideMove on a terminal state.
-		if bp.Adapter.IsTerminal(bot.NewBotState(state)) {
-			return
-		}
-
-		startedAt := time.Now()
-		payload, err := bp.DecideMove(botCtx, state)
-		if err != nil {
-			if errors.Is(err, bot.ErrNoMoves) {
-				return
-			}
-			slog.Error("bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-			return
-		}
-
-		// Pace the bot to at least botMinMoveDelay + random jitter so humans
-		// can perceive each move. DecideMove time counts against the budget.
-		jitter, _ := randutil.Intn(int(botMoveDelayJitter.Milliseconds()))
-		target := botMinMoveDelay + time.Duration(jitter)*time.Millisecond
-		if elapsed := time.Since(startedAt); elapsed < target {
-			time.Sleep(target - elapsed)
-		}
-
-		result, err := svc.ApplyMove(botCtx, sessionID, bp.ID, payload)
-		if err != nil {
-			// ErrGameOver and ErrSessionNotFound are normal races — the game
-			// ended between DecideMove and ApplyMove. Not a bug.
-			slog.Error("bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-			return
-		}
-
-		eventType := ws.EventMoveApplied
-		if result.IsOver {
-			eventType = ws.EventGameOver
-		}
-
-		players, _ := svc.store.ListRoomPlayers(botCtx, result.Session.RoomID)
-		svc.BroadcastMove(botCtx, hub, result, eventType, players)
-
 		// Re-fire if the new current player is also a bot. In rootaccess,
 		// `resolveRound` sets the previous round's winner as the starter of
 		// the next round; if the bot just won, `state.CurrentPlayerID` is the
 		// bot again and nothing else will wake it (no HTTP /move call happens
 		// until the human plays, which they can't because it's not their
-		// turn). The internal guard at line 119 re-reads state and no-ops if
-		// the situation has changed, so redundant calls are safe.
+		// turn). playBotTurn re-reads state and no-ops if the situation has
+		// changed, so redundant calls are safe.
 		//
 		// TODO(refactor): the same "after a move, wake the next bot" pattern
 		// is duplicated at api_session.go:149, api_bots.go:157 and
 		// api_lobby.go:287. Pull it into a shared helper so the rule lives
 		// in one place.
-		if !result.IsOver {
-			if nextUUID, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil {
-				svc.MaybeFireBot(botCtx, hub, sessionID, nextUUID)
-			}
+		if fireNext {
+			svc.MaybeFireBot(botCtx, hub, sessionID, next)
 		}
 	}()
+}
+
+// playBotTurn decides and applies the bot's move for one turn. It returns the
+// player to move next and whether that player should be fired, which is true
+// only when a move was applied and the game goes on.
+func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, bp *bot.BotPlayer, botRow store.Player) (uuid.UUID, bool) {
+	// Re-fetch session to guard against races (surrender, timeout, etc.)
+	session, err := svc.store.GetGameSession(botCtx, sessionID)
+	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
+		return uuid.Nil, false
+	}
+
+	if bp == nil {
+		if bp = svc.rebuildBot(session, botRow); bp == nil {
+			return uuid.Nil, false
+		}
+		svc.bots.register(bp)
+	}
+
+	var state engine.GameState
+	if err := json.Unmarshal(session.State, &state); err != nil {
+		slog.Error("bot: decode state failed", "session_id", sessionID, "error", err)
+		return uuid.Nil, false
+	}
+
+	// Guard: only act when it is actually this bot's turn.
+	// This prevents spurious moves when the bot is registered but not
+	// the current player (e.g. when fired from handleAddBot on an
+	// already-active session where the human is still to move).
+	if state.CurrentPlayerID != engine.PlayerID(currentPlayerID.String()) {
+		return uuid.Nil, false
+	}
+
+	// Guard: don't call DecideMove on a terminal state.
+	if bp.Adapter.IsTerminal(bot.NewBotState(state)) {
+		return uuid.Nil, false
+	}
+
+	startedAt := time.Now()
+	payload, err := bp.DecideMove(botCtx, state)
+	if err != nil {
+		if errors.Is(err, bot.ErrNoMoves) {
+			return uuid.Nil, false
+		}
+		slog.Error("bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
+		return uuid.Nil, false
+	}
+
+	// Pace the bot to at least botMinMoveDelay + random jitter so humans
+	// can perceive each move. DecideMove time counts against the budget.
+	jitter, _ := randutil.Intn(int(botMoveDelayJitter.Milliseconds()))
+	target := botMinMoveDelay + time.Duration(jitter)*time.Millisecond
+	if elapsed := time.Since(startedAt); elapsed < target {
+		time.Sleep(target - elapsed)
+	}
+
+	result, err := svc.ApplyMove(botCtx, sessionID, bp.ID, payload)
+	if err != nil {
+		// ErrGameOver and ErrSessionNotFound are normal races (the game
+		// ended between DecideMove and ApplyMove), not bugs.
+		slog.Error("bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
+		return uuid.Nil, false
+	}
+
+	eventType := ws.EventMoveApplied
+	if result.IsOver {
+		eventType = ws.EventGameOver
+	}
+
+	players, _ := svc.store.ListRoomPlayers(botCtx, result.Session.RoomID)
+	svc.BroadcastMove(botCtx, hub, result, eventType, players)
+
+	if result.IsOver {
+		return uuid.Nil, false
+	}
+	next, err := uuid.Parse(string(result.State.CurrentPlayerID))
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return next, true
 }
 
 // rebuildBot recreates the BotPlayer of a room bot that is not in this
