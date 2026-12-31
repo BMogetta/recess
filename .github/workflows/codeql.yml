@@ -24,8 +24,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests only: which languages the change touches. Pushes to main
+  # and the weekly run (workflow_call from codeql-scheduled.yml) analyze
+  # every language, so main's code scanning results stay complete.
+  changes:
+    name: Detect changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      javascript-typescript: ${{ steps.filter.outputs.javascript-typescript }}
+      actions: ${{ steps.filter.outputs.actions }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A change to this workflow analyzes every language.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            go:
+              - '**/*.go'
+              - '**/go.mod'
+              - '**/go.sum'
+              - 'go.work'
+              - 'go.work.sum'
+              - '.github/workflows/codeql.yml'
+            javascript-typescript:
+              - '**/*.js'
+              - '**/*.mjs'
+              - '**/*.cjs'
+              - '**/*.jsx'
+              - '**/*.ts'
+              - '**/*.mts'
+              - '**/*.cts'
+              - '**/*.tsx'
+              - '**/*.html'
+              - '.github/workflows/codeql.yml'
+            actions:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+
+  # The `CodeQL: go` and `CodeQL: javascript-typescript` checks are required,
+  # so a language the pull request does not touch still runs its job and
+  # passes; only the analysis steps are skipped. A job-level `if` would
+  # report the skipped matrix under its unexpanded name instead, and the
+  # required checks would never arrive. If `changes` fails, every language
+  # is analyzed.
   analyze:
     name: "CodeQL: ${{ matrix.language }}"
+    needs: changes
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
       security-events: write
@@ -42,12 +92,28 @@ jobs:
           - language: go
             build-mode: manual
     steps:
+      - name: Decide whether to analyze
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CHANGED: ${{ needs.changes.outputs[matrix.language] }}
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          if [ "$EVENT" != "pull_request" ] || [ "$CHANGES_RESULT" != "success" ] || [ "$CHANGED" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No $LANGUAGE change in this pull request: analysis skipped"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.scope.outputs.run == 'true'
         with:
           persist-credentials: false
 
       - name: Set up Go
-        if: matrix.language == 'go'
+        if: steps.scope.outputs.run == 'true' && matrix.language == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
@@ -59,6 +125,7 @@ jobs:
             go.work.sum
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.scope.outputs.run == 'true'
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -66,7 +133,7 @@ jobs:
 
       # Workflow files are analyzed as source; there is nothing to build.
       - uses: github/codeql-action/autobuild@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        if: matrix.language == 'javascript-typescript'
+        if: steps.scope.outputs.run == 'true' && matrix.language == 'javascript-typescript'
 
       # The traced go command feeds the extractor, which includes test files
       # only when it mimics `go test` (a traced `go build` ignores the
@@ -77,7 +144,7 @@ jobs:
       # them, while unknown GOFLAGS entries are ignored. tools/seed-test is a
       # separate module outside go.work, so it builds with the workspace off.
       - name: Build Go modules
-        if: matrix.language == 'go'
+        if: steps.scope.outputs.run == 'true' && matrix.language == 'go'
         env:
           GOFLAGS: -exec=true -vet=off
         run: |
@@ -87,6 +154,7 @@ jobs:
           (cd tools/seed-test && GOWORK=off go build ./...)
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: steps.scope.outputs.run == 'true'
         with:
           category: "/language:${{ matrix.language }}"
 
@@ -94,7 +162,7 @@ jobs:
   # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
   notify-failure:
     name: Notify failure
-    needs: [analyze]
+    needs: [changes, analyze]
     if: ${{ failure() && !cancelled() }}
     permissions: {}
     # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
