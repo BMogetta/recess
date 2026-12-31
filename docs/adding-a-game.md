@@ -317,3 +317,4 @@ Frontend:
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`
+- [ ] No hardcoded user-visible text in the game package (card faces, aria labels, summaries); the game is listed in `AREAS` of `src/games/__tests__/localeKeys.test.ts`, which checks that the literal keys and key-map entries it passes to `t()` exist in both locales (strict areas also reject keys built at runtime)

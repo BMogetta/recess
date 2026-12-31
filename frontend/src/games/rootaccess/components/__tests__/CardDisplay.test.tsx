@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import en from '@/locales/en.json' with { type: 'json' }
 import { CARD_META, CardDisplay } from '../CardDisplay'
 
 describe('CardDisplay', () => {
@@ -10,7 +11,7 @@ describe('CardDisplay', () => {
       const { unmount } = render(<CardDisplay card={card} />)
       const meta = CARD_META[card]
       expect(screen.getByText(meta.label)).toBeInTheDocument()
-      expect(screen.getByText(meta.effect)).toBeInTheDocument()
+      expect(screen.getByText(en.rootaccess.cardEffects[card])).toBeInTheDocument()
       unmount()
     }
   })

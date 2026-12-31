@@ -227,20 +227,21 @@ export function Game({ sessionId }: { sessionId: string }) {
     // Cooperative: the whole table won or lost together.
     statusText = teamSummary(t, session.game_id, gameOver.team)
   } else if (isSpectator) {
-    if (pauseResume.isSuspended) statusText = 'Game paused'
-    else if (gameOver.winnerId) statusText = 'Game over'
-    else if (gameOver.isDraw) statusText = 'Draw!'
-    else statusText = 'Watching...'
+    if (pauseResume.isSuspended) statusText = t('game.status.paused')
+    else if (gameOver.winnerId) statusText = t('game.gameOver')
+    else if (gameOver.isDraw) statusText = t('game.draw')
+    else statusText = t('game.status.watching')
   } else if (pauseResume.isSuspended) {
-    statusText = 'Game paused'
+    statusText = t('game.status.paused')
   } else if (gameOver.winnerId) {
-    statusText = gameOver.winnerId === player.id ? 'You won!' : 'You lost.'
+    statusText =
+      gameOver.winnerId === player.id ? t('game.status.youWon') : t('game.status.youLost')
   } else if (gameOver.isDraw) {
-    statusText = 'Draw!'
+    statusText = t('game.draw')
   } else if (isMyTurn) {
-    statusText = 'Your turn'
+    statusText = t('game.yourTurn')
   } else {
-    statusText = "Opponent's turn"
+    statusText = t('game.opponentTurn')
   }
 
   const Renderer = GAME_RENDERERS[session.game_id]
@@ -315,7 +316,7 @@ export function Game({ sessionId }: { sessionId: string }) {
               </GameTopBarSlotContext.Provider>
             ) : (
               <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-                No renderer available for game: {session.game_id}
+                {t('game.noRenderer', { game: session.game_id })}
               </p>
             )}
           </div>

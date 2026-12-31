@@ -54,9 +54,9 @@
   letter-spacing: 0.06em;
 }
 
-/* Spy bonus — awarded when the only surviving spy played it */
+/* Backdoor bonus: awarded when exactly one player executed a Backdoor this round */
 
-.spyBonus {
+.backdoorBonus {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -66,14 +66,14 @@
   border-radius: var(--radius);
 }
 
-.spyLabel {
+.backdoorLabel {
   font-size: var(--text-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-interactive-muted);
 }
 
-.spyNames {
+.backdoorNames {
   font-size: var(--text-sm);
   color: var(--color-text-primary);
 }

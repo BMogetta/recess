@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { CARD_META, type CardName } from './CardDisplay'
 import styles from './RoundSummary.module.css'
 
 interface PlayerResult {
@@ -68,16 +69,18 @@ export function RoundSummary({
             {t('rootaccess.roundComplete', { n: round })}
           </span>
           {winner ? (
-            <h2 className={styles.winnerText}>{winner.username} wins the round</h2>
+            <h2 className={styles.winnerText}>
+              {t('rootaccess.winsRound', { name: winner.username })}
+            </h2>
           ) : (
             <h2 className={styles.winnerText}>{t('rootaccess.roundDrawn')}</h2>
           )}
         </div>
 
         {backdoorBonusPlayers.length > 0 && (
-          <div className={styles.spyBonus}>
-            <span className={styles.spyLabel}>{t('rootaccess.backdoorBonus')}</span>
-            <span className={styles.spyNames}>
+          <div className={styles.backdoorBonus}>
+            <span className={styles.backdoorLabel}>{t('rootaccess.backdoorBonus')}</span>
+            <span className={styles.backdoorNames}>
               {t('rootaccess.earnedToken', {
                 name: backdoorBonusPlayers.map(p => p.username).join(', '),
               })}
@@ -94,7 +97,11 @@ export function RoundSummary({
                 .join(' ')}
             >
               <span className={styles.playerName}>{p.username}</span>
-              {p.handCard && <span className={styles.handCard}>{p.handCard}</span>}
+              {p.handCard && (
+                <span className={styles.handCard}>
+                  {CARD_META[p.handCard as CardName]?.label ?? p.handCard}
+                </span>
+              )}
               <div className={styles.tokenTrack}>
                 {Array.from({ length: p.tokensToWin }).map((_, i) => (
                   <span

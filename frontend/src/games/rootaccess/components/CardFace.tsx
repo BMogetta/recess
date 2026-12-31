@@ -1,7 +1,8 @@
 import { Fragment } from 'react'
+import { useTranslation } from 'react-i18next'
 import { FitText } from '@/ui/cards'
 import type { CardName } from './CardDisplay'
-import { CARD_META } from './CardDisplay'
+import { CARD_EFFECT_KEYS, CARD_META } from './CardDisplay'
 import styles from './CardDisplay.module.css'
 import { CardEmblem } from './CardEmblem'
 
@@ -57,6 +58,7 @@ function breakable(label: string) {
 
 /** @package */
 export function CardFace({ card, compact = false }: Props) {
+  const { t } = useTranslation()
   const meta = CARD_META[card]
 
   return (
@@ -75,7 +77,7 @@ export function CardFace({ card, compact = false }: Props) {
       </div>{' '}
       {!compact && (
         <FitText as='div' className={styles.effect}>
-          {meta.effect}
+          {t(CARD_EFFECT_KEYS[card])}
         </FitText>
       )}{' '}
       <div className={styles.footer}>

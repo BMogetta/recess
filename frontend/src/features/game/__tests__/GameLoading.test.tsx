@@ -112,9 +112,9 @@ describe('GameLoading', () => {
 
   // ── Loading phase ──────────────────────────────────────────────────────────
 
-  it('shows the game id during loading phase', () => {
+  it('shows the game name during loading phase', () => {
     renderComponent({ gameId: 'rootaccess' })
-    expect(screen.getByText('rootaccess')).toBeInTheDocument()
+    expect(screen.getByText('Root Access')).toBeInTheDocument()
   })
 
   it('shows "Loading..." while assets are loading', () => {

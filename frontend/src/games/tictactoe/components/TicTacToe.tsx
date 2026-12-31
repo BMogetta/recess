@@ -196,7 +196,9 @@ export function TicTacToeBoard({
                   className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
                   onClick={() => isClickable && onMove(i)}
                   disabled={!isClickable}
-                  aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
+                  aria-label={
+                    isEmpty ? t('ttt.cell', { n: i }) : t('ttt.cellMark', { n: i, mark: cell })
+                  }
                 >
                   {cell !== '' && (
                     <>

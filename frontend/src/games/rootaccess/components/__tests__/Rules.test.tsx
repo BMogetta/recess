@@ -29,15 +29,8 @@ describe('RootAccessRules', () => {
 
   it('renders card effects', () => {
     render(<RootAccessRules />)
-    expect(screen.getByText(CARD_META.ping.effect)).toBeInTheDocument()
-    expect(screen.getByText(CARD_META.root.effect)).toBeInTheDocument()
-  })
-
-  // The table and the card faces must not drift apart.
-  it('uses the card-face effect text in English', () => {
-    for (const card of Object.keys(CARD_META) as CardName[]) {
-      expect(en.rootaccess.cardEffects[card]).toBe(CARD_META[card].effect)
-    }
+    expect(screen.getByText(en.rootaccess.cardEffects.ping)).toBeInTheDocument()
+    expect(screen.getByText(en.rootaccess.cardEffects.root)).toBeInTheDocument()
   })
 
   it('renders the section texts, not raw keys', () => {

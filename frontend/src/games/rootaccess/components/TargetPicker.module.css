@@ -77,7 +77,7 @@
   padding: 1px 5px;
 }
 
-/* Guess select — used by Guard card to name the card to guess */
+/* Guess select: Ping names the card to guess */
 .guessSelect {
   appearance: none;
   background: var(--color-bg-elevated);
