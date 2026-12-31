@@ -379,7 +379,13 @@ shared/schemas/*.json  →  Go: embedded + validated at runtime (middleware)
 
 - **Backend request validation**: all POST/PUT/DELETE endpoints with a body
   MUST have a JSON Schema and the `validate()` middleware wired in the router.
-  The middleware returns 400 with structured error details on failure.
+  The middleware returns 400 with structured error details on failure. A
+  `TestBodyRoutesAreValidated` next to each service's routes (all but
+  ws-gateway, which has only GET routes) walks the router and fails on a
+  POST/PUT/PATCH/DELETE route without it; a route that reads no body goes in
+  that test's `bodilessRoutes` list instead. The test sees only the routes the
+  service's router package builds, so register API routes there, not in
+  `cmd/server/main.go`.
 - **Frontend response validation**: use `validatedRequest()` with the Zod schema
   for all endpoints that have a response schema. This validates the server
   response at runtime. `SchemaError` is thrown on mismatch — loud in dev/test

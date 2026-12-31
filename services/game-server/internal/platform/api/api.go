@@ -132,8 +132,8 @@ func NewRouter(
 		// to them organically.
 		if debugScenariosEnabled() {
 			r.Get("/games/{gameID}/scenarios", handleListScenarios)
-			r.Post("/sessions/{sessionID}/debug/load-state", handleLoadState(rt, hub, st))
-			r.Post("/sessions/{sessionID}/debug/load-scenario", handleLoadScenario(rt, hub, st))
+			r.With(validate("load_state.request")).Post("/sessions/{sessionID}/debug/load-state", handleLoadState(rt, hub, st))
+			r.With(validate("load_scenario.request")).Post("/sessions/{sessionID}/debug/load-scenario", handleLoadScenario(rt, hub, st))
 		}
 	})
 

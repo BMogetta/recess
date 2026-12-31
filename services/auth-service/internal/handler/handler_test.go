@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -208,6 +209,18 @@ func mustTestKeys() (*tokentest.Issuer, Keys) {
 
 func newHandler(st Store) *Handler {
 	return New(st, nil, "test-client-id", "test-client-secret", testKeys, false, nil)
+}
+
+var compiledSchemas = sync.OnceValues(middleware.NewSchemaRegistry)
+
+// testSchemas returns the real schema registry, compiled once per test run.
+func testSchemas(t *testing.T) *middleware.SchemaRegistry {
+	t.Helper()
+	reg, err := compiledSchemas()
+	if err != nil {
+		t.Fatalf("compile schemas: %v", err)
+	}
+	return reg
 }
 
 // stubFlags implements featureflags.Checker for capability tests.

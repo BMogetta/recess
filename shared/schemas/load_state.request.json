@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "load_state.request.json",
+  "title": "LoadStateRequest",
+  "type": "object",
+  "properties": {
+    "state": { "type": "object" }
+  },
+  "required": ["state"]
+}
