@@ -98,12 +98,19 @@ game-server is split into three shards (`games`, `containers`, `rest`) that
 upload coverage under the same Codecov flag. `CI Success` is the required
 check and aggregates all of them.
 
-Coverage never gates a merge or a deploy. Each `Test:` job saves its
-profile as a `coverage-*` artifact (7-day retention). Uploads to Codecov:
+Patch coverage gates merges; nothing gates a deploy. Each `Test:` job
+saves its profile as a `coverage-*` artifact (7-day retention), with the
+module name as its Codecov flag (`shared` included). Uploads to Codecov:
 
-- Pull requests upload straight from the `Test:` job with
-  `fail_ci_if_error: false`. Fork PRs have no access to the `CODECOV_TOKEN`
-  secret, and a Codecov outage must not block merges.
+- Pull requests upload straight from the `Test:` job. A PR from this
+  repository fails the job when the upload fails (`fail_ci_if_error`), since
+  the required `codecov/patch` would otherwise wait forever. Fork PRs have
+  no access to the `CODECOV_TOKEN` secret and upload tokenless, which
+  Codecov accepts for forks of a public repository; their upload errors do
+  not fail the job.
+- A PR that runs no `Test:` job (no Go module changed) gets the
+  `Codecov empty upload` job instead, which makes Codecov report its
+  statuses as passing.
 - Pushes to `main` upload from a separate workflow,
   `.github/workflows/coverage.yml`, which runs after CI and uploads each
   artifact with `fail_ci_if_error: true`. A failed upload turns that run red
@@ -115,8 +122,13 @@ profile as a `coverage-*` artifact (7-day retention). Uploads to Codecov:
 - After a Codecov outage, re-run the failed `Codecov:` jobs of that Coverage
   run within 7 days. Later re-runs find no artifacts and upload nothing.
 
-Codecov's own commit statuses are informational (`informational: true` in
-`codecov.yml`) and never block.
+`codecov/patch` is a required check in the `main protection` ruleset: it
+fails when the lines a PR changes are covered less than the base commit's
+coverage minus 1% (`target: auto`, `threshold: 1%` in `codecov.yml`). Add
+tests for the changed lines to fix it. Codecov holds its statuses until every
+CI check has finished (`wait_for_ci`). The project statuses stay
+informational and never block. During a Codecov outage the required check
+cannot report; re-run the failed upload jobs once it is back.
 
 Bot tests shrink under `-race` or `-short` (fewer games, fewer search
 iterations), which is how CI runs them. Set `BOT_FULL_TESTS=1` to run them at

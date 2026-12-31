@@ -224,9 +224,11 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       # Pull requests only. The game-server shards share the game-server
-      # flag; Codecov merges uploads per flag. Never fails the job: fork PRs
-      # get no secrets (the action falls back to a tokenless upload, which
-      # Codecov may reject), and a Codecov outage must not block a merge.
+      # flag; Codecov merges uploads per flag. `codecov/patch` is a required
+      # check, so a PR from this repository fails here when the upload fails
+      # instead of waiting on a status that never comes. Fork PRs get no
+      # secrets and upload tokenless, which Codecov accepts for forks of a
+      # public repository; a failure there does not fail the job.
       # Pushes to main upload from coverage.yml instead, so a Codecov failure
       # there cannot change this workflow's conclusion, which CD depends on.
       - name: Upload coverage to Codecov
@@ -236,7 +238,30 @@ jobs:
           files: coverage.out
           flags: ${{ matrix.module.name }}
           token: ${{ secrets.CODECOV_TOKEN }}
-          fail_ci_if_error: false
+          fail_ci_if_error: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+
+  # `codecov/patch` is a required check, but Codecov only reports it for a
+  # commit that received an upload. A PR that runs no Go test job (frontend,
+  # docs, CI only) sends an empty upload instead, which makes Codecov report
+  # its statuses as passing: no Go code changed, so no patch coverage applies.
+  codecov-empty:
+    name: Codecov empty upload
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.go-test == '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Empty upload to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          run_command: empty-upload
+          force: true
+          # The PR head, not the merge commit GitHub checks out.
+          override_commit: ${{ github.event.pull_request.head.sha }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
 
   frontend-ci:
     name: Frontend
@@ -557,7 +582,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-tidy, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-tidy, go-test, codecov-empty, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:
