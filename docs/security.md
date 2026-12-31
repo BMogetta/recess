@@ -144,14 +144,14 @@ other into the reuse check.
 
 A family is revoked on logout, on refresh token reuse, on a ban (every
 family of the player) and on a role change (every family of the target, in
-user-service). Revoking writes `session:revoked:{sid}` in Redis for the access
+user-service). Revoking writes `session:revoked:{sid}` in Valkey for the access
 token lifetime plus 2 min (see `shared/redis-keymap.md`), and the auth middleware of
 every service checks it on every request, WebSocket handshakes included: a
 revoked family's access tokens stop working at once (401
-`{"error":"session_revoked"}`), not when they expire. If Redis cannot be read
+`{"error":"session_revoked"}`), not when they expire. If Valkey cannot be read
 the middleware answers 503 (fail closed): failing open would let a revoked
 token through exactly when the denylist cannot be read. This adds no new
-failure mode, since Redis is already a hard dependency of every service
+failure mode, since Valkey is already a hard dependency of every service
 (refresh sessions and their revocation events, the ranked queue, Pub/Sub
 fan-out to WebSockets, Asynq timers): without it the platform is down
 either way. Revoking also publishes
@@ -263,7 +263,7 @@ itself, so neither commits without the other: `ban_issued` (reason, expiry,
 ban ID), `ban_lifted` (reason, the player as target, ban ID), `report_reviewed` (resolution, linked
 ban), `role_changed` (reason, old and new role), `email_added`,
 `email_removed`. `broadcast_sent` changes no row, so its record (message,
-type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
+type, and `delivery`: `delivered` when Valkey accepted the publish, `failed`
 when it did not and the API answered 503) is written after the publish, and
 `feedback_status_changed` (new status) after the status update; a failed
 write is logged and does not undo the action.
@@ -465,7 +465,7 @@ All requests go through shared middleware (`shared/middleware/`):
 
 | Middleware | Purpose |
 |-----------|---------|
-| `auth.go`, `token.go` | JWT verification (EdDSA only, `kid` selects one of `JWT_PUBLIC_KEYS`), session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Redis is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
+| `auth.go`, `token.go` | JWT verification (EdDSA only, `kid` selects one of `JWT_PUBLIC_KEYS`), session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Valkey is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
 | `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
@@ -616,7 +616,7 @@ media from GIPHY's CDN.
   the GIF button). The `chat-gifs-enabled` Unleash flag turns it off too.
 - **Rating.** Every request asks for `rating=pg` (G and PG content only).
   A message can only carry a GIF that a search served (`gif:item:{id}` in
-  Redis): the server stores its own copy of that GIF's URLs, never URLs from
+  Valkey): the server stores its own copy of that GIF's URLs, never URLs from
   the client, and keeps only GIFs whose media sit on the CSP's GIPHY hosts.
 - **Budget.** A beta key allows 100 calls per hour for the whole app. A
   Redis sliding window (`gif:budget`) lets at most `GIPHY_HOURLY_BUDGET`

@@ -206,7 +206,7 @@ already send that prefix to chat-service; they serve room chat too.
 
 Errors: 503 `gif_search_disabled` (no key or flag off), 429
 `gif_search_busy` with `Retry-After` (app-wide GIPHY budget spent), 503
-`gif_search_unavailable` (GIPHY or Redis failed), 429 `rate_limited` (player
+`gif_search_unavailable` (GIPHY or Valkey failed), 429 `rate_limited` (player
 budget), 503 `chat_disabled` (`chat-enabled` off).
 
 Sending: `POST /api/v1/rooms/{id}/messages` and `POST /api/v1/players/{id}/dm`
@@ -462,7 +462,7 @@ written by the owner's group, and only archived tasks, are reachable: other
 IDs answer `NOT_FOUND`. A replay whose handler fails again answers
 `FAILED_PRECONDITION` and the entry stays; one whose handler succeeded but
 whose entry could not be deleted answers `DATA_LOSS` (discard it rather
-than replaying it again); Redis failures answer `UNAVAILABLE`. Archived
+than replaying it again); Valkey failures answer `UNAVAILABLE`. Archived
 tasks are listed newest first, also past the first page. Two admins
 replaying the same stream entry at once run the handler twice: replay
 relies on consumers being idempotent on `event_id`, like redelivery does. user-service records every replay
@@ -765,9 +765,9 @@ to that replica. Every ws-gateway replica must broadcast independently.
 
 Pub/Sub is at most once and reaches only sockets connected at publish time:
 a player who connects a second later never sees the broadcast, and there is
-no replay. When Redis refuses the publish, `POST /api/v1/admin/broadcast`
+no replay. When Valkey refuses the publish, `POST /api/v1/admin/broadcast`
 answers 503 `broadcast unavailable` and the audit row records
-`delivery: "failed"` (`"delivered"` otherwise). "Delivered" means Redis
+`delivery: "failed"` (`"delivered"` otherwise). "Delivered" means Valkey
 accepted the message, not that any client received it.
 
 #### `player.unbanned`
@@ -778,7 +778,7 @@ accepted the message, not that any client received it.
 (see below), chat-service publisher (room messages, DMs),
 notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
-The gateway answers a socket's handshake only after Redis confirmed the
+The gateway answers a socket's handshake only after Valkey confirmed the
 SUBSCRIBE to its player channel (and room channel for a room socket), and
 sends `room_subscribed` only after the room channel's SUBSCRIBE is
 confirmed, so an event published once the client sees the socket open, or
@@ -905,11 +905,11 @@ rules depend on them.
 | `recess_stream_messages_processed_total{result}` | counter | entries handled; `result` = `ok`, `retry`, `dlq`, `skipped`, `malformed` |
 | `recess_stream_handler_duration_seconds` | histogram | handler time per entry |
 | `recess_stream_group_pending` | gauge | delivered but not acked (XINFO GROUPS `pending`) |
-| `recess_stream_group_lag` | gauge | not yet delivered to the group (XINFO GROUPS `lag`; -1 when Redis cannot compute it) |
+| `recess_stream_group_lag` | gauge | not yet delivered to the group (XINFO GROUPS `lag`; -1 when Valkey cannot compute it) |
 | `recess_stream_group_oldest_pending_age_seconds` | gauge | seconds since the oldest pending entry was produced (ID timestamp, not delivery time) |
 | `recess_stream_dlq_length{stream,dlq}` | gauge | XLEN of `{stream}.dlq` |
 
-**Asynq** (label `queue`; read from Redis at scrape time by the service that
+**Asynq** (label `queue`; read from Valkey at scrape time by the service that
 runs the queue's server: game-server `game`, match-service `match`,
 notification-service `notification`, user-service `user`):
 
@@ -917,11 +917,11 @@ notification-service `notification`, user-service `user`):
 |---|---|---|
 | `recess_asynq_queue_size{state}` | gauge | tasks by state: `pending`, `active`, `scheduled`, `retry`, `archived`, `completed`, `aggregating` |
 | `recess_asynq_queue_latency_seconds` | gauge | age of the oldest pending task |
-| `recess_asynq_tasks_processed_total` | counter | processed tasks (cumulative, stored in Redis) |
-| `recess_asynq_tasks_failed_total` | counter | failed handler runs (cumulative, stored in Redis) |
+| `recess_asynq_tasks_processed_total` | counter | processed tasks (cumulative, stored in Valkey) |
+| `recess_asynq_tasks_failed_total` | counter | failed handler runs (cumulative, stored in Valkey) |
 | `recess_asynq_queue_paused` | gauge | 1 when the queue is paused |
 
-Asynq values come from Redis, so every replica reports the same
+Asynq values come from Valkey, so every replica reports the same
 cluster-wide numbers: aggregate with `max by (queue)`, never `sum`. The
 same applies to the Streams gauges. The per-bot `bot-activate:<botID>`
 queues are not collected (one queue per bot, short retention).

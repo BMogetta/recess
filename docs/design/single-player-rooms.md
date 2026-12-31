@@ -295,7 +295,7 @@ Reasons:
   game" (`IsPlayerInActiveRoom`), and an open session holds a room, its
   state and its timers. A long idle expiry ends only truly abandoned runs and
   leaves every normal break alone. A periodic query is preferred over a
-  per-move Asynq task: it costs no enqueue per move, survives a Redis loss
+  per-move Asynq task: it costs no enqueue per move, survives a Valkey loss
   and matches the outbox relay pattern.
 - Recording the expiry as a defeat (not as an aborted session) matches what a
   surrender records: the run was started and not finished. `timeout` is an

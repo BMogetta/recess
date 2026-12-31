@@ -53,8 +53,9 @@ To sign in with GitHub instead, fill in the OAuth values in `.env` and run
   WebSocket gateway, ratings, notifications and matchmaking.
 - React 19 + TypeScript frontend (`frontend/`), behind Traefik.
 - gRPC between services; Redis Streams, Asynq and Pub/Sub for async events.
-- PostgreSQL and Redis; OpenTelemetry with Tempo, Loki, Prometheus and
+- PostgreSQL and Valkey; OpenTelemetry with Tempo, Loki, Prometheus and
   Grafana.
+- Valkey 9, Redis-compatible; the code and configuration keep the Redis name.
 - Kubernetes manifests and ArgoCD live in a separate deploy repository.
 
 Details: [Architecture](docs/architecture.md),
