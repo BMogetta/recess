@@ -592,11 +592,9 @@ func TestListPlayerMatches_WithPagination(t *testing.T) {
 
 func TestGetSession_Success(t *testing.T) {
 	router, s := newTestRouter(t)
-	owner, guest, sessionID := setupActiveSession(t, router, s)
-	_ = owner
-	_ = guest
+	owner, _, sessionID := setupActiveSession(t, router, s)
 
-	w := getJSON(t, router, "/api/v1/sessions/"+sessionID)
+	w := getJSON(t, router, "/api/v1/sessions/"+sessionID, uuid.MustParse(owner.id))
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())

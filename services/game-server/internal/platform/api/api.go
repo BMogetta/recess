@@ -130,9 +130,9 @@ func NewRouter(
 		r.With(roomLimit, validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))
 		r.With(roomLimit, validate("remove_bot.request")).Delete("/rooms/{roomID}/bots/{botID}", handleRemoveBot(rt, hub, st))
 
-		r.Get("/sessions/{sessionID}", handleGetSession(rt))
+		r.Get("/sessions/{sessionID}", handleGetSession(rt, lobbyService))
 		r.With(sessionLimit).Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
-		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore, st, rt))
+		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore, st, rt, lobbyService))
 		r.With(sessionLimit, validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
 		r.With(sessionLimit, validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
 		r.With(sessionLimit, validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
@@ -140,7 +140,7 @@ func NewRouter(
 		r.With(reactionLimit, validate("send_reaction.request")).Post("/sessions/{sessionID}/reactions", handleSendReaction(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
-		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
+		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt, lobbyService))
 		r.With(moveLimiter, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
 		// Debug-only routes (TEST_MODE or ALLOW_DEBUG_SCENARIOS=true).
