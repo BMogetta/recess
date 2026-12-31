@@ -265,3 +265,13 @@
 .eliminated .username {
   color: var(--color-text-muted);
 }
+
+/* Narrow tables give the own plate a narrow column beside the hand: the
+   tokens go under the name. */
+@container game-table (max-width: 768px) {
+  .local {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+}
