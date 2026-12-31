@@ -305,8 +305,10 @@ func (svc *Service) carryCommits(ctx context.Context, tx store.Store, c phaseCal
 			return nil, fmt.Errorf("decode commit of %s: %w", cm.PlayerID, err)
 		}
 		if err := c.game.ValidateMove(state, engine.Move{PlayerID: pid, Payload: payload, Timestamp: cm.CommittedAt, FromTurnTimer: cm.FromTimer}); err != nil {
+			// The game's reason may quote the move, which is still hidden:
+			// it stays out of the log.
 			svc.log.InfoContext(ctx, "simultaneous: commit no longer valid after a withdrawal, player asked again",
-				"session_id", c.session.ID, "player_id", cm.PlayerID, "reason", err.Error())
+				"session_id", c.session.ID, "player_id", cm.PlayerID)
 			continue
 		}
 		cm.PhaseID = phaseID

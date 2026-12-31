@@ -11,7 +11,8 @@
 --     so a row left from an earlier phase never matches the current one;
 --   - one commit per player per phase (the primary key): a commit is final;
 --   - the reveal records the moves in moves and deletes the session's rows
---     in the same transaction.
+--     in the same transaction. A session that ends otherwise (surrender,
+--     force close) leaves its rows unread until the session row goes.
 --
 -- Additive: a new table, no existing rows change.
 -- =============================================================================

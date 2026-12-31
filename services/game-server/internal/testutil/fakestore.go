@@ -710,7 +710,9 @@ func (f *FakeStore) InsertSimultaneousCommit(_ context.Context, c store.Simultan
 			return false, nil
 		}
 	}
-	c.CommittedAt = time.Now()
+	if c.CommittedAt.IsZero() {
+		c.CommittedAt = time.Now()
+	}
 	f.Commits[c.SessionID] = append(f.Commits[c.SessionID], c)
 	return true, nil
 }

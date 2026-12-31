@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -38,11 +39,16 @@ func (s *PGStore) LockSessionTurn(ctx context.Context, id uuid.UUID, expectedMov
 }
 
 func (s *PGStore) InsertSimultaneousCommit(ctx context.Context, c SimultaneousCommit) (bool, error) {
+	// A commit carried over to a new phase keeps its time; a new one gets NOW().
+	var committedAt *time.Time
+	if !c.CommittedAt.IsZero() {
+		committedAt = &c.CommittedAt
+	}
 	tag, err := s.db().Exec(ctx,
-		`INSERT INTO simultaneous_commits (session_id, phase_id, player_id, payload, from_timer)
-		 VALUES ($1, $2, $3, $4, $5)
+		`INSERT INTO simultaneous_commits (session_id, phase_id, player_id, payload, from_timer, committed_at)
+		 VALUES ($1, $2, $3, $4, $5, COALESCE($6, NOW()))
 		 ON CONFLICT (session_id, phase_id, player_id) DO NOTHING`,
-		c.SessionID, c.PhaseID, c.PlayerID, c.Payload, c.FromTimer,
+		c.SessionID, c.PhaseID, c.PlayerID, c.Payload, c.FromTimer, committedAt,
 	)
 	if err != nil {
 		return false, fmt.Errorf("InsertSimultaneousCommit: %w", err)

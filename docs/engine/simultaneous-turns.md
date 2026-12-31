@@ -83,7 +83,8 @@ Why final rather than "replace until reveal":
   a player's last-moment change can race the reveal; with final commits there
   is no window in which a commit can be lost or applied twice.
 - Retries are safe: a client that retries a commit after a lost response gets
-  409 and knows its first commit counted. Bots and the deadline never
+  409 and knows its first commit counted (the retry is validated first, so a
+  retry with an invalid move gets 400 instead). Bots and the deadline never
   overwrite a human's choice.
 
 The cost is that a misclick cannot be undone. The frontend should confirm
@@ -111,7 +112,9 @@ position in the order; a typical design records each choice and resolves the
 phase when the last one is in (see `simgame`).
 
 A failing `ApplyMove` aborts the transaction, so the commit that triggered
-the reveal is refused and nothing is half applied. It is a game bug.
+the reveal is refused and nothing is half applied. It is a game bug, and it
+stalls the session: the last commit and the deadline fail the same way on
+every attempt, so only a surrender or an admin force close ends it.
 
 ## Deadline and timeouts
 
@@ -154,7 +157,11 @@ the acting player.
 ## Surrender or leaving mid-phase
 
 - A game without `engine.Withdrawer` (two players): the surrender ends the
-  session as before. Pending commits are discarded with it.
+  session as before. Pending commits are never revealed or read again; the
+  rows stay in `simultaneous_commits` (finish paths shared with turn-based
+  games are left untouched) and go when the session row is deleted
+  (`ON DELETE CASCADE`). The same holds for a force close or a ready-timeout
+  abort.
 - A game with `Withdrawer`: `Withdraw` removes the player from the game and
   from `SimultaneousPlayers`. The withdrawal is a recorded move, so
   `move_count` advances and the phase id with it. In the same transaction the
@@ -208,12 +215,14 @@ phase never spans sessions.
 
 ## Known limits (follow-ups)
 
-- bot-runner (ranked bots, an API client) does not know about phases yet:
+- bot-runner (ranked bots, an API client) does not know about phases yet (#768):
   a simultaneous game must not be offered in ranked until it does.
-- `ResumeBotTurns` (startup) finds sessions by a bot `current_player_id`, so
+- `ResumeBotTurns` (startup) finds sessions by a bot `current_player_id` (#769), so
   bots of a phase interrupted by a restart wait for the phase deadline,
   which commits their default. Sessions without a turn timeout would stall.
 - No frontend UI yet: the first simultaneous game adds it, reading `phase`
   with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`).
+  The session cache written from `move_applied` (`useGameSocket`) does not
+  keep `phase` yet, and the replay has no label for `simultaneous_commit`.
 - Bots of one phase commit one after another (about 1.5 s each), not in
   parallel.
