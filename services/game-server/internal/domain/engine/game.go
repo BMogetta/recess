@@ -67,6 +67,10 @@ type TeamResult struct {
 type Result struct {
 	Status   ResultStatus `json:"status"`
 	WinnerID *PlayerID    `json:"winner_id,omitempty"`
+	// LoserID is set by games that end with one loser and no single winner
+	// (Status ResultWin). Every other player still in the game wins; WinnerID
+	// stays nil unless a single player is left besides the loser.
+	LoserID *PlayerID `json:"loser_id,omitempty"`
 	// EndedBy is set by the runtime (not by game plugins) to communicate the
 	// game-over reason to WS clients. Plugins leave it empty.
 	EndedBy string `json:"ended_by,omitempty"`

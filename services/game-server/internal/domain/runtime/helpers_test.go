@@ -117,6 +117,46 @@ func TestBuildGameResultParams_Win(t *testing.T) {
 	}
 }
 
+func TestBuildGameResultParams_LoserOnly(t *testing.T) {
+	loserPID := engine.PlayerID(uuid.New().String())
+	loserUUID, _ := uuid.Parse(string(loserPID))
+	a, b := uuid.New(), uuid.New()
+
+	session := store.GameSession{ID: uuid.New(), GameID: "bureaucracy"}
+	result := engine.Result{Status: engine.ResultWin, LoserID: &loserPID}
+	players := []store.RoomPlayer{
+		{PlayerID: a, Seat: 0},
+		{PlayerID: loserUUID, Seat: 1},
+		{PlayerID: b, Seat: 2},
+	}
+
+	params := buildGameResultParams(session, result, players)
+
+	if params.EndedBy != store.EndedByNormal || params.IsDraw || params.WinnerID != nil {
+		t.Fatalf("params = %+v, want a normal end with no single winner", params)
+	}
+	for _, p := range params.Players {
+		want := store.OutcomeWin
+		if p.PlayerID == loserUUID {
+			want = store.OutcomeLoss
+		}
+		if p.Outcome != want {
+			t.Errorf("player %s outcome %s, want %s", p.PlayerID, p.Outcome, want)
+		}
+	}
+
+	evt := gameFinishedEvent(session, players, store.GameResult{ID: uuid.New(), EndedBy: store.EndedByNormal}, params.Players, nil)
+	for _, p := range evt.Players {
+		wantOutcome, wantRank := "win", 1
+		if p.PlayerID == loserUUID.String() {
+			wantOutcome, wantRank = "loss", 2
+		}
+		if p.Outcome != wantOutcome || p.Rank != wantRank {
+			t.Errorf("event player %s = %s rank %d, want %s rank %d", p.PlayerID, p.Outcome, p.Rank, wantOutcome, wantRank)
+		}
+	}
+}
+
 func TestBuildGameResultParams_Draw(t *testing.T) {
 	p1 := uuid.New()
 	p2 := uuid.New()
