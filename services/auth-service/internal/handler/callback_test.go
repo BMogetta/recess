@@ -74,6 +74,29 @@ func TestGitHubCallback_IssuesSession(t *testing.T) {
 	}
 }
 
+// The callback deletes the state cookie with the attributes it was set with.
+func TestGitHubCallback_ClearsStateCookie(t *testing.T) {
+	fakeGitHub(t, 42, "Alice", "alice@example.com")
+	st := newMockStore()
+	st.allowedEmails["alice@example.com"] = true
+	h := newHandler(st)
+
+	rec := callback(h, "state-1")
+	var cleared *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == oauthStateCookie {
+			cleared = c
+		}
+	}
+	if cleared == nil {
+		t.Fatal("state cookie not cleared")
+	}
+	if cleared.MaxAge >= 0 || cleared.Path != "/auth" || !cleared.HttpOnly ||
+		cleared.Secure != h.secure || cleared.SameSite != http.SameSiteLaxMode {
+		t.Errorf("cleared state cookie = %+v, want MaxAge<0, Path /auth, HttpOnly, Secure %v, SameSite Lax", cleared, h.secure)
+	}
+}
+
 // A ban revoked the player's sessions, but signing in again through GitHub
 // issued fresh tokens: the ban did not keep the player out.
 func TestGitHubCallback_RefusesBannedPlayer(t *testing.T) {

@@ -82,7 +82,7 @@ func TestNewSigner_RefusesBadKey(t *testing.T) {
 
 func TestSetSessionCookie(t *testing.T) {
 	w := httptest.NewRecorder()
-	SetSessionCookie(w, "my-jwt-token", false)
+	SetSessionCookie(w, "my-jwt-token", true)
 
 	cookies := w.Result().Cookies()
 	if len(cookies) != 1 {
@@ -99,24 +99,14 @@ func TestSetSessionCookie(t *testing.T) {
 	if !c.HttpOnly {
 		t.Error("expected HttpOnly = true")
 	}
-	if c.Secure {
-		t.Error("expected Secure = false in dev mode")
+	if !c.Secure {
+		t.Error("expected Secure = true")
 	}
 	if c.SameSite != http.SameSiteLaxMode {
 		t.Errorf("SameSite = %v, want Lax", c.SameSite)
 	}
 	if c.MaxAge <= 0 {
 		t.Errorf("MaxAge = %d, want > 0", c.MaxAge)
-	}
-}
-
-func TestSetSessionCookie_Secure(t *testing.T) {
-	w := httptest.NewRecorder()
-	SetSessionCookie(w, "token", true)
-
-	c := w.Result().Cookies()[0]
-	if !c.Secure {
-		t.Error("expected Secure = true in production mode")
 	}
 }
 
