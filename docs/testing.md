@@ -44,6 +44,20 @@ go test ./services/game-server/internal/domain/runtime/... # specific package
 go test -run TestName ./path/to/package/...            # single test
 ```
 
+#### Response schema tests
+
+The frontend validates responses with Zod schemas generated from
+`shared/schemas`, so a handler whose JSON drifts from its response schema
+fails in the browser with a `SchemaError`. Handler tests catch it first:
+serve the request through the router, then check the body with
+`ValidateJSON("<name>.response", body)` on a registry from
+`NewContractSchemaRegistry()` in `shared/middleware` (see
+`TestAchievementResponses_MatchSchema` in user-service). That registry
+asserts `format` (`date-time`, `uuid`) like Zod does; the request
+validation registry does not. Neither side rejects unknown extra fields.
+Cover the empty case: a nil Go slice encodes as `null`, not `[]`, so mock
+stores return nil where the real store does.
+
 #### Container-backed tests
 
 Store, queue and stream tests run against real Postgres and Redis through

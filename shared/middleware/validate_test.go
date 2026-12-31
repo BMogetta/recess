@@ -368,3 +368,34 @@ func TestValidateBody_BodyPreservedAfterValidation(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rec.Code)
 	}
 }
+
+func TestValidateJSON(t *testing.T) {
+	reg, err := NewContractSchemaRegistry()
+	if err != nil {
+		t.Fatalf("NewContractSchemaRegistry() error: %v", err)
+	}
+	row := func(unlockedAt string) string {
+		return `[{"id":"a","player_id":"b","achievement_key":"k","tier":1,"progress":1,"unlocked_at":"` + unlockedAt + `"}]`
+	}
+	tests := []struct {
+		name    string
+		schema  string
+		body    string
+		wantErr bool
+	}{
+		{"valid array", "list_achievements.response", `[]`, false},
+		{"valid row", "list_achievements.response", row("2026-01-02T03:04:05.123456789-03:00"), false},
+		{"null instead of array", "list_achievements.response", `null`, true},
+		{"bad date-time format", "list_achievements.response", row("not-a-date"), true},
+		{"invalid JSON", "list_achievements.response", `{`, true},
+		{"unknown schema", "no_such.response", `[]`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := reg.ValidateJSON(tt.schema, []byte(tt.body))
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateJSON() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}

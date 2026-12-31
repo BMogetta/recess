@@ -1,14 +1,17 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/recess/shared/achievements"
 	_ "github.com/recess/shared/achievements/games/tictactoe"
 	_ "github.com/recess/shared/achievements/global"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 // TestListAchievementDefinitions_ReturnsRegistry verifies the definitions
@@ -102,5 +105,43 @@ func TestAchievementDefinitions_PublicRoute(t *testing.T) {
 		if w.Code != tc.want {
 			t.Errorf("GET %s: got %d, want %d", tc.path, w.Code, tc.want)
 		}
+	}
+}
+
+// TestAchievementResponses_MatchSchema validates the real handler responses
+// against the JSON Schemas the frontend's generated Zod schemas come from, so
+// a drift between the two fails here instead of as a SchemaError in the UI.
+func TestAchievementResponses_MatchSchema(t *testing.T) {
+	reg, err := sharedmw.NewContractSchemaRegistry()
+	if err != nil {
+		t.Fatalf("NewContractSchemaRegistry: %v", err)
+	}
+
+	st := newMockStore()
+	withRows := uuid.New()
+	if _, err := st.UpsertAchievement(context.Background(), withRows, "first_win", 1, 1); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name   string
+		path   string
+		schema string
+	}{
+		{"player without achievements", "/api/v1/players/" + uuid.NewString() + "/achievements", "list_achievements.response"},
+		{"player with achievements", "/api/v1/players/" + withRows.String() + "/achievements", "list_achievements.response"},
+		{"definitions", "/api/v1/achievements/definitions", "list_achievement_definitions.response"},
+	}
+	router := newTestRouter(st)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := getJSONAs(t, router, tc.path, withRows, sharedmw.RolePlayer)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if err := reg.ValidateJSON(tc.schema, rec.Body.Bytes()); err != nil {
+				t.Errorf("response does not match %s: %v\nbody: %s", tc.schema, err, rec.Body.String())
+			}
+		})
 	}
 }
