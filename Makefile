@@ -65,7 +65,14 @@ up-prod: networks
 # PREBUILT=1 skips every image build in up-test and seed-test: the images
 # (recess-<service>:latest, recess-seed-test) must already be loaded. The E2E
 # workflow builds them in parallel jobs and loads them before booting.
-UP_TEST_BUILD = $(if $(PREBUILT),--no-build,--build)
+#
+# Otherwise up-test builds first, at most UP_TEST_BUILD_JOBS images at a time:
+# building all nine at once runs a Docker VM with about 8 GB out of memory.
+# The limit goes through `compose --parallel`, which Compose passes to
+# `buildx bake --jobs` (Compose v5.7.0+ with buildx v0.38.0+; older
+# bake-based versions ignore the limit). It is set on the build step only, so
+# starting the containers keeps full parallelism.
+UP_TEST_BUILD_JOBS ?= 2
 
 # SERVICES="frontend user-service" rebuilds and restarts only those services
 # (--no-deps), with the same test-mode environment and the build metadata
@@ -76,8 +83,11 @@ UP_TEST_ONLY = $(if $(strip $(SERVICES)),--no-deps $(SERVICES))
 
 # RANKED_GAME_ID is pinned because the ranked e2e specs play TicTacToe, while
 # .env.example sets it to rootaccess for normal dev.
+UP_TEST_ENV = TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 PLAYER_RATE_LIMITS=off MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20
+UP_TEST_COMPOSE = docker compose -f docker-compose.yml --profile app
 up-test: networks
-	TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 PLAYER_RATE_LIMITS=off MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up $(UP_TEST_BUILD) -d $(UP_TEST_ONLY)
+	$(if $(PREBUILT),,$(UP_TEST_ENV) $(UP_TEST_COMPOSE) --parallel $(UP_TEST_BUILD_JOBS) build $(SERVICES))
+	$(UP_TEST_ENV) $(UP_TEST_COMPOSE) up --no-build -d $(UP_TEST_ONLY)
 
 # Compose flags shared by all targets that touch prod / multi-file configs.
 # Must match up-prod so that down/reset see the same project config hash and
