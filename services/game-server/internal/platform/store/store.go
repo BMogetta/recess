@@ -316,6 +316,8 @@ type Store interface {
 	ListSessionEvents(ctx context.Context, sessionID uuid.UUID) ([]SessionEvent, error)
 
 	// Results
+	// CreateGameResult records a session's result. Returns ErrSessionFinished
+	// if the session already has one (one result per session).
 	CreateGameResult(ctx context.Context, params CreateGameResultParams) (GameResult, error)
 	GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error)
 	ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error)

@@ -591,6 +591,10 @@ func (f *FakeStore) GetMoveAt(_ context.Context, sessionID uuid.UUID, moveNumber
 func (f *FakeStore) CreateGameResult(_ context.Context, params store.CreateGameResultParams) (store.GameResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// Mirrors game_results_session_id_key: one result per session.
+	if _, ok := f.GameResults[params.SessionID]; ok {
+		return store.GameResult{}, store.ErrSessionFinished
+	}
 	r := store.GameResult{
 		ID:        uuid.New(),
 		SessionID: params.SessionID,
