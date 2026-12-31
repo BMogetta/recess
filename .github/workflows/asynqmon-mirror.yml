@@ -124,6 +124,8 @@ jobs:
 
   # Posts the failed run to Discord on push, schedule and push-started
   # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  # Manual runs never post, so this stays silent until the commented
+  # `schedule` above is re-enabled.
   notify-failure:
     name: Notify failure
     needs: [build]
