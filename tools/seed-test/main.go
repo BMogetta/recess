@@ -23,6 +23,7 @@ import (
 const (
 	playerCount      = 30
 	adminPlayerIndex = 28 // 1-based; reserved for admin e2e tests
+	ownerPlayerIndex = 22 // 1-based; reserved for the owner-only flag e2e test
 )
 
 // botSlot describes a bot account seeded at a specific 1-based pool index.
@@ -122,6 +123,15 @@ func main() {
 		if _, err := conn.Exec(ctx,
 			`UPDATE players SET role = 'manager' WHERE id = $1`, ids[adminPlayerIndex-1]); err != nil {
 			log.Printf("warn: promote admin player: %v", err)
+		}
+	}
+
+	// Promote the dedicated owner slot: the devtools-for-admins flag spec
+	// needs a caller with the owner role, which no other test uses.
+	if ownerPlayerIndex >= 1 && ownerPlayerIndex <= playerCount {
+		if _, err := conn.Exec(ctx,
+			`UPDATE players SET role = 'owner' WHERE id = $1`, ids[ownerPlayerIndex-1]); err != nil {
+			log.Printf("warn: promote owner player: %v", err)
 		}
 	}
 

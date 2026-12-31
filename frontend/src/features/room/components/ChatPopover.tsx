@@ -423,7 +423,7 @@ export function ChatPopover({
           </button>
         </div>
       ) : (
-        <div className={styles.pausedRow} role='status'>
+        <div className={styles.pausedRow} role='status' {...testId('chat-paused')}>
           {t('room.chatPaused')}
         </div>
       )}

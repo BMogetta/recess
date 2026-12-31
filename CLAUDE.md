@@ -72,6 +72,7 @@ make seed-test         # Create test players → frontend/tests/e2e/.players.jso
 make smoke-test        # Fast API smoke test with curl (~5s, no browser)
 make test              # Run all Playwright tests
 make test-one NAME="partial test name"  # Run single test
+make test-flags        # Only the feature flag specs (flip Unleash flags)
 make test-ui           # Interactive Playwright UI
 make clean-test        # Remove auth state and player fixtures
 ```
@@ -79,7 +80,10 @@ make clean-test        # Remove auth state and player fixtures
 `PREBUILT=1` on `make up-test` / `make seed-test` skips every image build and
 uses the `recess-*` images already loaded; the E2E workflow builds them in
 parallel jobs first. Specs share one stack across workers: use the player pool
-fixtures and find rooms by id or code (see docs/testing.md).
+fixtures and find rooms by id or code (see docs/testing.md). Specs that flip
+Unleash flags are named `flags-*.spec.ts` and run in the `flags` project, after
+every other spec and one at a time, because a flag is global to the stack. They
+run only with `E2E_FLAG_SPECS=1` (CI, `make test`, `make test-flags`).
 
 ### Setup
 
