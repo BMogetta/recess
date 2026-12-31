@@ -72,6 +72,18 @@ doesn't leak into shared config:
 | `apply_move` | Submit a move on behalf of the authenticated player. |
 | `surrender` | End a session immediately. |
 
+## Development
+
+```bash
+npm run typecheck   # tsc --noEmit (TypeScript 7)
+npm test            # node:test via tsx, fetch mocked, no stack needed
+```
+
+`src/index.ts` resolves the player and boots over stdio, `src/client.ts` is
+the cookie-backed HTTP client and `src/server.ts` registers the tools. The
+tests drive the tools through an in-memory MCP client and assert the HTTP
+requests they build.
+
 ## Typical flow
 
 1. Start a game in the browser (lobby → create room → add bot → start).
