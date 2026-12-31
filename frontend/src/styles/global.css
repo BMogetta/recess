@@ -220,10 +220,10 @@
   --color-table-drop: rgba(0, 0, 0, 0.85);
   /* Table materials (GameTable `material`): each game's paper or
      surface and the ink of its drawn lines (Borderwatch frontier map,
-     Central Yard concrete, Containment Protocol blueprint, Root Access
-     circuit board, Tic-Tac-Toe squared paper), the pool of light and
-     shaded edge every material shares, all kept quieter than the cards;
-     and the rim every card on a table gets so it separates from the felt
+     Central Yard concrete, Containment Protocol blueprint, Bureaucracy
+     ledger, Root Access circuit board, Tic-Tac-Toe squared paper), the
+     pool of light and shaded edge every material shares, all kept
+     quieter than the cards; and the rim every card on a table gets so it separates from the felt
      or material under it. Checked in
      styles/__tests__/preferences-contrast.test.ts. */
   --color-map-paper: #28231b;
@@ -238,6 +238,8 @@
   --color-circuit-ink: rgba(2, 12, 6, 0.22);
   --color-squared-paper: #1d2626;
   --color-squared-ink: rgba(4, 10, 10, 0.22);
+  --color-ledger-paper: #20251b;
+  --color-ledger-ink: rgba(6, 8, 4, 0.22);
   --color-card-rim: rgba(232, 214, 170, 0.34);
 
   /* Noise overlay */
@@ -363,6 +365,8 @@
   --color-circuit-ink: rgba(14, 52, 32, 0.06);
   --color-squared-paper: #d2d8d8;
   --color-squared-ink: rgba(20, 44, 50, 0.06);
+  --color-ledger-paper: #d0d6c2;
+  --color-ledger-ink: rgba(36, 44, 30, 0.04);
   --color-card-rim: rgba(60, 36, 18, 0.42);
 
   /* Noise overlay — subtle on light */
@@ -487,6 +491,8 @@
   --color-circuit-ink: rgba(2, 12, 6, 0.22);
   --color-squared-paper: #242c2d;
   --color-squared-ink: rgba(4, 10, 10, 0.22);
+  --color-ledger-paper: #232924;
+  --color-ledger-ink: rgba(6, 8, 4, 0.22);
   --color-card-rim: rgba(190, 200, 235, 0.34);
 
   /* Noise overlay */
@@ -611,6 +617,8 @@
   --color-circuit-ink: rgba(14, 52, 32, 0.04);
   --color-squared-paper: #dfe5e5;
   --color-squared-ink: rgba(20, 44, 50, 0.05);
+  --color-ledger-paper: #e0e5d6;
+  --color-ledger-ink: rgba(30, 40, 26, 0.05);
   --color-card-rim: rgba(30, 30, 30, 0.4);
 
   /* Noise overlay — barely visible on near-white */

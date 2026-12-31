@@ -1,0 +1,88 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.heading {
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.text {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-base);
+}
+
+.list {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-loose);
+  padding-left: var(--space-5);
+  margin: 0;
+}
+
+.types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.type {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.glyph {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.glyph[data-tint="green"] {
+  color: var(--color-suit-green);
+}
+.glyph[data-tint="amber"] {
+  color: var(--color-suit-amber);
+}
+.glyph[data-tint="teal"] {
+  color: var(--color-suit-teal);
+}
+.glyph[data-tint="red"] {
+  color: var(--color-suit-red);
+}
+.glyph[data-tint="purple"] {
+  color: var(--color-suit-purple);
+}
+.glyph[data-tint="blue"] {
+  color: var(--color-suit-blue);
+}
+.glyph[data-tint="white"] {
+  color: var(--color-suit-white);
+}
+.glyph[data-tint="grey"] {
+  color: var(--color-suit-grey);
+}
+
+@media (max-width: 640px) {
+  .types {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

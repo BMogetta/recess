@@ -4,7 +4,7 @@ import { expect, type Page, test } from '@playwright/test'
 // games preview, no backend), stay on screen, and leave their neighbours in
 // place. With reduced motion they grow without animating.
 
-const GAMES = ['borderwatch', 'rootaccess', 'centralyard']
+const GAMES = ['borderwatch', 'rootaccess', 'centralyard', 'bureaucracy']
 
 async function open(page: Page, game: string, width: number, height: number) {
   await page.setViewportSize({ width, height })

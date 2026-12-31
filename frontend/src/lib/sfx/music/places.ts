@@ -72,6 +72,11 @@ export const GAME_MUSIC: Readonly<Record<string, MusicPlace>> = {
     mode: 'random-loop',
     tracks: ['the-bards-tale', 'minstrel-dance', 'kings-feast'],
   },
+  bureaucracy: {
+    key: 'game:bureaucracy',
+    mode: 'random-loop',
+    tracks: ['lobby-time', 'deadly-roulette', 'dimly-lit'],
+  },
   centralyard: {
     key: 'game:centralyard',
     mode: 'random-loop',

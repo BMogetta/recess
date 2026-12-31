@@ -23,4 +23,5 @@ export const GAME_SHOWCASE: Partial<Record<string, ShowcaseInfo>> = {
   centralyard: { minutes: [20, 30], modes: ['standard', 'quick'] },
   borderwatch: { minutes: [20, 30], modes: ['base', 'orders'] },
   containmentprotocol: { minutes: [25, 35], modes: ['base', 'advanced'] },
+  bureaucracy: { minutes: [15, 25] },
 }

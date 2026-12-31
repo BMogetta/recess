@@ -207,6 +207,7 @@ const TABLE_MATERIALS = [
   ['Borderwatch frontier map', 'map'],
   ['Central Yard concrete', 'yard'],
   ['Containment Protocol blueprint', 'blueprint'],
+  ['Bureaucracy city ledger', 'ledger'],
   ['Root Access circuit board', 'circuit'],
   ['Tic-Tac-Toe squared paper', 'squared'],
 ].map(([name, key]) => ({

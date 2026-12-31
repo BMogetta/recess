@@ -1,0 +1,88 @@
+/* A Liability Tray stack: offset folder edges with the type glyph on top and
+   the count beside them. --bu-tint is the type hue; --bu-token sets the size. */
+
+.token {
+  --bu-token: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-text-primary);
+}
+
+.stack {
+  position: relative;
+  display: block;
+  width: var(--bu-token);
+  height: var(--bu-token);
+  flex: none;
+}
+
+/* Each folder sits a little lower and further right than the one above. */
+.folder {
+  position: absolute;
+  inset: 0 3px 3px 0;
+  border: 1.5px solid var(--bu-tint);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bu-tint) 22%, var(--color-card-face));
+  transform: translate(calc(var(--i) * 2px), calc(var(--i) * 2px));
+}
+
+.glyph {
+  position: absolute;
+  inset: 3px 6px 6px 3px;
+  color: var(--bu-tint);
+}
+
+.count {
+  min-width: 1ch;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One away from a sanction: a heavy outline and a warning notch in the
+   corner, besides the hue. */
+.token[data-level="warning"] .folder {
+  border-width: 2.5px;
+  border-color: var(--color-warning);
+}
+
+.notch {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  background: var(--color-warning);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.token[data-level="sanction"] .folder {
+  border-width: 2.5px;
+  border-style: double;
+  border-color: var(--color-danger);
+}
+
+/* A sanction: the stack crossed out. */
+.cross {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(45deg, transparent 45%, var(--color-danger) 45% 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--color-danger) 45% 55%, transparent 55%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .token[data-fresh] .stack {
+    animation: bu-filed calc(700ms * var(--motion-scale)) ease-out;
+  }
+}
+
+@keyframes bu-filed {
+  0% {
+    transform: translateY(-6px) scale(1.25);
+  }
+  100% {
+    transform: none;
+  }
+}
