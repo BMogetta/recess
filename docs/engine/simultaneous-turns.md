@@ -9,7 +9,7 @@ it does.
 
 Code: `engine.SimultaneousGame` (`services/game-server/internal/domain/engine/game.go`),
 `runtime_simultaneous.go` in `internal/domain/runtime`, the
-`simultaneous_commits` table (migration `028`), and the test game
+`simultaneous_commits` table (migration `029`), and the test game
 `internal/testutil/simgame`.
 
 ## The interface

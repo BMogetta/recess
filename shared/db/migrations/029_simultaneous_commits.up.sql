@@ -1,5 +1,5 @@
 -- =============================================================================
--- 028_simultaneous_commits.up.sql
+-- 029_simultaneous_commits.up.sql
 --
 -- Simultaneous phases (engine.SimultaneousGame): every listed player commits
 -- one move against the same state and the moves are revealed together. Until
