@@ -27,7 +27,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 			return r.URL.Path != "/metrics" && r.URL.Path != "/healthz"
 		}),
 	))
-	r.Use(sharedmw.MaxBodySize(64 << 10)) // 64 KB
+	r.Use(bodyLimit)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
@@ -108,6 +108,14 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.With(validate("review_report.request")).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
 	})
 
+	// --- Admin: feedback -----------------------------------------------------
+	r.Group(func(r chi.Router) {
+		r.Use(requireRole(st, sharedmw.RoleManager))
+		r.Get("/api/v1/admin/feedback", handleListFeedback(st))
+		r.Get("/api/v1/admin/feedback/{feedbackID}/screenshot", handleGetFeedbackScreenshot(st))
+		r.With(validate("update_feedback_status.request")).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
+	})
+
 	// --- Admin: broadcast ----------------------------------------------------
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
@@ -127,6 +135,11 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Player: reports -----------------------------------------------------
 	r.With(validate("create_report.request")).Post("/api/v1/players/{playerID}/report", handleCreateReport(st))
+
+	// --- Player: feedback ----------------------------------------------------
+	// The rate limit runs before validation so malformed bodies spend the
+	// budget too.
+	r.With(feedbackLimit(limiter), validate("create_feedback.request")).Post("/api/v1/players/{playerID}/feedback", handleCreateFeedback(st))
 	}) // end auth group
 
 	return r
@@ -151,6 +164,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
 }
+
+// defaultBodyLimit caps request bodies on every route but feedback creation
+// (see bodyLimit).
+const defaultBodyLimit = 64 << 10
 
 // maxReasonLen caps free-text moderation fields (ban reason, report reason,
 // report resolution). It matches the maxLength in their JSON Schemas and is

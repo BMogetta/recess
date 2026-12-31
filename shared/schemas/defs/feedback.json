@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/feedback.json",
+  "title": "Feedback",
+  "description": "An in-app feedback entry. The screenshot, if any, is served by GET /api/v1/admin/feedback/{id}/screenshot.",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "player_id": { "type": "string" },
+    "category": { "$ref": "feedback_category.json" },
+    "description": { "type": "string" },
+    "app_version": { "type": "string" },
+    "route": { "type": "string" },
+    "has_screenshot": { "type": "boolean" },
+    "status": { "$ref": "feedback_status.json" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "player_id", "category", "description", "app_version", "route", "has_screenshot", "status", "created_at", "updated_at"]
+}

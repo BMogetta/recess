@@ -383,7 +383,7 @@ Defined in `infra/traefik/config/security.yml`:
 
 ## Rate Limiting
 
-Two layers:
+Layers:
 1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
    docker-compose). This is the only limit on `/auth/*`. `/auth/bot-login`
    is not routed through Traefik at all: bot-runner calls auth-service
@@ -420,5 +420,12 @@ Two layers:
    | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
    | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 |
    | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 |
+
+4. **Player feedback** -- `POST /api/v1/players/{id}/feedback` (user-service)
+   spends one token of a per-player bucket on the same script (key
+   `rl:admin:feedback:{player_id}`), 5 per hour, before schema validation so
+   malformed bodies count too. Past it the route answers 429
+   `feedback_rate_limited` with `Retry-After`, which the form shows inline;
+   it feeds no admin metric or alert. A Redis error lets the request through.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

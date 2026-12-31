@@ -49,8 +49,8 @@ Rules are the `traefik.http.routers.*` labels in `docker-compose*.yml`;
 | 200 | `/otlp` | otel-collector (browser telemetry) |
 | 150 | `/ws` | ws-gateway |
 | 100 | `/auth` (except `/auth/bot-login`, internal only) | auth-service |
-| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|settings)`, `/api/v1/achievements/definitions` | user-service |
-| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports\|broadcast\|audit-logs)` | user-service |
+| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|feedback\|settings)`, `/api/v1/achievements/definitions` | user-service |
+| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports\|feedback\|broadcast\|audit-logs)` | user-service |
 | 50 | `/api/v1/rooms/...` paths containing `messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |
 | 50 | `/api/v1/presence` | ws-gateway |
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service |
