@@ -60,6 +60,10 @@ func handleListBotProfiles() http.HandlerFunc {
 	}
 }
 
+// errCreateBotPlayer marks a failed bot row insert in handleAddBot's seat
+// transaction, so it maps to its own response.
+var errCreateBotPlayer = errors.New("create bot player")
+
 // POST /api/v1/rooms/{roomID}/bots
 //
 // Adds a fill bot to the room. The bot is registered as a real store.Player
@@ -122,8 +126,8 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 			return
 		}
 
-		// Cheap early reject so a full room does not leave a bot player row
-		// behind. The authoritative capacity check is the seat insert below.
+		// Cheap early reject. The authoritative capacity check is the seat
+		// insert below.
 		if roomPlayers, err := st.ListRoomPlayers(r.Context(), roomID); err == nil && len(roomPlayers) >= room.MaxPlayers {
 			writeError(w, http.StatusConflict, "room is full")
 			return
@@ -133,17 +137,28 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 		username := fmt.Sprintf("bot:%s:%s", req.Profile, uuid.New().String()[:8])
 
 		// CreateBotPlayer sets is_bot = TRUE and labels the profile, which the
-		// game UI shows on the bot's badge.
-		botPlayer, err := st.CreateBotPlayer(r.Context(), username, req.Profile)
+		// game UI shows on the bot's badge. It runs in the seat transaction,
+		// so a seat insert that loses a race for the last seat leaves no
+		// orphan bot row.
+		//
+		// The seat insert takes the lowest free seat, checking capacity under
+		// a lock on the room so concurrent adds and joins cannot overfill it.
+		var botPlayer store.Player
+		err = st.WithTx(r.Context(), func(tx store.Store) error {
+			p, err := tx.CreateBotPlayer(r.Context(), username, req.Profile)
+			if err != nil {
+				return fmt.Errorf("%w: %w", errCreateBotPlayer, err)
+			}
+			if _, err := tx.AddPlayerToRoomNextSeat(r.Context(), roomID, p.ID); err != nil {
+				return err
+			}
+			botPlayer = p
+			return nil
+		})
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to create bot player")
-			return
-		}
-
-		// Seat the bot at the lowest free seat, checking capacity under a lock
-		// on the room so concurrent adds and joins cannot overfill it.
-		if _, err := st.AddPlayerToRoomNextSeat(r.Context(), roomID, botPlayer.ID); err != nil {
 			switch {
+			case errors.Is(err, errCreateBotPlayer):
+				writeError(w, http.StatusInternalServerError, "failed to create bot player")
 			case errors.Is(err, store.ErrSeatRoomFull):
 				writeError(w, http.StatusConflict, "room is full")
 			case errors.Is(err, store.ErrSeatRoomNotWaiting):

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/shared/testutil"
@@ -62,6 +63,46 @@ func TestAddPlayerToRoomNextSeat(t *testing.T) {
 	}
 	if _, err := s.AddPlayerToRoomNextSeat(ctx, room.ID, owner.ID); !errors.Is(err, store.ErrSeatRoomNotWaiting) {
 		t.Errorf("started room: want ErrSeatRoomNotWaiting, got %v", err)
+	}
+}
+
+// Add-bot creates the bot row and seats it in one transaction. A seat insert
+// that fails (the room filled) must roll the bot row back with it (#459).
+func TestCreateBotPlayer_RolledBackWithSeatTx(t *testing.T) {
+	dsn := testutil.NewTestDB(t,
+		testutil.MigrationInitial,
+		testutil.MigrationUserService,
+		testutil.MigrationRating,
+		testutil.MigrationBotProfile,
+		testutil.MigrationCoopResults,
+		testutil.Migration("012_room_players_unique_seat.up.sql"),
+	)
+	ctx := context.Background()
+	s, err := store.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+
+	_, _, room := setupRoom(t, s) // seats 0 and 1, max 2
+	username := "bot:easy:" + uuid.NewString()[:8]
+
+	err = s.WithTx(ctx, func(tx store.Store) error {
+		p, err := tx.CreateBotPlayer(ctx, username, "easy")
+		if err != nil {
+			return err
+		}
+		_, err = tx.AddPlayerToRoomNextSeat(ctx, room.ID, p.ID)
+		return err
+	})
+	if !errors.Is(err, store.ErrSeatRoomFull) {
+		t.Fatalf("want ErrSeatRoomFull, got %v", err)
+	}
+	p, err := s.GetPlayerByUsername(ctx, username)
+	if err == nil {
+		t.Errorf("bot row %s survived the rolled back seat transaction", p.ID)
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("look up bot row: %v", err)
 	}
 }
 

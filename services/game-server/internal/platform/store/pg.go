@@ -135,8 +135,10 @@ func (s *PGStore) SoftDeletePlayer(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// CreateBotPlayer runs on the transaction inside WithTx, so add-bot can roll
+// the row back when seating the bot fails.
 func (s *PGStore) CreateBotPlayer(ctx context.Context, username, profile string) (Player, error) {
-	row := s.pool.QueryRow(ctx,
+	row := s.db().QueryRow(ctx,
 		`INSERT INTO players (username, is_bot, bot_profile)
          VALUES ($1, TRUE, NULLIF($2, ''))
          RETURNING id, username, avatar_url, role, is_bot, bot_profile, created_at, deleted_at`,
