@@ -430,6 +430,8 @@ Older bake-based Compose versions ignore the limit.
 
 `seed-test` does more than create players:
 - Inserts 30 test players with allowed emails
+- Gives the reserved admin slot the manager role and the reserved owner slot
+  the owner role
 - Cleans up stale rooms/sessions from previous runs
 - Resets player state
 - Lowers game timeouts from 30s to 5s (faster tests)
@@ -437,8 +439,9 @@ Older bake-based Compose versions ignore the limit.
 ### Running
 
 ```bash
-make test                          # all tests
-make test-one NAME="turn timeout"  # grep by name
+make test                          # all tests, feature flag specs last
+make test-one NAME="turn timeout"  # grep by name (never the flag specs)
+make test-flags                    # only the feature flag specs
 make test-ui                       # interactive Playwright UI
 make clean-test                    # remove auth state + fixtures
 ```
@@ -451,7 +454,8 @@ make clean-test                    # remove auth state + fixtures
 - 30s timeout per test (a spec that plays a full game with bots raises its own with `test.setTimeout`)
 - Retries: 0 locally, 1 in CI
 - Trace on first retry, screenshots only on failure
-- Projects: `setup` (auth) then `tests` (Chrome Desktop)
+- Projects: `setup` (auth), then `tests` (Chrome Desktop), then `flags`
+  (the feature flag specs, see below)
 
 ### Player Pool
 
@@ -466,7 +470,8 @@ The pool lives in `frontend/tests/e2e/player-pool.ts`. Lock files are in
 `.player-pool.lock` / `.player-pool.json`. Run `make clean-test` to reset.
 
 Some slots are reserved and never handed out by `acquirePlayers`: the ranked
-pair, the admin (manager role), the bot accounts and the ban target. The ban
+pair, the admin (manager role), the owner (owner role, for the
+`devtools-for-admins` flag spec), the bot accounts and the ban target. The ban
 target exists because a ban revokes every session of the player, so its saved
 browser state is dead for the rest of the run.
 
@@ -502,6 +507,54 @@ worker can change at the same time:
 | Bot | `bot.spec.ts` | — | Playing against bot opponents |
 | Containment Protocol | `containment-protocol.spec.ts` | 1 | One human and two bots play a live cooperative game to its end and see the team outcome |
 | Lobby | `lobby.spec.ts` | — | Room list, game selection, join by code |
+| Feature flags | `flags-*.spec.ts` | 4 | Maintenance mode, chat on/off, per-game toggle, admin devtools capability |
+
+### Feature flag specs
+
+The `flags-*.spec.ts` specs flip Unleash flags on the test stack and check
+what the services and the browser do with them:
+
+| Spec | Flag | Checks |
+|------|------|--------|
+| `flags-maintenance.spec.ts` | `maintenance-mode` on | writes answer 503 `maintenance`, reads pass, the maintenance banner shows |
+| `flags-chat.spec.ts` | `chat-enabled` off | room messages answer 503 `chat_disabled`, history still loads, the chat shows its paused state |
+| `flags-game-toggle.spec.ts` | `game-rootaccess-enabled` off | `GET /api/v1/games` and the lobby drop Root Access |
+| `flags-devtools.spec.ts` | `devtools-for-admins` on | `/auth/me/capabilities` grants devtools to the owner only, never to a player or a manager |
+
+How they work (helpers in `frontend/tests/e2e/flags.ts`):
+
+- `withFlag(name, value, body)` sets the flag through the Unleash admin API
+  (`/api/admin/projects/default/features/...` in environment `development`,
+  reached through Traefik with the `unleash.localhost` host name and the admin
+  token from `INIT_ADMIN_API_TOKENS` in the compose file) and afterwards puts
+  back the state `infra/unleash/environments.json` seeds, also when the body
+  fails. Each spec also resets its flag to that state first (`resetFlag`), so
+  a flag left flipped by an interrupted local run does not stick.
+- The Go SDK and the browser SDK poll every 15 s, so a flip takes a while to
+  land. Specs poll the API until the services follow (`expectEventually`),
+  before and after flipping, and reload the page until the browser does
+  (`expectAfterReload`). Polling the seeded state first also lets a CI retry
+  start right after a failed attempt reset the flag.
+- Flags are global to the stack, so the specs never run beside other specs,
+  and only when `E2E_FLAG_SPECS=1` is set (CI, `make test`, `make
+  test-flags`). Then the `flags` project is the teardown of `setup`:
+  Playwright starts it only after every other spec of the run has finished,
+  and it runs one test at a time. Each CI shard has its own stack and runs
+  the teardown, so the specs skip every shard but the first.
+- A teardown always runs in full, whatever the run selects, which is why it
+  is opt-in: `make test-one`, a single file or UI mode never run the flag
+  specs. Run them alone with `make test-flags`.
+- The admin devtools panel itself is not covered: test-mode builds always
+  render the development devtools. The spec covers the server half (role plus
+  flag); `AdminDevtoolsGate` unit tests cover the panel.
+- `chat-gifs-enabled` has no spec: the GIF button and GIF search also need
+  `GIPHY_API_KEY`, which the test stack does not set, so the flag changes
+  nothing there.
+
+A new flag spec follows the same pattern: name it `flags-<name>.spec.ts`,
+call `test.beforeEach(skipOutsideFirstShard)`, start with `resetFlag` and an
+`expectEventually` on the seeded state, flip the flag with `withFlag` and wait
+for the seeded state again before the test ends.
 
 ### Accessibility checks
 

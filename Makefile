@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -184,13 +184,21 @@ test-unleash-seed:
 smoke-test:
 	@bash scripts/smoke-test.sh
 
-# Run all Playwright tests.
+# Run all Playwright tests, the feature flag specs last (see docs/testing.md).
 # Requires: make up-test && make seed-test first.
 test:
 	@if [ ! -f frontend/tests/e2e/.players.json ]; then \
 		echo "Error: run 'make seed-test' first"; exit 1; \
 	fi
-	cd frontend && npx playwright test
+	cd frontend && E2E_FLAG_SPECS=1 npx playwright test
+
+# Run only the feature flag specs (they flip Unleash flags on the stack).
+# Requires: make up-test && make seed-test first.
+test-flags:
+	@if [ ! -f frontend/tests/e2e/.players.json ]; then \
+		echo "Error: run 'make seed-test' first"; exit 1; \
+	fi
+	cd frontend && E2E_FLAG_SPECS=1 npx playwright test --project=setup
 
 # Run a single Playwright test by name (partial match).
 # Usage: make test-one NAME="turn timeout ends the game"

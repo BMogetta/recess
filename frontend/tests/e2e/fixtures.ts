@@ -20,6 +20,7 @@ import {
   acquirePlayers,
   acquireSpecificPlayers,
   BAN_TARGET_RESERVED_INDEX,
+  OWNER_RESERVED_INDEX,
   RANKED_RESERVED_INDICES,
   releasePlayers,
 } from './player-pool'
@@ -109,6 +110,7 @@ export const test = base.extend<{
   singlePlayer: Players1
   rankedPlayers: Players2
   adminPlayer: Players1
+  ownerPlayer: Players1
   banTarget: BanTarget
 }>({
   players: async ({ browser }, use, testInfo) => {
@@ -241,6 +243,32 @@ export const test = base.extend<{
     const p1 = await p1Ctx.newPage()
     p1.on('console', msg => console.log('Admin:', msg.text()))
     p1.on('pageerror', err => console.log('Admin ERROR:', err.message))
+
+    await cleanupPlayer(p1, pool[0].id)
+    await p1.goto('/')
+
+    await use({
+      p1,
+      p1Ctx,
+      p1Id: pool[0].id,
+    })
+
+    await p1Ctx.close().catch(() => {})
+    releasePlayers(pool, testId)
+  },
+
+  /**
+   * Dedicated owner-role player for the devtools-for-admins flag test.
+   * seed-test promotes this pool slot to role='owner'.
+   */
+  ownerPlayer: async ({ browser }, use, testInfo) => {
+    const testId = `${testInfo.workerIndex}-${testInfo.testId}`
+    const pool = acquireSpecificPlayers([OWNER_RESERVED_INDEX], testId)
+
+    const p1Ctx = await browser.newContext({ storageState: pool[0].statePath })
+    const p1 = await p1Ctx.newPage()
+    p1.on('console', msg => console.log('Owner:', msg.text()))
+    p1.on('pageerror', err => console.log('Owner ERROR:', err.message))
 
     await cleanupPlayer(p1, pool[0].id)
     await p1.goto('/')

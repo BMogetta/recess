@@ -205,7 +205,9 @@ jobs:
     runs-on: ubuntu-latest
     # Each shard boots its own stack from the prebuilt images, so shards
     # share no state. Workers per shard are set in playwright.config.ts.
-    timeout-minutes: 25
+    # The feature flag specs run last and one at a time in shard 1; each flag
+    # flip waits for SDK polling, so a failing one with its retry takes minutes.
+    timeout-minutes: 35
     strategy:
       # Let the other shard finish so the merged report is complete.
       fail-fast: false
@@ -303,6 +305,8 @@ jobs:
         working-directory: frontend
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+          # Runs the feature flag specs after the others (docs/testing.md).
+          E2E_FLAG_SPECS: "1"
         run: npx playwright test --shard="$SHARD"
 
       # Every service runs as its own Redis ACL user (shared/redis-keymap.md).

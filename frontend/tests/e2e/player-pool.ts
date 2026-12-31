@@ -97,6 +97,13 @@ export const RANKED_RESERVED_INDICES = [29, 30]
 export const ADMIN_RESERVED_INDEX = 28
 
 /**
+ * Index reserved for the owner-only feature flag test (devtools-for-admins).
+ * seed-test promotes this player to the `owner` role, so it never serves as a
+ * plain player.
+ */
+export const OWNER_RESERVED_INDEX = 22
+
+/**
  * Index reserved as the target of the admin ban test. A ban revokes every
  * session of the player, so the saved browser state of this slot is dead for
  * the rest of the run; no other test may log in as it.
@@ -129,6 +136,7 @@ export function acquirePlayers(count: number, testId: string): PoolPlayer[] {
   const reserved = new Set<number>([
     ...RANKED_RESERVED_INDICES,
     ADMIN_RESERVED_INDEX,
+    OWNER_RESERVED_INDEX,
     BAN_TARGET_RESERVED_INDEX,
     ...BOT_RESERVED_INDICES,
   ])
