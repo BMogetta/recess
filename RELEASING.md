@@ -63,12 +63,39 @@ The commit scope only affects how the line reads in the changelog:
   up in both changelogs and bumps both components.
 - A commit that only touches `shared/`, `docs/`, `.github/` or other paths
   outside the package paths releases nothing, whatever its scope.
-  For `shared/` the `PR release scope` check guards this: a `feat`, `fix`
-  or `perf` PR that changes code under `shared/` that ships in services (Go
-  outside tests and test helpers, plus the embedded `shared/schemas` JSON)
-  must also change a file under `services/` (each service that needs the
-  change), or carry the `shared-no-release` label when no service needs a
+  For `shared/` the `PR release scope` check guards this. A `feat`, `fix`
+  or `perf` PR that changes Go code under `shared/` that ships in services
+  (outside tests and test helpers) must also change a file under
+  `services/` (each service that needs the change). A PR of those types that
+  changes a `shared/schemas` file must change a file under every service
+  that reads that schema at run time, and the check fails naming the ones
+  it does not change. Every image embeds the whole `shared/schemas`
+  directory, so a service that is not released keeps the old copy: adding a
+  game to `defs/game_id.json` with only game-server changed would leave
+  user-service refusing the new id as a favourite game. Either case can
+  carry the `shared-no-release` label instead when no service needs a
   release.
+
+  Which service reads which schema comes from
+  `.github/schema-consumers.json`. `TestSchemaConsumers` in
+  `shared/schemas` generates it from the code: the schema names that appear
+  as string literals (`validate("upsert_profile.request")`,
+  `"defs/game_id.json"`) in the non-test Go packages each
+  `services/<name>/cmd/server` imports, shared packages included, plus every
+  schema those `$ref`. The `Release scope map` CI job fails when the file
+  drifts; regenerate it with
+  `go test ./shared/schemas -run TestSchemaConsumers -update`. Code must
+  name a schema with a full literal for the map to see it; a literal that
+  looks like a schema name but names no file fails the test. Schemas no
+  service reads (response schemas, which only the frontend's generated Zod
+  types use) require no service. The frontend is released when
+  `make gen-types` changes `schema-generated.zod.ts`; a schema edit that
+  changes nothing generated (a description) releases nothing.
+
+  The check reads the map from the base branch when it runs and does not
+  re-run when the base moves. A reader added on `main` after a PR's last
+  run is not required of that PR; re-run the check before merging a schema
+  PR that sat while other schema work merged.
 - The commit type decides whether and how much to bump. A component is only
   released when at least one of its commits lands in the changelog (`feat`,
   `fix`, `perf`, `refactor`, `docs`, or any breaking change); `chore`, `ci`,
