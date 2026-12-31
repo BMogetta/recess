@@ -176,7 +176,15 @@ waiting room left with only bots closes.
 
 Profiles differ in search budget, which is what sets their strength: easy
 runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
-over 30 and aggressive 1000 over 20 with attack-biased rollouts. Each
+over 30 and aggressive 1000 over 20. Profiles also carry two personality
+weights, Aggressiveness and RiskAversion, that the search engine ignores;
+each game adapter decides what they mean, and each game's page under
+`docs/games/` says so. Root Access, Central Yard and Borderwatch bias their
+rollout heuristics with them (Borderwatch also its move pruning); TicTacToe
+and Containment Protocol ignore them, so there the aggressive profile
+differs from the others only in search budget and exploration constant
+(TicTacToe) or not in how it plays at all (Containment Protocol, whose
+rule-based bot does not search). Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
 aggressive 2 s). It is a UX limit, not a strength knob: every game's
 think-budget test checks the budget fits the cap (1/20 of it by default,
