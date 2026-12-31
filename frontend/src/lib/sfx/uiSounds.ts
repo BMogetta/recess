@@ -119,6 +119,8 @@ export function listenForButtonSounds(doc: Document = document): () => void {
     const target = e.target instanceof Element ? e.target : null
     const button = target?.closest('button.btn')
     if (!button || (button as HTMLButtonElement).disabled) return
+    // Buttons whose action plays its own event (a send) opt out.
+    if (button.hasAttribute('data-no-button-sound')) return
     if (doc.querySelector('[data-game-page]')) return
     playUiSound('button')
   }

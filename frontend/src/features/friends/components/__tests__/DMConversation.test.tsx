@@ -47,6 +47,12 @@ vi.mock('@/features/room/api', () => ({
   },
 }))
 
+const playUiSound = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sfx', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/sfx')>()),
+  playUiSound,
+}))
+
 vi.mock('@/features/friends/api', () => ({
   blocks: { block: vi.fn().mockResolvedValue(undefined), unblock: vi.fn() },
 }))
@@ -109,6 +115,16 @@ describe('DMConversation header', () => {
     expect(onOpenProfile).toHaveBeenCalledTimes(1)
     fireEvent.click(link, { metaKey: true })
     expect(onOpenProfile).toHaveBeenCalledTimes(1)
+  })
+
+  it('plays dm_send once a DM is sent, with no click sound on the send button', async () => {
+    playUiSound.mockClear()
+    renderConversation()
+    await userEvent.type(screen.getByTestId('dm-input'), 'hi')
+    expect(screen.getByTestId('dm-send-btn')).toHaveAttribute('data-no-button-sound')
+    await userEvent.click(screen.getByTestId('dm-send-btn'))
+    await waitFor(() => expect(playUiSound).toHaveBeenCalledWith('dm_send'))
+    expect(playUiSound).toHaveBeenCalledTimes(1)
   })
 
   it('has no block button outside the options menu', () => {

@@ -317,6 +317,8 @@ export function DMConversation({
         <button
           className='btn btn-primary btn-sm'
           {...testId('dm-send-btn')}
+          // The send plays dm_send on success; a click sound too would double it.
+          data-no-button-sound={true}
           type='submit'
           disabled={sendMut.isPending || !text.trim()}
         >

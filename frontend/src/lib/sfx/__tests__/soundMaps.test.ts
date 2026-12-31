@@ -235,12 +235,14 @@ describe('UI sound profiles', () => {
     expect(uiSoundForNotification('friend_request')).toBe('friend_request')
     expect(uiSoundForNotification('achievement_unlocked')).toBe('notification')
     expect(uiSoundForNotification('friend_request_accepted')).toBe('notification')
+    expect(uiSoundForNotification('ban_issued')).toBe('notification')
     expect(uiSoundForNotification(undefined)).toBe('notification')
   })
 
   it('sounds a burst of errors once', () => {
     setSettings({ ui_sound_profile: 'tabletop' })
-    const t0 = 1_000_000_000
+    // Past any real clock, so an earlier Date.now() call cannot suppress it.
+    const t0 = Number.MAX_SAFE_INTEGER / 2
     playErrorSound(t0)
     playErrorSound(t0 + ERROR_SOUND_GAP_MS - 1)
     expect(play).toHaveBeenCalledTimes(1)
@@ -272,11 +274,12 @@ describe('UI sound profiles', () => {
     document.body.innerHTML = `
       <button class="btn" id="app">App</button>
       <button class="btn" id="off" disabled>Off</button>
+      <button class="btn" id="own" data-no-button-sound>Send</button>
       <button id="plain">Plain</button>
       <div data-game-page id="page"><button class="btn" id="game">Game</button></div>`
     const stop = listenForButtonSounds()
     // A portaled dialog's button lives outside the game page but still counts.
-    for (const id of ['off', 'plain', 'game', 'app']) document.getElementById(id)!.click()
+    for (const id of ['off', 'own', 'plain', 'game', 'app']) document.getElementById(id)!.click()
     expect(play).not.toHaveBeenCalled()
     document.getElementById('page')!.remove()
     document.getElementById('app')!.click()

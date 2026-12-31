@@ -11,16 +11,16 @@ work is in [sound.md](sound.md).
 
 | # | Event | Category | Plays when | Where |
 |---|---|---|---|---|
-| 1 | `button` | `ui` | The player clicks an enabled app button (`button.btn`), except while a game page is open | `listenForButtonSounds` in `uiSounds.ts`, mounted in `routes/__root.tsx` |
+| 1 | `button` | `ui` | The player clicks an enabled app button (`button.btn`), except while a game page is open and except buttons marked `data-no-button-sound` (the DM send button, which plays `dm_send`) | `listenForButtonSounds` in `uiSounds.ts`, mounted in `routes/__root.tsx` |
 | 2 | `chat_send` | `chat` | The server accepts the player's room chat message or GIF | `sendMessage` success in `features/room/components/ChatPopover.tsx` |
 | 3 | `chat_receive` | `chat` | Another player's room chat message arrives; also a DM from the player whose conversation is open | `chat_message` event in `ChatPopover.tsx`; `dm_received` in `features/friends/components/DMConversation.tsx` |
 | 4 | `dm_send` | `chat` | The server accepts the player's DM or GIF | `sendMut` success in `DMConversation.tsx` |
 | 5 | `dm_receive` | `notification` | A DM arrives from anyone whose conversation is not open | `dm_received` event in `routes/__root.tsx` |
 | 6 | `invite` | `notification` | A `room_invitation` notification arrives | `notification_received` event in `routes/__root.tsx` |
 | 7 | `friend_request` | `notification` | A `friend_request` notification arrives | `notification_received` event in `routes/__root.tsx` |
-| 8 | `notification` | `notification` | Any other notification arrives (`achievement_unlocked`, `friend_request_accepted`, `ban_issued`), or an admin broadcast | `notification_received` and `broadcast` events in `routes/__root.tsx` |
+| 8 | `notification` | `notification` | Any other notification arrives (`achievement_unlocked`, `friend_request_accepted`, `ban_issued`), or an admin broadcast (the admin who sent it hears it too) | `notification_received` and `broadcast` events in `routes/__root.tsx` |
 | 9 | `match_found` | `queue` | The ranked queue finds a match | `features/lobby/hooks/useQueueEvents.ts` |
-| 10 | `error` | `ui` | An error toast shows (a failed action); several within one second sound once | `showError` in `ui/Toast.tsx`, through `playErrorSound` |
+| 10 | `error` | `ui` | Any error toast shows: a failed action, or a failed load such as a room refresh or an admin tab; several within one second sound once | `showError` in `ui/Toast.tsx`, through `playErrorSound` |
 
 What the category means:
 
@@ -34,7 +34,10 @@ What the category means:
   the match.
 
 Warning and info toasts (rate limit, maintenance, gateway notices) do not
-play `error`.
+play `error`. Notifications are not held back while a game page is open, so
+an achievement can sound next to the game over cues. Every table file in
+`tabletop` is also used by some game (for example `card.discard` for
+`error`), so a profile file can sound like a game move.
 
 ## Current file per profile
 
