@@ -27,7 +27,7 @@ func isAdminRoute(rt sharedmw.Route) bool {
 
 func TestAdminWriteRoutesAreAudited(t *testing.T) {
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	r := NewRouter(nil, nil, noopAuth, nil, "chat-service-test", nil, nil, nil, nil)
+	r := NewRouter(nil, nil, noopAuth, nil, "chat-service-test", nil, nil, nil, nil, nil)
 
 	var routes sharedmw.RouteList
 	if err := chi.Walk(r.(chi.Routes), routes.Add); err != nil {

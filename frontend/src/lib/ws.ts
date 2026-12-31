@@ -1,7 +1,7 @@
 import type { Notification, RoomView } from './api'
 import { refreshSession } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
-import type { GameSession, QuickReaction } from './schema-generated.zod'
+import type { GameSession, Gif, QuickReaction } from './schema-generated.zod'
 import { emitErrorLog } from './telemetry'
 
 export type WsEventType =
@@ -125,6 +125,8 @@ export interface WsPayloadChatMessage {
   room_id: string
   player_id: string
   content: string
+  /** Set on a GIF message (content is then empty). */
+  gif?: Gif
   reported: boolean
   hidden: boolean
   timestamp: string
@@ -183,6 +185,8 @@ export interface WsPayloadDMReceived {
   message_id: string
   from: string
   content: string
+  /** Set on a GIF message (content is then empty). */
+  gif?: Gif
   timestamp: string
 }
 

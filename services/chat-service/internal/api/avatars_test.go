@@ -35,7 +35,7 @@ func (f *fakeAvatarSource) Avatars(_ context.Context, ids []string) (map[string]
 func newAvatarRouter(st store.Store, src AvatarSource) http.Handler {
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", newMockUserChecker(), nil, nil, src)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", newMockUserChecker(), nil, nil, src, nil)
 }
 
 func seedRoomChat(st *mockStore, reader uuid.UUID, authors ...uuid.UUID) uuid.UUID {

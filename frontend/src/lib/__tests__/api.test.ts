@@ -191,6 +191,16 @@ describe('request()', () => {
     expect(window.location.href).toBe('')
   })
 
+  it('does not redirect when the GIF search budget is spent', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'gif_search_busy' }, 429))
+
+    await expect(request('/dm/gifs?q=cat')).rejects.toMatchObject({
+      status: 429,
+      message: 'gif_search_busy',
+    })
+    expect(window.location.href).toBe('')
+  })
+
   // --- 401 token refresh flow ---
 
   it('retries after successful token refresh on 401 token_expired', async () => {

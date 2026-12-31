@@ -10,6 +10,7 @@ import {
   gameSessionSchema,
   getDmHistoryResponseSchema,
   getDmUnreadCountResponseSchema,
+  getGifConfigResponseSchema,
   getLeaderboardResponseSchema,
   getMeCapabilitiesResponseSchema,
   getRatingHistoryResponseSchema,
@@ -26,6 +27,7 @@ import {
   playerSchema,
   playerSettingsSchema,
   playerStatsSchema,
+  searchGifsResponseSchema,
   systemStatsSchema,
 } from '@/lib/schema-generated.zod'
 import { installMockServer, resolveMock } from '../mockServer'
@@ -49,6 +51,8 @@ const CASES: [string, z.ZodTypeAny][] = [
   [`${API}/players/p-you/dm/unread`, getDmUnreadCountResponseSchema],
   [`${API}/players/p-you/dm/conversations`, z.array(dmConversationSchema)],
   [`${API}/players/p-you/dm/p-ada`, getDmHistoryResponseSchema],
+  [`${API}/dm/gifs/config`, getGifConfigResponseSchema],
+  [`${API}/dm/gifs?q=&offset=0&lang=en`, searchGifsResponseSchema],
   [`${API}/players/p-you/friends`, z.array(friendshipViewSchema)],
   [`${API}/players/p-you/friends/pending`, z.array(friendshipViewSchema)],
   [`${API}/players/p-you/friend-games`, listFriendGamesResponseSchema],

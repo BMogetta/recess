@@ -55,12 +55,13 @@ func (m *mockStore) participantKey(roomID, playerID uuid.UUID) string {
 	return roomID.String() + ":" + playerID.String()
 }
 
-func (m *mockStore) SaveRoomMessage(_ context.Context, roomID, playerID uuid.UUID, content string) (store.RoomMessage, error) {
+func (m *mockStore) SaveRoomMessage(_ context.Context, roomID, playerID uuid.UUID, content string, gif *store.MessageGif) (store.RoomMessage, error) {
 	msg := store.RoomMessage{
 		ID:        uuid.New(),
 		RoomID:    roomID,
 		PlayerID:  playerID,
 		Content:   content,
+		Gif:       gif,
 		CreatedAt: time.Now(),
 	}
 	m.roomMessages[roomID] = append(m.roomMessages[roomID], msg)
@@ -145,7 +146,7 @@ func (m *mockStore) IsRoomParticipant(_ context.Context, roomID, playerID uuid.U
 	return m.participants[m.participantKey(roomID, playerID)], nil
 }
 
-func (m *mockStore) SaveDM(_ context.Context, senderID, receiverID uuid.UUID, content string) (store.DirectMessage, error) {
+func (m *mockStore) SaveDM(_ context.Context, senderID, receiverID uuid.UUID, content string, gif *store.MessageGif) (store.DirectMessage, error) {
 	if m.saveDMErr != nil {
 		return store.DirectMessage{}, m.saveDMErr
 	}
@@ -154,6 +155,7 @@ func (m *mockStore) SaveDM(_ context.Context, senderID, receiverID uuid.UUID, co
 		SenderID:   senderID,
 		ReceiverID: receiverID,
 		Content:    content,
+		Gif:        gif,
 		CreatedAt:  time.Now(),
 	}
 	m.directMsgs = append(m.directMsgs, msg)
@@ -247,7 +249,7 @@ func newTestRouterWithUC(st store.Store, uc UserChecker) http.Handler {
 	// Stub publisher with nil redis — events logged but not published.
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, nil, nil, nil, nil)
 }
 
 // stubFlags implements featureflags.Checker without a real Unleash client.
@@ -263,7 +265,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 func newTestRouterWithFlags(st store.Store, uc UserChecker, flags map[string]bool) http.Handler {
 	pub := &Publisher{rdb: nil}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil, nil)
+	return NewRouter(st, pub, noopAuth, nil, "chat-service-test", uc, stubFlags{flags: flags}, nil, nil, nil)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -510,7 +512,7 @@ func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 	st := newMockStore()
 	roomID := uuid.New()
 	playerID := uuid.New()
-	msg, _ := st.SaveRoomMessage(context.Background(), roomID, playerID, "bad")
+	msg, _ := st.SaveRoomMessage(context.Background(), roomID, playerID, "bad", nil)
 	messageID := msg.ID
 
 	router := newTestRouter(st)
@@ -541,7 +543,7 @@ func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 func TestHideRoomMessage_WrongRoomNotFound(t *testing.T) {
 	st := newMockStore()
 	roomA, roomB := uuid.New(), uuid.New()
-	msg, _ := st.SaveRoomMessage(context.Background(), roomA, uuid.New(), "bad")
+	msg, _ := st.SaveRoomMessage(context.Background(), roomA, uuid.New(), "bad", nil)
 
 	router := newTestRouter(st)
 	rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomB.String()+"/messages/"+msg.ID.String(), uuid.New(), sharedmw.RoleManager)
@@ -851,7 +853,7 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 	pub := NewPublisher(rdb)
 
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil, nil)
+	router := NewRouter(st, pub, noopAuth, nil, "chat-service-test", nil, nil, nil, nil, nil)
 
 	ctx := context.Background()
 	senderSub := rdb.Subscribe(ctx, "ws:player:"+sender.String())
@@ -1094,13 +1096,13 @@ func TestHideRoomMessage_RateLimited(t *testing.T) {
 	t.Setenv("ADMIN_RATE_LIMIT_MESSAGE_HIDE_PER_HOUR", "1")
 	st := newMockStore()
 	roomID := uuid.New()
-	first, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad")
-	second, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "worse")
+	first, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad", nil)
+	second, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "worse", nil)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil)
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil, nil)
 	admin := uuid.New()
 
 	if rec := deleteJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages/"+first.ID.String(), admin, sharedmw.RoleManager); rec.Code != http.StatusNoContent {
@@ -1121,12 +1123,12 @@ func TestHideRoomMessage_FailedHideConsumesBudget(t *testing.T) {
 	t.Setenv("ADMIN_RATE_LIMIT_MESSAGE_HIDE_PER_HOUR", "1")
 	st := newMockStore()
 	roomID := uuid.New()
-	msg, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad")
+	msg, _ := st.SaveRoomMessage(context.Background(), roomID, uuid.New(), "bad", nil)
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil)
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, sharedmw.NewActorLimiter(rdb, "chat-service"), nil, nil)
 	admin := uuid.New()
 	path := "/api/v1/rooms/" + roomID.String() + "/messages/" + msg.ID.String()
 

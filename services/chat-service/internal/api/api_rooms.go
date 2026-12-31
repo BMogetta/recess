@@ -9,11 +9,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/audit"
+	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
 // POST /api/v1/rooms/{roomID}/messages
-func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
+func handleSendRoomMessage(st store.Store, pub *Publisher, gifs GifSource, flags featureflags.Checker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
 		if err != nil {
@@ -27,15 +28,13 @@ func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 
-		var req struct {
-			Content string `json:"content"`
-		}
+		var req messageBody
 		if err := decodeJSON(r, &req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
-		if req.Content == "" {
-			writeError(w, http.StatusBadRequest, "content is required")
+		if msg := req.validate(); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
 
@@ -50,13 +49,18 @@ func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 
-		msg, err := st.SaveRoomMessage(r.Context(), roomID, playerID, req.Content)
+		gif, ok := resolveMessageGif(w, r, gifs, flags, req.GifID)
+		if !ok {
+			return
+		}
+
+		msg, err := st.SaveRoomMessage(r.Context(), roomID, playerID, req.Content, gif)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to save message")
 			return
 		}
 
-		pub.PublishRoomEvent(r.Context(), roomID, eventChatMessage, map[string]any{
+		payload := map[string]any{
 			"message_id": msg.ID,
 			"room_id":    msg.RoomID,
 			"player_id":  msg.PlayerID,
@@ -64,7 +68,12 @@ func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			"reported":   msg.Reported,
 			"hidden":     msg.Hidden,
 			"timestamp":  msg.CreatedAt,
-		})
+		}
+		// Like the REST message, a text message carries no gif field.
+		if msg.Gif != nil {
+			payload["gif"] = msg.Gif
+		}
+		pub.PublishRoomEvent(r.Context(), roomID, eventChatMessage, payload)
 
 		writeJSON(w, http.StatusCreated, msg)
 	}

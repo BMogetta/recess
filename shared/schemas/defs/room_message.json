@@ -11,7 +11,8 @@
       "$ref": "avatar_spec.json",
       "description": "The author's avatar, set in message history lists. From user-service. Absent when user-service could not be reached: show the default generated from the player id."
     },
-    "content": { "type": "string" },
+    "content": { "type": "string", "description": "The text. Empty on a GIF message." },
+    "gif": { "$ref": "gif.json", "description": "Set on a GIF message." },
     "reported": { "type": "boolean" },
     "hidden": { "type": "boolean" },
     "timestamp": { "type": "string", "format": "date-time" }

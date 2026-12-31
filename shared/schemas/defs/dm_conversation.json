@@ -12,8 +12,9 @@
       "description": "From user-service. Absent when user-service could not be reached: show the default generated from the player id."
     },
     "last_message": { "type": "string" },
+    "last_message_gif": { "type": "boolean", "description": "The last message is a GIF (last_message is empty)." },
     "last_message_at": { "type": "string", "format": "date-time" },
     "unread_count": { "type": "integer" }
   },
-  "required": ["other_player_id", "other_username", "last_message", "last_message_at", "unread_count"]
+  "required": ["other_player_id", "other_username", "last_message", "last_message_gif", "last_message_at", "unread_count"]
 }

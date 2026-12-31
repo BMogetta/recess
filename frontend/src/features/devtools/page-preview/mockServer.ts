@@ -55,6 +55,8 @@ export const ROUTES: Route[] = [
   ],
   ['GET', /^\/api\/v1\/achievements\/definitions$/, () => F.ACHIEVEMENT_DEFINITIONS],
   ['GET', /^\/api\/v1\/presence/, () => F.PRESENCE],
+  ['GET', /^\/api\/v1\/dm\/gifs\/config$/, () => ({ enabled: true })],
+  ['GET', /^\/api\/v1\/dm\/gifs(\?|$)/, () => F.GIF_RESULTS],
   ['GET', /^\/api\/v1\/admin\/stats$/, () => F.ADMIN_STATS],
   ['GET', /^\/api\/v1\/admin\/players$/, () => F.ADMIN_PLAYERS],
   ['GET', /^\/api\/v1\/admin\/allowed-emails$/, () => F.ALLOWED_EMAILS],

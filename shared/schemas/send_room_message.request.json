@@ -7,7 +7,12 @@
     "content": {
       "type": "string",
       "minLength": 1
+    },
+    "gif_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]{1,64}$",
+      "description": "Id of a GIF the GIF search returned recently. The server stores its own copy of the GIF's URLs, never URLs from the client."
     }
   },
-  "required": ["content"]
+  "description": "Text in content or a GIF in gif_id, exactly one of the two. The handler enforces the one-of rule (400): the generated Zod cannot express it."
 }

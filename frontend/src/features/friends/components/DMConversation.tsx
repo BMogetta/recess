@@ -12,6 +12,7 @@ import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { ConfirmDialog } from '@/ui/confirm'
 import { EmojiPickerButton, useInsertAtCaret } from '@/ui/emoji'
+import { GifImage, GifPickerButton } from '@/ui/gif'
 import { Icon } from '@/ui/icons'
 import { Menu, MenuItem } from '@/ui/popover'
 import { useToast } from '@/ui/Toast'
@@ -111,8 +112,12 @@ export function DMConversation({
   }, [safeMessages, player.id, qc.invalidateQueries])
 
   const sendMut = useMutation({
-    mutationFn: (content: string) => dm.send(player.id, otherPlayerId, content),
-    onSuccess: () => setText(''),
+    mutationFn: (message: string | { gif_id: string }) =>
+      dm.send(player.id, otherPlayerId, message),
+    // A GIF send leaves the draft alone.
+    onSuccess: (_msg, message) => {
+      if (typeof message === 'string') setText('')
+    },
     onError: e => toast.showError(catchToAppError(e)),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: keys.dmHistory(player.id, otherPlayerId) })
@@ -196,7 +201,13 @@ export function DMConversation({
               {...testId(`dm-message-${msg.message_id}`)}
               className={`${styles.bubble} ${msg.sender_id === player.id ? styles.mine : styles.theirs}`}
             >
-              <p className={styles.text}>{msg.content}</p>
+              {msg.gif ? (
+                <div className={styles.gif}>
+                  <GifImage gif={msg.gif} interactive={true} />
+                </div>
+              ) : (
+                <p className={styles.text}>{msg.content}</p>
+              )}
               <time className={styles.time}>{formatTime(msg.timestamp)}</time>
             </div>
           ))
@@ -217,6 +228,11 @@ export function DMConversation({
         <EmojiPickerButton
           onSelect={insertEmoji}
           testId='dm-emoji-btn'
+          disabled={sendMut.isPending}
+        />
+        <GifPickerButton
+          onSelect={gif => sendMut.mutate({ gif_id: gif.id })}
+          testId='dm-gif-btn'
           disabled={sendMut.isPending}
         />
         <button

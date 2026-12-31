@@ -15,15 +15,15 @@ import (
 
 // --- Room chat ---------------------------------------------------------------
 
-func (s *pgStore) SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string) (RoomMessage, error) {
+func (s *pgStore) SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string, gif *MessageGif) (RoomMessage, error) {
 	row := s.db.QueryRow(ctx,
-		`INSERT INTO room_messages (room_id, player_id, content)
-		 VALUES ($1, $2, $3)
-		 RETURNING id, room_id, player_id, content, reported, hidden, created_at`,
-		roomID, playerID, content,
+		`INSERT INTO room_messages (room_id, player_id, content, gif)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id, room_id, player_id, content, gif, reported, hidden, created_at`,
+		roomID, playerID, content, gif,
 	)
 	var m RoomMessage
-	if err := row.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Content, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
+	if err := row.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Content, &m.Gif, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
 		return RoomMessage{}, fmt.Errorf("SaveRoomMessage: %w", err)
 	}
 	return m, nil
@@ -41,7 +41,7 @@ func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before 
 	var err error
 	if before == nil {
 		rows, err = s.db.Query(ctx,
-			`SELECT id, room_id, player_id, content, reported, hidden, created_at
+			`SELECT id, room_id, player_id, content, gif, reported, hidden, created_at
 			 FROM room_messages
 			 WHERE room_id = $1
 			 ORDER BY created_at DESC, id DESC
@@ -61,7 +61,7 @@ func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before 
 			return nil, false, fmt.Errorf("GetRoomMessages cursor: %w", err)
 		}
 		rows, err = s.db.Query(ctx,
-			`SELECT id, room_id, player_id, content, reported, hidden, created_at
+			`SELECT id, room_id, player_id, content, gif, reported, hidden, created_at
 			 FROM room_messages
 			 WHERE room_id = $1 AND (created_at, id) < ($2, $3)
 			 ORDER BY created_at DESC, id DESC
@@ -77,7 +77,7 @@ func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before 
 	messages := []RoomMessage{}
 	for rows.Next() {
 		var m RoomMessage
-		if err := rows.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Content, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Content, &m.Gif, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
 			return nil, false, fmt.Errorf("GetRoomMessages scan: %w", err)
 		}
 		messages = append(messages, m)
@@ -168,15 +168,15 @@ func (s *pgStore) IsRoomParticipant(ctx context.Context, roomID, playerID uuid.U
 
 // --- Direct messages ---------------------------------------------------------
 
-func (s *pgStore) SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string) (DirectMessage, error) {
+func (s *pgStore) SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string, gif *MessageGif) (DirectMessage, error) {
 	row := s.db.QueryRow(ctx,
-		`INSERT INTO direct_messages (sender_id, receiver_id, content)
-		 VALUES ($1, $2, $3)
-		 RETURNING id, sender_id, receiver_id, content, read_at, reported, hidden, created_at`,
-		senderID, receiverID, content,
+		`INSERT INTO direct_messages (sender_id, receiver_id, content, gif)
+		 VALUES ($1, $2, $3, $4)
+		 RETURNING id, sender_id, receiver_id, content, gif, read_at, reported, hidden, created_at`,
+		senderID, receiverID, content, gif,
 	)
 	var m DirectMessage
-	if err := row.Scan(&m.ID, &m.SenderID, &m.ReceiverID, &m.Content, &m.ReadAt, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
+	if err := row.Scan(&m.ID, &m.SenderID, &m.ReceiverID, &m.Content, &m.Gif, &m.ReadAt, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
 		return DirectMessage{}, fmt.Errorf("SaveDM: %w", err)
 	}
 	return m, nil
@@ -194,7 +194,7 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 	var err error
 	if before == nil {
 		rows, err = s.db.Query(ctx,
-			`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			`SELECT id, sender_id, receiver_id, content, gif, read_at, reported, hidden, created_at
 			 FROM direct_messages
 			 WHERE (sender_id = $1 AND receiver_id = $2)
 			    OR (sender_id = $2 AND receiver_id = $1)
@@ -217,7 +217,7 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 			return nil, fmt.Errorf("GetDMHistory cursor: %w", err)
 		}
 		rows, err = s.db.Query(ctx,
-			`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			`SELECT id, sender_id, receiver_id, content, gif, read_at, reported, hidden, created_at
 			 FROM direct_messages
 			 WHERE ((sender_id = $1 AND receiver_id = $2)
 			     OR (sender_id = $2 AND receiver_id = $1))
@@ -235,7 +235,7 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 	messages := []DirectMessage{}
 	for rows.Next() {
 		var m DirectMessage
-		if err := rows.Scan(&m.ID, &m.SenderID, &m.ReceiverID, &m.Content, &m.ReadAt, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
+		if err := rows.Scan(&m.ID, &m.SenderID, &m.ReceiverID, &m.Content, &m.Gif, &m.ReadAt, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
 			return nil, fmt.Errorf("GetDMHistory scan: %w", err)
 		}
 		messages = append(messages, m)
@@ -296,6 +296,7 @@ func (s *pgStore) ListDMConversations(ctx context.Context, playerID uuid.UUID) (
 			)
 				CASE WHEN dm.sender_id = $1 THEN dm.receiver_id ELSE dm.sender_id END as other_id,
 				dm.content as last_message,
+				dm.gif IS NOT NULL as last_message_gif,
 				dm.created_at as last_message_at
 			FROM direct_messages dm
 			WHERE dm.sender_id = $1 OR dm.receiver_id = $1
@@ -316,6 +317,7 @@ func (s *pgStore) ListDMConversations(ctx context.Context, playerID uuid.UUID) (
 			p.username,
 			p.avatar_url,
 			COALESCE(lm.last_message, ''),
+			COALESCE(lm.last_message_gif, false),
 			COALESCE(lm.last_message_at, NOW()),
 			COALESCE(u.unread_count, 0)
 		FROM conversations c
@@ -333,7 +335,7 @@ func (s *pgStore) ListDMConversations(ctx context.Context, playerID uuid.UUID) (
 	convos := []DMConversation{}
 	for rows.Next() {
 		var c DMConversation
-		if err := rows.Scan(&c.OtherPlayerID, &c.OtherUsername, &c.OtherAvatarURL, &c.LastMessage, &c.LastMessageAt, &c.UnreadCount); err != nil {
+		if err := rows.Scan(&c.OtherPlayerID, &c.OtherUsername, &c.OtherAvatarURL, &c.LastMessage, &c.LastMessageGif, &c.LastMessageAt, &c.UnreadCount); err != nil {
 			return nil, fmt.Errorf("ListDMConversations scan: %w", err)
 		}
 		convos = append(convos, c)

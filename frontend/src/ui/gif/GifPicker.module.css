@@ -1,0 +1,135 @@
+/* GIF picker: a trigger for message inputs next to the emoji button, and
+   the popover panel with the GIPHY search, a two-column grid of 200px
+   renditions scaled down, and the "Powered by GIPHY" attribution GIPHY's
+   terms require wherever its content is searched. */
+
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-1);
+  flex-shrink: 0;
+  align-self: center;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    border-color var(--transition),
+    color var(--transition),
+    background var(--transition);
+}
+
+.trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.trigger:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.trigger:hover:not(:disabled),
+.trigger[aria-expanded="true"] {
+  border-color: var(--color-interactive-dim);
+  color: var(--color-interactive);
+  background: var(--color-interactive-glow);
+}
+
+/* Same footprint as the emoji panel, so the two pickers feel like one
+   control. The popover's max height caps it on short screens. */
+.panel {
+  width: min(320px, calc(100vw - var(--space-4)));
+  height: min(26rem, var(--popover-max-height, 26rem));
+  overflow: hidden;
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-2);
+  gap: var(--space-2);
+  box-sizing: border-box;
+}
+
+.search {
+  flex-shrink: 0;
+  padding: var(--space-2);
+}
+
+.viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  min-width: 0;
+}
+
+.result {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.result:hover {
+  border-color: var(--color-interactive-dim);
+}
+
+.result:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.status {
+  margin: auto 0;
+  padding: var(--space-4) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.more {
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.attribution {
+  flex-shrink: 0;
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  text-align: right;
+}

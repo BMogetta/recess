@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "get_gif_config.response.json",
+  "title": "GetGifConfigResponse",
+  "type": "object",
+  "properties": {
+    "enabled": {
+      "type": "boolean",
+      "description": "GIF search is available: a GIPHY key is configured and the chat-gifs-enabled flag is on. When false the client hides the GIF button."
+    }
+  },
+  "required": ["enabled"]
+}

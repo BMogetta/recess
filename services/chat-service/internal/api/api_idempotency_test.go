@@ -21,7 +21,7 @@ func TestSendDM_IdempotencyKey(t *testing.T) {
 	t.Cleanup(func() { _ = rdb.Close() })
 	st := newMockStore()
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", newMockUserChecker(), nil, nil, nil)
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", newMockUserChecker(), nil, nil, nil, nil)
 	sender, receiver := uuid.New(), uuid.New()
 
 	send := func(key, body string) *httptest.ResponseRecorder {

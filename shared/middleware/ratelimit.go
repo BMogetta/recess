@@ -122,6 +122,7 @@ const (
 	PlayerActionQueue         = "queue"
 	PlayerActionMatchResponse = "match_response"
 	PlayerActionNotification  = "notification"
+	PlayerActionGifSearch     = "gif_search"
 )
 
 // PlayerBudget is a default player budget: Limit writes per Per.
@@ -163,6 +164,11 @@ var DefaultPlayerRateLimits = map[string]PlayerBudget{
 	// never make a match accept fail (a missed accept counts as a no-show).
 	PlayerActionMatchResponse: {Limit: 30, Per: time.Minute},
 	PlayerActionNotification:  {Limit: 120, Per: time.Minute},
+	// GIF search is a read, but every uncached page spends one call of the
+	// app-wide GIPHY budget (GIPHY_HOURLY_BUDGET, 90 per hour), so one
+	// player's budget stays a small share of it. The picker waits for a
+	// pause in typing before it searches.
+	PlayerActionGifSearch: {Limit: 15, Per: time.Hour},
 }
 
 // PlayerRateLimitsEnv switches every player limit off when set to "off"

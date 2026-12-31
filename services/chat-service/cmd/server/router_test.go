@@ -10,6 +10,6 @@ import (
 
 func TestMainRouterDoesNotServePprof(t *testing.T) {
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	router := api.NewRouter(nil, nil, noopAuth, nil, "chat-service-test", nil, nil, nil, nil)
+	router := api.NewRouter(nil, nil, noopAuth, nil, "chat-service-test", nil, nil, nil, nil, nil)
 	profilingtest.AssertNotServed(t, newHandler(router, nil, nil, nil, http.NotFoundHandler()))
 }

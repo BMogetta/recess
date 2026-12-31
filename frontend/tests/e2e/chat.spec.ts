@@ -176,3 +176,72 @@ test.describe('Room chat', () => {
     await expect(chatMessage(p2, 'persistent-msg')).toBeVisible({ timeout: 10_000 })
   })
 })
+
+// --- GIFs --------------------------------------------------------------------
+
+// The e2e stack runs chat-service without GIPHY_API_KEY, so tests never call
+// GIPHY: the first test checks the real "off" path, the second mocks
+// chat-service's GIF endpoints in the browser.
+const GIF_SVG = `data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='150'><rect width='200' height='150' fill='teal'/></svg>",
+)}`
+const MOCK_GIF = {
+  id: 'e2egif1',
+  title: 'E2E dance',
+  url: GIF_SVG,
+  still_url: GIF_SVG,
+  width: 200,
+  height: 150,
+}
+
+test.describe('Room chat GIFs', () => {
+  test('without a GIPHY key the GIF button stays hidden', async ({ players }) => {
+    const { p1, p2 } = players
+    const config = p1.waitForResponse(r => r.url().includes('/api/v1/dm/gifs/config'))
+    await setupRoom(p1, p2)
+    await openChat(p1)
+
+    const res = await config
+    expect(res.status()).toBe(200)
+    expect(await res.json()).toEqual({ enabled: false })
+    await expect(p1.getByTestId('chat-emoji-btn')).toBeVisible()
+    await expect(p1.getByTestId('chat-gif-btn')).toHaveCount(0)
+  })
+
+  test('picking a GIF sends its id and shows it in the chat', async ({ players }) => {
+    const { p1, p2, p1Id } = players
+    await p1.route('**/api/v1/dm/gifs/config', route => route.fulfill({ json: { enabled: true } }))
+    await p1.route(
+      url => url.pathname === '/api/v1/dm/gifs',
+      route => route.fulfill({ json: { items: [MOCK_GIF] } }),
+    )
+    let sentBody: unknown = null
+    await p1.route(/\/api\/v1\/rooms\/[^/]+\/messages$/, async route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      sentBody = route.request().postDataJSON()
+      const roomId = new URL(route.request().url()).pathname.split('/')[4]
+      await route.fulfill({
+        status: 201,
+        json: {
+          message_id: 'e2e-gif-msg',
+          room_id: roomId,
+          player_id: p1Id,
+          content: '',
+          gif: MOCK_GIF,
+          reported: false,
+          hidden: false,
+          timestamp: new Date().toISOString(),
+        },
+      })
+    })
+
+    await setupRoom(p1, p2)
+    await openChat(p1)
+    await p1.getByTestId('chat-gif-btn').click()
+    await expect(p1.getByTestId('chat-gif-btn-attribution')).toHaveText('Powered by GIPHY')
+    await p1.getByTestId('chat-gif-btn-result-e2egif1').click()
+
+    await expect(p1.getByTestId('chat-gif-e2e-gif-msg')).toBeVisible({ timeout: 10_000 })
+    expect(sentBody).toMatchObject({ gif_id: 'e2egif1' })
+  })
+})

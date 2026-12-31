@@ -15,6 +15,11 @@
     "type": "release"
   },
   {
+    "name": "chat-gifs-enabled",
+    "description": "Gate for GIF search in room chat and DMs (GIPHY). Default ON; it also needs GIPHY_API_KEY on chat-service. When OFF, GIF search and GIF sends return 503 and the frontend hides the GIF button. GIFs already sent still show.",
+    "type": "kill-switch"
+  },
+  {
     "name": "achievements-enabled",
     "description": "Gate for achievement tracking. When off, the event consumer skips progress updates; previously earned achievements remain visible.",
     "type": "release"

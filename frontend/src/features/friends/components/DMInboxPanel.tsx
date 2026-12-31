@@ -119,9 +119,11 @@ export function DMInboxPanel({
               <div className={styles.convInfo}>
                 <span className={styles.convName}>{conv.other_username}</span>
                 <span className={styles.convPreview}>
-                  {conv.last_message.length > 40
-                    ? `${conv.last_message.slice(0, 40)}...`
-                    : conv.last_message}
+                  {conv.last_message_gif
+                    ? t('gif.preview')
+                    : conv.last_message.length > 40
+                      ? `${conv.last_message.slice(0, 40)}...`
+                      : conv.last_message}
                 </span>
               </div>
               <div className={styles.convMeta}>

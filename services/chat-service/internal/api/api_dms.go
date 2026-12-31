@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/audit"
+	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/shared/taskoutbox"
 )
@@ -18,7 +19,7 @@ import (
 // POST /api/v1/players/{playerID}/dm
 // Sends a direct message. playerID in path is the receiver.
 // Broadcasts dm_received to the receiver's player channel.
-func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFunc {
+func handleSendDM(st store.Store, pub *Publisher, uc UserChecker, gifs GifSource, flags featureflags.Checker) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		receiverID, err := uuid.Parse(chi.URLParam(r, "playerID"))
 		if err != nil {
@@ -32,15 +33,13 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 			return
 		}
 
-		var req struct {
-			Content string `json:"content"`
-		}
+		var req messageBody
 		if err := decodeJSON(r, &req); err != nil {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
-		if req.Content == "" {
-			writeError(w, http.StatusBadRequest, "content is required")
+		if msg := req.validate(); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
 		if senderID == receiverID {
@@ -68,7 +67,12 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 			return
 		}
 
-		msg, err := st.SaveDM(r.Context(), senderID, receiverID, req.Content)
+		gif, ok := resolveMessageGif(w, r, gifs, flags, req.GifID)
+		if !ok {
+			return
+		}
+
+		msg, err := st.SaveDM(r.Context(), senderID, receiverID, req.Content, gif)
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
@@ -79,12 +83,17 @@ func handleSendDM(st store.Store, pub *Publisher, uc UserChecker) http.HandlerFu
 			return
 		}
 
-		pub.PublishPlayerEvent(r.Context(), receiverID, eventDMReceived, map[string]any{
+		payload := map[string]any{
 			"message_id": msg.ID,
 			"from":       senderID,
 			"content":    msg.Content,
 			"timestamp":  msg.CreatedAt,
-		})
+		}
+		// Like the REST message, a text message carries no gif field.
+		if msg.Gif != nil {
+			payload["gif"] = msg.Gif
+		}
+		pub.PublishPlayerEvent(r.Context(), receiverID, eventDMReceived, payload)
 
 		writeJSON(w, http.StatusCreated, msg)
 	}

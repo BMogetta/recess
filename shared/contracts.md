@@ -170,6 +170,35 @@ stays on the page. The proxy's per-IP limit also answers 429, without that
 body, and match-service's queue ban answers 429 `queue ban active`. Limits
 and the exempt routes: "Rate Limiting" in `docs/security.md`.
 
+### GIF messages and GIF search (REST + WS, chat-service)
+
+Room chat and DMs carry GIFs from GIPHY, behind the `chat-gifs-enabled`
+Unleash flag (default on) and `GIPHY_API_KEY` on chat-service (empty = off).
+The routes sit under `/api/v1/dm` because both ingresses (compose and k8s)
+already send that prefix to chat-service; they serve room chat too.
+
+| Endpoint | Schema | Notes |
+|---|---|---|
+| `GET /api/v1/dm/gifs/config` | `get_gif_config.response.json` | `enabled` false without a key or with the flag off: the client hides the GIF button. Not rate limited. |
+| `GET /api/v1/dm/gifs?q=&offset=&lang=` | `search_gifs.response.json` | Trending when `q` is empty. `offset` is a multiple of 24 up to 96 (else 400), `lang` is `en` or `es`. Rated PG at most. Player budget `gif_search`. `Cache-Control: no-store`. |
+
+Errors: 503 `gif_search_disabled` (no key or flag off), 429
+`gif_search_busy` with `Retry-After` (app-wide GIPHY budget spent), 503
+`gif_search_unavailable` (GIPHY or Redis failed), 429 `rate_limited` (player
+budget), 503 `chat_disabled` (`chat-enabled` off).
+
+Sending: `POST /api/v1/rooms/{id}/messages` and `POST /api/v1/players/{id}/dm`
+take `content` or `gif_id`, exactly one (400 otherwise). `gif_id` must be a
+GIF the search served in the last day (`gif:item:{id}`), else 400
+`unknown gif`; the server stores its own copy of that GIF. Messages
+(`defs/room_message.json`, `defs/direct_message.json`) then carry `gif`
+(`defs/gif.json`: `id`, `title`, `url`, `still_url`, `width`, `height`,
+URLs on GIPHY's CDN) and an empty `content`. The `chat_message` and
+`dm_received` WS payloads carry the same `gif` field (absent on text
+messages). DM conversations (`defs/dm_conversation.json`) carry
+`last_message_gif`. Additive: clients that ignore `gif` see an empty
+message.
+
 ---
 
 ## gRPC contracts

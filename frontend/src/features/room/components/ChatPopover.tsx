@@ -16,6 +16,7 @@ import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { EmojiPickerButton, useInsertAtCaret } from '@/ui/emoji'
+import { GifImage, GifPickerButton } from '@/ui/gif'
 import { Icon } from '@/ui/icons'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
@@ -181,15 +182,17 @@ export function ChatPopover({
   }, [docked])
 
   const sendMessage = useMutation({
-    mutationFn: (content: string) => rooms.sendMessage(roomId, player.id, content),
-    onSuccess: msg => {
+    mutationFn: (message: string | { gif_id: string }) =>
+      rooms.sendMessage(roomId, player.id, message),
+    onSuccess: (msg, message) => {
       // Show our own message from the POST response. The WS echo can arrive
       // later or not at all (the room subscription is set up asynchronously);
       // appendRoomMessage dedupes whichever of the two lands second.
       qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
         appendRoomMessage(prev, msg),
       )
-      setDraft('')
+      // A GIF send leaves the draft alone.
+      if (typeof message === 'string') setDraft('')
       inputRef.current?.focus()
     },
     onError: e => toast.showError(catchToAppError(e)),
@@ -404,6 +407,11 @@ export function ChatPopover({
             {...testId('chat-input')}
           />
           <EmojiPickerButton onSelect={insertEmoji} testId='chat-emoji-btn' />
+          <GifPickerButton
+            onSelect={gif => sendMessage.mutate({ gif_id: gif.id })}
+            testId='chat-gif-btn'
+            disabled={sendMessage.isPending}
+          />
           <button
             type='button'
             className={styles.sendBtn}
@@ -463,7 +471,13 @@ function ChatMessage({
         {!isSelf && senderUsername && <span className={styles.senderName}>{senderUsername}</span>}
         <span className={styles.messageTime}>{time}</span>
       </div>
-      <div className={styles.messageBubble}>{msg.content}</div>
+      {msg.gif ? (
+        <div className={styles.gifBubble} {...testId(`chat-gif-${msg.message_id}`)}>
+          <GifImage gif={msg.gif} interactive={true} />
+        </div>
+      ) : (
+        <div className={styles.messageBubble}>{msg.content}</div>
+      )}
     </div>
   )
 }

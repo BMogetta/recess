@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "search_gifs.response.json",
+  "title": "SearchGifsResponse",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": { "$ref": "defs/gif.json" }
+    },
+    "next_offset": {
+      "type": "integer",
+      "description": "Offset of the next page. Absent on the last page served."
+    }
+  },
+  "required": ["items"]
+}

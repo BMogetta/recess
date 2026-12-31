@@ -62,6 +62,7 @@ const (
 	MigrationPlayerFeedback      Migration = "024_player_feedback.up.sql"
 	MigrationAuditLogReason      Migration = "025_audit_log_reason.up.sql"
 	MigrationQueryIndexes        Migration = "026_query_indexes.up.sql"
+	MigrationMessageGifs         Migration = "027_message_gifs.up.sql"
 )
 
 // AllMigrations returns every *.up.sql migration in version order: the full

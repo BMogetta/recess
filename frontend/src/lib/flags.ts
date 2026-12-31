@@ -27,6 +27,7 @@ export const Flags = {
   MaintenanceMode: 'maintenance-mode',
   RankedMatchmakingEnabled: 'ranked-matchmaking-enabled',
   ChatEnabled: 'chat-enabled',
+  ChatGifsEnabled: 'chat-gifs-enabled',
   AchievementsEnabled: 'achievements-enabled',
   GameTicTacToeEnabled: 'game-tictactoe-enabled',
   GameRootAccessEnabled: 'game-rootaccess-enabled',

@@ -22,7 +22,7 @@ type testEnv struct {
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows, testutil.MigrationMessageGifs)
 
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
@@ -81,7 +81,7 @@ func TestSaveAndGetRoomMessages(t *testing.T) {
 	owner := env.seedPlayer(t, "alice")
 	roomID := env.seedRoom(t, owner)
 
-	msg, err := env.store.SaveRoomMessage(ctx, roomID, owner, "hello room")
+	msg, err := env.store.SaveRoomMessage(ctx, roomID, owner, "hello room", nil)
 	if err != nil {
 		t.Fatalf("SaveRoomMessage: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestGetRoomMessagesPagesNewestFirst(t *testing.T) {
 	roomID := env.seedRoom(t, owner)
 	var ids []uuid.UUID
 	for i := range 5 {
-		msg, err := env.store.SaveRoomMessage(ctx, roomID, owner, fmt.Sprintf("m%d", i))
+		msg, err := env.store.SaveRoomMessage(ctx, roomID, owner, fmt.Sprintf("m%d", i), nil)
 		if err != nil {
 			t.Fatalf("SaveRoomMessage: %v", err)
 		}
@@ -175,7 +175,7 @@ func TestHideRoomMessage(t *testing.T) {
 	owner := env.seedPlayer(t, "bob")
 	roomID := env.seedRoom(t, owner)
 
-	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "bad message")
+	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "bad message", nil)
 
 	other := env.seedRoom(t, owner)
 	refused := auditTask()
@@ -233,7 +233,7 @@ func TestReportRoomMessage(t *testing.T) {
 
 	owner := env.seedPlayer(t, "carol")
 	roomID := env.seedRoom(t, owner)
-	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "offensive")
+	msg, _ := env.store.SaveRoomMessage(ctx, roomID, owner, "offensive", nil)
 
 	if err := env.store.ReportRoomMessage(ctx, msg.ID); err != nil {
 		t.Fatalf("ReportRoomMessage: %v", err)
@@ -279,7 +279,7 @@ func TestSaveAndGetDMHistory(t *testing.T) {
 	alice := env.seedPlayer(t, "alice")
 	bob := env.seedPlayer(t, "bob")
 
-	dm1, err := env.store.SaveDM(ctx, alice, bob, "hey bob")
+	dm1, err := env.store.SaveDM(ctx, alice, bob, "hey bob", nil)
 	if err != nil {
 		t.Fatalf("SaveDM: %v", err)
 	}
@@ -287,7 +287,7 @@ func TestSaveAndGetDMHistory(t *testing.T) {
 		t.Error("sender/receiver mismatch")
 	}
 
-	dm2, _ := env.store.SaveDM(ctx, bob, alice, "hey alice")
+	dm2, _ := env.store.SaveDM(ctx, bob, alice, "hey alice", nil)
 
 	history, err := env.store.GetDMHistory(ctx, alice, bob, nil, 50)
 	if err != nil {
@@ -311,13 +311,13 @@ func TestGetDMHistoryPagesNewestFirst(t *testing.T) {
 	carol := env.seedPlayer(t, "carol")
 	var ids []uuid.UUID
 	for i := range 3 {
-		dm, err := env.store.SaveDM(ctx, alice, bob, fmt.Sprintf("dm%d", i))
+		dm, err := env.store.SaveDM(ctx, alice, bob, fmt.Sprintf("dm%d", i), nil)
 		if err != nil {
 			t.Fatalf("SaveDM: %v", err)
 		}
 		ids = append(ids, dm.ID)
 	}
-	elsewhere, _ := env.store.SaveDM(ctx, alice, carol, "other conversation")
+	elsewhere, _ := env.store.SaveDM(ctx, alice, carol, "other conversation", nil)
 
 	newest, err := env.store.GetDMHistory(ctx, bob, alice, nil, 2)
 	if err != nil {
@@ -338,6 +338,45 @@ func TestGetDMHistoryPagesNewestFirst(t *testing.T) {
 	}
 }
 
+func TestGifMessagesRoundTrip(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+	roomID := env.seedRoom(t, alice)
+	g := &store.MessageGif{ID: "abc123", Title: "Dance", URL: "https://media1.giphy.com/media/abc123/200w.webp", StillURL: "https://media1.giphy.com/media/abc123/200w_s.gif", Width: 200, Height: 150}
+
+	saved, err := env.store.SaveRoomMessage(ctx, roomID, alice, "", g)
+	if err != nil {
+		t.Fatalf("SaveRoomMessage: %v", err)
+	}
+	if saved.Gif == nil || *saved.Gif != *g {
+		t.Fatalf("saved gif = %+v, want %+v", saved.Gif, g)
+	}
+	if _, err := env.store.SaveRoomMessage(ctx, roomID, alice, "text", nil); err != nil {
+		t.Fatalf("SaveRoomMessage text: %v", err)
+	}
+	msgs, _, err := env.store.GetRoomMessages(ctx, roomID, nil, 50)
+	if err != nil || len(msgs) != 2 {
+		t.Fatalf("GetRoomMessages = %d, %v", len(msgs), err)
+	}
+	if msgs[0].Gif == nil || *msgs[0].Gif != *g || msgs[1].Gif != nil {
+		t.Fatalf("room gifs = %+v, %+v", msgs[0].Gif, msgs[1].Gif)
+	}
+
+	if _, err := env.store.SaveDM(ctx, alice, bob, "", g); err != nil {
+		t.Fatalf("SaveDM: %v", err)
+	}
+	history, err := env.store.GetDMHistory(ctx, alice, bob, nil, 50)
+	if err != nil || len(history) != 1 || history[0].Gif == nil || *history[0].Gif != *g {
+		t.Fatalf("DM history = %+v, %v", history, err)
+	}
+	convos, err := env.store.ListDMConversations(ctx, bob)
+	if err != nil || len(convos) != 1 || !convos[0].LastMessageGif || convos[0].LastMessage != "" {
+		t.Fatalf("conversations = %+v, %v", convos, err)
+	}
+}
+
 func TestMarkDMReadAndUnreadCount(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
@@ -345,10 +384,10 @@ func TestMarkDMReadAndUnreadCount(t *testing.T) {
 	alice := env.seedPlayer(t, "alice")
 	bob := env.seedPlayer(t, "bob")
 
-	if _, err := env.store.SaveDM(ctx, alice, bob, "msg 1"); err != nil {
+	if _, err := env.store.SaveDM(ctx, alice, bob, "msg 1", nil); err != nil {
 		t.Fatal(err)
 	}
-	dm2, err := env.store.SaveDM(ctx, alice, bob, "msg 2")
+	dm2, err := env.store.SaveDM(ctx, alice, bob, "msg 2", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,10 +430,10 @@ func TestListDMConversations(t *testing.T) {
 	bob := env.seedPlayer(t, "bob")
 	carol := env.seedPlayer(t, "carol")
 
-	if _, err := env.store.SaveDM(ctx, alice, bob, "hi bob"); err != nil {
+	if _, err := env.store.SaveDM(ctx, alice, bob, "hi bob", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.store.SaveDM(ctx, carol, alice, "hi alice"); err != nil {
+	if _, err := env.store.SaveDM(ctx, carol, alice, "hi alice", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -422,10 +461,10 @@ func TestListDMConversationsUnreadCount(t *testing.T) {
 	alice := env.seedPlayer(t, "alice")
 	bob := env.seedPlayer(t, "bob")
 
-	if _, err := env.store.SaveDM(ctx, bob, alice, "msg 1"); err != nil {
+	if _, err := env.store.SaveDM(ctx, bob, alice, "msg 1", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.store.SaveDM(ctx, bob, alice, "msg 2"); err != nil {
+	if _, err := env.store.SaveDM(ctx, bob, alice, "msg 2", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -445,7 +484,7 @@ func TestReportDM(t *testing.T) {
 	alice := env.seedPlayer(t, "alice")
 	bob := env.seedPlayer(t, "bob")
 
-	dm, _ := env.store.SaveDM(ctx, alice, bob, "offensive dm")
+	dm, _ := env.store.SaveDM(ctx, alice, bob, "offensive dm", nil)
 
 	if err := env.store.ReportDM(ctx, dm.ID, alice, bob); err != nil {
 		t.Fatalf("ReportDM: %v", err)
