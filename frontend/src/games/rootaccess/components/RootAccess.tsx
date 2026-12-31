@@ -598,14 +598,11 @@ export function RootAccess({
         }
         objects={objects}
         bottom={
-          <section
-            className={styles.seat}
-            aria-label={isSpectator ? t('game.spectating') : t('rootaccess.yourHand')}
-          >
+          <div className={styles.seat}>
             <div className={styles.seatInfo}>
-              <div ref={statusRef} className={styles.status}>
+              <div ref={statusRef} className={styles.status} role='status'>
                 {snifferReveal && (
-                  <div className={styles.snifferReveal} role='status'>
+                  <div className={styles.snifferReveal}>
                     <span className={styles.snifferLabel}>{t('rootaccess.youSniffed')}</span>
                     <span className={styles.snifferCard}>
                       {CARD_META[snifferReveal as CardName]?.label ?? snifferReveal}
@@ -667,7 +664,7 @@ export function RootAccess({
                 </div>
               )}
             </div>
-          </section>
+          </div>
         }
       />
 

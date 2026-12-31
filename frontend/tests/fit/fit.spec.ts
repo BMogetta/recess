@@ -197,7 +197,7 @@ const TABLE_OBJECTS: [game: string, scenario: string, piles: number][] = [
   ['borderwatch', 'ordersTargeting', 3],
   ['centralyard', 'mid', 2],
   ['rootaccess', 'mid', 2],
-  ['containmentprotocol', 'mid', 2],
+  ['containmentprotocol', 'mid', 1],
 ]
 
 for (const [game, scenario, piles] of TABLE_OBJECTS) {

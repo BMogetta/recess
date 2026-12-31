@@ -544,7 +544,7 @@
 /* Tablets and phones: the plate sits beside the hand, favors under the
    plate's column; the status bar floats over the board. */
 @container game-table (max-width: 768px) {
-  .seat[data-position="top"] .earned {
+  .seat[data-position="top"] .earned .chip {
     display: none;
   }
   .seat[data-position="bottom"] {

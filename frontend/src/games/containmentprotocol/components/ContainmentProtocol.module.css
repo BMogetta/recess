@@ -39,6 +39,9 @@
   gap: var(--space-3);
   max-width: 100%;
   color: var(--color-text-primary);
+  /* The clue panel centres on the whole row, so an edge teammate's panel
+     never runs off the table. */
+  position: relative;
 }
 
 .teammates[data-hand="5"] {
@@ -59,7 +62,6 @@
 }
 
 .player {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -128,7 +130,7 @@
   flex: none;
 }
 
-/* Opens over the felt under the teammate's hand, so choosing a clue never
+/* Opens over the felt under the teammates' hands, so choosing a clue never
    pushes the table down. */
 .cluePanel {
   position: absolute;

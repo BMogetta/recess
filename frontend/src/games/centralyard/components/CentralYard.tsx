@@ -494,7 +494,7 @@ export function CentralYard({
             insets={{ bottom: statusHeight }}
             tid='cy-stage'
           >
-            <section className={styles.yard} aria-label={t('centralyard.yard')}>
+            <div className={styles.yard}>
               <div className={styles.marketWrap}>
                 <span className={styles.zoneTitle}>{t('centralyard.market')}</span>
                 <div {...testId('cy-market')}>
@@ -518,7 +518,7 @@ export function CentralYard({
                 </div>
               </div>
               {goodsTokens}
-            </section>
+            </div>
           </BoardStage>
         }
         objects={piles}

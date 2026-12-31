@@ -275,7 +275,7 @@ export function ContainmentProtocol({
         }
         board={
           <BoardStage
-            label={t('containmentprotocol.systems')}
+            label={t('containmentprotocol.table')}
             maxFitScale={1.5}
             maxZoom={3}
             insets={{ bottom: statusHeight }}
@@ -289,19 +289,21 @@ export function ContainmentProtocol({
           </BoardStage>
         }
         objects={
-          <div className={styles.deck} {...testId('cp-deck')}>
-            {/* The pile is the anchor drawn cards fly out of; the text names it. */}
-            <span aria-hidden='true'>
-              <CardPile
-                count={state.deck_count}
-                anchorName={DECK_ANCHOR}
-                size='sm'
-                renderBack={renderBack}
-              />
-            </span>
-            <span className={styles.deckLabel}>
-              {t('containmentprotocol.deck', { count: state.deck_count })}
-            </span>
+          <div>
+            <div className={styles.deck} {...testId('cp-deck')}>
+              {/* The pile is the anchor drawn cards fly out of; the text names it. */}
+              <span aria-hidden='true'>
+                <CardPile
+                  count={state.deck_count}
+                  anchorName={DECK_ANCHOR}
+                  size='sm'
+                  renderBack={renderBack}
+                />
+              </span>
+              <span className={styles.deckLabel}>
+                {t('containmentprotocol.deck', { count: state.deck_count })}
+              </span>
+            </div>
           </div>
         }
         bottom={

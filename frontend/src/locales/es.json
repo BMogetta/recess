@@ -1075,6 +1075,7 @@
     "finalRound_one": "Ronda final: queda {{count}} turno",
     "finalRound_other": "Ronda final: quedan {{count}} turnos",
     "systems": "Sistemas",
+    "table": "Mesa",
     "stack": "Sistema {{color}}: {{n}} de 5",
     "score": "Puntaje {{score}}/{{max}}",
     "discardPile": "Descarte",

@@ -71,7 +71,7 @@ export function GameTable({
           </div>
         )}
         <div className={styles.felt} data-objects={objects !== undefined || undefined}>
-          <div className={styles.board} {...testId('gv-board')}>
+          <div className={styles.board} data-gt-board='' {...testId('gv-board')}>
             {board}
             {overlay !== undefined && <div className={styles.overlay}>{overlay}</div>}
           </div>

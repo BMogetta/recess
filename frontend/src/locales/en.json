@@ -1075,6 +1075,7 @@
     "finalRound_one": "Final round: {{count}} turn left",
     "finalRound_other": "Final round: {{count}} turns left",
     "systems": "Systems",
+    "table": "Table",
     "stack": "{{color}} system: {{n}} of 5",
     "score": "Score {{score}}/{{max}}",
     "discardPile": "Discard pile",

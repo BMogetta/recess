@@ -158,7 +158,10 @@ export function TicTacToeBoard({
       : new Map<number, 'win' | 'block'>()
   useGameSounds(ticTacToeSounds, state, ticTacToeSoundEvents)
 
-  const opponent = players.find(p => p.id !== localPlayerId) ?? null
+  const opponentId = state.players.includes(localPlayerId)
+    ? state.players.find(id => id !== localPlayerId)
+    : state.players[0]
+  const opponent = players.find(p => p.id === opponentId) ?? null
   const opponentIsBot = opponent?.is_bot ?? false
   const opponentBotProfile = opponent?.bot_profile
   // Bots are always "there" — presence is only meaningful for humans.
