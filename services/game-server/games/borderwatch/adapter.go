@@ -22,7 +22,12 @@ package borderwatch
 // of step 1, per world and with that probability, each card on the board or
 // in the discard pile (the card stays where it is but may then also sit in
 // the opponent's hand or a deck) and each deck's known tops as a whole (that
-// deck is then shuffled in full).
+// deck is then shuffled in full). The forgotten Troop cards also count as
+// unplayed for that world's move heuristic, claims and evaluation (the
+// formations a side can still reach), so the bot misses claims and
+// misjudges posts the way a player who lost track of the played cards
+// would; without that, the heuristics' exact view of the board would
+// undo most of the forgetting.
 //
 // # Move pruning
 //
@@ -237,6 +242,11 @@ type simState struct {
 	players [2]string
 	t       table
 	plies   int
+	// forgot holds the Troop cards on the board or in the discard pile
+	// that the searching bot forgot in this world (the memory axis). Its
+	// move scores, claims and evaluation treat them as still unplayed;
+	// zero at full memory.
+	forgot troopMask
 }
 
 func (s *simState) Clone() bot.BotGameState {
@@ -340,6 +350,7 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	}
 	out := v.sim
 	out.plies = 0
+	out.forgot = 0
 	o := seatOf(out.players[:], string(observer))
 	if out.t.phase == phaseOver {
 		return &out
@@ -375,6 +386,10 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	recall := func(c Card) {
 		if !forgetting || !a.personality.Forgets(a.float()) {
 			seen(c)
+			return
+		}
+		if c.isTroop() {
+			out.forgot |= 1 << uint(c)
 		}
 	}
 	for i := range t.posts {
@@ -479,7 +494,7 @@ func (a *Adapter) Result(s bot.BotGameState, playerID engine.PlayerID) float64 {
 		}
 		return 0
 	}
-	return evaluate(&ss.t, seat)
+	return evaluate(&ss.t, seat, ss.forgot)
 }
 
 // ApplyMove applies m to a copy of s. A move that is illegal in this
@@ -522,7 +537,7 @@ func (a *Adapter) ValidMoves(s bot.BotGameState) []bot.BotMove {
 	if !ok || ss.t.phase == phaseOver {
 		return nil
 	}
-	return a.prunedMoves(&ss.t, int(ss.t.current))
+	return a.prunedMoves(&ss.t, int(ss.t.current), ss.forgot)
 }
 
 // RolloutPolicy takes the best-ranked move, or a random one with
@@ -548,23 +563,24 @@ type scoredMove struct {
 // the random baseline use it).
 func allLegalMoves(t *table, seat int) []bot.BotMove {
 	var out []bot.BotMove
-	for _, sm := range candidates(t, seat, nil) {
+	for _, sm := range candidates(t, seat, nil, 0) {
 		out = append(out, sm.m)
 	}
 	return out
 }
 
-// prunedMoves is the bot's move list, best first.
-func (a *Adapter) prunedMoves(t *table, seat int) []bot.BotMove {
+// prunedMoves is the bot's move list, best first. forgot is the simState's
+// set of forgotten Troop cards, which the bot believes are still unplayed.
+func (a *Adapter) prunedMoves(t *table, seat int, forgot troopMask) []bot.BotMove {
 	if t.phase == phaseClaim {
-		pool := t.publicPool()
+		pool := t.publicPool() | forgot
 		for i := range t.posts {
 			if t.claimable(seat, i, pool) {
 				return []bot.BotMove{moves().claim[i]}
 			}
 		}
 	}
-	cands := candidates(t, seat, a)
+	cands := candidates(t, seat, a, forgot)
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].s > cands[j].s })
 	limit, perCard := len(cands), len(cands)
 	switch t.phase {
@@ -591,13 +607,15 @@ func (a *Adapter) prunedMoves(t *table, seat int) []bot.BotMove {
 }
 
 // candidates enumerates every legal move of seat. With a non-nil adapter
-// each move also gets its heuristic score.
-func candidates(t *table, seat int, a *Adapter) []scoredMove {
+// each move also gets its heuristic score. Claims are proved against the
+// public pool plus forgot, so a forgetful bot offers only the claims it can
+// prove from what it remembers (a subset of the legal ones).
+func candidates(t *table, seat int, a *Adapter, forgot troopMask) []scoredMove {
 	mv := moves()
 	var out []scoredMove
 	var ctx *scoreCtx
 	if a != nil {
-		ctx = newScoreCtx(t, seat, a.personality)
+		ctx = newScoreCtx(t, seat, a.personality, forgot)
 	}
 	score := func(f func() float64) float64 {
 		if ctx == nil {
@@ -647,7 +665,7 @@ func candidates(t *table, seat int, a *Adapter) []scoredMove {
 	}
 
 	// Start of turn: claims and plays.
-	pool := t.publicPool()
+	pool := t.publicPool() | forgot
 	for i := range t.posts {
 		if t.claimable(seat, i, pool) {
 			out = append(out, scoredMove{m: mv.claim[i], s: 100, card: cardNone})
@@ -736,8 +754,8 @@ type scoreCtx struct {
 	weight [numPosts]float64
 }
 
-func newScoreCtx(t *table, seat int, p bot.PersonalityProfile) *scoreCtx {
-	c := &scoreCtx{t: t, seat: seat, aggr: p.Aggressiveness, risk: p.RiskAversion, pool: t.publicPool()}
+func newScoreCtx(t *table, seat int, p bot.PersonalityProfile, forgot troopMask) *scoreCtx {
+	c := &scoreCtx{t: t, seat: seat, aggr: p.Aggressiveness, risk: p.RiskAversion, pool: t.publicPool() | forgot}
 	for i := range t.posts {
 		w := 1.0
 		for _, j := range [2]int{i - 1, i + 1} {
@@ -981,9 +999,10 @@ func (x *scoreCtx) returnScore(c1, c2 Card) float64 {
 // evaluate estimates seat's winning chances in an unfinished game. Each
 // contested post gets a probability that seat takes it, from claimability
 // and from comparing the best formations both sides can still reach; the
-// chances of a line of three and of a majority follow from those.
-func evaluate(t *table, seat int) float64 {
-	pool := t.publicPool()
+// chances of a line of three and of a majority follow from those. forgot
+// adds the Troop cards a forgetful bot believes are still unplayed.
+func evaluate(t *table, seat int, forgot troopMask) float64 {
+	pool := t.publicPool() | forgot
 	opp := 1 - seat
 	var q [numPosts]float64
 	for i := range t.posts {
