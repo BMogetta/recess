@@ -45,7 +45,6 @@ describe('DeadLettersTab', () => {
     mockAdmin.listDeadLetters.mockResolvedValue({ services: SERVICES })
     mockAdmin.replayDeadLetter.mockResolvedValue(undefined)
     mockAdmin.discardDeadLetter.mockResolvedValue(undefined)
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
 
   it('lists dead letters per service with type, error, attempts and age', async () => {
@@ -80,6 +79,10 @@ describe('DeadLettersTab', () => {
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('deadletter-replay-t1'))
+    const dialog = screen.getByRole('alertdialog', { name: 'Replay this dead letter?' })
+    expect(dialog).toHaveTextContent('The task goes back to its queue.')
+    expect(mockAdmin.replayDeadLetter).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('deadletter-confirm-confirm'))
     await waitFor(() =>
       expect(mockAdmin.replayDeadLetter).toHaveBeenCalledWith({
         service: 'match-service',
@@ -96,16 +99,23 @@ describe('DeadLettersTab', () => {
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('deadletter-discard-t1'))
+    expect(
+      screen.getByRole('alertdialog', { name: 'Discard this dead letter?' }),
+    ).toHaveTextContent('It is deleted without being processed.')
+    expect(screen.getByTestId('deadletter-confirm-confirm')).toHaveClass('btn-danger')
+    fireEvent.click(screen.getByTestId('deadletter-confirm-confirm'))
     await waitFor(() => expect(mockAdmin.discardDeadLetter).toHaveBeenCalled())
     expect(mockAdmin.replayDeadLetter).not.toHaveBeenCalled()
   })
 
   it('does nothing when the confirmation is cancelled', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('deadletter-discard-t1'))
+    fireEvent.click(screen.getByTestId('deadletter-confirm-cancel'))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(mockAdmin.discardDeadLetter).not.toHaveBeenCalled()
+    expect(mockAdmin.listDeadLetters).toHaveBeenCalledTimes(1)
   })
 
   it('reports a failed replay', async () => {
@@ -113,6 +123,7 @@ describe('DeadLettersTab', () => {
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('deadletter-replay-t1'))
+    fireEvent.click(screen.getByTestId('deadletter-confirm-confirm'))
     await waitFor(() => expect(mockToast.showError).toHaveBeenCalled())
   })
 })

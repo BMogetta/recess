@@ -3,6 +3,7 @@ import { admin } from '@/features/admin/api'
 import { PlayerRole, type RoomView } from '@/lib/api'
 import type { Room } from '@/lib/schema-generated.zod'
 import { Avatar } from '@/ui/avatar'
+import { ConfirmDialog } from '@/ui/confirm'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -23,6 +24,7 @@ export function RoomsTab({ callerRole }: Props) {
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [closeReason, setCloseReason] = useState('')
   const [closing, setClosing] = useState(false)
+  const [confirmForceEnd, setConfirmForceEnd] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined)
 
   const fetchRooms = useCallback(() => {
@@ -57,7 +59,6 @@ export function RoomsTab({ callerRole }: Props) {
   async function handleForceEnd(sessionId: string) {
     const reason = closeReason.trim()
     if (!reason) return
-    if (!confirm('Force-end this session? It will count for nobody.')) return
     setClosing(true)
     try {
       await admin.forceEndSession(sessionId, reason)
@@ -69,6 +70,7 @@ export function RoomsTab({ callerRole }: Props) {
       toast.showError(catchToAppError(e))
     } finally {
       setClosing(false)
+      setConfirmForceEnd(false)
     }
   }
 
@@ -152,15 +154,27 @@ export function RoomsTab({ callerRole }: Props) {
                   type='button'
                   className='btn btn-danger btn-sm'
                   disabled={closing || closeReason.trim() === ''}
-                  onClick={() => {
-                    if (selectedRoom.active_session_id) {
-                      handleForceEnd(selectedRoom.active_session_id)
-                    }
-                  }}
+                  onClick={() => setConfirmForceEnd(true)}
                   {...testId('force-end-btn')}
                 >
                   Force End Session
                 </button>
+                {confirmForceEnd && (
+                  <ConfirmDialog
+                    title='Force-end this session?'
+                    message={<p>It ends now as aborted and counts for nobody.</p>}
+                    confirmLabel='Force end'
+                    pendingLabel='Ending...'
+                    pending={closing}
+                    onConfirm={() => {
+                      if (selectedRoom.active_session_id) {
+                        handleForceEnd(selectedRoom.active_session_id)
+                      }
+                    }}
+                    onCancel={() => setConfirmForceEnd(false)}
+                    testId='force-end-dialog'
+                  />
+                )}
               </div>
             )}
         </div>

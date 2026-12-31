@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { admin } from '@/features/admin/api'
 import { type AllowedEmail, PlayerRole } from '@/lib/api'
+import { ConfirmDialog } from '@/ui/confirm'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -17,6 +18,7 @@ export function AllowedEmailsTab({ callerRole }: Props) {
   const [newEmail, setNewEmail] = useState('')
   const [newRole, setNewRole] = useState<Exclude<PlayerRole, 'owner'>>(PlayerRole.Player)
   const [addError, setAddError] = useState<AppError | null>(null)
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null)
 
   useEffect(() => {
     admin
@@ -39,7 +41,7 @@ export function AllowedEmailsTab({ callerRole }: Props) {
   }
 
   async function handleRemove(email: string) {
-    if (!confirm(`Remove ${email} from whitelist?`)) return
+    setPendingRemove(null)
     try {
       await admin.removeEmail(email)
       setEntries(prev => prev.filter(e => e.email !== email))
@@ -116,7 +118,7 @@ export function AllowedEmailsTab({ callerRole }: Props) {
                   <button
                     type='button'
                     className={`btn btn-ghost ${styles.removeBtn}`}
-                    onClick={() => handleRemove(e.email)}
+                    onClick={() => setPendingRemove(e.email)}
                     {...testId(`remove-email-${e.email}`)}
                   >
                     Remove
@@ -126,6 +128,17 @@ export function AllowedEmailsTab({ callerRole }: Props) {
             ))}
           </tbody>
         </table>
+      )}
+
+      {pendingRemove && (
+        <ConfirmDialog
+          title='Remove from whitelist?'
+          message={<p>{pendingRemove} can no longer sign up unless invited again.</p>}
+          confirmLabel='Remove'
+          onConfirm={() => handleRemove(pendingRemove)}
+          onCancel={() => setPendingRemove(null)}
+          testId='remove-email-dialog'
+        />
       )}
     </div>
   )

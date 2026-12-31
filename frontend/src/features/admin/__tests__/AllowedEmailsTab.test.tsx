@@ -84,4 +84,44 @@ describe('AllowedEmailsTab', () => {
 
     await waitFor(() => expect(screen.getByText('Invalid email')).toBeInTheDocument())
   })
+
+  it('asks before removing an email and removes it on confirm', async () => {
+    mockAdmin.removeEmail.mockResolvedValue(undefined)
+    render(<AllowedEmailsTab callerRole='owner' />)
+    await waitFor(() => expect(screen.getByTestId('emails-table')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('remove-email-alice@test.com'))
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove from whitelist?' })
+    expect(dialog).toHaveTextContent('alice@test.com')
+    expect(mockAdmin.removeEmail).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByTestId('remove-email-dialog-confirm'))
+    await waitFor(() => expect(mockAdmin.removeEmail).toHaveBeenCalledWith('alice@test.com'))
+    await waitFor(() => expect(screen.queryByText('alice@test.com')).not.toBeInTheDocument())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the email when the removal is cancelled', async () => {
+    render(<AllowedEmailsTab callerRole='owner' />)
+    await waitFor(() => expect(screen.getByTestId('emails-table')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('remove-email-alice@test.com'))
+    fireEvent.click(screen.getByTestId('remove-email-dialog-cancel'))
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockAdmin.removeEmail).not.toHaveBeenCalled()
+    expect(screen.getByText('alice@test.com')).toBeInTheDocument()
+  })
+
+  it('reports a failed removal', async () => {
+    mockAdmin.removeEmail.mockRejectedValue(new Error('remove failed'))
+    render(<AllowedEmailsTab callerRole='owner' />)
+    await waitFor(() => expect(screen.getByTestId('emails-table')).toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('remove-email-alice@test.com'))
+    fireEvent.click(screen.getByTestId('remove-email-dialog-confirm'))
+
+    await waitFor(() => expect(mockToast.showError).toHaveBeenCalled())
+    expect(screen.getByText('alice@test.com')).toBeInTheDocument()
+  })
 })

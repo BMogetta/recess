@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { admin, type DeadLetter, type DeadLetterService } from '@/features/admin/api'
+import { ConfirmDialog } from '@/ui/confirm'
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
@@ -18,6 +19,20 @@ function age(iso: string | undefined, now: number): string {
 
 const keyOf = (service: string, d: DeadLetter) => `${service}/${d.kind}/${d.source}/${d.id}`
 
+/** A replay or discard waiting for the admin to confirm it. */
+interface PendingAction {
+  service: string
+  letter: DeadLetter
+  replay: boolean
+}
+
+function effectOf({ service, letter, replay }: PendingAction): string {
+  if (!replay) return 'It is deleted without being processed.'
+  return letter.kind === 'stream'
+    ? `${service} runs its handler on this event again.`
+    : 'The task goes back to its queue.'
+}
+
 /**
  * Dead letters of every service: Redis Streams entries a consumer group gave
  * up on and archived Asynq tasks. Replay hands one back to its service (the
@@ -31,6 +46,7 @@ export function DeadLettersTab() {
   const [busy, setBusy] = useState<string | null>(null)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const [now, setNow] = useState(() => Date.now())
+  const [pending, setPending] = useState<PendingAction | null>(null)
 
   const fetchAll = useCallback(() => {
     setLoading(true)
@@ -48,14 +64,8 @@ export function DeadLettersTab() {
     fetchAll()
   }, [fetchAll])
 
-  async function act(service: string, d: DeadLetter, replay: boolean) {
-    const what = replay ? 'Replay' : 'Discard'
-    const effect = replay
-      ? d.kind === 'stream'
-        ? `${service} runs its handler on this event again.`
-        : 'The task goes back to its queue.'
-      : 'It is deleted without being processed.'
-    if (!confirm(`${what} this dead letter? ${effect}`)) return
+  async function act({ service, letter: d, replay }: PendingAction) {
+    setPending(null)
     const key = keyOf(service, d)
     setBusy(key)
     try {
@@ -183,7 +193,7 @@ export function DeadLettersTab() {
                       type='button'
                       className='btn btn-secondary btn-sm'
                       disabled={busy !== null}
-                      onClick={() => act(svc.service, d, true)}
+                      onClick={() => setPending({ service: svc.service, letter: d, replay: true })}
                       {...testId(`deadletter-replay-${d.id}`)}
                     >
                       Replay
@@ -192,7 +202,7 @@ export function DeadLettersTab() {
                       type='button'
                       className='btn btn-danger btn-sm'
                       disabled={busy !== null}
-                      onClick={() => act(svc.service, d, false)}
+                      onClick={() => setPending({ service: svc.service, letter: d, replay: false })}
                       {...testId(`deadletter-discard-${d.id}`)}
                     >
                       Discard
@@ -208,6 +218,18 @@ export function DeadLettersTab() {
           </ul>
         </section>
       ))}
+
+      {pending && (
+        <ConfirmDialog
+          title={pending.replay ? 'Replay this dead letter?' : 'Discard this dead letter?'}
+          message={<p>{effectOf(pending)}</p>}
+          confirmLabel={pending.replay ? 'Replay' : 'Discard'}
+          danger={!pending.replay}
+          onConfirm={() => act(pending)}
+          onCancel={() => setPending(null)}
+          testId='deadletter-confirm'
+        />
+      )}
     </div>
   )
 }
