@@ -265,7 +265,7 @@ Keyboard shortcuts: one action catalog built on `@tanstack/react-hotkeys` (`APP_
 ##### Player preferences
 
 Settings > Appearance preferences (font family and size, accent, density,
-hand card size, table perspective, high contrast, colour vision palette, animation speed) apply through tokens
+hand card size, table style, table perspective, high contrast, colour vision palette, animation speed) apply through tokens
 only: `applyPreferences` (`src/lib/preferences.ts`) mirrors each one onto a
 `data-*` attribute of `<html>`, and `src/styles/preferences.css` (loaded after
 `global.css`) maps the attributes to token values for each of the four themes.

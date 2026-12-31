@@ -107,11 +107,23 @@ export function Room({ roomId }: { roomId: string }) {
     toastRef.current = toast
   }, [toast])
 
+  // Room fetches overlap (mount, socket connect, room_subscribed, roster
+  // events) and can resolve out of order: only a response newer than the last
+  // applied one may replace the view.
+  const refreshSeqRef = useRef(0)
+  const appliedSeqRef = useRef(0)
+
   const refresh = useCallback(() => {
+    const seq = ++refreshSeqRef.current
+    const startedAtRev = useRoomStore.getState().settingsRev
     rooms
       .get(roomId)
       .then(v => {
-        useRoomStore.setState({ view: v, settings: v.settings ?? {} })
+        // A response for the previous room (the route keeps this component
+        // mounted across room ids) must not land on the new one.
+        if (seq < appliedSeqRef.current || v.room.id !== roomId) return
+        appliedSeqRef.current = seq
+        useRoomStore.getState().applyView(v, startedAtRev)
       })
       .catch(e => {
         const err = catchToAppError(e)
