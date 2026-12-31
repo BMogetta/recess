@@ -1,0 +1,90 @@
+/* Access Tokens: hex security chips. Earned ones are solid and hold a key,
+   locked slots are dashed and hold a padlock, so the state reads without
+   colour. Strokes come from the theme accent like the card emblems. */
+
+.track {
+  --access-token-size: 20px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.track[data-size="sm"] {
+  --access-token-size: 14px;
+}
+
+.track[data-size="lg"] {
+  --access-token-size: 26px;
+}
+
+/* Narrow tables squeeze the seat plates: medium tokens step down so a
+   row of them still fits beside the count. Below 16px the glyphs blur. */
+@container game-table (max-width: 640px) {
+  .track[data-size="md"] {
+    --access-token-size: 16px;
+  }
+}
+
+.token {
+  display: block;
+  flex-shrink: 0;
+  width: var(--access-token-size);
+  height: var(--access-token-size);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hex {
+  stroke-width: 1.5;
+}
+
+.glyph {
+  stroke-width: 1.75;
+}
+
+.token[data-state="earned"] .hex {
+  fill: color-mix(in srgb, var(--color-interactive) 22%, transparent);
+  stroke: var(--color-interactive);
+}
+
+.token[data-state="earned"] .glyph {
+  stroke: var(--color-interactive);
+}
+
+.token[data-state="earned"] {
+  filter: drop-shadow(0 0 3px var(--color-interactive-glow));
+}
+
+.token[data-state="locked"] .hex {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 2.5 2;
+}
+
+.token[data-state="locked"] .glyph {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+
+/* Unlock flourish on a token just earned. Only set when motion is allowed;
+   the duration still follows the animation speed preference. */
+.token[data-fresh] {
+  animation: unlock calc(600ms * var(--motion-scale)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes unlock {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.5) rotate(-60deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.25) rotate(8deg);
+    filter: drop-shadow(0 0 8px var(--color-interactive));
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}

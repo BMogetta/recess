@@ -196,25 +196,15 @@
 
 .tokens {
   display: flex;
-  gap: 3px;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.token {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid var(--color-interactive-dim);
-  background: transparent;
-}
-
-.tokenFilled {
-  background: radial-gradient(
-    circle at 35% 30%,
-    var(--color-interactive-hover) 0%,
-    var(--color-interactive) 60%
-  );
-  border-color: var(--color-interactive);
-  box-shadow: 0 0 6px var(--color-interactive-glow);
+.tokenCount {
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Opponent face-down hand: real kit cards, so plays fly out of it. */
@@ -273,5 +263,13 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-1);
+  }
+}
+
+/* Phone tables leave the own plate a column about as wide as five tokens:
+   the tokens alone carry the count there (the track keeps its name). */
+@container game-table (max-width: 640px) {
+  .local .tokenCount {
+    display: none;
   }
 }

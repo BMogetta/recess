@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { AccessTokenTrack } from './AccessToken'
 import { CardDisplay, type CardName } from './CardDisplay'
 import styles from './LobbyPreview.module.css'
 import { tokensToWinFor } from './tokens'
@@ -36,14 +37,7 @@ export function RootAccessLobbyPreview({ variant = 'hero' }: { variant?: 'hero' 
       </div>
       {variant === 'hero' && (
         <div className={styles.tokens}>
-          {Array.from({ length: TOKENS_TO_WIN }, (_, i) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional
-              key={i}
-              className={styles.token}
-              data-filled={i < TOKENS_HELD || undefined}
-            />
-          ))}
+          <AccessTokenTrack count={TOKENS_HELD} total={TOKENS_TO_WIN} size='lg' />
         </div>
       )}
     </div>

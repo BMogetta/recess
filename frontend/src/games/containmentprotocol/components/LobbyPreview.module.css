@@ -55,19 +55,6 @@
   margin-inline-start: 3cqw;
 }
 
-.token {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1px solid var(--color-sheet-tint-blue);
-  background: var(--color-sheet-tint-blue);
-}
-
-.token[data-spent] {
-  background: transparent;
-  opacity: 0.5;
-}
-
 /* Systems come online one after another. */
 @media (prefers-reduced-motion: no-preference) {
   .root[data-variant="hero"] .slot {

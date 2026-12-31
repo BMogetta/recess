@@ -40,12 +40,12 @@ describe('PlayerBoard', () => {
     expect(screen.queryByText('▶')).not.toBeInTheDocument()
   })
 
-  it('renders correct number of filled tokens', () => {
+  it('draws earned and locked tokens and names the count once', () => {
     render(<PlayerBoard {...baseProps} tokens={3} tokensToWin={7} />)
-    const filled = document.querySelectorAll('[aria-label="Token earned"]')
-    const pending = document.querySelectorAll('[aria-label="Token pending"]')
-    expect(filled).toHaveLength(3)
-    expect(pending).toHaveLength(4)
+    const track = screen.getByRole('img', { name: 'Access Tokens: 3 of 7' })
+    expect(track.querySelectorAll('[data-state="earned"]')).toHaveLength(3)
+    expect(track.querySelectorAll('[data-state="locked"]')).toHaveLength(4)
+    expect(screen.getByTestId('ra-tokens-p1')).toHaveTextContent('3/7')
   })
 
   it('renders Protected badge when protected', () => {

@@ -4,6 +4,7 @@ import { OpponentHand } from '@/ui/cards'
 import { DimOverlay, useHintsEnabled } from '@/ui/hints'
 import { SeatReaction } from '@/ui/reactions'
 import { testId } from '@/utils/testId'
+import { AccessTokenTrack } from './AccessToken'
 import styles from './PlayerBoard.module.css'
 import { DECK_ANCHOR, handAnchor } from './useCardIds'
 
@@ -134,16 +135,15 @@ export function PlayerBoard({
           </div>
         </div>
 
-        <div className={styles.tokens}>
-          {Array.from({ length: tokensToWin }).map((_, i) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional and index-keyed by design
-              key={i}
-              className={[styles.token, i < tokens ? styles.tokenFilled : ''].join(' ')}
-              role='img'
-              aria-label={i < tokens ? t('rootaccess.tokenEarned') : t('rootaccess.tokenPending')}
-            />
-          ))}
+        <div className={styles.tokens} {...testId(`ra-tokens-${playerId}`)}>
+          <AccessTokenTrack
+            count={tokens}
+            total={tokensToWin}
+            label={t('rootaccess.tokensLabel', { current: tokens, total: tokensToWin })}
+          />
+          <span className={styles.tokenCount} aria-hidden='true'>
+            {t('rootaccess.tokenCount', { current: tokens, total: tokensToWin })}
+          </span>
         </div>
 
         {!isLocal && handSize > 0 && !isEliminated && (
