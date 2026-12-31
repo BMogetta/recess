@@ -38,3 +38,19 @@ func EnvInt(key string, defaultValue int) int {
 	}
 	return n
 }
+
+// EnvBool returns the boolean value of the environment variable (any form
+// strconv.ParseBool accepts), or the default when it is unset or not a
+// boolean (logged).
+func EnvBool(key string, defaultValue bool) bool {
+	v := os.Getenv(key)
+	if v == "" {
+		return defaultValue
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		slog.Warn("env var is not a boolean, using default", "key", key, "default", defaultValue)
+		return defaultValue
+	}
+	return b
+}
