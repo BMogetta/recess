@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { MouseEvent, ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/lib/i18n'
 import { defaultAvatarSpec } from '@/ui/avatar'
 import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { Popover } from '@/ui/popover'
@@ -248,6 +249,17 @@ describe('PendingRequestItem', () => {
     render(<PendingRequestItem {...defaults} pending={true} />)
     expect(screen.getByTestId('accept-btn')).toBeDisabled()
     expect(screen.getByTestId('decline-btn')).toBeDisabled()
+  })
+
+  it('labels Accept and Decline in the player language', async () => {
+    await i18n.changeLanguage('es')
+    render(<PendingRequestItem {...defaults} />)
+    expect(screen.getByTestId('accept-btn')).toHaveTextContent('Aceptar')
+    expect(screen.getByTestId('decline-btn')).toHaveTextContent('Rechazar')
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
   })
 
   it('renders the requester avatar', () => {

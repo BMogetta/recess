@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { testId } from '@/utils/testId'
 import styles from './FriendsPanel.module.css'
@@ -20,6 +21,7 @@ export function PendingRequestItem({
   onDecline,
   pending,
 }: PendingRequestItemProps) {
+  const { t } = useTranslation()
   return (
     <div className={styles.friendRow} {...testId(`pending-${requesterId}`)}>
       <Avatar playerId={requesterId} spec={avatar} size='sm' />
@@ -32,7 +34,7 @@ export function PendingRequestItem({
           disabled={pending}
           {...testId('accept-btn')}
         >
-          Accept
+          {t('friends.accept')}
         </button>
         <button
           type='button'
@@ -41,7 +43,7 @@ export function PendingRequestItem({
           disabled={pending}
           {...testId('decline-btn')}
         >
-          Decline
+          {t('friends.decline')}
         </button>
       </div>
     </div>

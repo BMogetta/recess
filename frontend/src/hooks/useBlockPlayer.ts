@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { type BlockedPlayer, blocks } from '@/features/friends/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
@@ -18,6 +19,7 @@ import { catchToAppError } from '@/utils/errors'
  * The client-side list is only for the Settings > Blocked Players UI.
  */
 export function useBlockPlayer() {
+  const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
   const toast = useToast()
   const qc = useQueryClient()
@@ -43,7 +45,7 @@ export function useBlockPlayer() {
       // Remove from friends list since blocking removes friendship server-side
       qc.invalidateQueries({ queryKey: keys.friends(player.id) })
       qc.invalidateQueries({ queryKey: keys.friendsPending(player.id) })
-      toast.showInfo(`${username} has been blocked.`)
+      toast.showInfo(t('friends.blocked', { username }))
     },
     onError: e => toast.showError(catchToAppError(e)),
   })
@@ -56,7 +58,7 @@ export function useBlockPlayer() {
       const updated = current.filter(b => b.id !== targetId)
       qc.setQueryData<BlockedPlayer[]>(keys.blockedPlayers(player.id), updated)
       const removed = current.find(b => b.id === targetId)
-      toast.showInfo(`${removed?.username ?? 'Player'} has been unblocked.`)
+      toast.showInfo(t('friends.unblocked', { username: removed?.username ?? t('common.player') }))
     },
     onError: e => toast.showError(catchToAppError(e)),
   })
