@@ -115,6 +115,36 @@ jobs:
           # services are clean and stay fully gated.
           only-new-issues: ${{ matrix.module.name == 'shared' }}
 
+  # Fails when `go mod tidy` would change the module's go.mod or go.sum (an
+  # import change left them stale). Tidy resolves each module on its own,
+  # through its replace directive for shared, not through go.work. Same
+  # module selection as lint, so it only runs on Go changes.
+  go-tidy:
+    name: "Tidy: ${{ matrix.module.name }}"
+    needs: changes
+    if: ${{ needs.changes.outputs.go-modules != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: true
+          cache-dependency-path: ${{ matrix.module.dir }}/go.sum
+      - name: go mod tidy -diff
+        working-directory: ${{ matrix.module.dir }}
+        env:
+          MODULE_DIR: ${{ matrix.module.dir }}
+        run: |
+          if ! go mod tidy -diff; then
+            echo "::error title=Untidy module::$MODULE_DIR: run 'go mod tidy' in $MODULE_DIR and commit go.mod and go.sum"
+            exit 1
+          fi
+
   # Container-backed tests share one Postgres and one Redis container per
   # package (shared/testutil), so their cost is mostly the -race build. The
   # setup-go cache keeps the module and build caches between runs. It is
@@ -383,7 +413,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, gitleaks, compose-validate]
+    needs: [changes, paths-filters, go-lint, go-tidy, go-test, go-vuln, db-migrations, frontend-ci, schema-drift, gitleaks, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -40,8 +40,9 @@ Order matters for two settings on a new repo:
   `grep -rnE 'uses:\s*[^ #]+' .github/workflows | grep -vE '@[0-9a-f]{40}|uses:\s*\./'`
   (must print nothing; local reusable workflows are exempt).
 - **Required checks**: the `main protection` ruleset requires `CI Success`,
-  `CodeQL: go`, `CodeQL: javascript-typescript` and `Playwright E2E`. Push
-  the workflows first, or the first PR waits on checks that never report.
+  `CodeQL: go`, `CodeQL: javascript-typescript`, `Playwright E2E`,
+  `Dependency review` and `PR title`. Push the workflows first, or the first
+  PR waits on checks that never report.
 - **Release tag bypass**: `rulesets/release-tags.json` names the release bot
   App by its App ID. With a new App, put its App ID in `actor_id` before
   applying, or release-please cannot create tags.
@@ -100,6 +101,22 @@ trigger, which could post a skipped run over a failed one
 ([troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)).
 A flaky E2E run now blocks a merge until it is re-run, which is the safe way
 to fail; auto-merge waits for it.
+
+The other two checks gate what a PR brings in and what it writes to `main`:
+
+- `Dependency review` (`dependency-review.yml`) runs on every PR and fails
+  when the PR adds or upgrades a dependency with a known vulnerability of
+  severity `high` or above, or with a license outside the allow list (MIT,
+  Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, 0BSD, Unlicense,
+  BlueOak-1.0.0; no GPL or AGPL). Exceptions are per package and documented
+  in the workflow header (today only `caniuse-lite`, CC-BY-4.0 data).
+- `PR title` (`pr-title.yml`) fails when the title is not a Conventional
+  Commit with a type from the `pr-labels.yml` list. With squash merges the
+  title is the commit release-please reads. It re-runs on `edited`, so
+  fixing the title passes without a new push.
+
+`go mod tidy` is checked inside CI (`Tidy: <module>` jobs, part of
+`CI Success`), so it needs no ruleset entry.
 
 Emergency direct push: set the ruleset to disabled
 (`gh api repos/OWNER/NAME/rulesets/ID -X PUT -f enforcement=disabled`), push,

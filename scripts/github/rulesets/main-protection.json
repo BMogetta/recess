@@ -53,6 +53,12 @@
           },
           {
             "context": "Playwright E2E"
+          },
+          {
+            "context": "Dependency review"
+          },
+          {
+            "context": "PR title"
           }
         ]
       }

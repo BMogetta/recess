@@ -1,0 +1,41 @@
+name: Dependency review
+
+# Fails a pull request that adds or upgrades a dependency with a known
+# vulnerability of severity high or above, or with a license outside the
+# allow list. Only dependencies the PR changes are checked, so existing ones
+# never block a PR. Required on main (scripts/github/rulesets/main-protection.json).
+#
+# Runs on every PR: it reads the dependency graph diff through the API, takes
+# seconds and needs no checkout of PR code. No `edited` trigger: a title edit
+# would post a new run over a failed one (GitHub evaluates only the latest run
+# per workflow for a required check).
+#
+# License allow list: permissive licenses only, no GPL or AGPL. Exceptions are
+# per package, never per license:
+#   - caniuse-lite is CC-BY-4.0 (browser support data, pulled in by the build
+#     tooling); CC-BY is not a software license and stays off the list.
+# A license the dependency graph cannot detect is reported, not failed.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+concurrency:
+  group: dependency-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, 0BSD, Unlicense, BlueOak-1.0.0
+          allow-dependencies-licenses: pkg:npm/caniuse-lite
