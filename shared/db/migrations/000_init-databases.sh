@@ -12,4 +12,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
     CREATE USER unleash WITH PASSWORD '${UNLEASH_DB_PASSWORD}';
     CREATE DATABASE unleash OWNER unleash;
     GRANT ALL PRIVILEGES ON DATABASE unleash TO unleash;
+    -- Only its owner connects (it holds Unleash API tokens): the read-only
+    -- tooling role from 998 reads every database it can connect to.
+    REVOKE CONNECT ON DATABASE unleash FROM PUBLIC;
 EOSQL

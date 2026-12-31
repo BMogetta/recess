@@ -23,6 +23,11 @@ and their first grants.
 | `svc_rating` | rating-service | `public`, `ratings` |
 | `svc_notification` | notification-service | `public` |
 
+`public.task_outbox` is the one table two services write: game-server and
+chat-service both relay Asynq tasks from it, each claiming only the rows of
+its own `producer`. The grant cannot tell the rows apart, so either role can
+reach the other's.
+
 match-service and ws-gateway have no database access. bot-runner's dev-only
 username lookup reads `players` with game-server's role.
 

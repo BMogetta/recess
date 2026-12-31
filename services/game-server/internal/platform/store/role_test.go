@@ -26,7 +26,7 @@ func TestRoleRunsUncoveredQueries(t *testing.T) {
 		t.Fatalf("CreatePlayer: %v", err)
 	}
 	// UpdatePlayerAvatar wraps a nil error into a non-nil one (it has no
-	// caller yet), so check the row instead of the returned error.
+	// caller yet, #789), so check the row instead of the returned error.
 	_ = s.UpdatePlayerAvatar(ctx, p.ID, "https://example.com/a.png")
 	var avatar *string
 	if err := pgxQueryRow(t, dsn, `SELECT avatar_url FROM players WHERE id = $1`, p.ID).Scan(&avatar); err != nil {

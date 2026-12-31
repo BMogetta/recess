@@ -13,11 +13,16 @@ set -e
 #
 # claude_mcp_ro is a read-only login for local tooling (Postgres MCP,
 # Grafana): pg_read_all_data reads every table, now and after later
-# migrations, and writes nothing.
+# migrations, and writes nothing. It is cluster-wide, so 000 closes the
+# unleash database to roles other than its owner.
+
+# Checked here: a failure inside the $(pw ...) substitutions below would not
+# stop the script, and the roles would get an empty password.
+: "${RECESS_DB_PASSWORD:?RECESS_DB_PASSWORD is not set}"
 
 pw() {
   local v="${1}_DB_PASSWORD"
-  printf '%s' "${!v:-${RECESS_DB_PASSWORD:?RECESS_DB_PASSWORD is not set}}"
+  printf '%s' "${!v:-$RECESS_DB_PASSWORD}"
 }
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname recess \

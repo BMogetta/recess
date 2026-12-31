@@ -544,10 +544,11 @@ services:
     image: edoburu/pgbouncer:latest
     profiles: ["production"]
     environment:
-      # The user here is pgbouncer's auth_user: it looks up each service
-      # login role's SCRAM secret with auth_query, so every service still
-      # connects to Postgres as its own role. Reading pg_shadow needs the
-      # superuser.
+      # The image's entrypoint makes the user here the database entry's
+      # auth_user (no forced server user): pgbouncer looks up each service
+      # login role's SCRAM secret with its default auth_query, so every
+      # service still connects to Postgres as its own role. The lookup
+      # reads pg_authid, which needs the superuser.
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/recess
       MAX_CLIENT_CONN: 200
       DEFAULT_POOL_SIZE: 20

@@ -36,9 +36,15 @@
 -- Tables no service uses yet (room_invitations, tournaments and their
 -- children) get no grant. shared/db/roles_test.go checks this list.
 --
--- Additive for data. Breaking for deployments: service DSNs must move to
--- login roles that are members of these group roles (docs/architecture.md,
--- "Database roles").
+-- task_outbox is shared by game-server and chat-service (rows keyed by
+-- producer), so both roles can reach each other's rows; each relay only
+-- claims its own.
+--
+-- Additive for data. Prerequisite for deployments: the role running the
+-- migrations needs CREATEROLE, or the six group roles must exist before
+-- this file runs; otherwise it fails and leaves schema_migrations dirty at
+-- 29. Services keep working on their current DSN until each moves to a
+-- login role in its group role (shared/db/README.md).
 -- =============================================================================
 
 DO $$
