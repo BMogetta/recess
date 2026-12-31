@@ -12,9 +12,22 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => vi.fn(),
 }))
 
+// Players blocked on the server: a block call adds to it, so the refetch
+// after the mutation keeps the profile showing Unblock.
+let blockedIds: string[] = []
 vi.mock('@/features/friends/api', () => ({
   blocks: {
-    block: (...args: unknown[]) => mockBlock(...args),
+    list: async () =>
+      blockedIds.map(id => ({
+        player_id: id,
+        username: id,
+        avatar: { version: 1, style: 'lorelei', options: {} },
+        blocked_at: '2026-12-01T00:00:00Z',
+      })),
+    block: async (playerId: string, targetId: string) => {
+      await mockBlock(playerId, targetId)
+      blockedIds = [...blockedIds, targetId]
+    },
     unblock: vi.fn(),
   },
 }))
@@ -51,8 +64,35 @@ async function blockButton() {
 }
 
 describe('Profile block action', () => {
+  it('shows no block action until the block list has loaded', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>(r => {
+      release = r
+    })
+    const { blocks } = await import('@/features/friends/api')
+    const list = blocks.list
+    blocks.list = async (playerId: string) => {
+      await gate
+      return list(playerId)
+    }
+    blockedIds = ['p-ada']
+    renderProfile()
+    await screen.findByText('ada', { exact: false })
+    expect(screen.queryByTestId('profile-block-btn')).toBeNull()
+    release()
+    expect(await screen.findByTestId('profile-unblock-btn')).toBeInTheDocument()
+    blocks.list = list
+  })
+
+  it('shows Unblock for a player blocked before the reload', async () => {
+    blockedIds = ['p-ada']
+    renderProfile()
+    expect(await screen.findByTestId('profile-unblock-btn')).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     mockBlock.mockReset().mockResolvedValue({})
+    blockedIds = []
     useAppStore.setState({
       player: { id: 'p-me', username: 'me', role: 'player', is_bot: false, created_at: '' },
     })

@@ -186,7 +186,8 @@
       "quiet": "Quiet {{start}} to {{end}}",
       "notifications": "{{on}} of {{total}} on, sound {{sound}}",
       "privacy": "DMs: {{dms}}, blocked: {{blocked}}"
-    }
+    },
+    "blockedPlayersError": "Couldn't load your blocked players."
   },
   "lobby": {
     "openRooms": "Open Rooms",

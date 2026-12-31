@@ -149,7 +149,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 export function Settings({ onClose }: Props) {
   const settings = useSettingsStore(s => s.settings)
   const change = usePlayerSettingChange()
-  const { blockedPlayers, unblock, unblockPending } = useBlockPlayer()
+  const { blockedPlayers, blockedError, retryBlocked, unblock, unblockPending } = useBlockPlayer()
   const { t } = useTranslation()
   // Default off: until an invite flow exists the option has nothing to block.
   const gameInvitesEnabled = useFlag(Flags.GameInvitesEnabled)
@@ -578,23 +578,35 @@ export function Settings({ onClose }: Props) {
                 blockedPlayers.length === 0 ? undefined : t('settings.blockedPlayersDescription')
               }
             >
-              {blockedPlayers.length === 0 ? (
+              {blockedError && blockedPlayers.length === 0 ? (
+                <div className={styles.emptyBlocked} role='alert'>
+                  <p>{t('settings.blockedPlayersError')}</p>
+                  <button
+                    type='button'
+                    className='btn btn-ghost btn-sm'
+                    onClick={() => retryBlocked()}
+                    {...testId('blocked-players-retry')}
+                  >
+                    {t('common.tryAgain')}
+                  </button>
+                </div>
+              ) : blockedPlayers.length === 0 ? (
                 <p className={styles.emptyBlocked}>{t('settings.noBlockedPlayers')}</p>
               ) : (
                 blockedPlayers.map(bp => (
                   <div
-                    key={bp.id}
+                    key={bp.player_id}
                     className={styles.blockedRow}
-                    {...testId(`blocked-player-${bp.id}`)}
+                    {...testId(`blocked-player-${bp.player_id}`)}
                   >
-                    <Avatar playerId={bp.id} spec={bp.avatar} size='sm' />
+                    <Avatar playerId={bp.player_id} spec={bp.avatar} size='sm' />
                     <span className={styles.blockedName}>{bp.username}</span>
                     <button
                       type='button'
                       className='btn btn-ghost btn-sm'
-                      onClick={() => unblock(bp.id)}
+                      onClick={() => unblock(bp.player_id)}
                       disabled={unblockPending}
-                      {...testId(`unblock-btn-${bp.id}`)}
+                      {...testId(`unblock-btn-${bp.player_id}`)}
                     >
                       {unblockPending ? '...' : t('settings.unblock')}
                     </button>
