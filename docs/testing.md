@@ -509,7 +509,7 @@ worker can change at the same time:
 | Bot | `bot.spec.ts` | — | Playing against bot opponents |
 | Containment Protocol | `containment-protocol.spec.ts` | 1 | One human and two bots play a live cooperative game to its end and see the team outcome |
 | Lobby | `lobby.spec.ts` | — | Room list, game selection, join by code |
-| Feature flags | `flags-*.spec.ts` | 4 | Maintenance mode, chat on/off, per-game toggle, admin devtools capability |
+| Feature flags | `flags-*.spec.ts` | 4 | Maintenance mode, chat on/off (room chat and DMs), per-game toggle, admin devtools capability |
 
 ### Feature flag specs
 
@@ -519,7 +519,7 @@ what the services and the browser do with them:
 | Spec | Flag | Checks |
 |------|------|--------|
 | `flags-maintenance.spec.ts` | `maintenance-mode` on | writes answer 503 `maintenance`, reads pass, the maintenance banner shows |
-| `flags-chat.spec.ts` | `chat-enabled` off | room messages answer 503 `chat_disabled`, history still loads, the chat shows its paused state |
+| `flags-chat.spec.ts` | `chat-enabled` off | room messages and DMs answer 503 `chat_disabled`, room history still loads, the room chat and an open DM conversation show their paused state, and both inputs return once the flag is back on |
 | `flags-game-toggle.spec.ts` | `game-rootaccess-enabled` off | `GET /api/v1/games` and the lobby drop Root Access |
 | `flags-devtools.spec.ts` | `devtools-for-admins` on | `/auth/me/capabilities` grants devtools to the owner only, never to a player or a manager |
 
