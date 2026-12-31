@@ -91,11 +91,17 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # The service keeps the name redis (REDIS_URL hosts, the redis_* code and
+  # docs) but runs Valkey 9, a Redis-compatible server, pinned to the
+  # multi-arch index digest. Testcontainers (shared/testutil/redistest.go)
+  # runs the same image; keep them in step.
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: redis
     command:
-      - redis-server
+      # valkey-server, not the redis-server alias: the image entrypoint only
+      # drops root for a command named valkey-server.
+      - valkey-server
       - --requirepass
       - "${REDIS_PASSWORD:-recess}"
       - --appendonly
@@ -104,16 +110,19 @@ services:
       - "200mb"
       - --maxmemory-policy
       - "allkeys-lru"
-    # Loopback-only on a high port for local MCP/CLI access (redis-cli,
-    # Redis MCP). Not exposed to the LAN or via cloudflared.
+    # Loopback-only on a high port for local MCP/CLI access (valkey-cli or
+    # redis-cli, Redis MCP). Not exposed to the LAN or via cloudflared.
     ports:
       - "127.0.0.1:56379:6379"
     networks:
       - data_network
     volumes:
-      - redis_data:/data
+      # A new volume name, so a Redis 7.4 append-only file (RDB format 12,
+      # refused by Valkey's default rdb-version-check strict) never reaches
+      # the server.
+      - valkey_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-recess}", "ping"]
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-recess}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -296,6 +305,6 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
+  valkey_data:
   traefik_certs:
   pg_backups:

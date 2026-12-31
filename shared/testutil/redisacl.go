@@ -82,13 +82,13 @@ var (
 	aclErr    error
 )
 
-// NewACLRedis creates the documented ACL user on a Redis 7 server reserved
-// for ACL tests and returns its connection details. The server is shared by
-// every call in one test binary and runs on database 0, the database the
-// services use, so the documented line is applied exactly as written (no
-// SELECT). Each call flushes the server, deletes the users of earlier calls
-// and resets the ACL log, so ACL tests in one package must not run in
-// parallel. Call Main from TestMain to stop the container.
+// NewACLRedis creates the documented ACL user on a server (redisImage)
+// reserved for ACL tests and returns its connection details. The server is
+// shared by every call in one test binary and runs on database 0, the
+// database the services use, so the documented line is applied exactly as
+// written (no SELECT). Each call flushes the server, deletes the users of
+// earlier calls and resets the ACL log, so ACL tests in one package must not
+// run in parallel. Call Main from TestMain to stop the container.
 func NewACLRedis(t *testing.T, user string) *ACLRedis {
 	t.Helper()
 	ctx := context.Background()
@@ -212,11 +212,11 @@ func randomPassword(t *testing.T) string {
 
 func startACLRedis(ctx context.Context) (*redisServer, error) {
 	req := testcontainers.ContainerRequest{
-		Image:        "redis:7-alpine",
+		Image:        redisImage,
 		ExposedPorts: []string{"6379/tcp"},
 		// acllog-max-len well above what one test produces, so no denial is
 		// dropped before Denials reads the log.
-		Cmd: []string{"redis-server", "--save", "", "--appendonly", "no", "--acllog-max-len", "1000"},
+		Cmd: []string{"valkey-server", "--save", "", "--appendonly", "no", "--acllog-max-len", "1000"},
 		WaitingFor: wait.ForLog("Ready to accept connections").
 			WithStartupTimeout(60 * time.Second),
 	}

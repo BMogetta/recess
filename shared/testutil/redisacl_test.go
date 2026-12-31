@@ -19,8 +19,8 @@ import (
 )
 
 // These tests apply the ACL users documented in shared/redis-keymap.md to a
-// real Redis 7 server and run each service's Redis traffic through the
-// shared code the services use (streams.Worker and Producer, the session
+// real server (the Valkey image docker-compose.yml runs) and run each
+// service's Redis traffic through the shared code the services use (streams.Worker and Producer, the session
 // denylist, the admin and player rate limiter, an Asynq server, client and inspector,
 // Pub/Sub). The server's ACL log must stay empty for every user, which also
 // catches refusals the caller ignores and commands run inside Lua scripts.

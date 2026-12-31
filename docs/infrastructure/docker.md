@@ -95,7 +95,7 @@ Services that need both DB access and Traefik routing (most backend services) ar
 | Volume | Purpose |
 |--------|---------|
 | `postgres_data` | PostgreSQL data, mounted at `/var/lib/postgresql` (PGDATA is `19/docker` inside it) |
-| `redis_data` | Redis append-only file |
+| `valkey_data` | Valkey append-only file (the `redis` service) |
 | `traefik_certs` | TLS certificates |
 | `pg_backups` | Daily Postgres backups (production only) |
 | `tempo-data` | Trace storage |
@@ -110,6 +110,27 @@ Postgres 19 (`postgres:19-alpine`, pinned by multi-arch index digest), the newes
 Since Postgres 18 the official image keeps PGDATA in a per-major subdirectory (`/var/lib/postgresql/19/docker`), so the volume mounts at `/var/lib/postgresql`. A `postgres_data` volume created by an older major makes the container exit at startup ("Error: in 18+, these Docker images are configured to store database data in a format..."), so services waiting on its healthcheck never start. Run `make reset` once (alpha data is disposable).
 
 The digests do not move on their own (Dependabot does not watch compose files or the Go constant). To take a 19.x patch release, resolve the new `19-alpine` index digest, update `docker-compose.yml` and `pgImage` together, and bump the `pg-backup` digest for `:19`.
+
+## Redis server: Valkey
+
+The `redis` service runs Valkey 9 (`valkey/valkey:9-alpine`, pinned by multi-arch index digest), the newest stable major, instead of `redis:7-alpine`. The rebuilt cluster plans Valkey for its Redis tier, so the code is tested on it first. Local compose, testcontainers (`shared/testutil/redistest.go` and the ACL server in `redisacl.go`) and CI (the Go test jobs and the E2E stack) all run the same image; `TestRedisImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`. The service name, `REDIS_URL`, the `shared/redis` package and the docs keep the Redis name: Valkey speaks the same protocol and go-redis, Asynq and the services connect to it unchanged.
+
+What was checked against Valkey 9.2:
+
+- go-redis v9.24 (RESP3 `HELLO`, `CLIENT SETINFO`) and Asynq v0.26 (its Lua scripts, the server heartbeat, the inspector) work unchanged; neither checks the server name or version.
+- Redis Streams (`XGROUP CREATE ... MKSTREAM`, `XREADGROUP`, `XAUTOCLAIM`, `XACK`, `XPENDING`, `XINFO GROUPS`) and the Lua scripts (rate limiter token bucket, matchmaking queue) behave the same.
+- The ACL users in `shared/redis-keymap.md` apply as written: selectors and `%R~` work, and `reset` still grants every database (`alldbs`), so the database-level ACL rules Valkey 9 added change nothing. Valkey 9 does not implement `CLIENT MAINT_NOTIFICATIONS`, which go-redis sends on RESP3 connections, and answers it as an unknown subcommand before the ACL check, as Redis 7 did, so it needs no grant.
+- The server keeps the same flags (`--appendonly yes`, `--maxmemory 200mb`, `--maxmemory-policy allkeys-lru`). The command is `valkey-server` and the healthcheck `valkey-cli`: the image entrypoint only drops root for a command named `valkey-server`.
+- Valkey 9 refuses RDB format 12, which Redis 7.4 writes, under its default `rdb-version-check strict`, so the data volume is a new one (`valkey_data`). The old `redis_data` volume is no longer declared, so `make reset` leaves it behind; `docker volume rm recess_redis_data` removes it.
+
+The digest does not move on its own (Dependabot does not watch compose files or the Go constant). To take a 9.x release, resolve the new `9-alpine` index digest and update `docker-compose.yml` and `redisImage` together. The digest is the `docker-content-digest` header of the tag's manifest, requested as an OCI index:
+
+```bash
+TOKEN=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:valkey/valkey:pull" | jq -r .token)
+curl -sI -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.oci.image.index.v1+json" \
+  https://registry-1.docker.io/v2/valkey/valkey/manifests/9-alpine | grep -i docker-content-digest
+```
 
 ## Database Initialization
 

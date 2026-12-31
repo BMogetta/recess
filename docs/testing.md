@@ -63,7 +63,10 @@ stores return nil where the real store does.
 Store, queue and stream tests run against real Postgres and Redis through
 testcontainers (`shared/testutil`), so they need Docker. Each test package
 starts at most one Postgres and one Redis container, on first use, and every
-test in the package shares them:
+test in the package shares them. Both run the exact images of
+`docker-compose.yml` (Postgres 19 and Valkey 9, digest-pinned);
+`TestPGImageMatchesCompose` and `TestRedisImageMatchesCompose` in
+`shared/testutil` fail if they drift:
 
 - `testutil.NewTestDB(t, migrations...)` applies each distinct migration list
   once to a template database, then gives every call its own database cloned
