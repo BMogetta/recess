@@ -555,6 +555,15 @@ sessions. Both fields are additive within version 1. rating-service uses
 `rank` when present and falls back to the outcome; user-service only reads
 `outcome`, which keeps its values.
 
+**One loser, several winners.** A game that ends with one loser and no
+single winner (`engine.Result.LoserID`, for example Bureaucracy) leaves
+`winner_id` empty (it names the other player only on a table of two) and
+`is_draw` false: the loser has the `loss` outcome and rank 2, every other
+player still in the game `win` and rank 1, surrendered players `forfeit`
+below them. No new field: consumers read `outcome` and `rank` as for any
+competitive game. The `game_over` session event and WS result carry
+`loser_id` next to `winner_id`.
+
 **Cooperative sessions.** A cooperative game (one team of every player
 against the game, `engine.CooperativeGame`) sets `cooperative: true` and a
 `team` object: `outcome` is `victory`, `defeat` or `completed` (normal end,
