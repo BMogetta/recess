@@ -15,7 +15,7 @@ func TestMainRouterDoesNotServePprof(t *testing.T) {
 		t.Fatal(err)
 	}
 	noopAuth := func(next http.Handler) http.Handler { return next }
-	h := handler.New(nil, nil, "", "", handler.Keys{}, false, nil)
+	h := handler.New(nil, nil, "", "", handler.Keys{}, true, nil)
 	r := newRouter("auth-service-test", h, noopAuth, schemas, http.NotFoundHandler())
 	profilingtest.AssertNotServed(t, r)
 }

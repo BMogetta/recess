@@ -124,13 +124,24 @@ func TestNewSchemaRegistry_DefToDefRefs(t *testing.T) {
 // ValidateBody middleware
 // ---------------------------------------------------------------------------
 
-// echoHandler reads the body and echoes it back — proves the body was preserved.
+// echoHandler drains the body and answers 200 with a fixed payload. Tests
+// that check the body reaches the handler intact use bodyRecorder instead of
+// writing the request body back into the response.
 var echoHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-	body, _ := io.ReadAll(r.Body)
+	_, _ = io.Copy(io.Discard, r.Body)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	w.Write(body)
+	_, _ = w.Write([]byte(`{"ok":true}`))
 })
+
+// bodyRecorder returns a handler that stores the request body it receives.
+func bodyRecorder(got *string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		*got = string(b)
+		w.WriteHeader(http.StatusOK)
+	})
+}
 
 func mustRegistry(t *testing.T) *SchemaRegistry {
 	t.Helper()
@@ -144,7 +155,8 @@ func mustRegistry(t *testing.T) *SchemaRegistry {
 func TestValidateBody_ValidRequest(t *testing.T) {
 	reg := mustRegistry(t)
 	mw := reg.ValidateBody("create_room.request")
-	handler := mw(echoHandler)
+	var got string
+	handler := mw(bodyRecorder(&got))
 
 	body := `{"game_id":"tictactoe","player_id":"abc-123"}`
 	req := httptest.NewRequest(http.MethodPost, "/rooms", strings.NewReader(body))
@@ -156,8 +168,8 @@ func TestValidateBody_ValidRequest(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
 	// Body should be preserved for the handler.
-	if rec.Body.String() != body {
-		t.Errorf("body not preserved: got %q, want %q", rec.Body.String(), body)
+	if got != body {
+		t.Errorf("body not preserved: got %q, want %q", got, body)
 	}
 }
 

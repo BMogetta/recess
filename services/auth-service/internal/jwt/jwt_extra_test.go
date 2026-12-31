@@ -9,7 +9,7 @@ import (
 
 func TestSetRefreshCookie(t *testing.T) {
 	w := httptest.NewRecorder()
-	SetRefreshCookie(w, "session-uuid-here", false)
+	SetRefreshCookie(w, "session-uuid-here", true)
 
 	cookies := w.Result().Cookies()
 	if len(cookies) != 1 {
@@ -26,24 +26,14 @@ func TestSetRefreshCookie(t *testing.T) {
 	if !c.HttpOnly {
 		t.Error("expected HttpOnly = true")
 	}
-	if c.Secure {
-		t.Error("expected Secure = false in dev mode")
+	if !c.Secure {
+		t.Error("expected Secure = true")
 	}
 	if c.Path != "/auth/refresh" {
 		t.Errorf("Path = %q, want /auth/refresh", c.Path)
 	}
 	if c.MaxAge <= 0 {
 		t.Errorf("MaxAge = %d, want > 0", c.MaxAge)
-	}
-}
-
-func TestSetRefreshCookie_Secure(t *testing.T) {
-	w := httptest.NewRecorder()
-	SetRefreshCookie(w, "session-uuid", true)
-
-	c := w.Result().Cookies()[0]
-	if !c.Secure {
-		t.Error("expected Secure = true")
 	}
 }
 

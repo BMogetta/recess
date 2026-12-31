@@ -40,7 +40,9 @@ func (s *tokenServer) handler() http.Handler {
 		s.logins++
 		tok := s.current()
 		s.mu.Unlock()
-		http.SetCookie(w, &http.Cookie{Name: "recess_session", Value: tok, Path: "/"})
+		// Same flags auth-service sets. The jar still replays a Secure
+		// cookie to the plain-http test server because it is on loopback.
+		http.SetCookie(w, &http.Cookie{Name: "recess_session", Value: tok, Path: "/", HttpOnly: true, Secure: true})
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

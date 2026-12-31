@@ -208,7 +208,7 @@ func mustTestKeys() (*tokentest.Issuer, Keys) {
 }
 
 func newHandler(st Store) *Handler {
-	return New(st, nil, "test-client-id", "test-client-secret", testKeys, false, nil)
+	return New(st, nil, "test-client-id", "test-client-secret", testKeys, true, nil)
 }
 
 var compiledSchemas = sync.OnceValues(middleware.NewSchemaRegistry)
@@ -234,7 +234,7 @@ func (s stubFlags) IsEnabled(name string, def bool) bool {
 }
 
 func newHandlerWithFlags(st Store, flags stubFlags) *Handler {
-	return New(st, nil, "test-client-id", "test-client-secret", testKeys, false, flags)
+	return New(st, nil, "test-client-id", "test-client-secret", testKeys, true, flags)
 }
 
 func withAuth(r *http.Request, playerID uuid.UUID, role string) *http.Request {
@@ -689,7 +689,7 @@ func TestHandleGitHubLogin_RedirectsToGitHub(t *testing.T) {
 }
 
 func TestHandleGitHubLogin_NotConfigured(t *testing.T) {
-	h := New(newMockStore(), nil, "", "", testKeys, false, nil)
+	h := New(newMockStore(), nil, "", "", testKeys, true, nil)
 	rec := httptest.NewRecorder()
 
 	h.HandleGitHubLogin(rec, httptest.NewRequest(http.MethodGet, "/auth/github", nil))
