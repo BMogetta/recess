@@ -4,7 +4,8 @@
  * ## Adding a new sound
  * 1. Upload the file to UploadThing (or any CDN with stable URLs).
  * 2. Add the URL to the appropriate category below.
- * 3. Use the key in your component: `sfx.play('chat.send')`
+ * 3. Name the key in a sound map: a game's `sounds.ts` or a UI sound profile
+ *    (`uiSounds.ts`). Feature code never plays a key directly.
  *
  * ## Naming convention
  * Keys follow `{category}.{action}` dot notation:
@@ -27,10 +28,13 @@ const CATALOG = {
   // -- Chat ------------------------------------------------------------------
   'chat.send': '',
   'chat.receive': 'https://l4kdz58q3w.ufs.sh/f/emSxdi95EKfJlzzTPoHAqPzRYN6uLM3mEfoOhTtnbW59BreZ',
+  'chat.dm_send': '',
 
   // -- Notifications ---------------------------------------------------------
   'notification.dm': '',
   'notification.invite': '',
+  'notification.friend_request': '',
+  'notification.generic': '',
 
   // -- Game (abstract state) -------------------------------------------------
   'game.card_play': [''] as readonly string[],
@@ -148,6 +152,7 @@ const CATALOG = {
 
   // -- UI --------------------------------------------------------------------
   'ui.click': '',
+  'ui.error': '',
 
   // -- Queue -----------------------------------------------------------------
   'queue.match_found': '',

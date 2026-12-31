@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setMaintenanceHandler, setRateLimitHandler } from '@/lib/api'
+import { playErrorSound } from '@/lib/sfx'
 import type { AppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import { Icon } from './icons'
@@ -69,6 +70,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showError = useCallback(
     (err: AppError) => {
       add({ variant: 'error', message: err.message, code: err.code })
+      // Only error toasts sound: warnings and info (rate limit, maintenance,
+      // gateway notices) are not failures of the player's action.
+      playErrorSound()
     },
     [add],
   )

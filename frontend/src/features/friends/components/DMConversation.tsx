@@ -183,6 +183,7 @@ export function DMConversation({
       dm.send(player.id, otherPlayerId, message),
     // A GIF send leaves the draft alone.
     onSuccess: (_msg, message) => {
+      playUiSound('dm_send')
       if (typeof message === 'string') setText('')
     },
     onError: e => toast.showError(catchToAppError(e)),

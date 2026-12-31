@@ -2,17 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GAME_RENDERERS, GAME_SOUNDS } from '@/games/registry'
 import { rootAccessSounds } from '@/games/rootaccess'
 import { DEFAULT_SETTINGS } from '@/lib/api'
+import { UiSoundProfile } from '@/lib/preferences'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { CATALOG } from '../catalog'
 import { sfx } from '../engine'
 import { defineGameSounds, playSound, SESSION_SOUND_EVENTS } from '../gameSounds'
-import { cuesOf, playCue } from '../soundMap'
+import { cueHasFile, cuesOf, playCue } from '../soundMap'
 import {
+  ERROR_SOUND_GAP_MS,
   listenForButtonSounds,
+  playErrorSound,
   playUiSound,
   UI_SOUND_CATEGORY,
   UI_SOUND_EVENTS,
   UI_SOUND_PROFILES,
+  uiSoundForNotification,
   uiSoundMap,
 } from '../uiSounds'
 
@@ -157,19 +161,92 @@ describe('playSound', () => {
 })
 
 describe('UI sound profiles', () => {
-  it.each(Object.entries(UI_SOUND_PROFILES))('%s covers every UI event', (_, map) => {
-    expect(Object.keys(map).sort()).toEqual([...UI_SOUND_EVENTS].sort())
-    for (const cue of Object.values(map)) expect(cue === null || cue in CATALOG).toBe(true)
+  it('has the ten UI events, each with a category', () => {
+    expect([...UI_SOUND_EVENTS].sort()).toEqual(
+      [
+        'button',
+        'chat_send',
+        'chat_receive',
+        'dm_send',
+        'dm_receive',
+        'invite',
+        'friend_request',
+        'notification',
+        'match_found',
+        'error',
+      ].sort(),
+    )
+    expect(Object.keys(UI_SOUND_CATEGORY).sort()).toEqual([...UI_SOUND_EVENTS].sort())
   })
 
-  it('classic keeps the sounds the app had', () => {
+  it('defines every profile', () => {
+    expect(Object.keys(UI_SOUND_PROFILES).sort()).toEqual(Object.values(UiSoundProfile).sort())
+  })
+
+  it.each(Object.entries(UI_SOUND_PROFILES))('%s covers every UI event', (_, map) => {
+    expect(Object.keys(map).sort()).toEqual([...UI_SOUND_EVENTS].sort())
+    for (const [event, cue] of Object.entries(map)) {
+      expect(cue === null || cue in CATALOG, `${event}: ${cue}`).toBe(true)
+    }
+  })
+
+  it('classic gives every event its own slot', () => {
     expect(UI_SOUND_PROFILES.classic).toEqual({
       button: 'ui.click',
+      chat_send: 'chat.send',
       chat_receive: 'chat.receive',
+      dm_send: 'chat.dm_send',
       dm_receive: 'notification.dm',
       invite: 'notification.invite',
+      friend_request: 'notification.friend_request',
+      notification: 'notification.generic',
       match_found: 'queue.match_found',
+      error: 'ui.error',
     })
+  })
+
+  it('tabletop only uses table sounds that have files', () => {
+    for (const [event, cue] of Object.entries(UI_SOUND_PROFILES.tabletop)) {
+      expect(cueHasFile(cue), event).toBe(true)
+    }
+  })
+
+  it('quiet keeps only the events that need attention', () => {
+    const audible = Object.entries(UI_SOUND_PROFILES.quiet)
+      .filter(([, cue]) => cue !== null)
+      .map(([event]) => event)
+      .sort()
+    expect(audible).toEqual(
+      ['dm_receive', 'invite', 'friend_request', 'notification', 'match_found', 'error'].sort(),
+    )
+  })
+
+  it('keeps sends and errors off the notification channel', () => {
+    for (const event of ['button', 'chat_send', 'dm_send', 'error'] as const) {
+      expect(['ui', 'chat']).toContain(UI_SOUND_CATEGORY[event])
+    }
+    for (const event of ['dm_receive', 'invite', 'friend_request', 'notification'] as const) {
+      expect(UI_SOUND_CATEGORY[event]).toBe('notification')
+    }
+  })
+
+  it('maps pushed notifications to their UI event', () => {
+    expect(uiSoundForNotification('room_invitation')).toBe('invite')
+    expect(uiSoundForNotification('friend_request')).toBe('friend_request')
+    expect(uiSoundForNotification('achievement_unlocked')).toBe('notification')
+    expect(uiSoundForNotification('friend_request_accepted')).toBe('notification')
+    expect(uiSoundForNotification(undefined)).toBe('notification')
+  })
+
+  it('sounds a burst of errors once', () => {
+    setSettings({ ui_sound_profile: 'tabletop' })
+    const t0 = 1_000_000_000
+    playErrorSound(t0)
+    playErrorSound(t0 + ERROR_SOUND_GAP_MS - 1)
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(play).toHaveBeenCalledWith('card.discard', { category: 'ui' })
+    playErrorSound(t0 + ERROR_SOUND_GAP_MS)
+    expect(play).toHaveBeenCalledTimes(2)
   })
 
   it('plays the stored profile with each event keeping its own channel', () => {

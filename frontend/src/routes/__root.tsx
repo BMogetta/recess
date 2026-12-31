@@ -15,7 +15,14 @@ import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
-import { cuesOf, listenForButtonSounds, playUiSound, sfx, uiSoundMap } from '@/lib/sfx'
+import {
+  cuesOf,
+  listenForButtonSounds,
+  playUiSound,
+  sfx,
+  uiSoundForNotification,
+  uiSoundMap,
+} from '@/lib/sfx'
 import { emitErrorLog } from '@/lib/telemetry'
 import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
@@ -92,17 +99,18 @@ function RootComponent() {
   // App buttons click with the profile's button sound.
   useEffect(() => listenForButtonSounds(), [])
 
-  // Play notification sounds from gateway events. A DM from the player whose
-  // conversation is open already sounds there as a chat message.
+  // Play notification sounds from gateway events: pushed notifications,
+  // admin broadcasts and DMs. A DM from the player whose conversation is
+  // open already sounds there as a chat message.
   const dmTargetRef = useRef(dmTarget)
   dmTargetRef.current = dmTarget
   useEffect(() => {
     if (!gateway) return
     const off = gateway.on(event => {
       if (event.type === 'notification_received') {
-        const payload = event.payload as { type?: string }
-        if (payload.type === 'room_invitation') playUiSound('invite')
+        playUiSound(uiSoundForNotification(event.payload.type))
       }
+      if (event.type === 'broadcast') playUiSound('notification')
       if (event.type === 'dm_received' && event.payload.from !== dmTargetRef.current) {
         playUiSound('dm_receive')
       }
