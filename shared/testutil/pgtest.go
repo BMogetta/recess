@@ -81,8 +81,17 @@ func AllMigrations(t testing.TB) []Migration {
 	// Zero-padded version prefixes make lexical order the version order.
 	slices.Sort(names)
 	out := make([]Migration, len(names))
+	seen := make(map[string]string, len(names))
 	for i, n := range names {
-		out[i] = Migration(filepath.Base(n))
+		base := filepath.Base(n)
+		// golang-migrate refuses two files with one version, so two PRs that
+		// each took the next number must fail here, not at deploy time.
+		version, _, _ := strings.Cut(base, "_")
+		if prev, dup := seen[version]; dup {
+			t.Fatalf("testutil: migrations %s and %s share version %s", prev, base, version)
+		}
+		seen[version] = base
+		out[i] = Migration(base)
 	}
 	return out
 }
