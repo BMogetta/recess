@@ -290,6 +290,21 @@ sends (`shared/ws`):
 |------|--------|------|--------|
 | 4001 | `token_expired` | the socket's access token reached `exp` | refresh, reconnect |
 | 4003 | `session_revoked` | `player.session.revoked`: the socket's family was revoked (logout, refresh token reuse, role change), or the player was banned (every socket) | sign in again |
+| 1012 | `service_restart` | the replica is draining on SIGTERM (see below) | reconnect after 250 to 2250 ms, resubscribe |
+
+On SIGTERM a replica drains instead of dropping every socket at once: it
+fails `/readyz` (check `draining`) and answers new handshakes with 503, then
+closes its sockets with 1012, one per slot of `WS_DRAIN_WINDOW_SECONDS`
+(default 10) at a random point of the slot, and exits once it holds none
+(at most 3 seconds after the window, then up to 10 seconds of HTTP
+shutdown). The client reconnects after a random delay without showing
+"reconnecting" and without counting it toward its retry limit; a 503 from a
+replica still in rotation falls into the normal backoff (with jitter). On
+open it resubscribes its room; the game and room pages refetch their state
+on `ws_connected` and again on the `room_subscribed` ack, so events sent
+while the socket was away are picked up. The Pod's termination grace period
+must cover the window plus 20 seconds (30 with the default window, the
+Kubernetes default).
 
 A revocation closes only the sockets of that family, so a logout on one
 device leaves the player's other devices connected; a ban closes them all.

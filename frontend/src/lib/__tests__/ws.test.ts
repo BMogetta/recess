@@ -115,6 +115,7 @@ describe('GatewaySocket', () => {
   })
 
   it('reconnects with exponential backoff', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -137,6 +138,20 @@ describe('GatewaySocket', () => {
     expect(MockWebSocket.instances).toHaveLength(2)
     await vi.advanceTimersByTimeAsync(1)
     expect(MockWebSocket.instances).toHaveLength(3)
+  })
+
+  it('shortens backoff delays by a random share (jitter)', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1)
+    const socket = new GatewaySocket('ws://test/gateway')
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+
+    MockWebSocket.instances[0].simulateClose()
+    // 500ms base shortened by 30%
+    await vi.advanceTimersByTimeAsync(349)
+    expect(MockWebSocket.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(MockWebSocket.instances).toHaveLength(2)
   })
 
   it('stops reconnecting after MAX_ATTEMPTS and emits ws_disconnected', async () => {
@@ -328,6 +343,89 @@ describe('GatewaySocket', () => {
     )
   })
   // --- Close codes and handshake probe ---------------------------------------
+  it('1012 (service restart) reconnects after a random delay and resubscribes the room', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    socket.subscribeRoom('room-9')
+    handler.mockClear()
+
+    MockWebSocket.instances[0].simulateClose(1012)
+    // 250ms minimum plus half of the 2000ms jitter
+    await vi.advanceTimersByTimeAsync(1249)
+    expect(MockWebSocket.instances).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(MockWebSocket.instances).toHaveLength(2)
+
+    MockWebSocket.instances[1].simulateOpen()
+    expect(MockWebSocket.instances[1].sent).toContainEqual(
+      JSON.stringify({ action: 'subscribe_room', room_id: 'room-9' }),
+    )
+    const types = handler.mock.calls.map((c: unknown[]) => (c[0] as WsEvent).type)
+    // Silent for the player: no reconnecting banner, but ws_connected so
+    // the game refetches its state.
+    expect(types).toEqual(['ws_connected'])
+    expect(mockFetch).not.toHaveBeenCalled()
+  })
+
+  it('1012 delays are spread between 250ms and 2250ms', async () => {
+    for (const [r, delay] of [
+      [0, 250],
+      [0.999, 2248],
+    ] as const) {
+      vi.spyOn(Math, 'random').mockReturnValue(r)
+      MockWebSocket.instances = []
+      const socket = new GatewaySocket('ws://test/ws/players/p1')
+      socket.connect()
+      MockWebSocket.instances[0].simulateOpen()
+      MockWebSocket.instances[0].simulateClose(1012)
+      await vi.advanceTimersByTimeAsync(delay - 1)
+      expect(MockWebSocket.instances).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(MockWebSocket.instances).toHaveLength(2)
+      socket.close()
+    }
+  })
+
+  it('1012 never counts toward the retry limit', async () => {
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    for (let i = 0; i < 15; i++) {
+      MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateOpen()
+      MockWebSocket.instances[MockWebSocket.instances.length - 1].simulateClose(1012)
+      await vi.advanceTimersByTimeAsync(3000)
+    }
+    expect(MockWebSocket.instances).toHaveLength(16)
+    const types = handler.mock.calls.map((c: unknown[]) => (c[0] as WsEvent).type)
+    expect(types).not.toContain('ws_disconnected')
+    expect(types).not.toContain('ws_reconnecting')
+  })
+
+  it('a failed reconnect after 1012 falls back to the probed, counted retry', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    mockFetch.mockResolvedValue({ ok: false, status: 503 })
+    const socket = new GatewaySocket('ws://test/ws/players/p1')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    MockWebSocket.instances[0].simulateClose(1012)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(MockWebSocket.instances).toHaveLength(2)
+
+    // Reached the draining replica again before readiness pulled it: 503.
+    MockWebSocket.instances[1].simulateClose(1006)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mockFetch).toHaveBeenCalledWith('http://test/ws/players/p1', { credentials: 'include' })
+    expect(handler).toHaveBeenCalledWith({ type: 'ws_reconnecting', payload: null })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(MockWebSocket.instances).toHaveLength(3)
+  })
 
   it('4001 refreshes, reconnects and re-subscribes the active room', async () => {
     mockFetch.mockResolvedValue({ ok: true })
