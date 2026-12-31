@@ -10,6 +10,7 @@ import {
 } from '@/features/friends/dmMessages'
 import { dm } from '@/features/room/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
+import { useChatEnabled } from '@/hooks/useChatEnabled'
 import { keys } from '@/lib/queryClient'
 import type { DirectMessage } from '@/lib/schema-generated.zod'
 import { playUiSound } from '@/lib/sfx'
@@ -55,6 +56,7 @@ export function DMConversation({
   const gateway = useSocketStore(s => s.gateway)
   const toast = useToast()
   const qc = useQueryClient()
+  const chatEnabled = useChatEnabled()
   const [text, setText] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -293,38 +295,44 @@ export function DMConversation({
         )}
       </div>
 
-      <form className={styles.inputRow} onSubmit={handleSend}>
-        <input
-          ref={inputRef}
-          className={styles.input}
-          {...testId('dm-input')}
-          aria-label={t('dm.inputLabel')}
-          value={text}
-          onChange={e => setText(e.target.value)}
-          placeholder={t('dm.placeholder')}
-          disabled={sendMut.isPending}
-        />
-        <EmojiPickerButton
-          onSelect={insertEmoji}
-          testId='dm-emoji-btn'
-          disabled={sendMut.isPending}
-        />
-        <GifPickerButton
-          onSelect={gif => sendMut.mutate({ gif_id: gif.id })}
-          testId='dm-gif-btn'
-          disabled={sendMut.isPending}
-        />
-        <button
-          className='btn btn-primary btn-sm'
-          {...testId('dm-send-btn')}
-          // The send plays dm_send on success; a click sound too would double it.
-          data-no-button-sound={true}
-          type='submit'
-          disabled={sendMut.isPending || !text.trim()}
-        >
-          {t('dm.send')}
-        </button>
-      </form>
+      {chatEnabled ? (
+        <form className={styles.inputRow} onSubmit={handleSend}>
+          <input
+            ref={inputRef}
+            className={styles.input}
+            {...testId('dm-input')}
+            aria-label={t('dm.inputLabel')}
+            value={text}
+            onChange={e => setText(e.target.value)}
+            placeholder={t('dm.placeholder')}
+            disabled={sendMut.isPending}
+          />
+          <EmojiPickerButton
+            onSelect={insertEmoji}
+            testId='dm-emoji-btn'
+            disabled={sendMut.isPending}
+          />
+          <GifPickerButton
+            onSelect={gif => sendMut.mutate({ gif_id: gif.id })}
+            testId='dm-gif-btn'
+            disabled={sendMut.isPending}
+          />
+          <button
+            className='btn btn-primary btn-sm'
+            {...testId('dm-send-btn')}
+            // The send plays dm_send on success; a click sound too would double it.
+            data-no-button-sound={true}
+            type='submit'
+            disabled={sendMut.isPending || !text.trim()}
+          >
+            {t('dm.send')}
+          </button>
+        </form>
+      ) : (
+        <div className={styles.pausedRow} role='status' {...testId('dm-paused')}>
+          {t('dm.paused')}
+        </div>
+      )}
 
       {confirmBlock && (
         <ConfirmDialog

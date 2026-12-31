@@ -701,7 +701,8 @@
     "blockBody": "Bloquear frena los mensajes e invitaciones de {{username}} y lo elimina de tus amigos si son amigos.",
     "inboxTitle": "Mensajes",
     "closeInbox": "Cerrar mensajes",
-    "noConversations": "Todavía no tenés conversaciones."
+    "noConversations": "Todavía no tenés conversaciones.",
+    "paused": "Los mensajes directos están temporalmente desactivados."
   },
   "feedback": {
     "title": "Enviar comentarios",

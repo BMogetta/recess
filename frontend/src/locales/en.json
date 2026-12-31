@@ -701,7 +701,8 @@
     "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends.",
     "inboxTitle": "Messages",
     "closeInbox": "Close messages",
-    "noConversations": "No conversations yet."
+    "noConversations": "No conversations yet.",
+    "paused": "Direct messages are temporarily disabled."
   },
   "feedback": {
     "title": "Send feedback",
