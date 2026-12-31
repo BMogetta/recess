@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.6.0-alpha.1...match-service-v0.6.1-alpha.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **game-server:** report an already started room as AlreadyExists in StartSession ([#855](https://github.com/BMogetta/recess/issues/855)) ([69116a4](https://github.com/BMogetta/recess/commit/69116a4cb1655741f61fa1a99a3f9a0645e32635))
+
 ## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.5.0-alpha.1...match-service-v0.6.0-alpha.1) (2026-12-31)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.7.0-alpha.1...auth-service-v0.8.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **auth-service:** sign access tokens through OpenBao transit ([#864](https://github.com/BMogetta/recess/issues/864)) ([31106f0](https://github.com/BMogetta/recess/commit/31106f09cb49517394323d12ecb9e9d4c41196e0))
+
 ## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.6.0-alpha.1...auth-service-v0.7.0-alpha.1) (2026-12-31)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.7.0-alpha.1...game-server-v0.8.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **game-server:** bind simultaneous commits to the phase they were made for ([#857](https://github.com/BMogetta/recess/issues/857)) ([5323edf](https://github.com/BMogetta/recess/commit/5323edf94ae27fa94afecead811edb3499b15b33))
+* **game-server:** let forgotten cards mislead the Borderwatch heuristics ([#856](https://github.com/BMogetta/recess/issues/856)) ([6a19e1f](https://github.com/BMogetta/recess/commit/6a19e1f0359dbc417077051219ec24127f63be30))
+
+
+### Bug Fixes
+
+* **game-server:** keep ranked rooms out of the owner start and the open rooms list ([#860](https://github.com/BMogetta/recess/issues/860)) ([47599b3](https://github.com/BMogetta/recess/commit/47599b3bec4e689ab3ec31c53784ab91519a4a1d))
+* **game-server:** report an already started room as AlreadyExists in StartSession ([#855](https://github.com/BMogetta/recess/issues/855)) ([69116a4](https://github.com/BMogetta/recess/commit/69116a4cb1655741f61fa1a99a3f9a0645e32635))
+
 ## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.6.0-alpha.1...game-server-v0.7.0-alpha.1) (2026-12-31)
 
 

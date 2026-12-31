@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.7.0-alpha.1...frontend-v0.8.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **game-server:** bind simultaneous commits to the phase they were made for ([#857](https://github.com/BMogetta/recess/issues/857)) ([5323edf](https://github.com/BMogetta/recess/commit/5323edf94ae27fa94afecead811edb3499b15b33))
+
 ## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.6.0-alpha.1...frontend-v0.7.0-alpha.1) (2026-12-31)
 
 
