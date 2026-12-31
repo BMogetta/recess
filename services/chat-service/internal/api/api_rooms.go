@@ -208,6 +208,7 @@ func handleHideRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to hide message")
 			return
 		}
+		sharedmw.MarkAuditRecorded(r.Context())
 		pub.RelayTasks(r.Context(), task.EventID)
 		slog.InfoContext(r.Context(), "admin: room message hidden",
 			"actor_id", callerID, "room_id", roomID, "message_id", messageID)

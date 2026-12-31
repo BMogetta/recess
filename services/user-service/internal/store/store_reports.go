@@ -21,8 +21,9 @@ func (s *pgStore) CreateReport(ctx context.Context, params CreateReportParams) (
 
 // ReviewReport closes a pending report. A linked ban must be one of the
 // reported player's bans: the check is in the query, so a ban of someone
-// else can never be recorded as the outcome of this report.
-func (s *pgStore) ReviewReport(ctx context.Context, params ReviewReportParams) error {
+// else can never be recorded as the outcome of this report. audit commits
+// with the review.
+func (s *pgStore) ReviewReport(ctx context.Context, params ReviewReportParams, audit AuditEntry) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -64,6 +65,9 @@ func (s *pgStore) ReviewReport(ctx context.Context, params ReviewReportParams) e
 		    ban_id      = $4
 		WHERE id = $1 AND status = 'pending'
 	`, params.ReportID, params.ReviewedBy, params.Resolution, params.BanID); err != nil {
+		return err
+	}
+	if err := insertAudit(ctx, tx, audit); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

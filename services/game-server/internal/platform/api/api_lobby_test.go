@@ -885,7 +885,7 @@ func TestForceCloseSession_RecordsAdminAbort(t *testing.T) {
 	}
 	if s.OutboxTasks[0].TaskType != sharedevents.TaskAuditRecord || s.OutboxTasks[0].Queue != sharedevents.QueueUser ||
 		rec.Service != "game-server" || rec.ActorID != actor.String() || rec.Action != "session_force_closed" ||
-		rec.TargetType != "session" || rec.TargetID != sessionID || rec.Details["reason"] != "stuck game" {
+		rec.TargetType != "session" || rec.TargetID != sessionID || rec.Reason != "stuck game" || rec.Details["reason"] != "stuck game" {
 		t.Fatalf("unexpected audit task: %+v", rec)
 	}
 

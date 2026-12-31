@@ -280,7 +280,7 @@ func (m *mockStore) GetMutedPlayers(_ context.Context, playerID uuid.UUID) ([]st
 
 // --- Bans --------------------------------------------------------------------
 
-func (m *mockStore) IssueBan(_ context.Context, params store.IssueBanParams) (store.Ban, error) {
+func (m *mockStore) IssueBan(_ context.Context, params store.IssueBanParams, entry store.AuditEntry) (store.Ban, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.issueBanErr != nil {
@@ -295,6 +295,11 @@ func (m *mockStore) IssueBan(_ context.Context, params store.IssueBanParams) (st
 		CreatedAt: time.Now(),
 	}
 	m.bans[ban.ID] = ban
+	if entry.Details == nil {
+		entry.Details = map[string]any{}
+	}
+	entry.Details["ban_id"] = ban.ID.String()
+	m.recordAudit(entry)
 	return ban, nil
 }
 
@@ -308,7 +313,7 @@ func (m *mockStore) GetBan(_ context.Context, banID uuid.UUID) (store.Ban, error
 	return ban, nil
 }
 
-func (m *mockStore) LiftBan(_ context.Context, banID, liftedBy uuid.UUID) error {
+func (m *mockStore) LiftBan(_ context.Context, banID, liftedBy uuid.UUID, entry store.AuditEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	ban, ok := m.bans[banID]
@@ -319,6 +324,7 @@ func (m *mockStore) LiftBan(_ context.Context, banID, liftedBy uuid.UUID) error 
 	ban.LiftedAt = &now
 	ban.LiftedBy = &liftedBy
 	m.bans[banID] = ban
+	m.recordAudit(entry)
 	return nil
 }
 
@@ -363,7 +369,7 @@ func (m *mockStore) CreateReport(_ context.Context, params store.CreateReportPar
 	return rpt, nil
 }
 
-func (m *mockStore) ReviewReport(_ context.Context, params store.ReviewReportParams) error {
+func (m *mockStore) ReviewReport(_ context.Context, params store.ReviewReportParams, entry store.AuditEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rpt, ok := m.reports[params.ReportID]
@@ -381,6 +387,7 @@ func (m *mockStore) ReviewReport(_ context.Context, params store.ReviewReportPar
 	rpt.ReviewedAt = &now
 	rpt.Resolution = params.Resolution
 	rpt.BanID = params.BanID
+	m.recordAudit(entry)
 	m.reports[params.ReportID] = rpt
 	return nil
 }
@@ -592,7 +599,7 @@ func (m *mockStore) markBot(id uuid.UUID) {
 	}
 }
 
-func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole) ([]uuid.UUID, error) {
+func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role store.PlayerRole, entry store.AuditEntry) ([]uuid.UUID, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for i, p := range m.players {
@@ -601,6 +608,11 @@ func (m *mockStore) SetPlayerRole(_ context.Context, playerID uuid.UUID, role st
 				return nil, store.ErrForbidden
 			}
 			m.players[i].Role = role
+			if entry.Details == nil {
+				entry.Details = map[string]any{}
+			}
+			entry.Details["old_role"] = string(p.Role)
+			m.recordAudit(entry)
 			if p.Role == role {
 				return nil, nil
 			}
@@ -627,7 +639,7 @@ func (m *mockStore) ListAllowedEmails(_ context.Context) ([]store.AllowedEmail, 
 	return out, nil
 }
 
-func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEmailParams) (store.AllowedEmail, error) {
+func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEmailParams, entry store.AuditEntry) (store.AllowedEmail, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if prev, ok := m.allowedEmails[params.Email]; ok && params.MaxRole != "" && roleRank(prev.Role) > roleRank(params.MaxRole) {
@@ -640,10 +652,11 @@ func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEm
 		CreatedAt: time.Now(),
 	}
 	m.allowedEmails[params.Email] = e
+	m.recordAudit(entry)
 	return e, nil
 }
 
-func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole) error {
+func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole, entry store.AuditEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.allowedEmails[email]
@@ -654,6 +667,7 @@ func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole 
 		return store.ErrForbidden
 	}
 	delete(m.allowedEmails, email)
+	m.recordAudit(entry)
 	return nil
 }
 
@@ -711,24 +725,35 @@ func (m *mockStore) UpsertPlayerSettings(_ context.Context, playerID uuid.UUID, 
 
 // --- Audit logs --------------------------------------------------------------
 
-func (m *mockStore) LogAction(_ context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error {
+func (m *mockStore) LogAction(_ context.Context, e store.AuditEntry) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.recordAudit(e)
+	return nil
+}
+
+// recordAudit appends e like the real store's insertAudit. Callers hold m.mu.
+func (m *mockStore) recordAudit(e store.AuditEntry) {
 	var detailsJSON []byte
-	if details != nil {
-		detailsJSON, _ = json.Marshal(details)
+	if e.Details != nil {
+		detailsJSON, _ = json.Marshal(e.Details)
+	}
+	var reason *string
+	if e.Reason != "" {
+		r := e.Reason
+		reason = &r
 	}
 	m.auditLogs = append(m.auditLogs, store.AuditLog{
-		ID:        uuid.New(),
-		ActorID:   actorID,
-		Action:    action,
-		TargetType: targetType,
-		TargetID:  targetID,
-		Details:   detailsJSON,
-		Service:   store.ServiceUserService,
-		CreatedAt: time.Now(),
+		ID:         uuid.New(),
+		ActorID:    e.ActorID,
+		Action:     e.Action,
+		TargetType: e.TargetType,
+		TargetID:   e.TargetID,
+		Reason:     reason,
+		Details:    detailsJSON,
+		Service:    store.ServiceUserService,
+		CreatedAt:  time.Now(),
 	})
-	return nil
 }
 
 func (m *mockStore) GetPresenceVisibility(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
@@ -756,6 +781,9 @@ func (m *mockStore) ListAuditLogs(_ context.Context, filter store.AuditFilter) (
 	var out []store.AuditLog
 	for _, l := range m.auditLogs {
 		if filter.ActorID != nil && l.ActorID != *filter.ActorID {
+			continue
+		}
+		if filter.TargetID != nil && l.TargetID != *filter.TargetID {
 			continue
 		}
 		if filter.Service != nil && l.Service != *filter.Service {

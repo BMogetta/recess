@@ -23,7 +23,13 @@ type testEnv struct {
 
 // migrationsUpToProfileIdentity is the schema the store runs on, before the
 // data-only migration 021.
-var migrationsUpToProfileIdentity = []testutil.Migration{testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies, testutil.MigrationProfileIdentity}
+var migrationsUpToProfileIdentity = []testutil.Migration{testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAdmin, testutil.MigrationAchievements, testutil.MigrationBotProfile, testutil.MigrationAchievementEvents, testutil.MigrationUserTaskOutbox, testutil.MigrationRefreshFamilies, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows, testutil.MigrationProfileIdentity, testutil.MigrationAuditLogReason}
+
+// auditBy is the audit entry admin store writes take in tests; actor must be
+// a player (admin.audit_logs.actor_id references players).
+func auditBy(actor uuid.UUID) store.AuditEntry {
+	return store.AuditEntry{ActorID: actor, Action: "test_action", TargetType: "test", TargetID: "t"}
+}
 
 func newTestEnv(t *testing.T) testEnv {
 	t.Helper()
@@ -501,7 +507,7 @@ func TestIssueBan_RoleHierarchy(t *testing.T) {
 		{"player bans player", player, manager},
 	}
 	for _, tc := range denied {
-		if _, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: tc.target, BannedBy: tc.actor}); !errors.Is(err, store.ErrForbidden) {
+		if _, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: tc.target, BannedBy: tc.actor}, auditBy(tc.actor)); !errors.Is(err, store.ErrForbidden) {
 			t.Errorf("%s: expected ErrForbidden, got %v", tc.name, err)
 		}
 	}
@@ -511,17 +517,17 @@ func TestIssueBan_RoleHierarchy(t *testing.T) {
 		}
 	}
 
-	ban, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: manager2, BannedBy: owner})
+	ban, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: manager2, BannedBy: owner}, auditBy(owner))
 	if err != nil {
 		t.Fatalf("owner bans manager: %v", err)
 	}
-	if err := env.store.LiftBan(ctx, ban.ID, manager); !errors.Is(err, store.ErrForbidden) {
+	if err := env.store.LiftBan(ctx, ban.ID, manager, auditBy(manager)); !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("manager lifts manager ban: expected ErrForbidden, got %v", err)
 	}
-	if err := env.store.LiftBan(ctx, ban.ID, owner); err != nil {
+	if err := env.store.LiftBan(ctx, ban.ID, owner, auditBy(owner)); err != nil {
 		t.Errorf("owner lifts manager ban: %v", err)
 	}
-	if err := env.store.LiftBan(ctx, ban.ID, owner); !errors.Is(err, store.ErrNotFound) {
+	if err := env.store.LiftBan(ctx, ban.ID, owner, auditBy(owner)); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("lifting twice: expected ErrNotFound, got %v", err)
 	}
 }
@@ -603,7 +609,7 @@ func TestBanFlow(t *testing.T) {
 		BannedBy:  admin,
 		Reason:    &reason,
 		ExpiresAt: &expiry,
-	})
+	}, auditBy(admin))
 	if err != nil {
 		t.Fatalf("IssueBan: %v", err)
 	}
@@ -630,7 +636,7 @@ func TestBanFlow(t *testing.T) {
 	}
 
 	// Lift ban.
-	if err := env.store.LiftBan(ctx, ban.ID, admin); err != nil {
+	if err := env.store.LiftBan(ctx, ban.ID, admin, auditBy(admin)); err != nil {
 		t.Fatalf("LiftBan: %v", err)
 	}
 
@@ -706,7 +712,7 @@ func TestReportFlow(t *testing.T) {
 		ReportID:   report.ID,
 		ReviewedBy: reviewer,
 		Resolution: &resolution,
-	})
+	}, auditBy(reviewer))
 	if err != nil {
 		t.Fatalf("ReviewReport: %v", err)
 	}
@@ -747,21 +753,21 @@ func TestReviewReport_BanScopedToReportedPlayer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateReport: %v", err)
 	}
-	otherBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: bystander, BannedBy: reviewer})
+	otherBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: bystander, BannedBy: reviewer}, auditBy(reviewer))
 	if err != nil {
 		t.Fatalf("IssueBan bystander: %v", err)
 	}
-	ownBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: reported, BannedBy: reviewer})
+	ownBan, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: reported, BannedBy: reviewer}, auditBy(reviewer))
 	if err != nil {
 		t.Fatalf("IssueBan reported: %v", err)
 	}
 
-	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &otherBan.ID})
+	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &otherBan.ID}, auditBy(reviewer))
 	if !errors.Is(err, store.ErrBanNotOfReportedPlayer) {
 		t.Fatalf("ban of another player: got %v, want ErrBanNotOfReportedPlayer", err)
 	}
 	missing := uuid.New()
-	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &missing})
+	err = env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &missing}, auditBy(reviewer))
 	if !errors.Is(err, store.ErrBanNotOfReportedPlayer) {
 		t.Fatalf("unknown ban: got %v, want ErrBanNotOfReportedPlayer", err)
 	}
@@ -769,14 +775,14 @@ func TestReviewReport_BanScopedToReportedPlayer(t *testing.T) {
 		t.Fatalf("report must stay pending, got %d pending", len(pending))
 	}
 
-	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &ownBan.ID}); err != nil {
+	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer, BanID: &ownBan.ID}, auditBy(reviewer)); err != nil {
 		t.Fatalf("ReviewReport with the reported player's ban: %v", err)
 	}
 	reports, _ := env.store.ListReportsByPlayer(ctx, reported)
 	if len(reports) != 1 || reports[0].BanID == nil || *reports[0].BanID != ownBan.ID {
 		t.Fatalf("expected the report to link ban %s, got %+v", ownBan.ID, reports)
 	}
-	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer}); !errors.Is(err, store.ErrNotFound) {
+	if err := env.store.ReviewReport(ctx, store.ReviewReportParams{ReportID: report.ID, ReviewedBy: reviewer}, auditBy(reviewer)); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("second review: got %v, want ErrNotFound", err)
 	}
 }
@@ -1288,7 +1294,7 @@ func TestSetPlayerRole(t *testing.T) {
 
 	player := env.seedPlayer(t, "alice")
 
-	if _, err := env.store.SetPlayerRole(ctx, player, store.RoleManager); err != nil {
+	if _, err := env.store.SetPlayerRole(ctx, player, store.RoleManager, auditBy(player)); err != nil {
 		t.Fatalf("SetPlayerRole to manager: %v", err)
 	}
 
@@ -1316,7 +1322,7 @@ func TestSetPlayerRole_RevokesSessionFamilies(t *testing.T) {
 	}
 	f1, f2, keep := newFamily(player), newFamily(player), newFamily(other)
 
-	revoked, err := env.store.SetPlayerRole(ctx, player, store.RoleManager)
+	revoked, err := env.store.SetPlayerRole(ctx, player, store.RoleManager, auditBy(player))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1343,7 +1349,7 @@ func TestSetPlayerRole_RevokesSessionFamilies(t *testing.T) {
 	}
 
 	newFamily(player)
-	if again, err := env.store.SetPlayerRole(ctx, player, store.RoleManager); err != nil || len(again) != 0 {
+	if again, err := env.store.SetPlayerRole(ctx, player, store.RoleManager, auditBy(player)); err != nil || len(again) != 0 {
 		t.Errorf("same role again: revoked %v, err %v; want none", again, err)
 	}
 }
@@ -1357,7 +1363,7 @@ func TestSetPlayerRoleCannotDemoteOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer)
+	_, err := env.store.SetPlayerRole(ctx, owner, store.RolePlayer, auditBy(owner))
 	if !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("expected ErrForbidden when demoting owner, got %v", err)
 	}
@@ -1367,7 +1373,7 @@ func TestSetPlayerRole_TypedErrors(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
 
-	if _, err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager); !errors.Is(err, store.ErrNotFound) {
+	if _, err := env.store.SetPlayerRole(ctx, uuid.New(), store.RoleManager, auditBy(uuid.New())); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("missing player: expected ErrNotFound, got %v", err)
 	}
 
@@ -1375,10 +1381,10 @@ func TestSetPlayerRole_TypedErrors(t *testing.T) {
 	if _, err := env.pool.Exec(ctx, `UPDATE players SET is_bot = true WHERE id = $1`, bot); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := env.store.SetPlayerRole(ctx, bot, store.RoleManager); !errors.Is(err, store.ErrForbidden) {
+	if _, err := env.store.SetPlayerRole(ctx, bot, store.RoleManager, auditBy(bot)); !errors.Is(err, store.ErrForbidden) {
 		t.Errorf("bot to manager: expected ErrForbidden, got %v", err)
 	}
-	if _, err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer); err != nil {
+	if _, err := env.store.SetPlayerRole(ctx, bot, store.RolePlayer, auditBy(bot)); err != nil {
 		t.Errorf("bot to player: %v", err)
 	}
 }
@@ -1405,7 +1411,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 		Email:     "new@example.com",
 		Role:      store.RolePlayer,
 		InvitedBy: &inviter,
-	})
+	}, auditBy(inviter))
 	if err != nil {
 		t.Fatalf("AddAllowedEmail: %v", err)
 	}
@@ -1421,7 +1427,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 		t.Errorf("expected 1 email, got %d", len(emails))
 	}
 
-	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer); err != nil {
+	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer, auditBy(inviter)); err != nil {
 		t.Fatalf("RemoveAllowedEmail: %v", err)
 	}
 
@@ -1433,7 +1439,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 
 func TestRemoveAllowedEmailNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner)
+	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner, auditBy(uuid.New()))
 	if !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
@@ -1447,24 +1453,24 @@ func TestAllowedEmails_RoleCeiling(t *testing.T) {
 
 	if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
 		Email: "owner@example.com", Role: store.RoleOwner, InvitedBy: &inviter, MaxRole: store.RoleOwner,
-	}); err != nil {
+	}, auditBy(inviter)); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
 	_, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
 		Email: "owner@example.com", Role: store.RolePlayer, InvitedBy: &inviter, MaxRole: store.RolePlayer,
-	})
+	}, auditBy(inviter))
 	if !errors.Is(err, store.ErrForbidden) {
 		t.Fatalf("rewrite: expected ErrForbidden, got %v", err)
 	}
-	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer); !errors.Is(err, store.ErrForbidden) {
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer, auditBy(inviter)); !errors.Is(err, store.ErrForbidden) {
 		t.Fatalf("remove: expected ErrForbidden, got %v", err)
 	}
 	emails, _ := env.store.ListAllowedEmails(ctx)
 	if len(emails) != 1 || emails[0].Role != store.RoleOwner {
 		t.Fatalf("entry changed: %+v", emails)
 	}
-	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner); err != nil {
+	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner, auditBy(inviter)); err != nil {
 		t.Fatalf("owner remove: %v", err)
 	}
 }

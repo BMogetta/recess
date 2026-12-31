@@ -43,7 +43,7 @@ func TestHandleAuditRecord_WritesEntryOnce(t *testing.T) {
 	actor := uuid.New()
 	task, err := audit.NewTask(audit.Entry{
 		Service: "game-server", ActorID: actor, Action: audit.ActionSessionForceClosed,
-		TargetType: "session", TargetID: "s1", Details: map[string]any{"reason": "stuck"},
+		TargetType: "session", TargetID: "s1", Reason: "stuck", Details: map[string]any{"room_id": "r1"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestHandleAuditRecord_WritesEntryOnce(t *testing.T) {
 	}
 	got := rec.entries[0]
 	if got.EventID != task.EventID || got.ActorID != actor || got.Service != "game-server" ||
-		got.Action != audit.ActionSessionForceClosed || got.Details["reason"] != "stuck" || got.OccurredAt.IsZero() {
+		got.Action != audit.ActionSessionForceClosed || got.Reason != "stuck" || got.Details["room_id"] != "r1" || got.OccurredAt.IsZero() {
 		t.Fatalf("unexpected entry: %+v", got)
 	}
 }

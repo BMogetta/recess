@@ -248,15 +248,18 @@ type Store interface {
 	// Bans. IssueBan and LiftBan return ErrForbidden unless the actor's
 	// current role is strictly higher than the target's; owners can never be
 	// banned and nobody can ban or unban themselves.
-	IssueBan(ctx context.Context, params IssueBanParams) (Ban, error)
+	//
+	// Admin writes take the AuditEntry of the action and commit it in the
+	// same transaction, so no admin change exists without its audit row.
+	IssueBan(ctx context.Context, params IssueBanParams, audit AuditEntry) (Ban, error)
 	GetBan(ctx context.Context, banID uuid.UUID) (Ban, error)
-	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error
+	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID, audit AuditEntry) error
 	CheckActiveBan(ctx context.Context, playerID uuid.UUID) (*Ban, error) // nil = not banned
 	ListBans(ctx context.Context, playerID uuid.UUID) ([]Ban, error)
 
 	// Reports
 	CreateReport(ctx context.Context, params CreateReportParams) (PlayerReport, error)
-	ReviewReport(ctx context.Context, params ReviewReportParams) error
+	ReviewReport(ctx context.Context, params ReviewReportParams, audit AuditEntry) error
 	ListPendingReports(ctx context.Context, limit, offset int) ([]PlayerReport, error)
 	ListReportsByPlayer(ctx context.Context, reportedID uuid.UUID) ([]PlayerReport, error)
 
@@ -304,16 +307,18 @@ type Store interface {
 	ListPlayers(ctx context.Context, limit, offset int) ([]Player, error)
 	// SetPlayerRole changes a player's role and, when it actually changes,
 	// revokes every refresh token family of the player, returning their IDs.
-	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) (revokedSessions []uuid.UUID, err error)
+	// The previous role is added to audit.Details as old_role.
+	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole, audit AuditEntry) (revokedSessions []uuid.UUID, err error)
 	GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) // ErrNotFound if missing
 
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
-	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams) (AllowedEmail, error)
-	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole) error
+	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams, audit AuditEntry) (AllowedEmail, error)
+	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) error
 
 	// Admin — audit logs
-	LogAction(ctx context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error
+	// LogAction records an admin action that writes no row of its own.
+	LogAction(ctx context.Context, e AuditEntry) error
 	ListAuditLogs(ctx context.Context, filter AuditFilter) ([]AuditLog, error)
 	// GetPresenceVisibility returns show_online_status per player (default
 	// true).

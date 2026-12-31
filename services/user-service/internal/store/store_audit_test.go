@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 
 func newAuditEnv(t *testing.T) testEnv {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows)
+	dsn := testutil.NewTestDB(t, testutil.MigrationInitial, testutil.MigrationUserService, testutil.MigrationAdmin, testutil.MigrationAuditTrail, testutil.MigrationDMReadWindows, testutil.MigrationAuditLogReason)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatalf("store.New: %v", err)
@@ -34,7 +35,7 @@ func TestRecordRemoteAudit_IdempotentAndFilterable(t *testing.T) {
 	ctx := context.Background()
 	admin := env.seedPlayer(t, "audit-admin")
 
-	if err := env.store.LogAction(ctx, admin, "ban_issued", "player", uuid.NewString(), nil); err != nil {
+	if err := env.store.LogAction(ctx, store.AuditEntry{ActorID: admin, Action: "ban_issued", TargetType: "player", TargetID: uuid.NewString()}); err != nil {
 		t.Fatalf("LogAction: %v", err)
 	}
 	occurred := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
@@ -137,5 +138,74 @@ func TestRecordRemoteAudit_DMReadPagesFoldIntoOneRow(t *testing.T) {
 	record(foreign, false)
 	if r := row(); r.Service != "chat-service" || !r.LastPageReadAt.Equal(base.Add(4*time.Minute)) {
 		t.Fatalf("foreign service changed the row: %+v", r)
+	}
+}
+
+// An admin write and its audit row commit together: a refused write leaves no
+// row, an accepted one leaves exactly one with the reason, findable by actor,
+// target and action.
+func TestAdminWrites_AuditInSameTransaction(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	owner := env.seedPlayerWithRole(t, "audit-owner", store.RoleOwner)
+	manager := env.seedPlayerWithRole(t, "audit-manager", store.RoleManager)
+	target := env.seedPlayer(t, "audit-target")
+
+	entry := func(actor uuid.UUID, action, targetType, targetID, reason string) store.AuditEntry {
+		return store.AuditEntry{ActorID: actor, Action: action, TargetType: targetType, TargetID: targetID, Reason: reason}
+	}
+
+	// Refused: a manager cannot ban the owner.
+	if _, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: owner, BannedBy: manager},
+		entry(manager, "ban_issued", "player", owner.String(), "nope")); err == nil {
+		t.Fatal("expected the ban on an owner to be refused")
+	}
+	reason := "cheating"
+	ban, err := env.store.IssueBan(ctx, store.IssueBanParams{PlayerID: target, BannedBy: manager, Reason: &reason},
+		entry(manager, "ban_issued", "player", target.String(), reason))
+	if err != nil {
+		t.Fatalf("IssueBan: %v", err)
+	}
+	if err := env.store.LiftBan(ctx, ban.ID, owner, entry(owner, "ban_lifted", "ban", ban.ID.String(), "appeal")); err != nil {
+		t.Fatalf("LiftBan: %v", err)
+	}
+	// Already lifted: no second row.
+	if err := env.store.LiftBan(ctx, ban.ID, owner, entry(owner, "ban_lifted", "ban", ban.ID.String(), "again")); err == nil {
+		t.Fatal("expected a second lift to fail")
+	}
+	if _, err := env.store.SetPlayerRole(ctx, target, store.RoleManager, entry(owner, "role_changed", "player", target.String(), "helper")); err != nil {
+		t.Fatalf("SetPlayerRole: %v", err)
+	}
+
+	list := func(f store.AuditFilter) []store.AuditLog {
+		t.Helper()
+		logs, err := env.store.ListAuditLogs(ctx, f)
+		if err != nil {
+			t.Fatalf("ListAuditLogs: %v", err)
+		}
+		return logs
+	}
+	if all := list(store.AuditFilter{}); len(all) != 3 {
+		t.Fatalf("expected 3 rows (ban, lift, role), got %d: %+v", len(all), all)
+	}
+	tid := target.String()
+	if byTarget := list(store.AuditFilter{TargetID: &tid}); len(byTarget) != 2 {
+		t.Fatalf("target filter: expected 2 rows, got %d", len(byTarget))
+	}
+
+	details := func(l store.AuditLog) map[string]any {
+		var d map[string]any
+		_ = json.Unmarshal(l.Details, &d)
+		return d
+	}
+	banAction := "ban_issued"
+	got := list(store.AuditFilter{ActorID: &manager, Action: &banAction})
+	if len(got) != 1 || got[0].Reason == nil || *got[0].Reason != "cheating" || details(got[0])["ban_id"] != ban.ID.String() {
+		t.Fatalf("actor+action filter: %+v", got)
+	}
+	roleAction := "role_changed"
+	got = list(store.AuditFilter{ActorID: &owner, Action: &roleAction})
+	if len(got) != 1 || *got[0].Reason != "helper" || details(got[0])["old_role"] != "player" {
+		t.Fatalf("role row: %+v", got)
 	}
 }

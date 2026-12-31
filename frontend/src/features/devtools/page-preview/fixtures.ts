@@ -534,17 +534,46 @@ export const REPORTS: PlayerReport[] = [
 
 export const AUDIT_LOGS: AuditLog[] = (
   [
-    ['user-service', 'role_changed', 'player', 'p-ada', { role: 'manager' }],
-    ['user-service', 'ban_issued', 'player', 'p-spammer', { reason: 'spam' }],
-    ['user-service', 'broadcast_sent', 'broadcast', 'all', { type: 'info', delivery: 'delivered' }],
-    ['game-server', 'session_force_closed', 'session', 's-stuck', { reason: 'stuck game' }],
+    [
+      'user-service',
+      'role_changed',
+      'player',
+      'p-ada',
+      'Runs the weekly tournaments',
+      { new_role: 'manager', old_role: 'player' },
+    ],
+    [
+      'user-service',
+      'ban_issued',
+      'player',
+      'p-spammer',
+      'Spam in room chat after two warnings',
+      { expires_at: null },
+    ],
+    [
+      'user-service',
+      'broadcast_sent',
+      'broadcast',
+      'all',
+      undefined,
+      { type: 'info', delivery: 'delivered' },
+    ],
+    [
+      'game-server',
+      'session_force_closed',
+      'session',
+      's-stuck',
+      'Stuck game, both players asked',
+      { mode: 'casual' },
+    ],
   ] as const
-).map(([service, action, target_type, target_id, details], i) => ({
+).map(([service, action, target_type, target_id, reason, details], i) => ({
   id: `audit-${i}`,
   actor_id: ME.id,
   action,
   target_type,
   target_id,
+  reason,
   service,
   details,
   created_at: at(60 * (i * 5 + 1)),

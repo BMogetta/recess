@@ -75,7 +75,7 @@ func TestLiftBan(t *testing.T) {
 	}
 
 	liftPath := fmt.Sprintf("/api/v1/admin/bans/%s", bans[0].ID)
-	rec := deleteJSONAs(t, router, liftPath, manager, sharedmw.RoleManager)
+	rec := deleteBodyAs(t, router, liftPath, manager, sharedmw.RoleManager, map[string]any{"reason": "appeal accepted"})
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
@@ -99,7 +99,7 @@ func TestLiftBan_NotFound(t *testing.T) {
 	fakeBanID := uuid.New()
 
 	liftPath := fmt.Sprintf("/api/v1/admin/bans/%s", fakeBanID)
-	rec := deleteJSONAs(t, router, liftPath, manager, sharedmw.RoleManager)
+	rec := deleteBodyAs(t, router, liftPath, manager, sharedmw.RoleManager, map[string]any{"reason": "appeal accepted"})
 
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
@@ -170,13 +170,13 @@ func TestLiftBan_RoleHierarchy(t *testing.T) {
 	manager := st.addPlayer(store.RoleManager)
 	otherManager := st.addPlayer(store.RoleManager)
 
-	ban, _ := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: otherManager, BannedBy: owner})
+	ban, _ := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: otherManager, BannedBy: owner}, store.AuditEntry{})
 
-	rec := deleteJSONAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), manager, sharedmw.RoleManager)
+	rec := deleteBodyAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), manager, sharedmw.RoleManager, map[string]any{"reason": "appeal accepted"})
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403, got %d: %s", rec.Code, rec.Body.String())
 	}
-	rec = deleteJSONAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), owner, sharedmw.RoleOwner)
+	rec = deleteBodyAs(t, router, fmt.Sprintf("/api/v1/admin/bans/%s", ban.ID), owner, sharedmw.RoleOwner, map[string]any{"reason": "appeal accepted"})
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("owner lift: expected 204, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -191,6 +191,7 @@ func TestIssueBan_RejectsPastExpiry(t *testing.T) {
 	target := st.addPlayer(store.RolePlayer)
 
 	rec := postJSONAs(t, router, fmt.Sprintf("/api/v1/admin/players/%s/ban", target), manager, sharedmw.RoleManager, map[string]any{
+		"reason":     "spam",
 		"expires_at": time.Now().Add(-time.Minute).Format(time.RFC3339),
 	})
 	if rec.Code != http.StatusBadRequest {

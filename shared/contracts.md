@@ -478,14 +478,20 @@ message hidden, an owner reading another player's DMs).
 **Action:** append one row to `admin.audit_logs` with the producer in
 `service`, so the admin panel shows a single trail for every admin action.
 **Payload:** event_id, occurred_at, version, service (`game-server` |
-`chat-service`), actor_id, action, target_type, target_id, details (object,
-optional)
+`chat-service`), actor_id, action, target_type, target_id, reason (string,
+optional: the admin's stated reason, stored in `admin.audit_logs.reason`),
+details (object, optional)
 
-| Producer | action | target_type / target_id | details |
-|---|---|---|---|
-| game-server | `session_force_closed` | `session` / session ID | reason, room_id, game_id, mode |
-| chat-service | `message_hidden` | `room_message` / message ID | room_id |
-| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | player_a, player_b |
+| Producer | action | target_type / target_id | reason | details |
+|---|---|---|---|---|
+| game-server | `session_force_closed` | `session` / session ID | required | reason (copy, see below), room_id, game_id, mode |
+| chat-service | `message_hidden` | `room_message` / message ID | none | room_id |
+| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | none | player_a, player_b |
+
+Older producers put the force-close reason only in `details.reason`, and an
+older user-service ignores the top-level `reason`, so game-server writes
+both for now. The admin panel falls back to `details.reason` for rows
+without `reason`.
 
 `dm_read` is one row per owner access, not per page. chat-service sends a
 task for every page, but every page read within 10 minutes of the access's
@@ -711,6 +717,7 @@ recess/
       ws.go              ← client-facing WS event types
     middleware/
       auth.go            ← JWT validator (shared by all services)
+      audit_route.go     ← Audited admin route declaration + route test helper
     errors/
       apierrors.go       ← standard API error string constants
     domain/

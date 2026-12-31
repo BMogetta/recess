@@ -265,6 +265,7 @@ type AuditRecord struct {
 	Action     string         `json:"action"`   // e.g. "session_force_closed"
 	TargetType string         `json:"target_type"`
 	TargetID   string         `json:"target_id"`
+	Reason     string         `json:"reason,omitempty"` // the admin's stated reason, when the action takes one
 	Details    map[string]any `json:"details,omitempty"`
 }
 

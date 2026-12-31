@@ -59,6 +59,7 @@ const (
 	MigrationResultsUnique       Migration = "022_game_results_unique_session.up.sql"
 	MigrationWithdrawals         Migration = "023_session_withdrawals.up.sql"
 	MigrationPlayerFeedback      Migration = "024_player_feedback.up.sql"
+	MigrationAuditLogReason      Migration = "025_audit_log_reason.up.sql"
 )
 
 const (

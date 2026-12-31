@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -42,8 +43,8 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			}
 			expiresAt = &t
 		}
-		if req.Reason != nil && tooLong(*req.Reason) {
-			writeError(w, http.StatusBadRequest, "reason is too long")
+		reason, ok := requireReason(w, req.Reason)
+		if !ok {
 			return
 		}
 
@@ -54,8 +55,15 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		ban, err := st.IssueBan(r.Context(), store.IssueBanParams{
 			PlayerID:  playerID,
 			BannedBy:  callerID,
-			Reason:    req.Reason,
+			Reason:    &reason,
 			ExpiresAt: expiresAt,
+		}, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionBanIssued,
+			TargetType: "player",
+			TargetID:   playerID.String(),
+			Reason:     reason,
+			Details:    map[string]any{"expires_at": expiresAt},
 		})
 		if err != nil {
 			if errors.Is(err, store.ErrForbidden) {
@@ -65,12 +73,8 @@ func handleIssueBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to issue ban")
 			return
 		}
+		sharedmw.MarkAuditRecorded(r.Context())
 		pub.PublishPlayerBanned(r.Context(), ban)
-		logAudit(r.Context(), st, callerID, "ban_issued", "player", playerID.String(), map[string]any{
-			"ban_id":     ban.ID.String(),
-			"reason":     req.Reason,
-			"expires_at": ban.ExpiresAt,
-		})
 		writeJSON(w, http.StatusCreated, ban)
 	}
 }
@@ -80,6 +84,17 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		banID, err := uuid.Parse(chi.URLParam(r, "banID"))
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid ban id")
+			return
+		}
+		var req struct {
+			Reason *string `json:"reason"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		reason, ok := requireReason(w, req.Reason)
+		if !ok {
 			return
 		}
 
@@ -93,7 +108,14 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 		if !authorizeBanTarget(w, r, st, callerID, ban.PlayerID) {
 			return
 		}
-		if err := st.LiftBan(r.Context(), banID, callerID); err != nil {
+		if err := st.LiftBan(r.Context(), banID, callerID, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionBanLifted,
+			TargetType: "player",
+			TargetID:   ban.PlayerID.String(),
+			Reason:     reason,
+			Details:    map[string]any{"ban_id": banID.String()},
+		}); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusNotFound, "ban not found or already lifted")
 				return
@@ -105,10 +127,8 @@ func handleLiftBan(st store.Store, pub *Publisher) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to lift ban")
 			return
 		}
+		sharedmw.MarkAuditRecorded(r.Context())
 		pub.PublishPlayerUnbanned(r.Context(), banID, ban.PlayerID, callerID)
-		logAudit(r.Context(), st, callerID, "ban_lifted", "ban", banID.String(), map[string]any{
-			"player_id": ban.PlayerID.String(),
-		})
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

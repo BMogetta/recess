@@ -649,6 +649,8 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}
+		// ForceClose committed the audit:record task with the close.
+		sharedmw.MarkAuditRecorded(r.Context())
 		slog.InfoContext(r.Context(), "admin: session force-closed",
 			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID, "reason", reason)
 

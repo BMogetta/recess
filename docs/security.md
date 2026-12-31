@@ -236,18 +236,37 @@ included.
 
 `admin.audit_logs`, owned by user-service, is the single audit trail for
 admin actions in every service. Each row has the actor, action, target,
-details, time and `service` (where the action happened). Managers read it at
-`GET /api/v1/admin/audit-logs`, filterable by `service`, `action`,
-`target_type`, `actor` and time. Other services send their rows as
+reason (where the action takes one), details, time and `service` (where the
+action happened). Managers read it at `GET /api/v1/admin/audit-logs`,
+filterable by `actor` (player ID), `target` (target ID), `action`,
+`service`, `target_type` and time; the admin panel's Audit log tab offers
+the actor, target and action filters. Other services send their rows as
 `audit:record` Asynq tasks from a transactional outbox (see
 `shared/contracts.md`); user-service writes them once per `event_id`.
 
-user-service appends its own admin actions directly:
-`ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
-`role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
+Every admin write route is declared with `sharedmw.Audited(action)`
+(`shared/middleware/audit_route.go`, actions from `shared/audit`). The
+handler calls `sharedmw.MarkAuditRecorded` once the record is written;
+a request that succeeds without that mark is logged as an unaudited admin
+action. Each service has a route test (`TestAdminWriteRoutesAreAudited`)
+that walks its router and fails when a write route under `/admin/` or
+behind the role gate lacks the declaration, unless an allowlist names it
+with the reason.
+
+A reason is required, non-blank and at most 500 characters for a ban, an
+unban (`DELETE /api/v1/admin/bans/{banID}`, body `{"reason": "..."}`), a
+role change and a session force-close. A report review records its
+optional resolution as the reason.
+
+user-service records its own admin actions in the transaction of the action
+itself, so neither commits without the other: `ban_issued` (reason, expiry,
+ban ID), `ban_lifted` (reason, the player as target, ban ID), `report_reviewed` (resolution, linked
+ban), `role_changed` (reason, old and new role), `email_added`,
+`email_removed`. `broadcast_sent` changes no row, so its record (message,
 type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
-when it did not and the API answered 503). The row is written after the action; a failed write is logged and
-does not undo the action.
+when it did not and the API answered 503) is written after the publish, and
+`feedback_status_changed` (new status) after the status update; a failed
+write is logged and does not undo the action.
 
 game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
 body `{"reason": "..."}`, reason required and at most 500 characters) as

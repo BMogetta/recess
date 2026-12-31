@@ -20,6 +20,7 @@ import (
 	"github.com/recess/game-server/internal/platform/ratelimit"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
+	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 )
@@ -135,7 +136,7 @@ func NewRouter(
 		r.With(sessionLimit, validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
 		r.With(sessionLimit, validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
-		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
+		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
 		r.With(moveLimiter, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
@@ -179,7 +180,7 @@ func requireRole(minimum string) func(http.Handler) http.Handler {
 		sharedmw.RoleOwner:   2,
 	}
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return roleGate(func(w http.ResponseWriter, r *http.Request) {
 			_, ok := sharedmw.PlayerIDFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
@@ -198,6 +199,12 @@ func requireRole(minimum string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// roleGate is the handler requireRole wraps around a route. It is a named
+// type so route tests can tell admin routes apart by their chain.
+type roleGate func(http.ResponseWriter, *http.Request)
+
+func (g roleGate) ServeHTTP(w http.ResponseWriter, r *http.Request) { g(w, r) }
 
 // --- Helpers -----------------------------------------------------------------
 
