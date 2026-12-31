@@ -10,7 +10,7 @@ import { useGameSocket } from '../useGameSocket'
 // --- Mocks -------------------------------------------------------------------
 
 vi.mock('@/lib/turn-notifier', () => ({ notifyTurn: vi.fn() }))
-vi.mock('@/lib/sfx', () => ({ sfx: { play: vi.fn() } }))
+vi.mock('@/lib/sfx/engine', () => ({ sfx: { play: vi.fn() } }))
 vi.mock('@/stores/store', () => ({
   useAppStore: { getState: () => ({ player: { id: 'local-player' } }) },
 }))

@@ -39,9 +39,24 @@ const CACHE_NAME = 'tf-sfx-v1'
 
 // -- Volume category mapping -------------------------------------------------
 
-type VolumeCategory = 'volume_sfx' | 'volume_ui' | 'volume_notifications'
+type VolumeCategory = 'volume_sfx' | 'volume_ui' | 'volume_notifications' | 'volume_music'
 
-const CATEGORY_MAP: Record<string, VolumeCategory> = {
+/**
+ * What a sound is for, which picks its volume channel and gating. By default
+ * it is the prefix of the catalog key; a caller that reuses a file for
+ * another purpose (a chip sound as a UI click) passes it explicitly.
+ */
+export type SfxCategory =
+  'chat' | 'notification' | 'game' | 'card' | 'chip' | 'dice' | 'die' | 'ui' | 'queue' | 'music'
+
+export interface PlayOptions {
+  /** Variant of a multi-variant entry; omitted picks one at random. */
+  index?: number
+  /** Overrides the category taken from the catalog key. */
+  category?: SfxCategory
+}
+
+const CATEGORY_MAP: Record<SfxCategory, VolumeCategory> = {
   chat: 'volume_ui',
   notification: 'volume_notifications',
   game: 'volume_sfx',
@@ -51,22 +66,28 @@ const CATEGORY_MAP: Record<string, VolumeCategory> = {
   die: 'volume_sfx',
   ui: 'volume_ui',
   queue: 'volume_notifications',
+  music: 'volume_music',
 }
 
 // Categories silenced by the "Notification Sound" toggle (`notify_sound`).
-const NOTIFY_CATEGORIES = new Set(['notification', 'queue'])
+const NOTIFY_CATEGORIES = new Set<SfxCategory>(['notification', 'queue'])
 
-function categoryOf(id: SfxId): string {
-  return (id as string).split('.')[0]
+function categoryOf(id: SfxId): SfxCategory {
+  return (id as string).split('.')[0] as SfxCategory
 }
 
-function getCategoryVolume(id: SfxId): VolumeCategory {
-  return CATEGORY_MAP[categoryOf(id)] ?? 'volume_sfx'
+function getCategoryVolume(category: SfxCategory): VolumeCategory {
+  return CATEGORY_MAP[category] ?? 'volume_sfx'
 }
 
 // -- Lazy AudioContext -------------------------------------------------------
 
 let ctx: AudioContext | null = null
+
+/** Web Audio exists (missing in very old browsers and in jsdom tests). */
+function hasWebAudio(): boolean {
+  return typeof AudioContext !== 'undefined'
+}
 
 function getContext(): AudioContext {
   if (!ctx) ctx = new AudioContext()
@@ -196,23 +217,28 @@ async function getBuffer(url: string): Promise<AudioBuffer | null> {
  * settings.
  *
  * For multi-variant entries (arrays), pass `index` to select a specific
- * variant, or omit it for random selection with anti-repetition.
+ * variant, or omit it for random selection with anti-repetition. Pass
+ * `category` when the file plays for another purpose than its key says.
  */
-function play(id: SfxId, index?: number): void {
+function play(id: SfxId, options: PlayOptions = {}): void {
   const settings = useSettingsStore.getState().settings
+  const category = options.category ?? categoryOf(id)
 
   if (settings.mute_all) return
-  if (!settings.notify_sound && NOTIFY_CATEGORIES.has(categoryOf(id))) return
+  if (!settings.notify_sound && NOTIFY_CATEGORIES.has(category)) return
   // Queue sounds (a match found) answer the player's own action, so do not
   // disturb leaves them on.
-  if (categoryOf(id) === 'notification' && isQuietHours(settings)) return
+  if (category === 'notification' && isQuietHours(settings)) return
 
   const masterVol = settings.volume_master
-  const categoryVol = settings[getCategoryVolume(id)]
+  const categoryVol = settings[getCategoryVolume(category)]
   const finalVol = masterVol * categoryVol
   if (finalVol <= 0) return
 
-  const url = resolveUrl(id, index)
+  // Without Web Audio nothing can play, so do not fetch the file either.
+  if (!hasWebAudio()) return
+
+  const url = resolveUrl(id, options.index)
   if (!url) return
 
   // Fire-and-forget — playback errors are silently ignored.
@@ -236,6 +262,7 @@ function play(id: SfxId, index?: number): void {
  * Non-blocking, never throws. Preloads all variants for array entries.
  */
 function preload(...ids: SfxId[]): void {
+  if (!hasWebAudio()) return
   for (const id of ids) {
     for (const url of allUrls(id)) {
       getBuffer(url).catch(() => {})

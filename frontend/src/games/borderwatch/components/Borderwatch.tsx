@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
@@ -39,6 +40,7 @@ import {
   targetsFor,
   terrainPosts,
 } from './legality'
+import { borderwatchSoundEvents, borderwatchSounds } from './sounds'
 import {
   type BorderwatchState,
   type CardKind,
@@ -128,6 +130,7 @@ export function Borderwatch({
   const topBarSlot = useGameTopBarSlot()
   const ids = useCardIds(state, localPlayerId)
   const hintsOn = useHintsEnabled()
+  useGameSounds(borderwatchSounds, state, borderwatchSoundEvents)
 
   const isSpectator = !state.players.includes(localPlayerId)
   const self = isSpectator ? (state.players[1] ?? state.players[0]) : localPlayerId

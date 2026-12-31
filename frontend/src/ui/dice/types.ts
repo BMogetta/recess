@@ -40,4 +40,9 @@ export interface DiceTrayProps {
   size?: DiceSize
   onSettled?: (items: TrayItem[]) => void
   label?: string
+  /**
+   * Play the dice throw sound when a roll starts (default true). A game that
+   * sounds its rolls through its own sound map turns it off.
+   */
+  sound?: boolean
 }

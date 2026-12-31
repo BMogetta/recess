@@ -19,6 +19,7 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
+  UiSoundProfile,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
@@ -496,6 +497,21 @@ export function Settings({ onClose }: Props) {
                 value={settings.volume_music}
                 defaultValue={DEFAULT_SETTINGS.volume_music}
                 onChange={v => change('volume_music', v)}
+              />
+            </Group>
+            <Group title={t('settings.groups.interface')}>
+              <SelectRow
+                label={t('settings.uiSoundProfile')}
+                description={t('settings.uiSoundProfileDescription')}
+                value={settings.ui_sound_profile}
+                options={[
+                  { value: UiSoundProfile.Classic, label: t('settings.uiSoundProfileClassic') },
+                  { value: UiSoundProfile.Tabletop, label: t('settings.uiSoundProfileTabletop') },
+                  { value: UiSoundProfile.Quiet, label: t('settings.uiSoundProfileQuiet') },
+                  { value: UiSoundProfile.Off, label: t('settings.uiSoundProfileOff') },
+                ]}
+                onChange={v => change('ui_sound_profile', v as UiSoundProfile)}
+                tid='settings-ui-sound-profile'
               />
             </Group>
           </>

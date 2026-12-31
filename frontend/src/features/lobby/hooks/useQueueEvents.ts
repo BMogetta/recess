@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { sfx } from '@/lib/sfx'
+import { playUiSound } from '@/lib/sfx'
 import { useQueueStore } from '@/stores/queueStore'
 import { useRoomStore } from '@/stores/roomStore'
 import { useSocketStore } from '@/stores/socketStore'
@@ -24,7 +24,7 @@ export function useQueueEvents() {
 
     const off = gateway.on(event => {
       if (event.type === 'match_found') {
-        sfx.play('queue.match_found')
+        playUiSound('match_found')
         setMatchFound(event.payload.match_id)
       }
 

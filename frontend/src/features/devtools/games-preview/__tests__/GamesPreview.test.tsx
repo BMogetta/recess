@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GAME_SCENARIOS, PREVIEW_GAMES } from '../fixtures'
 import { GamesPreview } from '../GamesPreview'
 
-vi.mock('@/lib/sfx', () => ({
+vi.mock('@/lib/sfx/engine', () => ({
   sfx: { play: vi.fn(), preload: vi.fn() },
 }))
 

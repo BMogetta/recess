@@ -6,7 +6,7 @@ import { dm } from '@/features/room/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { keys } from '@/lib/queryClient'
 import type { DirectMessage } from '@/lib/schema-generated.zod'
-import { sfx } from '@/lib/sfx'
+import { playUiSound } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
@@ -86,7 +86,7 @@ export function DMConversation({
     }
     const off = gateway.on(event => {
       if (event.type === 'dm_received' && event.payload.from === otherPlayerId) {
-        sfx.play('chat.receive')
+        playUiSound('chat_receive')
         qc.invalidateQueries({ queryKey: keys.dmHistory(player.id, otherPlayerId) })
         qc.invalidateQueries({ queryKey: keys.dmUnread(player.id) })
         qc.invalidateQueries({ queryKey: keys.dmConversations(player.id) })

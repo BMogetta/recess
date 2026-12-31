@@ -48,6 +48,7 @@
     "volume_ui": { "type": "number" },
     "volume_notifications": { "type": "number" },
     "volume_music": { "type": "number" },
+    "ui_sound_profile": { "type": "string", "enum": ["classic", "tabletop", "quiet", "off"] },
     "show_move_hints": { "type": "boolean" },
     "confirm_move": { "type": "boolean" },
     "show_timer_warning": { "type": "boolean" },

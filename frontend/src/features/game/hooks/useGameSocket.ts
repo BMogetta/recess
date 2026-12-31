@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
+import { GAME_SOUNDS } from '@/games/registry'
 import { ResultStatus } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
-import { sfx } from '@/lib/sfx'
+import { playSound } from '@/lib/sfx'
 import { notifyTurn } from '@/lib/turn-notifier'
 import type { GatewaySocket, WsPayloadMoveResult } from '@/lib/ws'
 import { useAppStore } from '@/stores/store'
@@ -84,7 +85,7 @@ export function useGameSocket({
         const localId = useAppStore.getState().player?.id
         if (localId && payload.state.current_player_id === localId) {
           notifyTurn()
-          sfx.play('game.my_turn')
+          playSound(GAME_SOUNDS[payload.session.game_id], 'my_turn')
         }
       } else {
         qc.setQueryData(keys.session(sessionId), {

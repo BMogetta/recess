@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
-import { sfx } from '@/lib/sfx'
+import { playSound } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { Card, CardPile, CardTable } from '@/ui/cards'
@@ -20,6 +20,7 @@ import { HandDisplay } from './HandDisplay'
 import { PlayerBoard } from './PlayerBoard'
 import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
+import { rootAccessSounds } from './sounds'
 import { TargetPicker } from './TargetPicker'
 import { tokensToWinFor } from './tokens'
 import { DECK_ANCHOR, type DiscardItem, useRootAccessCardIds } from './useCardIds'
@@ -164,7 +165,8 @@ export function RootAccess({
   // the round delta as the trigger rather than a discrete "round_over" phase.
   useEffect(() => {
     if (state.round > lastSeenRound) {
-      sfx.play('game.round_end')
+      playSound(rootAccessSounds, 'round_end')
+      playSound(rootAccessSounds, 'shuffle')
       setShowRoundSummary(true)
       setLastSeenRound(state.round)
     }
@@ -215,23 +217,48 @@ export function RootAccess({
   const prevHandSize = useRef(0)
   useEffect(() => {
     if (prevHandSize.current === 0 && localHand.length > 0) {
-      sfx.play('card.deal')
+      playSound(rootAccessSounds, 'deal')
       if (localHand.length > 1) {
-        const t = window.setTimeout(() => sfx.play('card.draw'), 350)
+        const cancel = playSound(rootAccessSounds, 'draw', { delayMs: 350 })
         prevHandSize.current = localHand.length
-        return () => window.clearTimeout(t)
+        return cancel
       }
     } else if (localHand.length > prevHandSize.current) {
-      sfx.play('card.draw')
+      playSound(rootAccessSounds, 'draw')
     }
     prevHandSize.current = localHand.length
   }, [localHand.length])
+
+  // An opponent's card reaching the discard pile. The local player's own
+  // plays already sounded when they were sent.
+  const prevDiscard = useRef({ count: discardItems.length, round: state.round })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the pile and the round
+  useEffect(() => {
+    const prev = prevDiscard.current
+    // A new round starts a fresh pile: everything on it is new.
+    const from = state.round !== prev.round ? 0 : prev.count
+    const added = discardItems.slice(from)
+    if (added.some(d => d.player_id !== localPlayerId)) playSound(rootAccessSounds, 'discard')
+    prevDiscard.current = { count: discardItems.length, round: state.round }
+  }, [discardItems.length, state.round])
+
+  // The Debugger's extra cards arriving for the local player to choose from
+  // (not on a reload while they are already up).
+  const debuggerOpen =
+    state.phase === 'debugger_pending' &&
+    currentPlayerId === localPlayerId &&
+    (state.debugger_choices?.length ?? 0) > 0
+  const prevDebuggerOpen = useRef(debuggerOpen)
+  useEffect(() => {
+    if (debuggerOpen && !prevDebuggerOpen.current) playSound(rootAccessSounds, 'debugger_pull')
+    prevDebuggerOpen.current = debuggerOpen
+  }, [debuggerOpen])
 
   // Track eliminations for SFX.
   const prevEliminated = useRef(state.eliminated.length)
   useEffect(() => {
     if (state.eliminated.length > prevEliminated.current) {
-      sfx.play('game.elimination')
+      playSound(rootAccessSounds, 'elimination')
     }
     prevEliminated.current = state.eliminated.length
   }, [state.eliminated.length])
@@ -241,7 +268,7 @@ export function RootAccess({
   const prevLocalTokens = useRef(localTokens)
   useEffect(() => {
     if (localTokens > prevLocalTokens.current) {
-      sfx.play('chip.place')
+      playSound(rootAccessSounds, 'token_gain')
     }
     prevLocalTokens.current = localTokens
   }, [localTokens])
@@ -304,7 +331,7 @@ export function RootAccess({
     target: string | null,
     guess: CardName | null,
   ) {
-    sfx.play('card.play')
+    playSound(rootAccessSounds, 'play')
     const payload: Record<string, unknown> = { card }
     if (target) payload.target_player_id = target
     if (guess) payload.guess = guess

@@ -312,7 +312,11 @@ The lobby features each game in a showcase: a stage with a vignette of the game'
 - Register it in `GAME_LOBBY_PREVIEWS` in `registry.tsx`. A game without one falls back to its initial.
 - Add the pitch to `lobby.showcase.pitch.mygame` in `src/locales/{en,es}.json`, and the duration and modes to `GAME_SHOWCASE` in `features/lobby/gameShowcase.ts`. The stage accent comes from a semantic color token per game in `features/lobby/components/GameShowcase.module.css`.
 
-### 4. Card-Based Games
+### 4. Sounds
+
+Add `components/sounds.ts` declaring every event of the game with `defineGameSounds` (each event gets a catalog key or `null`), export the map from the barrel and list it in `GAME_SOUNDS` in `registry.tsx`. Play the game's own events from the renderer, usually with a pure deriver passed to `useGameSounds`; the game page plays the session events (start, turn, timer warning, result). See `docs/frontend/sound.md`.
+
+### 5. Card-Based Games
 
 If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
@@ -325,7 +329,7 @@ Each game provides its own face content via render props. See `rootaccess/` for 
 
 Build card faces the way Borderwatch, Central Yard and Containment Protocol do: a `cardData.ts` record per card (glyph, shape and pattern ids kept in lookup maps), one face component per card kind composed of small primitives with their own module CSS, rooted in `CardFaceFrame`, laid out in card units, with every text block in `FitText` so text is never cut. Export a gallery built on the kit's `CardGallery` from the game barrel and register it in `GAME_CARD_GALLERIES`, so the card text check covers the new cards. The CLAUDE.md "Card faces" paragraph has the rules.
 
-### 4. Table layout and board
+### 6. Table layout and board
 
 Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put the board inside `BoardStage` (`frontend/src/ui/stage/`). See `borderwatch/` for the reference table:
 
@@ -355,7 +359,7 @@ Frontend:
 
 - [ ] Game package in `frontend/src/games/mygame/` with barrel export
 - [ ] `/** @package */` on all internal exports
-- [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules and lobby preview)
+- [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules, lobby preview and sound map)
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`

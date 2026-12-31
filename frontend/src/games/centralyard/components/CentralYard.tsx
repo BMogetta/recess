@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
@@ -23,6 +24,7 @@ import {
   sellableGoods,
 } from './legality'
 import { RoundSummary } from './RoundSummary'
+import { centralYardSoundEvents, centralYardSounds } from './sounds'
 import {
   BONUS_TIERS,
   type CardName,
@@ -79,6 +81,7 @@ export function CentralYard({
   const cardName = useCardName()
   const topBarSlot = useGameTopBarSlot()
   const ids = useCardIds(state, localPlayerId)
+  useGameSounds(centralYardSounds, state, centralYardSoundEvents)
 
   const isSpectator = !state.players.includes(localPlayerId)
   const self = isSpectator ? state.players[1] : localPlayerId

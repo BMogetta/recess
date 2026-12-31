@@ -1,5 +1,5 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router'
-import { Component, type ReactNode, useEffect } from 'react'
+import { Component, type ReactNode, useEffect, useRef } from 'react'
 import { ErrorScreen } from '@/features/errors/ErrorScreen'
 import { NotFound } from '@/features/errors/NotFound'
 import { Splash } from '@/features/errors/Splash'
@@ -15,7 +15,7 @@ import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
-import { sfx } from '@/lib/sfx'
+import { cuesOf, listenForButtonSounds, playUiSound, sfx, uiSoundMap } from '@/lib/sfx'
 import { emitErrorLog } from '@/lib/telemetry'
 import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
@@ -83,23 +83,28 @@ function RootComponent() {
   useQueueEvents()
   useNotificationEvents(player?.id)
 
-  // Preload notification/UI sounds on login.
+  // Preload the UI sounds of the player's profile on login.
+  const uiSoundProfile = useSettingsStore(s => s.settings.ui_sound_profile)
   useEffect(() => {
-    if (player) {
-      sfx.preload('notification.dm', 'notification.invite', 'queue.match_found', 'ui.click')
-    }
-  }, [player?.id, player])
+    if (player) sfx.preload(...cuesOf(uiSoundMap(uiSoundProfile)))
+  }, [player?.id, player, uiSoundProfile])
 
-  // Play notification sounds from gateway events.
+  // App buttons click with the profile's button sound.
+  useEffect(() => listenForButtonSounds(), [])
+
+  // Play notification sounds from gateway events. A DM from the player whose
+  // conversation is open already sounds there as a chat message.
+  const dmTargetRef = useRef(dmTarget)
+  dmTargetRef.current = dmTarget
   useEffect(() => {
     if (!gateway) return
     const off = gateway.on(event => {
       if (event.type === 'notification_received') {
         const payload = event.payload as { type?: string }
-        if (payload.type === 'room_invitation') sfx.play('notification.invite')
+        if (payload.type === 'room_invitation') playUiSound('invite')
       }
-      if (event.type === 'dm_received') {
-        sfx.play('notification.dm')
+      if (event.type === 'dm_received' && event.payload.from !== dmTargetRef.current) {
+        playUiSound('dm_receive')
       }
     })
     return () => off()

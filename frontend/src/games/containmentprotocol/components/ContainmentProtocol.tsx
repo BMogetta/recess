@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, avatarFromList } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard, useHandHotkeys } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
@@ -22,6 +23,7 @@ import {
   turnOrder,
 } from './logic'
 import { ModuleCard, ModuleKnowledge } from './ModuleCard'
+import { containmentProtocolSoundEvents, containmentProtocolSounds } from './sounds'
 import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
 
 interface Props {
@@ -48,6 +50,7 @@ export function ContainmentProtocol({
   players = [],
 }: Props) {
   const { t } = useTranslation()
+  useGameSounds(containmentProtocolSounds, state, containmentProtocolSoundEvents)
   const isSpectator = !state.players.includes(localPlayerId)
   const gameOver = isOver || state.phase === 'game_over'
   const isMyTurn = !isSpectator && !disabled && !gameOver && currentPlayerId === localPlayerId
