@@ -14,6 +14,8 @@ import (
 	sharedws "github.com/recess/shared/ws"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type fakeLobbyClient struct {
@@ -316,6 +318,63 @@ func TestStartMatch_CancelRetried_FindsStartedSession(t *testing.T) {
 	}
 	if got, _ := svc.rdb.Get(context.Background(), inSessionKey(p1)).Result(); got != sessionID {
 		t.Errorf("in-session marker = %q, want %s", got, sessionID)
+	}
+}
+
+// StartSession answering AlreadyExists means the room's game already runs.
+// The players get that running ranked session (game-server reports it and
+// keeps the room), not the queue.
+func TestStartMatch_AlreadyStarted_HandsRunningSessionToPlayers(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	sessionID := uuid.NewString()
+	lobby := &fakeLobbyClient{cancelAnswer: &lobbyv1.CancelRankedRoomResponse{SessionId: sessionID}}
+	svc.lobbyClient = lobby
+	svc.gameClient = &fakeGameClient{err: status.Error(codes.AlreadyExists, "start game: game already started")}
+
+	p1, p2 := uuid.New(), uuid.New()
+	drain := collectEvents(t, svc, p1, p2)
+	if err := svc.startMatch(context.Background(), p1, p2, 1000, 1000); err != nil {
+		t.Fatalf("startMatch: %v", err)
+	}
+	events := drain()
+	for _, p := range []uuid.UUID{p1, p2} {
+		if got, _ := svc.rdb.Get(context.Background(), inSessionKey(p)).Result(); got != sessionID {
+			t.Errorf("player %s in-session marker = %q, want %s", p, got, sessionID)
+		}
+		if !hasMatchReady(events[p], sessionID) {
+			t.Errorf("player %s got no match_ready for %s: %+v", p, sessionID, events[p])
+		}
+	}
+}
+
+// AlreadyExists with no running ranked session behind it (game-server
+// reports none) is a failed start: the players are re-queued.
+func TestStartMatch_AlreadyStartedWithoutRankedSession_Fails(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	lobby := &fakeLobbyClient{cancelAnswer: &lobbyv1.CancelRankedRoomResponse{}}
+	svc.lobbyClient = lobby
+	startErr := status.Error(codes.AlreadyExists, "start game: game already started")
+	svc.gameClient = &fakeGameClient{err: startErr}
+
+	p1, p2 := uuid.New(), uuid.New()
+	drain := collectEvents(t, svc, p1, p2)
+	err := svc.startMatch(context.Background(), p1, p2, 1000, 1000)
+	if status.Code(err) != codes.AlreadyExists {
+		t.Fatalf("startMatch = %v, want the AlreadyExists error", err)
+	}
+	if !slices.Equal(lobby.cancelled, lobby.created) {
+		t.Errorf("looked up rooms %v, want the created room %v", lobby.cancelled, lobby.created)
+	}
+	events := drain()
+	for _, p := range []uuid.UUID{p1, p2} {
+		if n, _ := svc.rdb.Exists(context.Background(), inSessionKey(p)).Result(); n != 0 {
+			t.Errorf("player %s marked in a session that was not found", p)
+		}
+		for _, e := range events[p] {
+			if e.Type == sharedws.EventMatchReady {
+				t.Errorf("player %s got match_ready without a session: %+v", p, e)
+			}
+		}
 	}
 }
 

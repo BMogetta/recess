@@ -411,6 +411,17 @@ nor a failed start leaves an active session whose runtime never started.
 A session that finished starting after the caller gave up is reported by
 `CancelRankedRoom`.
 
+Error codes: a missing or malformed `room_id` is `InvalidArgument`, an
+unknown room `NotFound`, a ranked start of a cooperative or solo game
+`FailedPrecondition` (it can never succeed), and any other failure
+`Internal`. A room whose game is already running (a repeated or late start,
+or one that lost the race to another start; one active session per room) is
+`AlreadyExists`: the room's one session exists, so the start is not a
+failure. The error carries no session id. match-service then calls
+`CancelRankedRoom`, which never deletes a started room and answers its
+session only when it is ranked: it hands that session to the players as on
+the deadline path above, and re-queues them when none is reported.
+
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
 directly. Synchronous because the upgrade decision depends on it.

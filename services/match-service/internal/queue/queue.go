@@ -46,6 +46,8 @@ import (
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
 	"github.com/redis/go-redis/v9"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // ---------------------------------------------------------------------------
@@ -1299,15 +1301,28 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		Mode:   "ranked",
 	})
 	if err != nil {
+		// AlreadyExists: another start got to the room first, so a game
+		// already runs in it. The error does not carry its id.
+		// CancelRankedRoom finds it: it never deletes a room whose game
+		// started and answers the session only when it is ranked, which is
+		// the only session taken as this match's game. With no answer (a
+		// casual start, or the lookup failed) the players are re-queued.
+		alreadyStarted := status.Code(err) == codes.AlreadyExists
 		sessionID := s.cancelRankedRoom(ctx, roomResp.RoomId)
 		if sessionID == "" {
 			return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
 		}
-		// The call failed on our side (typically our deadline), but
-		// game-server finished the start: the players have a game waiting,
-		// so hand it to them instead of re-queueing them. ctx may be done.
-		slog.WarnContext(ctx, "queue: start session failed but the session started, handing it to the players",
-			"room_id", roomResp.RoomId, "session_id", sessionID, "error", err)
+		if alreadyStarted {
+			slog.InfoContext(ctx, "queue: ranked room already started, handing its session to the players",
+				"room_id", roomResp.RoomId, "session_id", sessionID)
+		} else {
+			// The call failed on our side (typically our deadline), but
+			// game-server finished the start: the players have a game
+			// waiting, so hand it to them instead of re-queueing them.
+			slog.WarnContext(ctx, "queue: start session failed but the session started, handing it to the players",
+				"room_id", roomResp.RoomId, "session_id", sessionID, "error", err)
+		}
+		// ctx may be done (the start used up its deadline).
 		s.announceMatch(context.WithoutCancel(ctx), roomResp.RoomId, sessionID, playerA, playerB)
 		return nil
 	}

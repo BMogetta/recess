@@ -379,6 +379,8 @@ rematch can pass both checks; the index makes the second insert fail. The
 losing request gets `409 game already started`, as does any start of a room
 already in progress. A last vote that loses this way gets the same 409 and
 no `rematch_ready`, because the players are already on the winner's session.
+The ranked gRPC `StartSession` answers the same case with `AlreadyExists`
+(see `shared/contracts.md`).
 
 ## Solo rooms
 

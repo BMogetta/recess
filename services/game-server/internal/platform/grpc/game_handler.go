@@ -71,6 +71,14 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 	defer cancel()
 	session, err := h.lobbySvc.StartGame(startCtx, roomID, room.OwnerID, mode)
 	if err != nil {
+		// The room's one active session already exists: a repeated start,
+		// or one that lost the race to another start. AlreadyExists keeps it
+		// apart from a real failure (Internal) and from a start that can
+		// never succeed (FailedPrecondition), so the caller can look the
+		// running session up instead of giving the match up.
+		if errors.Is(err, lobby.ErrGameAlreadyStarted) {
+			return nil, status.Errorf(codes.AlreadyExists, "start game: %v", err)
+		}
 		if errors.Is(err, lobby.ErrCooperativeRanked) || errors.Is(err, lobby.ErrSoloRanked) {
 			return nil, status.Errorf(codes.FailedPrecondition, "start game: %v", err)
 		}
