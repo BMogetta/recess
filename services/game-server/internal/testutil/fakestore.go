@@ -1031,6 +1031,27 @@ func (f *FakeStore) DeleteUnstartedRankedRooms(_ context.Context, _ []uuid.UUID,
 	return 0, nil
 }
 
+func (f *FakeStore) CancelUnstartedRankedRoom(_ context.Context, roomID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r, ok := f.Rooms[roomID]
+	if !ok || r.DeletedAt != nil || r.Status != store.RoomStatusWaiting {
+		return false, nil
+	}
+	if f.RoomSettings[roomID]["session_mode"] != string(store.SessionModeRanked) {
+		return false, nil
+	}
+	for _, gs := range f.Sessions {
+		if gs.RoomID == roomID {
+			return false, nil
+		}
+	}
+	delete(f.Rooms, roomID)
+	delete(f.RoomPlayers, roomID)
+	delete(f.RoomSettings, roomID)
+	return true, nil
+}
+
 func (f *FakeStore) CleanupOrphanRooms(_ context.Context, waitingMaxAge, finishedMaxAge time.Duration) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

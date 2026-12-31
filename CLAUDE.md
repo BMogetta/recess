@@ -132,7 +132,7 @@ minus 2000 (6080 to 6087), through `shared/profiling`, on loopback unless
 `PPROF_ADDR` opens it (`PPROF_ENABLED=false` disables it). Never route it through Traefik, publish it in Compose or mount
 it on a main router; see "Profiling (pprof)" in `docs/architecture.md`.
 
-game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers.
+game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom, CancelRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession, and CancelRankedRoom when StartSession fails; ws-gateway calls IsParticipant and GetRoomPlayers.
 
 Dead letters: every service with a Streams consumer group or an Asynq server serves `deadletter.v1.DeadLetterService` (`shared/deadletter`) for its own DLQ entries and archived tasks, with its own Redis ACL user. user-service is the only caller: its admin endpoints (`/api/v1/admin/dead-letters`) list, replay and discard them and audit every action.
 

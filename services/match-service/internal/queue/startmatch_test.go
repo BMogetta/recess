@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,14 +18,33 @@ import (
 
 type fakeLobbyClient struct {
 	lobbyv1.LobbyServiceClient
-	err error
+	err       error
+	cancelErr error
+	created   []string // room IDs returned by CreateRankedRoom
+	cancelled []string // room IDs passed to CancelRankedRoom
 }
 
 func (f *fakeLobbyClient) CreateRankedRoom(_ context.Context, _ *lobbyv1.CreateRankedRoomRequest, _ ...grpc.CallOption) (*lobbyv1.CreateRankedRoomResponse, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &lobbyv1.CreateRankedRoomResponse{RoomId: uuid.NewString(), RoomCode: "ABCD"}, nil
+	id := uuid.NewString()
+	f.created = append(f.created, id)
+	return &lobbyv1.CreateRankedRoomResponse{RoomId: id, RoomCode: "ABCD"}, nil
+}
+
+func (f *fakeLobbyClient) CancelRankedRoom(ctx context.Context, req *lobbyv1.CancelRankedRoomRequest, _ ...grpc.CallOption) (*lobbyv1.CancelRankedRoomResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if dl, ok := ctx.Deadline(); !ok || time.Until(dl) > cancelRoomTimeout {
+		return nil, errors.New("CancelRankedRoom called without its own bounded deadline")
+	}
+	f.cancelled = append(f.cancelled, req.RoomId)
+	if f.cancelErr != nil {
+		return nil, f.cancelErr
+	}
+	return &lobbyv1.CancelRankedRoomResponse{Cancelled: true}, nil
 }
 
 type fakeGameClient struct {
@@ -144,7 +164,34 @@ func TestAccept_StartFailure_RequeuesBothWithOriginalWait(t *testing.T) {
 					t.Errorf("player %s not notified of the re-queue; got %+v", p, events[p])
 				}
 			}
+			// The room of a failed StartSession is cancelled; when no room
+			// was created there is nothing to cancel.
+			if !slices.Equal(tc.lobby.cancelled, tc.lobby.created) {
+				t.Errorf("cancelled rooms %v, want the created rooms %v", tc.lobby.cancelled, tc.lobby.created)
+			}
 		})
+	}
+}
+
+// StartSession often fails by running out the start deadline, so the cancel
+// must go out on a context of its own. A failed cancel only leaves the room
+// to the reaper; startMatch still reports the start failure.
+func TestStartMatch_StartSessionTimeout_CancelsRoomOnFreshContext(t *testing.T) {
+	for _, cancelErr := range []error{nil, errors.New("unavailable")} {
+		svc, _ := newQueueTestService(t, &stubRatingClient{})
+		lobby := &fakeLobbyClient{cancelErr: cancelErr}
+		svc.lobbyClient = lobby
+		svc.gameClient = &fakeGameClient{err: context.DeadlineExceeded}
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		err := svc.startMatch(ctx, uuid.New(), uuid.New(), 1000, 1000)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("cancelErr %v: want the StartSession error, got %v", cancelErr, err)
+		}
+		if len(lobby.created) != 1 || !slices.Equal(lobby.cancelled, lobby.created) {
+			t.Errorf("cancelErr %v: cancelled %v, want %v", cancelErr, lobby.cancelled, lobby.created)
+		}
 	}
 }
 

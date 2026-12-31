@@ -124,7 +124,7 @@ Synchronous calls where the caller needs a response. Proto definitions live in `
 | Caller | Callee | Service | Purpose |
 |--------|--------|---------|---------|
 | match-service | rating-service | `rating.v1.RatingService` | Fetch player MMR for matchmaking |
-| match-service | game-server | `lobby.v1.LobbyService` | Create ranked rooms |
+| match-service | game-server | `lobby.v1.LobbyService` | Create ranked rooms, cancel one whose session failed to start |
 | match-service | game-server | `game.v1.GameService` | Start ranked sessions |
 | game-server | user-service | `user.v1.UserService` | Fetch profiles, check bans |
 | ws-gateway | user-service | `user.v1.UserService` | Fetch profiles |

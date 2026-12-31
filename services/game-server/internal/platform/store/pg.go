@@ -1255,7 +1255,7 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 	}
 
 	// 2. Hard-delete ranked rooms whose session never started.
-	ranked, err := s.deleteUnstartedRankedRooms(ctx, RankedRoomStartGrace, nil)
+	ranked, err := s.deleteUnstartedRankedRooms(ctx, RankedRoomStartGrace, nil, nil)
 	if err != nil {
 		return int(res1.RowsAffected()), fmt.Errorf("CleanupOrphanRooms (ranked): %w", err)
 	}
@@ -1279,16 +1279,34 @@ func (s *PGStore) CleanupOrphanRooms(ctx context.Context, waitingMaxAge, finishe
 // DeleteUnstartedRankedRooms deletes ranked waiting rooms without a session,
 // older than olderThan, that any of playerIDs sits in.
 func (s *PGStore) DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error) {
-	n, err := s.deleteUnstartedRankedRooms(ctx, olderThan, playerIDs)
+	n, err := s.deleteUnstartedRankedRooms(ctx, olderThan, playerIDs, nil)
 	if err != nil {
 		return 0, fmt.Errorf("DeleteUnstartedRankedRooms: %w", err)
 	}
 	return int(n), nil
 }
 
+// CancelUnstartedRankedRoom deletes roomID if it is a ranked room still
+// waiting with no session, whatever its age.
+func (s *PGStore) CancelUnstartedRankedRoom(ctx context.Context, roomID uuid.UUID) (bool, error) {
+	n, err := s.deleteUnstartedRankedRooms(ctx, 0, nil, &roomID)
+	if err != nil {
+		// A session inserted concurrently, not yet visible to the NOT EXISTS
+		// check, makes the delete fail on the game_sessions foreign key once
+		// it commits. The session won: the room is started, nothing to cancel.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+			return false, nil
+		}
+		return false, fmt.Errorf("CancelUnstartedRankedRoom: %w", err)
+	}
+	return n > 0, nil
+}
+
 // deleteUnstartedRankedRooms deletes ranked rooms still waiting with no
-// session after olderThan. A nil playerIDs means every such room.
-func (s *PGStore) deleteUnstartedRankedRooms(ctx context.Context, olderThan time.Duration, playerIDs []uuid.UUID) (int64, error) {
+// session after olderThan. A nil playerIDs means rooms of any player, and a
+// nil roomID rooms with any id.
+func (s *PGStore) deleteUnstartedRankedRooms(ctx context.Context, olderThan time.Duration, playerIDs []uuid.UUID, roomID *uuid.UUID) (int64, error) {
 	res, err := s.db().Exec(ctx,
 		`DELETE FROM rooms r
 		 WHERE r.status = 'waiting'
@@ -1300,8 +1318,9 @@ func (s *PGStore) deleteUnstartedRankedRooms(ctx context.Context, olderThan time
 		   AND NOT EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.room_id = r.id)
 		   AND ($3::uuid[] IS NULL OR EXISTS (
 		       SELECT 1 FROM room_players rp
-		       WHERE rp.room_id = r.id AND rp.player_id = ANY($3::uuid[])))`,
-		olderThan, string(SessionModeRanked), playerIDs,
+		       WHERE rp.room_id = r.id AND rp.player_id = ANY($3::uuid[])))
+		   AND ($4::uuid IS NULL OR r.id = $4::uuid)`,
+		olderThan, string(SessionModeRanked), playerIDs, roomID,
 	)
 	if err != nil {
 		return 0, err
