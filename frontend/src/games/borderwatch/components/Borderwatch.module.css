@@ -1,6 +1,8 @@
 /* Borderwatch.module.css: the seats, table objects and floating status bar
    around the board, inside a GameTable. */
 
+/* A slightly larger own hand than the GameTable default (17cqh) on roomy
+   desktop tables: troop cards carry the most text of the table's cards. */
 .table {
   --gt-hand-share: 18cqh;
 }

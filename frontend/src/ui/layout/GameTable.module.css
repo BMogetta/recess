@@ -21,9 +21,12 @@
 }
 
 .grid {
-  /* Own hand cards take about a sixth of the height, within the kit sizes. */
-  --gt-hand-share: 17cqh;
-  --gt-card-w: clamp(48px, min(calc(var(--gt-hand-share) / 1.4), 9cqw), 116px);
+  /* Own hand cards take about a sixth of the height, within the kit sizes.
+     A game tunes it by setting --gt-hand-share on the root (its className);
+     it is read with a fallback here, not declared, so that value inherits.
+     Short and narrow tables below set their own share, so the game's value
+     applies to roomy desktop tables only. */
+  --gt-card-w: clamp(48px, min(calc(var(--gt-hand-share, 17cqh) / 1.4), 9cqw), 116px);
   /* The own hand follows the hand card size preference; the opponent's
      hidden hand and the table objects keep the base width. */
   --gt-hand-card-w: calc(var(--gt-card-w) * var(--hand-card-scale));
