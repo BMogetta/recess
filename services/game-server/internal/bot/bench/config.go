@@ -95,6 +95,10 @@ type Effective struct {
 	// what they played: the most visited move, no root-level style.
 	Temperature float64 `json:"temperature,omitempty"`
 	StyleMargin float64 `json:"style_margin,omitempty"`
+	// Forgetting is 1 - memory. It is left out at zero, so runs recorded
+	// before the memory axis read as full memory, which is what they
+	// played with.
+	Forgetting float64 `json:"forgetting,omitempty"`
 }
 
 // ParseConfig decodes a configuration file, rejecting unknown fields.
@@ -242,6 +246,7 @@ func expand(g Game, e ConfigEntry) ([]Configuration, error) {
 				RiskAversion:     cfg.Personality.RiskAversion,
 				Temperature:      cfg.Personality.Temperature,
 				StyleMargin:      cfg.Personality.StyleMargin,
+				Forgetting:       cfg.Personality.Forgetting,
 			},
 		})
 	}

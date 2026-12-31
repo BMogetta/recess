@@ -250,8 +250,12 @@ The config file lists configurations as a base profile plus parameters:
 - A parameter given as a list or a range is a sweep: one configuration per
   value (`budget@iterations=30`, ...), the cartesian product when several
   sweep. Each game declares which parameters it accepts in its `bench.go`
-  (search parameters, personality weights, or none for Containment
-  Protocol), and the run refuses an undeclared or out-of-range value.
+  (search parameters, personality weights, `memory` for the games whose
+  determinization reads it, or none for Containment Protocol), and the run
+  refuses an undeclared or out-of-range value. `memory` (0 to 1, default 1)
+  is the share of the public history about hidden cards the bot uses when
+  it samples worlds; the run records it as `forgetting` (1 - memory) in
+  each configuration's effective settings, omitted at full memory.
 - The search parameters are `iterations`, `determinizations`,
   `exploration_c` and `temperature` (0 to 1, in expected-result points; 0
   plays the most visited move). The personality parameters are

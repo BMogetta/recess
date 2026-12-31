@@ -45,6 +45,18 @@ type PersonalityProfile struct {
 	// DefaultStyleMargin is the suggested value.
 	StyleMargin float64
 
+	// Forgetting is the memory and inference axis, in [0.0, 1.0]: the
+	// share of what the public history tells about hidden cards that the
+	// bot ignores when it samples a world. Each game's Determinize draws,
+	// per world and per inferable fact (a played or discarded card, a card
+	// an opponent is known to hold from its plays, deck tops the bot put
+	// back itself; a game may draw once for a group), whether that fact is
+	// forgotten; a forgotten card counts as still possibly in a hand or
+	// the deck. The zero value uses all of it, exactly as a bot without
+	// the axis, and draws nothing extra from the adapter's random source.
+	// The benchmark exposes it as memory = 1 - Forgetting.
+	Forgetting float64
+
 	// Response-time envelope used by the bot-runner to pace moves so humans
 	// perceive the bot as thinking rather than reacting instantly. Total
 	// delay is drawn from [MinMoveDelay, MinMoveDelay+MoveDelayJitter] and
@@ -68,6 +80,12 @@ type PersonalityProfile struct {
 // result, about the noise of a root value at the built-in budgets, so style
 // only decides between moves the search cannot tell apart.
 const DefaultStyleMargin = 0.04
+
+// Forgets reports whether one inferable fact is forgotten in a world, given
+// u, a uniform draw in [0, 1) from the adapter's seeded source. Callers draw
+// u only when Forgetting is above zero, so a bot with full memory keeps its
+// random stream unchanged.
+func (p PersonalityProfile) Forgets(u float64) bool { return u < p.Forgetting }
 
 // Profiles contains the built-in personality presets.
 // Keys match the profile Name field. Every profile keeps Temperature and

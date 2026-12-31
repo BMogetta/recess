@@ -1,0 +1,147 @@
+package bench_test
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"math/rand"
+	"testing"
+
+	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/bench"
+	"github.com/recess/game-server/internal/bot/mcts"
+	"github.com/recess/game-server/internal/domain/engine"
+)
+
+// midGame deals seed and plays up to plies random legal moves, so the
+// discard piles and the public knowledge about hands are no longer empty.
+func midGame(t *testing.T, g bench.Game, seed int64, plies int) engine.GameState {
+	t.Helper()
+	st, err := g.Deal(seed, []engine.Player{{ID: "p1"}, {ID: "p2"}}, g.Settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	walker := g.NewAdapter(bot.BotConfig{}, nil, seed)
+	rng := rand.New(rand.NewSource(seed))
+	for i := 0; i < plies; i++ {
+		if over, _ := g.Game.IsOver(st); over {
+			break
+		}
+		moves := walker.ValidMoves(bot.NewBotState(st))
+		if len(moves) == 0 {
+			break
+		}
+		p, err := moves[rng.Intn(len(moves))].Payload()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st, err = g.Game.ApplyMove(st, engine.Move{PlayerID: st.CurrentPlayerID, Payload: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return st
+}
+
+// worldsHash determinizes each state n times for its current player with
+// one adapter and hashes every world.
+func worldsHash(t *testing.T, g bench.Game, values bench.Values, seed int64, states []engine.GameState, n int) string {
+	t.Helper()
+	cfg, err := bench.BotConfig(g, "medium", values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := g.NewAdapter(cfg, values, seed)
+	h := sha256.New()
+	for _, st := range states {
+		for i := 0; i < n; i++ {
+			w := a.Determinize(bot.NewBotState(st), st.CurrentPlayerID).EngineState()
+			b, err := json.Marshal(w)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = h.Write(b)
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// The memory axis must not change a bot with full memory: these hashes
+// were recorded before the axis existed, and memory = 1 (or no memory
+// parameter at all) must sample exactly the same worlds from the same seed.
+func TestDeterminize_FullMemoryReplaysTheWorldsOfBeforeTheAxis(t *testing.T) {
+	golden := map[string]string{
+		"borderwatch": "5ece5a0112eab12cf99a308299d034b18c15ef31a870ab196ba1b2df07988086", // gitleaks:allow (world hash, not a secret)
+		"centralyard": "7894cad5a9571b1aafed9b10cf6e0164376b51980194660b23bbfdc5cb10fbc6", // gitleaks:allow (world hash, not a secret)
+		"rootaccess":  "9e31dc49e50151ab934c5c2b950d7db9364c7f14c4bf76a333796f49fabaa7c6", // gitleaks:allow (world hash, not a secret)
+	}
+	for game, want := range golden {
+		t.Run(game, func(t *testing.T) {
+			g := lookup(t, game)
+			var states []engine.GameState
+			for i, plies := range []int{6, 14, 24} {
+				states = append(states, midGame(t, g, int64(40+i), plies))
+			}
+			for _, values := range []bench.Values{nil, {"memory": 1}} {
+				if got := worldsHash(t, g, values, 7, states, 25); got != want {
+					t.Errorf("values %v: worlds hash %s, want %s", values, got, want)
+				}
+			}
+		})
+	}
+}
+
+// A forgetful bot still samples reproducibly: the same seed gives the same
+// worlds, so benchmark runs replay. Forgetting changes the worlds.
+func TestDeterminize_ForgettingIsSeeded(t *testing.T) {
+	for _, game := range []string{"borderwatch", "centralyard", "rootaccess"} {
+		t.Run(game, func(t *testing.T) {
+			g := lookup(t, game)
+			states := []engine.GameState{midGame(t, g, 3, 12), midGame(t, g, 4, 24)}
+			half := bench.Values{"memory": 0.5}
+			a := worldsHash(t, g, half, 7, states, 25)
+			if b := worldsHash(t, g, half, 7, states, 25); a != b {
+				t.Fatal("the same seed sampled different worlds")
+			}
+			if a == worldsHash(t, g, half, 8, states, 25) {
+				t.Error("a different seed sampled the same worlds")
+			}
+			if a == worldsHash(t, g, nil, 7, states, 25) {
+				t.Error("memory 0.5 sampled the same worlds as full memory")
+			}
+		})
+	}
+}
+
+// Worlds of a bot that forgets everything may hold duplicates of played
+// cards; searches and rollouts over them must still return a legal move.
+func TestSearch_FullForgettingStillPlays(t *testing.T) {
+	for _, game := range []string{"borderwatch", "centralyard", "rootaccess"} {
+		t.Run(game, func(t *testing.T) {
+			g := lookup(t, game)
+			values := bench.Values{"memory": 0, "iterations": 150, "determinizations": 10}
+			cfg, err := bench.BotConfig(g, "medium", values)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, plies := range []int{10, 20, 30} {
+				st := midGame(t, g, int64(60+i), plies)
+				if over, _ := g.Game.IsOver(st); over {
+					continue
+				}
+				a := g.NewAdapter(cfg, values, int64(i))
+				m, err := mcts.Search(context.Background(), bot.NewBotState(st), st.CurrentPlayerID, a, cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				p, err := m.Payload()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := g.Game.ValidateMove(st, engine.Move{PlayerID: st.CurrentPlayerID, Payload: p}); err != nil {
+					t.Fatalf("plies %d: search returned an illegal move %s: %v", plies, m, err)
+				}
+			}
+		})
+	}
+}

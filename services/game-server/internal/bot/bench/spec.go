@@ -63,6 +63,15 @@ func PersonalityParams() []Param {
 	}
 }
 
+// MemoryParams is the memory and inference axis, for adapters whose
+// Determinize reads bot.PersonalityProfile.Forgetting. memory = 1 uses all
+// the public history (the default), 0 forgets all of it.
+func MemoryParams() []Param {
+	return []Param{
+		{Name: "memory", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Forgetting = roundValue(1 - v) }},
+	}
+}
+
 // Game is what the benchmark needs to play one game.
 type Game struct {
 	Game engine.Game

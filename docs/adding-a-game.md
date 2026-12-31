@@ -188,6 +188,7 @@ See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tic
 - Add a `TestTournament_HarderProfilesWin` (see `docs/testing.md`), an `arena.CheckParallelSearch` test run under `-race`, and a `TestAdapter_SearchFitsThinkCap` built on `arena.CheckThinkBudget`.
 - The search applies the profile's `Aggressiveness` and `RiskAversion` only at the final move choice, and only when the profile's `StyleMargin` is above 0 and the adapter implements `bot.Styler` (`MoveStyles` rates each root move's attack and risk in [0, 1], reading only what the player to move may see). Otherwise the adapter decides what the weights mean in its heuristics (through `NewWithProfile`). State what they change in the game's `docs/games/` page, or that they do nothing, and declare `bench.PersonalityParams()` in `bench.go` when they do.
 - An adapter with its own random source implements `bot.RandomSource` (`Float64`), so a temperature draw uses the same seeded stream and the benchmark replays identically.
+- A game with hidden information should honour the profile's `Forgetting` (the memory axis) in `Determinize`: for each fact the public history gives about hidden cards (a played or discarded card, a card an opponent is known to hold), draw from the adapter's seeded source and, when `Forgets` says so, sample as if the fact were unknown, keeping every hidden zone at its real size. Draw nothing when `Forgetting` is zero, so a bot with full memory replays the same worlds, and declare `bench.MemoryParams()` in `bench.go`.
 
 A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:
 
@@ -223,7 +224,7 @@ func init() {
 ```
 
 - The adapter must take its randomness (determinization, rollouts) from a seeded `*rand.Rand`, never the process-wide source or `randutil`, or runs stop being reproducible. Keep the production constructor unseeded and add a seeded one for the benchmark.
-- Declare only the parameters the adapter actually reads (Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
+- Declare only the parameters the adapter actually reads (the card games add `bench.MemoryParams()`; Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
 - Set `Cooperative: true` and `TableSize` for a cooperative game; the run then reports success rate and team score instead of ratings.
 - Add `benchmarks/bots/configs/mygame.json`, add the game to the blank imports of `cmd/botbench/main.go` and to the determinism cases in `internal/bot/bench/bench_test.go`, and commit a first run.
 

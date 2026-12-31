@@ -73,7 +73,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 			{"name": "easy", "profile": "easy"},
 			{"name": "budget", "profile": "medium", "params": {"iterations": [100, 400], "exploration_c": {"from": 0.5, "to": 1.5, "step": 0.5}}},
 			{"name": "geo", "profile": "medium", "params": {"iterations": {"from": 100, "to": 900, "factor": 3}}},
-			{"name": "fixed", "profile": "hard", "params": {"aggressiveness": 0.2}},
+			{"name": "fixed", "profile": "hard", "params": {"aggressiveness": 0.2, "memory": 0.25}},
 			{"name": "styled", "profile": "medium", "params": {"temperature": 0.1, "style_margin": 0.04}}
 		]}`))
 	if err != nil {
@@ -102,7 +102,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 		t.Errorf("styled: %+v", e)
 	}
 	last := cfgs[len(cfgs)-2]
-	if last.Effective.Aggressiveness != 0.2 || last.Effective.Iterations != 2000 || last.Group != "fixed" {
+	if last.Effective.Aggressiveness != 0.2 || last.Effective.Forgetting != 0.75 || last.Effective.Iterations != 2000 || last.Group != "fixed" {
 		t.Errorf("fixed: %+v", last.Effective)
 	}
 	if e := cfgs[4].Effective; e.Iterations != 400 || e.ExplorationC != 0.5 {
@@ -111,6 +111,8 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 
 	for _, bad := range []struct{ game, config, want string }{
 		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"aggressiveness":0.5}}]}`, "declares no parameter"},
+		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"memory":0.5}}]}`, "declares no parameter"},
+		{"rootaccess", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"memory":1.5}}]}`, "outside"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":1.5}}]}`, "integer"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"risk_aversion":2}}]}`, "outside"},
 		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"temperature":1.5}}]}`, "outside"},
@@ -187,13 +189,13 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 			{"name": "b", "profile": "easy", "params": {"iterations": 60, "temperature": 0.3}}],
 			"mistakes": {"profile": "medium", "iterations": 200}}`},
 		{"borderwatch", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}],
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4, "memory": 0.5}}],
 			"mistakes": {"profile": "medium", "iterations": 30, "determinizations": 4, "every": 3}}`},
 		{"rootaccess", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}],
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4, "memory": 0.5}}],
 			"mistakes": {"profile": "medium", "iterations": 30, "determinizations": 4, "every": 2}}`},
 		{"centralyard", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2,
+			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2, "memory": 0.5,
 				"temperature": 0.1, "style_margin": 0.05, "aggressiveness": 1, "risk_aversion": 0}}],
 			"mistakes": {"profile": "medium", "iterations": 20, "determinizations": 2, "every": 3}}`},
 		{"containmentprotocol", `{"deals": 2, "seed": 5, "table_size": 2, "configurations": [

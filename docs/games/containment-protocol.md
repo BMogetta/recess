@@ -169,7 +169,7 @@ Bots follow fixed conventions, so a human can predict them and play along:
 - **Bots discard** known trash first, otherwise their chop.
 - **Final round:** with at most 1 fault, a bot with nothing better gambles on its card most likely to be playable.
 
-Every profile plays these conventions with the same rule-based policy: there is no search, so iterations, determinizations, Temperature, StyleMargin, Aggressiveness and RiskAversion do nothing in this game. A weaker or more daring teammate is not a feature in a cooperative game, and a different convention set would break mixed bot tables.
+Every profile plays these conventions with the same rule-based policy: there is no search, so iterations, determinizations, Temperature, StyleMargin, Aggressiveness, RiskAversion and the memory axis (`Forgetting`) do nothing in this game. A weaker or more daring teammate is not a feature in a cooperative game, and a different convention set would break mixed bot tables.
 
 Bot-only tables average about 19 points in Base Mode (200 fixed seeds, 2 to 5 players) and about 22 of 30 in Advanced Mode.
 
