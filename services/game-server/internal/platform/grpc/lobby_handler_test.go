@@ -137,3 +137,98 @@ func TestCreateRankedRoom_InvalidPlayerBID(t *testing.T) {
 		t.Errorf("expected InvalidArgument, got %s", status.Code(err))
 	}
 }
+
+// --- CancelRankedRoom --------------------------------------------------------
+
+func createRankedRoom(t *testing.T, h *LobbyHandler, st *testutil.FakeStore) uuid.UUID {
+	t.Helper()
+	ctx := context.Background()
+	pA, _ := st.CreatePlayer(ctx, "alice")
+	pB, _ := st.CreatePlayer(ctx, "bob")
+	resp, err := h.CreateRankedRoom(ctx, &lobbyv1.CreateRankedRoomRequest{
+		PlayerAId: pA.ID.String(),
+		PlayerBId: pB.ID.String(),
+		GameId:    "tictactoe",
+	})
+	if err != nil {
+		t.Fatalf("CreateRankedRoom: %v", err)
+	}
+	return uuid.MustParse(resp.RoomId)
+}
+
+func TestCancelRankedRoom_DeletesUnstartedRoomOnce(t *testing.T) {
+	h, st := newLobbyTestHandler()
+	ctx := context.Background()
+	roomID := createRankedRoom(t, h, st)
+
+	resp, err := h.CancelRankedRoom(ctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID.String()})
+	if err != nil {
+		t.Fatalf("CancelRankedRoom: %v", err)
+	}
+	if !resp.Cancelled {
+		t.Error("cancelled = false, want true for an unstarted ranked room")
+	}
+	if _, err := st.GetRoom(ctx, roomID); err == nil {
+		t.Error("room still exists after CancelRankedRoom")
+	}
+
+	// A retried call finds nothing to cancel and still succeeds.
+	resp, err = h.CancelRankedRoom(ctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID.String()})
+	if err != nil {
+		t.Fatalf("repeated CancelRankedRoom: %v", err)
+	}
+	if resp.Cancelled {
+		t.Error("repeated call reported cancelled = true")
+	}
+}
+
+func TestCancelRankedRoom_LeavesStartedRoom(t *testing.T) {
+	h, st := newLobbyTestHandler()
+	ctx := context.Background()
+	roomID := createRankedRoom(t, h, st)
+	if _, err := st.CreateGameSession(ctx, roomID, "tictactoe", nil, nil, store.SessionModeRanked); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := h.CancelRankedRoom(ctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID.String()})
+	if err != nil {
+		t.Fatalf("CancelRankedRoom: %v", err)
+	}
+	if resp.Cancelled {
+		t.Error("cancelled = true for a room whose session started")
+	}
+	if _, err := st.GetRoom(ctx, roomID); err != nil {
+		t.Errorf("started room was deleted: %v", err)
+	}
+}
+
+func TestCancelRankedRoom_LeavesCasualRoom(t *testing.T) {
+	h, st := newLobbyTestHandler()
+	ctx := context.Background()
+	owner, _ := st.CreatePlayer(ctx, "carol")
+	view, err := h.lobbySvc.CreateRoom(ctx, "tictactoe", owner.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := h.CancelRankedRoom(ctx, &lobbyv1.CancelRankedRoomRequest{RoomId: view.Room.ID.String()})
+	if err != nil {
+		t.Fatalf("CancelRankedRoom: %v", err)
+	}
+	if resp.Cancelled {
+		t.Error("cancelled = true for a casual room")
+	}
+	if _, err := st.GetRoom(ctx, view.Room.ID); err != nil {
+		t.Errorf("casual room was deleted: %v", err)
+	}
+}
+
+func TestCancelRankedRoom_InvalidRoomID(t *testing.T) {
+	h, _ := newLobbyTestHandler()
+	for _, id := range []string{"", "bad"} {
+		_, err := h.CancelRankedRoom(context.Background(), &lobbyv1.CancelRankedRoomRequest{RoomId: id})
+		if status.Code(err) != codes.InvalidArgument {
+			t.Errorf("room_id %q: expected InvalidArgument, got %s", id, status.Code(err))
+		}
+	}
+}

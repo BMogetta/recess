@@ -1297,8 +1297,7 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		Mode:   "ranked",
 	})
 	if err != nil {
-		// The room stays behind in waiting state; game-server's reaper
-		// removes ranked rooms whose session never started.
+		s.cancelRankedRoom(ctx, roomResp.RoomId)
 		return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
 	}
 
@@ -1320,6 +1319,33 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		"player_b", playerB,
 	)
 	return nil
+}
+
+// cancelRoomTimeout bounds CancelRankedRoom. It runs on its own context:
+// StartSession often fails by using up the start context's deadline.
+const cancelRoomTimeout = 3 * time.Second
+
+// cancelRankedRoom asks game-server to delete the room of a match whose
+// session could not start, so its players are free to be matched again at
+// once. It is best effort: a failure is logged and game-server's reaper, and
+// the next CreateRankedRoom for the same players, still remove the room.
+// game-server never deletes a room whose session did start; cancelled=false
+// means the room was already gone or its session started after all.
+func (s *Service) cancelRankedRoom(ctx context.Context, roomID string) {
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelRoomTimeout)
+	defer cancel()
+	resp, err := s.lobbyClient.CancelRankedRoom(cctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID})
+	if err != nil {
+		slog.WarnContext(ctx, "queue: cancel ranked room failed, leaving it to the reaper",
+			"room_id", roomID, "error", err)
+		return
+	}
+	if !resp.GetCancelled() {
+		slog.WarnContext(ctx, "queue: ranked room of failed start not cancelled: already gone or session started",
+			"room_id", roomID)
+		return
+	}
+	slog.InfoContext(ctx, "queue: ranked room cancelled after failed start", "room_id", roomID)
 }
 
 // markInSession records the started session for each human player. Bots are

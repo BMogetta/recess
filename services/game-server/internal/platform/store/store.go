@@ -386,6 +386,11 @@ type Store interface {
 	// sits in, still waiting with no session after olderThan. Such a room is
 	// left behind when StartSession failed; it keeps its players busy.
 	DeleteUnstartedRankedRooms(ctx context.Context, playerIDs []uuid.UUID, olderThan time.Duration) (int, error)
+	// CancelUnstartedRankedRoom deletes roomID when it is a ranked room still
+	// waiting with no session, whatever its age, and reports whether it did.
+	// A room already gone, started or not ranked is left alone (false, nil),
+	// so repeating the call is safe.
+	CancelUnstartedRankedRoom(ctx context.Context, roomID uuid.UUID) (bool, error)
 
 	// Task outbox
 	// InsertOutboxTask records an Asynq task (audit:record) in task_outbox.

@@ -286,11 +286,24 @@ never reads `player_settings` or `users.friendships` itself.
 
 ```protobuf
 rpc CreateRankedRoom(CreateRankedRoomRequest) returns (CreateRankedRoomResponse)
+rpc CancelRankedRoom(CancelRankedRoomRequest) returns (CancelRankedRoomResponse)
 ```
 
-**When:** match-service finds two compatible players and both accept.
-Synchronous because the room_id and join code must be in the `match_ready`
-WS event payload.
+**CreateRankedRoom, when:** match-service finds two compatible players and
+both accept. Synchronous because the room_id and join code must be in the
+`match_ready` WS event payload.
+
+**CancelRankedRoom, when:** `StartSession` failed after `CreateRankedRoom`.
+match-service calls it once, on its own 3 s deadline (the start deadline is
+often what ran out), before it re-queues both players, so the room stops
+keeping them busy at once. game-server deletes the room only if it is a
+ranked room still waiting with no session; `cancelled` says whether this call
+deleted it. Anything else (room already gone, session started, not ranked)
+answers `cancelled: false` with no error, so a retried call is safe. A
+malformed `room_id` is `InvalidArgument`, a database failure `Internal`. It
+is best effort: when the call fails, the reaper removes the room after
+`RankedRoomStartGrace` (2 min), and the next `CreateRankedRoom` for either
+player clears it after 10 s.
 
 **Proto file:** `shared/proto/lobby/v1/lobby.proto`
 

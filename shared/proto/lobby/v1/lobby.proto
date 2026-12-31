@@ -1,11 +1,14 @@
 // shared/proto/lobby/v1/lobby.proto
 //
-// LobbyService — owned by match-service.
-// Used by: match-service internally when forming a ranked match.
+// LobbyService, owned by game-server.
+// Used by: match-service when forming a ranked match.
 //
 // CreateRankedRoom is the critical synchronous call: the queue needs
 // the room_id and join code to include in the match_found event sent
 // to both players' WebSocket connections.
+//
+// CancelRankedRoom undoes CreateRankedRoom when the session could not be
+// started, so the room does not keep its players busy until the reaper.
 
 syntax = "proto3";
 package lobby.v1;
@@ -13,6 +16,7 @@ option go_package = "github.com/recess/shared/proto/lobby/v1;lobbyv1";
 
 service LobbyService {
   rpc CreateRankedRoom(CreateRankedRoomRequest) returns (CreateRankedRoomResponse);
+  rpc CancelRankedRoom(CancelRankedRoomRequest) returns (CancelRankedRoomResponse);
 }
 
 message CreateRankedRoomRequest {
@@ -27,4 +31,17 @@ message CreateRankedRoomRequest {
 message CreateRankedRoomResponse {
   string room_id   = 1; // UUID of the created room
   string room_code = 2; // short human-readable join code
+}
+
+// CancelRankedRoomRequest names a room returned by CreateRankedRoom.
+message CancelRankedRoomRequest {
+  string room_id = 1; // UUID of the ranked room to cancel
+}
+
+// CancelRankedRoomResponse reports whether this call deleted the room.
+// cancelled is false when there was nothing to cancel: the room is already
+// gone (a retried call), its session started, or it is not a ranked room.
+// The call is idempotent; repeating it never fails because of an earlier one.
+message CancelRankedRoomResponse {
+  bool cancelled = 1;
 }

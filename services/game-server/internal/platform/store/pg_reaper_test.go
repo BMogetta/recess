@@ -95,4 +95,32 @@ func TestCleanupOrphanRooms_ReapsRankedRoomWithoutSession(t *testing.T) {
 			t.Errorf("%s room was reaped: %v", name, err)
 		}
 	}
+
+	// CancelUnstartedRankedRoom deletes a fresh unstarted ranked room at
+	// once, answers false on a repeat, and never touches a started or a
+	// casual room.
+	cancelled, err := s.CancelUnstartedRankedRoom(ctx, fresh.ID)
+	if err != nil {
+		t.Fatalf("CancelUnstartedRankedRoom: %v", err)
+	}
+	if !cancelled {
+		t.Error("fresh unstarted ranked room was not cancelled")
+	}
+	if _, err := s.GetRoom(ctx, fresh.ID); err == nil {
+		t.Error("cancelled room still exists")
+	}
+	for name, id := range map[string]uuid.UUID{"repeat": fresh.ID, "started": started.ID, "casual": casual.ID} {
+		cancelled, err := s.CancelUnstartedRankedRoom(ctx, id)
+		if err != nil {
+			t.Fatalf("CancelUnstartedRankedRoom %s: %v", name, err)
+		}
+		if cancelled {
+			t.Errorf("%s room: cancelled = true, want false", name)
+		}
+	}
+	for name, id := range map[string]uuid.UUID{"started": started.ID, "casual": casual.ID} {
+		if _, err := s.GetRoom(ctx, id); err != nil {
+			t.Errorf("%s room was cancelled: %v", name, err)
+		}
+	}
 }

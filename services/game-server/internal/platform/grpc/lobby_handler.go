@@ -21,7 +21,8 @@ import (
 const staleRankedRoomAge = 10 * time.Second
 
 // LobbyHandler implements lobbyv1.LobbyServiceServer.
-// CreateRankedRoom is called by match-service after both players accept a match.
+// CreateRankedRoom is called by match-service after both players accept a
+// match, and CancelRankedRoom when that match's session could not start.
 type LobbyHandler struct {
 	lobbyv1.UnimplementedLobbyServiceServer
 	lobbySvc *lobby.Service
@@ -55,7 +56,8 @@ func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.Create
 	}
 
 	// A previous ranked match whose StartSession failed leaves its room in
-	// waiting state, and match-service has already re-queued both players.
+	// waiting state when CancelRankedRoom did not get through either, and
+	// match-service has already re-queued both players.
 	// Clear it now rather than failing every new match until the reaper runs.
 	if _, err := h.st.DeleteUnstartedRankedRooms(ctx, []uuid.UUID{playerA, playerB}, staleRankedRoomAge); err != nil {
 		return nil, status.Errorf(codes.Internal, "clear stale ranked rooms: %v", err)
@@ -78,4 +80,22 @@ func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.Create
 		RoomId:   roomView.Room.ID.String(),
 		RoomCode: roomView.Room.Code,
 	}, nil
+}
+
+// CancelRankedRoom is called by match-service when StartSession failed after
+// CreateRankedRoom, so the room stops keeping its players busy right away
+// instead of when the reaper runs. Only a ranked room that is still waiting
+// and has no session is deleted: a room whose session did start is never
+// touched, and a repeated call (the room is already gone) answers
+// cancelled=false instead of failing.
+func (h *LobbyHandler) CancelRankedRoom(ctx context.Context, req *lobbyv1.CancelRankedRoomRequest) (*lobbyv1.CancelRankedRoomResponse, error) {
+	roomID, err := uuid.Parse(req.RoomId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid room_id: %v", err)
+	}
+	cancelled, err := h.st.CancelUnstartedRankedRoom(ctx, roomID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "cancel ranked room: %v", err)
+	}
+	return &lobbyv1.CancelRankedRoomResponse{Cancelled: cancelled}, nil
 }
