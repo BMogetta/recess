@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -187,6 +188,56 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 		return
 	}
 	svc.MaybeFireBot(ctx, hub, sessionID, current)
+}
+
+// ResumeBotTurns wakes the bot on the move in every casual session that has
+// one. Call it on startup: a bot turn lives in a goroutine, so a restart in
+// the middle of one loses it, and nothing else wakes a bot that is on the
+// move. Sessions still in the ready check are left alone; the last ready
+// vote starts them. A bot that another replica is already playing gets a
+// second turn computed, but playBotTurn applies a move only on the turn it
+// read, so at most one of them lands.
+func (svc *Service) ResumeBotTurns(ctx context.Context, hub *ws.Hub) {
+	sessions, err := svc.store.ListSessionsOnBotTurn(ctx)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "resume bot turns: list sessions", "error", err)
+		return
+	}
+	woken := 0
+	for _, s := range sessions {
+		if !svc.sessionStarted(ctx, s) {
+			continue
+		}
+		var state engine.GameState
+		if err := json.Unmarshal(s.State, &state); err != nil {
+			continue
+		}
+		current, err := uuid.Parse(string(state.CurrentPlayerID))
+		if err != nil {
+			continue
+		}
+		svc.MaybeFireBot(ctx, hub, s.ID, current)
+		woken++
+	}
+	svc.log.InfoContext(ctx, "resume bot turns complete", "woken", woken)
+}
+
+// sessionStarted reports whether session passed its ready check, by the rule
+// the store's VoteReady starts a game with: every human seat is in
+// ready_players, which is kept after the game starts. A lookup failure counts
+// as not started, so recovery never moves a game early.
+func (svc *Service) sessionStarted(ctx context.Context, session store.GameSession) bool {
+	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "list room players", "session_id", session.ID, "error", err)
+		return false
+	}
+	for _, p := range players {
+		if !slices.Contains(session.ReadyPlayers, p.PlayerID.String()) && !svc.isBot(ctx, p.PlayerID) {
+			return false
+		}
+	}
+	return true
 }
 
 // MaybeFireBot checks whether currentPlayerID is a bot and, if so,

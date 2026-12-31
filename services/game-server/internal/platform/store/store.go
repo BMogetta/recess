@@ -305,6 +305,10 @@ type Store interface {
 	// ListSessionsNeedingTimer returns active, non-suspended sessions with a
 	// turn timeout configured. Used by TurnTimer.ReschedulePending on startup.
 	ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, error)
+	// ListSessionsOnBotTurn returns active, non-suspended casual sessions
+	// whose player on the move is a bot. Used on startup to wake the bot
+	// turns a restart interrupted.
+	ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, error)
 
 	// Moves
 	RecordMove(ctx context.Context, params RecordMoveParams) (Move, error)
