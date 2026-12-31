@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/forgedprovenance_state.json",
+  "title": "ForgedProvenanceState",
+  "description": "Filtered view of Forged Provenance engine state sent to clients. Every hand and stack but the viewer's is empty (hand_counts, stack_counts and tile_counts keep the sizes), revealed tiles are public, and last_appraisal.lost_tile is empty unless the viewer was that appraiser. The seed of the server's random choices is never sent.",
+  "type": "object",
+  "properties": {
+    "players": {
+      "type": "array",
+      "description": "Players still at the table, eliminated ones included, in seat order.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "identities": {
+      "type": "object",
+      "description": "Each player's cosmetic dealer identity, by seat.",
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "archivist",
+          "restorer",
+          "broker",
+          "smuggler",
+          "curator",
+          "patron"
+        ]
+      }
+    },
+    "eliminated": {
+      "type": "array",
+      "description": "Players who lost their last tile, in the order they fell.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "withdrawn": {
+      "type": "array",
+      "description": "Players who left, in the order they left.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "opening",
+        "placement",
+        "bidding",
+        "appraisal",
+        "discard",
+        "choose_starter",
+        "over"
+      ]
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "starter": {
+      "type": "string"
+    },
+    "hands": {
+      "type": "object",
+      "description": "Tiles in hand. Only the viewer's is filled.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "relic",
+            "forgery"
+          ]
+        }
+      }
+    },
+    "stacks": {
+      "type": "object",
+      "description": "Face-down tiles of each stack, bottom to top. Only the viewer's is filled.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "relic",
+            "forgery"
+          ]
+        }
+      }
+    },
+    "hand_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "stack_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Face-down tiles in each stack (revealed ones are in reveals)."
+    },
+    "tile_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Tiles each player owns."
+    },
+    "seals": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Authentication Seals; two win."
+    },
+    "placed": {
+      "type": "array",
+      "description": "Players who placed their opening tile. Opening commits are held by the server, so clients see it empty; the session's phase lists who committed.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "bid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The highest bid; 0 before the bidding."
+    },
+    "bidder": {
+      "type": "string"
+    },
+    "passed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "bids": {
+      "type": "array",
+      "description": "Every call of this round's auction, in order.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 is a pass."
+          }
+        },
+        "required": [
+          "player",
+          "amount"
+        ]
+      }
+    },
+    "appraiser": {
+      "type": "string",
+      "description": "The highest bidder during the appraisal and the discard; the eliminated appraiser while choosing who starts."
+    },
+    "reveals": {
+      "type": "array",
+      "description": "Tiles revealed in the appraisal under way, in order.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "tile": {
+            "type": "string",
+            "enum": [
+              "relic",
+              "forgery"
+            ]
+          }
+        },
+        "required": [
+          "owner",
+          "tile"
+        ]
+      }
+    },
+    "last_appraisal": {
+      "description": "How the last appraisal ended; null before the first.",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "round": {
+              "type": "integer"
+            },
+            "appraiser": {
+              "type": "string"
+            },
+            "bid": {
+              "type": "integer"
+            },
+            "reveals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "owner": {
+                    "type": "string"
+                  },
+                  "tile": {
+                    "type": "string",
+                    "enum": [
+                      "relic",
+                      "forgery"
+                    ]
+                  }
+                },
+                "required": [
+                  "owner",
+                  "tile"
+                ]
+              }
+            },
+            "success": {
+              "type": "boolean"
+            },
+            "forgery_owner": {
+              "type": "string"
+            },
+            "lost": {
+              "type": "boolean",
+              "description": "The appraiser has lost a tile for the failure."
+            },
+            "lost_tile": {
+              "type": "string",
+              "enum": [
+                "",
+                "relic",
+                "forgery"
+              ],
+              "description": "Which tile was lost: empty for every viewer but the appraiser."
+            },
+            "eliminated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "round",
+            "appraiser",
+            "bid",
+            "reveals",
+            "success",
+            "forgery_owner",
+            "lost",
+            "lost_tile",
+            "eliminated"
+          ]
+        }
+      ]
+    },
+    "winner_id": {
+      "type": "string"
+    },
+    "end_reason": {
+      "type": "string",
+      "enum": [
+        "",
+        "seals",
+        "last_player"
+      ]
+    }
+  },
+  "required": [
+    "players",
+    "identities",
+    "eliminated",
+    "withdrawn",
+    "phase",
+    "round",
+    "starter",
+    "hands",
+    "stacks",
+    "hand_counts",
+    "stack_counts",
+    "tile_counts",
+    "seals",
+    "placed",
+    "bid",
+    "bidder",
+    "passed",
+    "bids",
+    "appraiser",
+    "reveals",
+    "last_appraisal",
+    "winner_id",
+    "end_reason"
+  ]
+}

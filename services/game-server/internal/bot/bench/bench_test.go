@@ -3,6 +3,7 @@ package bench_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	_ "github.com/recess/game-server/games/bureaucracy"
 	_ "github.com/recess/game-server/games/centralyard"
 	_ "github.com/recess/game-server/games/containmentprotocol"
+	_ "github.com/recess/game-server/games/forgedprovenance"
 	_ "github.com/recess/game-server/games/rootaccess"
 	_ "github.com/recess/game-server/games/tictactoe"
 	"github.com/recess/game-server/internal/bot/bench"
@@ -59,6 +61,11 @@ func TestSchedule(t *testing.T) {
 		if a.Deal != b.Deal || a.Seats[0] != b.Seats[1] || a.Seats[1] != b.Seats[0] || a.Mirror != 0 || b.Mirror != 1 {
 			t.Errorf("jobs %d and %d are not a mirrored pair: %+v %+v", k, k+1, a, b)
 		}
+	}
+	// Three seats: the pair alternates from seat 0, swapped in the mirror.
+	three := bench.Schedule(2, 1, false, 3)
+	if len(three) != 2 || !slices.Equal(three[0].Seats, []int{0, 1, 0}) || !slices.Equal(three[1].Seats, []int{1, 0, 1}) {
+		t.Errorf("three-seat schedule: %+v", three)
 	}
 	coop := bench.Schedule(2, 3, true, 4)
 	if len(coop) != 6 || len(coop[0].Seats) != 4 || coop[5].Seats[3] != 1 {
@@ -204,6 +211,8 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 			{"name": "policy", "profile": "medium"}]}`},
 		{"bureaucracy", `{"deals": 2, "seed": 5, "configurations": [
 			{"name": "policy", "profile": "medium", "params": {"aggressiveness": 0.8}}]}`},
+		{"forgedprovenance", `{"deals": 2, "seed": 5, "configurations": [
+			{"name": "policy", "profile": "medium", "params": {"risk_aversion": 0.2}}]}`},
 	}
 	for _, c := range cases {
 		t.Run(c.game, func(t *testing.T) {
@@ -220,7 +229,7 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 					counted++
 				}
 			}
-			if c.game != "containmentprotocol" && c.game != "bureaucracy" && samples == 0 {
+			if c.game != "containmentprotocol" && c.game != "bureaucracy" && c.game != "forgedprovenance" && samples == 0 {
 				t.Error("no decision was evaluated")
 			}
 			if c.game != "tictactoe" && counted != len(one) {
@@ -279,6 +288,35 @@ func TestAnalyze_HeadToHead(t *testing.T) {
 	}
 	if r[0].AvgThinkMS != 2 {
 		t.Errorf("avg think %v, want 2", r[0].AvgThinkMS)
+	}
+}
+
+// TestAnalyze_ThreeSeatTables scores a game at a table of three for the
+// configuration of the winning seat.
+func TestAnalyze_ThreeSeatTables(t *testing.T) {
+	res := bench.Result{
+		Game: "x", Seed: 1,
+		Configurations: []bench.Configuration{{Name: "random"}, {Name: "bot"}},
+		Model:          bench.Model{Bootstrap: 100},
+	}
+	for d := 0; d < 4; d++ {
+		// The bot wins from seat 2 when it holds seats 0 and 2, and from
+		// seat 1 when it holds only seat 1.
+		res.Games = append(res.Games,
+			bench.GameRecord{Seats: []string{"bot", "random", "bot"}, Deal: d, Winner: 2,
+				ThinkMS: []float64{1, 1, 1}, Decisions: []int{1, 1, 1}},
+			bench.GameRecord{Seats: []string{"random", "bot", "random"}, Deal: d, Winner: 1, Mirror: 1,
+				ThinkMS: []float64{1, 1, 1}, Decisions: []int{1, 1, 1}})
+	}
+	if err := bench.Analyze(&res, false); err != nil {
+		t.Fatal(err)
+	}
+	if res.HeadToHead[1][0] != (bench.Tally{Wins: 8}) {
+		t.Errorf("bot vs random tally %+v", res.HeadToHead[1][0])
+	}
+	res.Games = append(res.Games, bench.GameRecord{Seats: []string{"bot", "random", "greedy"}})
+	if err := bench.Analyze(&res, false); err == nil {
+		t.Error("a table of three configurations was rated")
 	}
 }
 
