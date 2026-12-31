@@ -12,8 +12,8 @@
 
 .frontierMap {
   --gt-material-base: var(--color-map-paper);
-  --gt-material-light: var(--color-map-light);
-  --gt-material-edge: var(--color-map-edge);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
   --gt-material-layers:
     radial-gradient(
       ellipse 30% 38% at 14% 24%,

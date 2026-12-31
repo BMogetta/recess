@@ -14,8 +14,8 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
-  UiSoundProfile,
   TableStyle,
+  UiSoundProfile,
 } from './preferences'
 import type {
   AvatarSpec,

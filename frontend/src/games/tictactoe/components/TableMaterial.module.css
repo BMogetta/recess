@@ -1,0 +1,25 @@
+/* Tic-Tac-Toe table material: squared exercise paper. Large squares and
+   one margin line down the left side.
+   It must stay clearly quieter than the cards: few, large shapes, thin
+   lines in one faint ink a little darker than the surface, no fine
+   texture. The tokens and those limits are checked per theme in
+   styles/__tests__/preferences-contrast.test.ts. Every layer ends in
+   padding-box so it stays off the rail (see TableMaterial in GameTable). */
+
+.squaredPaper {
+  --material-ink: var(--color-squared-ink);
+  --gt-material-base: var(--color-squared-paper);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
+  --gt-material-layers:
+    linear-gradient(
+      90deg,
+      transparent calc(8% - 1px),
+      var(--material-ink) calc(8% - 1px) 8%,
+      transparent 8%
+    )
+    padding-box,
+    /* Squares keep their shape: a fixed side, not a share of the table. */
+    linear-gradient(var(--material-ink) 1px, transparent 1px) 0 0 / 56px 56px padding-box,
+    linear-gradient(90deg, var(--material-ink) 1px, transparent 1px) 0 0 / 56px 56px padding-box;
+}

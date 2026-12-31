@@ -218,16 +218,26 @@
   --color-rail-lo: #0f0905;
   --color-table-light: rgba(255, 226, 170, 0.05);
   --color-table-drop: rgba(0, 0, 0, 0.85);
-  /* Table materials (GameTable `material`): the Borderwatch frontier
-     map paper, the ink of its drawn lines, its pool of light and its
-     shaded edge, kept
-     quieter than the cards; and the rim every card on a table gets so
-     it separates from the felt or material under it. Checked in
+  /* Table materials (GameTable `material`): each game's paper or
+     surface and the ink of its drawn lines (Borderwatch frontier map,
+     Central Yard concrete, Containment Protocol blueprint, Root Access
+     circuit board, Tic-Tac-Toe squared paper), the pool of light and
+     shaded edge every material shares, all kept quieter than the cards;
+     and the rim every card on a table gets so it separates from the felt
+     or material under it. Checked in
      styles/__tests__/preferences-contrast.test.ts. */
   --color-map-paper: #28231b;
   --color-map-ink: rgba(10, 7, 3, 0.22);
-  --color-map-light: rgba(0, 0, 0, 0);
-  --color-map-edge: rgba(0, 0, 0, 0.27);
+  --color-material-light: rgba(0, 0, 0, 0);
+  --color-material-edge: rgba(0, 0, 0, 0.27);
+  --color-yard-paper: #252421;
+  --color-yard-ink: rgba(8, 8, 6, 0.22);
+  --color-blueprint-paper: #162534;
+  --color-blueprint-ink: rgba(2, 8, 16, 0.22);
+  --color-circuit-paper: #16281f;
+  --color-circuit-ink: rgba(2, 12, 6, 0.22);
+  --color-squared-paper: #1d2626;
+  --color-squared-ink: rgba(4, 10, 10, 0.22);
   --color-card-rim: rgba(232, 214, 170, 0.34);
 
   /* Noise overlay */
@@ -343,8 +353,16 @@
   --color-table-drop: rgba(44, 24, 16, 0.42);
   --color-map-paper: #e3d5b8;
   --color-map-ink: rgba(60, 38, 20, 0.06);
-  --color-map-light: rgba(255, 248, 230, 0.12);
-  --color-map-edge: rgba(0, 0, 0, 0);
+  --color-material-light: rgba(255, 248, 230, 0.12);
+  --color-material-edge: rgba(0, 0, 0, 0);
+  --color-yard-paper: #d9d6d1;
+  --color-yard-ink: rgba(40, 38, 34, 0.06);
+  --color-blueprint-paper: #c8d8ea;
+  --color-blueprint-ink: rgba(16, 40, 72, 0.06);
+  --color-circuit-paper: #c6ddd0;
+  --color-circuit-ink: rgba(14, 52, 32, 0.06);
+  --color-squared-paper: #d2d8d8;
+  --color-squared-ink: rgba(20, 44, 50, 0.06);
   --color-card-rim: rgba(60, 36, 18, 0.42);
 
   /* Noise overlay — subtle on light */
@@ -459,8 +477,16 @@
   --color-table-drop: rgba(0, 0, 0, 0.85);
   --color-map-paper: #252a39;
   --color-map-ink: rgba(4, 6, 14, 0.22);
-  --color-map-light: rgba(0, 0, 0, 0);
-  --color-map-edge: rgba(0, 0, 0, 0.27);
+  --color-material-light: rgba(0, 0, 0, 0);
+  --color-material-edge: rgba(0, 0, 0, 0.27);
+  --color-yard-paper: #2c2a27;
+  --color-yard-ink: rgba(8, 8, 6, 0.22);
+  --color-blueprint-paper: #1d2c3b;
+  --color-blueprint-ink: rgba(2, 8, 16, 0.22);
+  --color-circuit-paper: #1b2b22;
+  --color-circuit-ink: rgba(2, 12, 6, 0.22);
+  --color-squared-paper: #242c2d;
+  --color-squared-ink: rgba(4, 10, 10, 0.22);
   --color-card-rim: rgba(190, 200, 235, 0.34);
 
   /* Noise overlay */
@@ -575,8 +601,16 @@
   --color-table-drop: rgba(30, 30, 30, 0.32);
   --color-map-paper: #eae3d1;
   --color-map-ink: rgba(40, 40, 30, 0.05);
-  --color-map-light: rgba(255, 255, 250, 0.12);
-  --color-map-edge: rgba(0, 0, 0, 0);
+  --color-material-light: rgba(255, 255, 250, 0.12);
+  --color-material-edge: rgba(0, 0, 0, 0);
+  --color-yard-paper: #e6e3de;
+  --color-yard-ink: rgba(36, 34, 30, 0.05);
+  --color-blueprint-paper: #d5e6f7;
+  --color-blueprint-ink: rgba(16, 40, 72, 0.05);
+  --color-circuit-paper: #d3e6da;
+  --color-circuit-ink: rgba(14, 52, 32, 0.04);
+  --color-squared-paper: #dfe5e5;
+  --color-squared-ink: rgba(20, 44, 50, 0.05);
   --color-card-rim: rgba(30, 30, 30, 0.4);
 
   /* Noise overlay — barely visible on near-white */

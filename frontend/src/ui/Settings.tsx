@@ -19,8 +19,8 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
-  UiSoundProfile,
   TableStyle,
+  UiSoundProfile,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'

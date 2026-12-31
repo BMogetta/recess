@@ -23,6 +23,7 @@ import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
 import { rootAccessSounds } from './sounds'
 import { TargetPicker } from './TargetPicker'
+import { CIRCUIT_BOARD } from './tableMaterial'
 import { tokensToWinFor } from './tokens'
 import { DECK_ANCHOR, type DiscardItem, handAnchor, useRootAccessCardIds } from './useCardIds'
 
@@ -527,6 +528,7 @@ export function RootAccess({
       {topBarSlot && createPortal(topBarExtras, topBarSlot)}
       <GameTable
         tid='ra-root'
+        material={CIRCUIT_BOARD}
         top={
           <div className={styles.opponents}>
             {opponents.map(({ id }) => {

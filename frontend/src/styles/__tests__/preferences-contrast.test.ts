@@ -201,15 +201,21 @@ describe('game table room and felt', () => {
 // edge shade, the material's lines, the paper. Not modelled: card shadows,
 // whose blurred peak is not a token, and the rim's width inside a scaled
 // BoardStage.
+const MATERIAL_LIGHT = '--color-material-light'
+const MATERIAL_EDGE = '--color-material-edge'
 const TABLE_MATERIALS = [
-  {
-    name: 'Borderwatch frontier map',
-    paper: '--color-map-paper',
-    ink: '--color-map-ink',
-    light: '--color-map-light',
-    edge: '--color-map-edge',
-  },
-]
+  ['Borderwatch frontier map', 'map'],
+  ['Central Yard concrete', 'yard'],
+  ['Containment Protocol blueprint', 'blueprint'],
+  ['Root Access circuit board', 'circuit'],
+  ['Tic-Tac-Toe squared paper', 'squared'],
+].map(([name, key]) => ({
+  name,
+  paper: `--color-${key}-paper`,
+  ink: `--color-${key}-ink`,
+  light: MATERIAL_LIGHT,
+  edge: MATERIAL_EDGE,
+}))
 /** Most a single drawn line may stand out from the paper under it. */
 const MATERIAL_LINE_MAX = 1.15
 /** Most two crossing lines may stand out from the paper. */
