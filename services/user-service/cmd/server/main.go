@@ -75,21 +75,13 @@ func main() {
 	defer func() { _ = rdb.Close() }()
 
 	// --- Asynq client (notification queue producer) --------------------------
-	asynqClient := asynq.NewClient(asynq.RedisClientOpt{
-		Addr:     rdb.Options().Addr,
-		Password: rdb.Options().Password,
-		DB:       rdb.Options().DB,
-	})
+	asynqClient := asynq.NewClient(asynqx.RedisOpt(rdb.Options()))
 	defer func() { _ = asynqClient.Close() }()
 
 	pub := api.NewPublisher(rdb, asynqClient)
 
 	// --- Asynq server (queue "user": audit:record from other services) ------
-	asynqRedis := asynq.RedisClientOpt{
-		Addr:     rdb.Options().Addr,
-		Password: rdb.Options().Password,
-		DB:       rdb.Options().DB,
-	}
+	asynqRedis := asynqx.RedisOpt(rdb.Options())
 	asynqInspector := asynq.NewInspector(asynqRedis)
 	defer func() { _ = asynqInspector.Close() }()
 	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, events.QueueUser))

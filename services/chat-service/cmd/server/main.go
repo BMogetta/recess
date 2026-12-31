@@ -13,6 +13,7 @@ import (
 	"github.com/recess/services/chat-service/internal/api"
 	"github.com/recess/services/chat-service/internal/gif"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
@@ -95,11 +96,7 @@ func main() {
 
 	// --- HTTP server ---------------------------------------------------------
 	// --- Audit task outbox (audit:record → user-service) --------------------
-	asynqClient := asynq.NewClient(asynq.RedisClientOpt{
-		Addr:     rdb.Options().Addr,
-		Password: rdb.Options().Password,
-		DB:       rdb.Options().DB,
-	})
+	asynqClient := asynq.NewClient(asynqx.RedisOpt(rdb.Options()))
 	defer func() { _ = asynqClient.Close() }()
 	taskRelay := taskoutbox.NewRelay(st.TaskOutbox(), asynqClient, slog.Default())
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)

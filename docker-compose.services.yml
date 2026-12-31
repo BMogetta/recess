@@ -23,7 +23,7 @@ services:
       - data_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://auth-service:${REDIS_PASSWORD_AUTH_SERVICE:-recess-auth-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=auth-service
       # Token keys: only auth-service holds the signing key and the seed;
@@ -88,7 +88,7 @@ services:
       - data_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://user-service:${REDIS_PASSWORD_USER_SERVICE:-recess-user-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=user-service
       - PLAYER_RATE_LIMITS=${PLAYER_RATE_LIMITS:-on}
@@ -161,7 +161,7 @@ services:
       - data_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://chat-service:${REDIS_PASSWORD_CHAT_SERVICE:-recess-chat-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=chat-service
       - PLAYER_RATE_LIMITS=${PLAYER_RATE_LIMITS:-on}
@@ -220,7 +220,7 @@ services:
       - app_network
       - data_network
     environment:
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://ws-gateway:${REDIS_PASSWORD_WS_GATEWAY:-recess-ws-gateway}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=ws-gateway
       - JWT_PUBLIC_KEYS=${JWT_PUBLIC_KEYS}
@@ -292,7 +292,7 @@ services:
       - data_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://rating-service:${REDIS_PASSWORD_RATING_SERVICE:-recess-rating-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=rating-service
       - JWT_PUBLIC_KEYS=${JWT_PUBLIC_KEYS}
@@ -352,7 +352,7 @@ services:
       - app_network
       - data_network
     environment:
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://match-service:${REDIS_PASSWORD_MATCH_SERVICE:-recess-match-service}@redis:6379
       - RATING_SERVICE_ADDR=rating-service:9085
       - GAME_SERVER_ADDR=game-server:9080
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
@@ -419,7 +419,7 @@ services:
       - data_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://notification-service:${REDIS_PASSWORD_NOTIFICATION_SERVICE:-recess-notification-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=notification-service
       - PLAYER_RATE_LIMITS=${PLAYER_RATE_LIMITS:-on}

@@ -21,7 +21,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-redis",
-        "redis://:${REDIS_PASSWORD}@localhost:56379"
+        "redis://admin:${REDIS_PASSWORD}@localhost:56379"
       ]
     },
     "recess-game": {

@@ -13,8 +13,8 @@ Rules:
   - Each service group lists its own dir, shared/go.mod and shared/go.sum.
   - Each shared package the service (or its tests) depends on is covered by a
     'shared/<dir>/**' pattern in the group.
-  - shared/testutil reads shared/db/migrations from disk, so a service that
-    depends on testutil must also cover the migrations dir.
+  - shared/testutil reads shared/db/migrations and shared/redis-keymap.md
+    from disk, so a service that depends on testutil must also cover both.
   - The CI-only `go-workspace` group lists the workspace-wide build inputs.
 
 Usage: python3 scripts/check-paths-filters.py  (from anywhere in the repo)
@@ -33,7 +33,9 @@ SHARED_MODULE = "github.com/recess/shared"
 
 # Non-Go inputs a shared package reads at build or test time.
 EXTRA_INPUTS = {
-    "shared/testutil": ["shared/db/migrations"],
+    # Migrations for the Postgres container; the keymap for the ACL users
+    # that the services' redis_acl_test.go apply.
+    "shared/testutil": ["shared/db/migrations", "shared/redis-keymap.md"],
 }
 
 WORKSPACE_GROUP = "go-workspace"

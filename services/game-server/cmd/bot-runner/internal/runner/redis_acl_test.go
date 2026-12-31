@@ -10,6 +10,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/testutil"
 )
 
@@ -105,5 +106,5 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 
 // aclAsynqOpt returns Asynq connection options authenticated as the ACL user.
 func aclAsynqOpt(a *testutil.ACLRedis) asynq.RedisClientOpt {
-	return asynq.RedisClientOpt{Addr: a.Addr, Username: a.User, Password: a.Password}
+	return asynqx.RedisOpt(a.Options())
 }

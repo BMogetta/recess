@@ -3,9 +3,7 @@ package runtime
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
-	"net/url"
 	"strconv"
 	"time"
 
@@ -112,21 +110,4 @@ func isDeleteFailure(err error) bool {
 		return false
 	}
 	return !errors.Is(err, asynq.ErrTaskNotFound) && !errors.Is(err, asynq.ErrQueueNotFound)
-}
-
-// ParseRedisOpt extracts addr and password from a redis:// URL for asynq.RedisClientOpt.
-func ParseRedisOpt(rawURL string) (addr, password string, err error) {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return "", "", fmt.Errorf("parse redis url: %w", err)
-	}
-	host := u.Hostname()
-	port := u.Port()
-	if port == "" {
-		port = "6379"
-	}
-	if u.User != nil {
-		password, _ = u.User.Password()
-	}
-	return host + ":" + port, password, nil
 }

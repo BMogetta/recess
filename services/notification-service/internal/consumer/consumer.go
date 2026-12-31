@@ -79,11 +79,7 @@ func New(rdb *redis.Client, st NotificationCreator, pub Publisher, log *slog.Log
 			c.handlePlayerBanned,
 			streams.WithLogger(log),
 		)
-		c.asynqOpts = asynq.RedisClientOpt{
-			Addr:     rdb.Options().Addr,
-			Password: rdb.Options().Password,
-			DB:       rdb.Options().DB,
-		}
+		c.asynqOpts = asynqx.RedisOpt(rdb.Options())
 		c.asynqReady = true
 	}
 	return c
