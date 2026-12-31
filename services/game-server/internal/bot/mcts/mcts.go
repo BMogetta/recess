@@ -47,7 +47,8 @@ var ErrNoMoves = bot.ErrNoMoves
 // style lets Aggressiveness and RiskAversion pick among near-best moves,
 // through the adapter's bot.Styler signals; chooseFinal documents the rule.
 // Sampling draws from the adapter's bot.RandomSource when it has one, so a
-// seeded bot replays identically.
+// seeded bot replays identically. cfg.MoveTemperature() includes the bot's
+// tilt (cfg.Tilt), which Search updates first from the robust child's value.
 //
 // ctx is checked at the top of every iteration.
 func Search(

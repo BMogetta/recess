@@ -33,7 +33,8 @@ type Param struct {
 type Values map[string]float64
 
 // SearchParams are the IS-MCTS parameters, for games whose bot searches,
-// including the temperature of the final move choice.
+// including the temperature of the final move choice and the tilt
+// sensitivity that adds to it.
 func SearchParams() []Param {
 	return []Param{
 		{Name: "iterations", Min: 1, Max: 1_000_000, Integer: true, Apply: func(c *bot.BotConfig, v float64) {
@@ -49,6 +50,7 @@ func SearchParams() []Param {
 			c.Personality.ExplorationC = v
 		}},
 		{Name: "temperature", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Temperature = v }},
+		{Name: "tilt", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.TiltSensitivity = v }},
 	}
 }
 

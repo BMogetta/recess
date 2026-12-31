@@ -271,8 +271,8 @@ calibrates them:
   with under a tenth of its visits (values that are mostly rollout noise)
   never take part. The draw comes from the adapter's own random source
   (`bot.RandomSource`), so a seeded benchmark bot replays identically.
-  `BotConfig.MoveTemperature` is the single place the search reads it, so
-  state that changes during a game (tilt) can add to it there.
+  `BotConfig.MoveTemperature` is the single place the search reads it;
+  tilt (below) adds to it there.
 - `StyleMargin` lets Aggressiveness and RiskAversion choose among near-best
   moves. Adapters that implement `bot.Styler` rate each root move's attack
   and risk in [0, 1]; the personality turns them into a preference in
@@ -298,6 +298,26 @@ those facts were unknown. Root Access, Central Yard and Borderwatch read it,
 each game's page says what it forgets; TicTacToe has no hidden information
 and Containment Protocol does not search. The bot benchmark sets it as
 `memory` (1 - Forgetting).
+
+`TiltSensitivity` (0 to 1, 0 in every built-in profile) is the tilt axis
+(`internal/bot/tilt.go`). Each search feeds the bot's win estimate (the
+value of its most visited root move) to a tilt level in [0, 1] before the
+final choice: a drop raises the level by the drop times the sensitivity
+over `TiltFullDrop` (0.3), an improvement lowers it by the rise over
+`TiltFullDrop`. Changes are measured from the estimate that last moved the
+level and count from `TiltNoise` (2 points, root-value noise), so noise does
+not pile up but a slow slide does; a search whose best move has fewer than
+`TiltMinVisits` (16) visits, cut short by its deadline, is not observed. The
+level times `TiltMaxTemperature` (0.05) adds to the move temperature, so a
+fully tilted bot strays more often but never plays at random. Sensitivity 0
+never moves the level, exactly as a bot without the axis. The tilt lives on
+the `BotPlayer`, in memory: room bots and bot-runner bots call `BindSession`
+before each move, which starts it calm in every new session (a rematch, the
+next ranked match). It is per replica: a restart or a bot's first turn on a
+replica starts calm, and a replica sees only the decisions it played, so
+with several replicas tilt is measured across the gaps. Direct
+`mcts.Search` calls carry no tilt. The bot benchmark sets it as `tilt`, with
+a fresh bot, and so a calm tilt, per game.
 
 Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,

@@ -257,12 +257,14 @@ The config file lists configurations as a base profile plus parameters:
   it samples worlds; the run records it as `forgetting` (1 - memory) in
   each configuration's effective settings, omitted at full memory.
 - The search parameters are `iterations`, `determinizations`,
-  `exploration_c` and `temperature` (0 to 1, in expected-result points; 0
-  plays the most visited move). The personality parameters are
+  `exploration_c`, `temperature` (0 to 1, in expected-result points; 0
+  plays the most visited move) and `tilt` (0 to 1, the tilt sensitivity
+  that adds to the temperature as the bot's win estimate falls during a
+  game; 0 never tilts; recorded as `tilt_sensitivity`, omitted at 0). The personality parameters are
   `aggressiveness`, `risk_aversion` and `style_margin` (0 to 0.5; 0 turns
   root-level style off), declared by the games whose adapter implements
   `bot.Styler` (Borderwatch, Central Yard, Root Access). TicTacToe takes
-  `temperature` but no style. How the bot applies them: docs/architecture.md,
+  `temperature` and `tilt` but no style. How the bot applies them: docs/architecture.md,
   "Room bots". A style-only
   configuration sets `style_margin` with the two weights, for example
   `{"aggressiveness": 1, "risk_aversion": 0, "style_margin": 0.04}`.

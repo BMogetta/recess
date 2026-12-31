@@ -99,6 +99,9 @@ type Effective struct {
 	// before the memory axis read as full memory, which is what they
 	// played with.
 	Forgetting float64 `json:"forgetting,omitempty"`
+	// TiltSensitivity is left out at zero, so runs recorded before the
+	// tilt axis read as never tilting, which is what they played with.
+	TiltSensitivity float64 `json:"tilt_sensitivity,omitempty"`
 }
 
 // ParseConfig decodes a configuration file, rejecting unknown fields.
@@ -247,6 +250,7 @@ func expand(g Game, e ConfigEntry) ([]Configuration, error) {
 				Temperature:      cfg.Personality.Temperature,
 				StyleMargin:      cfg.Personality.StyleMargin,
 				Forgetting:       cfg.Personality.Forgetting,
+				TiltSensitivity:  cfg.Personality.TiltSensitivity,
 			},
 		})
 	}
