@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,17 +29,40 @@ func (s *pgStore) SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUI
 	return m, nil
 }
 
-func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, limit, offset int) ([]RoomMessage, error) {
+// GetRoomMessages returns the newest limit messages of the room older than
+// the before cursor (a message ID of the room; nil for the newest page),
+// oldest first, and whether older messages remain. Ties on created_at break
+// by id so pages never overlap or skip a row. A cursor that is not a message
+// of the room is ErrNotFound.
+func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, before *uuid.UUID, limit int) ([]RoomMessage, bool, error) {
+	var beforeAt *time.Time
+	if before != nil {
+		var at time.Time
+		err := s.db.QueryRow(ctx,
+			`SELECT created_at FROM room_messages WHERE id = $1 AND room_id = $2`,
+			*before, roomID,
+		).Scan(&at)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, false, ErrNotFound
+		}
+		if err != nil {
+			return nil, false, fmt.Errorf("GetRoomMessages cursor: %w", err)
+		}
+		beforeAt = &at
+	}
+
+	// One row past the page tells whether older messages remain.
 	rows, err := s.db.Query(ctx,
 		`SELECT id, room_id, player_id, content, reported, hidden, created_at
 		 FROM room_messages
 		 WHERE room_id = $1
-		 ORDER BY created_at ASC
-		 LIMIT $2 OFFSET $3`,
-		roomID, limit, offset,
+		   AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+		 ORDER BY created_at DESC, id DESC
+		 LIMIT $4`,
+		roomID, beforeAt, before, limit+1,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("GetRoomMessages: %w", err)
+		return nil, false, fmt.Errorf("GetRoomMessages: %w", err)
 	}
 	defer rows.Close()
 
@@ -45,11 +70,19 @@ func (s *pgStore) GetRoomMessages(ctx context.Context, roomID uuid.UUID, limit, 
 	for rows.Next() {
 		var m RoomMessage
 		if err := rows.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Content, &m.Reported, &m.Hidden, &m.CreatedAt); err != nil {
-			return nil, fmt.Errorf("GetRoomMessages scan: %w", err)
+			return nil, false, fmt.Errorf("GetRoomMessages scan: %w", err)
 		}
 		messages = append(messages, m)
 	}
-	return messages, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, false, fmt.Errorf("GetRoomMessages: %w", err)
+	}
+	hasMore := len(messages) > limit
+	if hasMore {
+		messages = messages[:limit]
+	}
+	slices.Reverse(messages)
+	return messages, hasMore, nil
 }
 
 func (s *pgStore) CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int, error) {
@@ -141,18 +174,41 @@ func (s *pgStore) SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, co
 	return m, nil
 }
 
-func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, limit, offset int) ([]DirectMessage, error) {
+// GetDMHistory returns the newest limit messages between the two players
+// older than the before cursor (a message ID of this conversation; nil for
+// the newest page), oldest first. A cursor outside the conversation is
+// ErrNotFound.
+func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, before *uuid.UUID, limit int) ([]DirectMessage, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	var beforeAt *time.Time
+	if before != nil {
+		var at time.Time
+		err := s.db.QueryRow(ctx,
+			`SELECT created_at FROM direct_messages
+			 WHERE id = $1
+			   AND ((sender_id = $2 AND receiver_id = $3) OR (sender_id = $3 AND receiver_id = $2))`,
+			*before, playerA, playerB,
+		).Scan(&at)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, fmt.Errorf("GetDMHistory cursor: %w", err)
+		}
+		beforeAt = &at
+	}
+
 	rows, err := s.db.Query(ctx,
 		`SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
 		 FROM direct_messages
-		 WHERE (sender_id = $1 AND receiver_id = $2)
-		    OR (sender_id = $2 AND receiver_id = $1)
-		 ORDER BY created_at ASC
-		 LIMIT $3 OFFSET $4`,
-		playerA, playerB, limit, offset,
+		 WHERE ((sender_id = $1 AND receiver_id = $2)
+		     OR (sender_id = $2 AND receiver_id = $1))
+		   AND ($3::timestamptz IS NULL OR (created_at, id) < ($3::timestamptz, $4::uuid))
+		 ORDER BY created_at DESC, id DESC
+		 LIMIT $5`,
+		playerA, playerB, beforeAt, before, limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("GetDMHistory: %w", err)
@@ -167,7 +223,11 @@ func (s *pgStore) GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, 
 		}
 		messages = append(messages, m)
 	}
-	return messages, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("GetDMHistory: %w", err)
+	}
+	slices.Reverse(messages)
+	return messages, nil
 }
 
 func (s *pgStore) MarkDMRead(ctx context.Context, messageID, receiverID uuid.UUID) (uuid.UUID, bool, error) {

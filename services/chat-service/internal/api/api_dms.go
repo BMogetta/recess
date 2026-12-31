@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -105,7 +104,9 @@ func dmDeniedMessage(reason string) string {
 	}
 }
 
-// GET /api/v1/players/{playerID}/dm/{otherPlayerID}
+// GET /api/v1/players/{playerID}/dm/{otherPlayerID}?before={messageID}&limit=N
+// Returns the newest page of the conversation (older than `before` when
+// set), oldest first, as a bare array.
 func handleGetDMHistory(st store.Store, pub *Publisher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
@@ -125,6 +126,12 @@ func handleGetDMHistory(st store.Store, pub *Publisher) http.HandlerFunc {
 			return
 		}
 
+		before, limit, ok := historyPage(r)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid cursor")
+			return
+		}
+
 		// Must be one of the two participants or an owner. An owner reading
 		// someone else's conversation is audited before anything is returned:
 		// if the audit task cannot be written, the read is refused.
@@ -139,21 +146,12 @@ func handleGetDMHistory(st store.Store, pub *Publisher) http.HandlerFunc {
 			}
 		}
 
-		limit := 50
-		offset := 0
-		if v := r.URL.Query().Get("limit"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 200 {
-				limit = n
-			}
-		}
-		if v := r.URL.Query().Get("offset"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-				offset = n
-			}
-		}
-
-		messages, err := st.GetDMHistory(r.Context(), playerID, otherID, limit, offset)
+		messages, err := st.GetDMHistory(r.Context(), playerID, otherID, before, limit)
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, "invalid cursor")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to get messages")
 			return
 		}

@@ -8,7 +8,11 @@
       "type": "array",
       "items": { "$ref": "defs/room_message.json" }
     },
-    "total": { "type": "integer" }
+    "total": { "type": "integer" },
+    "has_more": {
+      "type": "boolean",
+      "description": "Older messages exist before the first item: pass its message_id as `before` to read them. Always sent by chat-service; optional so a client tolerates an older server during a rollout."
+    }
   },
   "required": ["items", "total"]
 }
