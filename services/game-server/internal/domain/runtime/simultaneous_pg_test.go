@@ -195,7 +195,12 @@ func TestSimultaneousPG_PhaseCommitRacesDeadline(t *testing.T) {
 }
 
 // The last commit races the phase deadline: whichever locks the session
-// first decides, and the phase is revealed exactly once.
+// first decides, and the phase is revealed exactly once. The commit names no
+// phase, so the race has three outcomes: it locks first and reveals phase 0;
+// it reads phase 0 but locks after the reveal and gets a conflict; or it
+// reads the session after the reveal and is held for phase 2, the documented
+// behavior of a move without a phase (TestSimultaneous_LateCommitWithoutPhase
+// forces that order).
 func TestSimultaneousPG_CommitRacesDeadline(t *testing.T) {
 	rt := newPGRuntime(t)
 	svc := newPGSimService(rt)
@@ -233,13 +238,23 @@ func TestSimultaneousPG_CommitRacesDeadline(t *testing.T) {
 		if n := countRows(t, rt.pool, `SELECT COUNT(*) FROM moves WHERE session_id = $1`, gs.ID); n != 2 {
 			t.Errorf("round %d: moves = %d, want 2", round, n)
 		}
+		held := countRows(t, rt.pool, `SELECT COUNT(*) FROM simultaneous_commits WHERE session_id = $1`, gs.ID)
+		heldForNext := commitErr == nil && held == 1
+		if heldForNext {
+			// Read after the reveal: the commit is phase 2's, not phase 0's.
+			if n := countRows(t, rt.pool, `SELECT COUNT(*) FROM simultaneous_commits WHERE session_id = $1 AND phase_id = 2 AND player_id = $2 AND (payload->>'pick')::INT = 3`, gs.ID, ids[1]); n != 1 {
+				t.Errorf("round %d: the held commit is not player 1's pick for phase 2", round)
+			}
+		} else if held != 0 {
+			t.Errorf("round %d: %d commits held after the reveal (commit err %v)", round, held, commitErr)
+		}
 		want := 1 // the default pick
-		if commitErr == nil {
+		if commitErr == nil && !heldForNext {
 			want = 3
 		}
 		got := countRows(t, rt.pool, `SELECT (payload->>'pick')::INT FROM moves WHERE session_id = $1 AND player_id = $2`, gs.ID, ids[1])
 		if got != want {
-			t.Errorf("round %d: player 1 pick = %d, want %d (commit err %v)", round, got, want, commitErr)
+			t.Errorf("round %d: player 1 pick = %d, want %d (commit err %v, held for phase 2 %v)", round, got, want, commitErr, heldForNext)
 		}
 	}
 }

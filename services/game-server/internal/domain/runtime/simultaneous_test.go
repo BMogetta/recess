@@ -469,6 +469,36 @@ func TestSimultaneous_DeadlineAfterRevealIsStale(t *testing.T) {
 	}
 }
 
+// A commit without a phase that reads the session after the deadline revealed
+// the phase is taken for the next phase, as documented for moves that name no
+// phase; the revealed phase keeps the default pick.
+func TestSimultaneous_LateCommitWithoutPhase(t *testing.T) {
+	e := newSimEnv(t, simgame.Game{Rounds: 3}, 2, 0)
+	ctx := context.Background()
+	e.commit(t, 0, 2)
+	if err := e.timerHandlers().HandleTurnTimeout(ctx, turnTask(e.session.ID, 0)); err != nil {
+		t.Fatalf("HandleTurnTimeout: %v", err)
+	}
+
+	r := e.commit(t, 1, 3)
+	if r.CommittedBy == nil {
+		t.Fatalf("late commit was not held: %+v", r)
+	}
+	moves := e.moves(t)
+	if len(moves) != 2 {
+		t.Fatalf("phase 0 moves = %d, want 2", len(moves))
+	}
+	for _, m := range moves {
+		if m.PlayerID == e.players[1] && string(m.Payload) != `{"pick":1}` {
+			t.Errorf("player 1 phase 0 move = %s, want the default pick", m.Payload)
+		}
+	}
+	commits, _ := e.fs.ListSimultaneousCommits(ctx, e.session.ID, 2)
+	if len(commits) != 1 || string(commits[0].Payload) != `{"pick":3}` {
+		t.Errorf("phase 2 commits = %+v, want player 1's pick 3", commits)
+	}
+}
+
 // A deadline that ends the game ends it by timeout.
 func TestSimultaneous_DeadlineEndsGameByTimeout(t *testing.T) {
 	e := newSimEnv(t, simgame.Game{Rounds: 1}, 2, 0)
