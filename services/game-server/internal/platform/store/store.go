@@ -311,6 +311,13 @@ type Store interface {
 	ListSessionMoves(ctx context.Context, sessionID uuid.UUID, limit, offset int) ([]Move, error)
 	GetMoveAt(ctx context.Context, sessionID uuid.UUID, moveNumber int) (Move, error)
 
+	// Withdrawals: players who surrendered a session that went on without
+	// them (engine.Withdrawer). RecordWithdrawal stores one with the move
+	// number the surrender was recorded as; ListWithdrawals returns the
+	// session's withdrawn players, earliest first.
+	RecordWithdrawal(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int) error
+	ListWithdrawals(ctx context.Context, sessionID uuid.UUID) ([]uuid.UUID, error)
+
 	// Session events
 	BulkCreateSessionEvents(ctx context.Context, params []CreateSessionEventParams) error
 	ListSessionEvents(ctx context.Context, sessionID uuid.UUID) ([]SessionEvent, error)

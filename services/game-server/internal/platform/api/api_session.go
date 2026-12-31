@@ -280,8 +280,19 @@ func handleSurrender(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 			return
 		}
 		players, _ := st.ListRoomPlayers(r.Context(), result.Session.RoomID)
-		rt.BroadcastMove(r.Context(), hub, result, ws.EventGameOver, players)
-		activeSessions.Dec()
+		if result.IsOver {
+			rt.BroadcastMove(r.Context(), hub, result, ws.EventGameOver, players)
+			activeSessions.Dec()
+		} else {
+			// The player left a game of three or more and the others play
+			// on: the turn may have passed to a bot.
+			rt.BroadcastMove(r.Context(), hub, result, ws.EventMoveApplied, players)
+			// Before the ready check completes no bot may move; the last
+			// ready vote fires it through OnAllReady.
+			if next, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil && !result.BeforeStart {
+				rt.MaybeFireBot(r.Context(), hub, sessionID, next)
+			}
+		}
 		writeJSON(w, http.StatusOK, MoveAckResponse{
 			MoveNumber: result.Session.MoveCount,
 			IsOver:     result.IsOver,

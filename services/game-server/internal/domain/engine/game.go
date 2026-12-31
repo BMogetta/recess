@@ -162,6 +162,20 @@ type CooperativeGame interface {
 	AbandonedResult(state GameState) TeamResult
 }
 
+// Withdrawer is an optional interface for competitive games that go on when
+// a player leaves. Every competitive game that seats more than two players
+// must implement it. When a player surrenders, the platform calls Withdraw
+// instead of ending the session: it removes playerID from the game for good
+// (they never take another turn, score or win) and returns the new state.
+// If it was playerID's turn, the turn passes on. The game then ends by its
+// own rule through IsOver, which must report the end once a single player
+// is left. The platform records the surrender as a move, places a withdrawn
+// player last among those still playing, and lists them in the finished
+// event. Withdraw returns an error when playerID is not in the game.
+type Withdrawer interface {
+	Withdraw(state GameState, playerID PlayerID) (GameState, error)
+}
+
 // IsCooperative reports whether g implements CooperativeGame.
 func IsCooperative(g Game) bool {
 	_, ok := g.(CooperativeGame)

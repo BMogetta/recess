@@ -320,8 +320,26 @@ Producer + Worker helpers live in `shared/streams/`.
 **Payload:** session_id, result_id, room_id, game_id, mode, ended_by
 (`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
-outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`), and for cooperative games only: cooperative (`true`) and team
+outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`,
+rank), surrendered_player_ids, and for cooperative games only: cooperative (`true`) and team
 (outcome, score, max_score)
+
+**Surrenders and placements.** `surrendered_player_ids` lists the players
+who surrendered, earliest first (omitted when nobody did), and each of them
+has the `forfeit` outcome (`aborted` in an aborted session). In a
+competitive game of three or more players (`engine.Withdrawer`) a surrender
+does not end the session: the player leaves, the others play on and the
+game ends by its own rule, so a session that ends with a normal `win` can
+still list surrendered players. `ended_by` is `forfeit` only when the
+surrenders left a single player. In a
+two-player game the surrender ends the session (`ended_by` `forfeit`), and
+a cooperative game keeps its team defeat. `rank` is each player's final
+placement, 1 for the best, ties sharing a rank: winners and draws first,
+then the other players still in the game, then the surrendered ones, the
+earliest surrender last. It is omitted for cooperative and aborted
+sessions. Both fields are additive within version 1. rating-service uses
+`rank` when present and falls back to the outcome; user-service only reads
+`outcome`, which keeps its values.
 
 **Cooperative sessions.** A cooperative game (one team of every player
 against the game, `engine.CooperativeGame`) sets `cooperative: true` and a

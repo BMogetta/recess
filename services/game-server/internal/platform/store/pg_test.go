@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -26,7 +27,7 @@ var storeMigrations = []testutil.Migration{
 
 func newTestStore(t *testing.T) store.Store {
 	t.Helper()
-	dsn := testutil.NewTestDB(t, storeMigrations...)
+	dsn := testutil.NewTestDB(t, append(slices.Clone(storeMigrations), testutil.MigrationWithdrawals)...)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)

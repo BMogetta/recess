@@ -58,6 +58,10 @@ export function useGameSocket({
 
   const handleMovePayload = useCallback(
     (payload: WsPayloadMoveResult, type: 'move_applied' | 'game_over'): void => {
+      // Player-channel events reach every screen of the player: a game they
+      // surrendered and left can still be running while they play this one.
+      if (payload.session?.id && payload.session.id !== sessionId) return
+
       const current = qc.getQueryData<SessionCache>(keys.session(sessionId))
 
       // Deduplicate move_applied events — ignore if older than or equal to cached.

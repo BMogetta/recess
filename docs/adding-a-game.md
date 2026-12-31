@@ -88,6 +88,16 @@ type CooperativeGame interface {
 
 `IsOver` then returns `engine.CooperativeResult(outcome, score, maxScore)` (outcome `TeamVictory`, `TeamDefeat` or `TeamCompleted`) instead of a winner. The platform records a shared team result (each player gets the `cooperative` outcome), publishes `game.session.finished` with `cooperative: true` and a `team` object, never rates the session and refuses to start it ranked. `AbandonedResult` is the result recorded when the platform ends the session itself (a surrender or a ready timeout); it should be a defeat. On the frontend, add the game's rating label function to `GAME_TEAM_RATINGS` in `registry.tsx` if the rules define one. See `games/containmentprotocol`.
 
+**Withdrawer**: let the others play on when a player surrenders. Required for every competitive game that seats more than two players (`cmd/server` has a test that fails without it).
+
+```go
+type Withdrawer interface {
+    Withdraw(state GameState, playerID PlayerID) (GameState, error)
+}
+```
+
+On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+
 ### 3. Register the Game
 
 Use an `init()` function. Every plugin has one anyway, since the bot adapter (below) registers from the same function or a sibling one:
