@@ -837,6 +837,7 @@ func (f *FakeStore) CreateGameResult(_ context.Context, params store.CreateGameR
 		SessionID: params.SessionID,
 		GameID:    params.GameID,
 		WinnerID:  params.WinnerID,
+		LoserID:   params.LoserID,
 		IsDraw:    params.IsDraw,
 		EndedBy:   params.EndedBy,
 		CreatedAt: time.Now(),

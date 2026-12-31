@@ -89,4 +89,21 @@ describe('Replay result badge', () => {
 
     expect(await screen.findByTestId('result-badge')).toHaveTextContent('25/25 · Team victory')
   })
+
+  it.each([
+    ['p-other', 'WIN', 'win'],
+    ['p-you', 'LOSS', 'loss'],
+  ] as const)('reads a one-loser result with loser %s', async (loser, label, data) => {
+    mockGetSession.mockResolvedValue({
+      session: makeSession({ game_id: 'bureaucracy' }),
+      state: {},
+      result: { is_draw: false, loser_id: loser },
+    })
+
+    renderReplay()
+
+    const badge = await screen.findByTestId('result-badge')
+    expect(badge).toHaveTextContent(label)
+    expect(badge).toHaveAttribute('data-result', data)
+  })
 })

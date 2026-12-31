@@ -103,6 +103,9 @@ func TestBuildGameResultParams_Win(t *testing.T) {
 	if params.WinnerID == nil || *params.WinnerID != winnerUUID {
 		t.Errorf("expected winner %s", winnerUUID)
 	}
+	if params.LoserID != nil {
+		t.Errorf("LoserID = %v, want nil for a single-winner result", params.LoserID)
+	}
 	if params.IsDraw {
 		t.Error("expected IsDraw false")
 	}
@@ -134,6 +137,9 @@ func TestBuildGameResultParams_LoserOnly(t *testing.T) {
 
 	if params.EndedBy != store.EndedByNormal || params.IsDraw || params.WinnerID != nil {
 		t.Fatalf("params = %+v, want a normal end with no single winner", params)
+	}
+	if params.LoserID == nil || *params.LoserID != loserUUID {
+		t.Fatalf("LoserID = %v, want %s stored with the result", params.LoserID, loserUUID)
 	}
 	for _, p := range params.Players {
 		want := store.OutcomeWin

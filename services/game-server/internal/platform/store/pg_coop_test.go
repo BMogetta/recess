@@ -90,7 +90,49 @@ func TestCreateGameResult_CompetitiveHasNoTeam(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGameResult: %v", err)
 	}
-	if fetched.Team != nil {
-		t.Fatalf("team = %+v, want nil", fetched.Team)
+	if fetched.Team != nil || fetched.LoserID != nil {
+		t.Fatalf("team = %+v loser = %v, want neither", fetched.Team, fetched.LoserID)
+	}
+}
+
+// A game with one loser and no single winner stores the loser, so a session
+// read back after it ended names the same player as the live result.
+func TestCreateGameResult_LoserOnly(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	owner, guest, room := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+	created, err := s.CreateGameResult(ctx, store.CreateGameResultParams{
+		SessionID: session.ID,
+		GameID:    "bureaucracy",
+		LoserID:   &guest.ID,
+		EndedBy:   store.EndedByNormal,
+		Players: []store.GameResultPlayer{
+			{PlayerID: owner.ID, Seat: 0, Outcome: store.OutcomeWin},
+			{PlayerID: guest.ID, Seat: 1, Outcome: store.OutcomeLoss},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateGameResult: %v", err)
+	}
+	if created.LoserID == nil || *created.LoserID != guest.ID {
+		t.Fatalf("created loser = %v, want %s", created.LoserID, guest.ID)
+	}
+
+	fetched, err := s.GetGameResult(ctx, session.ID)
+	if err != nil {
+		t.Fatalf("GetGameResult: %v", err)
+	}
+	if fetched.LoserID == nil || *fetched.LoserID != guest.ID || fetched.WinnerID != nil {
+		t.Fatalf("fetched = %+v, want loser %s and no winner", fetched, guest.ID)
+	}
+
+	history, err := s.ListPlayerHistory(ctx, owner.ID, 10, 0)
+	if err != nil {
+		t.Fatalf("ListPlayerHistory: %v", err)
+	}
+	if len(history) != 1 || history[0].LoserID == nil || *history[0].LoserID != guest.ID {
+		t.Fatalf("history = %+v", history)
 	}
 }

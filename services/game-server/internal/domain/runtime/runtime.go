@@ -1586,6 +1586,7 @@ func buildGameResultParams(session store.GameSession, result engine.Result, play
 		SessionID: session.ID,
 		GameID:    session.GameID,
 		WinnerID:  winnerID,
+		LoserID:   loserID,
 		IsDraw:    result.Status == engine.ResultDraw,
 		EndedBy:   endedBy,
 		Players:   resultPlayers,
