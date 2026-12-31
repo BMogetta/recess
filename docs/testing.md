@@ -546,7 +546,9 @@ How they work (helpers in `frontend/tests/e2e/flags.ts`):
   specs. Run them alone with `make test-flags`.
 - The admin devtools panel itself is not covered: test-mode builds always
   render the development devtools. The spec covers the server half (role plus
-  flag); `AdminDevtoolsGate` unit tests cover the panel.
+  flag); `AdminDevtoolsGate` unit tests cover the panel, and the
+  `auth.capabilities()` unit tests in `src/lib/__tests__/api.test.ts` pin the
+  request the panel depends on to auth-service's `/auth/me/capabilities`.
 - `chat-gifs-enabled` has no spec: the GIF button and GIF search also need
   `GIPHY_API_KEY`, which the test stack does not set, so the flag changes
   nothing there.
