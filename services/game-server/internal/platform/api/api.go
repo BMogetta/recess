@@ -64,7 +64,7 @@ func NewRouter(
 
 	var moveLimiter func(http.Handler) http.Handler
 	if limiter != nil {
-		moveLimiter = limiter.WithKeyspace("rl:move", 60, time.Minute).Middleware
+		moveLimiter = limiter.WithKeyspace(ratelimit.MoveKeyspace, 60, time.Minute).Middleware
 	} else {
 		moveLimiter = func(next http.Handler) http.Handler { return next }
 	}

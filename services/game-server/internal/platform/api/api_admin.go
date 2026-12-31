@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/redis/go-redis/v9"
@@ -17,27 +19,30 @@ type systemStatsResponse struct {
 	TotalSessionsToday int `json:"total_sessions_today"`
 }
 
-// countOnlinePlayers counts Redis presence keys (presence:*) set by ws-gateway.
+// presenceOnlineKey is ws-gateway's ZSET of online player IDs, scored by
+// the last presence write in Unix ms (shared/redis-keymap.md,
+// "presence:online"). presenceWindow matches the presence key TTL: a player
+// whose last write is older has no presence key left either.
+const (
+	presenceOnlineKey = "presence:online"
+	presenceWindow    = 30 * time.Second
+)
+
+// countOnlinePlayers counts the players ws-gateway saw within presenceWindow.
+// It reads one key, so game-server needs no SCAN (which ACLs cannot limit to
+// a key pattern) and no access to the presence:{player_id} keys.
 // Returns 0 when rdb is nil (tests).
 func countOnlinePlayers(ctx context.Context, rdb *redis.Client) int {
 	if rdb == nil {
 		return 0
 	}
-	var count int
-	var cursor uint64
-	for {
-		keys, next, err := rdb.Scan(ctx, cursor, "presence:*", 100).Result()
-		if err != nil {
-			slog.Error("countOnlinePlayers: redis scan", "error", err)
-			return count
-		}
-		count += len(keys)
-		cursor = next
-		if cursor == 0 {
-			break
-		}
+	since := strconv.FormatInt(time.Now().Add(-presenceWindow).UnixMilli(), 10)
+	n, err := rdb.ZCount(ctx, presenceOnlineKey, since, "+inf").Result()
+	if err != nil {
+		slog.ErrorContext(ctx, "countOnlinePlayers: redis zcount", "error", err)
+		return 0
 	}
-	return count
+	return int(n)
 }
 
 func handleGetSystemStats(st store.Store, rdb *redis.Client) http.HandlerFunc {

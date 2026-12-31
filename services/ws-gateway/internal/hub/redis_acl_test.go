@@ -86,8 +86,14 @@ func TestGateway_RunsAsWSGatewayACLUser(t *testing.T) {
 	if _, err := ps.ListOnline(ctx, []uuid.UUID{playerID, uuid.New()}); err != nil {
 		t.Fatalf("ListOnline: %v", err)
 	}
+	if _, err := acl.Admin.ZScore(ctx, presence.OnlineSetKey, playerID.String()).Result(); err != nil {
+		t.Fatalf("online set member after Set: %v", err)
+	}
 	if err := ps.Del(ctx, playerID); err != nil {
 		t.Fatalf("presence del: %v", err)
+	}
+	if n, err := acl.Admin.ZCard(ctx, presence.OnlineSetKey).Result(); err != nil || n != 0 {
+		t.Fatalf("online set after Del = %d, %v; want 0", n, err)
 	}
 
 	// Service consumer: player.session.revoked from auth-service and

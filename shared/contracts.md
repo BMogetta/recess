@@ -949,6 +949,21 @@ archived tasks are in the same admin tab, or the `asynq` CLI
 
 ---
 
+### Redis keys read across services
+
+A key one service writes and another reads is a contract like an event
+payload: keep its name, type and meaning, or change both sides together.
+Full details and ACL grants in `shared/redis-keymap.md`.
+
+| Key | Writer | Reader | Shape |
+|---|---|---|---|
+| `presence:online` | ws-gateway (`presence.Store.Set` / `Del`) | game-server admin system stats (`online_players`, `ZCOUNT` over the last 30s) | ZSET, member = player ID, score = last presence write in Unix ms; members older than 30s are stale |
+
+The 30s window is defined on both sides (ws-gateway `presence.ttl`,
+game-server `presenceWindow`): change them together.
+
+---
+
 ## What stays internal (no contract needed)
 
 | Call | Service | Why internal |

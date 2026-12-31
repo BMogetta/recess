@@ -65,7 +65,7 @@ func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 	// Rate limiters: global per IP and the move keyspace.
 	limiter := ratelimit.New(rdb, 100, time.Minute)
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	for _, h := range []http.Handler{limiter.Middleware(ok), limiter.WithKeyspace("rl:move", 60, time.Minute).Middleware(ok)} {
+	for _, h := range []http.Handler{limiter.Middleware(ok), limiter.WithKeyspace(ratelimit.MoveKeyspace, 60, time.Minute).Middleware(ok)} {
 		for i := 0; i < 2; i++ {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
@@ -74,6 +74,13 @@ func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 			if rec.Header().Get("X-RateLimit-Remaining") == "" {
 				t.Fatal("rate limiter failed open (Redis refused the script?)")
 			}
+		}
+	}
+	// Each limiter keeps its own prefix: the ACL line grants rl:ip:* and
+	// rl:move:*, not every rl:* bucket.
+	for _, k := range []string{"rl:ip:203.0.113.7", "rl:move:203.0.113.7"} {
+		if n, err := acl.Admin.ZCard(ctx, k).Result(); err != nil || n != 2 {
+			t.Fatalf("ZCARD %s = %d, %v; want 2", k, n, err)
 		}
 	}
 
