@@ -29,6 +29,7 @@ describe('AllowedEmailsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAdmin.listEmails.mockResolvedValue(EMAIL_FIXTURES)
+    mockAdmin.removeEmail.mockResolvedValue(undefined)
   })
 
   it('renders the email table after loading', async () => {
@@ -86,13 +87,14 @@ describe('AllowedEmailsTab', () => {
   })
 
   it('asks before removing an email and removes it on confirm', async () => {
-    mockAdmin.removeEmail.mockResolvedValue(undefined)
     render(<AllowedEmailsTab callerRole='owner' />)
     await waitFor(() => expect(screen.getByTestId('emails-table')).toBeInTheDocument())
 
     fireEvent.click(screen.getByTestId('remove-email-alice@test.com'))
     const dialog = screen.getByRole('alertdialog', { name: 'Remove from whitelist?' })
-    expect(dialog).toHaveTextContent('alice@test.com')
+    expect(dialog).toHaveTextContent(
+      'alice@test.com can no longer sign in or sign up unless added again.',
+    )
     expect(mockAdmin.removeEmail).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByTestId('remove-email-dialog-confirm'))

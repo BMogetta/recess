@@ -42,6 +42,7 @@ describe('RoomsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAdmin.listRooms.mockResolvedValue({ items: ROOMS, total: ROOMS.length })
+    mockAdmin.forceEndSession.mockResolvedValue(undefined)
   })
 
   it('renders rooms table', async () => {

@@ -133,7 +133,7 @@ export function AllowedEmailsTab({ callerRole }: Props) {
       {pendingRemove && (
         <ConfirmDialog
           title='Remove from whitelist?'
-          message={<p>{pendingRemove} can no longer sign up unless invited again.</p>}
+          message={<p>{pendingRemove} can no longer sign in or sign up unless added again.</p>}
           confirmLabel='Remove'
           onConfirm={() => handleRemove(pendingRemove)}
           onCancel={() => setPendingRemove(null)}

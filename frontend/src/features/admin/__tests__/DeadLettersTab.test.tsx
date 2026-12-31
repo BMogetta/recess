@@ -95,6 +95,36 @@ describe('DeadLettersTab', () => {
     expect(mockToast.showInfo).toHaveBeenCalled()
   })
 
+  it('says a replayed stream event runs its service handler again', async () => {
+    mockAdmin.listDeadLetters.mockResolvedValue({
+      services: [
+        {
+          service: 'rating-service',
+          available: true,
+          sources: [{ kind: 'stream', name: 'game.session.finished' }],
+          dead_letters: [
+            {
+              kind: 'stream',
+              source: 'game.session.finished',
+              id: 's1',
+              type: 'game.session.finished',
+              error: 'db down',
+              attempts: 5,
+              payload: '{}',
+            },
+          ],
+        },
+      ],
+    })
+    render(<DeadLettersTab />)
+    await waitFor(() => expect(screen.getByTestId('deadletter-s1')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('deadletter-replay-s1'))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      'rating-service runs its handler on this event again.',
+    )
+    expect(screen.getByTestId('deadletter-confirm-confirm')).toHaveClass('btn-primary')
+  })
+
   it('discards after confirmation', async () => {
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
