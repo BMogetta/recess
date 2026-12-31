@@ -566,3 +566,15 @@ jobs:
           RESULTS: ${{ toJson(needs) }}
         run: |
           echo "$RESULTS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'
+
+  # Posts the failed run to Discord on push, schedule and push-started
+  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  notify-failure:
+    name: Notify failure
+    needs: [ci-success]
+    if: ${{ failure() && !cancelled() }}
+    permissions: {}
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

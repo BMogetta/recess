@@ -7,9 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
-  security-events: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,6 +17,11 @@ env:
 
 jobs:
   release:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      security-events: write
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
     runs-on: ubuntu-24.04-arm
@@ -270,3 +272,15 @@ jobs:
 
           echo "::error title=Deploy bump failed::could not push ${values_file} (${IMAGE_TAG}) to recess-deploy/main after ${max_attempts} attempts. The image is published and signed: bump the values file by hand."
           exit 1
+
+  # Posts the failed run to Discord on push, schedule and push-started
+  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  notify-failure:
+    name: Notify failure
+    needs: [release]
+    if: ${{ failure() && !cancelled() }}
+    permissions: {}
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

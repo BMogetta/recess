@@ -11,9 +11,15 @@ on:
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
   codeql:
+    permissions:
+      contents: read
+      security-events: write
+    # codeql.yml ends with the failure notification job, so a failed
+    # weekly scan posts from there (the nested call sees event `schedule`).
     # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
     uses: ./.github/workflows/codeql.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

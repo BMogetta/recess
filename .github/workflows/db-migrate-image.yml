@@ -19,14 +19,16 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 env:
   REGISTRY: ghcr.io
 
 jobs:
   build:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
     runs-on: ubuntu-24.04-arm
@@ -87,3 +89,15 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-db-migrate
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+
+  # Posts the failed run to Discord on push, schedule and push-started
+  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
+  notify-failure:
+    name: Notify failure
+    needs: [build]
+    if: ${{ failure() && !cancelled() }}
+    permissions: {}
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
+    secrets:
+      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

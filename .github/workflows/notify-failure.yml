@@ -1,0 +1,63 @@
+name: Notify failure
+
+# Posts a failed run to the CI Discord channel. Called as the last job of the
+# release, CD, main CI and scheduled workflows with `if: failure() &&
+# !cancelled()`, so a successful or cancelled run posts nothing.
+#
+# Only runs that nobody is watching notify: pushes (main, release tags),
+# scheduled runs, and workflow_run runs started by a push (CD, coverage).
+# Pull request runs, workflow_run runs started by a pull request and manual
+# workflow_dispatch runs report on their own page and post nothing.
+#
+# The webhook is the repository secret DISCORD_CI_WEBHOOK
+# (docs/github-setup.md). Without it the job logs a notice and succeeds, so
+# forks and a repository without the secret stay green. The URL is never
+# printed: it is only read from the environment by curl.
+
+on:
+  workflow_call:
+    secrets:
+      DISCORD_CI_WEBHOOK:
+        required: false
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Post to Discord
+    if: >-
+      github.event_name == 'push' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Post the failed run
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
+          # workflow_run runs (CD) check out the commit CI ran on, not the
+          # tip of main that GITHUB_SHA names.
+          COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WEBHOOK}" ]; then
+            echo "::notice::DISCORD_CI_WEBHOOK is not set; no failure notification sent"
+            exit 0
+          fi
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}"
+          payload="$(jq -n \
+            --arg workflow "${GITHUB_WORKFLOW}" \
+            --arg repo "${GITHUB_REPOSITORY}" \
+            --arg ref "${GITHUB_REF_NAME}" \
+            --arg event "${GITHUB_EVENT_NAME}" \
+            --arg commit "${COMMIT:0:7}" \
+            --arg url "${run_url}" \
+            '{
+              content: "**\($workflow)** failed in \($repo) on `\($ref)` (\($event), \($commit))\n\($url)",
+              allowed_mentions: {parse: []}
+            }')"
+          curl -fsS --retry 3 --max-time 30 -o /dev/null \
+            -H 'Content-Type: application/json' \
+            --data-binary "${payload}" \
+            "${WEBHOOK}"
