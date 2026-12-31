@@ -349,6 +349,46 @@ describe('Borderwatch', () => {
     expect(onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'order' })
   })
 
+  it('says the own move is sending instead of waiting for the player', async () => {
+    const user = userEvent.setup()
+    // The move never resolves: it stays in flight for the rest of the test.
+    const onMove = vi.fn(() => new Promise<boolean>(() => {}))
+    const { rerender, fixture: f } = renderState('drawPhase', s => s, onMove)
+    await user.click(screen.getByTestId('bw-draw-order'))
+    // The game page disables the renderer until the move request settles.
+    rerender(
+      <Borderwatch
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={onMove}
+        disabled={true}
+        isOver={f.isOver}
+        players={f.players}
+      />,
+    )
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('Sending...')
+    expect(screen.getByTestId('bw-hint')).not.toHaveTextContent('Waiting for')
+  })
+
+  it('says sending when the page disables the own turn after a state update', () => {
+    // A server update can reset the local pending flag while the request is
+    // still open: the page keeps the renderer disabled on the own turn.
+    const f = borderwatchFixture('drawPhase')
+    render(
+      <Borderwatch
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={false}
+        players={f.players}
+      />,
+    )
+    expect(screen.getByTestId('bw-hint')).toHaveTextContent('Sending...')
+  })
+
   it('uses scout_draw while a Scout Report is drawing', async () => {
     const user = userEvent.setup()
     const { onMove } = renderState('drawPhase', s => ({ ...s, phase: 'scout_draw', scout_left: 2 }))

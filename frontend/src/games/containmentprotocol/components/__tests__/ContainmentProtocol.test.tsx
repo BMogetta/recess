@@ -95,6 +95,32 @@ describe('ContainmentProtocol', () => {
     expect(onMove).toHaveBeenCalledWith({ action: 'play', card_id: 0 })
   })
 
+  it('still reads as the own turn while the own move is being sent', async () => {
+    const user = userEvent.setup()
+    // The move never resolves: it stays in flight for the rest of the test.
+    const onMove = vi.fn(() => new Promise<boolean>(() => {}))
+    const { rerender, fixture: f } = renderScenario('mid', onMove)
+    const status = screen.getByTestId('cp-status')
+    expect(status).toHaveTextContent('Your turn')
+
+    await user.click(screen.getByTestId('cp-own-card-0'))
+    await user.click(screen.getByTestId('cp-play'))
+    // The game page disables the renderer until the move request settles.
+    rerender(
+      <ContainmentProtocol
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={onMove}
+        disabled={true}
+        isOver={f.isOver}
+        players={f.players}
+      />,
+    )
+    expect(status).toHaveTextContent('Your turn')
+    expect(status).not.toHaveTextContent(/'s turn/)
+  })
+
   it('refuses a discard with all 8 scan tokens in the supply', async () => {
     const user = userEvent.setup()
     renderScenario('start')

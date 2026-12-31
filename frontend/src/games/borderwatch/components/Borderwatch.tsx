@@ -125,7 +125,10 @@ export function Borderwatch({
   const self = isSpectator ? (state.players[1] ?? state.players[0]) : localPlayerId
   const opponent = opponentOf(state, self)
   const matchOver = isOver || state.phase === 'game_over'
-  const isMyTurn = !isSpectator && !disabled && !matchOver && currentPlayerId === localPlayerId
+  const isOwnTurn = !isSpectator && !matchOver && currentPlayerId === localPlayerId
+  // The page disables the renderer while a move is in flight, so it is still
+  // the own turn even when the player cannot act.
+  const isMyTurn = isOwnTurn && !disabled
 
   const [flow, setFlow] = useState<Flow>(IDLE)
   const [returnIds, setReturnIds] = useState<string[]>([])
@@ -323,6 +326,7 @@ export function Borderwatch({
     t,
     cardName,
     flow,
+    isOwnTurn,
     isMyTurn,
     pending,
     mustPass,
@@ -598,7 +602,7 @@ export function Borderwatch({
     <div
       ref={statusRef}
       className={styles.status}
-      data-turn={isMyTurn || undefined}
+      data-turn={isOwnTurn || undefined}
       data-over={matchOver || undefined}
       {...testId('bw-status')}
     >
@@ -896,6 +900,7 @@ interface HintInput {
   t: TFunction
   cardName: (c: string) => string
   flow: Flow
+  isOwnTurn: boolean
   isMyTurn: boolean
   pending: boolean
   mustPass: boolean
@@ -907,8 +912,8 @@ interface HintInput {
 
 function hintText(h: HintInput): string {
   const { state, t } = h
-  if (!h.isMyTurn) return t('borderwatch.hint.waiting', { name: h.waitingFor })
-  if (h.pending) return t('borderwatch.hint.sending')
+  if (!h.isOwnTurn) return t('borderwatch.hint.waiting', { name: h.waitingFor })
+  if (h.pending || !h.isMyTurn) return t('borderwatch.hint.sending')
   switch (state.phase) {
     case 'draw':
       return t('borderwatch.hint.draw')
