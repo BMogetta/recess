@@ -17,6 +17,7 @@ Routes are evaluated by priority (highest wins). When multiple routes match, the
 | 50 | `/api/v1/players/{id}/notifications`, `/api/v1/notifications/*` | notification-service | 8086 |
 | 50 | `/api/v1/queue/*` | match-service | 8087 |
 | 50 | `/api/v1/presence/*` | ws-gateway | 8084 |
+| 100 | `/flags`, `/flags/*`, rewritten to `/api/frontend/*` (read-only frontend API, file provider) | Unleash | 4242 |
 | 10 | `/api/*` (catchall) | game-server | 8080 |
 | 1 | `/` (catchall) | frontend | 3000 |
 

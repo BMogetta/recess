@@ -24,5 +24,8 @@ RUN apk --no-cache upgrade && \
     chown -R nginx:nginx /var/cache/nginx /run /var/run
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Writes /config.js (runtime config) from UNLEASH_FRONTEND_TOKEN at container
+# start; see the script. The base image's entrypoint runs it before nginx.
+COPY --chmod=0755 docker-entrypoint.d/40-runtime-config.sh /docker-entrypoint.d/40-runtime-config.sh
 EXPOSE 3000
 USER nginx

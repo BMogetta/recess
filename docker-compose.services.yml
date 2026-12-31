@@ -485,6 +485,11 @@ services:
       # Still needed even with AUTH_TYPE=none so Go services can authenticate
       # against /api/client and /api/frontend with a real token.
       INIT_ADMIN_API_TOKENS: "*:*.unleash-insecure-api-token"
+      # Frontend-scoped token (read-only, environment development) the
+      # browser uses on /flags. The frontend container gets the same value.
+      # Unleash creates INIT_* tokens only while its token table is empty, so
+      # an existing volume needs `make reset` to get this one.
+      INIT_FRONTEND_API_TOKENS: ${UNLEASH_FRONTEND_TOKEN:-default:development.unleash-insecure-frontend-api-token}
     depends_on:
       postgres:
         condition: service_healthy

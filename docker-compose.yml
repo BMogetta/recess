@@ -316,6 +316,11 @@ services:
     profiles: [app]
     networks:
       - app_network
+    environment:
+      # Frontend-scoped Unleash token, written into /config.js at start
+      # (frontend/docker-entrypoint.d/40-runtime-config.sh). Must match
+      # INIT_FRONTEND_API_TOKENS on the unleash service.
+      UNLEASH_FRONTEND_TOKEN: ${UNLEASH_FRONTEND_TOKEN:-default:development.unleash-insecure-frontend-api-token}
     depends_on:
       - game-server
     restart: unless-stopped
