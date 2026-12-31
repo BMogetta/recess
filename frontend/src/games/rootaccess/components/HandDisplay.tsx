@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, CardHand } from '@/ui/cards'
 import { HintText, TooltipWrapper, useHintsEnabled } from '@/ui/hints'
-import { CARD_META, type CardName } from './CardDisplay'
+import { CARD_EFFECT_KEYS, CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import styles from './HandDisplay.module.css'
 import { DECK_ANCHOR, LOCAL_HAND_ANCHOR } from './useCardIds'
@@ -84,7 +84,7 @@ export function HandDisplay({
         hintsEnabled
           ? (entry, card) => (
               <TooltipWrapper
-                text={`${CARD_META[entry.data].label}: ${CARD_META[entry.data].effect}`}
+                text={`${CARD_META[entry.data].label}: ${t(CARD_EFFECT_KEYS[entry.data])}`}
               >
                 {card}
               </TooltipWrapper>

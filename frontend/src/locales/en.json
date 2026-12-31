@@ -357,8 +357,6 @@
     "yourTurn": "Your turn",
     "opponentTurn": "Opponent's turn",
     "gameOver": "Game over",
-    "youWin": "You win!",
-    "youLose": "You lose",
     "draw": "Draw!",
     "surrender": "Surrender",
     "rematch": "Rematch",
@@ -393,6 +391,72 @@
       "completed": "Mission complete",
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
+    },
+    "status": {
+      "paused": "Game paused",
+      "watching": "Watching...",
+      "youWon": "You won!",
+      "youLost": "You lost."
+    },
+    "noRenderer": "No renderer available for game: {{game}}",
+    "loadingScreen": {
+      "loading": "Loading...",
+      "loadingPct": "Loading {{pct}}%",
+      "waiting": "Waiting for opponent...",
+      "ready": "{{ready}} / {{required}} ready",
+      "backToLobby": "← Back to Lobby"
+    },
+    "replay": {
+      "events": {
+        "game_started": "Game started",
+        "move_applied": "Move played",
+        "game_over": "Game over",
+        "turn_timeout": "Turn timed out",
+        "player_connected": "Player connected",
+        "player_disconnected": "Player disconnected",
+        "spectator_joined": "Spectator joined",
+        "spectator_left": "Spectator left",
+        "player_surrendered": "Player surrendered",
+        "rematch_voted": "Rematch voted",
+        "session_suspended": "Session suspended",
+        "session_resumed": "Session resumed"
+      },
+      "togglePayload": "Toggle payload",
+      "noMoves": "No moves recorded for this session.",
+      "initialState": "Initial state",
+      "moveOf": "Move {{step}} of {{total}}",
+      "startingPosition": "Starting position. Press → to advance.",
+      "noRenderer": "No visual renderer for <b>{{game}}</b>.",
+      "step": "Replay step",
+      "first": "First move",
+      "previous": "Previous move",
+      "next": "Next move",
+      "last": "Last move",
+      "result": {
+        "win": "WIN",
+        "draw": "DRAW",
+        "loss": "LOSS",
+        "ended": "ENDED"
+      },
+      "moves": "Moves",
+      "started": "Started",
+      "duration": "Duration",
+      "durationSeconds": "{{s}}s",
+      "endedBy": "Ended by",
+      "endedByReason": {
+        "win": "Win",
+        "draw": "Draw",
+        "forfeit": "Forfeit",
+        "timeout": "Timeout",
+        "ready_timeout": "Ready timeout",
+        "suspended": "Suspended",
+        "admin": "Administrator"
+      },
+      "eventCount": "Events",
+      "tabEvents": "EVENT LOG",
+      "tabReplay": "REPLAY",
+      "loading": "Loading session data…",
+      "noEvents": "No events recorded for this session."
     }
   },
   "profile": {
@@ -517,7 +581,9 @@
     "turnFlowPermanent": "Once placed, marks cannot be moved or removed.",
     "winConditions": "Win Conditions",
     "winThree": "Three in a row: first player to align three marks wins.",
-    "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw."
+    "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw.",
+    "cell": "Cell {{n}}",
+    "cellMark": "Cell {{n}}: {{mark}}"
   },
   "rootaccess": {
     "round": "Round {{n}}",
@@ -591,6 +657,20 @@
       "swap": "Exchange your process with another user's.",
       "encrypted_key": "Must be played if you also hold REBOOT or SWAP.",
       "root": "If this process stops or is discarded, you lose connection."
+    },
+    "youSniffed": "You sniffed",
+    "winsRound": "{{name}} wins the round",
+    "emblems": {
+      "backdoor": "Hidden door in a wall",
+      "ping": "Radar sweep",
+      "sniffer": "Magnifier over a data packet",
+      "buffer_overflow": "Overflowing memory stack",
+      "firewall": "Shield made of a brick wall",
+      "reboot": "Power cycle",
+      "debugger": "Bug under a lens",
+      "swap": "Crossing arrows",
+      "encrypted_key": "Padlock with key bits",
+      "root": "Root node of a tree"
     }
   },
   "centralyard": {

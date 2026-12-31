@@ -19,7 +19,6 @@ export type CardName =
 interface CardMeta {
   label: string
   value: number
-  effect: string
 }
 
 /** @package */
@@ -27,52 +26,42 @@ const CARD_META: Record<CardName, CardMeta> = {
   backdoor: {
     label: 'BACKDOOR',
     value: 0,
-    effect: '+1 Access Token if you were the only one to execute it this round.',
   },
   ping: {
     label: 'PING',
     value: 1,
-    effect: "Scan another user's process; if you guess right, terminate them.",
   },
   sniffer: {
     label: 'SNIFFER',
     value: 2,
-    effect: "Inspect another process's memory (hand).",
   },
   buffer_overflow: {
     label: 'BUFFER_OVERFLOW',
     value: 3,
-    effect: 'Compare privileges; the lower one is terminated.',
   },
   firewall: {
     label: 'FIREWALL',
     value: 4,
-    effect: 'Block external requests for 1 turn.',
   },
   reboot: {
     label: 'REBOOT',
     value: 5,
-    effect: 'Force a process to discard and load a new one from the Repository.',
   },
   debugger: {
     label: 'DEBUGGER',
     value: 6,
-    effect: 'Pull 2 from the Repository, keep 1, return the rest to the bottom.',
   },
   swap: {
     label: 'SWAP',
     value: 7,
-    effect: "Exchange your process with another user's.",
   },
   encrypted_key: {
     label: 'ENCRYPTED_KEY',
     value: 8,
-    effect: 'Must be played if you also hold REBOOT or SWAP.',
   },
   root: {
     label: 'ROOT',
     value: 9,
-    effect: 'If this process stops or is discarded, you lose connection.',
   },
 }
 
@@ -118,5 +107,24 @@ export function CardDisplay({
   )
 }
 
+/**
+ * Locale key of each card's rules text, printed on the face and in the rules
+ * table. Literal keys (not built from the card name) so the locale key check
+ * can see every key.
+ * @package
+ */
+const CARD_EFFECT_KEYS: Record<CardName, string> = {
+  backdoor: 'rootaccess.cardEffects.backdoor',
+  ping: 'rootaccess.cardEffects.ping',
+  sniffer: 'rootaccess.cardEffects.sniffer',
+  buffer_overflow: 'rootaccess.cardEffects.buffer_overflow',
+  firewall: 'rootaccess.cardEffects.firewall',
+  reboot: 'rootaccess.cardEffects.reboot',
+  debugger: 'rootaccess.cardEffects.debugger',
+  swap: 'rootaccess.cardEffects.swap',
+  encrypted_key: 'rootaccess.cardEffects.encrypted_key',
+  root: 'rootaccess.cardEffects.root',
+}
+
 /** @package */
-export { CARD_META }
+export { CARD_EFFECT_KEYS, CARD_META }

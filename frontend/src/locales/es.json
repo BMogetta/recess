@@ -357,8 +357,6 @@
     "yourTurn": "Tu turno",
     "opponentTurn": "Turno del oponente",
     "gameOver": "Fin de la partida",
-    "youWin": "¡Ganaste!",
-    "youLose": "Perdiste",
     "draw": "¡Empate!",
     "surrender": "Rendirse",
     "rematch": "Revancha",
@@ -393,6 +391,72 @@
       "completed": "Misión cumplida",
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
+    },
+    "status": {
+      "paused": "Partida pausada",
+      "watching": "Espectando...",
+      "youWon": "¡Ganaste!",
+      "youLost": "Perdiste."
+    },
+    "noRenderer": "No hay vista disponible para el juego: {{game}}",
+    "loadingScreen": {
+      "loading": "Cargando...",
+      "loadingPct": "Cargando {{pct}}%",
+      "waiting": "Esperando al oponente...",
+      "ready": "{{ready}} / {{required}} listos",
+      "backToLobby": "← Volver al lobby"
+    },
+    "replay": {
+      "events": {
+        "game_started": "Partida iniciada",
+        "move_applied": "Jugada realizada",
+        "game_over": "Fin de la partida",
+        "turn_timeout": "Turno vencido",
+        "player_connected": "Jugador conectado",
+        "player_disconnected": "Jugador desconectado",
+        "spectator_joined": "Entró un espectador",
+        "spectator_left": "Salió un espectador",
+        "player_surrendered": "Un jugador se rindió",
+        "rematch_voted": "Un jugador votó revancha",
+        "session_suspended": "Sesión suspendida",
+        "session_resumed": "Sesión reanudada"
+      },
+      "togglePayload": "Mostrar u ocultar datos",
+      "noMoves": "No hay jugadas registradas en esta sesión.",
+      "initialState": "Estado inicial",
+      "moveOf": "Jugada {{step}} de {{total}}",
+      "startingPosition": "Posición inicial. Presioná → para avanzar.",
+      "noRenderer": "No hay vista para <b>{{game}}</b>.",
+      "step": "Paso de la repetición",
+      "first": "Primera jugada",
+      "previous": "Jugada anterior",
+      "next": "Jugada siguiente",
+      "last": "Última jugada",
+      "result": {
+        "win": "VICTORIA",
+        "draw": "EMPATE",
+        "loss": "DERROTA",
+        "ended": "TERMINADA"
+      },
+      "moves": "Jugadas",
+      "started": "Inicio",
+      "duration": "Duración",
+      "durationSeconds": "{{s}}s",
+      "endedBy": "Terminó por",
+      "endedByReason": {
+        "win": "Victoria",
+        "draw": "Empate",
+        "forfeit": "Abandono",
+        "timeout": "Tiempo agotado",
+        "ready_timeout": "Nadie confirmó a tiempo",
+        "suspended": "Suspendida",
+        "admin": "Administrador"
+      },
+      "eventCount": "Eventos",
+      "tabEvents": "REGISTRO",
+      "tabReplay": "REPETICIÓN",
+      "loading": "Cargando datos de la sesión…",
+      "noEvents": "No hay eventos registrados en esta sesión."
     }
   },
   "profile": {
@@ -517,7 +581,9 @@
     "turnFlowPermanent": "Una vez colocadas, las marcas no se pueden mover ni quitar.",
     "winConditions": "Condiciones de victoria",
     "winThree": "Tres en línea: el primer jugador en alinear tres marcas gana.",
-    "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate."
+    "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate.",
+    "cell": "Celda {{n}}",
+    "cellMark": "Celda {{n}}: {{mark}}"
   },
   "rootaccess": {
     "round": "Ronda {{n}}",
@@ -591,6 +657,20 @@
       "swap": "Intercambiá tu proceso con el de otro usuario.",
       "encrypted_key": "Debe jugarse si también tenés REBOOT o SWAP.",
       "root": "Si este proceso se detiene o se descarta, perdés la conexión."
+    },
+    "youSniffed": "Interceptaste",
+    "winsRound": "{{name}} gana la ronda",
+    "emblems": {
+      "backdoor": "Puerta oculta en un muro",
+      "ping": "Barrido de radar",
+      "sniffer": "Lupa sobre un paquete de datos",
+      "buffer_overflow": "Pila de memoria desbordada",
+      "firewall": "Escudo hecho de un muro de ladrillos",
+      "reboot": "Ciclo de encendido",
+      "debugger": "Bicho bajo una lupa",
+      "swap": "Flechas cruzadas",
+      "encrypted_key": "Candado con dientes de llave",
+      "root": "Nodo raíz de un árbol"
     }
   },
   "centralyard": {

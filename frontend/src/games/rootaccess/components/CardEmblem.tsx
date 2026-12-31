@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { CardName } from './CardDisplay'
 import styles from './CardEmblem.module.css'
 
 interface EmblemSpec {
-  /** Accessible name of the glyph. */
-  title: string
   /** Drawn in a 48x48 box with the shared stroke style. */
   glyph: ReactNode
 }
@@ -13,7 +12,6 @@ interface EmblemSpec {
 // strokes in the accent colour, `.fill` shapes as a faint accent wash.
 const EMBLEMS: Record<CardName, EmblemSpec> = {
   backdoor: {
-    title: 'Hidden door in a wall',
     glyph: (
       <>
         <path d='M6 14h36M6 24h10M32 24h10M6 34h10M32 34h10M12 14v10M38 14v10M10 34v8M38 34v8' />
@@ -25,7 +23,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   ping: {
-    title: 'Radar sweep',
     glyph: (
       <>
         <circle cx='24' cy='24' r='18' />
@@ -38,7 +35,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   sniffer: {
-    title: 'Magnifier over a data packet',
     glyph: (
       <>
         <rect x='6' y='9' width='22' height='16' rx='2' />
@@ -51,7 +47,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   buffer_overflow: {
-    title: 'Overflowing memory stack',
     glyph: (
       <>
         <path d='M11 20v20h26V20' />
@@ -64,7 +59,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   firewall: {
-    title: 'Shield made of a brick wall',
     glyph: (
       <>
         <path className={styles.fill} d='M24 5l15 5v12c0 10-6.5 16-15 21C15.5 38 9 32 9 22V10z' />
@@ -74,7 +68,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   reboot: {
-    title: 'Power cycle',
     glyph: (
       <>
         <path d='M15.5 13.5a14 14 0 1 0 17 0' />
@@ -85,7 +78,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   debugger: {
-    title: 'Bug under a lens',
     glyph: (
       <>
         <circle className={styles.fill} cx='21' cy='21' r='14' />
@@ -97,7 +89,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   swap: {
-    title: 'Crossing arrows',
     glyph: (
       <>
         <path d='M8 34c12 0 20-20 32-20' />
@@ -109,7 +100,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   encrypted_key: {
-    title: 'Padlock with key bits',
     glyph: (
       <>
         <path d='M16 21v-6a8 8 0 0 1 16 0v6' />
@@ -121,7 +111,6 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
     ),
   },
   root: {
-    title: 'Root node of a tree',
     glyph: (
       <>
         <circle className={styles.fill} cx='24' cy='11' r='5' />
@@ -136,18 +125,34 @@ const EMBLEMS: Record<CardName, EmblemSpec> = {
   },
 }
 
-/** @package */
-export function emblemTitle(card: CardName): string {
-  return EMBLEMS[card].title
+// Accessible name of each glyph. Literal keys (not built from the card name)
+// so the locale key check can see every key.
+const EMBLEM_TITLE_KEYS: Record<CardName, string> = {
+  backdoor: 'rootaccess.emblems.backdoor',
+  ping: 'rootaccess.emblems.ping',
+  sniffer: 'rootaccess.emblems.sniffer',
+  buffer_overflow: 'rootaccess.emblems.buffer_overflow',
+  firewall: 'rootaccess.emblems.firewall',
+  reboot: 'rootaccess.emblems.reboot',
+  debugger: 'rootaccess.emblems.debugger',
+  swap: 'rootaccess.emblems.swap',
+  encrypted_key: 'rootaccess.emblems.encrypted_key',
+  root: 'rootaccess.emblems.root',
+}
+
+/** Locale key of the glyph's accessible name. @package */
+export function emblemTitleKey(card: CardName): string {
+  return EMBLEM_TITLE_KEYS[card]
 }
 
 /** @package */
 export function CardEmblem({ card }: { card: CardName }) {
-  const spec = EMBLEMS[card]
+  const { t } = useTranslation()
+  const title = t(EMBLEM_TITLE_KEYS[card])
   return (
-    <svg className={styles.emblem} viewBox='0 0 48 48' role='img' aria-label={spec.title}>
-      <title>{spec.title}</title>
-      {spec.glyph}
+    <svg className={styles.emblem} viewBox='0 0 48 48' role='img' aria-label={title}>
+      <title>{title}</title>
+      {EMBLEMS[card].glyph}
     </svg>
   )
 }

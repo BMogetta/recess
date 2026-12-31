@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react'
 import { CardDisplay, type CardName } from './CardDisplay'
 import styles from './LobbyPreview.module.css'
+import { tokensToWinFor } from './tokens'
 
 const HERO_HAND: CardName[] = ['ping', 'root', 'firewall']
-const TOKENS_TO_WIN = 7
+const TOKENS_TO_WIN = tokensToWinFor(2)
 const TOKENS_HELD = 3
 
 function fanPose(i: number, count: number): CSSProperties {

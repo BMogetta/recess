@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import { GAME_RENDERERS, type GameData } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
@@ -34,19 +34,30 @@ function toReplayPlayer(p: RoomPlayer): ReplayPlayer {
 
 // --- Helpers -----------------------------------------------------------------
 
-const EVENT_LABELS: Record<string, string> = {
-  game_started: 'Game started',
-  move_applied: 'Move played',
-  game_over: 'Game over',
-  turn_timeout: 'Turn timed out',
-  player_connected: 'Player connected',
-  player_disconnected: 'Player disconnected',
-  spectator_joined: 'Spectator joined',
-  spectator_left: 'Spectator left',
-  player_surrendered: 'Player surrendered',
-  rematch_voted: 'Rematch voted',
-  session_suspended: 'Session suspended',
-  session_resumed: 'Session resumed',
+// Locale keys, literal so a missing key shows up in the locale key check.
+const EVENT_LABEL_KEYS: Record<string, string> = {
+  game_started: 'game.replay.events.game_started',
+  move_applied: 'game.replay.events.move_applied',
+  game_over: 'game.replay.events.game_over',
+  turn_timeout: 'game.replay.events.turn_timeout',
+  player_connected: 'game.replay.events.player_connected',
+  player_disconnected: 'game.replay.events.player_disconnected',
+  spectator_joined: 'game.replay.events.spectator_joined',
+  spectator_left: 'game.replay.events.spectator_left',
+  player_surrendered: 'game.replay.events.player_surrendered',
+  rematch_voted: 'game.replay.events.rematch_voted',
+  session_suspended: 'game.replay.events.session_suspended',
+  session_resumed: 'game.replay.events.session_resumed',
+}
+
+const ENDED_BY_KEYS: Record<string, string> = {
+  win: 'game.replay.endedByReason.win',
+  draw: 'game.replay.endedByReason.draw',
+  forfeit: 'game.replay.endedByReason.forfeit',
+  timeout: 'game.replay.endedByReason.timeout',
+  ready_timeout: 'game.replay.endedByReason.ready_timeout',
+  suspended: 'game.replay.endedByReason.suspended',
+  admin: 'game.replay.endedByReason.admin',
 }
 
 const EVENT_ACCENT: Record<string, string> = {
@@ -78,8 +89,10 @@ function formatRelative(iso: string, baseIso: string): string {
 // --- Components --------------------------------------------------------------
 
 function EventRow({ event, base, index }: { event: SessionEvent; base: string; index: number }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const label = EVENT_LABELS[event.event_type] ?? event.event_type
+  const labelKey = EVENT_LABEL_KEYS[event.event_type]
+  const label = labelKey ? t(labelKey) : event.event_type
   const accent = EVENT_ACCENT[event.event_type] ?? 'var(--text-muted)'
   const hasPayload =
     event.payload != null &&
@@ -104,7 +117,7 @@ function EventRow({ event, base, index }: { event: SessionEvent; base: string; i
             type='button'
             className={styles.eventToggle}
             onClick={() => setOpen(o => !o)}
-            aria-label='toggle payload'
+            aria-label={t('game.replay.togglePayload')}
             {...testId('event-toggle')}
           >
             {open ? '▲' : '▼'}
@@ -131,12 +144,13 @@ export function ReplayView({
   gameId: string
   players?: ReplayPlayer[]
 }) {
+  const { t } = useTranslation()
   const [step, setStep] = useState(0)
 
   if (moves.length === 0) {
     return (
       <div className={styles.replayEmpty}>
-        <span>No moves recorded for this session.</span>
+        <span>{t('game.replay.noMoves')}</span>
       </div>
     )
   }
@@ -158,7 +172,9 @@ export function ReplayView({
     <div className={styles.replayRoot}>
       <div className={styles.replayHeader}>
         <span className={styles.replayStep} {...testId('replay-step-label')}>
-          {step === 0 ? 'Initial state' : `Move ${step} of ${moves.length}`}
+          {step === 0
+            ? t('game.replay.initialState')
+            : t('game.replay.moveOf', { step, total: moves.length })}
         </span>
         {currentMove && (
           <span className={styles.replayTime}>
@@ -170,7 +186,7 @@ export function ReplayView({
       <div className={styles.replayBoard} {...testId('replay-board')}>
         {step === 0 ? (
           <div className={styles.replayNoRenderer} {...testId('replay-initial-placeholder')}>
-            <span>Starting position — press → to advance.</span>
+            <span>{t('game.replay.startingPosition')}</span>
           </div>
         ) : Renderer && stateAfter ? (
           <Renderer
@@ -185,7 +201,11 @@ export function ReplayView({
         ) : (
           <div className={styles.replayNoRenderer}>
             <span>
-              No visual renderer for <strong>{gameId}</strong>.
+              <Trans
+                i18nKey='game.replay.noRenderer'
+                values={{ game: t(`lobby.gameNames.${gameId}`, { defaultValue: gameId }) }}
+                components={{ b: <strong /> }}
+              />
             </span>
             {stateAfter && (
               <pre className={styles.replayStateJson}>{JSON.stringify(stateAfter, null, 2)}</pre>
@@ -200,6 +220,7 @@ export function ReplayView({
           className={`btn btn-ghost ${styles.replayBtn}`}
           onClick={() => setStep(0)}
           disabled={step === 0}
+          aria-label={t('game.replay.first')}
         >
           ⏮
         </button>
@@ -208,6 +229,7 @@ export function ReplayView({
           className={`btn btn-ghost ${styles.replayBtn}`}
           onClick={() => setStep(s => Math.max(0, s - 1))}
           disabled={step === 0}
+          aria-label={t('game.replay.previous')}
         >
           ←
         </button>
@@ -215,7 +237,7 @@ export function ReplayView({
         <div className={styles.replaySliderWrap}>
           <input
             type='range'
-            aria-label='Replay step'
+            aria-label={t('game.replay.step')}
             min={0}
             max={moves.length}
             value={step}
@@ -234,6 +256,7 @@ export function ReplayView({
           {...testId('replay-next-btn')}
           onClick={() => setStep(s => Math.min(moves.length, s + 1))}
           disabled={step === moves.length}
+          aria-label={t('game.replay.next')}
         >
           →
         </button>
@@ -243,6 +266,7 @@ export function ReplayView({
           {...testId('replay-last-btn')}
           onClick={() => setStep(moves.length)}
           disabled={step === moves.length}
+          aria-label={t('game.replay.last')}
         >
           ⏭
         </button>
@@ -315,7 +339,11 @@ export function Replay({ sessionId }: { sessionId: string }) {
         {/* Header */}
         <header className={styles.header}>
           <div className={styles.headerCenter}>
-            <span className={styles.gameLabel}>{session?.game_id ?? '—'}</span>
+            <span className={styles.gameLabel}>
+              {session?.game_id
+                ? t(`lobby.gameNames.${session.game_id}`, { defaultValue: session.game_id })
+                : '—'}
+            </span>
             <span className={styles.sessionId}>{sessionId?.slice(0, 8).toUpperCase()}</span>
           </div>
           {session?.finished_at && team && (
@@ -335,7 +363,13 @@ export function Replay({ sessionId }: { sessionId: string }) {
               {...testId('result-badge')}
               data-result={isWinner ? 'win' : isDraw ? 'draw' : 'loss'}
             >
-              {isWinner ? 'WIN' : isDraw ? 'DRAW' : result?.winner_id ? 'LOSS' : 'ENDED'}
+              {isWinner
+                ? t('game.replay.result.win')
+                : isDraw
+                  ? t('game.replay.result.draw')
+                  : result?.winner_id
+                    ? t('game.replay.result.loss')
+                    : t('game.replay.result.ended')}
             </div>
           )}
         </header>
@@ -344,40 +378,47 @@ export function Replay({ sessionId }: { sessionId: string }) {
         {session && (
           <div className={styles.statsBar}>
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Moves</span>
+              <span className={styles.statLabel}>{t('game.replay.moves')}</span>
               <span className={styles.statValue} {...testId('stat-move-count')}>
                 {session.move_count}
               </span>
             </div>
             <div className={styles.statDivider} />
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Started</span>
+              <span className={styles.statLabel}>{t('game.replay.started')}</span>
               <span className={styles.statValue}>{formatTime(session.started_at)}</span>
             </div>
             {session.finished_at && (
               <>
                 <div className={styles.statDivider} />
                 <div className={styles.stat}>
-                  <span className={styles.statLabel}>Duration</span>
+                  <span className={styles.statLabel}>{t('game.replay.duration')}</span>
                   <span className={styles.statValue}>
-                    {Math.round(
-                      (new Date(session.finished_at).getTime() -
-                        new Date(session.started_at!).getTime()) /
-                        1000,
-                    )}
-                    s
+                    {t('game.replay.durationSeconds', {
+                      s: Math.round(
+                        (new Date(session.finished_at).getTime() -
+                          new Date(session.started_at!).getTime()) /
+                          1000,
+                      ),
+                    })}
                   </span>
                 </div>
                 <div className={styles.statDivider} />
                 <div className={styles.stat}>
-                  <span className={styles.statLabel}>Ended by</span>
-                  <span className={styles.statValue}>{result?.ended_by ?? '—'}</span>
+                  <span className={styles.statLabel}>{t('game.replay.endedBy')}</span>
+                  <span className={styles.statValue}>
+                    {result?.ended_by
+                      ? ENDED_BY_KEYS[result.ended_by]
+                        ? t(ENDED_BY_KEYS[result.ended_by])
+                        : result.ended_by
+                      : '—'}
+                  </span>
                 </div>
               </>
             )}
             <div className={styles.statDivider} />
             <div className={styles.stat}>
-              <span className={styles.statLabel}>Events</span>
+              <span className={styles.statLabel}>{t('game.replay.eventCount')}</span>
               <span className={styles.statValue}>{events.length}</span>
             </div>
           </div>
@@ -391,7 +432,7 @@ export function Replay({ sessionId }: { sessionId: string }) {
             {...testId('tab-events')}
             onClick={() => setTab('events')}
           >
-            EVENT LOG
+            {t('game.replay.tabEvents')}
           </button>
           <button
             type='button'
@@ -399,19 +440,19 @@ export function Replay({ sessionId }: { sessionId: string }) {
             {...testId('tab-replay')}
             onClick={() => setTab('replay')}
           >
-            REPLAY
+            {t('game.replay.tabReplay')}
           </button>
         </div>
 
         {/* Content */}
         {isLoading ? (
           <div className={styles.loading}>
-            <span className='pulse'>Loading session data…</span>
+            <span className='pulse'>{t('game.replay.loading')}</span>
           </div>
         ) : tab === 'events' ? (
           <div className={styles.eventList}>
             {events.length === 0 ? (
-              <div className={styles.empty}>No events recorded for this session.</div>
+              <div className={styles.empty}>{t('game.replay.noEvents')}</div>
             ) : (
               events.map((ev, i) => <EventRow key={ev.id} event={ev} base={baseTime} index={i} />)
             )}

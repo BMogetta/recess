@@ -10,7 +10,7 @@ import { Icon } from '@/ui/icons'
 import { GameViewport } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
 import { testId } from '@/utils/testId'
-import type { CardName } from './CardDisplay'
+import { CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import { CentralDiscard } from './CentralDiscard'
 import { DebuggerModal } from './DebuggerModal'
@@ -19,6 +19,7 @@ import { PlayerBoard } from './PlayerBoard'
 import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
 import { TargetPicker } from './TargetPicker'
+import { tokensToWinFor } from './tokens'
 import { DECK_ANCHOR, type DiscardItem, useRootAccessCardIds } from './useCardIds'
 
 // ---------------------------------------------------------------------------
@@ -37,6 +38,8 @@ export interface RootAccessState {
   phase: 'playing' | 'debugger_pending' | 'round_over' | 'game_over'
   players: string[]
   tokens: Record<string, number>
+  /** Access Tokens needed to win, set by the engine from the player count. */
+  tokens_to_win?: number
   eliminated: string[]
   protected: string[]
   backdoor_played_by: string[]
@@ -91,17 +94,6 @@ function getBlockedCards(hand: CardName[]): CardName[] {
   const hasSwapOrReboot = hand.includes('swap') || hand.includes('reboot')
   if (!hasSwapOrReboot) return []
   return hand.filter(c => c !== 'encrypted_key')
-}
-
-// ---------------------------------------------------------------------------
-// Access Tokens needed to win by player count.
-// ---------------------------------------------------------------------------
-
-function tokensToWin(playerCount: number): number {
-  if (playerCount === 2) return 7
-  if (playerCount === 3) return 5
-  if (playerCount === 4) return 4
-  return 3
 }
 
 interface PlayerInfo {
@@ -211,7 +203,7 @@ export function RootAccess({
 
   const isMyTurn = currentPlayerId === localPlayerId && !disabled && !isOver
   const blockedCards = getBlockedCards(localHand)
-  const target = tokensToWin(state.players.length)
+  const target = state.tokens_to_win ?? tokensToWinFor(state.players.length)
 
   // Track hand size for card deal/draw SFX.
   // On mount, if we already have cards, play a deal SFX (initial hand). Subsequent
@@ -513,9 +505,11 @@ export function RootAccess({
         }
         actions={
           snifferReveal ? (
-            <div className={styles.priestReveal}>
-              <span className={styles.priestLabel}>You sniffed --</span>
-              <span className={styles.priestCard}>{snifferReveal}</span>
+            <div className={styles.snifferReveal}>
+              <span className={styles.snifferLabel}>{t('rootaccess.youSniffed')}</span>
+              <span className={styles.snifferCard}>
+                {CARD_META[snifferReveal as CardName]?.label ?? snifferReveal}
+              </span>
             </div>
           ) : undefined
         }
