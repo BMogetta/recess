@@ -136,6 +136,7 @@ func TestBots_BeatRandomPlay(t *testing.T) {
 			wins++
 		}
 	}
+	t.Logf("the policy won %d of %d games against two random players", wins, games)
 	if share := float64(wins) / float64(games); share < 0.4 {
 		t.Fatalf("the policy won %d of %d games against two random players", wins, games)
 	}

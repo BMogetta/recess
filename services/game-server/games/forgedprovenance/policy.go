@@ -52,9 +52,9 @@ type style struct {
 // styleFor maps the personality weights to the policy's rates.
 func styleFor(aggressiveness, riskAversion float64) style {
 	return style{
-		threshold:   0.3 + 0.35*riskAversion,
-		trap:        0.35 + 0.3*aggressiveness,
-		bluff:       0.05 + 0.3*aggressiveness,
+		threshold:   0.4 + 0.15*riskAversion,
+		trap:        0.35 + 0.1*aggressiveness,
+		bluff:       0.04 + 0.06*aggressiveness,
 		keepForgery: 0.4 + 0.5*aggressiveness,
 	}
 }
