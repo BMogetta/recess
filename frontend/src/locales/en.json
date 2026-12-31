@@ -521,6 +521,16 @@
         "type": "By type",
         "manual": "Your order"
       }
+    },
+    "summary": {
+      "matchOver": "Match over",
+      "youWon": "You won",
+      "playerWon": "{{name}} wins",
+      "draw": "Draw",
+      "rating": "Rating {{before}} → {{after}} ({{delta}})",
+      "ratingPending": "Updating your rating…",
+      "ratingUnavailable": "Your rating change could not be loaded.",
+      "show": "Show summary"
     }
   },
   "profile": {
@@ -726,6 +736,22 @@
     "shortcuts": {
       "square": "Mark square {{n}}",
       "squares": "Mark a square: 1 is top left, 9 bottom right, in reading order"
+    },
+    "summary": {
+      "line": {
+        "rowTop": "the top row",
+        "rowMiddle": "the middle row",
+        "rowBottom": "the bottom row",
+        "colLeft": "the left column",
+        "colCenter": "the middle column",
+        "colRight": "the right column",
+        "diagDown": "the diagonal from top left to bottom right",
+        "diagUp": "the diagonal from top right to bottom left"
+      },
+      "reasonLine": "Three in a row on {{line}}.",
+      "reasonFull": "The board filled up with no three in a row.",
+      "board": "Final board: {{cells}}",
+      "winningLine": "Winning line: {{line}} ({{mark}})"
     }
   },
   "rootaccess": {
@@ -819,6 +845,14 @@
       "select": "Select the focused card; press again to play it. A card that needs a target plays once you pick one",
       "clear": "Unselect the card",
       "confirm": "Play the selected card, once its target is picked"
+    },
+    "summary": {
+      "youWinRound": "You win the round",
+      "roundWinnerTag": "Round winner",
+      "matchWinnerTag": "Winner",
+      "tokens": "Access Tokens",
+      "reasonTokens": "First to {{n}} Access Tokens.",
+      "lastRound": "Last round: {{name}}"
     }
   },
   "centralyard": {
@@ -922,8 +956,6 @@
       "title": "Round {{n}} complete",
       "tie": "Round tied",
       "roundWinner": "{{name}} wins the round",
-      "matchWinner": "{{name}} wins the match",
-      "matchDraw": "The match is a draw",
       "reason": {
         "stacks_empty": "Three goods stacks ran out",
         "deck_exhausted": "The deck ran out",
@@ -943,7 +975,14 @@
       "bonusTokens": "Bonus token count",
       "goodsTokens": "Goods token count",
       "seals": "Respect Seals",
-      "continue": "Continue"
+      "continue": "Continue",
+      "youWinRound": "You win the round",
+      "reasonForfeit": "{{name}} forfeited.",
+      "reasonMatch_one": "First to {{count}} Respect Seal. Last round: {{round}}.",
+      "reasonMatch_other": "First to {{count}} Respect Seals. Last round: {{round}}.",
+      "reasonDraw": "Nobody reached the seals to win. Last round: {{round}}.",
+      "sealsOf_one": "{{name}}: {{n}}/{{count}} Respect Seal",
+      "sealsOf_other": "{{name}}: {{n}}/{{count}} Respect Seals"
     },
     "rules": {
       "objective": "Objective",
@@ -1353,6 +1392,21 @@
       "pass": "Pass, when you have no legal play",
       "drawTroop": "Draw from the troop deck",
       "drawOrder": "Draw from the order deck"
+    },
+    "summary": {
+      "reason": {
+        "lineAt": "Three adjacent posts: {{from}} to {{to}}.",
+        "line": "Three adjacent posts.",
+        "majority": "Five posts secured.",
+        "stalemateWin": "Both players passed: most posts held wins.",
+        "stalemateDraw": "Both players passed holding as many posts each.",
+        "forfeit": "{{name}} forfeited."
+      },
+      "finalPosts": "Final posts",
+      "postHeld": "Post {{n}}: {{name}}",
+      "postContested": "Post {{n}}: contested",
+      "postsHeld_one": "{{name}}: {{count}} post",
+      "postsHeld_other": "{{name}}: {{count}} posts"
     }
   },
   "boardStage": {

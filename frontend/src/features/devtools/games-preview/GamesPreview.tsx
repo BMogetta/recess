@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GameOverActions } from '@/features/game/components/GameOverActions'
+import { GameOverPanel } from '@/features/game/components/GameOverPanel'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
-import { TeamResultBanner } from '@/features/game/components/TeamResultBanner'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { teamSummary } from '@/features/game/team-result'
@@ -31,6 +30,7 @@ import {
   type PreviewFixture,
   type PreviewGame,
   type PreviewScenario,
+  rootAccessEndRound,
   SCENARIO_LABELS,
 } from './fixtures'
 import styles from './GamesPreview.module.css'
@@ -341,6 +341,16 @@ function GameStage({
     }
   }, [])
 
+  // Root Access round end: end the fixture's round right after mounting, so
+  // the renderer sees the round number go up and opens its round summary.
+  // Once only: StrictMode runs mount effects twice in development.
+  const roundEnded = useRef(false)
+  useEffect(() => {
+    if (game !== 'rootaccess' || scenario !== 'roundEnd' || roundEnded.current) return
+    roundEnded.current = true
+    setFixture(f => ({ ...f, state: rootAccessEndRound(f.state as RootAccessState, LOCAL_ID) }))
+  }, [game, scenario])
+
   // Bot opponents in the preview: whenever it is not the local player's
   // turn in a live Root Access game, play one card after a short pause.
   useEffect(() => {
@@ -534,18 +544,30 @@ function GameStage({
             </GameTopBarSlotContext.Provider>
           )}
         </div>
-        {fixture.isOver && fixture.team && <TeamResultBanner gameId={game} team={fixture.team} />}
         {fixture.isOver && (
-          <GameOverActions
+          <GameOverPanel
+            gameId={game}
+            state={fixture.state}
+            players={fixture.players}
+            localPlayerId={fixture.localPlayerId}
             isSpectator={fixture.isSpectator}
-            isRanked={false}
-            votedRematch={false}
-            rematchVotes={0}
-            totalPlayers={fixture.players.length}
-            isRematchPending={false}
-            onBackToLobby={() => {}}
-            onViewReplay={() => {}}
-            onRematch={() => {}}
+            result={{
+              winnerId: fixture.winnerId,
+              isDraw: !fixture.team && !fixture.winnerId,
+              team: fixture.team ?? null,
+            }}
+            rating={null}
+            actions={{
+              isSpectator: fixture.isSpectator,
+              isRanked: false,
+              votedRematch: false,
+              rematchVotes: 0,
+              totalPlayers: fixture.players.length,
+              isRematchPending: false,
+              onBackToLobby: () => {},
+              onViewReplay: () => {},
+              onRematch: () => {},
+            }}
           />
         )}
       </div>

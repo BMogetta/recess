@@ -38,6 +38,8 @@ export const keys = {
   mutes: (playerId: string) => ['mutes', playerId] as const,
   blockedPlayers: (playerId: string) => ['blocked', playerId] as const,
   playerStats: (id: string) => ['players', id, 'stats'] as const,
+  playerRatingHistory: (id: string, gameId: string) =>
+    ['players', id, 'ratings', gameId, 'history'] as const,
   playerMatches: (id: string, offset?: number) => ['players', id, 'matches', offset ?? 0] as const,
   playerProfile: (id: string) => ['players', id, 'profile'] as const,
   playerAchievements: (id: string) => ['players', id, 'achievements'] as const,

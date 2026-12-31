@@ -1,0 +1,36 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.seals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The match winner: bold, not only a colour change. */
+.seals li[data-winner] {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.round {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.roundTitle {
+  margin: 0;
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}

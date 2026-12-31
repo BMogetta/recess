@@ -21,7 +21,8 @@ export interface TicTacToeState {
   players: string[] // [player0ID, player1ID]
 }
 
-const LINES = [
+/** @package */
+export const LINES = [
   [0, 1, 2],
   [3, 4, 5],
   [6, 7, 8],
@@ -32,8 +33,8 @@ const LINES = [
   [2, 4, 6],
 ] as const
 
-/** Display-only: the completed line, if any, to draw a strike through it. */
-function winningLine(board: string[]): readonly [number, number, number] | null {
+/** Display-only: the completed line, if any, to draw a strike through it. @package */
+export function winningLine(board: string[]): readonly [number, number, number] | null {
   for (const line of LINES) {
     const [a, b, c] = line
     if (board[a] && board[a] === board[b] && board[a] === board[c]) return line

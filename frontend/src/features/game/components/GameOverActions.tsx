@@ -14,6 +14,8 @@ interface Props {
   onViewReplay: () => void
   onRematch: () => void
   onBackToQueue?: () => void
+  /** Reopens the match summary after it was closed. */
+  onShowSummary?: () => void
 }
 
 /**
@@ -26,6 +28,9 @@ interface Props {
  *   never see this — rematch in ranked would bypass MMR-based seeding.
  * - Back to Queue (ranked participants only): re-enqueues the player for
  *   matchmaking, so a fresh MMR-matched opponent is found.
+ * - Show summary (when given): reopens the closed match summary.
+ *
+ * The match summary dialog shows the same bar while it is open.
  */
 export function GameOverActions({
   isSpectator,
@@ -39,10 +44,21 @@ export function GameOverActions({
   onViewReplay,
   onRematch,
   onBackToQueue,
+  onShowSummary,
 }: Props) {
   const { t } = useTranslation()
   return (
     <div className={styles.gameOver}>
+      {onShowSummary && (
+        <button
+          type='button'
+          className='btn btn-ghost'
+          {...testId('show-summary-btn')}
+          onClick={onShowSummary}
+        >
+          {t('game.summary.show')}
+        </button>
+      )}
       <button
         type='button'
         className='btn btn-ghost'

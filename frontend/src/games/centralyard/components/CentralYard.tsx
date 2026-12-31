@@ -226,17 +226,14 @@ export function CentralYard({
   ])
 
   // Round summary: shown once per finished round, at the start of the next
-  // round (nothing played yet) or when the match is over.
+  // round (nothing played yet). The end of the match is the platform's match
+  // summary, which shows the deciding round itself.
   const lastRound = state.last_round ?? null
   const freshRound =
     lastRound !== null && lastRound.round === state.round - 1 && (state.round_turns ?? 0) === 0
-  // A forfeit ends the match outside scoring: show that, not a stale round.
   const forfeit = state.forfeit || null
   const showSummary =
-    !forfeit &&
-    lastRound !== null &&
-    dismissedRound !== lastRound.round &&
-    (matchOver || freshRound)
+    !matchOver && lastRound !== null && dismissedRound !== lastRound.round && freshRound
 
   const marketEntries = useMemo(
     () =>
@@ -491,9 +488,8 @@ export function CentralYard({
               <RoundSummary
                 result={lastRound}
                 players={state.players}
+                localPlayerId={localPlayerId}
                 getUsername={getUsername}
-                matchOver={matchOver}
-                matchWinnerId={state.winner_id || null}
                 sealsToWin={state.seals_to_win}
                 onDismiss={() => setDismissedRound(lastRound.round)}
               />

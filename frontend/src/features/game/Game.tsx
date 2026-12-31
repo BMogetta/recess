@@ -17,16 +17,16 @@ import { HintsAllowed } from '@/ui/hints'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
 import { testAttr } from '@/utils/testId'
-import { GameOverActions } from './components/GameOverActions'
+import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
 import { SurrenderModal } from './components/SurrenderModal'
 import { SuspendedScreen } from './components/SuspendedScreen'
-import { TeamResultBanner } from './components/TeamResultBanner'
 import styles from './Game.module.css'
 import { useGameSession } from './hooks/useGameSession'
 import { useGameSocket } from './hooks/useGameSocket'
 import { usePauseResume } from './hooks/usePauseResume'
+import { useRatingChange } from './hooks/useRatingChange'
 import { useRematch } from './hooks/useRematch'
 import { type TeamResult, teamSummary } from './team-result'
 import { GameTopBarSlotContext } from './top-bar-slot'
@@ -113,6 +113,12 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   const pauseResume = usePauseResume({ sessionId })
   const rematch = useRematch({ sessionId })
+  const ratingChange = useRatingChange({
+    playerId: player.id,
+    gameId: session?.game_id ?? '',
+    startedAt: session?.started_at,
+    enabled: gameOver.isOver && !isSpectator && session?.mode === 'ranked',
+  })
 
   // Sync suspended state from initial fetch — covers the "return tomorrow" case.
   useEffect(() => {
@@ -336,23 +342,28 @@ export function Game({ sessionId }: { sessionId: string }) {
 
         {moveError && <ErrorMessage error={moveError} />}
 
-        {gameOver.isOver && gameOver.team && (
-          <TeamResultBanner gameId={session.game_id} team={gameOver.team} />
-        )}
-
         {gameOver.isOver && (
-          <GameOverActions
+          <GameOverPanel
+            gameId={session.game_id}
+            state={gameData.data}
+            players={roomPlayers}
+            localPlayerId={player.id}
             isSpectator={isSpectator}
-            isRanked={session.mode === 'ranked'}
-            votedRematch={rematch.votedRematch}
-            rematchVotes={rematch.rematchVotes}
-            totalPlayers={rematch.totalPlayers}
-            isRematchPending={rematch.isPending}
-            isBackToQueuePending={backToQueue.isPending}
-            onBackToLobby={handleBackToLobby}
-            onViewReplay={handleViewReplay}
-            onRematch={rematch.voteRematch}
-            onBackToQueue={handleBackToQueue}
+            result={gameOver}
+            rating={ratingChange}
+            actions={{
+              isSpectator,
+              isRanked: session.mode === 'ranked',
+              votedRematch: rematch.votedRematch,
+              rematchVotes: rematch.rematchVotes,
+              totalPlayers: rematch.totalPlayers,
+              isRematchPending: rematch.isPending,
+              isBackToQueuePending: backToQueue.isPending,
+              onBackToLobby: handleBackToLobby,
+              onViewReplay: handleViewReplay,
+              onRematch: rematch.voteRematch,
+              onBackToQueue: handleBackToQueue,
+            }}
           />
         )}
       </div>

@@ -172,17 +172,18 @@ describe('CentralYard', () => {
   it('shows the round summary with the scoring breakdown and dismisses it', async () => {
     const user = userEvent.setup()
     renderScenario('roundEnd')
-    const dialog = screen.getByRole('dialog', { name: 'Round 1 complete' })
-    expect(within(dialog).getByText('you wins the round')).toBeInTheDocument()
+    // The local player is named "you" in the fixture.
+    const dialog = screen.getByRole('dialog', { name: 'Round 1 complete You win the round' })
+    expect(dialog).toHaveAccessibleDescription(/goods stacks ran out/)
     expect(within(dialog).getByText('9 (3 + 6)')).toBeInTheDocument()
     expect(within(dialog).getByText('52')).toBeInTheDocument()
     await user.click(screen.getByTestId('cy-summary-continue'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows the match result at game over and no action bar', () => {
+  it('leaves the end of the match to the platform summary and shows no action bar', () => {
     renderScenario('gameOver')
-    expect(screen.getByTestId('cy-summary-match')).toHaveTextContent('you wins the match')
+    expect(screen.queryByTestId('cy-round-summary')).not.toBeInTheDocument()
     expect(screen.queryByTestId('cy-actions')).not.toBeInTheDocument()
   })
 

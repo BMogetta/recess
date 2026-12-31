@@ -1,6 +1,7 @@
 import type { GameSounds } from '@/lib/sfx'
 import type { AvatarSpec } from '@/ui/avatar'
 import type { GameShortcuts } from '@/ui/shortcuts'
+import type { GameMatchSummary } from '@/ui/summary'
 import {
   Borderwatch,
   BorderwatchCardGallery,
@@ -9,6 +10,7 @@ import {
   type BorderwatchState,
   borderwatchShortcuts,
   borderwatchSounds,
+  borderwatchSummary,
 } from './borderwatch'
 import {
   CentralYard,
@@ -18,6 +20,7 @@ import {
   type CentralYardState,
   centralYardShortcuts,
   centralYardSounds,
+  centralYardSummary,
 } from './centralyard'
 import {
   ContainmentProtocol,
@@ -27,6 +30,7 @@ import {
   type ContainmentProtocolState,
   containmentProtocolShortcuts,
   containmentProtocolSounds,
+  containmentProtocolSummary,
   teamRatingKey,
 } from './containmentprotocol'
 import {
@@ -37,6 +41,7 @@ import {
   type RootAccessState,
   rootAccessShortcuts,
   rootAccessSounds,
+  rootAccessSummary,
 } from './rootaccess'
 import {
   TicTacToeBoard,
@@ -45,6 +50,7 @@ import {
   type TicTacToeState,
   ticTacToeShortcuts,
   ticTacToeSounds,
+  ticTacToeSummary,
 } from './tictactoe'
 
 // ---------------------------------------------------------------------------
@@ -188,6 +194,19 @@ export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   centralyard: CentralYardRenderer,
   borderwatch: BorderwatchRenderer,
   containmentprotocol: ContainmentProtocolRenderer,
+}
+
+// ---------------------------------------------------------------------------
+// End of match summaries: each game's reason line and body for the shared
+// summary dialog (the platform adds the headline, rating and actions).
+// ---------------------------------------------------------------------------
+
+export const GAME_SUMMARIES: Partial<Record<string, GameMatchSummary<unknown>>> = {
+  tictactoe: ticTacToeSummary as GameMatchSummary<unknown>,
+  rootaccess: rootAccessSummary as GameMatchSummary<unknown>,
+  centralyard: centralYardSummary as GameMatchSummary<unknown>,
+  borderwatch: borderwatchSummary as GameMatchSummary<unknown>,
+  containmentprotocol: containmentProtocolSummary as GameMatchSummary<unknown>,
 }
 
 // ---------------------------------------------------------------------------
