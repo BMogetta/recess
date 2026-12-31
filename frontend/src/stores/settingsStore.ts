@@ -3,6 +3,7 @@ import type { PlayerSettingMap, PlayerSettings } from '@/lib/api'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
 import { applyPreferences, normalizeUiSoundProfile } from '@/lib/preferences'
+import { normalizeLobbyMusic } from '@/lib/sfx/music/places'
 
 /** All keys guaranteed non-optional after merging stored values over defaults. */
 export type ResolvedSettings = Required<PlayerSettingMap>
@@ -30,13 +31,15 @@ function applyAll(settings: ResolvedSettings, prevLanguage?: string) {
 
 /**
  * Merges stored settings over the defaults, renaming values that changed
- * name since they were stored (a cached `quiet` sound profile is `minimal`).
+ * name since they were stored (a cached `quiet` sound profile is `minimal`)
+ * and replacing a lobby music profile this build does not have.
  */
 function resolve(stored: PlayerSettingMap): ResolvedSettings {
   const merged: ResolvedSettings = { ...DEFAULT_SETTINGS, ...stored }
   merged.ui_sound_profile = normalizeUiSoundProfile(
     merged.ui_sound_profile,
   ) as ResolvedSettings['ui_sound_profile']
+  merged.lobby_music = normalizeLobbyMusic(merged.lobby_music)
   return merged
 }
 

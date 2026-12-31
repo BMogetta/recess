@@ -108,6 +108,11 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 			t.Errorf("ui_sound_profile %q: got %d, want 200", profile, code)
 		}
 	}
+	for _, music := range []string{"tavern", "lounge", "off"} {
+		if code := put(fmt.Sprintf(`{"lobby_music":%q}`, music)); code != http.StatusOK {
+			t.Errorf("lobby_music %q: got %d, want 200", music, code)
+		}
+	}
 	if code := put(`{"time_zone":""}`); code != http.StatusOK {
 		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
 	}
@@ -159,6 +164,9 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"ui_sound_profile":"loud"}`,
 		`{"ui_sound_profile":"quiet"}`,
 		`{"ui_sound_profile":true}`,
+		`{"lobby_music":"disco"}`,
+		`{"lobby_music":"Tavern"}`,
+		`{"lobby_music":false}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", body, code)
