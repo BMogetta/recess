@@ -46,6 +46,13 @@
   gap: 2px;
 }
 
+/* Pages back through the history; scrolls away with the oldest lines. */
+.loadEarlier {
+  align-self: center;
+  flex-shrink: 0;
+  margin-bottom: var(--space-2);
+}
+
 .empty {
   font-size: var(--text-sm);
   color: var(--color-text-muted);

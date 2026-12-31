@@ -17,7 +17,11 @@ function msg(id: string, second: number, overrides?: Partial<RoomMessage>): Room
 
 describe('appendRoomMessage', () => {
   it('starts a list when the cache is empty', () => {
-    expect(appendRoomMessage(undefined, msg('a', 1))).toEqual({ items: [msg('a', 1)], total: 1 })
+    expect(appendRoomMessage(undefined, msg('a', 1))).toEqual({
+      items: [msg('a', 1)],
+      total: 1,
+      has_more: false,
+    })
   })
 
   it('ignores a message already listed', () => {
@@ -64,13 +68,32 @@ describe('mergeRoomMessages', () => {
     })
   })
 
-  it('keeps only messages from the page end on when the page is cut short', () => {
-    // The page holds the oldest 2 of 4; cached o is older and outside it.
-    const fetched = { items: [msg('a', 1), msg('b', 2)], total: 4 }
-    const cached = { items: [msg('o', 0), msg('c', 3)], total: 2 }
+  it('keeps older messages loaded earlier when the newest page is refetched', () => {
+    // The newest page holds b..c; a came from an older page.
+    const fetched = { items: [msg('b', 2), msg('c', 3)], total: 3, has_more: true }
+    const cached = { items: [msg('a', 1), msg('b', 2)], total: 3, has_more: false }
     expect(mergeRoomMessages(fetched, cached)).toEqual({
       items: [msg('a', 1), msg('b', 2), msg('c', 3)],
-      total: 4,
+      total: 3,
+      has_more: false,
     })
+  })
+
+  it('takes has_more from an older page prepended to the cache', () => {
+    const older = { items: [msg('a', 1)], total: 3, has_more: true }
+    const cached = { items: [msg('b', 2), msg('c', 3)], total: 3, has_more: true }
+    expect(mergeRoomMessages(older, cached)).toEqual({
+      items: [msg('a', 1), msg('b', 2), msg('c', 3)],
+      total: 3,
+      has_more: true,
+    })
+    const oldest = { items: [msg('a', 1)], total: 3, has_more: false }
+    expect(mergeRoomMessages(oldest, cached).has_more).toBe(false)
+  })
+
+  it('keeps the page has_more when the cache only adds newer live messages', () => {
+    const fetched = { items: [msg('b', 2)], total: 5, has_more: true }
+    const cached = { items: [msg('c', 3)], total: 1, has_more: false }
+    expect(mergeRoomMessages(fetched, cached).has_more).toBe(true)
   })
 })
