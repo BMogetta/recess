@@ -432,7 +432,7 @@ dev and test mode but are stripped from production builds.
 
 ### Database
 
-PostgreSQL with schema separation:
+PostgreSQL 19 (`postgres:19-alpine`, digest-pinned; one image for compose, testcontainers and CI, see docs/infrastructure/docker.md) with schema separation:
 - Default schema — rooms, sessions, moves, events, notifications, chat (owned by game-server)
 - `users` schema — profiles, friendships, bans, mutes, reports (owned by user-service)
 - `ratings` schema — ratings and rating history (owned by rating-service)

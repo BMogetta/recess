@@ -559,7 +559,8 @@ services:
         max-file: "3"
 
   pg-backup:
-    image: prodrigestivill/postgres-backup-local:16
+    # pg_dump must be at least the server major (Postgres 19).
+    image: prodrigestivill/postgres-backup-local:19@sha256:c140bd9b060456e865e432e482707f74d9df2ef660465538640bc3a7a00f0cb3
     profiles: ["production"]
     environment:
       POSTGRES_HOST: postgres

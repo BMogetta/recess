@@ -94,7 +94,7 @@ Services that need both DB access and Traefik routing (most backend services) ar
 
 | Volume | Purpose |
 |--------|---------|
-| `postgres_data` | PostgreSQL data directory |
+| `postgres_data` | PostgreSQL data, mounted at `/var/lib/postgresql` (PGDATA is `19/docker` inside it) |
 | `redis_data` | Redis append-only file |
 | `traefik_certs` | TLS certificates |
 | `pg_backups` | Daily Postgres backups (production only) |
@@ -102,6 +102,14 @@ Services that need both DB access and Traefik routing (most backend services) ar
 | `loki-data` | Log storage |
 | `prometheus-data` | Metrics storage |
 | `grafana-data` | Grafana dashboards and config |
+
+## PostgreSQL version
+
+Postgres 19 (`postgres:19-alpine`, pinned by multi-arch index digest), the newest stable major. The rebuilt cluster's data tier is planned on the latest major, so the code is tested on 19 first: local compose, testcontainers (`shared/testutil/pgtest.go`) and CI all run it. Until the cluster runs 19 too, a migration that passes here can still fail on an older cluster server; `PG_IMAGE=postgres:<major>-alpine make check-migrations` checks the chain against another major. All of them use one image: `TestPGImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`, and `make check-migrations` reads the image from `docker-compose.yml`. The migrator image installs the matching `postgresql19-client`, and `pg-backup` uses the `:19` tag because `pg_dump` must be at least the server major.
+
+Since Postgres 18 the official image keeps PGDATA in a per-major subdirectory (`/var/lib/postgresql/19/docker`), so the volume mounts at `/var/lib/postgresql`. A `postgres_data` volume created by an older major makes the container exit at startup ("Error: in 18+, these Docker images are configured to store database data in a format..."), so services waiting on its healthcheck never start. Run `make reset` once (alpha data is disposable).
+
+The digests do not move on their own (Dependabot does not watch compose files or the Go constant). To take a 19.x patch release, resolve the new `19-alpine` index digest, update `docker-compose.yml` and `pgImage` together, and bump the `pg-backup` digest for `:19`.
 
 ## Database Initialization
 
