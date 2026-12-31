@@ -13,6 +13,7 @@ import {
   EmojiSkinTone,
   FontFamily,
   FriendsEntry,
+  HandCardSize,
 } from './preferences'
 import type {
   AvatarSpec,
@@ -163,6 +164,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   color_vision: ColorVision.Default,
   animation_speed: AnimationSpeed.Normal,
   friends_entry: FriendsEntry.Floating,
+  hand_card_size: HandCardSize.Medium,
   emoji_skin_tone: EmojiSkinTone.Default,
   notify_dm: true,
   notify_game_invite: true,

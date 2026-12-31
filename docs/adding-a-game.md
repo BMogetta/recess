@@ -278,7 +278,7 @@ The lobby features each game in a showcase: a stage with a vignette of the game'
 If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
 - `Card` — single card with flip animation
-- `CardHand` — fan layout with hover lift
+- `CardHand` — fan layout; a hovered or focused card grows toward the viewer
 - `CardPile` — stack visualization
 - `CardZone` — layout container (pile/spread/stack)
 
@@ -291,7 +291,7 @@ Build card faces the way Borderwatch, Central Yard and Containment Protocol do: 
 Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put the board inside `BoardStage` (`frontend/src/ui/stage/`). See `borderwatch/` for the reference table:
 
 - `top`: the opponent's seat (hidden hand, compact counters). It straddles the top edge of the felt.
-- `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge and lifts on hover.
+- `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge; a hovered or keyboard-focused hand card stands upright and grows toward the viewer so it reads, and the player's hand card size preference scales the whole hand.
 - `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens). Render them at `size='sm'`: the table sets `--card-w-sm` there close to the own hand card size (larger on phones), so they read at a glance.
 - `overlay`: anything that floats over the board cell without taking layout space.
 - `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Its zoom controls sit in the top-left corner and the fit view keeps them clear. Give it `insets` for other overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.

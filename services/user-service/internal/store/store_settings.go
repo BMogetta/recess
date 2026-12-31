@@ -34,6 +34,9 @@ type PlayerSettingMap struct {
 	// FriendsEntry places the friends entry: "floating" (the bottom-left
 	// button) or "header" (an item in the app header).
 	FriendsEntry *string `json:"friends_entry,omitempty"`
+	// HandCardSize scales the cards of the player's own hand in every card
+	// game: "small", "medium" or "large".
+	HandCardSize *string `json:"hand_card_size,omitempty"`
 	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
 	// sender's client applies it when inserting an emoji; messages store the
 	// final emoji, so other players see exactly what was sent.
@@ -123,6 +126,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		ColorVision:         &defaultVision,
 		AnimationSpeed:      &normal,
 		FriendsEntry:        &floating,
+		HandCardSize:        &medium,
 		EmojiSkinTone:       &defaultSkinTone,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
@@ -254,6 +258,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.ColorVision, stored.ColorVision)
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
+	mergePtr(&m.HandCardSize, stored.HandCardSize)
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
 	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
 	mergePtr(&m.DNDStart, stored.DNDStart)

@@ -1,7 +1,14 @@
 import { AnimatePresence } from 'motion/react'
-import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { testId } from '@/utils/testId'
-import { fanPose, fanStep, neighbourNudge } from './animations'
+import { fanPose, fanStep, inspectPose, neighbourNudge } from './animations'
 import styles from './CardHand.module.css'
 import { TableCard } from './TableCard'
 import { useAnchor } from './table'
@@ -49,7 +56,9 @@ function useHandMetrics(size: CardSize) {
 
 /**
  * The local player's hand: a fanned row that reflows smoothly as cards come
- * and go, lifts on hover or focus, and plays by click, keyboard or drag.
+ * and go and plays by click, keyboard or drag. A card under the mouse or
+ * with keyboard focus stands upright and grows toward the viewer so it reads
+ * (the selected card keeps its selected pose instead).
  *
  * Keyboard: Left / Right / Home / End move between cards, Enter or Space
  * selects (or plays the selected card), Escape clears the selection.
@@ -76,7 +85,10 @@ export function CardHand<T>({
 }: CardHandProps<T>) {
   const { ref: measureRef, width, cardWidth } = useHandMetrics(size)
   const anchorRef = useAnchor(anchorName)
-  const [hovered, setHovered] = useState<number | null>(null)
+  // By card id, so a card leaving or joining the hand never passes the
+  // state to whichever card takes its place. The mouse wins over focus.
+  const [pointerId, setPointerId] = useState<string | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [focusIndex, setFocusIndex] = useState(0)
 
   const setContainerRef = useCallback(
@@ -93,6 +105,9 @@ export function CardHand<T>({
   const tightness = Math.max(0, Math.min(1, (cardWidth - step) / (cardWidth * 0.6)))
   const spread = spreadAngle * (0.45 + 0.55 * tightness)
   const rovingIndex = Math.min(focusIndex, Math.max(0, count - 1))
+  const inspectedId = pointerId ?? focusId
+  const hoveredIndex = inspectedId === null ? -1 : cards.findIndex(c => c.id === inspectedId)
+  const hovered = hoveredIndex >= 0 ? hoveredIndex : null
 
   function activate(entry: CardEntry<T>) {
     if (inactive || entry.disabled) return
@@ -175,20 +190,16 @@ export function CardHand<T>({
         {cards.map((entry, index) => {
           const isSelected = selectedId === entry.id || (selectedIds?.includes(entry.id) ?? false)
           const isHovered = hovered === index
+          // A selected card stays in its selected pose: the player already
+          // chose it, and games open their action UI right above it.
+          const isInspected = isHovered && !isSelected
           const fan = fanPose(index, count, spread)
-          const nudge =
-            isSelected || isHovered ? 0 : neighbourNudge(index, hovered, step, cardWidth)
+          const nudge = isHovered ? 0 : neighbourNudge(index, hovered, step, cardWidth)
           let pose = { x: nudge, y: fan.y, rotate: fan.rotate, scale: 1 }
-          if (isSelected) {
-            pose = { x: 0, y: fan.y - 30, rotate: fan.rotate * 0.4, scale: 1.04 }
-          } else if (isHovered) {
-            const lift = canInteract && !entry.disabled ? 22 : 10
-            pose = {
-              x: 0,
-              y: fan.y - lift,
-              rotate: fan.rotate * 0.3,
-              scale: canInteract ? 1.05 : 1.02,
-            }
+          if (isInspected) {
+            pose = inspectPose(fan, cardWidth)
+          } else if (isSelected) {
+            pose = { x: nudge, y: fan.y - 30, rotate: fan.rotate * 0.4, scale: 1.04 }
           }
 
           const playable = canInteract && !entry.disabled
@@ -205,7 +216,12 @@ export function CardHand<T>({
               disabled={entry.disabled}
               selected={isSelected}
               pose={pose}
-              zIndex={isSelected || isHovered ? count + 10 : index + 1}
+              // An inspected card grows over the table, so it rises above
+              // the table's own raised layer (pile counts, buttons), as a
+              // flying card does.
+              zIndex={
+                isInspected ? 'var(--z-dropdown)' : isSelected || isHovered ? count + 10 : index + 1
+              }
               enterFrom={entry.enterFrom ?? enterFrom}
               exitTo={entry.exitTo ?? exitTo}
               slotStyle={{ marginLeft: index === 0 ? 0 : step - cardWidth }}
@@ -215,14 +231,20 @@ export function CardHand<T>({
                 onKeyDown: (e: KeyboardEvent) => handleKeyDown(e, index),
                 onFocus: () => {
                   setFocusIndex(index)
-                  setHovered(index)
+                  setFocusId(entry.id)
                 },
-                onBlur: () => setHovered(h => (h === index ? null : h)),
+                onBlur: () => setFocusId(id => (id === entry.id ? null : id)),
               }}
               slotProps={{
-                ...({ 'data-card-id': entry.id } as Record<string, string>),
-                onPointerEnter: () => setHovered(index),
-                onPointerLeave: () => setHovered(h => (h === index ? null : h)),
+                ...({
+                  'data-card-id': entry.id,
+                  'data-inspected': isInspected ? '' : undefined,
+                } as Record<string, string | undefined>),
+                // Touch has no hover: a tap selects, and focus covers the rest.
+                onPointerEnter: (e: PointerEvent) => {
+                  if (e.pointerType !== 'touch') setPointerId(entry.id)
+                },
+                onPointerLeave: () => setPointerId(id => (id === entry.id ? null : id)),
                 ...testId(`card-hand-slot-${index}`),
               }}
               drag={

@@ -253,7 +253,8 @@
 }
 
 .ownHand {
-  --cp-card-size: clamp(48px, 11cqh, 96px);
+  /* The own hand follows the player's hand card size preference. */
+  --cp-card-size: calc(clamp(48px, 11cqh, 96px) * var(--hand-card-scale));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;

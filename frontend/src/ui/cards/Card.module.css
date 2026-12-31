@@ -98,6 +98,13 @@ button.card[data-disabled="true"] {
   filter: saturate(0.6);
 }
 
+/* A hand card grown for reading (CardHand marks its slot) floats over the
+   table: keep it opaque so the table does not show through its text. */
+[data-inspected] .card[data-disabled="true"] .front {
+  opacity: 1;
+  filter: saturate(0.4);
+}
+
 .back {
   composes: face;
   transform: rotateY(180deg);

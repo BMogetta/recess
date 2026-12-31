@@ -155,4 +155,50 @@ describe('CardHand', () => {
     fireEvent.keyDown(buttons()[2], { key: 'Escape' })
     expect(buttons()[2]).not.toHaveAttribute('aria-pressed')
   })
+
+  describe('inspecting a card', () => {
+    // The inspected card takes the dropdown layer token; others a number.
+    const z = (i: number) => {
+      const v = screen.getByTestId(`card-hand-slot-${i}`).style.zIndex
+      return v === 'var(--z-dropdown)' ? 1000 : Number(v)
+    }
+    const hover = (i: number, pointerType = 'mouse') => {
+      const slot = screen.getByTestId(`card-hand-slot-${i}`)
+      const event = new Event('pointerover', { bubbles: true })
+      Object.defineProperty(event, 'pointerType', { value: pointerType })
+      fireEvent(slot, event)
+    }
+
+    it('raises a hovered card above a selected neighbour', () => {
+      render(<SelectableHand onSelect={vi.fn()} onPlay={vi.fn()} />)
+      fireEvent.click(buttons()[2])
+      hover(0)
+      expect(z(0)).toBeGreaterThan(z(2))
+    })
+
+    it('ignores touch hover', () => {
+      render(<CardHand cards={cards} renderCard={renderCard} />)
+      hover(1, 'touch')
+      expect(z(1)).toBe(2)
+    })
+
+    it('inspects the focused card and forgets it once it leaves the hand', () => {
+      const onPlay = vi.fn()
+      const { rerender } = render(
+        <CardHand cards={cards} renderCard={renderCard} onPlay={onPlay} />,
+      )
+      fireEvent.focus(buttons()[1])
+      expect(z(1)).toBeGreaterThan(z(0))
+      rerender(
+        <CardHand
+          cards={cards.filter(c => c.id !== 'p')}
+          renderCard={renderCard}
+          onPlay={onPlay}
+        />,
+      )
+      // Baron moved into slot 1: it is not inspected just for taking the place.
+      const baron = document.querySelector('[data-card-id="b"]')
+      expect(Number((baron as HTMLElement).style.zIndex)).toBe(2)
+    })
+  })
 })

@@ -36,8 +36,10 @@ export interface GameTableProps {
  * its parent exactly, so the page never scrolls.
  *
  * The root is a size container (`game-table`). Sizes it exposes:
- * - `--gt-card-w`: own hand card width for the current height (fed to the
- *   card kit as `--card-w-md` in the bottom seat).
+ * - `--gt-card-w`: base card width for the current height.
+ * - `--gt-hand-card-w`: own hand card width, the base times the player's
+ *   hand card size preference (fed to the card kit as `--card-w-md` in the
+ *   bottom seat).
  * - `--gt-top-in` / `--gt-bottom-in`: how far each seat reaches over the
  *   felt; the felt pads by the same amounts so the board is never covered.
  */

@@ -73,6 +73,7 @@ and in every component that follows these rules.
 | Font size | `data-font-size` | root `font-size` (87.5% / 112.5%), so every `rem` token follows |
 | Accent colour | `data-accent` | `--color-interactive*`, glow, borders; the focus ring is mixed from the accent |
 | Density | `data-density` | `--density`, the multiplier inside every `--space-N` |
+| Hand card size | `data-hand-size` | `--hand-card-scale` (0.85 / 1 / 1.2), the multiplier the game layouts apply to the own hand's card width (`GameViewport` hand, `GameTable` bottom seat, Containment Protocol's own hand) |
 | High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain |
 | Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
 | Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |

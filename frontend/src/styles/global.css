@@ -641,6 +641,9 @@
   --card-w-sm: 60px;
   --card-w-md: 112px;
   --card-w-lg: 132px;
+  /* Hand card size preference (preferences.css): multiplies the width of
+     the own hand's cards in the game layouts, nothing else. */
+  --hand-card-scale: 1;
 
   /* Card face geometry (ui/cards kit). Faces lay out in card units: 1cqw of
      the kit's `card` container is 1% of the card width (the height is

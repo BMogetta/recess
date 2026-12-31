@@ -16,6 +16,7 @@ import {
   type EmojiSkinTone,
   FontFamily,
   FriendsEntry,
+  HandCardSize,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
@@ -279,6 +280,18 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('density', v as Density)}
                 tid='settings-density'
+              />
+              <SelectRow
+                label={t('settings.handCardSize')}
+                description={t('settings.handCardSizeDescription')}
+                value={settings.hand_card_size}
+                options={[
+                  { value: HandCardSize.Small, label: t('settings.handCardSizeSmall') },
+                  { value: HandCardSize.Medium, label: t('settings.handCardSizeMedium') },
+                  { value: HandCardSize.Large, label: t('settings.handCardSizeLarge') },
+                ]}
+                onChange={v => change('hand_card_size', v as HandCardSize)}
+                tid='settings-hand-card-size'
               />
               <SelectRow
                 label={t('settings.friendsEntry')}

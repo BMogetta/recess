@@ -18,7 +18,8 @@ export interface CardGallerySize {
 
 /**
  * Card widths the games use, smallest to largest. The fluid layouts clamp
- * their card widths between these values (GameViewport and GameTable hands,
+ * their card widths between these values (GameViewport and GameTable hands
+ * at every hand card size preference, a hand card grown on hover or focus,
  * Borderwatch posts, pile and opponent thumbnails, lobby previews), so a
  * face that fits at each of them fits in the app.
  */
