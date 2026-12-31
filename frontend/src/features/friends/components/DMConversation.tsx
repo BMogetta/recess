@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import {
+  type DmHistory,
+  mergeDmHistory,
+  prependEarlierDms,
+  toDmHistory,
+} from '@/features/friends/dmMessages'
 import { dm } from '@/features/room/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { keys } from '@/lib/queryClient'
@@ -65,20 +71,65 @@ export function DMConversation({
     if (blocked && (!active || active === document.body)) backRef.current?.focus()
   }, [blocked])
 
-  const { data: messages = [] } = useQuery({
-    queryKey: keys.dmHistory(player.id, otherPlayerId),
-    queryFn: () => dm.history(player.id, otherPlayerId),
+  const historyKey = keys.dmHistory(player.id, otherPlayerId)
+  // The refetch merges into the cache instead of replacing it, so older
+  // pages loaded with "load earlier" survive the 10 s poll.
+  const { data: history } = useQuery({
+    queryKey: historyKey,
+    queryFn: async () =>
+      mergeDmHistory(
+        toDmHistory(await dm.history(player.id, otherPlayerId)),
+        qc.getQueryData<DmHistory>(historyKey),
+      ),
     refetchInterval: 10_000,
   })
+  const safeMessages = history?.items ?? []
+  const hasEarlier = history?.has_more ?? false
 
-  const safeMessages = messages ?? []
+  // Set when an older page lands: the list keeps the reader's place (its
+  // distance from the bottom) instead of jumping to the newest message.
+  // Keyed by the oldest message the page brought, so a stale anchor never
+  // applies later.
+  const earlierAnchor = useRef<{ oldestId: string; fromBottom: number } | null>(null)
 
-  // Auto-scroll to bottom
-  useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
+  const loadEarlier = useMutation({
+    mutationFn: (before: string) => dm.history(player.id, otherPlayerId, { before }),
+    onSuccess: page => {
+      const cached = qc.getQueryData<DmHistory>(historyKey)
+      const next = prependEarlierDms(toDmHistory(page), cached)
+      const list = listRef.current
+      const oldest = next.items[0]
+      // An empty page (the previous one was exactly the oldest) changes
+      // nothing to anchor to: the effect would not run and the anchor would
+      // linger until the next message.
+      const grew = !!oldest && oldest.message_id !== cached?.items[0]?.message_id
+      earlierAnchor.current =
+        list && grew
+          ? { oldestId: oldest.message_id, fromBottom: list.scrollHeight - list.scrollTop }
+          : null
+      qc.setQueryData<DmHistory>(historyKey, next)
+    },
+    onError: e => toast.showError(catchToAppError(e)),
+  })
+
+  // Keep the newest message in view as messages arrive; after loading
+  // earlier messages, keep the reader's place instead.
+  const messageCount = safeMessages.length
+  const oldestId = safeMessages[0]?.message_id
+  const shownCount = useRef(-1)
+  useLayoutEffect(() => {
+    const list = listRef.current
+    const anchor = earlierAnchor.current
+    const grew = messageCount !== shownCount.current
+    shownCount.current = messageCount
+    if (!list) return
+    if (anchor && anchor.oldestId === oldestId) {
+      earlierAnchor.current = null
+      list.scrollTop = list.scrollHeight - anchor.fromBottom
+    } else if (grew) {
+      list.scrollTop = list.scrollHeight
     }
-  }, [])
+  }, [messageCount, oldestId])
 
   // Listen for real-time DMs
   useEffect(() => {
@@ -96,20 +147,36 @@ export function DMConversation({
     return () => off()
   }, [gateway, otherPlayerId, player.id, qc])
 
-  // Mark unread as read on open
+  // Mark the conversation read once its history has loaded, and again when
+  // a message from the other player shows up unread. One request clears
+  // every unread message of the conversation on the server, not just the
+  // loaded ones, so the unread badge clears however many there were.
+  // Waiting for the history makes the first load and the open one request.
+  // Ids count as marked only once a request succeeded, so a failed one is
+  // retried with the next unread message.
+  const historyLoaded = history !== undefined
+  const unreadKey = safeMessages
+    .filter(m => m.sender_id !== player.id && !m.read_at)
+    .map(m => m.message_id)
+    .join(',')
+  const markedRead = useRef<{ otherId: string; ids: Set<string> } | null>(null)
   useEffect(() => {
-    let marked = false
-    for (const msg of safeMessages) {
-      if (msg.sender_id !== player.id && !msg.read_at) {
-        dm.markRead(player.id, msg.message_id).catch(() => {})
-        marked = true
-      }
-    }
-    if (marked) {
-      qc.invalidateQueries({ queryKey: keys.dmUnread(player.id) })
-      qc.invalidateQueries({ queryKey: keys.dmConversations(player.id) })
-    }
-  }, [safeMessages, player.id, qc.invalidateQueries])
+    if (!historyLoaded) return
+    const ids = unreadKey ? unreadKey.split(',') : []
+    const marked = () => (markedRead.current?.otherId === otherPlayerId ? markedRead.current : null)
+    const prev = marked()
+    if (prev && ids.every(id => prev.ids.has(id))) return
+    dm.markConversationRead(player.id, otherPlayerId)
+      .then(() => {
+        markedRead.current = {
+          otherId: otherPlayerId,
+          ids: new Set([...(marked()?.ids ?? []), ...ids]),
+        }
+        qc.invalidateQueries({ queryKey: keys.dmUnread(player.id) })
+        qc.invalidateQueries({ queryKey: keys.dmConversations(player.id) })
+      })
+      .catch(() => {})
+  }, [historyLoaded, unreadKey, otherPlayerId, player.id, qc])
 
   const sendMut = useMutation({
     mutationFn: (message: string | { gif_id: string }) =>
@@ -192,6 +259,17 @@ export function DMConversation({
         aria-live='polite'
         aria-label={t('dm.conversationWith', { username: otherUsername })}
       >
+        {hasEarlier && safeMessages.length > 0 && (
+          <button
+            type='button'
+            className={`btn btn-ghost btn-sm ${styles.loadEarlier}`}
+            onClick={() => loadEarlier.mutate(safeMessages[0].message_id)}
+            disabled={loadEarlier.isPending}
+            {...testId('dm-load-earlier')}
+          >
+            {loadEarlier.isPending ? t('dm.loadingEarlier') : t('dm.loadEarlier')}
+          </button>
+        )}
         {safeMessages.length === 0 ? (
           <p className={styles.empty}>{t('dm.empty')}</p>
         ) : (

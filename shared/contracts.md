@@ -160,6 +160,28 @@ room. `has_more` is optional in the schema so a client tolerates an older
 server during a rollout. DM history answers a bare array; a page shorter
 than `limit` is the oldest one. There is no `offset` parameter.
 
+Both clients keep older pages across refetches of the newest page (the DM
+view polls every 10 s): a refetch merges into the loaded messages instead of
+replacing them, and drops the older pages only when the new newest page no
+longer reaches them (more than a page arrived meanwhile), so a gap never
+stays hidden. The DM client treats a full page as having more behind it.
+
+### DM read marking (REST, chat-service)
+
+- `POST /api/v1/players/{id}/dm/{otherId}/read` (no body, 204): marks every
+  unread message from `otherId` to `id` read, however many there are. Only
+  `id` may call it (an owner gets 403, so reading someone's conversation
+  never clears their unread count). The DM view calls it once the
+  conversation's history has loaded and again when a new unread message
+  from the other player loads, so the unread badge clears even past the
+  newest history page.
+- `POST /api/v1/dm/{messageID}/read` (204) still marks one message; the
+  frontend no longer calls it.
+
+Both publish one `dm_read` (`{message_id}`) per message they marked to the
+sender's `ws:player:{senderId}` channel, and nothing when no row changed.
+Both share the `dm_read` rate limit.
+
 ### Rate-limited writes (REST)
 
 Every POST, PUT, PATCH and DELETE endpoint with an authenticated caller has a

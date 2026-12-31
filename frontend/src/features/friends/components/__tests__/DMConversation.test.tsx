@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import type { MouseEvent, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { blocks } from '@/features/friends/api'
+import { dm } from '@/features/room/api'
+import { keys } from '@/lib/queryClient'
+import type { DirectMessage } from '@/lib/schema-generated.zod'
 import { useAppStore } from '@/stores/store'
 import { Popover } from '@/ui/popover'
 import { ToastProvider } from '@/ui/Toast'
@@ -39,7 +42,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/features/room/api', () => ({
   dm: {
     history: vi.fn().mockResolvedValue([]),
-    markRead: vi.fn().mockResolvedValue(undefined),
+    markConversationRead: vi.fn().mockResolvedValue(undefined),
     send: vi.fn().mockResolvedValue(undefined),
   },
 }))
@@ -56,11 +59,12 @@ async function nextFrame() {
 
 // Element the inbox hangs from; removed after each test even when one fails.
 let anchor: HTMLButtonElement
+let client: QueryClient
 
 function renderConversation(props: { onOpenProfile?: () => void; onPanelClose?: () => void } = {}) {
   anchor = document.createElement('button')
   document.body.appendChild(anchor)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <ToastProvider>
@@ -145,5 +149,97 @@ describe('DMConversation header', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(onPanelClose).not.toHaveBeenCalled()
     expect(blocks.block).not.toHaveBeenCalled()
+  })
+})
+
+function dmMessage(id: string, second: number, overrides?: Partial<DirectMessage>): DirectMessage {
+  return {
+    message_id: id,
+    sender_id: 'p-ada',
+    receiver_id: 'p-me',
+    content: `message ${id}`,
+    reported: false,
+    hidden: false,
+    read_at: '2026-01-01T01:00:00Z',
+    timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString(),
+    ...overrides,
+  }
+}
+
+/** A full page of 50 messages, ids `${prefix}0` to `${prefix}49`. */
+function fullPage(prefix: string, startSecond: number): DirectMessage[] {
+  return Array.from({ length: 50 }, (_, i) => dmMessage(`${prefix}${i}`, startSecond + i))
+}
+
+describe('DMConversation history', () => {
+  afterEach(() => anchor?.remove())
+
+  beforeEach(() => {
+    vi.mocked(dm.history).mockReset()
+    vi.mocked(dm.markConversationRead).mockReset().mockResolvedValue(undefined)
+    useAppStore.setState({
+      player: { id: 'p-me', username: 'me', role: 'player', is_bot: false, created_at: '' },
+    })
+  })
+
+  it('loads earlier messages from the oldest one held', async () => {
+    vi.mocked(dm.history)
+      .mockResolvedValueOnce(fullPage('n', 100))
+      .mockResolvedValueOnce([dmMessage('o1', 1), dmMessage('o2', 2)])
+    renderConversation()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load earlier messages' }))
+
+    expect(await screen.findByText('message o1')).toBeInTheDocument()
+    expect(dm.history).toHaveBeenLastCalledWith('p-me', 'p-ada', { before: 'n0' })
+    expect(screen.getByText('message n49')).toBeInTheDocument()
+    // The older page was short, so it was the oldest one.
+    expect(screen.queryByRole('button', { name: 'Load earlier messages' })).toBeNull()
+  })
+
+  it('offers no earlier messages when the newest page is the whole history', async () => {
+    vi.mocked(dm.history).mockResolvedValue([dmMessage('a', 1)])
+    renderConversation()
+    expect(await screen.findByText('message a')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load earlier messages' })).toBeNull()
+  })
+
+  it('marks the whole conversation read on open, not message by message', async () => {
+    vi.mocked(dm.history).mockResolvedValue([
+      dmMessage('u1', 1, { read_at: undefined }),
+      dmMessage('u2', 2, { read_at: undefined }),
+    ])
+    renderConversation()
+    expect(await screen.findByText('message u2')).toBeInTheDocument()
+    await waitFor(() => expect(dm.markConversationRead).toHaveBeenCalledWith('p-me', 'p-ada'))
+    // One request covers the open and the unread page it loaded.
+    await new Promise(r => setTimeout(r, 0))
+    expect(dm.markConversationRead).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps older pages when the newest page is refetched', async () => {
+    const newest = fullPage('n', 100)
+    vi.mocked(dm.history)
+      .mockResolvedValueOnce(newest)
+      .mockResolvedValueOnce([dmMessage('o1', 1)])
+      // The poll: the same newest page moved on by one new message.
+      .mockResolvedValueOnce([...newest.slice(1), dmMessage('new', 200)])
+    renderConversation()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Load earlier messages' }))
+    expect(await screen.findByText('message o1')).toBeInTheDocument()
+
+    await act(() => client.refetchQueries({ queryKey: keys.dmHistory('p-me', 'p-ada') }))
+
+    expect(await screen.findByText('message new')).toBeInTheDocument()
+    expect(screen.getByText('message o1')).toBeInTheDocument()
+    expect(screen.getByText('message n0')).toBeInTheDocument()
+  })
+
+  it('marks it read on open even with nothing unread in the loaded page', async () => {
+    vi.mocked(dm.history).mockResolvedValue([dmMessage('a', 1)])
+    renderConversation()
+    expect(await screen.findByText('message a')).toBeInTheDocument()
+    expect(dm.markConversationRead).toHaveBeenCalledTimes(1)
   })
 })

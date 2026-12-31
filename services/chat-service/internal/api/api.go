@@ -94,6 +94,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
 		r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
 		r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
+		r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/read", handleMarkDMConversationRead(st, pub))
 		r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
 
 		// --- GIF search (room chat and DMs) ---------------------------------------

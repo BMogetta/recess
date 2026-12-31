@@ -377,6 +377,49 @@ func TestGifMessagesRoundTrip(t *testing.T) {
 	}
 }
 
+func TestMarkDMConversationRead(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+	carol := env.seedPlayer(t, "carol")
+
+	// More unread messages than a history page.
+	for i := range 60 {
+		if _, err := env.store.SaveDM(ctx, alice, bob, fmt.Sprintf("msg %d", i), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := env.store.SaveDM(ctx, carol, bob, "from carol", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.SaveDM(ctx, bob, alice, "reply", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	ids, err := env.store.MarkDMConversationRead(ctx, bob, alice)
+	if err != nil {
+		t.Fatalf("MarkDMConversationRead: %v", err)
+	}
+	if len(ids) != 60 {
+		t.Errorf("marked %d messages, want 60", len(ids))
+	}
+	// Only carol's message is left unread for bob; alice still has bob's reply.
+	if count, _ := env.store.GetUnreadDMCount(ctx, bob); count != 1 {
+		t.Errorf("bob unread after marking: got %d, want 1", count)
+	}
+	if count, _ := env.store.GetUnreadDMCount(ctx, alice); count != 1 {
+		t.Errorf("alice unread: got %d, want 1", count)
+	}
+
+	// A second call changes nothing.
+	ids, err = env.store.MarkDMConversationRead(ctx, bob, alice)
+	if err != nil || len(ids) != 0 {
+		t.Errorf("second call: got %d ids, err %v; want none", len(ids), err)
+	}
+}
+
 func TestMarkDMReadAndUnreadCount(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
