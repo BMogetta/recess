@@ -6,6 +6,7 @@ import { AllowedEmailsTab } from './components/AllowedEmailsTab'
 import { AuditLogTab } from './components/AuditLogTab'
 import { BansTab } from './components/BansTab'
 import { BroadcastTab } from './components/BroadcastTab'
+import { DeadLettersTab } from './components/DeadLettersTab'
 import { FeedbackTab } from './components/FeedbackTab'
 import { ModerationTab } from './components/ModerationTab'
 import { PlayersTab } from './components/PlayersTab'
@@ -21,6 +22,7 @@ const Tab = {
   bans: 'bans',
   rooms: 'rooms',
   audit: 'audit',
+  deadletters: 'deadletters',
   broadcast: 'broadcast',
 } as const
 type Tab = (typeof Tab)[keyof typeof Tab]
@@ -34,6 +36,7 @@ const TAB_LABELS: Record<Tab, string> = {
   bans: 'Bans',
   rooms: 'Rooms',
   audit: 'Audit Log',
+  deadletters: 'Dead Letters',
   broadcast: 'Broadcast',
 }
 
@@ -87,6 +90,7 @@ export function Admin() {
         {tab === Tab.bans && <BansTab callerRole={player.role} initialPlayerId={banTargetId} />}
         {tab === Tab.rooms && <RoomsTab callerRole={player.role} />}
         {tab === Tab.audit && <AuditLogTab />}
+        {tab === Tab.deadletters && <DeadLettersTab />}
         {tab === Tab.broadcast && <BroadcastTab />}
       </main>
     </div>

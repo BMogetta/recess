@@ -60,6 +60,7 @@ export const ROUTES: Route[] = [
   ['GET', /^\/api\/v1\/admin\/audit-logs/, () => F.AUDIT_LOGS],
   ['GET', /^\/api\/v1\/admin\/reports/, () => F.REPORTS],
   ['GET', /^\/api\/v1\/admin\/feedback(\?|$)/, () => F.FEEDBACK],
+  ['GET', /^\/api\/v1\/admin\/dead-letters$/, () => F.DEAD_LETTERS],
 ]
 
 /** Resolves a request to a fixture body, or null when no route matches. */
