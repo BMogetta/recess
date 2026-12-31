@@ -56,6 +56,9 @@ type applyOpts struct {
 	// withdraw applies a surrender through engine.Withdrawer instead of a
 	// player move: no turn check, recorded as a move and a withdrawal.
 	withdraw bool
+	// beforeStart marks a withdrawal during the ready check: no turn timer
+	// runs yet, so none is cancelled or armed.
+	beforeStart bool
 }
 
 // MoveResult is returned after a move is successfully applied.
@@ -64,6 +67,9 @@ type MoveResult struct {
 	State   engine.GameState  `json:"state"`
 	IsOver  bool              `json:"is_over"`
 	Result  *engine.Result    `json:"result,omitempty"`
+	// AllReady is set when a withdrawal during the ready check completed it:
+	// the caller starts the game as on the last ready vote.
+	AllReady bool `json:"-"`
 }
 
 // Service processes moves for active game sessions.
@@ -176,9 +182,17 @@ func (svc *Service) BroadcastMove(
 		return
 	}
 
-	playerIDs := make([]uuid.UUID, len(players))
-	for i, p := range players {
-		playerIDs[i] = p.PlayerID
+	// Players who surrendered and left are no longer in this game: they may
+	// be playing another one, and its screen must not get this game's moves.
+	withdrawn, err := svc.store.ListWithdrawals(ctx, result.Session.ID)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "BroadcastMove: list withdrawals", "session_id", result.Session.ID, "error", err)
+	}
+	playerIDs := make([]uuid.UUID, 0, len(players))
+	for _, p := range players {
+		if !slices.Contains(withdrawn, p.PlayerID) {
+			playerIDs = append(playerIDs, p.PlayerID)
+		}
 	}
 
 	spectatorResult := result
@@ -340,6 +354,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	moveNumber := session.MoveCount + 1
+	// A bystander's withdrawal leaves the player on the move with the time
+	// they had left.
+	keepTurnClock := opts.withdraw && newState.CurrentPlayerID == state.CurrentPlayerID
 	over, result := game.IsOver(newState)
 	if over {
 		result = normalizeCooperative(game, newState, result, svc.log)
@@ -373,8 +390,10 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		}); err != nil {
 			return fmt.Errorf("record move: %w", err)
 		}
-		if err := tx.TouchLastMoveAt(ctx, sessionID); err != nil {
-			return fmt.Errorf("touch last_move_at: %w", err)
+		if !keepTurnClock {
+			if err := tx.TouchLastMoveAt(ctx, sessionID); err != nil {
+				return fmt.Errorf("touch last_move_at: %w", err)
+			}
 		}
 		if opts.withdraw {
 			if err := tx.RecordWithdrawal(ctx, sessionID, playerID, moveNumber); err != nil {
@@ -394,6 +413,12 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
 			if err != nil {
 				return fmt.Errorf("list withdrawals: %w", err)
+			}
+			// A withdrawal ends the session by forfeit only when it leaves
+			// one player; one that ends it by the game's own rule (the
+			// last round going to the remaining player) keeps that end.
+			if opts.withdraw && len(players)-len(withdrawn) <= 1 {
+				result.EndedBy = string(store.EndedByForfeit)
 			}
 			resultParams := buildGameResultParams(session, result, players)
 			resultParams.EndedBy = store.EndedBy(result.EndedBy)
@@ -440,7 +465,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, fmt.Errorf("ApplyMove: reload session: %w", err)
 	}
 
-	if svc.timer != nil && !opts.fromTurnTimer {
+	if svc.timer != nil && !opts.fromTurnTimer && !opts.beforeStart {
 		svc.timer.Cancel(endedTurn)
 	}
 
@@ -480,8 +505,14 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		svc.appendMoveEvent(ctx, sessionID, playerID, moveNumber, payload, opts.withdraw)
 	}
 
-	// A paused session gets its timer back on resume.
-	if svc.timer != nil && session.SuspendedAt == nil {
+	// A paused session gets its timer back on resume, and before the ready
+	// check completes there is no turn to time.
+	switch {
+	case svc.timer == nil || session.SuspendedAt != nil || opts.beforeStart:
+	case keepTurnClock && endedTurn.TurnTimeoutSecs != nil:
+		left := time.Until(endedTurn.LastMoveAt.Add(time.Duration(*endedTurn.TurnTimeoutSecs) * time.Second))
+		svc.timer.ScheduleIn(session, max(left, 0))
+	default:
 		svc.timer.Schedule(session)
 	}
 
@@ -793,20 +824,41 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 // withdrawn, so they no longer see the session as active and the final
 // result places them below everyone still playing.
 func (svc *Service) withdraw(ctx context.Context, sessionID, playerID uuid.UUID) (MoveResult, error) {
-	withdrawn, err := svc.store.ListWithdrawals(ctx, sessionID)
-	if err != nil {
-		return MoveResult{}, fmt.Errorf("Surrender: list withdrawals: %w", err)
-	}
-	if slices.Contains(withdrawn, playerID) {
-		return MoveResult{}, ErrNotParticipant
-	}
-	opts := applyOpts{withdraw: true, endedBy: store.EndedByForfeit}
 	for attempt := 1; ; attempt++ {
+		// Checked on every attempt: a concurrent surrender by the same
+		// player (a double click) may be the move this one lost to.
+		withdrawn, err := svc.store.ListWithdrawals(ctx, sessionID)
+		if err != nil {
+			return MoveResult{}, fmt.Errorf("Surrender: list withdrawals: %w", err)
+		}
+		if slices.Contains(withdrawn, playerID) {
+			return MoveResult{}, ErrNotParticipant
+		}
+		session, err := svc.store.GetGameSession(ctx, sessionID)
+		if err != nil {
+			return MoveResult{}, ErrSessionNotFound
+		}
+		players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
+		if err != nil {
+			return MoveResult{}, fmt.Errorf("Surrender: list players: %w", err)
+		}
+		beforeStart := len(readyTimeoutOutcome(players, session.ReadyPlayers).notReady) > 0
+		opts := applyOpts{withdraw: true, beforeStart: beforeStart}
 		res, err := svc.applyMove(ctx, sessionID, playerID, map[string]any{withdrawPayloadKey: true}, opts)
 		if errors.Is(err, ErrMoveConflict) && attempt < withdrawAttempts {
 			continue
 		}
-		return res, err
+		if err != nil || res.IsOver || !beforeStart {
+			return res, err
+		}
+		// The leaver no longer holds up the ready check: count them as
+		// ready, which may complete it.
+		allReady, err := svc.store.VoteReady(ctx, sessionID, playerID)
+		if err != nil && !errors.Is(err, store.ErrSessionFinished) {
+			svc.log.ErrorContext(ctx, "Surrender: ready vote for the leaver", "session_id", sessionID, "error", err)
+		}
+		res.AllReady = allReady
+		return res, nil
 	}
 }
 

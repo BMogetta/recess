@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/games/rootaccess"
@@ -18,7 +19,8 @@ import (
 )
 
 // seedRootAccess starts a Root Access session for n players, the first on
-// the move, and returns it with the players in seat order.
+// the move and everyone ready (the game has started), and returns it with
+// the players in seat order.
 func seedRootAccess(t *testing.T, fs *testutil.FakeStore, n int) (store.GameSession, []uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
@@ -45,6 +47,10 @@ func seedRootAccess(t *testing.T, fs *testutil.FakeStore, n int) (store.GameSess
 	if err != nil {
 		t.Fatalf("CreateGameSession: %v", err)
 	}
+	for _, id := range ids {
+		gs.ReadyPlayers = append(gs.ReadyPlayers, id.String())
+	}
+	fs.Sessions[gs.ID] = gs
 	return gs, ids
 }
 
@@ -254,6 +260,119 @@ func TestSurrender_TwoPlayersEventNamesSurrenderer(t *testing.T) {
 	for _, p := range fs.GameResultPlayers[gs.ID] {
 		if p.PlayerID == p1.ID && p.Outcome != store.OutcomeForgeit {
 			t.Errorf("stored surrenderer outcome = %s, want forfeit", p.Outcome)
+		}
+	}
+}
+
+// After a withdrawal the players still in the game decide pause on their
+// own, and the leaver has no vote.
+func TestSurrender_LeaverHasNoPauseVote(t *testing.T) {
+	svc, fs, _ := newWithdrawRuntime(t)
+	ctx := context.Background()
+	gs, ids := seedRootAccess(t, fs, 3)
+
+	if _, err := svc.Surrender(ctx, gs.ID, ids[2]); err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	if _, err := svc.VotePause(ctx, gs.ID, ids[2]); !errors.Is(err, runtime.ErrNotParticipant) {
+		t.Errorf("leaver pause vote: got %v, want ErrNotParticipant", err)
+	}
+	if _, err := svc.VotePause(ctx, gs.ID, ids[0]); err != nil {
+		t.Fatalf("VotePause: %v", err)
+	}
+	res, err := svc.VotePause(ctx, gs.ID, ids[1])
+	if err != nil {
+		t.Fatalf("VotePause: %v", err)
+	}
+	if !res.AllVoted {
+		t.Error("the two remaining players voted but the session did not pause")
+	}
+}
+
+// A withdrawal during the ready check counts the leaver as ready, so the
+// others do not wait for the ready timeout, and arms no turn timer itself.
+func TestSurrender_DuringReadyCheckCompletesIt(t *testing.T) {
+	svc, fs, timer := newWithdrawRuntime(t)
+	ctx := context.Background()
+	gs, ids := seedRootAccess(t, fs, 3)
+	gs.ReadyPlayers = []string{ids[0].String(), ids[1].String()}
+	fs.Sessions[gs.ID] = gs
+
+	res, err := svc.Surrender(ctx, gs.ID, ids[2])
+	if err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	if res.IsOver || !res.AllReady {
+		t.Errorf("over=%v allReady=%v, want the game to go on with the ready check complete", res.IsOver, res.AllReady)
+	}
+	if len(timer.Scheduled)+len(timer.ScheduledIn)+len(timer.Cancelled) != 0 {
+		t.Errorf("turn timer touched before the game started: %+v", timer)
+	}
+}
+
+// A bystander leaving does not reset the clock of the player on the move.
+func TestSurrender_BystanderKeepsTurnClock(t *testing.T) {
+	svc, fs, timer := newWithdrawRuntime(t)
+	ctx := context.Background()
+	gs, ids := seedRootAccess(t, fs, 3)
+	timeout := 60
+	gs.TurnTimeoutSecs = &timeout
+	gs.LastMoveAt = time.Now().Add(-40 * time.Second)
+	fs.Sessions[gs.ID] = gs
+
+	if _, err := svc.Surrender(ctx, gs.ID, ids[2]); err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	if len(timer.Scheduled) != 0 || len(timer.ScheduledIn) != 1 {
+		t.Fatalf("want one ScheduleIn with the time left, got Schedule=%d ScheduleIn=%d", len(timer.Scheduled), len(timer.ScheduledIn))
+	}
+	if d := timer.ScheduledIn[0].Delay; d <= 0 || d > 21*time.Second {
+		t.Errorf("turn re-armed for %s, want about the 20s that were left", d)
+	}
+	if got := fs.Sessions[gs.ID].LastMoveAt; time.Since(got) < 39*time.Second {
+		t.Error("last_move_at was reset by a bystander's withdrawal")
+	}
+}
+
+// A withdrawal that ends the match by the game's own rule (the remaining
+// player wins the round and reaches the token goal) is a normal win: only
+// the leaver is a forfeit, the player knocked out of the round lost.
+func TestSurrender_WithdrawalEndingByGameRuleIsNormalWin(t *testing.T) {
+	svc, fs, _ := newWithdrawRuntime(t)
+	ctx := context.Background()
+	gs, ids := seedRootAccess(t, fs, 3)
+
+	var st engine.GameState
+	_ = json.Unmarshal(gs.State, &st)
+	goal := 5
+	st.Data["tokens_to_win"] = goal
+	st.Data["tokens"] = map[string]any{ids[0].String(): goal - 1, ids[1].String(): 0, ids[2].String(): 0}
+	st.Data["eliminated"] = []string{ids[2].String()}
+	gs.State, _ = json.Marshal(st)
+	fs.Sessions[gs.ID] = gs
+
+	res, err := svc.Surrender(ctx, gs.ID, ids[1])
+	if err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	if !res.IsOver || res.Result.EndedBy != string(store.EndedByNormal) {
+		t.Fatalf("over=%v ended_by=%v, want a normal win", res.IsOver, res.Result)
+	}
+	evt := onlyFinishedEvent(t, fs)
+	if evt.EndedBy != string(store.EndedByNormal) {
+		t.Errorf("event ended_by = %s, want win", evt.EndedBy)
+	}
+	for _, tc := range []struct {
+		id      uuid.UUID
+		outcome string
+		rank    int
+	}{
+		{ids[0], sharedEvents.OutcomeWin, 1},
+		{ids[2], sharedEvents.OutcomeLoss, 2},
+		{ids[1], sharedEvents.OutcomeForfeit, 3},
+	} {
+		if got := eventPlayer(evt, tc.id); got.Outcome != tc.outcome || got.Rank != tc.rank {
+			t.Errorf("player %s: outcome %q rank %d, want %q rank %d", tc.id, got.Outcome, got.Rank, tc.outcome, tc.rank)
 		}
 	}
 }

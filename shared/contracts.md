@@ -336,10 +336,12 @@ rank), surrendered_player_ids, and for cooperative games only: cooperative (`tru
 
 **Surrenders and placements.** `surrendered_player_ids` lists the players
 who surrendered, earliest first (omitted when nobody did), and each of them
-has the `forfeit` outcome. In a competitive game of three or more players
-(`engine.Withdrawer`) a surrender does not end the session: the player
-leaves, the others play on and the game ends by its own rule, so a session
-that ends with a normal `win` can still list surrendered players. In a
+has the `forfeit` outcome (`aborted` in an aborted session). In a
+competitive game of three or more players (`engine.Withdrawer`) a surrender
+does not end the session: the player leaves, the others play on and the
+game ends by its own rule, so a session that ends with a normal `win` can
+still list surrendered players. `ended_by` is `forfeit` only when the
+surrenders left a single player. In a
 two-player game the surrender ends the session (`ended_by` `forfeit`), and
 a cooperative game keeps its team defeat. `rank` is each player's final
 placement, 1 for the best, ties sharing a rank: winners and draws first,

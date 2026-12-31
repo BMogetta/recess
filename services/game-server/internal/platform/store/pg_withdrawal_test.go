@@ -57,6 +57,15 @@ func TestWithdrawals(t *testing.T) {
 		t.Errorf("ListWithdrawals = %v, want %v (by move number)", got, want)
 	}
 
+	// Pause consensus counts only players still in the session: ids[1]'s vote
+	// completes it, and a withdrawn player's vote never counts.
+	if done, err := s.VotePause(ctx, gs.ID, ids[0]); err != nil || done {
+		t.Fatalf("VotePause(withdrawn) = %v, %v; want not done", done, err)
+	}
+	if done, err := s.VotePause(ctx, gs.ID, ids[1]); err != nil || !done {
+		t.Errorf("VotePause(last remaining) = %v, %v; want done", done, err)
+	}
+
 	for i, want := range []int{0, 1, 0} {
 		active, err := s.ListActiveSessions(ctx, ids[i])
 		if err != nil {

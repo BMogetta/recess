@@ -96,7 +96,7 @@ type Withdrawer interface {
 }
 ```
 
-On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes (and counts them as ready if the ready check is still running), and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
 
 ### 3. Register the Game
 

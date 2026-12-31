@@ -287,7 +287,11 @@ func handleSurrender(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 			// The player left a game of three or more and the others play
 			// on: the turn may have passed to a bot.
 			rt.BroadcastMove(r.Context(), hub, result, ws.EventMoveApplied, players)
-			if next, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil {
+			if result.AllReady {
+				// The leaver was the last player the ready check waited
+				// on: start the game (it fires the first bot itself).
+				rt.OnAllReady(r.Context(), result.Session, hub)
+			} else if next, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil {
 				rt.MaybeFireBot(r.Context(), hub, sessionID, next)
 			}
 		}

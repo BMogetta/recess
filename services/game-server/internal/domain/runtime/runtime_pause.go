@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,7 +61,7 @@ func (svc *Service) VotePause(ctx context.Context, sessionID, playerID uuid.UUID
 			humanCount++
 		}
 	}
-	if !callerFound {
+	if !callerFound || svc.hasWithdrawn(ctx, sessionID, playerID) {
 		return PauseVoteResult{}, ErrNotParticipant
 	}
 
@@ -126,7 +127,7 @@ func (svc *Service) VoteResume(ctx context.Context, sessionID, playerID uuid.UUI
 			humanCount++
 		}
 	}
-	if !callerFound {
+	if !callerFound || svc.hasWithdrawn(ctx, sessionID, playerID) {
 		return PauseVoteResult{}, ErrNotParticipant
 	}
 
@@ -161,4 +162,16 @@ func (svc *Service) VoteResume(ctx context.Context, sessionID, playerID uuid.UUI
 		Required: humanCount,
 		AllVoted: allVoted,
 	}, nil
+}
+
+// hasWithdrawn reports whether playerID surrendered and left the session. A
+// lookup failure counts as not withdrawn, so a store error never takes a
+// vote away from a player still in the game.
+func (svc *Service) hasWithdrawn(ctx context.Context, sessionID, playerID uuid.UUID) bool {
+	withdrawn, err := svc.store.ListWithdrawals(ctx, sessionID)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "list withdrawals", "session_id", sessionID, "error", err)
+		return false
+	}
+	return slices.Contains(withdrawn, playerID)
 }

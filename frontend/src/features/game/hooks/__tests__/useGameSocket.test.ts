@@ -172,6 +172,24 @@ describe('useGameSocket', () => {
     expect(getCache()?.session.move_count).toBe(1)
   })
 
+  // --- Other sessions --------------------------------------------------------
+
+  it('ignores moves and game over of another session', () => {
+    seedCache(2)
+
+    render()
+    const other = { ...makeSession(9), id: 'session-left-behind' }
+    gateway.emit({ type: 'move_applied', payload: { ...makeMovePayload(9), session: other } })
+    gateway.emit({
+      type: 'game_over',
+      payload: { ...makeGameOverPayload('winner-1', false), session: other },
+    })
+
+    expect(getCache()?.session.move_count).toBe(2)
+    expect(getCache()?.is_over).toBeUndefined()
+    expect(cbs.onGameOver).not.toHaveBeenCalled()
+  })
+
   // --- game_over never deduplicated ------------------------------------------
 
   it('always applies game_over even when move_count is stale', () => {

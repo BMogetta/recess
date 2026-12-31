@@ -851,20 +851,21 @@ func (f *FakeStore) checkAllVotedByID(sessionID uuid.UUID, votes []uuid.UUID) bo
 	if !ok {
 		return false
 	}
-	humanCount := f.countHumanPlayers(gs.RoomID)
-	return len(votes) >= humanCount
-}
-
-// countHumanPlayers returns the number of non-bot players in a room.
-func (f *FakeStore) countHumanPlayers(roomID uuid.UUID) int {
-	count := 0
-	for _, rp := range f.RoomPlayers[roomID] {
-		p, ok := f.Players[rp.PlayerID]
-		if !ok || !p.IsBot {
-			count++
+	withdrawn := f.Withdrawals[sessionID]
+	counted := 0
+	for _, v := range votes {
+		if !slices.Contains(withdrawn, v) {
+			counted++
 		}
 	}
-	return count
+	humans := 0
+	for _, rp := range f.RoomPlayers[gs.RoomID] {
+		p, ok := f.Players[rp.PlayerID]
+		if (!ok || !p.IsBot) && !slices.Contains(withdrawn, rp.PlayerID) {
+			humans++
+		}
+	}
+	return counted >= humans
 }
 
 // --- Match history -----------------------------------------------------------
