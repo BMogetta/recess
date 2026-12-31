@@ -9,7 +9,7 @@ Everything runs in Docker Compose. Services are organized into profiles so you c
 | `make up` | postgres + redis + game-server |
 | `make up-app` | + traefik + frontend + all backend services + unleash |
 | `make up-all` | + observability stack (OTel, Tempo, Loki, Prometheus, Grafana) |
-| `make up-prod` | + PgBouncer + pg-backup |
+| `make up-prod` | + PgBouncer + pg-backup + cloudflared |
 
 | Profile | Services |
 |---------|----------|
@@ -73,7 +73,7 @@ When running with `--profile production`:
 
 - **PgBouncer** -- connection pooler sitting between services and Postgres. Set `DB_HOST=pgbouncer` in `.env` to route through it (200 max connections, pool size 20).
 - **pg-backup** -- daily automated Postgres backups. Retention: 14 days, 4 weeks, 6 months.
-- **cloudflared** -- Cloudflare Tunnel connector. Egress-only (outbound 443 to Cloudflare) so the host never needs an open port or public IP. Configure the tunnel in the Cloudflare dashboard to route the public hostname to `http://traefik:80` — the container resolves `traefik` over the shared `app_network`. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; `make up-prod` fails fast if the token is empty.
+- **cloudflared** -- Cloudflare Tunnel connector. Egress-only (outbound 443 to Cloudflare) so the host never needs an open port or public IP. Configure the tunnel in the Cloudflare dashboard to route the public hostname to `http://traefik:80`. The container resolves `traefik` over `proxy_network`, the only network it joins, so a compromised tunnel cannot reach the app or data networks. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; `make up-prod` fails fast if the token is empty.
 
 ### Bringing up production
 
