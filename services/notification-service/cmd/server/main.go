@@ -9,9 +9,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/recess/notification-service/internal/api"
 	"github.com/recess/notification-service/internal/consumer"
 	"github.com/recess/notification-service/internal/publisher"
@@ -21,10 +18,10 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
-	"github.com/riandyrn/otelchi"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -51,6 +48,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6086"))
 
 	// ── Store ─────────────────────────────────────────────────────────────────
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
@@ -96,25 +94,9 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// ── HTTP ──────────────────────────────────────────────────────────────────
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
-	r.Use(sharedmw.Maintenance(flags))
-
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
-	})
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
-
-	r.Group(func(r chi.Router) {
-		r.Use(sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb)))
-		handler.RegisterRoutes(r)
-	})
+	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...),
+		authMW, handler)
 
 	addr := config.Env("HTTP_ADDR", ":8086")
 	srv := &http.Server{
