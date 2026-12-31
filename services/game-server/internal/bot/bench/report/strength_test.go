@@ -15,7 +15,8 @@ func TestStrength_TakesBuiltInProfilesOfTheLatestRun(t *testing.T) {
 	latest.Configurations = append(latest.Configurations,
 		// A built-in profile as it is defined today.
 		bench.Configuration{Name: "easy", Kind: bench.KindBot, Group: "easy", Profile: "easy",
-			Effective: &bench.Effective{Iterations: 100, Determinizations: 5, ExplorationC: 2, Aggressiveness: 0.3, RiskAversion: 0.7}},
+			Effective: &bench.Effective{Iterations: 100, Determinizations: 10, ExplorationC: 1.41, Aggressiveness: 0.5, RiskAversion: 0.5,
+				Temperature: 0.05, Forgetting: 0.5, TiltSensitivity: 0.5}},
 		// A profile whose definition changed since the run.
 		bench.Configuration{Name: "hard", Kind: bench.KindBot, Group: "hard", Profile: "hard",
 			Effective: &bench.Effective{Iterations: 1, Determinizations: 1, ExplorationC: 1}},

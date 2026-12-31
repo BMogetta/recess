@@ -2,10 +2,27 @@
   "deals": 10,
   "seed": 1,
   "configurations": [
-    {"name": "easy", "profile": "easy"},
-    {"name": "medium", "profile": "medium"},
-    {"name": "hard", "profile": "hard"},
-    {"name": "budget", "profile": "medium", "params": {"iterations": [10, 30, 100]}}
+    {
+      "name": "easy",
+      "profile": "easy"
+    },
+    {
+      "name": "medium",
+      "profile": "medium"
+    },
+    {
+      "name": "hard",
+      "profile": "hard"
+    },
+    {
+      "name": "aggressive",
+      "profile": "aggressive"
+    }
   ],
-  "mistakes": {"profile": "medium", "iterations": 5000, "every": 2, "game_fraction": 0.5}
+  "mistakes": {
+    "profile": "medium",
+    "iterations": 5000,
+    "every": 2,
+    "game_fraction": 0.5
+  }
 }

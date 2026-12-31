@@ -162,19 +162,36 @@ func TestConfigFromProfile_EnvOverridesEveryThinkCap(t *testing.T) {
 	}
 }
 
-// The built-in profiles keep the final choice the search always made (the
-// most visited move, no root-level style) until the new axes are calibrated.
-func TestProfiles_KeepBestMoveChoice(t *testing.T) {
+// The ladder the sweep chose: each step up searches more, strays less and
+// remembers at least as much. Only aggressive uses root-level style, and
+// every axis stays in its range.
+func TestProfiles_FormALadder(t *testing.T) {
+	ladder := []string{"easy", "medium", "hard"}
+	for i := 1; i < len(ladder); i++ {
+		lo, hi := bot.Profiles[ladder[i-1]], bot.Profiles[ladder[i]]
+		if hi.Iterations <= lo.Iterations {
+			t.Errorf("%s searches %d iterations, not more than %s's %d", hi.Name, hi.Iterations, lo.Name, lo.Iterations)
+		}
+		if hi.Temperature > lo.Temperature || hi.Forgetting > lo.Forgetting {
+			t.Errorf("%s (T %v, forgetting %v) strays or forgets more than %s (T %v, forgetting %v)",
+				hi.Name, hi.Temperature, hi.Forgetting, lo.Name, lo.Temperature, lo.Forgetting)
+		}
+	}
 	for name, p := range bot.Profiles {
-		if p.Temperature != 0 || p.StyleMargin != 0 {
-			t.Errorf("%s: temperature %v, style margin %v; want 0 and 0", name, p.Temperature, p.StyleMargin)
+		if (p.StyleMargin > 0) != (name == "aggressive") {
+			t.Errorf("%s: style margin %v; only aggressive plays with root-level style", name, p.StyleMargin)
+		}
+		for axis, v := range map[string]float64{"temperature": p.Temperature, "forgetting": p.Forgetting, "tilt": p.TiltSensitivity} {
+			if v < 0 || v > 1 {
+				t.Errorf("%s: %s %v outside [0, 1]", name, axis, v)
+			}
 		}
 		cfg, err := bot.ConfigFromProfile(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if cfg.MoveTemperature() != 0 {
-			t.Errorf("%s: move temperature %v, want 0", name, cfg.MoveTemperature())
+		if cfg.MoveTemperature() != p.Temperature {
+			t.Errorf("%s: calm move temperature %v, want the profile's %v", name, cfg.MoveTemperature(), p.Temperature)
 		}
 	}
 	cfg := bot.BotConfig{Personality: bot.PersonalityProfile{Temperature: 0.2}}
@@ -195,11 +212,5 @@ func TestForgets_ZeroValueRemembersEverything(t *testing.T) {
 	half := bot.PersonalityProfile{Forgetting: 0.5}
 	if !half.Forgets(0.49) || half.Forgets(0.5) {
 		t.Error("Forgetting 0.5 must forget exactly the draws below 0.5")
-	}
-	// Choosing profile values for the axis is a separate calibration step.
-	for name, p := range bot.Profiles {
-		if p.Forgetting != 0 {
-			t.Errorf("profile %s forgets", name)
-		}
 	}
 }

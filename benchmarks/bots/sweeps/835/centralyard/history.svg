@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="400" viewBox="0 0 760 400" role="img" aria-label="centralyard: rating by run (random = 0)">
+<style>
+:root{--surface:#ffffff;--text:#191919;--muted:#666666;--grid:#e6e6e6;--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600;--s4:#ee7fac;--s5:#008a17;--s6:#6a4ce2;--s7:#ec4647;}
+@media (prefers-color-scheme: dark){:root{--surface:#0d1117;--text:#efefef;--muted:#9c9c9c;--grid:#30363d;--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05;--s4:#e24d8b;--s5:#0aac23;--s6:#9887ef;--s7:#eb6263;}}
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:var(--text);font-size:12px}
+.muted{fill:var(--muted)}.title{font-size:15px;font-weight:600}
+</style>
+<title>centralyard: rating by run (random = 0)</title>
+<rect width="100%" height="100%" fill="var(--surface)"/>
+<text x="64" y="24" class="title">centralyard: rating by run (random = 0)</text>
+<line x1="64.0" y1="316.0" x2="570.0" y2="316.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="320.0" text-anchor="end" class="muted">0</text>
+<line x1="64.0" y1="261.6" x2="570.0" y2="261.6" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="265.6" text-anchor="end" class="muted">200</text>
+<line x1="64.0" y1="207.2" x2="570.0" y2="207.2" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="211.2" text-anchor="end" class="muted">400</text>
+<line x1="64.0" y1="152.8" x2="570.0" y2="152.8" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="156.8" text-anchor="end" class="muted">600</text>
+<line x1="64.0" y1="98.4" x2="570.0" y2="98.4" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="102.4" text-anchor="end" class="muted">800</text>
+<line x1="64.0" y1="44.0" x2="570.0" y2="44.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="56.0" y="48.0" text-anchor="end" class="muted">1000</text>
+<text transform="translate(16 180.0) rotate(-90)" text-anchor="middle" class="muted">rating</text>
+<line x1="317.0" y1="316.0" x2="317.0" y2="321.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="317.0" y="335.0" text-anchor="middle" class="muted">12-31</text>
+<text x="317.0" y="349.0" text-anchor="middle" class="muted">7592414</text>
+<text x="317.0" y="363.0" text-anchor="middle" class="muted">4 deals</text>
+<text x="317.0" y="392.0" text-anchor="middle" class="muted">run (date, commit)</text>
+<line x1="292.5" y1="316.0" x2="292.5" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
+<circle cx="292.5" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
+<line x1="299.5" y1="238.6" x2="299.5" y2="205.2" stroke="var(--s1)" stroke-width="1.5"/>
+<circle cx="299.5" cy="221.7" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 347 [284, 407]</title></circle>
+<line x1="306.5" y1="196.9" x2="306.5" y2="116.5" stroke="var(--s2)" stroke-width="1.5"/>
+<circle cx="306.5" cy="160.5" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>neutral@iterations=100: 572 [438, 733]</title></circle>
+<line x1="313.5" y1="138.1" x2="313.5" y2="104.3" stroke="var(--s3)" stroke-width="1.5"/>
+<circle cx="313.5" cy="122.0" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>neutral@iterations=500: 713 [654, 778]</title></circle>
+<line x1="320.5" y1="162.6" x2="320.5" y2="74.5" stroke="var(--s4)" stroke-width="1.5"/>
+<circle cx="320.5" cy="120.2" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>neutral@iterations=2000: 720 [564, 888]</title></circle>
+<line x1="327.5" y1="199.7" x2="327.5" y2="119.3" stroke="var(--s5)" stroke-width="1.5"/>
+<circle cx="327.5" cy="160.5" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>T0.03@iterations=500: 572 [428, 723]</title></circle>
+<line x1="334.5" y1="186.6" x2="334.5" y2="99.1" stroke="var(--s6)" stroke-width="1.5"/>
+<circle cx="334.5" cy="147.7" r="4" fill="var(--s6)" stroke="var(--surface)" stroke-width="2"><title>T0.03@iterations=2000: 619 [476, 798]</title></circle>
+<line x1="341.5" y1="246.6" x2="341.5" y2="167.4" stroke="var(--s7)" stroke-width="1.5"/>
+<circle cx="341.5" cy="208.8" r="4" fill="var(--s7)" stroke="var(--surface)" stroke-width="2"><title>T0.05@iterations=100: 394 [255, 546]</title></circle>
+<line x1="590.0" y1="52.0" x2="608.0" y2="52.0" stroke="var(--s0)" stroke-width="2"/>
+<circle cx="599.0" cy="52.0" r="4" fill="var(--s0)"/>
+<text x="616.0" y="56.0">random</text>
+<line x1="590.0" y1="72.0" x2="608.0" y2="72.0" stroke="var(--s1)" stroke-width="2"/>
+<circle cx="599.0" cy="72.0" r="4" fill="var(--s1)"/>
+<text x="616.0" y="76.0">greedy</text>
+<line x1="590.0" y1="92.0" x2="608.0" y2="92.0" stroke="var(--s2)" stroke-width="2"/>
+<circle cx="599.0" cy="92.0" r="4" fill="var(--s2)"/>
+<text x="616.0" y="96.0">neutral@iterations=100</text>
+<line x1="590.0" y1="112.0" x2="608.0" y2="112.0" stroke="var(--s3)" stroke-width="2"/>
+<circle cx="599.0" cy="112.0" r="4" fill="var(--s3)"/>
+<text x="616.0" y="116.0">neutral@iterations=500</text>
+<line x1="590.0" y1="132.0" x2="608.0" y2="132.0" stroke="var(--s4)" stroke-width="2"/>
+<circle cx="599.0" cy="132.0" r="4" fill="var(--s4)"/>
+<text x="616.0" y="136.0">neutral@iterations=20…</text>
+<line x1="590.0" y1="152.0" x2="608.0" y2="152.0" stroke="var(--s5)" stroke-width="2"/>
+<circle cx="599.0" cy="152.0" r="4" fill="var(--s5)"/>
+<text x="616.0" y="156.0">T0.03@iterations=500</text>
+<line x1="590.0" y1="172.0" x2="608.0" y2="172.0" stroke="var(--s6)" stroke-width="2"/>
+<circle cx="599.0" cy="172.0" r="4" fill="var(--s6)"/>
+<text x="616.0" y="176.0">T0.03@iterations=2000</text>
+<line x1="590.0" y1="192.0" x2="608.0" y2="192.0" stroke="var(--s7)" stroke-width="2"/>
+<circle cx="599.0" cy="192.0" r="4" fill="var(--s7)"/>
+<text x="616.0" y="196.0">T0.05@iterations=100</text>
+<text x="590.0" y="216.0" class="muted">+28 more in the table</text>
+</svg>
