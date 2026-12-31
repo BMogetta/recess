@@ -182,6 +182,27 @@ in a new repository with the same name.
   pinned to a full SHA and Dependabot keeps the pins updated; enforcing it
   means a new unpinned action fails instead of silently running a mutable
   tag.
+- **Workflow lint (`Workflow lint` job in `ci.yml`, part of `CI Success`).**
+  actionlint checks syntax, expressions and `run:` scripts (with
+  shellcheck); zizmor audits workflows and `.github/dependabot.yml` for
+  security problems such as template injection, persisted checkout
+  credentials, broad App tokens and missing Dependabot cooldowns. Any
+  finding fails CI. Fix it, or ignore it on the flagged line with
+  `# zizmor: ignore[<audit>]` and a comment saying why (the current ones:
+  the `workflow_run` triggers of `cd.yml` and `coverage.yml`, the
+  `GITHUB_ENV` write of the lowercased owner in `cd.yml`, the deploy
+  checkout in `release.yml` that pushes, and `./` reusable workflow paths).
+  Run both locally before pushing a workflow change: `actionlint` and
+  `zizmor .` (`brew install actionlint zizmor`, or `uvx zizmor .`).
+  Dependabot bumps the zizmor-action pin but not the tool versions in the
+  job (`ACTIONLINT_VERSION` with its sha256, zizmor `version:`); bump those
+  by hand. Online zizmor audits can turn the job red when an advisory is
+  published against a pinned action: update that action.
+- **Checkouts do not persist credentials** (`persist-credentials: false`)
+  except the recess-deploy checkout in `release.yml`, which pushes. Later
+  `git fetch` calls (the tag-on-main check in `release.yml`, change
+  detection in `ci.yml` and `cd.yml`) run anonymously, which works because
+  the repository is public; a private repository needs a token for them.
 - **`GITHUB_TOKEN`: read by default, cannot create or approve PRs.** No
   workflow needs it to open or approve PRs (release-please uses the App
   token). Removing the ability closes a path for a compromised workflow to

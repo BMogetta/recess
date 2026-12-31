@@ -31,6 +31,10 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: recess
+          # Only the grants release-please needs: the release PR, its labels and
+          # the tags and GitHub releases it creates.
+          permission-contents: write
+          permission-pull-requests: write
 
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:

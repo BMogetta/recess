@@ -37,6 +37,8 @@ jobs:
       matrix: ${{ steps.list.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Every module, including ones outside go.work (tools/seed-test).
       - name: Find go.mod files
         id: list
@@ -63,6 +65,8 @@ jobs:
       GOWORK: "off"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Images are built with the floating golang:<minor>-alpine tag, so they
       # ship the latest patch release. Scan with that, not go.work's pinned
       # patch, so stdlib findings reflect what runs in production.

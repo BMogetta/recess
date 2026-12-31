@@ -26,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       # The `release tags` ruleset limits tag creation to the release App,
@@ -164,10 +165,9 @@ jobs:
 
       - name: Sign image
         env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-${{ steps.tag.outputs.component }}
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          cosign sign --yes \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-${{ steps.tag.outputs.component }}@${DIGEST}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
 
       - name: Mint deploy repo token
         id: deploy-token
@@ -197,7 +197,9 @@ jobs:
           chmod +x "${RUNNER_TEMP}/yq"
           echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
 
-      - name: Checkout recess-deploy
+      # Keeps the deploy token in the git config on purpose: the next step
+      # pushes the image.tag bump with it. No artifact is uploaded here.
+      - name: Checkout recess-deploy # zizmor: ignore[artipacked]
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ github.repository_owner }}/recess-deploy
