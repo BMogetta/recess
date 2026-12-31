@@ -208,6 +208,48 @@ describe('CentralYard', () => {
     expect(onMove).not.toHaveBeenCalled()
   })
 
+  it('says the own move is sending instead of waiting for the player', async () => {
+    const user = userEvent.setup()
+    // The move never resolves: it stays in flight for the rest of the test.
+    const onMove = vi.fn(() => new Promise<boolean>(() => {}))
+    const { rerender, fixture: f } = renderScenario('mid', onMove)
+    await user.click(market().getAllByRole('button', { name: 'Shivs' })[0])
+    await user.click(screen.getByTestId('cy-action-submit'))
+    expect(onMove).toHaveBeenCalled()
+    // The game page disables the renderer until the move request settles.
+    rerender(
+      <CentralYard
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={onMove}
+        disabled={true}
+        isOver={f.isOver}
+        players={f.players}
+      />,
+    )
+    expect(screen.getByTestId('cy-hint')).toHaveTextContent('Sending...')
+    expect(screen.getByTestId('cy-hint')).not.toHaveTextContent('Waiting for')
+  })
+
+  it('says sending when the page disables the own turn after a state update', () => {
+    // A server update can reset the local pending flag while the request is
+    // still open: the page keeps the renderer disabled on the own turn.
+    const f = centralYardFixture('mid')
+    render(
+      <CentralYard
+        state={f.state}
+        currentPlayerId={f.currentPlayerId}
+        localPlayerId={f.localPlayerId}
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={false}
+        players={f.players}
+      />,
+    )
+    expect(screen.getByTestId('cy-hint')).toHaveTextContent('Sending...')
+  })
+
   it('shows the round summary with the scoring breakdown and dismisses it', async () => {
     const user = userEvent.setup()
     renderScenario('roundEnd')

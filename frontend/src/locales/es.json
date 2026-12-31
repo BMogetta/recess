@@ -934,6 +934,7 @@
     "handEmpty": "Sin cartas en la mano",
     "hint": {
       "waiting": "Esperando a {{name}}.",
+      "sending": "Enviando...",
       "select": "Elegí una carta de la Ventanilla para tomar, cartas de la Ventanilla y de tu mano para intercambiar, o cartas de un solo tipo para vender.",
       "exchangeNoGuards": "Los Guardias Comprados se toman todos juntos y no entran en un intercambio.",
       "handFull": "Tu mano está llena (7 cartas). Vendé o intercambiá.",

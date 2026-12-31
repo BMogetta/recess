@@ -934,6 +934,7 @@
     "handEmpty": "No cards in hand",
     "hint": {
       "waiting": "Waiting for {{name}}.",
+      "sending": "Sending...",
       "select": "Pick one market card to take, market and hand cards to exchange, or hand cards of one type to sell.",
       "exchangeNoGuards": "Bribed guards are taken all together and cannot be part of an exchange.",
       "handFull": "Your hand is full (7 cards). Sell or exchange instead.",

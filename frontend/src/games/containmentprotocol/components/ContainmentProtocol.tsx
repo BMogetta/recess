@@ -57,7 +57,10 @@ export function ContainmentProtocol({
   useGameSounds(containmentProtocolSounds, state, containmentProtocolSoundEvents)
   const isSpectator = !state.players.includes(localPlayerId)
   const gameOver = isOver || state.phase === 'game_over'
-  const isMyTurn = !isSpectator && !disabled && !gameOver && currentPlayerId === localPlayerId
+  const isOwnTurn = !isSpectator && !gameOver && currentPlayerId === localPlayerId
+  // The page disables the renderer while a move is in flight, so it is still
+  // the own turn even when the player cannot act.
+  const isMyTurn = isOwnTurn && !disabled
 
   const [selectedCard, setSelectedCard] = useState<number | null>(null)
   const [clueTarget, setClueTarget] = useState<string | null>(null)
@@ -112,7 +115,7 @@ export function ContainmentProtocol({
     <div
       ref={statusRef}
       className={styles.statusBar}
-      data-turn={isMyTurn || undefined}
+      data-turn={isOwnTurn || undefined}
       data-over={gameOver || undefined}
     >
       {notes}
@@ -121,7 +124,7 @@ export function ContainmentProtocol({
           t={t}
           state={state}
           currentPlayerId={currentPlayerId}
-          isMyTurn={isMyTurn}
+          isOwnTurn={isOwnTurn}
           gameOver={gameOver}
           name={name}
           colorName={colorName}
@@ -425,7 +428,7 @@ function StatusLine({
   t,
   state,
   currentPlayerId,
-  isMyTurn,
+  isOwnTurn,
   gameOver,
   name,
   colorName,
@@ -433,7 +436,7 @@ function StatusLine({
   t: TFunction
   state: ContainmentProtocolState
   currentPlayerId: string
-  isMyTurn: boolean
+  isOwnTurn: boolean
   gameOver: boolean
   name: (id: string) => string
   colorName: ColorName
@@ -463,7 +466,7 @@ function StatusLine({
   }
   let turn = ''
   if (!gameOver) {
-    turn = isMyTurn
+    turn = isOwnTurn
       ? t('containmentprotocol.yourTurn')
       : t('containmentprotocol.turnOf', { name: name(currentPlayerId) })
   }

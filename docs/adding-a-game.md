@@ -318,6 +318,8 @@ mygame: MyGameRenderer,
 { id: 'mygame', label: 'My Game', component: MyGameRules },
 ```
 
+The game page sets `disabled` whenever the local player cannot act, including while their own move request is in flight. Gate input on it, but derive turn wording (status line, hints) from `currentPlayerId === localPlayerId`: on the own turn with `disabled` set, say the move is sending (or keep "Your turn"), never "Waiting for" with the player's own name.
+
 Both `GAME_RENDERERS` and `GAME_RULES` are consumed dynamically — `features/game/`, `features/game/Replay.tsx`, and `ui/RulesModal.tsx` only know the registry contract, not your specific game.
 
 The rulebook (`ui/RulesModal.tsx`) lists every `GAME_RULES` entry in a searchable index named from `lobby.gameNames.<id>` (falling back to `label`). Opened from a game, replay or room page it shows that game's rules; elsewhere it reopens the last game viewed in the browser session.
