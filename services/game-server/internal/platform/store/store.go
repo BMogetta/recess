@@ -346,10 +346,11 @@ type Store interface {
 	// turn timeout configured, plus solo sessions (they have a ready timer
 	// until they start). Used by TurnTimer.ReschedulePending on startup.
 	ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, error)
-	// ListSessionsOnBotTurn returns active, non-suspended casual sessions
-	// whose player on the move is a bot. Used on startup to wake the bot
-	// turns a restart interrupted.
-	ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, error)
+	// ListSessionsWithBots returns active, non-suspended casual sessions
+	// whose player on the move is a bot or that seat a bot (who may owe a
+	// move in a simultaneous phase). Used on startup to wake the bot turns a
+	// restart interrupted.
+	ListSessionsWithBots(ctx context.Context) ([]GameSession, error)
 
 	// Moves
 	RecordMove(ctx context.Context, params RecordMoveParams) (Move, error)

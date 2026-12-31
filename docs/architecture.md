@@ -274,13 +274,15 @@ A game survives a game-server restart: state, moves, pause and ready votes
 live in Postgres and timers in Asynq. On startup `ReschedulePending` re-arms
 each started session's turn timer with the time left (sessions still in the
 ready check keep only their ready timer), and `ResumeBotTurns` wakes the bot
-on the move in every started casual session, since a bot turn is a goroutine
-that a restart loses. "Started" means every human seat has confirmed ready,
-the same rule the ready vote uses (bot confirmations never stand in for a
-human). A bot or timer move applies only on the turn it was computed for, so
-a turn picked up twice (two replicas, or a timer and a restart) lands once.
-The restart test (`restart_pg_test.go` in the runtime package) stops one
-service mid-game and checks every kind of game on a fresh one.
+on the move in every started casual session (in a simultaneous phase, every
+bot without a commit), since a bot turn is a goroutine that a restart loses.
+"Started" means every human seat has confirmed ready, the same rule the ready
+vote uses (bot confirmations never stand in for a human). A bot or timer move
+applies only on the turn it was computed for, so a turn picked up twice (two
+replicas, or a timer and a restart) lands once.
+The restart tests (`restart_pg_test.go` and `restart_phase_pg_test.go` in the
+runtime package) stop one service mid-game and check every kind of game on a
+fresh one.
 
 ## Rematch votes
 

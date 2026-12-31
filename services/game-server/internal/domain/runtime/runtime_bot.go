@@ -186,35 +186,45 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 	svc.fireBots(ctx, hub, session, state)
 }
 
-// ResumeBotTurns wakes the bot on the move in every casual session that has
-// one. Call it on startup: a bot turn lives in a goroutine, so a restart in
-// the middle of one loses it, and nothing else wakes a bot that is on the
-// move. Sessions still in the ready check are left alone; the last ready
-// vote starts them. A bot that another replica is already playing gets a
-// second turn computed, but playBotTurn applies a move only on the turn it
-// read, so at most one of them lands.
+// ResumeBotTurns wakes the bots on the move in every casual session that has
+// any: the bot on the move in a turn-based state, or every bot of a
+// simultaneous phase that has not committed yet. Call it on startup: a bot
+// turn lives in a goroutine, so a restart in the middle of one loses it, and
+// nothing else wakes a bot that is on the move. Sessions still in the ready
+// check are left alone; the last ready vote starts them. A bot that another
+// replica is already playing gets a second turn computed, but playBotTurn
+// applies a move only on the turn it read (and a phase commit only once per
+// bot), so at most one of them lands.
 func (svc *Service) ResumeBotTurns(ctx context.Context, hub *ws.Hub) {
-	sessions, err := svc.store.ListSessionsOnBotTurn(ctx)
+	sessions, err := svc.store.ListSessionsWithBots(ctx)
 	if err != nil {
 		svc.log.ErrorContext(ctx, "resume bot turns: list sessions", "error", err)
 		return
 	}
 	woken := 0
 	for _, s := range sessions {
-		if !svc.sessionStarted(ctx, s) {
-			continue
-		}
 		var state engine.GameState
 		if err := json.Unmarshal(s.State, &state); err != nil {
 			continue
 		}
-		if _, err := uuid.Parse(string(state.CurrentPlayerID)); err != nil {
+		if !svc.botsOnMove(ctx, s, state) || !svc.sessionStarted(ctx, s) {
 			continue
 		}
 		svc.fireBots(ctx, hub, s, state)
 		woken++
 	}
 	svc.log.InfoContext(ctx, "resume bot turns complete", "woken", woken)
+}
+
+// botsOnMove reports whether state, session's state, may have a bot to wake:
+// it is a simultaneous phase (fireBots then fires only its uncommitted bots),
+// or the player on the move is a bot.
+func (svc *Service) botsOnMove(ctx context.Context, session store.GameSession, state engine.GameState) bool {
+	if game, err := svc.registry.Get(session.GameID); err == nil && len(engine.SimultaneousPlayers(game, state)) > 0 {
+		return true
+	}
+	current, err := uuid.Parse(string(state.CurrentPlayerID))
+	return err == nil && svc.isBot(ctx, current)
 }
 
 // sessionStarted reports whether session passed its ready check, by the rule
