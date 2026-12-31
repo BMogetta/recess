@@ -27,23 +27,26 @@ updates:
       prefix: chore
       include: scope
 
-  # Go modules — per service, grouped.
+  # Go workspace modules: shared and every service in go.work, in one entry
+  # so they bump together. Each service pulls shared in through a replace
+  # directive and builds with GOWORK=off, so a bump in shared alone leaves
+  # every service's go.mod and go.sum behind (the per-module `Tidy:` CI jobs
+  # fail, and so would the image builds). Both groups span every directory,
+  # so each run opens one PR for version updates and one for security
+  # updates. The labels are the union of what the labeler gives these paths
+  # (auth-service adds area:security). As before, a `chore` commit releases
+  # nothing.
   - package-ecosystem: gomod
-    directory: /services/game-server
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(game-server)
-
-  - package-ecosystem: gomod
-    directory: /services/auth-service
+    directories:
+      - /shared
+      - /services/auth-service
+      - /services/chat-service
+      - /services/game-server
+      - /services/match-service
+      - /services/notification-service
+      - /services/rating-service
+      - /services/user-service
+      - /services/ws-gateway
     labels: ["type:chore", "area:backend", "area:security"]
     cooldown:
       default-days: 7
@@ -51,108 +54,14 @@ updates:
       interval: weekly
     open-pull-requests-limit: 3
     groups:
-      gomod:
+      go-workspace:
+        applies-to: version-updates
+        patterns: ["*"]
+      go-workspace-security:
+        applies-to: security-updates
         patterns: ["*"]
     commit-message:
-      prefix: chore(auth-service)
-
-  - package-ecosystem: gomod
-    directory: /services/user-service
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(user-service)
-
-  - package-ecosystem: gomod
-    directory: /services/chat-service
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(chat-service)
-
-  - package-ecosystem: gomod
-    directory: /services/rating-service
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(rating-service)
-
-  - package-ecosystem: gomod
-    directory: /services/match-service
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(match-service)
-
-  - package-ecosystem: gomod
-    directory: /services/notification-service
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(notification-service)
-
-  - package-ecosystem: gomod
-    directory: /services/ws-gateway
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(ws-gateway)
-
-  - package-ecosystem: gomod
-    directory: /shared
-    labels: ["type:chore", "area:backend"]
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      gomod:
-        patterns: ["*"]
-    commit-message:
-      prefix: chore(shared)
+      prefix: chore(go)
 
   # E2E seed tool (tools/seed-test): version updates, and the commit prefix
   # that security updates for this module use.
@@ -179,9 +88,19 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # The @opentelemetry/* packages peer on each other's versions, so they
+    # move in one PR (version and security updates alike) and never through
+    # npm-dev or npm-prod.
     groups:
+      opentelemetry:
+        applies-to: version-updates
+        patterns: ["@opentelemetry/*"]
+      opentelemetry-security:
+        applies-to: security-updates
+        patterns: ["@opentelemetry/*"]
       npm-dev:
         dependency-type: development
+        exclude-patterns: ["@opentelemetry/*"]
       npm-prod:
         dependency-type: production
         exclude-patterns: ["@opentelemetry/*"]
@@ -326,6 +245,25 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore(seed-test)
+
+  # Asynqmon arm64 mirror (.github/docker/asynqmon.Dockerfile, built by
+  # asynqmon-mirror.yml). Dependabot reads any file named *.Dockerfile.
+  - package-ecosystem: docker
+    directory: /.github/docker
+    labels: ["type:chore", "area:deploy", "area:ci"]
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    # PR CI never builds this image (only a manual asynqmon-mirror.yml run
+    # does), so its bumps land untested. Golang bumps are safe under the Go 1
+    # compatibility promise; Node majors are held because the upstream ui/ is
+    # built with webpack 4 on Node 18. Bump Node by hand with a mirror run.
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: chore(asynqmon)
 
   # Migration runner image (db-migrations Job).
   - package-ecosystem: docker

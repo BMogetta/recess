@@ -229,11 +229,22 @@ in a new repository with the same name.
 - **Dependabot alerts and security updates: on.** A security update PR takes
   its commit prefix from the matching `.github/dependabot.yml` entry, so
   every directory with a manifest or Dockerfile has one (Go modules, npm
-  packages, Dockerfiles, including `tools/seed-test` and `shared/db`).
+  packages, Dockerfiles, including `tools/seed-test`, `shared/db` and the
+  Asynqmon mirror in `.github/docker`).
   Without an entry the PR subject is `Bump ...`, which breaks Conventional
   Commits. Security updates cover Go modules and npm packages; Docker
   entries only bring version updates. Add an entry when adding a directory
   with dependencies.
+- **Grouped updates.** The `go.work` modules (`shared` and every service)
+  share one gomod entry with `directories`, whose groups span all of them:
+  one PR for version updates and one for security updates, so a dependency
+  moves in every module at once. Services pull `shared` in through a
+  replace directive and build with `GOWORK=off`, so a bump in `shared`
+  alone fails their `Tidy:` jobs and image builds. A new service goes into
+  that list. In the
+  frontend, `@opentelemetry/*` packages have their own groups, since they
+  peer on each other's versions. Every entry has a 7-day `cooldown`, which
+  security updates ignore.
 - **Code scanning** is the advanced CodeQL setup in
   `.github/workflows/codeql.yml` (`security-extended`). Do not switch to
   default setup: it disables the workflow and the required `CodeQL: *`
@@ -380,7 +391,8 @@ cases with a read-only token are skipped by the job's `if`:
 
 - **Dependabot PRs**: every entry in `.github/dependabot.yml` sets `labels`
   (`type:chore` plus the same areas `labeler.yml` would give that
-  directory), so Dependabot labels its own PRs. That replaces Dependabot's
+  directory, the union of them for the grouped Go entry), so Dependabot
+  labels its own PRs. That replaces Dependabot's
   default `dependencies` label.
 - **Fork PRs**: label them by hand.
 
