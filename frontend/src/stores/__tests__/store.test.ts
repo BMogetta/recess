@@ -208,6 +208,43 @@ describe('queue state', () => {
     expect(useQueueStore.getState().estimatedWaitSecs).toBeNull()
   })
 
+  it('setJoined enters the queue with the estimate from the join answer', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setJoined(epoch, 1000, 30)
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.Queued,
+      queueJoinedAt: 1000,
+      estimatedWaitSecs: 30,
+      matchId: null,
+    })
+  })
+
+  it('setJoined drops an answer that arrives after match_found', () => {
+    // The matchmaker can pair the player between the enqueue and the HTTP
+    // answer reaching the client; the late answer must not hide the proposal.
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setMatchFound('m1')
+    useQueueStore.getState().setJoined(epoch, Date.now(), 30)
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+    expect(useQueueStore.getState().matchId).toBe('m1')
+  })
+
+  it('setJoined drops an answer that arrives after the game started', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setMatchFound('m1')
+    useQueueStore.getState().clearQueue() // match_ready
+    useQueueStore.getState().setJoined(epoch, Date.now(), 30)
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Idle)
+  })
+
+  it('setJoined replaces a stale match_found left from before the request', () => {
+    useQueueStore.getState().setMatchFound('old')
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setJoined(epoch, Date.now(), 30)
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Queued)
+    expect(useQueueStore.getState().matchId).toBeNull()
+  })
+
   it('setQueued clears any previous matchId', () => {
     useQueueStore.getState().setMatchFound('old-match')
     useQueueStore.getState().setQueued(Date.now())

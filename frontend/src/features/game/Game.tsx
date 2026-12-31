@@ -34,7 +34,7 @@ export function Game({ sessionId }: { sessionId: string }) {
   const player = useAppStore(s => s.player)!
   const gateway = useSocketStore(s => s.gateway)
   const leaveRoom = useRoomStore(s => s.leaveRoom)
-  const setQueued = useQueueStore(s => s.setQueued)
+  const setJoined = useQueueStore(s => s.setJoined)
   const isSpectator = useRoomStore(s => s.isSpectator)
   const socketStatus = useRoomStore(s => s.roomSocketStatus)
 
@@ -166,8 +166,9 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   const backToQueue = useMutation({
     mutationFn: () => queue.join(player.id),
-    onSuccess: res => {
-      setQueued(Date.now(), res.estimated_wait_secs)
+    onMutate: () => useQueueStore.getState().queueEpoch,
+    onSuccess: (res, _vars, epoch) => {
+      setJoined(epoch, Date.now(), res.estimated_wait_secs)
       leaveRoom()
       navigate({ to: '/' })
     },
