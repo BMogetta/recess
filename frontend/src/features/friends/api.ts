@@ -1,6 +1,10 @@
-import { request } from '@/lib/api'
-import type { DmConversation, FriendshipView, PlayerSearchResult } from '@/lib/schema-generated.zod'
-import type { AvatarSpec } from '@/ui/avatar'
+import { request, validatedRequest } from '@/lib/api'
+import {
+  type DmConversation,
+  type FriendshipView,
+  listBlockedPlayersResponseSchema,
+  type PlayerSearchResult,
+} from '@/lib/schema-generated.zod'
 
 // Re-export for convenience so consumers don't need to know the source.
 // Preserve existing name casing used by consumers.
@@ -60,18 +64,13 @@ export { dm } from '@/features/room/api'
 
 // --- Blocks ------------------------------------------------------------------
 
-export interface BlockedPlayer {
-  id: string
-  username: string
-  /**
-   * The avatar the list the player was blocked from carried. Missing when
-   * that place had none; the Settings row then loads it from the profile.
-   */
-  avatar?: AvatarSpec
-  blocked_at: string
-}
+export type { BlockedPlayer } from '@/lib/schema-generated.zod'
 
 export const blocks = {
+  /** The players the caller blocked, newest first. Only the owner may read it. */
+  list: (playerId: string) =>
+    validatedRequest(listBlockedPlayersResponseSchema, `/players/${playerId}/blocks`),
+
   block: (playerId: string, targetId: string) =>
     request<unknown>(`/players/${playerId}/block/${targetId}`, { method: 'POST' }),
 

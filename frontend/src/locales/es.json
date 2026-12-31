@@ -186,7 +186,8 @@
       "quiet": "Silencio de {{start}} a {{end}}",
       "notifications": "{{on}} de {{total}} activas, sonido {{sound}}",
       "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}"
-    }
+    },
+    "blockedPlayersError": "No pudimos cargar tus jugadores bloqueados."
   },
   "lobby": {
     "openRooms": "Salas abiertas",

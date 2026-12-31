@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type PlayerSettingMap } from '@/lib/api'
@@ -8,6 +8,7 @@ import { applyPreferences } from '@/lib/preferences'
 import { applySkin, SKINS } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
+import { defaultAvatarSpec } from '@/ui/avatar'
 import { categorySummaries, Settings } from '../Settings'
 import { ToastProvider } from '../Toast'
 
@@ -43,6 +44,17 @@ vi.mock('@/lib/api', async importOriginal => {
     },
   }
 })
+
+// The block list comes from user-service; each test sets what it returns.
+const mockListBlocks = vi.fn().mockResolvedValue([])
+const mockUnblock = vi.fn().mockResolvedValue(undefined)
+vi.mock('@/features/friends/api', () => ({
+  blocks: {
+    list: (...args: unknown[]) => mockListBlocks(...args),
+    block: vi.fn(),
+    unblock: (...args: unknown[]) => mockUnblock(...args),
+  },
+}))
 
 vi.mock('@/lib/skins', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/skins')>()
@@ -603,5 +615,73 @@ describe('preferences', () => {
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } })
     fireEvent.change(screen.getByLabelText('Until'), { target: { value: '22:00' } })
     expect(screen.getByRole('status')).toHaveTextContent('Start and end are the same time')
+  })
+})
+
+describe('blocked players', () => {
+  it('lists every blocked player from the server after a reload, and unblocks', async () => {
+    // A fresh query cache stands for a reload: nothing was blocked in this
+    // browser session, the list still comes back.
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-bob',
+        username: 'bob',
+        avatar: defaultAvatarSpec('p-bob'),
+        blocked_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        player_id: 'p-eve',
+        username: 'eve',
+        avatar: defaultAvatarSpec('p-eve'),
+        blocked_at: '2026-11-01T00:00:00Z',
+      },
+    ])
+    renderSettings()
+    openCategory('Privacy and safety')
+    expect(await screen.findByTestId('blocked-player-p-bob')).toHaveTextContent('bob')
+    expect(screen.getByTestId('blocked-player-p-eve')).toHaveTextContent('eve')
+    expect(mockListBlocks).toHaveBeenCalledWith('player-1')
+
+    // After the unblock the refetch returns the server's new list.
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-eve',
+        username: 'eve',
+        avatar: defaultAvatarSpec('p-eve'),
+        blocked_at: '2026-11-01T00:00:00Z',
+      },
+    ])
+    fireEvent.click(screen.getByTestId('unblock-btn-p-bob'))
+    await waitFor(() => expect(screen.queryByTestId('blocked-player-p-bob')).toBeNull())
+    expect(mockUnblock).toHaveBeenCalledWith('player-1', 'p-bob')
+    expect(screen.getByTestId('blocked-player-p-eve')).toBeInTheDocument()
+  })
+
+  it('shows the empty state when the server list is empty', async () => {
+    renderSettings()
+    openCategory('Privacy and safety')
+    await waitFor(() => expect(mockListBlocks).toHaveBeenCalled())
+    expect(screen.getByText('No blocked players')).toBeInTheDocument()
+  })
+
+  it('says when the list failed to load and retries', async () => {
+    mockListBlocks.mockRejectedValueOnce(new Error('network'))
+    renderSettings()
+    openCategory('Privacy and safety')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't load your blocked players.",
+    )
+    expect(screen.queryByText('No blocked players')).toBeNull()
+
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-bob',
+        username: 'bob',
+        avatar: defaultAvatarSpec('p-bob'),
+        blocked_at: '2026-12-01T00:00:00Z',
+      },
+    ])
+    fireEvent.click(screen.getByTestId('blocked-players-retry'))
+    expect(await screen.findByTestId('blocked-player-p-bob')).toBeInTheDocument()
   })
 })

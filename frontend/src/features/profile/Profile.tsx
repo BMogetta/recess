@@ -61,7 +61,8 @@ export function Profile({ playerId }: { playerId: string }) {
   const { t } = useTranslation()
   const isOwnProfile = currentPlayer?.id === playerId
   const isLoading = statsLoading || profileLoading
-  const { block, unblock, isBlocked, blockPending, unblockPending } = useBlockPlayer()
+  const { block, unblock, isBlocked, blockedLoaded, blockedError, blockPending, unblockPending } =
+    useBlockPlayer()
   const blocked = isBlocked(playerId)
   const targetName = profile?.username ?? playerId.slice(0, 8)
   // The block/unblock button is disabled while the request runs, so the
@@ -106,7 +107,9 @@ export function Profile({ playerId }: { playerId: string }) {
             onEditAvatar={isOwnProfile && profile ? () => openEditor('avatar') : undefined}
             onEditProfile={isOwnProfile && profile ? () => openEditor('profile') : undefined}
           />
-          {!isOwnProfile && currentPlayer && (
+          {/* Wait for the block list, so a blocked player never shows Block.
+              If it failed, Block stays available: blocking is idempotent. */}
+          {!isOwnProfile && currentPlayer && (blockedLoaded || blockedError) && (
             <div className={styles.profileActions}>
               {blocked ? (
                 <button

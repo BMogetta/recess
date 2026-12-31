@@ -36,6 +36,7 @@ export const ROUTES: Route[] = [
   ['GET', new RegExp(`^/api/v1/players/${id}/friends/pending$`), () => F.FRIENDS_PENDING],
   ['GET', new RegExp(`^/api/v1/players/${id}/friends$`), () => F.FRIENDS],
   ['GET', new RegExp(`^/api/v1/players/${id}/mutes$`), () => []],
+  ['GET', new RegExp(`^/api/v1/players/${id}/blocks$`), () => []],
   ['GET', new RegExp(`^/api/v1/players/${id}/stats$`), () => F.STATS],
   ['GET', new RegExp(`^/api/v1/players/${id}/profile$`), () => F.PROFILE],
   ['GET', new RegExp(`^/api/v1/players/${id}/matches`), () => F.MATCHES],
