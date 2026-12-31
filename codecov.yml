@@ -74,3 +74,7 @@ ignore:
   - "**/*.pb.go"
   - "**/*_test.go"
   - "shared/schemas/"
+  # Startup wiring that no unit test runs: without this, a change passed
+  # through every service's main (a new shared option) fails the patch gate
+  # even when the shared code it calls is tested.
+  - "services/*/cmd/server/main.go"

@@ -57,6 +57,14 @@ type PersonalityProfile struct {
 	// The benchmark exposes it as memory = 1 - Forgetting.
 	Forgetting float64
 
+	// TiltSensitivity is the tilt axis, in [0.0, 1.0]: how fast the bot's
+	// tilt rises when its own win estimate drops between its decisions.
+	// Tilt adds to Temperature, capped at TiltMaxTemperature, and decays
+	// when the estimate improves; see Tilt for the rule. Tilt lives on the
+	// BotPlayer, one per session. 0 never tilts, exactly as a bot without
+	// the axis.
+	TiltSensitivity float64
+
 	// Response-time envelope used by the bot-runner to pace moves so humans
 	// perceive the bot as thinking rather than reacting instantly. Total
 	// delay is drawn from [MinMoveDelay, MinMoveDelay+MoveDelayJitter] and
@@ -88,9 +96,9 @@ const DefaultStyleMargin = 0.04
 func (p PersonalityProfile) Forgets(u float64) bool { return u < p.Forgetting }
 
 // Profiles contains the built-in personality presets.
-// Keys match the profile Name field. Every profile keeps Temperature and
-// StyleMargin at 0 (the best-move choice) until the axes are calibrated
-// with the bot benchmark.
+// Keys match the profile Name field. Every profile keeps Temperature,
+// StyleMargin and TiltSensitivity at 0 (the best-move choice) until the
+// axes are calibrated with the bot benchmark.
 var Profiles = map[string]PersonalityProfile{
 	"easy": {
 		Name:             "easy",
@@ -150,13 +158,23 @@ type BotConfig struct {
 	MaxThinkTime     time.Duration
 	ExplorationC     float64
 	Personality      PersonalityProfile
+
+	// Tilt is the bot's tilt in the current session. BotPlayer.DecideMove
+	// sets it to the player's own; nil (a direct search) never tilts.
+	Tilt *Tilt
 }
 
-// MoveTemperature is the temperature of the final move choice. It is the
-// profile's Temperature today; state that changes during a game (tilt) adds
-// to it here, so the search reads a single value.
+// ObserveWinEstimate feeds the bot's win estimate at a decision to its tilt,
+// before the final move choice reads MoveTemperature.
+func (c BotConfig) ObserveWinEstimate(estimate float64) {
+	c.Tilt.Observe(estimate, c.Personality.TiltSensitivity)
+}
+
+// MoveTemperature is the temperature of the final move choice: the
+// profile's Temperature plus what tilt adds, so the search reads a single
+// value. Without tilt it is exactly the profile's Temperature.
 func (c BotConfig) MoveTemperature() float64 {
-	return c.Personality.Temperature
+	return c.Personality.Temperature + c.Tilt.Temperature()
 }
 
 // DefaultConfig returns a BotConfig with the "medium" personality and

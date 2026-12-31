@@ -96,10 +96,12 @@ Details: [GitHub setup and work flow](docs/github-setup.md),
   Lisa Wischofsky, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
   rendered with [DiceBear](https://www.dicebear.com) (MIT).
 - Background music: tracks by RandomMind, Tsorthan Grove, MintoDog,
-  vitalezzz, iamoneabe and cinameng from [OpenGameArt](https://opengameart.org),
-  under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), and by
-  Kevin MacLeod, under CC BY 4.0 (full list in
-  [docs/credits.md](docs/credits.md#background-music)):
+  vitalezzz, iamoneabe, cinameng, Zane Little Music, Joth, Holizna, TAD and
+  yorgen (AustralWaves) from [OpenGameArt](https://opengameart.org), under
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), by
+  cynicmusic, under CC BY 3.0, and by Kevin MacLeod, under CC BY 4.0 (full
+  list in [docs/credits.md](docs/credits.md#background-music)):
+  - "Crystal Cave + Mysterious Ambience (seamless loop)" by cynicmusic, pixelsphere.org / The Cynic Project (https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
   - "Dances and Dames" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
   - "Deadly Roulette" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
   - "Lobby Time" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

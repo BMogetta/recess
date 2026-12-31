@@ -160,7 +160,10 @@ module name as its Codecov flag (`shared` included). Uploads to Codecov:
 `codecov/patch` is a required check in the `main protection` ruleset: it
 fails when the lines a PR changes are covered less than the base commit's
 coverage minus 1% (`target: auto`, `threshold: 1%` in `codecov.yml`). Add
-tests for the changed lines to fix it. `codecov.yml` sets `manual_trigger`:
+tests for the changed lines to fix it. Generated stubs, tests, the JSON
+schemas and each service's `cmd/server/main.go` are left out (`ignore` in
+`codecov.yml`): `main` is startup wiring no unit test runs, so put logic worth
+testing in a package it calls. `codecov.yml` sets `manual_trigger`:
 Codecov reports only when the `Codecov notify` job (`ci.yml` on PRs,
 `coverage.yml` on main) asks, after every upload of the commit, so a status
 never reflects partial coverage. The project statuses stay informational and
@@ -257,12 +260,14 @@ The config file lists configurations as a base profile plus parameters:
   it samples worlds; the run records it as `forgetting` (1 - memory) in
   each configuration's effective settings, omitted at full memory.
 - The search parameters are `iterations`, `determinizations`,
-  `exploration_c` and `temperature` (0 to 1, in expected-result points; 0
-  plays the most visited move). The personality parameters are
+  `exploration_c`, `temperature` (0 to 1, in expected-result points; 0
+  plays the most visited move) and `tilt` (0 to 1, the tilt sensitivity
+  that adds to the temperature as the bot's win estimate falls during a
+  game; 0 never tilts; recorded as `tilt_sensitivity`, omitted at 0). The personality parameters are
   `aggressiveness`, `risk_aversion` and `style_margin` (0 to 0.5; 0 turns
   root-level style off), declared by the games whose adapter implements
   `bot.Styler` (Borderwatch, Central Yard, Root Access). TicTacToe takes
-  `temperature` but no style. How the bot applies them: docs/architecture.md,
+  `temperature` and `tilt` but no style. How the bot applies them: docs/architecture.md,
   "Room bots". A style-only
   configuration sets `style_margin` with the two weights, for example
   `{"aggressiveness": 1, "risk_aversion": 0, "style_margin": 0.04}`.

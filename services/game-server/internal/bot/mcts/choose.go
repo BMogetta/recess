@@ -100,13 +100,19 @@ func stylePreference(s bot.MoveStyle, p bot.PersonalityProfile) float64 {
 
 // finalMove picks the move to play from the grown tree: the robust child
 // at temperature 0 without style, otherwise chooseFinal over the root's
-// visited moves. It returns "" when no root move was visited.
+// visited moves. It returns "" when no root move was visited. Before the
+// choice it feeds the robust child's value, the bot's win estimate, to its
+// tilt (when that child has bot.TiltMinVisits), so a drop since the last
+// decision already warms this one.
 func finalMove(rootNode *node, root bot.BotGameState, actor engine.PlayerID, rootMoves []bot.BotMove,
 	adapter bot.BotAdapter, cfg bot.BotConfig,
 ) bot.BotMove {
 	best := rootNode.mostVisited(actor, rootMoves)
 	if best == nil {
 		return ""
+	}
+	if best.visits >= bot.TiltMinVisits {
+		cfg.ObserveWinEstimate(best.wins / float64(best.visits))
 	}
 	temperature := cfg.MoveTemperature()
 	margin := cfg.Personality.StyleMargin

@@ -74,7 +74,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 			{"name": "budget", "profile": "medium", "params": {"iterations": [100, 400], "exploration_c": {"from": 0.5, "to": 1.5, "step": 0.5}}},
 			{"name": "geo", "profile": "medium", "params": {"iterations": {"from": 100, "to": 900, "factor": 3}}},
 			{"name": "fixed", "profile": "hard", "params": {"aggressiveness": 0.2, "memory": 0.25}},
-			{"name": "styled", "profile": "medium", "params": {"temperature": 0.1, "style_margin": 0.04}}
+			{"name": "styled", "profile": "medium", "params": {"temperature": 0.1, "style_margin": 0.04, "tilt": 0.5}}
 		]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("names:\n got %v\nwant %v", names, want)
 	}
-	if e := cfgs[len(cfgs)-1].Effective; e.Temperature != 0.1 || e.StyleMargin != 0.04 || e.Iterations != 500 {
+	if e := cfgs[len(cfgs)-1].Effective; e.Temperature != 0.1 || e.StyleMargin != 0.04 || e.TiltSensitivity != 0.5 || e.Iterations != 500 {
 		t.Errorf("styled: %+v", e)
 	}
 	last := cfgs[len(cfgs)-2]
@@ -116,6 +116,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":1.5}}]}`, "integer"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"risk_aversion":2}}]}`, "outside"},
 		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"temperature":1.5}}]}`, "outside"},
+		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"tilt":-0.1}}]}`, "outside"},
 		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"style_margin":0.05}}]}`, "declares no parameter"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"nope"}]}`, "unknown profile"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"random","profile":"easy"}]}`, "duplicate"},
@@ -186,7 +187,7 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 	cases := []struct{ game, config string }{
 		{"tictactoe", `{"deals": 2, "seed": 11, "configurations": [
 			{"name": "a", "profile": "easy", "params": {"iterations": 30}},
-			{"name": "b", "profile": "easy", "params": {"iterations": 60, "temperature": 0.3}}],
+			{"name": "b", "profile": "easy", "params": {"iterations": 60, "temperature": 0.3, "tilt": 1}}],
 			"mistakes": {"profile": "medium", "iterations": 200}}`},
 		{"borderwatch", `{"deals": 1, "seed": 5, "configurations": [
 			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4, "memory": 0.5}}],

@@ -366,6 +366,8 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	thinkTurn := session.MoveCount
 
 	startedAt := time.Now()
+	// A room bot plays every rematch of its room: tilt starts calm in each.
+	bp.BindSession(sessionID.String())
 	payload, err := bp.DecideMove(botCtx, state)
 	if err != nil {
 		if errors.Is(err, bot.ErrNoMoves) {

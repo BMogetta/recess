@@ -108,7 +108,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 			t.Errorf("ui_sound_profile %q: got %d, want 200", profile, code)
 		}
 	}
-	for _, music := range []string{"tavern", "lounge", "off"} {
+	for _, music := range []string{"tavern", "lounge", "retro", "nature", "off"} {
 		if code := put(fmt.Sprintf(`{"lobby_music":%q}`, music)); code != http.StatusOK {
 			t.Errorf("lobby_music %q: got %d, want 200", music, code)
 		}

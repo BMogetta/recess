@@ -8,15 +8,16 @@
  * is named after its artist and title, so a URL never changes content (the
  * sfx engine caches it for good).
  *
- * Tracks under CC BY 4.0 carry their exact credit line, which also goes in
- * docs/credits.md and the README; `music.test.ts` checks that. Tracks no
- * place plays yet stay here so they can be assigned later.
+ * Tracks under CC BY carry their exact credit line, which also goes in
+ * docs/credits.md, the README and the music LICENSE.txt; `music.test.ts`
+ * checks that. Tracks no place plays yet stay here so they can be assigned
+ * later.
  */
 
 /** Root-relative URL of a self-hosted music file. */
 const music = (file: string) => `/sfx/music/${file}.ogg`
 
-export type MusicLicence = 'cc0' | 'cc-by-4.0'
+export type MusicLicence = 'cc0' | 'cc-by-3.0' | 'cc-by-4.0'
 
 export interface MusicTrack {
   title: string
@@ -221,6 +222,84 @@ export const MUSIC_TRACKS = {
     source: 'https://opengameart.org/content/magic-puzzle-in-game-1',
     licence: 'cc0',
     file: music('mintodog-magic-puzzle-in-game-1'),
+    loopable: true,
+  },
+  'flowerbed-fields-loop': {
+    title: 'Flowerbed Fields (Loop)',
+    artist: 'Zane Little Music',
+    source: 'https://opengameart.org/content/flowerbed-fields-loop',
+    licence: 'cc0',
+    file: music('zane-little-music-flowerbed-fields-loop'),
+    loopable: true,
+  },
+  'crystal-cave': {
+    title: 'Crystal Cave + Mysterious Ambience (seamless loop)',
+    artist: 'cynicmusic',
+    source: 'https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop',
+    licence: 'cc-by-3.0',
+    credit:
+      '"Crystal Cave + Mysterious Ambience (seamless loop)" by cynicmusic, pixelsphere.org / The Cynic Project (https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)',
+    file: music('cynicmusic-crystal-cave-mysterious-ambience'),
+    loopable: true,
+  },
+  '8bit-bossa': {
+    title: '8bit Bossa',
+    artist: 'Joth',
+    source: 'https://opengameart.org/content/bossa-nova',
+    licence: 'cc0',
+    file: music('joth-8bit-bossa'),
+    loopable: false,
+  },
+  'in-the-end': {
+    title: 'In The End',
+    artist: 'Holizna',
+    source: 'https://opengameart.org/content/chill-chiptunes-collection',
+    licence: 'cc0',
+    file: music('holizna-in-the-end'),
+    loopable: false,
+  },
+  'ice-cave': {
+    title: 'Ice Cave (8 bit lofi)',
+    artist: 'TAD',
+    source: 'https://opengameart.org/content/8-bit-lofi-ice-cave',
+    licence: 'cc0',
+    file: music('tad-ice-cave-8-bit-lofi'),
+    loopable: true,
+  },
+  'rainforest-night': {
+    title: 'Rainforest Night',
+    artist: 'yorgen (AustralWaves)',
+    source:
+      'https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min',
+    licence: 'cc0',
+    file: music('yorgen-rainforest-night'),
+    loopable: true,
+  },
+  'ocean-surf': {
+    title: 'Ocean Surf',
+    artist: 'yorgen (AustralWaves)',
+    source:
+      'https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min',
+    licence: 'cc0',
+    file: music('yorgen-ocean-surf'),
+    loopable: true,
+  },
+  'night-river-crickets-and-frogs': {
+    title: 'Night River, Crickets and Frogs',
+    artist: 'yorgen (AustralWaves)',
+    source:
+      'https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min',
+    licence: 'cc0',
+    file: music('yorgen-night-river-crickets-and-frogs'),
+    loopable: true,
+  },
+  'campfire-after-rain': {
+    title: 'Campfire After Rain',
+    artist: 'yorgen (AustralWaves)',
+    source:
+      'https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min',
+    licence: 'cc0',
+    file: music('yorgen-campfire-after-rain'),
     loopable: true,
   },
 } as const satisfies Record<string, MusicTrack>

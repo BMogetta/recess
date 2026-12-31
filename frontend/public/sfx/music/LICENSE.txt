@@ -3,8 +3,21 @@ Background music (lobby music profiles and each game's music)
 Each file is named after its artist and title, so a changed track gets a new
 URL. Every file was re-encoded from the source MP3 to Ogg Opus (64 kbps) for
 gapless loops; tracks that are not loops also had leading and trailing
-silence trimmed. Nothing else was changed. docs/credits.md lists the same
-tracks.
+silence trimmed. The only other changes: Ice Cave (8 bit lofi) is a 160 s
+section of the original closed into a loop with a 1 s crossfade, and each
+yorgen (AustralWaves) field recording is a section of the long recording
+closed into a loop with a 3 s crossfade (Campfire After Rain also raised in
+level, with a limiter on the loudest crackles). docs/credits.md lists the
+same tracks.
+
+==============================================================================
+Licence: CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Attribution is required: each track below carries its exact credit line.
+
+  cynicmusic-crystal-cave-mysterious-ambience.ogg
+    "Crystal Cave + Mysterious Ambience (seamless loop)" by cynicmusic
+    Source: https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop
+    Credit: "Crystal Cave + Mysterious Ambience (seamless loop)" by cynicmusic, pixelsphere.org / The Cynic Project (https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 
 ==============================================================================
 Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
@@ -48,9 +61,17 @@ Attribution is not required; it is given here.
     "Dark City" by cinameng
     Source: https://opengameart.org/content/dark-city-0
 
+  holizna-in-the-end.ogg
+    "In The End" by Holizna, from Chill Chiptunes
+    Source: https://opengameart.org/content/chill-chiptunes-collection
+
   iamoneabe-dimly-lit.ogg
     "Dimly lit" by iamoneabe
     Source: https://opengameart.org/content/dimly-lit
+
+  joth-8bit-bossa.ogg
+    "8bit Bossa" by Joth
+    Source: https://opengameart.org/content/bossa-nova
 
   mintodog-cozy-puzzle-in-game-2.ogg
     "Cozy Puzzle In-Game 2" by MintoDog
@@ -84,6 +105,10 @@ Attribution is not required; it is given here.
     "The Old Tower Inn" by RandomMind
     Source: https://opengameart.org/content/medieval-the-old-tower-inn
 
+  tad-ice-cave-8-bit-lofi.ogg
+    "8 bit lofi - Ice Cave" by TAD
+    Source: https://opengameart.org/content/8-bit-lofi-ice-cave
+
   tsorthan-grove-corrupt-data-stream.ogg
     "Corrupt Data Stream" by Tsorthan Grove
     Source: https://opengameart.org/content/corrupt-data-stream
@@ -107,3 +132,23 @@ Attribution is not required; it is given here.
   vitalezzz-net-infiltration.ogg
     "Net Infiltration" by vitalezzz
     Source: https://opengameart.org/content/net-infiltration
+
+  yorgen-campfire-after-rain.ogg
+    "Fire After Rain Forest" by yorgen / AustralWaves
+    Source: https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+
+  yorgen-night-river-crickets-and-frogs.ogg
+    "Night River Crickets Frogs" by yorgen / AustralWaves
+    Source: https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+
+  yorgen-ocean-surf.ogg
+    "Ocean Surf Chuburna" by yorgen / AustralWaves
+    Source: https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+
+  yorgen-rainforest-night.ogg
+    "Rainforest Night Guatemala" by yorgen / AustralWaves
+    Source: https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+
+  zane-little-music-flowerbed-fields-loop.ogg
+    "Flowerbed Fields" by Zane Little Music
+    Source: https://opengameart.org/content/flowerbed-fields-loop

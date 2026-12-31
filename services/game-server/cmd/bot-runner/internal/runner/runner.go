@@ -923,6 +923,8 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 	defer cancel()
 
 	startedAt := time.Now()
+	// The runner plays many matches with one bot: tilt starts calm in each.
+	r.bot.BindSession(sessionID)
 	payload, err := r.bot.DecideMove(searchCtx, fresh.State)
 	if err != nil {
 		if errors.Is(err, botpkg.ErrNoMoves) {
