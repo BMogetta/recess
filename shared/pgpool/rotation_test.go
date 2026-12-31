@@ -2,6 +2,7 @@ package pgpool_test
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -170,5 +171,58 @@ func TestWithDSNFile_BadFileFailsWithoutLeakingCredential(t *testing.T) {
 	pool.Reset()
 	if err := pool.Ping(ctx); err == nil || !strings.Contains(err.Error(), "read database url file") {
 		t.Fatalf("missing file: got %v, want a read error", err)
+	}
+}
+
+// WithDSNFile keeps a BeforeConnect hook set before it: the earlier hook runs
+// first and its error fails the connection before the file is read.
+func TestWithDSNFile_ChainsEarlierBeforeConnect(t *testing.T) {
+	ctx := context.Background()
+	cfg, err := pgxpool.ParseConfig("postgres://old:old@localhost:5432/recess")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "database-url")
+	writeDSN(t, path, "postgres://new:secret@localhost:5432/recess")
+
+	errHook := errors.New("earlier hook failed")
+	var calls int
+	var fail bool
+	cfg.BeforeConnect = func(context.Context, *pgx.ConnConfig) error {
+		calls++
+		if fail {
+			return errHook
+		}
+		return nil
+	}
+	pgpool.WithDSNFile(path)(cfg)
+
+	cc := cfg.ConnConfig.Copy()
+	if err := cfg.BeforeConnect(ctx, cc); err != nil {
+		t.Fatalf("before connect: %v", err)
+	}
+	if calls != 1 || cc.User != "new" || cc.Password != "secret" {
+		t.Errorf("calls=%d user=%q: want the earlier hook run and the file's credential", calls, cc.User)
+	}
+
+	fail = true
+	cc = cfg.ConnConfig.Copy()
+	if err := cfg.BeforeConnect(ctx, cc); !errors.Is(err, errHook) {
+		t.Errorf("before connect = %v, want the earlier hook's error", err)
+	}
+	if cc.User != "old" {
+		t.Errorf("user = %q, want the file left unread after the earlier hook failed", cc.User)
+	}
+}
+
+// An empty path leaves the config untouched.
+func TestWithDSNFile_EmptyPathDoesNothing(t *testing.T) {
+	cfg, err := pgxpool.ParseConfig("postgres://u:p@localhost:5432/recess")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pgpool.WithDSNFile("")(cfg)
+	if cfg.BeforeConnect != nil {
+		t.Error("empty path set a BeforeConnect hook")
 	}
 }
