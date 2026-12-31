@@ -23,6 +23,34 @@ function poseBox(page: Page, index: number) {
     })
 }
 
+/** Resolves once every hand card keeps its box for 200ms. */
+async function waitForStillHand(page: Page) {
+  // One awaited loop in the page: waitForFunction does not await a promise
+  // returned by its predicate, so it cannot poll an async check.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const read = () =>
+          [...document.querySelectorAll('[data-testid^="card-hand-slot-"] [data-card-pose]')]
+            .map(el => {
+              const r = el.getBoundingClientRect()
+              return `${r.left.toFixed(1)},${r.top.toFixed(1)},${r.width.toFixed(1)}`
+            })
+            .join(' ')
+        const deadline = performance.now() + 10_000
+        let last = read()
+        const check = () => {
+          const now = read()
+          if (now === last) return resolve()
+          if (performance.now() > deadline) return reject(new Error('the hand never settled'))
+          last = now
+          setTimeout(check, 200)
+        }
+        setTimeout(check, 200)
+      }),
+  )
+}
+
 async function slotCount(page: Page) {
   return page.locator('[data-testid^="card-hand-slot-"]').count()
 }
@@ -81,10 +109,43 @@ for (const game of GAMES) {
   test(`${game}: a hovered hand card grows instantly with reduced motion`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await open(page, game, 1280, 800)
+    // Hover only once the hand has stopped moving: a late relayout or
+    // re-sort can carry the hovered card away from slot 0 or from under the
+    // pointer.
+    await waitForStillHand(page)
     const before = await poseBox(page, 0)
+    // Read the card on every frame, starting before the hover, and keep the
+    // first frame whose size differs from the resting one. A fixed delay
+    // after the hover is not enough on a loaded CI runner, where the frame
+    // that applies the new pose can come late. With reduced motion that
+    // first changed frame already shows the full size; an animated pose
+    // would show a small first step.
+    // The watcher is installed (awaited) before the hover starts; returning
+    // a plain object keeps evaluateHandle from waiting on the promise.
+    const watcher = await page.getByTestId('card-hand-slot-0').evaluateHandle(
+      (slot, restWidth) => ({
+        done: new Promise<{ inspected: boolean; width: number }>(resolve => {
+          const pose = slot.querySelector('[data-card-pose]')
+          const started = performance.now()
+          const tick = () => {
+            const width = pose?.getBoundingClientRect().width ?? 0
+            const inspected = slot.hasAttribute('data-inspected')
+            if (Math.abs(width - restWidth) > 0.5 || performance.now() - started > 15_000) {
+              resolve({ inspected, width })
+              return
+            }
+            requestAnimationFrame(tick)
+          }
+          requestAnimationFrame(tick)
+        }),
+      }),
+      before.width,
+    )
     await page.getByTestId('card-hand-slot-0').locator('[data-card-pose]').hover()
-    await page.waitForTimeout(60)
-    const after = await poseBox(page, 0)
-    expect(after.width / before.width).toBeGreaterThanOrEqual(1.2)
+    const { inspected, width } = await watcher.evaluate(w => w.done)
+    expect(inspected, 'the hovered card is inspected').toBe(true)
+    expect(width / before.width, 'first changed frame shows the full size').toBeGreaterThanOrEqual(
+      1.2,
+    )
   })
 }
