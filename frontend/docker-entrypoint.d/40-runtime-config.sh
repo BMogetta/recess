@@ -21,10 +21,10 @@ case "$token" in
     echo "$0: UNLEASH_FRONTEND_TOKEN has unexpected characters; feature flags stay at their defaults" >&2
     token=
     ;;
+  '')
+    echo "$0: no UNLEASH_FRONTEND_TOKEN; feature flags stay at their defaults" >&2
+    ;;
 esac
-if [ -z "$token" ]; then
-  echo "$0: no UNLEASH_FRONTEND_TOKEN; feature flags stay at their defaults" >&2
-fi
 
 mkdir -p "$out_dir"
 printf 'window.__RECESS_CONFIG__ = {"unleashFrontendToken":"%s"};\n' "$token" > "$out_dir/config.js.tmp"

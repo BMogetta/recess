@@ -241,7 +241,8 @@ else
   echo -e "  ${GREEN}✓${NC} /config.js carries an unleashFrontendToken"
   PASS=$((PASS + 1))
 fi
-check     "GET /flags (no token)"         401 GET  "/flags"
+# The exact refusal depends on Unleash's auth mode; it must not serve flags.
+check_not "GET /flags (no token)"         200 GET  "/flags"
 flags_body=$(curl -s -w '\n%{http_code}' -H "Authorization: $flags_token" "$BASE/flags" 2>/dev/null || true)
 if [ "$(printf '%s' "$flags_body" | tail -n 1)" = "200" ] && printf '%s' "$flags_body" | grep -q '"toggles"'; then
   echo -e "  ${GREEN}✓${NC} GET /flags with the frontend token returns toggles"
@@ -251,15 +252,18 @@ else
   FAIL=$((FAIL + 1))
 fi
 # The rewrite always lands under /api/frontend, so the admin API stays off
-# this path even with a token.
-admin_body=$(curl -s --path-as-is -H "Authorization: $flags_token" "$BASE/flags/../api/admin/projects" 2>/dev/null || true)
-if grep -q '"projects"' <<<"$admin_body"; then
-  echo -e "  ${RED}✗${NC} the admin API answers through /flags"
-  FAIL=$((FAIL + 1))
-else
-  echo -e "  ${GREEN}✓${NC} the admin API does not answer through /flags"
-  PASS=$((PASS + 1))
-fi
+# this path even with a token. Traefik cleans plain `..` segments before
+# routing, so probe paths that still match /flags afterwards.
+for path in /flags/api/admin/projects "/flags/%2e%2e/%2e%2e/api/admin/projects" /flags/admin; do
+  admin_body=$(curl -s --path-as-is -H "Authorization: $flags_token" "$BASE$path" 2>/dev/null || true)
+  if grep -qE '"projects"|<title>Unleash' <<<"$admin_body"; then
+    echo -e "  ${RED}✗${NC} GET $path reaches the Unleash admin API or UI"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET $path does not reach the Unleash admin API or UI"
+    PASS=$((PASS + 1))
+  fi
+done
 echo ""
 
 # -- frontend (priority 1) ----------------------------------------------------
