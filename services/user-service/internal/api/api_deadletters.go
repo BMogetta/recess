@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 	deadletterv1 "github.com/recess/shared/proto/deadletter/v1"
 )
@@ -142,9 +143,9 @@ func listOwner(ctx context.Context, o DeadLetterOwner) deadLetterService {
 // Every attempt that reaches the owner is audited with its outcome, failed
 // ones included: a replay may have run part of a handler before failing.
 func handleDeadLetterAction(st store.Store, owners []DeadLetterOwner, replay bool) http.HandlerFunc {
-	action, verb := "dead_letter_discarded", "discard"
+	action, verb := audit.ActionDeadLetterDiscarded, "discard"
 	if replay {
-		action, verb = "dead_letter_replayed", "replay"
+		action, verb = audit.ActionDeadLetterReplayed, "replay"
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req deadLetterActionRequest
@@ -208,7 +209,13 @@ func handleDeadLetterAction(st store.Store, owners []DeadLetterOwner, replay boo
 		if err != nil {
 			details["error"] = status.Convert(err).Message()
 		}
-		logAudit(r.Context(), st, callerID, action, "dead_letter", req.Service+"/"+req.Kind+"/"+req.Source+"/"+req.ID, details)
+		logAudit(r.Context(), st, store.AuditEntry{
+			ActorID:    callerID,
+			Action:     action,
+			TargetType: "dead_letter",
+			TargetID:   req.Service + "/" + req.Kind + "/" + req.Source + "/" + req.ID,
+			Details:    details,
+		})
 
 		if err != nil {
 			slog.WarnContext(r.Context(), "admin: dead letter "+verb, "service", req.Service, "source", req.Source, "id", req.ID, "error", err)

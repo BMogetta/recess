@@ -272,7 +272,7 @@ Dead letters (`GET /api/v1/admin/dead-letters`, `POST
 /api/v1/admin/dead-letters/replay` and `/discard`, manager or owner): every
 replay or discard that reaches the owning service is recorded as
 `dead_letter_replayed` or `dead_letter_discarded`, target
-`<service>/<kind>/<source>/<id>`, with `outcome` (`ok`, `failed` when a
+`<service>/<kind>/<source>/<id>`, with no reason (the outcome is the record), `outcome` (`ok`, `failed` when a
 replayed handler failed again, `replayed_not_deleted` when it succeeded but
 the entry is still listed, `not_found`, `invalid`, `unavailable`) and the
 owner's error. The API answers failures with a generic message (409, 404,
