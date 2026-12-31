@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { type CSSProperties, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { players } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
 import { AvatarBuilder, defaultAvatarSpec } from '@/ui/avatar'
+import { ConfirmDialog } from '@/ui/confirm'
 import { testId } from '@/utils/testId'
 import { AchievementGrid } from './AchievementGrid'
 import { bannerToken } from './banner'
@@ -23,6 +24,7 @@ export function Profile({ playerId }: { playerId: string }) {
   const currentPlayer = useAppStore(s => s.player)
   const [page, setPage] = useState(0)
   const [editing, setEditing] = useState<'avatar' | 'profile' | null>(null)
+  const [confirmBlock, setConfirmBlock] = useState(false)
   const { avatar: saveAvatar } = useProfileMutations(playerId)
   // Bumped each time the builder opens, so a save that finishes after the
   // builder was closed and reopened does not close the new one.
@@ -61,6 +63,20 @@ export function Profile({ playerId }: { playerId: string }) {
   const isLoading = statsLoading || profileLoading
   const { block, unblock, isBlocked, blockPending, unblockPending } = useBlockPlayer()
   const blocked = isBlocked(playerId)
+  const targetName = profile?.username ?? playerId.slice(0, 8)
+  // The block/unblock button is disabled while the request runs, so the
+  // confirmation cannot hand focus back to it. Once the request settles,
+  // focus returns to the same button (now Unblock, or Block after an error).
+  const actionRef = useRef<HTMLButtonElement>(null)
+  const refocusAction = useRef(false)
+  const wasBlockPending = useRef(false)
+  useEffect(() => {
+    if (wasBlockPending.current && !blockPending && refocusAction.current) {
+      refocusAction.current = false
+      actionRef.current?.focus()
+    }
+    wasBlockPending.current = blockPending
+  }, [blockPending])
 
   return (
     <div className={`${styles.root} page-enter`}>
@@ -94,6 +110,7 @@ export function Profile({ playerId }: { playerId: string }) {
             <div className={styles.profileActions}>
               {blocked ? (
                 <button
+                  ref={actionRef}
                   type='button'
                   className='btn btn-ghost btn-sm'
                   onClick={() => unblock(playerId)}
@@ -104,15 +121,10 @@ export function Profile({ playerId }: { playerId: string }) {
                 </button>
               ) : (
                 <button
+                  ref={actionRef}
                   type='button'
                   className={`btn btn-ghost btn-sm ${styles.blockBtn}`}
-                  onClick={() =>
-                    block({
-                      targetId: playerId,
-                      username: playerId.slice(0, 8),
-                      avatar: profile?.avatar,
-                    })
-                  }
+                  onClick={() => setConfirmBlock(true)}
                   disabled={blockPending}
                   {...testId('profile-block-btn')}
                 >
@@ -120,6 +132,20 @@ export function Profile({ playerId }: { playerId: string }) {
                 </button>
               )}
             </div>
+          )}
+          {confirmBlock && (
+            <ConfirmDialog
+              title={t('friends.blockTitle', { username: targetName })}
+              message={<p>{t('dm.blockBody', { username: targetName })}</p>}
+              confirmLabel={t('profile.block')}
+              onConfirm={() => {
+                setConfirmBlock(false)
+                refocusAction.current = true
+                block({ targetId: playerId, username: targetName, avatar: profile?.avatar })
+              }}
+              onCancel={() => setConfirmBlock(false)}
+              testId='profile-block-dialog'
+            />
           )}
         </header>
 

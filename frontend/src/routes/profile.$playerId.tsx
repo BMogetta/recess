@@ -6,6 +6,8 @@ export const Route = createFileRoute('/profile/$playerId')({
   beforeLoad: requireAuth,
   component: () => {
     const { playerId } = Route.useParams()
-    return <Profile playerId={playerId} />
+    // Keyed by player: page state (an open dialog, the match page) belongs
+    // to one profile and must not carry over to the next.
+    return <Profile key={playerId} playerId={playerId} />
   },
 })
