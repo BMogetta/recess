@@ -1,0 +1,83 @@
+/* Supply tokens, in their 24x24 drawing grid. Charged and blown pieces are
+   solid and drawn in full; spent and intact ones are outlines, so the state
+   reads without colour. */
+
+.token {
+  display: block;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Scanner lens. */
+
+.token[data-kind="scan-charged"] .body {
+  fill: color-mix(in srgb, var(--color-sheet-tint-blue) 22%, transparent);
+  stroke: var(--color-sheet-tint-blue);
+}
+
+.token[data-kind="scan-charged"] .ring {
+  stroke: var(--color-sheet-tint-blue);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.token[data-kind="scan-charged"] .sweep {
+  fill: color-mix(in srgb, var(--color-sheet-tint-blue) 55%, transparent);
+  stroke: var(--color-sheet-tint-blue);
+  stroke-width: 1;
+}
+
+.token[data-kind="scan-charged"] .core {
+  fill: var(--color-sheet-tint-blue);
+  stroke: none;
+}
+
+.token[data-kind="scan-spent"] .body {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 3 2.4;
+}
+
+.token[data-kind="scan-spent"] .ring {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+/* Cartridge fuse. */
+
+.cap {
+  stroke: var(--color-text-secondary);
+}
+
+.token[data-kind="fuse-intact"] .body {
+  stroke: var(--color-text-secondary);
+}
+
+.token[data-kind="fuse-intact"] .wire {
+  stroke: var(--color-text-secondary);
+  stroke-width: 1;
+}
+
+.token[data-kind="fuse-blown"] .body {
+  fill: color-mix(in srgb, var(--color-danger) 22%, transparent);
+  stroke: var(--color-danger);
+}
+
+.token[data-kind="fuse-blown"] .wire {
+  stroke: var(--color-danger);
+  stroke-width: 1;
+}
+
+.token[data-kind="fuse-blown"] .spark {
+  stroke: var(--color-danger);
+  stroke-width: 1.25;
+}
+
+.token[data-kind="fuse-blown"] .cap {
+  stroke: var(--color-danger);
+}

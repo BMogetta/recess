@@ -64,25 +64,6 @@
   color: var(--color-interactive);
 }
 
-.tokenTrack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.token {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  border: 1px solid var(--color-interactive-dim);
-  background: transparent;
-}
-
-.token[data-filled] {
-  background: var(--color-interactive);
-  border-color: var(--color-interactive);
-}
-
 .tokenCount {
   min-width: 28px;
   font-family: var(--font-display);

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import styles from './LobbyPreview.module.css'
 import { ModuleCard } from './ModuleCard'
+import { SupplyToken } from './SupplyToken'
 import type { HandCard } from './types'
 
 /** Tops of the system stacks built so far. */
@@ -83,11 +84,10 @@ export function ContainmentProtocolLobbyPreview({
           />
           <span className={styles.scan}>
             {Array.from({ length: SCAN_TOKENS }, (_, i) => (
-              <span
+              <SupplyToken
                 // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional
                 key={i}
-                className={styles.token}
-                data-spent={i >= SCAN_LEFT || undefined}
+                kind={i < SCAN_LEFT ? 'scan-charged' : 'scan-spent'}
               />
             ))}
           </span>

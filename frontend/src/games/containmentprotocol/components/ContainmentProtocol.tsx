@@ -25,6 +25,7 @@ import {
   turnOrder,
 } from './logic'
 import { ModuleCard, ModuleKnowledge } from './ModuleCard'
+import { SupplyToken } from './SupplyToken'
 import { containmentProtocolSoundEvents, containmentProtocolSounds } from './sounds'
 import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
 
@@ -491,7 +492,7 @@ function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState 
         <span className={styles.tokens} aria-hidden='true'>
           {Array.from({ length: state.max_clues }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional and identical
-            <span key={i} className={styles.scanToken} data-spent={i >= state.clues} />
+            <SupplyToken key={i} kind={i < state.clues ? 'scan-charged' : 'scan-spent'} />
           ))}
         </span>
         <span className={styles.tokenCount} aria-hidden='true'>
@@ -510,10 +511,11 @@ function Supplies({ t, state }: { t: TFunction; state: ContainmentProtocolState 
         <span className={styles.tokens} aria-hidden='true'>
           {Array.from({ length: state.max_faults }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional and identical
-            <span key={i} className={styles.faultToken} data-triggered={i < state.faults}>
-              ⚡
-            </span>
+            <SupplyToken key={i} kind={i < state.faults ? 'fuse-blown' : 'fuse-intact'} />
           ))}
+        </span>
+        <span className={styles.tokenCount} aria-hidden='true'>
+          {state.faults}/{state.max_faults}
         </span>
       </div>
       {state.final_round && state.phase !== 'game_over' && (

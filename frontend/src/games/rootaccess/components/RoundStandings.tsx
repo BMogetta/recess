@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
+import { AccessTokenTrack } from './AccessToken'
 import styles from './RoundStandings.module.css'
 
 /** @package */
@@ -38,16 +39,7 @@ export function RoundStandings({ rows, winnerTag }: Props) {
           <li key={p.id} className={styles.playerRow} data-winner={p.isWinner || undefined}>
             <span className={styles.playerName}>{p.username}</span>
             {p.isWinner && <span className={styles.winnerTag}>{winnerTag}</span>}
-            <span className={styles.tokenTrack} aria-hidden='true'>
-              {Array.from({ length: p.tokensToWin }).map((_, i) => (
-                <span
-                  // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional slots
-                  key={i}
-                  className={styles.token}
-                  data-filled={i < p.tokens || undefined}
-                />
-              ))}
-            </span>
+            <AccessTokenTrack count={p.tokens} total={p.tokensToWin} size='sm' />
             <span className={styles.tokenCount}>
               <span className={styles.srOnly}>{t('rootaccess.summary.tokens')} </span>
               {t('rootaccess.tokenCount', { current: p.tokens, total: p.tokensToWin })}
