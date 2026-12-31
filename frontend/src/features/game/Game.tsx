@@ -124,7 +124,7 @@ export function Game({ sessionId }: { sessionId: string }) {
   const ratingChange = useRatingChange({
     playerId: player.id,
     gameId: session?.game_id ?? '',
-    startedAt: session?.started_at,
+    sessionId,
     enabled: gameOver.isOver && !isSpectator && session?.mode === 'ranked',
   })
 

@@ -394,9 +394,16 @@ Producer + Worker helpers live in `shared/streams/`.
 
 | Group | Action |
 |---|---|
-| `rating-service` | Update `ratings` + `rating_history` (ranked only) |
+| `rating-service` | Update `ratings` + `rating_history` (ranked only), one history row per player keyed by `session_id` |
 | `user-service` | Evaluate achievement progress, persist it and enqueue `notification:achievement-unlocked` through `users.task_outbox` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
+
+rating-service stores the event's `session_id` on every `rating_history`
+row it writes, and `GET /api/v1/players/{id}/ratings/{game_id}/history`
+returns it as `points[].session_id` (required, `defs/rating_point.json`).
+The end of match summary finds the finished session's point by that id
+instead of by time, so a game rated late is never shown as another game's
+change.
 
 **Payload:** session_id, result_id, room_id, game_id, mode, ended_by
 (`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),

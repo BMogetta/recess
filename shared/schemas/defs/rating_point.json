@@ -2,11 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/rating_point.json",
   "title": "RatingPoint",
-  "description": "The public (display) rating right after one rated game, rounded to a whole point. created_at is when rating-service processed the game.",
+  "description": "The public (display) rating right after one rated game, rounded to a whole point. session_id is the game session that produced it; created_at is when rating-service processed the game.",
   "type": "object",
   "properties": {
+    "session_id": { "type": "string", "format": "uuid" },
     "created_at": { "type": "string", "format": "date-time" },
     "rating": { "type": "number" }
   },
-  "required": ["created_at", "rating"]
+  "required": ["session_id", "created_at", "rating"]
 }

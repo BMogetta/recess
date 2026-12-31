@@ -424,6 +424,9 @@ How a session becomes an update:
   could already do the same. The replay matches what the engine stored as
   long as the convergence rate has not changed since those games. Point
   times are when rating-service processed the game, not when it ended.
+  Each point carries the `session_id` of the game that produced it (stored
+  on every `rating_history` row since migration 008), which the end of
+  match summary uses to show the change of exactly the finished session.
 
 Per game player stats come from game-server, which owns the results:
 `GET /api/v1/players/{id}/stats/games` (public, like the profile) returns,

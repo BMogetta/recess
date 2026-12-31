@@ -147,7 +147,7 @@ export type PlayerStats = z.infer<typeof playerStatsSchema>
 export const quickReactionKindSchema = z.enum(["hello","good_game","nice_move","wow","oops","thanks"]).describe("A preset reaction a player can send during a game. The frontend maps each to its glyph and translated label.")
 export type QuickReactionKind = z.infer<typeof quickReactionKindSchema>
 
-export const ratingPointSchema = z.object({ "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game, rounded to a whole point. created_at is when rating-service processed the game.")
+export const ratingPointSchema = z.object({ "session_id": z.string().uuid(), "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game, rounded to a whole point. session_id is the game session that produced it; created_at is when rating-service processed the game.")
 export type RatingPoint = z.infer<typeof ratingPointSchema>
 
 export const readyVoteResultSchema = z.object({ "all_ready": z.boolean(), "ready_players": z.array(z.string()), "required": z.number().int() })

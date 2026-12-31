@@ -462,7 +462,11 @@ export const RATING_HISTORY: GetRatingHistoryResponse = (() => {
   let rating = 1532
   const points = steps.map((step, i) => {
     rating += step
-    return { created_at: at(60 * 24 * (steps.length - i)), rating }
+    return {
+      session_id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      created_at: at(60 * 24 * (steps.length - i)),
+      rating,
+    }
   })
   return { player_id: ME.id, game_id: 'rootaccess', start_rating: 1532, points, total: 61 }
 })()
