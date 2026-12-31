@@ -42,6 +42,12 @@ var (
 	// ErrSoloRanked is returned when a solo room is asked to start in ranked
 	// mode. A solo run has no opponent and is never rated.
 	ErrSoloRanked = errors.New("solo sessions cannot be played ranked")
+	// ErrGameAlreadyStarted is returned by StartGame and StartRematch when
+	// the room's game is already running: the room is in progress, or
+	// another start created the room's active session first (the database
+	// allows one per room). It wraps ErrRoomNotWaiting, since the room is no
+	// longer waiting either way.
+	ErrGameAlreadyStarted = fmt.Errorf("game already started: %w", ErrRoomNotWaiting)
 )
 
 // RoomViewPlayer combines full player data with room-specific metadata.
@@ -314,8 +320,8 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 	if err != nil {
 		return store.GameSession{}, ErrRoomNotFound
 	}
-	if room.Status != store.RoomStatusWaiting {
-		return store.GameSession{}, ErrRoomNotWaiting
+	if err := checkStartable(room); err != nil {
+		return store.GameSession{}, err
 	}
 	if room.OwnerID != requesterID {
 		return store.GameSession{}, ErrNotOwner
@@ -338,10 +344,23 @@ func (svc *Service) StartRematch(ctx context.Context, roomID uuid.UUID, mode sto
 	if err != nil {
 		return store.GameSession{}, ErrRoomNotFound
 	}
-	if room.Status != store.RoomStatusWaiting {
-		return store.GameSession{}, ErrRoomNotWaiting
+	if err := checkStartable(room); err != nil {
+		return store.GameSession{}, err
 	}
 	return svc.startGame(ctx, room, mode, true)
+}
+
+// checkStartable returns nil for a waiting room, ErrGameAlreadyStarted for a
+// room whose game is running and ErrRoomNotWaiting otherwise.
+func checkStartable(room store.Room) error {
+	switch room.Status {
+	case store.RoomStatusWaiting:
+		return nil
+	case store.RoomStatusInProgress:
+		return ErrGameAlreadyStarted
+	default:
+		return ErrRoomNotWaiting
+	}
 }
 
 // startGame creates the session of a waiting room once the caller is
@@ -474,6 +493,11 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 		} else {
 			session, err = tx.CreateGameSession(ctx, roomID, room.GameID, stateJSON, effectiveTimeout, mode)
 		}
+		if errors.Is(err, store.ErrActiveSessionExists) {
+			// Another start passed the waiting check at the same time and
+			// inserted first: this one lost the race.
+			return ErrGameAlreadyStarted
+		}
 		if err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
@@ -482,6 +506,9 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 		}
 		return nil
 	})
+	if errors.Is(err, ErrGameAlreadyStarted) {
+		return store.GameSession{}, ErrGameAlreadyStarted
+	}
 	if err != nil {
 		return store.GameSession{}, fmt.Errorf("StartGame: %w", err)
 	}

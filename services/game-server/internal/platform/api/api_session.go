@@ -413,6 +413,14 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 			// has no owner check. It keeps the original mode and refuses
 			// ranked, which VoteRematch already rejects upstream.
 			newSession, err := lobbySvc.StartRematch(r.Context(), roomID, sessionMode)
+			if errors.Is(err, lobby.ErrGameAlreadyStarted) {
+				// The owner pressed Start while the room was waiting for this
+				// rematch, and that start won: the players already got its
+				// session_started, so no rematch_ready sends them back.
+				slog.InfoContext(r.Context(), "rematch: game already started", "room_id", roomID)
+				writeError(w, http.StatusConflict, gameAlreadyStartedMsg)
+				return
+			}
 			if err != nil {
 				slog.Error("rematch: auto-start failed", "room_id", roomID, "error", err)
 				// Fall back to sending players to the room.

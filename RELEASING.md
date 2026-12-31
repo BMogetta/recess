@@ -136,6 +136,32 @@ config and a seed version in the manifest.
 
 5. ArgoCD picks up the bumps on its next poll (~3 min) and syncs the new tags.
 
+### What runs when the release PR merges
+
+The release PR itself runs every pull request check, like any other PR:
+`paths-ignore` in `ci.yml` applies only to pushes.
+
+On the push to `main`, CI is skipped when every changed file is a
+`CHANGELOG.md`, `.release-please-manifest.json` or
+`release-please-config.json` (`paths-ignore` in `ci.yml`). The Go services
+use release type `go`, which changes only the changelog, but the frontend
+uses release type `node`, which also bumps `frontend/package.json` and
+`frontend/package-lock.json`. So:
+
+- A release that includes the frontend runs CI on the merge push. Its
+  change detection selects the frontend, and the `CD` job then builds
+  `:latest` / `:<sha>` images for the frontend and every released service
+  (see "Main builds" below).
+- A release of services only skips CI, and CD with it. The changelog
+  changes are picked up by the next push to `main` that runs CI, whose CD
+  diff runs from the last build and rebuilds those services then.
+
+The other `push` workflows on `main` have no `paths-ignore` and run on
+every release merge: Release Please (which creates the tags), E2E, CodeQL
+and Scorecard. Path-filtered ones (`govulncheck.yml`,
+`db-migrate-image.yml`, `trivy-images.yml`) never match a release PR.
+`release.yml` runs once per tag, whatever CI does.
+
 Releases are safe to run in parallel. `release.yml` serializes runs only
 per tag; runs for different components race on the push to
 `recess-deploy/main`, and the bump step handles that: when the push is
@@ -234,9 +260,12 @@ current run's CD instead of interrupting an image push.
 
 Consequences of diffing against the last build:
 
-- Release PR merges skip CI (`paths-ignore` in `ci.yml`), so their
-  `CHANGELOG.md` and `frontend/package.json` changes land in the next push's
-  diff and rebuild every released component once. Build time only.
+- A release merge rebuilds every released component once, on that push or
+  the next one. Build time only. Each service's `CHANGELOG.md` sits in its
+  filter group (`services/<component>/**`), and the frontend's
+  `package.json` in the frontend group. Whether CI, and with it CD, runs on
+  the merge itself depends on the components released: see "What runs when
+  the release PR merges".
 - While one component keeps failing (for example a new fixable CVE in the
   Trivy gate), every automatic run is red, the base does not move, and each
   push rebuilds everything changed since the last green run. Fix the failure

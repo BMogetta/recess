@@ -41,6 +41,10 @@ func TestListPlayerGameStats(t *testing.T) {
 		if _, err := s.CreateGameResult(ctx, params); err != nil {
 			t.Fatalf("CreateGameResult %s %s: %v", gameID, ownerOutcome, err)
 		}
+		// Finished, so the room's next game can start.
+		if err := s.FinishSession(ctx, session.ID); err != nil {
+			t.Fatalf("FinishSession: %v", err)
+		}
 	}
 	win, loss, draw := store.OutcomeWin, store.OutcomeLoss, store.OutcomeDraw
 

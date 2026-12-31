@@ -2,6 +2,7 @@ package lobby_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -189,8 +190,11 @@ func TestStartGame_AlreadyStarted(t *testing.T) {
 	_, _ = svc.StartGame(context.Background(), view.Room.ID, owner.ID, store.SessionModeCasual)
 
 	_, err := svc.StartGame(context.Background(), view.Room.ID, owner.ID, store.SessionModeCasual)
-	if err != lobby.ErrRoomNotWaiting {
-		t.Errorf("expected ErrRoomNotWaiting, got %v", err)
+	if !errors.Is(err, lobby.ErrGameAlreadyStarted) {
+		t.Errorf("expected ErrGameAlreadyStarted, got %v", err)
+	}
+	if !errors.Is(err, lobby.ErrRoomNotWaiting) {
+		t.Errorf("ErrGameAlreadyStarted should still match ErrRoomNotWaiting, got %v", err)
 	}
 }
 
@@ -286,7 +290,7 @@ func TestStartRematch_RoomNotWaiting(t *testing.T) {
 		t.Fatalf("StartRematch: %v", err)
 	}
 
-	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual); err != lobby.ErrRoomNotWaiting {
-		t.Fatalf("expected ErrRoomNotWaiting, got %v", err)
+	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual); !errors.Is(err, lobby.ErrGameAlreadyStarted) {
+		t.Fatalf("expected ErrGameAlreadyStarted, got %v", err)
 	}
 }
