@@ -33,6 +33,13 @@ import { SettingsSummary } from './components/SettingsSummary'
 import styles from './Room.module.css'
 import { useCompactLayout } from './useCompactLayout'
 
+/** Settings that only matter with other players at the table. */
+const SOLO_HIDDEN_SETTINGS = new Set([
+  'first_mover_policy',
+  'first_mover_seat',
+  'rematch_first_mover_policy',
+])
+
 export function Room({ roomId }: { roomId: string }) {
   const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
@@ -348,24 +355,40 @@ export function Room({ roomId }: { roomId: string }) {
   const isParticipant = view.players.some(p => p.id === player.id)
   const isSpectator = !isParticipant
   const isOwner = !isSpectator && ownerId === player.id
-  // Every game needs at least two seats filled, and some need more.
-  const minPlayers = Math.max(2, gameInfo?.min_players ?? 2)
+  // A solo room is created with one seat (max_players 1): nobody can join it,
+  // so it has no invite, no bots and no first mover choice, and one seat starts.
+  const isSolo = room.max_players === 1
+  // Every table needs at least two seats filled, and some need more.
+  const minPlayers = isSolo ? 1 : Math.max(2, gameInfo?.min_players ?? 2)
   // Until the game's minimum is known, do not offer a start the server may refuse.
-  const canStart = isOwner && gameInfo !== null && view.players.length >= minPlayers
+  // A solo room's minimum does not depend on the game list.
+  const canStart = isOwner && (isSolo || gameInfo !== null) && view.players.length >= minPlayers
   const gameName = t(`lobby.gameNames.${room.game_id}`, {
     defaultValue: gameInfo?.name ?? room.game_id,
   })
   const isPrivate = settings.room_visibility === 'private'
   const hasOpenSlot = view.players.length < room.max_players
 
-  const visibleDescriptors = settingDescriptors.filter(s => {
-    if (s.key === 'first_mover_seat') return settings.first_mover_policy === 'fixed'
-    return true
-  })
+  const visibleDescriptors = settingDescriptors
+    .filter(s => {
+      if (isSolo && SOLO_HIDDEN_SETTINGS.has(s.key)) return false
+      if (s.key === 'first_mover_seat') return settings.first_mover_policy === 'fixed'
+      return true
+    })
+    // A solo room is never listed, so visibility only decides who may watch.
+    .map(s =>
+      isSolo && s.key === 'room_visibility'
+        ? {
+            ...s,
+            label: t('room.soloVisibilityLabel'),
+            description: t('room.soloVisibilityHint'),
+          }
+        : s,
+    )
 
   const hasSettings = visibleDescriptors.length > 0
 
-  const showBotButton = isOwner && gameHasBotAdapter && botProfiles.length > 0
+  const showBotButton = isOwner && !isSolo && gameHasBotAdapter && botProfiles.length > 0
   // The server seats a new bot at the lowest free seat, and bots are
   // numbered by seat, so preview the number it will get there.
   const takenSeats = new Set(view.players.map((p, i) => p.seat ?? i))
@@ -382,7 +405,7 @@ export function Room({ roomId }: { roomId: string }) {
       id: 'invite' as const,
       label: t('room.invite'),
       icon: InviteIcon,
-      visible: isParticipant,
+      visible: isParticipant && !isSolo,
     },
     {
       id: 'settings' as const,
@@ -463,11 +486,16 @@ export function Room({ roomId }: { roomId: string }) {
         <RoomHeader
           gameName={gameName}
           playerRange={
-            gameInfo ? formatPlayerCount(t, gameInfo.min_players, gameInfo.max_players) : null
+            isSolo
+              ? formatPlayerCount(t, 1, 1)
+              : gameInfo
+                ? formatPlayerCount(t, gameInfo.min_players, gameInfo.max_players)
+                : null
           }
           code={room.code}
           isPrivate={isPrivate}
           isCooperative={gameInfo?.cooperative === true}
+          isSolo={isSolo}
           isSpectator={isSpectator}
         />
 
@@ -502,6 +530,7 @@ export function Room({ roomId }: { roomId: string }) {
             <RoomActions
               isSpectator={isSpectator}
               isOwner={isOwner}
+              isSolo={isSolo}
               canStart={canStart}
               starting={starting}
               startError={startError}

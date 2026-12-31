@@ -71,8 +71,11 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     }
   }, [queueStatus, queueJoinedAt])
 
+  // Solo rooms (one seat, never listed) exist only for games that offer them.
+  const offersSolo = gameList.some(g => g.id === effectiveGame && g.solo === true)
+
   const createRoom = useMutation({
-    mutationFn: () => rooms.create(effectiveGame, player.id),
+    mutationFn: (solo: boolean) => rooms.create(effectiveGame, player.id, undefined, solo),
     onSuccess: view => {
       qc.invalidateQueries({ queryKey: keys.rooms() })
       navigate({
@@ -242,15 +245,32 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
         <div className={styles.body}>
           {mode === 'casual' && (
             <div className={styles.casualBody}>
-              <button
-                type='button'
-                {...testId('create-room-btn')}
-                className='btn btn-primary'
-                onClick={() => createRoom.mutate()}
-                disabled={disabled || createRoom.isPending || !effectiveGame}
-              >
-                {createRoom.isPending ? t('lobby.creatingRoom') : `+ ${t('lobby.createRoom')}`}
-              </button>
+              <div className={styles.createRow}>
+                <button
+                  type='button'
+                  {...testId('create-room-btn')}
+                  className='btn btn-primary'
+                  onClick={() => createRoom.mutate(false)}
+                  disabled={disabled || createRoom.isPending || !effectiveGame}
+                >
+                  {createRoom.isPending && !createRoom.variables
+                    ? t('lobby.creatingRoom')
+                    : `+ ${t('lobby.createRoom')}`}
+                </button>
+                {offersSolo && (
+                  <button
+                    type='button'
+                    {...testId('play-solo-btn')}
+                    className='btn btn-ghost'
+                    onClick={() => createRoom.mutate(true)}
+                    disabled={disabled || createRoom.isPending}
+                  >
+                    {createRoom.isPending && createRoom.variables
+                      ? t('lobby.creatingRoom')
+                      : t('lobby.playSolo')}
+                  </button>
+                )}
+              </div>
 
               <div className={styles.joinRow}>
                 <input

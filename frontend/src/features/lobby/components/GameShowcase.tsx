@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { GAME_LOBBY_PREVIEWS, type LobbyPreviewVariant } from '@/games/registry'
 import type { GameInfo } from '@/lib/schema-generated.zod'
 import { Icon } from '@/ui/icons'
-import { formatPlayerCount } from '@/utils/playerCount'
+import { formatGamePlayerCount } from '@/utils/playerCount'
 import { testId } from '@/utils/testId'
 import { GAME_SHOWCASE, RANKED_GAME_ID } from '../gameShowcase'
 import styles from './GameShowcase.module.css'
@@ -148,7 +148,7 @@ export function GameShowcase({ games, selectedId, onSelect, children }: Props) {
           <ul className={styles.facts}>
             <li className={styles.fact}>
               <Icon name='users' size='sm' className={styles.factIcon} />
-              {formatPlayerCount(t, game.min_players, game.max_players)}
+              {formatGamePlayerCount(t, game)}
             </li>
             {info?.minutes && (
               <li className={styles.fact}>
@@ -199,9 +199,7 @@ export function GameShowcase({ games, selectedId, onSelect, children }: Props) {
               </span>
               <span className={styles.tileText}>
                 <span className={styles.tileName}>{nameOf(g)}</span>
-                <span className={styles.tileMeta}>
-                  {formatPlayerCount(t, g.min_players, g.max_players)}
-                </span>
+                <span className={styles.tileMeta}>{formatGamePlayerCount(t, g)}</span>
               </span>
             </button>
           )
@@ -215,7 +213,7 @@ function Badges({ game }: { game: GameInfo }) {
   const { t } = useTranslation()
   const modes = GAME_SHOWCASE[game.id]?.modes ?? []
   const ranked = game.id === RANKED_GAME_ID
-  if (!ranked && !game.cooperative && modes.length === 0) return null
+  if (!ranked && !game.cooperative && !game.solo && modes.length === 0) return null
   return (
     <ul className={styles.badges} aria-label={t('lobby.showcase.badgesLabel')}>
       {ranked && (
@@ -226,6 +224,11 @@ function Badges({ game }: { game: GameInfo }) {
       {game.cooperative && (
         <li className={styles.badge} data-kind='coop' {...testId('showcase-badge-coop')}>
           {t('lobby.showcase.coop')}
+        </li>
+      )}
+      {game.solo && (
+        <li className={styles.badge} data-kind='solo' {...testId('showcase-badge-solo')}>
+          {t('lobby.showcase.solo')}
         </li>
       )}
       {modes.map(m => (

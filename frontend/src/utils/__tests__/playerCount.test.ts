@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@/lib/i18n'
-import { formatPlayerCount } from '../playerCount'
+import { formatGamePlayerCount, formatPlayerCount } from '../playerCount'
 
 describe('formatPlayerCount', () => {
   const en = i18n.getFixedT('en')
@@ -23,5 +23,19 @@ describe('formatPlayerCount', () => {
 
   it('normalizes reversed bounds', () => {
     expect(formatPlayerCount(en, 4, 2)).toBe('2–4 players')
+  })
+})
+
+describe('formatGamePlayerCount', () => {
+  const en = i18n.getFixedT('en')
+
+  it('uses the table range for a game without solo play', () => {
+    expect(formatGamePlayerCount(en, { min_players: 2, max_players: 4 })).toBe('2–4 players')
+  })
+
+  it('starts at one player for a game with solo play', () => {
+    expect(formatGamePlayerCount(en, { min_players: 2, max_players: 4, solo: true })).toBe(
+      '1–4 players',
+    )
   })
 })

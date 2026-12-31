@@ -244,6 +244,7 @@
     "noRooms": "No open rooms. Create one to get started.",
     "createRoom": "Create Room",
     "creatingRoom": "Creating...",
+    "playSolo": "Play solo",
     "joinRoom": "Join Room",
     "join": "Join",
     "joinByCode": "Join by Code",
@@ -293,6 +294,7 @@
       "badgesLabel": "Modes",
       "ranked": "Ranked",
       "coop": "Co-op",
+      "solo": "Solo",
       "modes": {
         "base": "Base",
         "orders": "Orders",
@@ -332,6 +334,7 @@
     "waitingForPlayers": "Waiting for players...",
     "waitingForHost": "Waiting for host to start the game...",
     "startGame": "Start Game",
+    "startSolo": "Start solo",
     "needMorePlayers_one": "Need {{count}} more player",
     "needMorePlayers_other": "Need {{count}} more players",
     "starting": "Starting...",
@@ -408,6 +411,9 @@
     "publicBadge": "Public",
     "privateBadge": "Private",
     "cooperative": "Co-op",
+    "soloBadge": "Solo",
+    "soloVisibilityLabel": "Who can watch",
+    "soloVisibilityHint": "A solo room never appears in the lobby. When spectators are allowed, anyone with the link can watch a public room, and only your friends a private one.",
     "spectatingHint": "You are watching. The host starts the game."
   },
   "game": {

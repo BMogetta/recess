@@ -7,6 +7,8 @@ import styles from '../Room.module.css'
 interface RoomActionsProps {
   isSpectator: boolean
   isOwner: boolean
+  /** A solo room starts with its one seat. */
+  isSolo?: boolean
   canStart: boolean
   starting: boolean
   startError: AppError | null
@@ -18,6 +20,7 @@ interface RoomActionsProps {
 export function RoomActions({
   isSpectator,
   isOwner,
+  isSolo = false,
   canStart,
   starting,
   startError,
@@ -60,7 +63,9 @@ export function RoomActions({
               {starting
                 ? t('room.starting')
                 : canStart
-                  ? t('room.startGame')
+                  ? isSolo
+                    ? t('room.startSolo')
+                    : t('room.startGame')
                   : t('room.needMorePlayers', { count: playersNeeded })}
             </button>
           </>

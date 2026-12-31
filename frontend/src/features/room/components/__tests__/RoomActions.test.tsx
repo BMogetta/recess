@@ -19,6 +19,12 @@ describe('RoomActions', () => {
     expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Start Game')
   })
 
+  it('labels the start of a solo room', () => {
+    render(<RoomActions {...base} isSolo={true} />)
+    expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Start solo')
+    expect(screen.getByTestId('start-game-btn')).toBeEnabled()
+  })
+
   it('shows need more players message when not enough', () => {
     render(<RoomActions {...base} canStart={false} playersNeeded={1} />)
     expect(screen.getByTestId('start-game-btn')).toHaveTextContent('Need 1 more player')

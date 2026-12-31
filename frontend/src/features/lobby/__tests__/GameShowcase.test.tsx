@@ -108,3 +108,31 @@ describe('GameShowcase', () => {
     expect(screen.queryByRole('tablist')).toBeNull()
   })
 })
+
+describe('GameShowcase solo games', () => {
+  const games: GameInfo[] = [
+    { ...GAMES[0], solo: true },
+    { id: 'borderwatch', name: 'Borderwatch', min_players: 2, max_players: 2, settings: [] },
+  ]
+
+  function renderSelected(selectedId: string) {
+    render(
+      <GameShowcase games={games} selectedId={selectedId} onSelect={() => {}}>
+        <button type='button'>action</button>
+      </GameShowcase>,
+    )
+  }
+
+  it('badges a game with solo play and counts from one player', () => {
+    renderSelected('rootaccess')
+    expect(screen.getByTestId('showcase-badge-solo')).toHaveTextContent('Solo')
+    expect(screen.getByTestId('showcase-stage')).toHaveTextContent('1–4 players')
+    expect(screen.getByTestId('game-option-rootaccess')).toHaveTextContent('1–4 players')
+  })
+
+  it('keeps the table count and no solo badge for other games', () => {
+    renderSelected('borderwatch')
+    expect(screen.queryByTestId('showcase-badge-solo')).toBeNull()
+    expect(screen.getByTestId('showcase-stage')).toHaveTextContent('2 players')
+  })
+})

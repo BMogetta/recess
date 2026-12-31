@@ -76,6 +76,16 @@
   gap: var(--space-2);
 }
 
+/* Create room and, for games with solo play, Play solo: equal halves. */
+.createRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.createRow > :global(.btn) {
+  flex: 1;
+}
+
 .joinRow {
   display: flex;
   gap: var(--space-2);

@@ -124,6 +124,13 @@ describe('rooms API', () => {
     })
   })
 
+  it('create asks for a solo room only when solo is set', async () => {
+    mockFetch.mockResolvedValue(jsonResponse(validRoom))
+
+    await rooms.create('tictactoe', 'p1', undefined, true)
+    expect(JSON.parse(lastFetchCall().body)).toEqual({ game_id: 'tictactoe', solo: true })
+  })
+
   it('join sends POST with code', async () => {
     mockFetch.mockResolvedValue(jsonResponse(validRoom))
 

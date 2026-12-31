@@ -244,6 +244,7 @@
     "noRooms": "No hay salas abiertas. Creá una para empezar.",
     "createRoom": "Crear sala",
     "creatingRoom": "Creando...",
+    "playSolo": "Jugar solo",
     "joinRoom": "Unirse a sala",
     "join": "Unirse",
     "joinByCode": "Unirse por código",
@@ -293,6 +294,7 @@
       "badgesLabel": "Modos",
       "ranked": "Competitivo",
       "coop": "Cooperativo",
+      "solo": "Solo",
       "modes": {
         "base": "Base",
         "orders": "Órdenes",
@@ -332,6 +334,7 @@
     "waitingForPlayers": "Esperando jugadores...",
     "waitingForHost": "Esperando que el anfitrión inicie la partida...",
     "startGame": "Iniciar partida",
+    "startSolo": "Iniciar en solitario",
     "needMorePlayers_one": "Falta {{count}} jugador",
     "needMorePlayers_other": "Faltan {{count}} jugadores",
     "starting": "Iniciando...",
@@ -408,6 +411,9 @@
     "publicBadge": "Pública",
     "privateBadge": "Privada",
     "cooperative": "Cooperativo",
+    "soloBadge": "Solo",
+    "soloVisibilityLabel": "Quién puede mirar",
+    "soloVisibilityHint": "Una sala en solitario nunca aparece en el lobby. Si se permiten espectadores, cualquiera con el enlace puede mirar una sala pública, y solo tus amigos una privada.",
     "spectatingHint": "Estás mirando. El anfitrión inicia la partida."
   },
   "game": {

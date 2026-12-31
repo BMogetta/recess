@@ -373,6 +373,12 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* A solo room's one seat, centred at the width of a seat in a two-seat table. */
+.seatGrid[data-cols="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc((var(--room-seats-max) - var(--space-4)) / 2);
+}
+
 /* A place card: avatar, name and tags, centred. */
 .seat {
   position: relative;

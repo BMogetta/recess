@@ -14,7 +14,7 @@ const id = '[^/?]+'
 export const ROUTES: Route[] = [
   ['GET', /^\/auth\/me$/, () => F.ME],
   ['GET', /^\/auth\/me\/capabilities$/, () => ({ canSeeDevtools: false })],
-  ['GET', /^\/api\/v1\/games$/, () => F.GAMES],
+  ['GET', /^\/api\/v1\/games$/, () => F.currentGames()],
   ['GET', /^\/api\/v1\/bots\/profiles$/, () => F.BOT_PROFILES],
   ['GET', new RegExp(`^/api/v1/rooms/${id}/messages`), () => F.ROOM_MESSAGES],
   ['GET', new RegExp(`^/api/v1/rooms/${id}$`), () => F.currentRoom()],
@@ -28,7 +28,7 @@ export const ROUTES: Route[] = [
       total: F.LEADERBOARD.length,
     }),
   ],
-  ['GET', new RegExp(`^/api/v1/players/${id}/sessions$`), () => F.ACTIVE_SESSIONS],
+  ['GET', new RegExp(`^/api/v1/players/${id}/sessions$`), () => F.currentActiveSessions()],
   ['GET', new RegExp(`^/api/v1/players/${id}/notifications`), () => F.NOTIFICATIONS],
   ['GET', new RegExp(`^/api/v1/players/${id}/dm/unread$`), () => ({ count: 2 })],
   ['GET', new RegExp(`^/api/v1/players/${id}/dm/conversations$`), () => F.DM_CONVERSATIONS],

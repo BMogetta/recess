@@ -31,9 +31,13 @@ interface PlayerListProps {
   toolbar?: ReactNode
 }
 
-/** Columns for the seat grid: a 2x2 table for four, rows of three for five or six. */
+/**
+ * Columns for the seat grid: one for a solo room, a 2x2 table for four, rows
+ * of three for five or six.
+ */
 function seatColumns(seats: number): number {
-  if (seats <= 2) return 2
+  if (seats <= 1) return 1
+  if (seats === 2) return 2
   if (seats === 3) return 3
   if (seats === 4) return 2
   if (seats <= 6) return 3

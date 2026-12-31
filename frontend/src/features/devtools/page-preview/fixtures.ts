@@ -167,6 +167,7 @@ export const ROOM_SCENARIOS = [
   'full',
   'five',
   'spectator',
+  'solo',
 ] as const
 export type RoomScenario = (typeof ROOM_SCENARIOS)[number]
 
@@ -206,12 +207,102 @@ const roomScenarios: Record<RoomScenario, () => GetRoomResponse> = {
     room: { ...ROOM.room, owner_id: PEOPLE[0].id },
     players: [roomPlayer(PEOPLE[0], 0, { role: 'owner' }), roomPlayer(PEOPLE[2], 1)],
   }),
+  // A solo room as game-server creates it: one seat, private, no spectators.
+  solo: () => ({
+    room: { ...ROOM.room, max_players: 1 },
+    players: [ROOM.players[0]],
+    settings: {
+      ...ROOM.settings,
+      room_visibility: 'private',
+      allow_spectators: 'no',
+      first_mover_policy: 'random',
+      first_mover_seat: '0',
+      rematch_first_mover_policy: 'random',
+    },
+  }),
 }
 
 let roomScenario: RoomScenario = 'host'
 
 export function setRoomScenario(scenario: RoomScenario) {
   roomScenario = scenario
+}
+
+/** Lobby states the dev preview can show, picked with the preview's Lobby control. */
+export const LOBBY_SCENARIOS = ['default', 'solo'] as const
+export type LobbyScenario = (typeof LOBBY_SCENARIOS)[number]
+
+let lobbyScenario: LobbyScenario = 'default'
+
+export function setLobbyScenario(scenario: LobbyScenario) {
+  lobbyScenario = scenario
+}
+
+// The platform settings GET /games adds to every game, as game-server's
+// engine.DefaultLobbySettings declares them.
+const PLATFORM_SETTINGS: GameInfo['settings'] = [
+  {
+    key: 'room_visibility',
+    label: 'Visibility',
+    description:
+      'Public rooms appear in the lobby list. Private rooms are hidden, only joinable by code.',
+    type: 'select',
+    default: 'public',
+    options: [
+      { value: 'public', label: 'Public' },
+      { value: 'private', label: 'Private' },
+    ],
+  },
+  {
+    key: 'allow_spectators',
+    label: 'Spectators',
+    description: 'Allow other players to watch the game without participating.',
+    type: 'select',
+    default: 'no',
+    options: [
+      { value: 'no', label: 'Not allowed' },
+      { value: 'yes', label: 'Allowed' },
+    ],
+  },
+  {
+    key: 'first_mover_policy',
+    label: 'First move',
+    type: 'select',
+    default: 'random',
+    options: [
+      { value: 'random', label: 'Random' },
+      { value: 'fixed', label: 'Fixed seat' },
+    ],
+  },
+  {
+    key: 'rematch_first_mover_policy',
+    label: 'Rematch first move',
+    type: 'select',
+    default: 'random',
+    options: [
+      { value: 'random', label: 'Random' },
+      { value: 'winner_first', label: 'Winner goes first' },
+    ],
+  },
+]
+
+/** The solo lobby has no game in progress, so its create actions are enabled. */
+export function currentActiveSessions(): GameSession[] {
+  return lobbyScenario === 'solo' ? [] : ACTIVE_SESSIONS
+}
+
+/**
+ * The game list the mock server answers with. No production game offers solo
+ * play yet, so the solo scenarios mark Root Access as solo-capable (with the
+ * platform settings a solo room relabels or hides) to show the solo UI.
+ */
+export function currentGames(): GameInfo[] {
+  if (lobbyScenario !== 'solo' && roomScenario !== 'solo') return GAMES
+  return GAMES.map(g =>
+    g.id === 'rootaccess'
+      ? { ...g, solo: true, settings: [...PLATFORM_SETTINGS, ...g.settings] }
+      : g,
+  )
 }
 
 /** The room the mock server answers with, per the selected scenario. */

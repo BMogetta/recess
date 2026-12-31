@@ -1,7 +1,7 @@
 # Design: single-player rooms
 
-Status: step 1 of the [rollout](#rollout) (#779, backend core) implemented;
-the other steps are design. Tracking issue: #762. Notes marked
+Status: steps 1 (#779, backend core) and 4 (#782, lobby and room page) of
+the [rollout](#rollout) implemented; the other steps are design. Tracking issue: #762. Notes marked
 "Implemented:" record where the code settled a detail this design left
 open.
 Implementation issues: see [Rollout](#rollout).
@@ -486,6 +486,16 @@ deletes it (no human left), as today.
   watch", and the header's player count reads "1 player" instead of the
   game's table range. Chat stays, but only the player can post (chat-service
   refuses spectators).
+
+  Implemented: the room page treats `max_players = 1` as a solo room, shows
+  one centred seat, hides the room code in the header as well as the invite
+  tool, hides `rematch_first_mover_policy` with the other first mover
+  settings, and relabels `room_visibility` "Who can watch" with its own
+  description. The spectators setting stays for the owner, closed by
+  default. The dev page preview has a solo lobby
+  (`/dev/preview?page=lobby&lobby=solo`) and a solo room
+  (`/dev/preview?page=room&room=solo`), which mark Root Access as
+  solo-capable in mocked data.
 - **Game page**: no turn timer (already hidden without
   `turn_timeout_secs`), no pause button, rematch labelled "Play again", solo
   wording for the outcome headline and status line and for the surrender
