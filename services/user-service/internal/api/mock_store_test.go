@@ -19,6 +19,7 @@ type mockStore struct {
 	mutes         map[string]store.PlayerMute   // key: "muterID|mutedID"
 	bans          map[uuid.UUID]store.Ban
 	reports       map[uuid.UUID]store.PlayerReport
+	feedback      []mockFeedback
 	profiles      map[uuid.UUID]store.PlayerProfile
 	achievements  map[uuid.UUID][]store.PlayerAchievement
 	players       []store.Player

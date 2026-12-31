@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "list_feedback.response.json",
+  "title": "ListFeedbackResponse",
+  "type": "array",
+  "items": { "$ref": "defs/feedback.json" }
+}

@@ -88,6 +88,36 @@ type PlayerReport struct {
 	CreatedAt  time.Time    `json:"created_at"`
 }
 
+// FeedbackStatus is where an admin put a feedback entry in triage.
+type FeedbackStatus string
+
+const (
+	FeedbackStatusNew    FeedbackStatus = "new"
+	FeedbackStatusSeen   FeedbackStatus = "seen"
+	FeedbackStatusClosed FeedbackStatus = "closed"
+)
+
+// Feedback is one in-app feedback entry without its screenshot bytes, which
+// are served separately (GetFeedbackScreenshot).
+type Feedback struct {
+	ID            uuid.UUID      `json:"id"`
+	PlayerID      uuid.UUID      `json:"player_id"`
+	Category      string         `json:"category"`
+	Description   string         `json:"description"`
+	AppVersion    string         `json:"app_version"`
+	Route         string         `json:"route"`
+	HasScreenshot bool           `json:"has_screenshot"`
+	Status        FeedbackStatus `json:"status"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+// FeedbackScreenshot is a stored screenshot and its media type.
+type FeedbackScreenshot struct {
+	Data        []byte
+	ContentType string
+}
+
 type PlayerProfile struct {
 	PlayerID uuid.UUID `json:"player_id"`
 	// Username + AvatarURL + IsBot + BotProfile are denormalised from players
@@ -165,6 +195,18 @@ type ReviewReportParams struct {
 	BanID      *uuid.UUID
 }
 
+// CreateFeedbackParams is a validated feedback entry. Screenshot is nil when
+// the player attached none; ScreenshotType is then empty.
+type CreateFeedbackParams struct {
+	PlayerID       uuid.UUID
+	Category       string
+	Description    string
+	AppVersion     string
+	Route          string
+	Screenshot     []byte
+	ScreenshotType string
+}
+
 // UpsertProfileParams replaces every editable profile field; nil clears one.
 // The avatar is written separately by UpdateAvatar.
 type UpsertProfileParams struct {
@@ -217,6 +259,17 @@ type Store interface {
 	ReviewReport(ctx context.Context, params ReviewReportParams) error
 	ListPendingReports(ctx context.Context, limit, offset int) ([]PlayerReport, error)
 	ListReportsByPlayer(ctx context.Context, reportedID uuid.UUID) ([]PlayerReport, error)
+
+	// Feedback. Players only create entries (the sender is always the
+	// caller); listing, screenshots and status changes are admin only.
+	CreateFeedback(ctx context.Context, params CreateFeedbackParams) (Feedback, error)
+	// ListFeedback returns entries newest first; an empty status lists all.
+	ListFeedback(ctx context.Context, status FeedbackStatus, limit, offset int) ([]Feedback, error)
+	// GetFeedbackScreenshot returns ErrNotFound when the entry does not
+	// exist or has no screenshot.
+	GetFeedbackScreenshot(ctx context.Context, feedbackID uuid.UUID) (FeedbackScreenshot, error)
+	// SetFeedbackStatus returns ErrNotFound when the entry does not exist.
+	SetFeedbackStatus(ctx context.Context, feedbackID uuid.UUID, status FeedbackStatus) error
 
 	// Profiles
 	GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerProfile, error)

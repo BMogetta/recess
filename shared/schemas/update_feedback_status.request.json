@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "update_feedback_status.request.json",
+  "title": "UpdateFeedbackStatusRequest",
+  "type": "object",
+  "properties": {
+    "status": { "$ref": "defs/feedback_status.json" }
+  },
+  "required": ["status"],
+  "additionalProperties": false
+}

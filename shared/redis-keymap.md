@@ -561,9 +561,11 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   is left missing.
 - **Written and read by:** `sharedmw.ActorLimiter` (Lua token bucket), in
   user-service (`ban`, `unban`, `role_change`, `broadcast`), game-server
-  (`force_close`) and chat-service (`message_hide`)
-- **Purpose:** Per-admin budget for moderation actions; see "Rate Limiting"
-  in `docs/security.md`.
+  (`force_close`) and chat-service (`message_hide`). user-service also
+  keeps the player feedback budget here (`feedback`, 5 per hour per player,
+  not configurable), on the same bucket and script.
+- **Purpose:** Per-admin budget for moderation actions, and each player's
+  feedback budget; see "Rate Limiting" in `docs/security.md`.
 - **Example:** `rl:admin:ban:8026de9e-1a40-4396-ab00-0a8dca6e130d` →
   `{t: "29", ts: "1767100000000"}`
 

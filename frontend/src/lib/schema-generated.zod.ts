@@ -75,6 +75,12 @@ export type ContainmentprotocolState = z.infer<typeof containmentprotocolStateSc
 export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
 export type DirectMessage = z.infer<typeof directMessageSchema>
 
+export const feedbackCategorySchema = z.enum(["bug","suggestion","other"])
+export type FeedbackCategory = z.infer<typeof feedbackCategorySchema>
+
+export const feedbackStatusSchema = z.enum(["new","seen","closed"])
+export type FeedbackStatus = z.infer<typeof feedbackStatusSchema>
+
 export const friendshipSchema = z.object({ "requester_id": z.string(), "addressee_id": z.string(), "status": z.enum(["pending","accepted","blocked"]), "note": z.string().optional(), "created_at": z.string().datetime({ offset: true }), "updated_at": z.string().datetime({ offset: true }) })
 export type Friendship = z.infer<typeof friendshipSchema>
 
@@ -156,6 +162,20 @@ export const dmConversationSchema = z.object({
   "unread_count": z.number().int()
 })
 export type DmConversation = z.infer<typeof dmConversationSchema>
+
+export const feedbackSchema = z.object({
+  "id": z.string(),
+  "player_id": z.string(),
+  "category": feedbackCategorySchema,
+  "description": z.string(),
+  "app_version": z.string(),
+  "route": z.string(),
+  "has_screenshot": z.boolean(),
+  "status": feedbackStatusSchema,
+  "created_at": z.string().datetime({ offset: true }),
+  "updated_at": z.string().datetime({ offset: true })
+})
+export type Feedback = z.infer<typeof feedbackSchema>
 
 export const friendshipViewSchema = z.object({
   "friend_id": z.string(),
@@ -283,6 +303,18 @@ export type ApplyMoveResponse = z.infer<typeof applyMoveResponseSchema>
 export const botLoginRequestSchema = z.object({ "player_id": z.string().uuid().regex(new RegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) }).strict()
 export type BotLoginRequest = z.infer<typeof botLoginRequestSchema>
 
+export const createFeedbackRequestSchema = z.object({
+  "category": feedbackCategorySchema,
+  "description": z.string().min(1),
+  "app_version": z.string().min(1),
+  "route": z.string().min(1),
+  "screenshot": z.record(z.string(), z.unknown()).optional()
+})
+export type CreateFeedbackRequest = z.infer<typeof createFeedbackRequestSchema>
+
+export const createFeedbackResponseSchema = feedbackSchema
+export type CreateFeedbackResponse = z.infer<typeof createFeedbackResponseSchema>
+
 export const createReportRequestSchema = z.object({ "reported_id": z.string().min(1), "reason": z.string().min(1).max(500), "context": z.any().optional() })
 export type CreateReportRequest = z.infer<typeof createReportRequestSchema>
 
@@ -389,6 +421,9 @@ export type ListAuditLogsResponse = z.infer<typeof listAuditLogsResponseSchema>
 export const listBlockedPlayersResponseSchema = z.array(blockedPlayerSchema)
 export type ListBlockedPlayersResponse = z.infer<typeof listBlockedPlayersResponseSchema>
 
+export const listFeedbackResponseSchema = z.array(feedbackSchema)
+export type ListFeedbackResponse = z.infer<typeof listFeedbackResponseSchema>
+
 export const listNotificationsResponseSchema = z.object({
   "items": z.array(notificationSchema),
   "total": z.number().int()
@@ -448,6 +483,11 @@ export type SurrenderRequest = z.infer<typeof surrenderRequestSchema>
 
 export const updateAvatarRequestSchema = avatarSpecSchema
 export type UpdateAvatarRequest = z.infer<typeof updateAvatarRequestSchema>
+
+export const updateFeedbackStatusRequestSchema = z.object({
+  "status": feedbackStatusSchema
+})
+export type UpdateFeedbackStatusRequest = z.infer<typeof updateFeedbackStatusRequestSchema>
 
 export const updateRoomSettingRequestSchema = z.object({ "value": z.string() })
 export type UpdateRoomSettingRequest = z.infer<typeof updateRoomSettingRequestSchema>
