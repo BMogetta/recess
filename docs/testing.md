@@ -397,6 +397,13 @@ those containers with the same test-mode environment and the build metadata
 (frontend version badge, OCI labels). A raw `docker compose up --build
 <service>` skips that metadata and the badge reads "unknown".
 
+`make up-test` builds the images first, at most two at a time, then starts
+the stack: building all nine at once runs a Docker VM with about 8 GB out of
+memory. Raise the limit on a bigger machine with `UP_TEST_BUILD_JOBS=4`. It
+goes through `docker compose --parallel`, which Compose passes to `buildx bake
+--jobs`; that needs Compose v5.7.0 or later and buildx v0.38.0 or later.
+Older bake-based Compose versions ignore the limit.
+
 `seed-test` does more than create players:
 - Inserts 30 test players with allowed emails
 - Cleans up stale rooms/sessions from previous runs
