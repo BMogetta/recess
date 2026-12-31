@@ -210,7 +210,7 @@ func (s *pgStore) BlockPlayer(ctx context.Context, requesterID, addresseeID uuid
 		INSERT INTO users.friendships (requester_id, addressee_id, status)
 		VALUES ($1, $2, 'blocked')
 		ON CONFLICT (requester_id, addressee_id)
-		DO UPDATE SET status = 'blocked', updated_at = NOW()
+		DO UPDATE SET status = 'blocked', note = NULL, updated_at = NOW()
 		RETURNING requester_id, addressee_id, status, note, created_at, updated_at
 	`, requesterID, addresseeID)
 
