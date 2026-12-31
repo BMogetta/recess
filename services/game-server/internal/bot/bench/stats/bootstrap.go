@@ -173,6 +173,44 @@ func MeanInterval(xs []float64, resamples int, level float64, seed int64) (mean,
 	return mean, Quantile(means, alpha), Quantile(means, 1-alpha)
 }
 
+// ClusterMeanInterval returns the mean of every value in clusters and its
+// percentile bootstrap interval, resampling whole clusters. Values from one
+// cluster (the decisions of one game) are correlated, so resampling them one
+// by one would understate the spread. Empty clusters are ignored.
+func ClusterMeanInterval(clusters [][]float64, resamples int, level float64, seed int64) (mean, low, high float64) {
+	var kept [][]float64
+	var all []float64
+	for _, c := range clusters {
+		if len(c) > 0 {
+			kept = append(kept, c)
+			all = append(all, c...)
+		}
+	}
+	if len(all) == 0 {
+		return math.NaN(), math.NaN(), math.NaN()
+	}
+	mean = meanOf(all)
+	sums := make([]float64, len(kept))
+	for i, c := range kept {
+		for _, x := range c {
+			sums[i] += x
+		}
+	}
+	rng := rand.New(rand.NewSource(seed))
+	means := make([]float64, resamples)
+	for b := range means {
+		sum, n := 0.0, 0
+		for range kept {
+			k := rng.Intn(len(kept))
+			sum += sums[k]
+			n += len(kept[k])
+		}
+		means[b] = sum / float64(n)
+	}
+	alpha := (1 - level) / 2
+	return mean, Quantile(means, alpha), Quantile(means, 1-alpha)
+}
+
 func meanOf(xs []float64) float64 {
 	sum := 0.0
 	for _, x := range xs {

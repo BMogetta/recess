@@ -6,5 +6,6 @@
     {"name": "medium", "profile": "medium"},
     {"name": "hard", "profile": "hard"},
     {"name": "budget", "profile": "medium", "params": {"iterations": [10, 30, 100]}}
-  ]
+  ],
+  "mistakes": {"profile": "medium", "iterations": 5000, "every": 2, "game_fraction": 0.5}
 }

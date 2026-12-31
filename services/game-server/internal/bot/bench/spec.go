@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/domain/engine"
 )
 
@@ -92,6 +93,13 @@ type Game struct {
 	// MaxMoves cuts off a game that has not ended; zero means the arena
 	// default. A cut-off game counts as a draw.
 	MaxMoves int
+
+	// Metrics are the game's behaviour metrics, and Count returns the
+	// counters they are computed from for each applied move (it sees the
+	// full state before and after). Count must be a pure function of the
+	// event: it runs concurrently across games.
+	Metrics []Metric
+	Count   func(ev arena.MoveEvent) Counts
 }
 
 // Param returns the declared parameter called name.
@@ -116,6 +124,12 @@ func Register(g Game) {
 		panic("bench: Register needs Game, Deal and NewAdapter")
 	}
 	id := g.Game.ID()
+	if (len(g.Metrics) > 0) != (g.Count != nil) {
+		panic(fmt.Sprintf("bench: game %s needs both Metrics and Count, or neither", id))
+	}
+	if err := validateMetrics(id, g.Metrics); err != nil {
+		panic(err.Error())
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if _, ok := registry[id]; ok {
