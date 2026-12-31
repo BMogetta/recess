@@ -97,6 +97,19 @@ const (
 	SessionModeRanked SessionMode = "ranked"
 )
 
+// PlayerInGame is the live game one player is seated in, with what deciding
+// whether others may watch it needs: the session mode, the room's
+// allow_spectators and room_visibility settings, and every seated player.
+type PlayerInGame struct {
+	PlayerID        uuid.UUID
+	RoomID          uuid.UUID
+	GameID          string
+	Mode            SessionMode
+	AllowSpectators bool
+	Private         bool
+	SeatedPlayerIDs []uuid.UUID
+}
+
 type GameSession struct {
 	ID              uuid.UUID   `json:"id"`
 	RoomID          uuid.UUID   `json:"room_id"`
@@ -275,6 +288,10 @@ type Store interface {
 	// IsPlayerInActiveRoom returns true if the player is in any room with
 	// status 'waiting' or 'in_progress'. Used to prevent joining multiple rooms.
 	IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) (bool, error)
+	// ListPlayersInGame returns, for each of playerIDs seated in an
+	// in-progress room with an unfinished session, that room's game. Players
+	// not in a game are absent. At most one entry per player.
+	ListPlayersInGame(ctx context.Context, playerIDs []uuid.UUID) ([]PlayerInGame, error)
 
 	// Game sessions
 	CreateGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte, turnTimeoutSecs *int, mode SessionMode) (GameSession, error)

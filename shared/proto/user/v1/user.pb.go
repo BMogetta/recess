@@ -5,6 +5,8 @@
 //          chat-service (DM permission, CanSendDirectMessage)
 //          game-server, chat-service, rating-service (avatars for the player
 //                        lists they serve, GetAvatars)
+//          game-server (the friends a player may see in a game,
+//                       ListActivityFriends)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -671,6 +673,102 @@ func (x *GetAvatarsResponse) GetAvatars() map[string]*AvatarSpec {
 	return nil
 }
 
+type ListActivityFriendsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PlayerId      string                 `protobuf:"bytes,1,opt,name=player_id,json=playerId,proto3" json:"player_id,omitempty"` // UUID
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActivityFriendsRequest) Reset() {
+	*x = ListActivityFriendsRequest{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActivityFriendsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActivityFriendsRequest) ProtoMessage() {}
+
+func (x *ListActivityFriendsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActivityFriendsRequest.ProtoReflect.Descriptor instead.
+func (*ListActivityFriendsRequest) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ListActivityFriendsRequest) GetPlayerId() string {
+	if x != nil {
+		return x.PlayerId
+	}
+	return ""
+}
+
+type ListActivityFriendsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FriendIds     []string               `protobuf:"bytes,1,rep,name=friend_ids,json=friendIds,proto3" json:"friend_ids,omitempty"`    // UUIDs: visible accepted friends
+	BlockedIds    []string               `protobuf:"bytes,2,rep,name=blocked_ids,json=blockedIds,proto3" json:"blocked_ids,omitempty"` // UUIDs: a block with player_id either way
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListActivityFriendsResponse) Reset() {
+	*x = ListActivityFriendsResponse{}
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListActivityFriendsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListActivityFriendsResponse) ProtoMessage() {}
+
+func (x *ListActivityFriendsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_shared_proto_user_v1_user_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListActivityFriendsResponse.ProtoReflect.Descriptor instead.
+func (*ListActivityFriendsResponse) Descriptor() ([]byte, []int) {
+	return file_shared_proto_user_v1_user_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListActivityFriendsResponse) GetFriendIds() []string {
+	if x != nil {
+		return x.FriendIds
+	}
+	return nil
+}
+
+func (x *ListActivityFriendsResponse) GetBlockedIds() []string {
+	if x != nil {
+		return x.BlockedIds
+	}
+	return nil
+}
+
 var File_shared_proto_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_shared_proto_user_v1_user_proto_rawDesc = "" +
@@ -724,7 +822,14 @@ const file_shared_proto_user_v1_user_proto_rawDesc = "" +
 	"\aavatars\x18\x01 \x03(\v2(.user.v1.GetAvatarsResponse.AvatarsEntryR\aavatars\x1aO\n" +
 	"\fAvatarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12)\n" +
-	"\x05value\x18\x02 \x01(\v2\x13.user.v1.AvatarSpecR\x05value:\x028\x012\x9a\x04\n" +
+	"\x05value\x18\x02 \x01(\v2\x13.user.v1.AvatarSpecR\x05value:\x028\x01\"9\n" +
+	"\x1aListActivityFriendsRequest\x12\x1b\n" +
+	"\tplayer_id\x18\x01 \x01(\tR\bplayerId\"]\n" +
+	"\x1bListActivityFriendsResponse\x12\x1d\n" +
+	"\n" +
+	"friend_ids\x18\x01 \x03(\tR\tfriendIds\x12\x1f\n" +
+	"\vblocked_ids\x18\x02 \x03(\tR\n" +
+	"blockedIds2\xfc\x04\n" +
 	"\vUserService\x12?\n" +
 	"\bCheckBan\x12\x18.user.v1.CheckBanRequest\x1a\x19.user.v1.CheckBanResponse\x12`\n" +
 	"\x13AcceptFriendRequest\x12#.user.v1.AcceptFriendRequestRequest\x1a$.user.v1.AcceptFriendRequestResponse\x12f\n" +
@@ -732,7 +837,8 @@ const file_shared_proto_user_v1_user_proto_rawDesc = "" +
 	"\x0fCanInviteToGame\x12\x1f.user.v1.CanInviteToGameRequest\x1a .user.v1.CanInviteToGameResponse\x12c\n" +
 	"\x14CanSendDirectMessage\x12$.user.v1.CanSendDirectMessageRequest\x1a%.user.v1.CanSendDirectMessageResponse\x12E\n" +
 	"\n" +
-	"GetAvatars\x12\x1a.user.v1.GetAvatarsRequest\x1a\x1b.user.v1.GetAvatarsResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
+	"GetAvatars\x12\x1a.user.v1.GetAvatarsRequest\x1a\x1b.user.v1.GetAvatarsResponse\x12`\n" +
+	"\x13ListActivityFriends\x12#.user.v1.ListActivityFriendsRequest\x1a$.user.v1.ListActivityFriendsResponseB/Z-github.com/recess/shared/proto/user/v1;userv1b\x06proto3"
 
 var (
 	file_shared_proto_user_v1_user_proto_rawDescOnce sync.Once
@@ -746,7 +852,7 @@ func file_shared_proto_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_shared_proto_user_v1_user_proto_rawDescData
 }
 
-var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_shared_proto_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_shared_proto_user_v1_user_proto_goTypes = []any{
 	(*CheckBanRequest)(nil),               // 0: user.v1.CheckBanRequest
 	(*CheckBanResponse)(nil),              // 1: user.v1.CheckBanResponse
@@ -761,14 +867,16 @@ var file_shared_proto_user_v1_user_proto_goTypes = []any{
 	(*AvatarSpec)(nil),                    // 10: user.v1.AvatarSpec
 	(*GetAvatarsRequest)(nil),             // 11: user.v1.GetAvatarsRequest
 	(*GetAvatarsResponse)(nil),            // 12: user.v1.GetAvatarsResponse
-	nil,                                   // 13: user.v1.GetPresenceVisibilityResponse.VisibleEntry
-	nil,                                   // 14: user.v1.AvatarSpec.OptionsEntry
-	nil,                                   // 15: user.v1.GetAvatarsResponse.AvatarsEntry
+	(*ListActivityFriendsRequest)(nil),    // 13: user.v1.ListActivityFriendsRequest
+	(*ListActivityFriendsResponse)(nil),   // 14: user.v1.ListActivityFriendsResponse
+	nil,                                   // 15: user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	nil,                                   // 16: user.v1.AvatarSpec.OptionsEntry
+	nil,                                   // 17: user.v1.GetAvatarsResponse.AvatarsEntry
 }
 var file_shared_proto_user_v1_user_proto_depIdxs = []int32{
-	13, // 0: user.v1.GetPresenceVisibilityResponse.visible:type_name -> user.v1.GetPresenceVisibilityResponse.VisibleEntry
-	14, // 1: user.v1.AvatarSpec.options:type_name -> user.v1.AvatarSpec.OptionsEntry
-	15, // 2: user.v1.GetAvatarsResponse.avatars:type_name -> user.v1.GetAvatarsResponse.AvatarsEntry
+	15, // 0: user.v1.GetPresenceVisibilityResponse.visible:type_name -> user.v1.GetPresenceVisibilityResponse.VisibleEntry
+	16, // 1: user.v1.AvatarSpec.options:type_name -> user.v1.AvatarSpec.OptionsEntry
+	17, // 2: user.v1.GetAvatarsResponse.avatars:type_name -> user.v1.GetAvatarsResponse.AvatarsEntry
 	10, // 3: user.v1.GetAvatarsResponse.AvatarsEntry.value:type_name -> user.v1.AvatarSpec
 	0,  // 4: user.v1.UserService.CheckBan:input_type -> user.v1.CheckBanRequest
 	2,  // 5: user.v1.UserService.AcceptFriendRequest:input_type -> user.v1.AcceptFriendRequestRequest
@@ -776,14 +884,16 @@ var file_shared_proto_user_v1_user_proto_depIdxs = []int32{
 	6,  // 7: user.v1.UserService.CanInviteToGame:input_type -> user.v1.CanInviteToGameRequest
 	8,  // 8: user.v1.UserService.CanSendDirectMessage:input_type -> user.v1.CanSendDirectMessageRequest
 	11, // 9: user.v1.UserService.GetAvatars:input_type -> user.v1.GetAvatarsRequest
-	1,  // 10: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
-	3,  // 11: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
-	5,  // 12: user.v1.UserService.GetPresenceVisibility:output_type -> user.v1.GetPresenceVisibilityResponse
-	7,  // 13: user.v1.UserService.CanInviteToGame:output_type -> user.v1.CanInviteToGameResponse
-	9,  // 14: user.v1.UserService.CanSendDirectMessage:output_type -> user.v1.CanSendDirectMessageResponse
-	12, // 15: user.v1.UserService.GetAvatars:output_type -> user.v1.GetAvatarsResponse
-	10, // [10:16] is the sub-list for method output_type
-	4,  // [4:10] is the sub-list for method input_type
+	13, // 10: user.v1.UserService.ListActivityFriends:input_type -> user.v1.ListActivityFriendsRequest
+	1,  // 11: user.v1.UserService.CheckBan:output_type -> user.v1.CheckBanResponse
+	3,  // 12: user.v1.UserService.AcceptFriendRequest:output_type -> user.v1.AcceptFriendRequestResponse
+	5,  // 13: user.v1.UserService.GetPresenceVisibility:output_type -> user.v1.GetPresenceVisibilityResponse
+	7,  // 14: user.v1.UserService.CanInviteToGame:output_type -> user.v1.CanInviteToGameResponse
+	9,  // 15: user.v1.UserService.CanSendDirectMessage:output_type -> user.v1.CanSendDirectMessageResponse
+	12, // 16: user.v1.UserService.GetAvatars:output_type -> user.v1.GetAvatarsResponse
+	14, // 17: user.v1.UserService.ListActivityFriends:output_type -> user.v1.ListActivityFriendsResponse
+	11, // [11:18] is the sub-list for method output_type
+	4,  // [4:11] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -800,7 +910,7 @@ func file_shared_proto_user_v1_user_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shared_proto_user_v1_user_proto_rawDesc), len(file_shared_proto_user_v1_user_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

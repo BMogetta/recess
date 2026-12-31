@@ -5,6 +5,8 @@
 //          chat-service (DM permission, CanSendDirectMessage)
 //          game-server, chat-service, rating-service (avatars for the player
 //                        lists they serve, GetAvatars)
+//          game-server (the friends a player may see in a game,
+//                       ListActivityFriends)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -37,6 +39,7 @@ const (
 	UserService_CanInviteToGame_FullMethodName       = "/user.v1.UserService/CanInviteToGame"
 	UserService_CanSendDirectMessage_FullMethodName  = "/user.v1.UserService/CanSendDirectMessage"
 	UserService_GetAvatars_FullMethodName            = "/user.v1.UserService/GetAvatars"
+	UserService_ListActivityFriends_FullMethodName   = "/user.v1.UserService/ListActivityFriends"
 )
 
 // UserServiceClient is the client API for UserService service.
@@ -76,6 +79,12 @@ type UserServiceClient interface {
 	// Callers treat an error as "no avatars" and still serve the list; the
 	// frontend then shows the same default.
 	GetAvatars(ctx context.Context, in *GetAvatarsRequest, opts ...grpc.CallOption) (*GetAvatarsResponse, error)
+	// ListActivityFriends returns, for one player, the accepted friends whose
+	// game activity that player may see (friends who show their online status,
+	// with no block either way), and every player in a block with them either
+	// way. game-server calls it to list the games of a player's friends and to
+	// withhold the Watch action from rooms seating a blocked player.
+	ListActivityFriends(ctx context.Context, in *ListActivityFriendsRequest, opts ...grpc.CallOption) (*ListActivityFriendsResponse, error)
 }
 
 type userServiceClient struct {
@@ -146,6 +155,16 @@ func (c *userServiceClient) GetAvatars(ctx context.Context, in *GetAvatarsReques
 	return out, nil
 }
 
+func (c *userServiceClient) ListActivityFriends(ctx context.Context, in *ListActivityFriendsRequest, opts ...grpc.CallOption) (*ListActivityFriendsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListActivityFriendsResponse)
+	err := c.cc.Invoke(ctx, UserService_ListActivityFriends_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserServiceServer is the server API for UserService service.
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
@@ -183,6 +202,12 @@ type UserServiceServer interface {
 	// Callers treat an error as "no avatars" and still serve the list; the
 	// frontend then shows the same default.
 	GetAvatars(context.Context, *GetAvatarsRequest) (*GetAvatarsResponse, error)
+	// ListActivityFriends returns, for one player, the accepted friends whose
+	// game activity that player may see (friends who show their online status,
+	// with no block either way), and every player in a block with them either
+	// way. game-server calls it to list the games of a player's friends and to
+	// withhold the Watch action from rooms seating a blocked player.
+	ListActivityFriends(context.Context, *ListActivityFriendsRequest) (*ListActivityFriendsResponse, error)
 	mustEmbedUnimplementedUserServiceServer()
 }
 
@@ -210,6 +235,9 @@ func (UnimplementedUserServiceServer) CanSendDirectMessage(context.Context, *Can
 }
 func (UnimplementedUserServiceServer) GetAvatars(context.Context, *GetAvatarsRequest) (*GetAvatarsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetAvatars not implemented")
+}
+func (UnimplementedUserServiceServer) ListActivityFriends(context.Context, *ListActivityFriendsRequest) (*ListActivityFriendsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListActivityFriends not implemented")
 }
 func (UnimplementedUserServiceServer) mustEmbedUnimplementedUserServiceServer() {}
 func (UnimplementedUserServiceServer) testEmbeddedByValue()                     {}
@@ -340,6 +368,24 @@ func _UserService_GetAvatars_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserService_ListActivityFriends_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListActivityFriendsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).ListActivityFriends(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_ListActivityFriends_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).ListActivityFriends(ctx, req.(*ListActivityFriendsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserService_ServiceDesc is the grpc.ServiceDesc for UserService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -370,6 +416,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetAvatars",
 			Handler:    _UserService_GetAvatars_Handler,
+		},
+		{
+			MethodName: "ListActivityFriends",
+			Handler:    _UserService_ListActivityFriends_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

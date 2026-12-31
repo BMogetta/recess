@@ -90,6 +90,9 @@ export type FeedbackScreenshot = z.infer<typeof feedbackScreenshotSchema>
 export const feedbackStatusSchema = z.enum(["new","seen","closed"])
 export type FeedbackStatus = z.infer<typeof feedbackStatusSchema>
 
+export const friendGameSchema = z.object({ "player_id": z.string(), "game_id": z.string(), "watchable": z.boolean(), "room_id": z.string().optional() }).strict().describe("A friend's live game. room_id is present only when the viewer may watch it as a spectator.")
+export type FriendGame = z.infer<typeof friendGameSchema>
+
 export const friendshipSchema = z.object({ "requester_id": z.string(), "addressee_id": z.string(), "status": z.enum(["pending","accepted","blocked"]), "note": z.string().optional(), "created_at": z.string().datetime({ offset: true }), "updated_at": z.string().datetime({ offset: true }) })
 export type Friendship = z.infer<typeof friendshipSchema>
 
@@ -466,6 +469,9 @@ export type ListDeadLettersResponse = z.infer<typeof listDeadLettersResponseSche
 
 export const listFeedbackResponseSchema = z.array(feedbackSchema)
 export type ListFeedbackResponse = z.infer<typeof listFeedbackResponseSchema>
+
+export const listFriendGamesResponseSchema = z.array(friendGameSchema)
+export type ListFriendGamesResponse = z.infer<typeof listFriendGamesResponseSchema>
 
 export const listNotificationsResponseSchema = z.object({
   "items": z.array(notificationSchema),

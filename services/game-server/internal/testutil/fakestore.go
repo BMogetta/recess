@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/shared/taskoutbox"
 )
@@ -336,6 +337,57 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 	return false, nil
 }
 
+func (f *FakeStore) ListPlayersInGame(_ context.Context, playerIDs []uuid.UUID) ([]store.PlayerInGame, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	wanted := make(map[uuid.UUID]bool, len(playerIDs))
+	for _, id := range playerIDs {
+		wanted[id] = true
+	}
+	out := []store.PlayerInGame{}
+	for roomID, players := range f.RoomPlayers {
+		room, ok := f.Rooms[roomID]
+		if !ok || room.Status != store.RoomStatusInProgress {
+			continue
+		}
+		var session *store.GameSession
+		for _, gs := range f.Sessions {
+			if gs.RoomID == roomID && gs.FinishedAt == nil {
+				session = &gs
+				break
+			}
+		}
+		if session == nil {
+			continue
+		}
+		settings := f.RoomSettings[roomID]
+		seated := make([]uuid.UUID, len(players))
+		for i, p := range players {
+			seated[i] = p.PlayerID
+		}
+		mode := session.Mode
+		if settings["session_mode"] == string(store.SessionModeRanked) {
+			mode = store.SessionModeRanked
+		}
+		for _, p := range players {
+			if !wanted[p.PlayerID] || slices.Contains(f.Withdrawals[session.ID], p.PlayerID) {
+				continue
+			}
+			delete(wanted, p.PlayerID)
+			out = append(out, store.PlayerInGame{
+				PlayerID:        p.PlayerID,
+				RoomID:          roomID,
+				GameID:          room.GameID,
+				Mode:            mode,
+				AllowSpectators: settings["allow_spectators"] == "yes",
+				Private:         settings["room_visibility"] == "private",
+				SeatedPlayerIDs: seated,
+			})
+		}
+	}
+	return out, nil
+}
+
 // --- Game sessions -----------------------------------------------------------
 
 func (f *FakeStore) CreateGameSession(
@@ -381,7 +433,8 @@ func (f *FakeStore) GetActiveSessionByRoom(_ context.Context, roomID uuid.UUID) 
 			return gs, nil
 		}
 	}
-	return store.GameSession{}, ErrNotFound
+	// Wraps pgx.ErrNoRows like PGStore, so callers can tell "none" from a failure.
+	return store.GameSession{}, errors.Join(ErrNotFound, pgx.ErrNoRows)
 }
 
 func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error {

@@ -455,6 +455,58 @@ func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) 
 	return exists, nil
 }
 
+// ListPlayersInGame reports the live game of each of playerIDs. A room counts
+// as ranked when either its session or its session_mode setting says so. A
+// player who withdrew from the session is no longer in it, but stays in the
+// seated list, so a withdrawn viewer still cannot watch their own table.
+func (s *PGStore) ListPlayersInGame(ctx context.Context, playerIDs []uuid.UUID) ([]PlayerInGame, error) {
+	if len(playerIDs) == 0 {
+		return []PlayerInGame{}, nil
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT ON (rp.player_id)
+		        rp.player_id, r.id, r.game_id, gs.mode,
+		        COALESCE(sm.value, ''), COALESCE(sp.value, ''), COALESCE(vis.value, ''),
+		        ARRAY(SELECT o.player_id FROM room_players o WHERE o.room_id = r.id ORDER BY o.seat)
+		   FROM room_players rp
+		   JOIN rooms r ON r.id = rp.room_id
+		   JOIN game_sessions gs ON gs.room_id = r.id
+		   LEFT JOIN room_settings sm ON sm.room_id = r.id AND sm.key = 'session_mode'
+		   LEFT JOIN room_settings sp ON sp.room_id = r.id AND sp.key = 'allow_spectators'
+		   LEFT JOIN room_settings vis ON vis.room_id = r.id AND vis.key = 'room_visibility'
+		  WHERE rp.player_id = ANY($1)
+		    AND r.status = 'in_progress' AND r.deleted_at IS NULL
+		    AND gs.finished_at IS NULL AND gs.deleted_at IS NULL
+		    AND NOT EXISTS (
+		        SELECT 1 FROM session_withdrawals sw
+		        WHERE sw.session_id = gs.id AND sw.player_id = rp.player_id)
+		  ORDER BY rp.player_id, gs.started_at DESC`,
+		playerIDs,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListPlayersInGame: %w", err)
+	}
+	defer rows.Close()
+
+	out := []PlayerInGame{}
+	for rows.Next() {
+		var g PlayerInGame
+		var mode, sessionMode, allowSpectators, visibility string
+		if err := rows.Scan(&g.PlayerID, &g.RoomID, &g.GameID, &mode,
+			&sessionMode, &allowSpectators, &visibility, &g.SeatedPlayerIDs); err != nil {
+			return nil, fmt.Errorf("ListPlayersInGame scan: %w", err)
+		}
+		g.Mode = SessionMode(mode)
+		if sessionMode == string(SessionModeRanked) {
+			g.Mode = SessionModeRanked
+		}
+		g.AllowSpectators = allowSpectators == "yes"
+		g.Private = visibility == "private"
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 func (s *PGStore) ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]RoomPlayer, error) {
 	rows, err := s.db().Query(ctx,
 		`SELECT room_id, player_id, seat, joined_at

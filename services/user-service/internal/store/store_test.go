@@ -1588,6 +1588,61 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	}
 }
 
+// Only accepted friends who show their online status are listed; blocks in
+// either direction land in blocked, and a pending request counts for neither.
+func TestListActivityFriends(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	me := env.seedPlayer(t, "af-me")
+	shown := env.seedPlayer(t, "af-shown")
+	hidden := env.seedPlayer(t, "af-hidden")
+	pending := env.seedPlayer(t, "af-pending")
+	blockedByMe := env.seedPlayer(t, "af-blocked-by-me")
+	blocksMe := env.seedPlayer(t, "af-blocks-me")
+
+	befriend := func(a, b uuid.UUID) {
+		t.Helper()
+		if _, err := env.store.SendFriendRequest(ctx, a, b); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := env.store.AcceptFriendRequest(ctx, a, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	befriend(me, shown)
+	befriend(hidden, me)
+	befriend(me, blockedByMe)
+	befriend(me, blocksMe)
+	if _, err := env.store.SendFriendRequest(ctx, pending, me); err != nil {
+		t.Fatal(err)
+	}
+	fa := false
+	if _, err := env.store.UpsertPlayerSettings(ctx, hidden, store.PlayerSettingMap{ShowOnlineStatus: &fa}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.BlockPlayer(ctx, me, blockedByMe); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.BlockPlayer(ctx, blocksMe, me); err != nil {
+		t.Fatal(err)
+	}
+
+	friends, blocked, err := env.store.ListActivityFriends(ctx, me)
+	if err != nil {
+		t.Fatalf("ListActivityFriends: %v", err)
+	}
+	if len(friends) != 1 || friends[0] != shown {
+		t.Fatalf("friends = %v, want [%s]", friends, shown)
+	}
+	got := map[uuid.UUID]bool{}
+	for _, id := range blocked {
+		got[id] = true
+	}
+	if len(blocked) != 2 || !got[blockedByMe] || !got[blocksMe] {
+		t.Fatalf("blocked = %v, want %s and %s", blocked, blockedByMe, blocksMe)
+	}
+}
+
 // show_online_status defaults to visible; only a stored false hides a player.
 func TestGetPresenceVisibility(t *testing.T) {
 	env := newTestEnv(t)

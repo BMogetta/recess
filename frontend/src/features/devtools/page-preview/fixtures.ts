@@ -5,6 +5,7 @@ import type {
   DirectMessage,
   DmConversation,
   Feedback,
+  FriendGame,
   FriendshipView,
   GameInfo,
   GameSession,
@@ -384,6 +385,12 @@ export const PRESENCE: Record<string, boolean> = {
   'p-iris': true,
   'p-tomas': false,
 }
+
+/** ada plays a watchable Borderwatch game; iris a ranked one (no room id). */
+export const FRIEND_GAMES: FriendGame[] = [
+  { player_id: 'p-ada', game_id: 'borderwatch', watchable: true, room_id: ROOM_ID },
+  { player_id: 'p-iris', game_id: 'rootaccess', watchable: false },
+]
 
 export const DM_CONVERSATIONS: DmConversation[] = [
   {

@@ -227,3 +227,30 @@ func (s *Server) CanSendDirectMessage(ctx context.Context, req *userv1.CanSendDi
 	}
 	return &userv1.CanSendDirectMessageResponse{Allowed: true}, nil
 }
+
+// ListActivityFriends is called by game-server to list the games of a
+// player's friends. Friends who hide their online status, and friends in a
+// block with the player, are left out; blocked_ids lists every player in a
+// block with the player so game-server can withhold Watch from their rooms.
+func (s *Server) ListActivityFriends(ctx context.Context, req *userv1.ListActivityFriendsRequest) (*userv1.ListActivityFriendsResponse, error) {
+	playerID, err := uuid.Parse(req.PlayerId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
+	}
+	friends, blocked, err := s.store.ListActivityFriends(ctx, playerID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list activity friends: %v", err)
+	}
+	return &userv1.ListActivityFriendsResponse{
+		FriendIds:  uuidStrings(friends),
+		BlockedIds: uuidStrings(blocked),
+	}, nil
+}
+
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
+}

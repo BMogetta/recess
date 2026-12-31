@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -306,4 +307,58 @@ func scanFriendshipViews(ctx context.Context, rows pgx.Rows) ([]FriendshipView, 
 		out = append(out, fv)
 	}
 	return out, rows.Err()
+}
+
+// ListActivityFriends returns the accepted friends of playerID who show their
+// online status and share no block with playerID, and the players in a block
+// with playerID in either direction. A friend who hides their online status
+// hides what they are playing too.
+func (s *pgStore) ListActivityFriends(ctx context.Context, playerID uuid.UUID) (friends, blocked []uuid.UUID, err error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT
+			CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END AS other_id,
+			f.status
+		FROM users.friendships f
+		WHERE (f.requester_id = $1 OR f.addressee_id = $1)
+		  AND f.status IN ('accepted', 'blocked')
+	`, playerID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("ListActivityFriends: %w", err)
+	}
+	defer rows.Close()
+
+	accepted := []uuid.UUID{}
+	blockedSet := map[uuid.UUID]struct{}{}
+	for rows.Next() {
+		var id uuid.UUID
+		var status FriendshipStatus
+		if err := rows.Scan(&id, &status); err != nil {
+			return nil, nil, fmt.Errorf("ListActivityFriends scan: %w", err)
+		}
+		if status == FriendshipStatusBlocked {
+			blockedSet[id] = struct{}{}
+		} else {
+			accepted = append(accepted, id)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("ListActivityFriends rows: %w", err)
+	}
+
+	visible, err := s.GetPresenceVisibility(ctx, accepted)
+	if err != nil {
+		return nil, nil, fmt.Errorf("ListActivityFriends: %w", err)
+	}
+	friends = []uuid.UUID{}
+	for _, id := range accepted {
+		if _, isBlocked := blockedSet[id]; isBlocked || !visible[id] {
+			continue
+		}
+		friends = append(friends, id)
+	}
+	blocked = make([]uuid.UUID, 0, len(blockedSet))
+	for id := range blockedSet {
+		blocked = append(blocked, id)
+	}
+	return friends, blocked, nil
 }
