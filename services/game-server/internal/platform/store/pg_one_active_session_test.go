@@ -41,7 +41,7 @@ func TestCreateGameSession_OneActivePerRoom(t *testing.T) {
 	createSession(t, s, room2.ID)
 }
 
-// Migration 032 keeps the newest active session of a room, soft-deletes the
+// Migration 033 keeps the newest active session of a room, soft-deletes the
 // older active ones, leaves finished sessions alone, then adds the index.
 func TestMigrationOneActiveSession_DedupesExistingSessions(t *testing.T) {
 	ctx := context.Background()

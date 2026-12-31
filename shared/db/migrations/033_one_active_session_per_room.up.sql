@@ -1,5 +1,5 @@
 -- =============================================================================
--- 032_one_active_session_per_room.up.sql
+-- 033_one_active_session_per_room.up.sql
 --
 -- At most one active session per room. A session is active while it is
 -- neither finished nor soft-deleted (finished_at IS NULL AND deleted_at IS

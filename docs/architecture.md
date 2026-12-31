@@ -308,7 +308,7 @@ so a vote left by someone who has since left never completes the set.
 
 A room has at most one active session (not finished, not deleted): a partial
 unique index on `game_sessions (room_id)` backs it
-(`032_one_active_session_per_room.up.sql`). Both starts, the owner's Start
+(`033_one_active_session_per_room.up.sql`). Both starts, the owner's Start
 and the rematch auto-start, check that the room is waiting before inserting
 the session, so the owner pressing Start while the last vote starts the
 rematch can pass both checks; the index makes the second insert fail. The
