@@ -5,6 +5,7 @@ import {
   gameInfoSchema,
   getLeaderboardResponseSchema,
   getQueueCooldownResponseSchema,
+  getQueueStatusResponseSchema,
   joinQueueResponseSchema,
 } from '@/lib/schema-generated.zod'
 
@@ -38,6 +39,8 @@ export const queue = {
     }),
   /** How long the player must wait before queueing again (0 when they may queue now). */
   cooldown: () => validatedRequest(getQueueCooldownResponseSchema, '/queue/cooldown'),
+  /** The player's own queue state: idle, queued, or a proposal waiting for an answer. */
+  status: () => validatedRequest(getQueueStatusResponseSchema, '/queue/status'),
   leave: (playerId: string) =>
     request<void>('/queue', {
       method: 'DELETE',

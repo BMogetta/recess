@@ -4,28 +4,61 @@ import { playUiSound } from '@/lib/sfx'
 import { useQueueStore } from '@/stores/queueStore'
 import { useRoomStore } from '@/stores/roomStore'
 import { useSocketStore } from '@/stores/socketStore'
+import { queue } from '../api'
 
 /**
  * Applies ranked queue events from the player channel to the queue store.
  * Mounted once at the app root: a player who queues and then leaves the
  * lobby must still see match_found, or the proposal times out and costs
  * them a decline strike.
+ *
+ * Events published while the socket was down are lost, so on mount and on
+ * every ws_connected (first connect and each reconnect) it also reads the
+ * queue status and applies it: a proposal made meanwhile shows its prompt
+ * again.
  */
 export function useQueueEvents() {
   const gateway = useSocketStore(s => s.gateway)
   const setQueued = useQueueStore(s => s.setQueued)
   const setMatchFound = useQueueStore(s => s.setMatchFound)
   const clearQueue = useQueueStore(s => s.clearQueue)
+  const syncStatus = useQueueStore(s => s.syncStatus)
   const handleMatchReady = useRoomStore(s => s.handleMatchReady)
   const navigate = useNavigate()
 
   useEffect(() => {
     if (!gateway) return
+    let active = true
+
+    const syncFromServer = () => {
+      const epoch = useQueueStore.getState().queueEpoch
+      queue
+        .status()
+        .then(status => {
+          if (!active) return
+          const before = useQueueStore.getState()
+          syncStatus(epoch, status)
+          const after = useQueueStore.getState()
+          if (after.queueStatus === 'match_found' && after.queueEpoch !== before.queueEpoch) {
+            playUiSound('match_found')
+          }
+        })
+        // Best effort: the queue events still arrive, and the next reconnect
+        // reads the status again.
+        .catch(() => {})
+    }
 
     const off = gateway.on(event => {
+      if (event.type === 'ws_connected') syncFromServer()
+
       if (event.type === 'match_found') {
-        playUiSound('match_found')
-        setMatchFound(event.payload.match_id)
+        // A status read may have shown this proposal (and played the sound)
+        // before its event arrived.
+        const shown = useQueueStore.getState()
+        if (shown.queueStatus !== 'match_found' || shown.matchId !== event.payload.match_id) {
+          playUiSound('match_found')
+          setMatchFound(event.payload.match_id)
+        }
       }
 
       if (event.type === 'match_cancelled') {
@@ -57,6 +90,13 @@ export function useQueueEvents() {
       }
     })
 
-    return () => off()
-  }, [gateway, setMatchFound, clearQueue, navigate, setQueued, handleMatchReady])
+    // The socket may have opened before this listener attached, so read once
+    // now as well.
+    syncFromServer()
+
+    return () => {
+      active = false
+      off()
+    }
+  }, [gateway, setMatchFound, clearQueue, navigate, setQueued, handleMatchReady, syncStatus])
 }

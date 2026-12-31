@@ -250,6 +250,104 @@ describe('queue state', () => {
     useQueueStore.getState().setQueued(Date.now())
     expect(useQueueStore.getState().matchId).toBeNull()
   })
+
+  it('syncStatus restores a proposal missed while offline', () => {
+    useQueueStore.getState().setQueued(1000)
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, {
+      status: 'match_found',
+      match_id: 'm1',
+      accepted: false,
+      expires_in_secs: 20,
+    })
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.MatchFound,
+      matchId: 'm1',
+    })
+  })
+
+  it('syncStatus leaves the shown proposal alone', () => {
+    useQueueStore.getState().setMatchFound('m1')
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, { status: 'match_found', match_id: 'm1' })
+    expect(useQueueStore.getState().queueEpoch).toBe(epoch)
+  })
+
+  it('syncStatus shows the search with the server join time', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, {
+      status: 'queued',
+      joined_at: '2026-01-01T10:00:00Z',
+    })
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.Queued,
+      queueJoinedAt: Date.parse('2026-01-01T10:00:00Z'),
+      matchId: null,
+    })
+  })
+
+  it('syncStatus caps a join time ahead of the local clock at now', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    const future = new Date(Date.now() + 60_000).toISOString()
+    useQueueStore.getState().syncStatus(epoch, { status: 'queued', joined_at: future })
+    expect(useQueueStore.getState().queueJoinedAt).toBeLessThanOrEqual(Date.now())
+  })
+
+  it('syncStatus keeps the epoch while already searching, so a join answer still applies', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setQueued(5000)
+    const queuedEpoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(queuedEpoch, {
+      status: 'queued',
+      joined_at: '2026-01-01T10:00:00Z',
+    })
+    expect(useQueueStore.getState().queueEpoch).toBe(queuedEpoch)
+    expect(useQueueStore.getState().queueEpoch).not.toBe(epoch)
+  })
+
+  it('syncStatus entering the search keeps the epoch, so the own join answer still applies', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, {
+      status: 'queued',
+      joined_at: '2026-01-01T10:00:00Z',
+    })
+    useQueueStore.getState().setJoined(epoch, Date.now(), 42)
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.Queued,
+      estimatedWaitSecs: 42,
+    })
+  })
+
+  it('syncStatus keeps the prompt while the proposal is resolving', () => {
+    useQueueStore.getState().setMatchFound('m1')
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, { status: 'resolving' })
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.MatchFound,
+      matchId: 'm1',
+      queueEpoch: epoch,
+    })
+  })
+
+  it('syncStatus drops a proposal the server no longer has', () => {
+    useQueueStore.getState().setMatchFound('m1')
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().syncStatus(epoch, { status: 'idle' })
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.Idle,
+      matchId: null,
+    })
+  })
+
+  it('syncStatus drops a read that a queue event overtook', () => {
+    const epoch = useQueueStore.getState().queueEpoch
+    useQueueStore.getState().setMatchFound('m2')
+    useQueueStore.getState().syncStatus(epoch, { status: 'idle' })
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.MatchFound,
+      matchId: 'm2',
+    })
+  })
 })
 
 // ---------------------------------------------------------------------------

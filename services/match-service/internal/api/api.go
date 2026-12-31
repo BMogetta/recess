@@ -47,6 +47,7 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 
 		r.With(queueLimit).Post("/queue", handleJoinQueue(svc, flags))
 		r.Get("/queue/cooldown", handleGetCooldown(svc))
+		r.Get("/queue/status", handleGetStatus(svc))
 		r.With(queueLimit).Delete("/queue", handleLeaveQueue(svc))
 		r.With(responseLimit, validate("accept_match.request")).Post("/queue/accept", handleAcceptMatch(svc))
 		r.With(responseLimit, validate("decline_match.request")).Post("/queue/decline", handleDeclineMatch(svc))
@@ -133,6 +134,26 @@ func handleGetCooldown(svc *queue.Service) http.HandlerFunc {
 		info, err := svc.CooldownStatus(r.Context(), playerID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to get cooldown")
+			return
+		}
+		writeJSON(w, http.StatusOK, info)
+	}
+}
+
+// GET /api/v1/queue/status
+// The authenticated player's own queue state: idle, queued (with joined_at)
+// or match_found (with match_id, accepted and expires_in_secs). Clients read
+// it on load and after a reconnect to recover a match_found they missed.
+func handleGetStatus(svc *queue.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, apierrors.Unauthorized)
+			return
+		}
+		info, err := svc.Status(r.Context(), playerID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get queue status")
 			return
 		}
 		writeJSON(w, http.StatusOK, info)

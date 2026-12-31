@@ -691,6 +691,19 @@ Accept answers 404 once the proposal is resolved and 503 when both accepted
 but the room or session could not be created (both players are then back in
 the queue, `queue_joined` with `match_start_failed`).
 
+These events are not replayed: one published while the player's socket is
+down is lost. `GET /api/v1/queue/status` (`get_queue_status.response.json`)
+returns the caller's own state instead: `idle`, `queued` with `joined_at`,
+`match_found` with `match_id`, `accepted` and `expires_in_secs`, or
+`resolving`. The frontend
+reads it on every `ws_connected` (first connect and each reconnect) and
+applies it unless a queue event arrived while the read was in flight, so a
+proposal made while it was offline shows its prompt again. `resolving` means
+the proposal is over but not resolved yet (both accepted and the game is
+starting, or the window passed and the expiry task has not run); the client
+keeps what it shows, and the outcome event (`match_ready`, `queue_joined` or
+`match_cancelled`) follows.
+
 ##### Quick reactions (game-server → `ws:room:{roomID}`)
 
 `POST /api/v1/sessions/{sessionID}/reactions` (body

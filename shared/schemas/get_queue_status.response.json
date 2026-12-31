@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "get_queue_status.response.json",
+  "title": "GetQueueStatusResponse",
+  "description": "The caller's own ranked queue state. Clients read it on load and after a reconnect to recover a match proposal they missed.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["idle", "queued", "match_found", "resolving"],
+      "description": "idle: not queued and no proposal to confirm. queued: waiting for an opponent. match_found: a proposal waits for the caller's answer. resolving: the caller's proposal is over but its outcome (match_ready, queue_joined or match_cancelled) has not been sent yet; keep the current state."
+    },
+    "joined_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the caller joined the queue (kept across a re-queue after a failed proposal). Only with queued."
+    },
+    "match_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The proposal to accept or decline. Only with match_found."
+    },
+    "accepted": {
+      "type": "boolean",
+      "description": "Whether the caller already accepted the proposal. Only with match_found."
+    },
+    "expires_in_secs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Seconds left to answer the proposal. Only with match_found."
+    }
+  },
+  "required": ["status"],
+  "additionalProperties": false
+}
