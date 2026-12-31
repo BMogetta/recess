@@ -28,6 +28,7 @@ const GAMES: ListPlayerGameStatsResponse = {
       draws: 1,
       forfeits: 0,
       cooperative: 0,
+      solo: 0,
       win_rate: 0.6,
       current_streak: 2,
       best_streak: 4,
@@ -40,6 +41,7 @@ const GAMES: ListPlayerGameStatsResponse = {
       draws: 0,
       forfeits: 0,
       cooperative: 3,
+      solo: 0,
       current_streak: 0,
       best_streak: 0,
     },
@@ -125,6 +127,26 @@ describe('PlayerStats', () => {
     expect(screen.getByText(/cooperative games: 3/)).toBeInTheDocument()
     expect(await screen.findByTestId('rating-history-empty')).toBeInTheDocument()
     expect(mockApi.ratingHistory).toHaveBeenLastCalledWith('p1', 'containmentprotocol')
+  })
+
+  it('shows the solo figures apart, leaving the table record alone', async () => {
+    mockApi.games.mockResolvedValue({
+      player_id: 'p1',
+      games: [{ ...GAMES.games[0], games_played: 14, solo: 4, best_solo_score: 48 }],
+    })
+    renderStats()
+    expect(await screen.findByTestId('player-stats-solo')).toHaveTextContent('4')
+    expect(screen.getByTestId('player-stats-best-solo')).toHaveTextContent('48')
+    expect(screen.getByTestId('player-stats-played')).toHaveTextContent('14')
+    expect(screen.getByTestId('player-stats-winrate')).toHaveTextContent('60%')
+    expect(screen.getByText('Wins: 6, losses: 3, draws: 1')).toBeInTheDocument()
+  })
+
+  it('shows no solo figures for a game without solo runs', async () => {
+    renderStats()
+    expect(await screen.findByTestId('player-stats-played')).toBeInTheDocument()
+    expect(screen.queryByTestId('player-stats-solo')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('player-stats-best-solo')).not.toBeInTheDocument()
   })
 
   it('says so when the player has no finished games', async () => {

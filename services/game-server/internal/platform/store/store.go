@@ -227,9 +227,12 @@ type MatchHistoryEntry struct {
 	OpponentUsername   *string    `json:"opponent_username,omitempty"`
 	OpponentIsBot      *bool      `json:"opponent_is_bot,omitempty"`
 	OpponentBotProfile *string    `json:"opponent_bot_profile,omitempty"`
-	// Team is set only for cooperative games; the opponent fields then name
-	// a teammate.
+	// Team is set only for sessions against the game (cooperative games and
+	// solo sessions); the opponent fields then name a teammate.
 	Team *TeamResult `json:"team,omitempty"`
+	// Solo marks a solo session: the player alone against the game, so the
+	// opponent fields are empty.
+	Solo bool `json:"solo,omitempty"`
 }
 
 type Outcome string
@@ -531,11 +534,13 @@ type CreateGameResultParams struct {
 // --- Query results -----------------------------------------------------------
 
 // PlayerGameStats is one player's record in one game. GamesPlayed counts
-// every finished result (cooperative ones too); WinRate and the streaks only
-// look at competitive results (win, loss, draw, forfeit), so WinRate is nil
-// when the player has none in that game. A streak is consecutive wins;
-// a loss, draw or forfeit ends it, aborted and cooperative results are
-// skipped.
+// every finished result (cooperative ones and solo runs too); WinRate and the
+// streaks only look at competitive table results (win, loss, draw, forfeit),
+// so WinRate is nil when the player has none in that game. A streak is
+// consecutive wins; a loss, draw or forfeit ends it, aborted and cooperative
+// results and solo runs are skipped. Solo runs count only in GamesPlayed,
+// Solo and BestSoloScore (nil without a solo run), never in the outcome
+// counts.
 type PlayerGameStats struct {
 	GameID        string   `json:"game_id"`
 	GamesPlayed   int      `json:"games_played"`
@@ -544,11 +549,16 @@ type PlayerGameStats struct {
 	Draws         int      `json:"draws"`
 	Forfeits      int      `json:"forfeits"`
 	Cooperative   int      `json:"cooperative"`
+	Solo          int      `json:"solo"`
+	BestSoloScore *int     `json:"best_solo_score,omitempty"`
 	WinRate       *float64 `json:"win_rate,omitempty"`
 	CurrentStreak int      `json:"current_streak"`
 	BestStreak    int      `json:"best_streak"`
 }
 
+// PlayerStats is one player's totals across games. TotalGames counts every
+// finished result (aborted ones excluded), solo runs included; the outcome
+// counts leave solo runs out.
 type PlayerStats struct {
 	PlayerID   uuid.UUID `json:"player_id"`
 	TotalGames int       `json:"total_games"`

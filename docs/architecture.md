@@ -423,6 +423,17 @@ a table (every game returns 2 or more, which a `cmd/server` test checks).
   `team` (see `shared/contracts.md`). It is never rated, and user-service
   counts it as a game played, never as a win, and leaves the win streak
   alone.
+- Player stats count solo runs apart from table play (game-server reaches
+  `game_sessions.solo` through `game_results.session_id`):
+  `GET /players/{id}/stats` counts them in `total_games` only, and
+  `GET /players/{id}/stats/games` in `games_played`, `solo` and
+  `best_solo_score`, never in wins, losses, draws, forfeits, cooperative, the
+  win rate or the streaks, so a solo surrender is not a decided table game.
+  Match history marks a solo run with `solo: true` (no opponent), and the
+  profile shows it as "Solo". The profile header's win rate divides wins by
+  decided games (wins, losses, draws, forfeits), so solo runs and
+  cooperative games do not lower it; its losses count includes forfeits,
+  as the per game record does.
 
 ## Ranked bot backfill
 
@@ -587,11 +598,13 @@ How a session becomes an update:
 Per game player stats come from game-server, which owns the results:
 `GET /api/v1/players/{id}/stats/games` (public, like the profile) returns,
 for every game the player finished, games played (aborted results excluded,
-cooperative ones included), wins, losses, draws, forfeits, the win rate
-(wins over competitive results, so a forfeit counts as a loss; absent with
-none) and the current and best win streaks (a loss, draw or forfeit ends
-a streak; aborted and cooperative results are skipped). These cover casual and ranked sessions;
-the rating counts above cover ranked ones only.
+cooperative ones and solo runs included), wins, losses, draws, forfeits, the
+win rate (wins over competitive table results, so a forfeit counts as a loss;
+absent with none), the current and best win streaks (a loss, draw or forfeit
+ends a streak; aborted and cooperative results and solo runs are skipped),
+and `solo` (solo runs) with `best_solo_score` (highest team score of a solo
+run, absent without one). These cover casual and ranked sessions; the rating
+counts above cover ranked ones only.
 
 Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
 as a ranked session for it finishes, starting from 1500. Leaderboards are per

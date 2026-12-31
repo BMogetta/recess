@@ -989,13 +989,15 @@ func (c teamColumns) result() *TeamResult {
 func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error) {
 	row := s.pool.QueryRow(ctx,
 		`SELECT
-		     COUNT(*) FILTER (WHERE outcome <> 'aborted')     AS total,
-		     COUNT(*) FILTER (WHERE outcome = 'win')          AS wins,
-		     COUNT(*) FILTER (WHERE outcome = 'loss')         AS losses,
-		     COUNT(*) FILTER (WHERE outcome = 'draw')         AS draws,
-		     COUNT(*) FILTER (WHERE outcome = 'forfeit')      AS forfeits
-		 FROM game_result_players
-		 WHERE player_id = $1`,
+		     COUNT(*) FILTER (WHERE grp.outcome <> 'aborted')                AS total,
+		     COUNT(*) FILTER (WHERE grp.outcome = 'win' AND NOT gs.solo)     AS wins,
+		     COUNT(*) FILTER (WHERE grp.outcome = 'loss' AND NOT gs.solo)    AS losses,
+		     COUNT(*) FILTER (WHERE grp.outcome = 'draw' AND NOT gs.solo)    AS draws,
+		     COUNT(*) FILTER (WHERE grp.outcome = 'forfeit' AND NOT gs.solo) AS forfeits
+		 FROM game_result_players grp
+		 JOIN game_results gr ON gr.id = grp.result_id
+		 JOIN game_sessions gs ON gs.id = gr.session_id
+		 WHERE grp.player_id = $1`,
 		playerID,
 	)
 	var ps PlayerStats
@@ -1010,13 +1012,16 @@ func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (Playe
 // query. Streaks use gaps and islands: within a game, the row number over all
 // competitive results minus the row number among wins is constant across a
 // run of consecutive wins, so grouping wins by it yields each run. The
-// current streak is the run that holds the newest competitive result.
+// current streak is the run that holds the newest competitive result. Solo
+// runs count in played, solo and best_solo_score only: a solo surrender
+// (forfeit) is not a decided table game.
 func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) ([]PlayerGameStats, error) {
 	rows, err := s.pool.Query(ctx, `
 		WITH results AS (
-		    SELECT gr.game_id, grp.outcome, gr.created_at, gr.id
+		    SELECT gr.game_id, grp.outcome, gr.created_at, gr.id, gs.solo, gr.team_score
 		    FROM game_result_players grp
 		    JOIN game_results gr ON gr.id = grp.result_id
+		    JOIN game_sessions gs ON gs.id = gr.session_id
 		    WHERE grp.player_id = $1 AND grp.outcome <> 'aborted'
 		),
 		competitive AS (
@@ -1025,7 +1030,7 @@ func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) (
 		           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY created_at, id)
 		             - ROW_NUMBER() OVER (PARTITION BY game_id, outcome = 'win' ORDER BY created_at, id) AS island
 		    FROM results
-		    WHERE outcome <> 'cooperative'
+		    WHERE outcome <> 'cooperative' AND NOT solo
 		),
 		streaks AS (
 		    SELECT game_id, COUNT(*) AS len, MIN(recency) AS newest
@@ -1035,21 +1040,25 @@ func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) (
 		),
 		totals AS (
 		    SELECT game_id,
-		           COUNT(*)                                       AS played,
-		           COUNT(*) FILTER (WHERE outcome = 'win')         AS wins,
-		           COUNT(*) FILTER (WHERE outcome = 'loss')        AS losses,
-		           COUNT(*) FILTER (WHERE outcome = 'draw')        AS draws,
-		           COUNT(*) FILTER (WHERE outcome = 'forfeit')     AS forfeits,
-		           COUNT(*) FILTER (WHERE outcome = 'cooperative') AS cooperative
+		           COUNT(*)                                                      AS played,
+		           COUNT(*) FILTER (WHERE outcome = 'win' AND NOT solo)          AS wins,
+		           COUNT(*) FILTER (WHERE outcome = 'loss' AND NOT solo)         AS losses,
+		           COUNT(*) FILTER (WHERE outcome = 'draw' AND NOT solo)         AS draws,
+		           COUNT(*) FILTER (WHERE outcome = 'forfeit' AND NOT solo)      AS forfeits,
+		           COUNT(*) FILTER (WHERE outcome = 'cooperative' AND NOT solo)  AS cooperative,
+		           COUNT(*) FILTER (WHERE solo)                                  AS solo,
+		           MAX(team_score) FILTER (WHERE solo)                           AS best_solo_score
 		    FROM results
 		    GROUP BY game_id
 		)
 		SELECT t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative,
+		       t.solo, t.best_solo_score,
 		       COALESCE(MAX(st.len) FILTER (WHERE st.newest = 1), 0) AS current_streak,
 		       COALESCE(MAX(st.len), 0)                               AS best_streak
 		FROM totals t
 		LEFT JOIN streaks st ON st.game_id = t.game_id
-		GROUP BY t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative
+		GROUP BY t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative,
+		         t.solo, t.best_solo_score
 		ORDER BY t.played DESC, t.game_id`,
 		playerID,
 	)
@@ -1061,7 +1070,7 @@ func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) (
 	for rows.Next() {
 		var g PlayerGameStats
 		if err := rows.Scan(&g.GameID, &g.GamesPlayed, &g.Wins, &g.Losses, &g.Draws, &g.Forfeits,
-			&g.Cooperative, &g.CurrentStreak, &g.BestStreak); err != nil {
+			&g.Cooperative, &g.Solo, &g.BestSoloScore, &g.CurrentStreak, &g.BestStreak); err != nil {
 			return nil, fmt.Errorf("ListPlayerGameStats: scan: %w", err)
 		}
 		if decided := g.Wins + g.Losses + g.Draws + g.Forfeits; decided > 0 {
@@ -1112,9 +1121,10 @@ func (s *PGStore) ListPlayerMatches(ctx context.Context, playerID uuid.UUID, lim
 		`SELECT gr.id, gr.session_id, gr.game_id, grp.outcome,
 		        gr.ended_by, gr.duration_secs, gr.created_at,
 		        op.id, op.username, op.is_bot, op.bot_profile,
-		        gr.team_outcome, gr.team_score, gr.team_max_score
+		        gr.team_outcome, gr.team_score, gr.team_max_score, gs.solo
 		 FROM game_results gr
 		 JOIN game_result_players grp ON grp.result_id = gr.id
+		 JOIN game_sessions gs ON gs.id = gr.session_id
 		 LEFT JOIN LATERAL (
 		   SELECT p.id, p.username, p.is_bot, p.bot_profile
 		   FROM game_result_players g2
@@ -1140,7 +1150,7 @@ func (s *PGStore) ListPlayerMatches(ctx context.Context, playerID uuid.UUID, lim
 		if err := rows.Scan(
 			&e.ID, &e.SessionID, &e.GameID, &e.Outcome, &e.EndedBy, &e.DurationSecs, &e.CreatedAt,
 			&e.OpponentID, &e.OpponentUsername, &e.OpponentIsBot, &e.OpponentBotProfile,
-			&team.outcome, &team.score, &team.maxScore,
+			&team.outcome, &team.score, &team.maxScore, &e.Solo,
 		); err != nil {
 			return nil, fmt.Errorf("ListPlayerMatches scan: %w", err)
 		}

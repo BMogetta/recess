@@ -24,6 +24,10 @@
       "type": "string",
       "enum": ["easy", "medium", "hard", "aggressive"]
     },
+    "solo": {
+      "type": "boolean",
+      "description": "Set on a solo session: the player alone against the game, so there is no opponent. Absent otherwise."
+    },
     "team": {
       "type": "object",
       "description": "Set only for sessions against the game (cooperative games and solo sessions). victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.",

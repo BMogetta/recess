@@ -1,10 +1,10 @@
 # Design: single-player rooms
 
-Status: steps 1 (#779, backend core), 2 (#780, idle solo sessions), 4
-(#782, lobby and room page) and 5 (#783, game page and summary) of the
-[rollout](#rollout) implemented; the other steps are design. Tracking issue:
-#762. Notes marked "Implemented:" record where the code settled a detail this
-design left open.
+Status: steps 1 (#779, backend core), 2 (#780, idle solo sessions), 3
+(#781, stats), 4 (#782, lobby and room page) and 5 (#783, game page and
+summary) of the [rollout](#rollout) implemented; the other steps are design.
+Tracking issue: #762. Notes marked "Implemented:" record where the code
+settled a detail this design left open.
 Implementation issues: see [Rollout](#rollout).
 
 Every game today needs at least two seats, and the lobby, room and session
@@ -409,6 +409,12 @@ Solo plays must not mix with table play:
   runs (and cooperative games, which skew it today) stop lowering it.
 - Profile match history shows "Solo" instead of an opponent for a solo
   session (`solo` on `match_history_entry`).
+
+Implemented: `best_solo_score` is the highest `team_score` of any solo run
+of the game, surrendered and expired runs included (their score is the one
+reached), and is omitted without a solo run. The profile shows the two solo
+figures only for a game with a solo run, and the match history line labels
+the outcome without "Team" ("Defeat 31/60").
 
 The queries reach `game_sessions.solo` through `game_results.session_id`.
 
