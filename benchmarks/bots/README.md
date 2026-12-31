@@ -249,6 +249,47 @@ Tables of 3 seats, all played by the same configuration.
 | `policy` | 36.1% | 34.0% | 29.9% | 19.45 |
 
 
+## forgedprovenance
+
+Latest run: `forgedprovenance/2026-12-31-d78c275.json` (2026-12-31, commit `d78c275`), 160 games, 8 deals per pairing, seed 1, 38 s. 1 run(s) on record.
+
+![Rating over commits](forgedprovenance/history.svg)
+
+![Rating versus search budget](forgedprovenance/budget.svg)
+
+| Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `greedy` (anchor) | 220 | 110 to 332 | 46 | 0 | 18 | 71.9% | 44 ms |
+| `easy` (easy: 100 it, 5 det, C 2) | 104 | -1 to 204 | 33 | 0 | 31 | 51.6% | 0.05 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 96 | -12 to 202 | 32 | 0 | 32 | 50.0% | 0.05 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 62 | -43 to 171 | 28 | 0 | 36 | 43.8% | 0.06 ms |
+| `random` (anchor) | 0 | 0 to 0 | 21 | 0 | 43 | 32.8% | 0.02 ms |
+
+Draw parameter (Davidson nu): 0.000.
+
+<details><summary>Head-to-head: row's score against column (wins-draws-losses)</summary>
+
+| | `random` | `greedy` | `easy` | `medium` | `hard` |
+|---|---:|---:|---:|---:|---:|
+| `random` | | 19% (3-0-13) | 38% (6-0-10) | 44% (7-0-9) | 31% (5-0-11) |
+| `greedy` | 81% (13-0-3) | | 75% (12-0-4) | 81% (13-0-3) | 50% (8-0-8) |
+| `easy` | 62% (10-0-6) | 25% (4-0-12) | | 56% (9-0-7) | 62% (10-0-6) |
+| `medium` | 56% (9-0-7) | 19% (3-0-13) | 44% (7-0-9) | | 56% (9-0-7) |
+| `hard` | 69% (11-0-5) | 50% (8-0-8) | 38% (6-0-10) | 44% (7-0-9) | |
+
+</details>
+
+### Behaviour
+
+| Configuration | Forgeries among crates placed | Placement turns that open the bidding | Raises among bidding turns | Relics among chosen reveals |
+|---|---:|---:|---:|---:|
+| `random` | 32.9% | 78.1% | 53.6% | 65.8% |
+| `greedy` | 28.0% | 74.7% | 67.3% | 68.7% |
+| `easy` | 27.1% | 36.8% | 48.7% | 80.7% |
+| `medium` | 29.3% | 36.5% | 50.1% | 70.0% |
+| `hard` | 29.3% | 35.2% | 51.5% | 76.8% |
+
+
 ## rootaccess
 
 Latest run: `rootaccess/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 112 games, 2 deals per pairing, seed 1, 20 min. 2 run(s) on record.
