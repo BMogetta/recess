@@ -1,65 +1,48 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useFormatForAria, useFormatForDisplay } from '@tanstack/react-hotkeys'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GAME_SHORTCUTS } from '@/games/registry'
+import { useEffectiveAppHotkeys } from '@/features/shortcuts/useEffectiveAppHotkeys'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { Icon } from '@/ui/icons'
-import { isModalOpen } from '@/ui/isModalOpen'
+import { GLOBAL_HOTKEYS, useShortcutsHelp } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
-import { ShortcutsOverlay } from './ShortcutsOverlay'
-
-/** Typing places: `?` there is a character, not a shortcut. */
-function isTypingTarget(el: EventTarget | null): boolean {
-  if (!(el instanceof HTMLElement)) return false
-  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)
-}
 
 /**
- * Opens the keyboard shortcuts overlay on `?` anywhere in the game, except
- * while typing or while another dialog owns the keyboard.
+ * Small help button for the game top bar. It opens the app's shortcuts
+ * overlay (the help key does the same on any page) and, while mounted, tells
+ * the overlay which game is on screen so it adds that game's keys.
  */
-export function useShortcutsKey(onOpen: () => void) {
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== '?' || e.defaultPrevented || e.repeat || e.isComposing) return
-      // AltGr reports Ctrl+Alt on Windows; some layouts type ? with it.
-      const altGr = e.getModifierState?.('AltGraph') ?? false
-      if (e.metaKey || (!altGr && (e.ctrlKey || e.altKey))) return
-      if (isTypingTarget(e.target) || isModalOpen()) return
-      e.preventDefault()
-      onOpen()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [onOpen])
-}
-
-/** Small help button for the game top bar; `?` opens the same overlay. */
 export function ShortcutsButton({ gameId }: { gameId: string }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const openOverlay = useCallback(() => setOpen(true), [])
-  useShortcutsKey(openOverlay)
+  const setOpen = useShortcutsHelp(s => s.setOpen)
+  const setGameId = useShortcutsHelp(s => s.setGameId)
+  // The player's binding of the help key, for the tooltip and assistive tech.
+  const bound = (useEffectiveAppHotkeys()['global.help'] ?? GLOBAL_HOTKEYS['global.help']).hotkey
+  // A single character help key is suspended while single-key shortcuts are off.
+  const singleKeys = useSettingsStore(s => s.settings.single_key_shortcuts)
+  const help = !singleKeys && typeof bound === 'string' && bound.length === 1 ? null : bound
+  const formatForAria = useFormatForAria()
+  const formatForDisplay = useFormatForDisplay()
+
+  useEffect(() => {
+    setGameId(gameId)
+    return () => setGameId(null)
+  }, [gameId, setGameId])
 
   return (
-    <>
-      <button
-        type='button'
-        className='btn btn-ghost btn-sm'
-        onClick={openOverlay}
-        aria-label={t('shortcuts.open')}
-        aria-haspopup='dialog'
-        aria-keyshortcuts='?'
-        title={t('shortcuts.openTitle')}
-        {...testId('shortcuts-btn')}
-      >
-        <Icon name='keyboard' />
-      </button>
-      {open && (
-        <ShortcutsOverlay
-          gameId={gameId}
-          game={GAME_SHORTCUTS[gameId]}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
+    <button
+      type='button'
+      className='btn btn-ghost btn-sm'
+      onClick={() => setOpen(true)}
+      aria-label={t('shortcuts.open')}
+      aria-haspopup='dialog'
+      aria-keyshortcuts={help ? formatForAria(help) : undefined}
+      title={
+        help ? t('shortcuts.openTitle', { keys: formatForDisplay(help) }) : t('shortcuts.open')
+      }
+      {...testId('shortcuts-btn')}
+    >
+      <Icon name='keyboard' />
+    </button>
   )
 }

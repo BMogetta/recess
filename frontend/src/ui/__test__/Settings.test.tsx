@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HotkeysRoot } from '@/features/shortcuts/HotkeysRoot'
 import { DEFAULT_SETTINGS, type PlayerSettingMap } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
 import { applyPreferences } from '@/lib/preferences'
@@ -9,7 +10,7 @@ import { applySkin, SKINS } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
 import { defaultAvatarSpec } from '@/ui/avatar'
-import { categorySummaries, Settings } from '../Settings'
+import { categorySummaries, Settings, SettingsDialog } from '../Settings'
 import { ToastProvider } from '../Toast'
 
 // ---------------------------------------------------------------------------
@@ -98,6 +99,7 @@ const CATEGORY_NAMES = [
   'Appearance',
   'Accessibility',
   'Gameplay',
+  'Keyboard',
   'Sound',
   'Notifications',
   'Privacy and safety',
@@ -151,7 +153,7 @@ describe('Settings rendering', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('lists the six categories in order', () => {
+  it('lists the categories in order', () => {
     renderSettings()
     const names = within(categoryNav())
       .getAllByRole('button')
@@ -283,6 +285,7 @@ describe('categorySummaries', () => {
       appearance: 'Obsidian, Comfortable, English',
       accessibility: 'Text: Medium',
       gameplay: 'Hints on, confirm off, timer on',
+      keyboard: 'Changed keys: 0, single keys on',
       sound: 'Master 100%',
       notifications: '3 of 3 on, sound on',
       privacy: 'DMs: anyone, blocked: 0',
@@ -305,11 +308,14 @@ describe('categorySummaries', () => {
       dnd_start: '23:00',
       dnd_end: '07:30',
       allow_dms: 'friends_only',
+      hotkeys: { 'global.chat': 'M', 'borderwatch.pass': null },
+      single_key_shortcuts: false,
     }
     expect(categorySummaries(s, 2, t)).toEqual({
       appearance: 'Parchment, Compact, Español',
       accessibility: 'Text: Large, high contrast, tritanopia, reduced motion',
       gameplay: 'Hints on, confirm on, timer on',
+      keyboard: 'Changed keys: 2, single keys off',
       sound: 'Muted',
       notifications: 'Quiet 23:00 to 07:30',
       privacy: 'DMs: friends only, blocked: 2',
@@ -325,6 +331,52 @@ describe('categorySummaries', () => {
 // ---------------------------------------------------------------------------
 // Skin controls
 // ---------------------------------------------------------------------------
+
+describe('keyboard category', () => {
+  function renderKeyboard(onClose = vi.fn()) {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <HotkeysRoot>
+            <SettingsDialog onClose={onClose} />
+          </HotkeysRoot>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+    openCategory('Keyboard')
+    return onClose
+  }
+
+  it('turns single-key shortcuts off', () => {
+    renderKeyboard()
+    const toggle = screen.getByTestId('settings-single-key-shortcuts')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(toggle)
+    expect(useSettingsStore.getState().settings.single_key_shortcuts).toBe(false)
+  })
+
+  it('lists the rebindable actions', () => {
+    renderKeyboard()
+    expect(screen.getByTestId('hotkey-row-global.chat')).toHaveTextContent(
+      'Open or close your messages',
+    )
+    expect(screen.getByTestId('hotkey-row-borderwatch.claim')).toBeInTheDocument()
+  })
+
+  it('Escape while recording cancels the recording, not the dialog', async () => {
+    const onClose = renderKeyboard()
+    fireEvent.click(screen.getByTestId('hotkey-change-global.chat'))
+    expect(screen.getByTestId('hotkey-row-global.chat')).toHaveTextContent('Press a key')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', code: 'Escape' })
+    await waitFor(() =>
+      expect(screen.getByTestId('hotkey-row-global.chat')).not.toHaveTextContent('Press a key'),
+    )
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByTestId('settings-dialog')).toBeInTheDocument()
+  })
+})
 
 describe('Skin picker', () => {
   it('renders a button for each skin', () => {

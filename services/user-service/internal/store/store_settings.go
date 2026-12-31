@@ -42,6 +42,17 @@ type PlayerSettingMap struct {
 	// final emoji, so other players see exactly what was sent.
 	EmojiSkinTone *string `json:"emoji_skin_tone,omitempty"`
 
+	// Keyboard
+	// Hotkeys holds the player's rebound shortcuts: action id (for example
+	// "global.chat") to a TanStack Hotkeys chord string, or null for an
+	// action the player unbound. Only bindings that differ from the client's
+	// defaults are stored; the client owns the action list, so unknown ids
+	// are kept and ignored by clients that do not know them.
+	Hotkeys map[string]*string `json:"hotkeys,omitempty"`
+	// SingleKeyShortcuts false turns off shortcuts that are a single
+	// character key (WCAG 2.1.4); chords with Ctrl or Cmd keep working.
+	SingleKeyShortcuts *bool `json:"single_key_shortcuts,omitempty"`
+
 	// Notifications
 	NotifyDM            *bool `json:"notify_dm,omitempty"`
 	NotifyGameInvite    *bool `json:"notify_game_invite,omitempty"`
@@ -128,6 +139,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		FriendsEntry:        &floating,
 		HandCardSize:        &medium,
 		EmojiSkinTone:       &defaultSkinTone,
+		SingleKeyShortcuts:  &t,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
 		NotifyFriendRequest: &t,
@@ -260,6 +272,10 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
 	mergePtr(&m.HandCardSize, stored.HandCardSize)
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
+	if stored.Hotkeys != nil {
+		m.Hotkeys = stored.Hotkeys
+	}
+	mergePtr(&m.SingleKeyShortcuts, stored.SingleKeyShortcuts)
 	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
 	mergePtr(&m.DNDStart, stored.DNDStart)
 	mergePtr(&m.DNDEnd, stored.DNDEnd)

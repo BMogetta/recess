@@ -5,8 +5,12 @@ import { useRoomStore } from '@/stores/roomStore'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { TIC_TAC_TOE_HOTKEYS } from '../shortcuts'
 import styles from './TicTacToe.module.css'
+
+const SQUARE_KEYS = Object.values(TIC_TAC_TOE_HOTKEYS)
 
 /** @package */
 export interface TicTacToeState {
@@ -153,6 +157,16 @@ export function TicTacToeBoard({
   const opponentBotProfile = opponent?.bot_profile
   // Bots are always "there" — presence is only meaningful for humans.
   const opponentOnline = opponent && !opponentIsBot ? (presenceMap[opponent.id] ?? false) : true
+
+  // Number keys mark a square, as a click on it would.
+  useGameHotkeys(
+    'tictactoe',
+    SQUARE_KEYS.map((hotkey, i) => ({
+      hotkey,
+      run: () => onMove(i),
+      enabled: isMyTurn && board[i] === '',
+    })),
+  )
 
   return (
     <GameViewport

@@ -19,6 +19,7 @@ import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/
 import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
 import { SettingsDialog } from '@/ui/Settings'
+import { GLOBAL_HOTKEYS, useActionHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
 
@@ -42,6 +43,10 @@ export function AppHeader({ onLogout }: Props) {
   // Read when the rulebook opens: the game of the current page (game, replay
   // or room) wins over the last one viewed this session.
   const rulesContextGameId = useRulesContextGameId()
+  // The settings key opens the dialog this header owns.
+  useActionHotkeys([
+    { hotkey: GLOBAL_HOTKEYS['global.settings'], run: () => setSettingsOpen(true) },
+  ])
 
   const { data: notifData } = useQuery({
     queryKey: keys.notifications(player.id),

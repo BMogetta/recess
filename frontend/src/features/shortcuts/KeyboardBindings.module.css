@@ -1,0 +1,87 @@
+/* One action of the keyboard settings: what it does on the left, its keys
+   and the change and reset buttons on the right. Matches the settings rows. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-interactive) 5%, transparent);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row[data-recording] {
+  background: var(--color-interactive-glow);
+  border-radius: var(--radius-md);
+  padding-inline: var(--space-2);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.label > span:first-child {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.status {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.status:empty {
+  display: none;
+}
+
+.error {
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.keys {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.waiting {
+  font-size: var(--text-xs);
+  color: var(--color-interactive);
+}
+
+.resetAll {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) 0 var(--space-1);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 640px) {
+  /* The label over its keys: both do not fit one phone line. */
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+
+  .controls {
+    justify-content: flex-start;
+  }
+}

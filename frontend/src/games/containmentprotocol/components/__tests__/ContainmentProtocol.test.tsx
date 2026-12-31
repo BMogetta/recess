@@ -1,3 +1,4 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -152,5 +153,25 @@ describe('ContainmentProtocol', () => {
     const pile = within(screen.getByTestId('cp-discard-pile'))
     expect(pile.getByLabelText('Red: 4')).toBeInTheDocument()
     expect(pile.getByLabelText('Green: none')).toBeInTheDocument()
+  })
+})
+
+describe('ContainmentProtocol keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('picks an own card by number and plays it with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.keyboard('1')
+    expect(screen.getByTestId('cp-own-card-0')).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card_id: 0 })
+  })
+
+  it('discards with X only when a discard is allowed', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('start')
+    await user.keyboard('2x')
+    expect(onMove).not.toHaveBeenCalled()
   })
 })

@@ -226,9 +226,10 @@ export const GAME_LOBBY_PREVIEWS: Partial<
 }
 
 // ---------------------------------------------------------------------------
-// Keyboard shortcuts: each game's own keys, and whether its board sits in a
-// BoardStage (whose keys the overlay then lists too). Used by the in-game
-// shortcuts overlay.
+// Keyboard shortcuts: each game's rebindable actions (scoped to the game id),
+// its fixed keys, and whether it shows a BoardStage or a hand (whose shared
+// keys then apply too). Read by the shortcuts overlay, the keyboard settings
+// and the app hotkey catalog (features/shortcuts).
 // ---------------------------------------------------------------------------
 
 export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {

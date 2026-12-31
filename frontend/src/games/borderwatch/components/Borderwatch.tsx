@@ -10,8 +10,10 @@ import { useHintsEnabled } from '@/ui/hints'
 import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
 import { GameTable } from '@/ui/layout'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
+import { BORDERWATCH_HOTKEYS } from '../shortcuts'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
 import { CardBack } from './CardBack'
@@ -382,6 +384,49 @@ export function Borderwatch({
     drawing && !pending && (deck === 'troop' ? state.troop_count : state.order_count) > 0
       ? () => submit(drawPayload(deck, state.phase === 'scout_draw'))
       : undefined
+
+  // ---- Keyboard shortcuts (BORDERWATCH_HOTKEYS) ----------------------------
+
+  const claimPost =
+    canPlay && flow.step === 'idle'
+      ? state.posts.findIndex((_, i) => canClaim(state, localPlayerId, i))
+      : -1
+  // Confirm does what the primary button of the current step does.
+  let confirm: (() => void) | null = null
+  if (returning && returnCards.length === returnCount && !pending) {
+    confirm = () => submit(scoutReturnPayload(returnCards))
+  } else if (canPlay && flow.step === 'card' && selectedKind === 'scout') {
+    confirm = () => submit(scoutPayload())
+  }
+  const drawTroop = deckDraw('troop')
+  const drawOrder = ordersMode ? deckDraw('order') : undefined
+  useGameHotkeys('borderwatch', [
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.confirm'],
+      run: () => confirm?.(),
+      enabled: confirm !== null,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.claim'],
+      run: () => submit(claimPayload(claimPost)),
+      enabled: claimPost >= 0,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.pass'],
+      run: () => submit(passPayload()),
+      enabled: mustPass,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.drawTroop'],
+      run: () => drawTroop?.(),
+      enabled: drawTroop !== undefined,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.drawOrder'],
+      run: () => drawOrder?.(),
+      enabled: drawOrder !== undefined,
+    },
+  ])
 
   const supply = (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the piles

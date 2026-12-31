@@ -1530,23 +1530,27 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		*d.HighContrast || *d.ColorVision != "default" || *d.AnimationSpeed != "normal" ||
 		*d.DNDEnabled || *d.DNDStart != "22:00" || *d.DNDEnd != "08:00" || *d.TimeZone != "" ||
 		*d.AllowGameInvites != store.AllowGameInvitesAnyone || *d.FriendsEntry != "floating" ||
-		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" {
+		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" || !*d.SingleKeyShortcuts ||
+		d.Hotkeys != nil {
 		t.Fatalf("unexpected preference defaults: %+v", d)
 	}
 
 	font, accent, speed, zone, entry := "opendyslexic", "teal", "none", "Europe/Madrid", "header"
-	on, friends, tone, hand := true, store.AllowGameInvitesFriendsOnly, "medium-light", "small"
+	on, off, friends, tone, hand := true, false, store.AllowGameInvitesFriendsOnly, "medium-light", "small"
+	chatKey := "Mod+M"
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
-		FontFamily:       &font,
-		Accent:           &accent,
-		HighContrast:     &on,
-		AnimationSpeed:   &speed,
-		DNDEnabled:       &on,
-		TimeZone:         &zone,
-		AllowGameInvites: &friends,
-		FriendsEntry:     &entry,
-		EmojiSkinTone:    &tone,
-		HandCardSize:     &hand,
+		FontFamily:         &font,
+		Accent:             &accent,
+		HighContrast:       &on,
+		AnimationSpeed:     &speed,
+		DNDEnabled:         &on,
+		TimeZone:           &zone,
+		AllowGameInvites:   &friends,
+		FriendsEntry:       &entry,
+		EmojiSkinTone:      &tone,
+		HandCardSize:       &hand,
+		Hotkeys:            map[string]*string{"global.chat": &chatKey, "borderwatch.pass": nil},
+		SingleKeyShortcuts: &off,
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
@@ -1560,6 +1564,13 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
 		*s.EmojiSkinTone != tone || *s.HandCardSize != hand {
 		t.Fatalf("stored preferences not returned: %+v", s)
+	}
+	// An unbound action round-trips as an explicit null, not a dropped key.
+	if *s.SingleKeyShortcuts || len(s.Hotkeys) != 2 || *s.Hotkeys["global.chat"] != chatKey {
+		t.Fatalf("stored hotkeys not returned: %+v", s.Hotkeys)
+	}
+	if v, ok := s.Hotkeys["borderwatch.pass"]; !ok || v != nil {
+		t.Fatalf("unbound hotkey lost: present=%v value=%v", ok, v)
 	}
 	// Keys the player did not send keep their defaults.
 	if *s.Density != "comfortable" || *s.DNDStart != "22:00" {

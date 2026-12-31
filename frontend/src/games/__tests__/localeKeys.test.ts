@@ -72,6 +72,13 @@ function usage(area: Area): Usage {
     for (const m of text.matchAll(/i18nKey=['"]([\w.]+)['"]/g)) keys.add(m[1])
     for (const m of text.matchAll(/(['"`])([\w.]+)\1/g)) {
       if (!nsLiteral.test(m[2])) continue
+      // Hotkey action ids (`borderwatch.claim`) look like locale keys: the
+      // object keys of a game's shortcuts.ts and lookups in its *_HOTKEYS
+      // catalog. Their `meta` names are the locale keys.
+      const at = m.index ?? 0
+      const isObjectKey = text.slice(at + m[0].length).startsWith(':')
+      if (file.endsWith('/shortcuts.ts') && isObjectKey) continue
+      if (/_HOTKEYS\[$/.test(text.slice(Math.max(0, at - 9), at))) continue
       // A literal ending in a dot is the head of keys built at runtime.
       if (m[2].endsWith('.')) groups.add(m[2].slice(0, -1))
       else keys.add(m[2])

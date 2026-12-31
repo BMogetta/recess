@@ -166,6 +166,9 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   friends_entry: FriendsEntry.Floating,
   hand_card_size: HandCardSize.Medium,
   emoji_skin_tone: EmojiSkinTone.Default,
+  // Only the bindings that differ from the defaults, keyed by action id.
+  hotkeys: {},
+  single_key_shortcuts: true,
   notify_dm: true,
   notify_game_invite: true,
   notify_friend_request: true,

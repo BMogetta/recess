@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -98,6 +99,14 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 	if code := put(`{"time_zone":""}`); code != http.StatusOK {
 		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
 	}
+	hotkeys := `{"hotkeys":{"global.chat":"Mod+M","hand.card1":"Q","borderwatch.pass":null},` +
+		`"single_key_shortcuts":false}`
+	if code := put(hotkeys); code != http.StatusOK {
+		t.Fatalf("hotkeys: got %d, want 200", code)
+	}
+	if code := put(`{"hotkeys":{}}`); code != http.StatusOK {
+		t.Fatalf("empty hotkeys (all defaults): got %d, want 200", code)
+	}
 
 	for _, body := range []string{
 		`{"font_family":"comic-sans"}`,
@@ -117,6 +126,13 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"emoji_skin_tone":"tan"}`,
 		`{"emoji_skin_tone":"1F3FD"}`,
 		`{"emoji_skin_tone":3}`,
+		`{"hotkeys":[]}`,
+		`{"hotkeys":{"global.chat":3}}`,
+		`{"hotkeys":{"global.chat":""}}`,
+		`{"hotkeys":{"Global.Chat":"M"}}`,
+		`{"hotkeys":{"chat":"M"}}`,
+		`{"hotkeys":{"global.chat":"` + strings.Repeat("M", 65) + `"}}`,
+		`{"single_key_shortcuts":"no"}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", body, code)

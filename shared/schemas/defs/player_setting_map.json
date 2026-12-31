@@ -23,6 +23,13 @@
       "type": "string",
       "enum": ["default", "light", "medium-light", "medium", "medium-dark", "dark"]
     },
+    "hotkeys": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(\\.[a-zA-Z0-9]+)+$", "maxLength": 64 },
+      "additionalProperties": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 }
+    },
+    "single_key_shortcuts": { "type": "boolean" },
     "notify_dm": { "type": "boolean" },
     "notify_game_invite": { "type": "boolean" },
     "notify_friend_request": { "type": "boolean" },

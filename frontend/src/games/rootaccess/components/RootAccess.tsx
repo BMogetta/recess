@@ -9,7 +9,9 @@ import { Card, CardPile, CardTable } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
 import { GameViewport } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { ROOT_ACCESS_HOTKEYS } from '../shortcuts'
 import { CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import { CentralDiscard } from './CentralDiscard'
@@ -366,6 +368,15 @@ export function RootAccess({
       return: returnCards,
     })
   }
+
+  // Confirm plays the selected card, like the overlay's play button.
+  useGameHotkeys('rootaccess', [
+    {
+      hotkey: ROOT_ACCESS_HOTKEYS['rootaccess.confirm'],
+      run: handleSubmit,
+      enabled: isReadyToSubmit(),
+    },
+  ])
 
   const snifferReveal = state.private_reveals?.[localPlayerId]
 

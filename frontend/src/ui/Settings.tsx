@@ -2,6 +2,8 @@ import { useFlag } from '@unleash/proxy-client-react'
 import type { TFunction } from 'i18next'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { APP_HOTKEYS } from '@/features/shortcuts/catalog'
+import { KeyboardBindings } from '@/features/shortcuts/KeyboardBindings'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePlayerSettingChange } from '@/hooks/usePlayerSettingChange'
@@ -33,12 +35,13 @@ import styles from './Settings.module.css'
 // ---------------------------------------------------------------------------
 
 export type SettingsCategory =
-  'appearance' | 'accessibility' | 'gameplay' | 'sound' | 'notifications' | 'privacy'
+  'appearance' | 'accessibility' | 'gameplay' | 'keyboard' | 'sound' | 'notifications' | 'privacy'
 
 const CATEGORIES: { id: SettingsCategory; labelKey: string; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.appearance', icon: 'palette' },
   { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'accessibility' },
   { id: 'gameplay', labelKey: 'settings.gameplay', icon: 'dice' },
+  { id: 'keyboard', labelKey: 'settings.keyboard.title', icon: 'keyboard' },
   { id: 'sound', labelKey: 'settings.sound', icon: 'volume' },
   { id: 'notifications', labelKey: 'notifications.title', icon: 'bell' },
   { id: 'privacy', labelKey: 'settings.privacy', icon: 'shield-check' },
@@ -104,6 +107,11 @@ export function categorySummaries(
       hints: onOff(s.show_move_hints),
       confirm: onOff(s.confirm_move),
       timer: onOff(s.show_timer_warning),
+    }),
+    keyboard: t('settings.summary.keyboard', {
+      // Ids this build does not know are kept but do not count.
+      count: Object.keys(s.hotkeys).filter(id => id in APP_HOTKEYS).length,
+      single: onOff(s.single_key_shortcuts),
     }),
     sound: s.mute_all
       ? t('settings.summary.muted')
@@ -431,6 +439,21 @@ export function Settings({ onClose }: Props) {
               tid='settings-show-timer-warning'
             />
           </Group>
+        )
+      case 'keyboard':
+        return (
+          <>
+            <Group title={t('settings.groups.keyboardGeneral')} note={t('settings.keyboard.help')}>
+              <ToggleRow
+                label={t('settings.singleKeyShortcuts')}
+                description={t('settings.singleKeyShortcutsDescription')}
+                checked={settings.single_key_shortcuts}
+                onChange={v => change('single_key_shortcuts', v)}
+                tid='settings-single-key-shortcuts'
+              />
+            </Group>
+            <KeyboardBindings Group={Group} />
+          </>
         )
       case 'sound':
         return (
