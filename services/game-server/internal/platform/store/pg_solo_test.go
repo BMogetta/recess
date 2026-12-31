@@ -150,7 +150,7 @@ func TestListWaitingRooms_ExcludesSoloRooms(t *testing.T) {
 func TestIdleSoloSessions(t *testing.T) {
 	s, pool := newSoloTestStore(t)
 	ctx := context.Background()
-	_, _, room := setupRoom(t, s)
+	// One room per session: a room holds at most one active session.
 	age := func(id uuid.UUID, d time.Duration) {
 		t.Helper()
 		if _, err := pool.Exec(ctx, `UPDATE game_sessions SET last_move_at = NOW() - $2::interval WHERE id = $1`, id, d.String()); err != nil {
@@ -159,6 +159,7 @@ func TestIdleSoloSessions(t *testing.T) {
 	}
 	newSolo := func() store.GameSession {
 		t.Helper()
+		_, _, room := setupRoom(t, s)
 		gs, err := s.CreateSoloGameSession(ctx, room.ID, "sologame", []byte(`{"data":{}}`))
 		if err != nil {
 			t.Fatalf("CreateSoloGameSession: %v", err)
@@ -171,7 +172,8 @@ func TestIdleSoloSessions(t *testing.T) {
 	older := newSolo()
 	age(older.ID, 5*time.Hour)
 	recent := newSolo()
-	table, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{"data":{}}`), nil, store.SessionModeCasual)
+	_, _, tableRoom := setupRoom(t, s)
+	table, err := s.CreateGameSession(ctx, tableRoom.ID, "tictactoe", []byte(`{"data":{}}`), nil, store.SessionModeCasual)
 	if err != nil {
 		t.Fatalf("CreateGameSession: %v", err)
 	}
