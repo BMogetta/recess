@@ -16,7 +16,7 @@ export interface SummaryDialogProps {
   tone?: SummaryTone
   /** Game-specific body: final board, scores, tokens. */
   children?: ReactNode
-  /** Rating change line (ranked only). */
+  /** Result line under the headline: the rating change (ranked) or a solo score. */
   rating?: ReactNode
   /** Buttons: continue, rematch, back to lobby. */
   actions: ReactNode

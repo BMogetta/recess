@@ -23,4 +23,17 @@ describe('TeamResultBanner', () => {
     expect(screen.getByTestId('team-result-outcome')).toHaveTextContent('Team defeat')
     expect(screen.getByTestId('team-result-score')).toHaveTextContent('0/30')
   })
+
+  it('reads a solo run without "team"', () => {
+    render(
+      <TeamResultBanner
+        gameId='nogame'
+        team={{ outcome: 'victory', score: 42, max_score: 42 }}
+        solo={true}
+      />,
+    )
+    expect(screen.getByTestId('team-result-outcome')).toHaveTextContent('Victory')
+    expect(screen.getByTestId('team-result-outcome')).not.toHaveTextContent('Team')
+    expect(screen.getByRole('region', { name: 'Solo result' })).toBeInTheDocument()
+  })
 })

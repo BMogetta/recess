@@ -5,6 +5,8 @@ import styles from '../Game.module.css'
 interface Props {
   isSpectator: boolean
   isRanked: boolean
+  /** A solo run: one vote starts the next run, so rematch reads "Play again". */
+  isSolo?: boolean
   votedRematch: boolean
   rematchVotes: number
   totalPlayers: number
@@ -35,6 +37,7 @@ interface Props {
 export function GameOverActions({
   isSpectator,
   isRanked,
+  isSolo = false,
   votedRematch,
   rematchVotes,
   totalPlayers,
@@ -83,11 +86,15 @@ export function GameOverActions({
           onClick={onRematch}
           disabled={votedRematch || isRematchPending}
         >
-          {votedRematch
-            ? t('game.rematchWaiting', { current: rematchVotes, total: totalPlayers })
-            : rematchVotes > 0
-              ? t('game.rematchVotes', { current: rematchVotes, total: totalPlayers })
-              : t('game.rematch')}
+          {isSolo
+            ? votedRematch
+              ? t('game.playAgainStarting')
+              : t('game.playAgain')
+            : votedRematch
+              ? t('game.rematchWaiting', { current: rematchVotes, total: totalPlayers })
+              : rematchVotes > 0
+                ? t('game.rematchVotes', { current: rematchVotes, total: totalPlayers })
+                : t('game.rematch')}
         </button>
       )}
       {!isSpectator && isRanked && onBackToQueue && (

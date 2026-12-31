@@ -31,6 +31,7 @@ function GameLoadingWrapper({
     <GameLoading
       sessionId={sessionId}
       gameId={data.session.game_id}
+      solo={data.session.solo === true}
       onReady={onReady}
       onTimeout={onTimeout}
     />

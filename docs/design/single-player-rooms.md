@@ -491,6 +491,17 @@ deletes it (no human left), as today.
   wording for the outcome headline and status line and for the surrender
   confirmation, the summary as described above. `GameSession`
   (`game_session.json`) gains `solo` so the page knows without the room.
+
+  Implemented (#783): the page reads `session.solo`. A solo run never shows
+  the pause button, reads "Victory", "Defeat" or "Run complete" instead of
+  the team outcomes (status line, banner, summary headline), titles the
+  summary "Solo run over" with a "Score N/M" line where the rating line would
+  be, labels rematch "Play again" ("Starting the next run..." once voted),
+  asks "End this run?" on surrender with no opponent named, and the loading
+  screen reads "Starting your run..." instead of waiting for an opponent.
+  The `GAME_TEAM_RATINGS` hook keeps `(score, maxScore)` until a game needs
+  separate solo tiers. The dev games preview has a "Solo run" view
+  (`/dev/games?game=solo`) with mocked results.
 - **Profile**: match history shows "Solo" for solo sessions (no "with");
   game stats show solo plays and best solo score; the header win rate counts
   decided games only.

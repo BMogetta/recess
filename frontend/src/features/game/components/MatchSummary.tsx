@@ -11,8 +11,10 @@ import { type TeamResult, teamOutcomeLabel } from '../team-result'
 export interface MatchResult {
   winnerId: string | null
   isDraw: boolean
-  /** Set only for cooperative games. */
+  /** Set only for sessions against the game (cooperative games, solo runs). */
   team: TeamResult | null
+  /** A solo run: one player against the game, never rated. */
+  solo?: boolean
 }
 
 export interface MatchSummaryProps {
@@ -43,7 +45,7 @@ function headline(
         : result.team.outcome === 'defeat'
           ? 'loss'
           : 'neutral'
-    return { title: teamOutcomeLabel(t, result.team), tone }
+    return { title: teamOutcomeLabel(t, result.team, result.solo), tone }
   }
   if (result.isDraw) return { title: t('game.summary.draw'), tone: 'draw' }
   if (result.winnerId && result.winnerId === localPlayerId && !isSpectator) {
@@ -107,14 +109,22 @@ export function MatchSummary({
   const game = GAME_SUMMARIES[gameId]
   const reason = game?.reason?.(state, result, name, t) ?? null
   const Body = game?.Body
+  // A solo run is never rated; its score takes the result line (the dialog's
+  // rating slot) instead.
+  const soloScore =
+    result.solo && result.team ? (
+      <span {...testId('match-summary-score')}>
+        {t('game.summary.soloScore', { score: result.team.score, max: result.team.max_score })}
+      </span>
+    ) : null
 
   return (
     <SummaryDialog
-      kicker={t('game.summary.matchOver')}
+      kicker={t(result.solo ? 'game.summary.soloOver' : 'game.summary.matchOver')}
       title={title}
       reason={reason}
       tone={tone}
-      rating={rating ? <RatingLine rating={rating} /> : undefined}
+      rating={rating ? <RatingLine rating={rating} /> : (soloScore ?? undefined)}
       actions={actions}
       onClose={onClose}
       testId='match-summary'

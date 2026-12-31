@@ -19,6 +19,15 @@ describe('SurrenderModal', () => {
     expect(screen.getByText(/you will be recorded as the loser/i)).toBeInTheDocument()
   })
 
+  it('names no opponent in a solo run', () => {
+    render(
+      <SurrenderModal onConfirm={vi.fn()} onCancel={vi.fn()} isPending={false} isSolo={true} />,
+    )
+    expect(screen.getByText('End this run?')).toBeInTheDocument()
+    expect(screen.getByText('Your run ends now and is recorded as a defeat.')).toBeInTheDocument()
+    expect(screen.queryByText(/opponent/i)).toBeNull()
+  })
+
   it('shows "Forfeit" button text when not pending', () => {
     renderModal()
     expect(screen.getByTestId('confirm-surrender-btn')).toHaveTextContent('Forfeit')
