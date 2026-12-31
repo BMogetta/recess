@@ -205,7 +205,9 @@ aggressive 2 s). It is a UX limit, not a strength knob: every game's
 think-budget test checks the budget fits the cap (1/20 of it by default,
 all of it with `BOT_FULL_TESTS=1`), so the cap only cuts a search short on
 a slow or overloaded host. `BOT_MAX_THINK_TIME` overrides it for every
-profile, and `GET /bots/profiles` lists it as `max_think_ms`.
+profile, and `GET /bots/profiles` lists it as `max_think_ms`, along with
+each profile's measured strength per game (see docs/testing.md, "Bot
+benchmark").
 
 The bot is a player row with `is_bot` and `bot_profile`. The in-memory
 registry is only a cache: a replica that never saw the add (a restart, or

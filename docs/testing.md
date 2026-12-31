@@ -164,6 +164,16 @@ tracked files differ from the commit) and regenerates the SVG charts and
 `benchmarks/bots/README.md`. Commit the results file with the change it
 measures; run from a clean tree so the file names a real commit.
 
+`run` and `report` also regenerate
+`services/game-server/internal/bot/strength/measured.json`: for each rated
+game, the latest run's rating and 95% interval (relative to `random`) of
+every built-in profile that ran as itself (no parameter overrides) with the
+settings it has today. `GET /bots/profiles` serves it as each profile's
+`strength`, and the add-bot picker shows it next to the profile name.
+Commit it with the results file; a test fails when it no longer matches the
+committed results. Profiles the latest run did not measure (or whose
+definition changed since) show no rating.
+
 The config file lists configurations as a base profile plus parameters:
 
 ```json

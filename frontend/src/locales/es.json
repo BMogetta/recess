@@ -329,6 +329,8 @@
     "removeBotNamed": "Quitar a {{name}}",
     "botDifficulty": "Dificultad",
     "botJoinsAs": "Entra como {{name}}",
+    "botRatingOption": "{{name}} (puntuación {{rating}})",
+    "botRatingHint": "Puntuación medida en este juego: {{rating}} (rango del 95%: {{low}} a {{high}}). Un bot que juega al azar puntúa 0.",
     "botProfileHint": {
       "easy": "Juega suelto y comete errores. Ideal para aprender las reglas.",
       "medium": "Un rival parejo que planea unas jugadas por adelantado.",
