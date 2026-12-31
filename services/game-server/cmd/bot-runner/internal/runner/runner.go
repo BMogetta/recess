@@ -355,25 +355,26 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 		queued: func(context.Context) (int, error) { return pendingActivations(insp, activateQueue(botID)) },
 		log:    r.log,
 	}
+
+	// Start, not Run: Run also waits for SIGTERM or SIGINT itself, so it would
+	// never return on a context cancelled without a signal. main cancels ctx
+	// on those signals.
+	if err := srv.Start(mux); err != nil {
+		return fmt.Errorf("start activation server: %w", err)
+	}
+	// Only once the server runs: after a failed start the reconciler would
+	// re-add the bot to bot:available behind the deferred deregistration.
 	go reconciler.run(ctx, reconcileInterval)
 
 	r.log.Info("awaiting activation", "queue", activateQueue(botID), "task_type", botActivateTaskType(botID))
 
-	srvErr := make(chan error, 1)
-	go func() { srvErr <- srv.Run(mux) }()
-
-	// A game handed off by an activation runs on ctx, so cancelling ctx ends
-	// it too; wait for it before the deferred deregistration runs.
-	select {
-	case <-ctx.Done():
-		srv.Shutdown()
-		<-srvErr
-		r.games.Wait()
-		return ctx.Err()
-	case err := <-srvErr:
-		r.games.Wait()
-		return err
-	}
+	<-ctx.Done()
+	// Shutdown waits for a running activation handler. A game handed off by
+	// an activation runs on ctx, so cancelling ctx ends it too; wait for it
+	// before the deferred deregistration runs.
+	srv.Shutdown()
+	r.games.Wait()
+	return ctx.Err()
 }
 
 // handleActivate is the per-bot Asynq handler. It covers only the

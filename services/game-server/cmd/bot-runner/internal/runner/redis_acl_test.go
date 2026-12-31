@@ -32,8 +32,8 @@ func TestRunBackfill_RunsAsBotRunnerACLUser(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	// RunBackfill's Asynq server (Server.Run) returns only on SIGTERM or
-	// SIGINT, so the test does not wait for RunBackfill to return.
+	// Cancelling ctx stops RunBackfill (see shutdown_test.go); this test does
+	// not wait for it and runs the deregistration itself below.
 	go func() { _ = r.RunBackfill(ctx, rdb, aclAsynqOpt(acl)) }()
 	waitUntil(t, "bot registered", func() bool { return isAvailable(t, admin, f.botID) })
 
