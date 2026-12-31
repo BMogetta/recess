@@ -208,6 +208,25 @@ describe('queue state', () => {
     expect(useQueueStore.getState().estimatedWaitSecs).toBeNull()
   })
 
+  it('setJoined enters the queue with the estimate from the join answer', () => {
+    useQueueStore.getState().setJoined(1000, 30)
+    expect(useQueueStore.getState()).toMatchObject({
+      queueStatus: QueueStatus.Queued,
+      queueJoinedAt: 1000,
+      estimatedWaitSecs: 30,
+      matchId: null,
+    })
+  })
+
+  it('setJoined keeps a match_found that arrived before the join answer', () => {
+    // The matchmaker can pair the player between the enqueue and the HTTP
+    // answer reaching the client; the late answer must not hide the proposal.
+    useQueueStore.getState().setMatchFound('m1')
+    useQueueStore.getState().setJoined(Date.now(), 30)
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+    expect(useQueueStore.getState().matchId).toBe('m1')
+  })
+
   it('setQueued clears any previous matchId', () => {
     useQueueStore.getState().setMatchFound('old-match')
     useQueueStore.getState().setQueued(Date.now())

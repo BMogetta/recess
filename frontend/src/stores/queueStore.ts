@@ -19,6 +19,12 @@ interface QueueState {
    * as when the server puts the player back after a proposal fell through.
    */
   setQueued: (joinedAt: number, estimatedWaitSecs?: number | null) => void
+  /**
+   * Applies the answer to the player's own join request. The matchmaker can
+   * pair the player before that answer arrives, so a match_found already
+   * received wins: overwriting it would hide the proposal until it expires.
+   */
+  setJoined: (joinedAt: number, estimatedWaitSecs: number | null) => void
   setMatchFound: (matchId: string) => void
   clearQueue: () => void
 }
@@ -37,6 +43,17 @@ export const useQueueStore = create<QueueState>(set => ({
         estimatedWaitSecs === undefined ? state.estimatedWaitSecs : estimatedWaitSecs,
       matchId: null,
     })),
+  setJoined: (joinedAt, estimatedWaitSecs) =>
+    set(state =>
+      state.queueStatus === QueueStatus.MatchFound
+        ? {}
+        : {
+            queueStatus: QueueStatus.Queued,
+            queueJoinedAt: joinedAt,
+            estimatedWaitSecs,
+            matchId: null,
+          },
+    ),
   setMatchFound: matchId => set({ queueStatus: QueueStatus.MatchFound, matchId }),
   clearQueue: () =>
     set({
