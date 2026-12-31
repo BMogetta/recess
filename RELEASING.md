@@ -62,6 +62,12 @@ The commit scope only affects how the line reads in the changelog:
   up in both changelogs and bumps both components.
 - A commit that only touches `shared/`, `docs/`, `.github/` or other paths
   outside the package paths releases nothing, whatever its scope.
+  For `shared/` the `PR release scope` check guards this: a `feat`, `fix`
+  or `perf` PR that changes code under `shared/` that ships in services (Go
+  outside tests and test helpers, plus the embedded `shared/schemas` JSON)
+  must also change a file under `services/` (each service that needs the
+  change), or carry the `shared-no-release` label when no service needs a
+  release.
 - The commit type decides whether and how much to bump. A component is only
   released when at least one of its commits lands in the changelog (`feat`,
   `fix`, `perf`, `refactor`, `docs`, or any breaking change); `chore`, `ci`,

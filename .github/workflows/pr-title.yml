@@ -1,6 +1,6 @@
 name: PR metadata
 
-# Two checks on what a PR writes to main, both required
+# Three checks on what a PR writes to main, all required
 # (scripts/github/rulesets/main-protection.json):
 #
 # - `PR title`: with squash merges the PR title becomes the commit on main,
@@ -12,10 +12,22 @@ name: PR metadata
 # - `PR attribution`: fails when the title, the body or any commit message
 #   carries AI attribution (CLAUDE.md, "Authorship attribution"). The squash
 #   commit takes the PR commit messages as its body, so commits matter most.
+# - `PR release scope`: fails when a feat, fix or perf PR changes code under
+#   shared/ that ships in services (Go outside tests, testdata/ and
+#   testutil/, plus the embedded shared/schemas JSON) and no file under
+#   services/, because release-please releases by path and such a change
+#   would release nothing (CLAUDE.md, "Release flow"). Other types, breaking
+#   ones included, are not checked. The `shared-no-release` label opts out.
 #
-# `edited` fires on title and body changes and `synchronize` on new commits,
-# so every change to what is checked re-runs both jobs, and fixing it turns
-# them green without a new push. GitHub only counts the latest run.
+# `edited` fires on title and body changes, `synchronize` on new commits and
+# `labeled` / `unlabeled` on label changes, so every change to what is
+# checked re-runs the jobs, and fixing it turns them green without a new
+# push. GitHub only counts the latest run, so every job runs on every
+# trigger (no job-level `if`, which would post a skip that counts as
+# passing) and reads the PR from the API at run time instead of the event
+# payload: a label event or a re-run of an old run then judges the current
+# title, body, commits, files and labels, and cannot pass over a failure
+# for another reason.
 #
 # Titles, bodies and messages are read as data inside github-script, never
 # interpolated into a shell command. No checkout, and the token is read-only,
@@ -24,7 +36,7 @@ name: PR metadata
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
 
 concurrency:
   group: pr-title-${{ github.event.pull_request.number }}
@@ -36,13 +48,21 @@ jobs:
   title:
     name: PR title
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
     steps:
       - name: Check the title is a Conventional Commit
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const TYPES = ['feat', 'fix', 'docs', 'ci', 'build', 'chore', 'refactor', 'test', 'perf', 'style'];
-            const title = context.payload.pull_request.title;
+            // Read the title from the API, not the payload: a re-run of an
+            // old run must check the current title.
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+            const title = pr.title;
             const match = /^([a-z]+)(\([a-z0-9][a-z0-9._/-]*\))?(!)?: \S/.exec(title);
             if (!match) {
               core.setFailed(`"${title}" is not a Conventional Commit. Expected "<type>(<scope>): <subject>", for example "fix(game-server): ...".`);
@@ -121,3 +141,71 @@ jobs:
             } else {
               core.info(`OK: title, body and ${commits.length} commit(s) checked.`);
             }
+
+  release-scope:
+    name: PR release scope
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check a shared/ fix also changes a service
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Release-please releases a component only when a commit changes
+            // a file under its path, so a feat, fix or perf that changes Go
+            // code under shared/ and nothing under services/ releases nothing
+            // and never reaches the cluster (CLAUDE.md, "Release flow").
+            const RELEASE_TYPES = ['feat', 'fix', 'perf'];
+            const OPT_OUT = 'shared-no-release';
+            // Code that ships in a service binary: Go files outside tests and
+            // test helpers, plus the JSON schemas shared/schemas embeds.
+            const isSharedCode = (f) =>
+              (/^shared\/.*\.go$/.test(f) &&
+                !/_test\.go$/.test(f) &&
+                !/(^|\/)testdata\//.test(f) &&
+                !f.startsWith('shared/testutil/')) ||
+              /^shared\/schemas\/.*\.json$/.test(f);
+            const isService = (f) => f.startsWith('services/');
+
+            // Read the PR again instead of trusting the event payload: a
+            // labeled run must see the current title and files, and a
+            // re-run the current labels.
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+
+            const type = /^([a-z]+)(?:\([^)]*\))?!?:/.exec(pr.title)?.[1];
+            if (!RELEASE_TYPES.includes(type)) {
+              core.info(`OK: type "${type ?? 'none'}" does not release, nothing to check.`);
+              return;
+            }
+            const labels = pr.labels.map((l) => l.name);
+            if (labels.includes(OPT_OUT)) {
+              core.info(`OK: the ${OPT_OUT} label opts out.`);
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 });
+            // The files API lists at most 3000 files; fail closed beyond.
+            if (pr.changed_files > files.length) {
+              core.setFailed(`Only ${files.length} of ${pr.changed_files} changed files could be listed; split the PR.`);
+              return;
+            }
+            // shared/ counts the old path of a rename too (moving code out of
+            // shared/ changes it); services/ counts only current paths, the
+            // ones a release can be attributed to.
+            const shared = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter(isSharedCode);
+            const service = files.some((f) => isService(f.filename));
+            if (shared.length === 0 || service) {
+              core.info(`OK: ${shared.length} shared code file(s), service files changed: ${service}.`);
+              return;
+            }
+            core.setFailed([
+              `This ${type} PR changes code under shared/ that ships in services but no file under services/, so release-please releases no service and the change never deploys:`,
+              ...shared.slice(0, 20).map((f) => `  ${f}`),
+              ...(shared.length > 20 ? [`  ... and ${shared.length - 20} more`] : []),
+              `Change at least one file under services/<name>/ of each service that needs this change (CLAUDE.md, "Release flow"),`,
+              `or, when no service needs a release, add the ${OPT_OUT} label (this check re-runs on label changes).`,
+            ].join('\n'));
