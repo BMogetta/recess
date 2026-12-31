@@ -223,6 +223,13 @@ in a new repository with the same name.
   job (`ACTIONLINT_VERSION` with its sha256, zizmor `version:`); bump those
   by hand. Online zizmor audits can turn the job red when an advisory is
   published against a pinned action: update that action.
+- **Proto check (`Proto check` job in `ci.yml`, part of `CI Success`).**
+  Runs `buf lint` and, on PRs, `buf breaking` against the base branch when
+  `shared/proto/` or `ci.yml` changes (rules in `shared/proto/buf.yaml`).
+  buf is a pinned release binary checked against its sha256 (`BUF_VERSION`,
+  `BUF_SHA256`), bumped by hand like actionlint. An intentional break is
+  accepted with `!` in the PR title or the `breaking-change` label; see
+  "Protobuf compatibility check" in `shared/contracts.md`.
 - **Checkouts do not persist credentials** (`persist-credentials: false`)
   except the recess-deploy checkout in `release.yml`, which pushes. Later
   `git fetch` calls (the tag-on-main check in `release.yml`, change

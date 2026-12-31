@@ -736,3 +736,44 @@ protoc \
 
 For Protobuf: field numbers are the contract, not names. Never reuse a
 field number. Adding fields with new numbers is always safe.
+
+### Protobuf compatibility check
+
+The `Proto check` job in `ci.yml` (part of `CI Success`) runs when
+`shared/proto/` or `ci.yml` changes (paths-filter group `proto`), on PRs and
+on pushes to `main`. It runs buf with the rules in `shared/proto/buf.yaml`:
+
+- `buf lint` (the `STANDARD` rules): naming, package layout and
+  request/response conventions.
+- `buf breaking` (the `PACKAGE` rules, PRs only) against the base branch the
+  PR merges into. It fails on anything that breaks an existing caller on the wire, in
+  JSON or in the generated Go code: a deleted or renumbered field, a changed
+  field type or name, a deleted RPC or service, a changed request or
+  response type. Findings are annotated on the PR (GitHub shows up to 10 per
+  step; the job log has all of them). Adding
+  fields with new numbers, new messages and new RPCs passes.
+
+To accept an intentional break (every caller changes in the same PR, or the
+RPC has no caller left), mark the PR title with `!`
+(`refactor(proto)!: ...`) or add the `breaking-change` label; the job then
+reports the findings as warnings instead of failing. A title with `!` when
+the PR is pushed is enough; a title edit or a label added later needs a
+re-run of the `Proto check` job. `pr-labels.yml` adds the label from the
+title, except on fork PRs, where a maintainer adds it by hand. The label also
+flags the change for release notes, as for any other breaking contract
+change. Use `reserved` for a removed field's number and name so the number
+is never reused; reserving does not make buf pass under the `PACKAGE` rules,
+so the break still has to be marked.
+
+Run the same checks locally from the repo root (install buf with
+`brew install bufbuild/buf/buf`; CI pins the version in `ci.yml`):
+
+```bash
+buf lint shared/proto
+buf breaking shared/proto \
+  --against 'https://github.com/BMogetta/recess.git#branch=main,subdir=shared/proto'
+```
+
+The remote URL compares with the current `main` on GitHub; a local
+`.git#branch=main` input compares with whatever the local `main` points at,
+which may be stale.
