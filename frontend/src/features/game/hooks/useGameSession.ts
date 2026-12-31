@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import type { GameData } from '@/games/registry'
 import { keys } from '@/lib/queryClient'
-import type { GameSession } from '@/lib/schema-generated.zod'
+import type { GameSession, SimultaneousPhase } from '@/lib/schema-generated.zod'
 import type { AvatarSpec } from '@/ui/avatar'
 import { withBotDisplayNames } from '@/utils/botNames'
 import { gameSessionQuery } from '../session-load-error'
+import { asSimultaneousPhase } from '../simultaneous-phase'
 import { asTeamResult, type TeamResult } from '../team-result'
 
 interface UseGameSessionOptions {
@@ -23,6 +24,8 @@ interface UseGameSessionOptions {
 interface UseGameSessionReturn {
   session: GameSession | null
   gameData: GameData | null
+  /** The simultaneous phase the session is in, or null outside one. */
+  phase: SimultaneousPhase | null
   roomPlayers: {
     id: string
     username: string
@@ -62,6 +65,7 @@ export function useGameSession({
 
   const session = data?.session ?? null
   const gameData = (data?.state as GameData) ?? null
+  const phase = asSimultaneousPhase(data?.phase)
 
   useEffect(() => {
     if (!data?.session?.finished_at) return
@@ -101,6 +105,7 @@ export function useGameSession({
   return {
     session,
     gameData,
+    phase,
     roomPlayers,
     loadError: loadError as Error | null,
     retryLoad: () => {

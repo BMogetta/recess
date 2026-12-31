@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { asSimultaneousCommit, asSimultaneousPhase } from '../simultaneous-phase'
+import {
+  asSimultaneousCommit,
+  asSimultaneousPhase,
+  mergeCommit,
+  withOwnCommit,
+} from '../simultaneous-phase'
 
 const phase = {
   phase_id: 4,
@@ -42,5 +47,36 @@ describe('asSimultaneousCommit', () => {
   it('returns null for a malformed event', () => {
     expect(asSimultaneousCommit({ session_id: 's' })).toBeNull()
     expect(asSimultaneousCommit(null)).toBeNull()
+  })
+})
+
+describe('mergeCommit', () => {
+  const next = { ...phase, committed: ['b', 'c'], pending: ['a'] }
+
+  it('takes the event lists and keeps the own move of the same phase', () => {
+    expect(mergeCommit({ ...phase, own_move: { pick: 1 } }, next)).toEqual({
+      ...next,
+      own_move: { pick: 1 },
+    })
+  })
+
+  it('drops an own move of another phase', () => {
+    expect(mergeCommit({ ...phase, phase_id: 2, own_move: { pick: 1 } }, next)).toEqual(next)
+    expect(mergeCommit(null, next)).toEqual(next)
+  })
+})
+
+describe('withOwnCommit', () => {
+  it('moves the player to committed in phase order and keeps the move', () => {
+    expect(withOwnCommit(phase, 'a', { pick: 3 })).toEqual({
+      ...phase,
+      committed: ['a', 'b'],
+      pending: ['c'],
+      own_move: { pick: 3 },
+    })
+  })
+
+  it('leaves a phase the player does not owe untouched', () => {
+    expect(withOwnCommit(phase, 'b', { pick: 3 })).toBe(phase)
   })
 })

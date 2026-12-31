@@ -8,6 +8,7 @@ import { notifyTurn } from '@/lib/turn-notifier'
 import type { GatewaySocket, WsPayloadMoveResult } from '@/lib/ws'
 import { useAppStore } from '@/stores/store'
 import type { SessionCache } from '../api/session-cache'
+import { asSimultaneousCommit, asSimultaneousPhase, mergeCommit } from '../simultaneous-phase'
 import { asTeamResult, type TeamResult } from '../team-result'
 import type { PauseResumeState } from './usePauseResume'
 import type { RematchState } from './useRematch'
@@ -34,7 +35,8 @@ interface UseGameSocketOptions {
  * Subscribes to the gateway WebSocket events for the active game session.
  *
  * Responsibilities:
- * - Handles move_applied and game_over events.
+ * - Handles move_applied and game_over events, and simultaneous_commit
+ *   (who committed in a simultaneous phase) for the cached phase.
  * - Deduplicates WS updates against the React Query cache by checking move_count
  *   — prevents applying stale or out-of-order events.
  * - Delegates pause/resume and rematch event handling to the respective hooks
@@ -81,14 +83,20 @@ export function useGameSocket({
       }
 
       if (type === 'move_applied') {
+        const phase = asSimultaneousPhase(payload.phase)
         qc.setQueryData(keys.session(sessionId), {
           session: payload.session,
           state: payload.state,
+          phase,
           is_over: false,
         })
-        // Notify if it's now the local player's turn and the tab is hidden.
+        // Notify if it's now the local player's turn (or they owe a move in
+        // a simultaneous phase) and the tab is hidden.
         const localId = useAppStore.getState().player?.id
-        if (localId && payload.state.current_player_id === localId) {
+        if (
+          localId &&
+          (payload.state.current_player_id === localId || phase?.pending.includes(localId))
+        ) {
           notifyTurn()
           playSound(GAME_SOUNDS[payload.session.game_id], 'my_turn')
         }
@@ -133,6 +141,17 @@ export function useGameSocket({
       if (event.type === 'game_over') {
         handleMovePayload(event.payload, 'game_over')
       }
+      if (event.type === 'simultaneous_commit') {
+        // Someone committed in the phase under way: only who, never what.
+        const commit = asSimultaneousCommit(event.payload)
+        if (commit && commit.session_id === sessionId) {
+          qc.setQueryData<SessionCache>(keys.session(sessionId), current =>
+            current && current.session.move_count === commit.phase.phase_id
+              ? { ...current, phase: mergeCommit(current.phase, commit.phase) }
+              : current,
+          )
+        }
+      }
       if (event.type === 'rematch_vote') {
         rematch.onRematchVote(event.payload.votes, event.payload.total_players)
       }
@@ -170,6 +189,7 @@ export function useGameSocket({
     pauseResume.setPauseVoteUpdate,
     pauseResume.setResumeVoteUpdate,
     qc.invalidateQueries,
+    qc.setQueryData,
     rematch.onRematchGameStarted,
     rematch.onRematchReady,
     rematch.onRematchVote,
