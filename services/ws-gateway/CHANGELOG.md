@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.4.0-alpha.1...ws-gateway-v0.5.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **ws-gateway:** drain sockets gracefully on shutdown ([#692](https://github.com/BMogetta/recess/issues/692)) ([9f622b1](https://github.com/BMogetta/recess/commit/9f622b136fbc90a7dd59d96b07c55f6287e935f6))
+
+
+### Bug Fixes
+
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** limit session listing and apply block and privacy rules to spectators ([#716](https://github.com/BMogetta/recess/issues/716)) ([386cbcb](https://github.com/BMogetta/recess/commit/386cbcbc341c5e96f1076007c1f3f36f815e072c))
+* **game-server:** scope game-server's Redis ACL to its own keys ([#811](https://github.com/BMogetta/recess/issues/811)) ([70eebba](https://github.com/BMogetta/recess/commit/70eebba18d27a03c19cf78d4a329a60668f77b30))
+* **ws-gateway:** confirm channel subscriptions before a socket opens ([#699](https://github.com/BMogetta/recess/issues/699)) ([a682caa](https://github.com/BMogetta/recess/commit/a682caac3ee3bf448badf940c945c374d300f8dd))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
 ## [0.4.0-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.3.0-alpha.1...ws-gateway-v0.4.0-alpha.1) (2026-12-30)
 
 

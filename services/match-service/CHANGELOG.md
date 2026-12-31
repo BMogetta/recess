@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.5.0-alpha.1...match-service-v0.6.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **game-server:** cancel the ranked room of a failed match start ([#736](https://github.com/BMogetta/recess/issues/736)) ([4b25c15](https://github.com/BMogetta/recess/commit/4b25c156c8d7072a35a70e6247f3147c2ff4bbaf))
+* **match-service:** add a queue status endpoint and resync the queue on reconnect ([#742](https://github.com/BMogetta/recess/issues/742)) ([e5cd485](https://github.com/BMogetta/recess/commit/e5cd485ccc643c20ad320665ee3c7136a93db1f4))
+* **match-service:** add an escalating queue cooldown for ranked no-shows ([#651](https://github.com/BMogetta/recess/issues/651)) ([4bc1d66](https://github.com/BMogetta/recess/commit/4bc1d66970f64db3e96638848e555af26b1b1226))
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **user-service:** add admin tools to inspect, replay and discard dead letters ([#698](https://github.com/BMogetta/recess/issues/698)) ([277e414](https://github.com/BMogetta/recess/commit/277e41439f2870cb5ef8bdd80ef45fd08561d5f9))
+* **user-service:** audit every admin action with actor, target and reason ([#689](https://github.com/BMogetta/recess/issues/689)) ([74551cf](https://github.com/BMogetta/recess/commit/74551cfb148ceacc57cda52206aa662173b3149b))
+
+
+### Bug Fixes
+
+* **auth-service:** validate the bot-login body and check every body route ([#606](https://github.com/BMogetta/recess/issues/606)) ([2daac91](https://github.com/BMogetta/recess/commit/2daac91e52ed7622a7391f15e324573d2326cf39))
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** connect every service and Asynq to Redis as its own ACL user ([#792](https://github.com/BMogetta/recess/issues/792)) ([eefaa2e](https://github.com/BMogetta/recess/commit/eefaa2eaa571bd7a5bf7cedb273cce43c4e726b0))
+* **match-service:** hand a late-started ranked session to its players instead of re-queueing them ([#759](https://github.com/BMogetta/recess/issues/759)) ([bda284c](https://github.com/BMogetta/recess/commit/bda284cc39fb84b971a1196d7cf14e312fb993e8))
+* rate-limit every player write endpoint per caller ([#688](https://github.com/BMogetta/recess/issues/688)) ([8b1d092](https://github.com/BMogetta/recess/commit/8b1d0928d09c10df11d0ea38eeaf3ed6f07f9a97))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.4.0-alpha.1...match-service-v0.5.0-alpha.1) (2026-12-30)
 
 

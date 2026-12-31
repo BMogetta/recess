@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.6.0-alpha.1...auth-service-v0.7.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **shared:** give each service its own Postgres role with least-privilege grants ([#790](https://github.com/BMogetta/recess/issues/790)) ([5890b31](https://github.com/BMogetta/recess/commit/5890b3137477d0103f2d24c698c1b8580c04d0dd))
+* **shared:** reload database credentials without restarting services ([#801](https://github.com/BMogetta/recess/issues/801)) ([2f19cd9](https://github.com/BMogetta/recess/commit/2f19cd9a9900e9a32934b9a4e6c166a89159ef9b))
+* **user-service:** add admin tools to inspect, replay and discard dead letters ([#698](https://github.com/BMogetta/recess/issues/698)) ([277e414](https://github.com/BMogetta/recess/commit/277e41439f2870cb5ef8bdd80ef45fd08561d5f9))
+* **user-service:** audit every admin action with actor, target and reason ([#689](https://github.com/BMogetta/recess/issues/689)) ([74551cf](https://github.com/BMogetta/recess/commit/74551cfb148ceacc57cda52206aa662173b3149b))
+
+
+### Bug Fixes
+
+* **auth-service:** clear the OAuth state cookie with its original flags ([#813](https://github.com/BMogetta/recess/issues/813)) ([bde1fdc](https://github.com/BMogetta/recess/commit/bde1fdc090ce2e9f0df40b0c943e66b8092f046d))
+* **auth-service:** start in TEST_MODE without GitHub OAuth vars ([#594](https://github.com/BMogetta/recess/issues/594)) ([c3ec892](https://github.com/BMogetta/recess/commit/c3ec892b915e77f92bcfebf6b0b455c038f8a32a))
+* **auth-service:** validate the bot-login body and check every body route ([#606](https://github.com/BMogetta/recess/issues/606)) ([2daac91](https://github.com/BMogetta/recess/commit/2daac91e52ed7622a7391f15e324573d2326cf39))
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** connect every service and Asynq to Redis as its own ACL user ([#792](https://github.com/BMogetta/recess/issues/792)) ([eefaa2e](https://github.com/BMogetta/recess/commit/eefaa2eaa571bd7a5bf7cedb273cce43c4e726b0))
+* rate-limit every player write endpoint per caller ([#688](https://github.com/BMogetta/recess/issues/688)) ([8b1d092](https://github.com/BMogetta/recess/commit/8b1d0928d09c10df11d0ea38eeaf3ed6f07f9a97))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
 ## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.5.0-alpha.1...auth-service-v0.6.0-alpha.1) (2026-12-30)
 
 

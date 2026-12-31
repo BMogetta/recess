@@ -1,5 +1,68 @@
 # Changelog
 
+## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.6.0-alpha.1...game-server-v0.7.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **frontend:** let players watch their friends' games ([#715](https://github.com/BMogetta/recess/issues/715)) ([8e9dc7c](https://github.com/BMogetta/recess/commit/8e9dc7cf0ae4544eab958b188bde7b23561baa8d))
+* **frontend:** show each bot profile's measured strength in the add-bot picker ([#707](https://github.com/BMogetta/recess/issues/707)) ([37c8a68](https://github.com/BMogetta/recess/commit/37c8a686cbd02b7b67a8e4513326a286d5b07a88))
+* **game-server:** accept Idempotency-Key on room, move, friend request and DM writes ([#690](https://github.com/BMogetta/recess/issues/690)) ([67e6172](https://github.com/BMogetta/recess/commit/67e6172a7b7aaf2d1f25b0d329da449d777c3e18))
+* **game-server:** add a bot benchmark with ratings, history and charts ([#630](https://github.com/BMogetta/recess/issues/630)) ([ead6451](https://github.com/BMogetta/recess/commit/ead6451bef881c352f9f6ce9dd83d64cc25996ff))
+* **game-server:** add a memory and inference axis to the bots ([#844](https://github.com/BMogetta/recess/issues/844)) ([6804c18](https://github.com/BMogetta/recess/commit/6804c18f55aecb74d889f86dbcac8003a27c76b2))
+* **game-server:** add cumulative tilt to the bots ([#847](https://github.com/BMogetta/recess/issues/847)) ([7cf16a6](https://github.com/BMogetta/recess/commit/7cf16a65eaccb3b27b04f6f152d22d22fb43c9fa))
+* **game-server:** add mistake size and behaviour metrics to the bot benchmark ([#712](https://github.com/BMogetta/recess/issues/712)) ([f24d69b](https://github.com/BMogetta/recess/commit/f24d69b813f423c8af54c9dac28b7d5b28e37efd))
+* **game-server:** add move temperature and root-level style to bots ([#840](https://github.com/BMogetta/recess/issues/840)) ([c24830c](https://github.com/BMogetta/recess/commit/c24830cf7208e9817ff0664291a609a962f52e6b))
+* **game-server:** add quick reactions during games ([#714](https://github.com/BMogetta/recess/issues/714)) ([b912e78](https://github.com/BMogetta/recess/commit/b912e78e4cb7f05445d440e102de07b5094a88e1))
+* **game-server:** cancel the ranked room of a failed match start ([#736](https://github.com/BMogetta/recess/issues/736)) ([4b25c15](https://github.com/BMogetta/recess/commit/4b25c156c8d7072a35a70e6247f3147c2ff4bbaf))
+* **game-server:** count solo runs apart in player stats and match history ([#823](https://github.com/BMogetta/recess/issues/823)) ([47e0ce8](https://github.com/BMogetta/recess/commit/47e0ce862c0725754d828c8ac79f064fa124e91e))
+* **game-server:** end idle solo sessions as a defeat ([#819](https://github.com/BMogetta/recess/issues/819)) ([131ddba](https://github.com/BMogetta/recess/commit/131ddba93e091bcebf7981b483ff38f0f873d7ec))
+* **game-server:** let ranked bots commit in simultaneous phases ([#839](https://github.com/BMogetta/recess/issues/839)) ([60a035f](https://github.com/BMogetta/recess/commit/60a035fc863a466cb31e08c34f3dc8bb96fad622))
+* **game-server:** serve per game player stats and rating history ([#675](https://github.com/BMogetta/recess/issues/675)) ([04b6b71](https://github.com/BMogetta/recess/commit/04b6b718811801047477bbc2ea6186c1a5ec0945))
+* **game-server:** support simultaneous turns in the game engine ([#786](https://github.com/BMogetta/recess/issues/786)) ([496e33f](https://github.com/BMogetta/recess/commit/496e33f3d97d71ca878a5c91f3bb75fdf1d5acb9))
+* **game-server:** support solo sessions in the game engine and lobby ([#799](https://github.com/BMogetta/recess/issues/799)) ([5b4a2ec](https://github.com/BMogetta/recess/commit/5b4a2ecee080e7ce4e1c8f6f7a4592067468723f))
+* **game-server:** wake pending phase bots on startup ([#814](https://github.com/BMogetta/recess/issues/814)) ([5d3a004](https://github.com/BMogetta/recess/commit/5d3a00465d9c1bfaec8e366f56e9717feadee4dd))
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **shared:** give each service its own Postgres role with least-privilege grants ([#790](https://github.com/BMogetta/recess/issues/790)) ([5890b31](https://github.com/BMogetta/recess/commit/5890b3137477d0103f2d24c698c1b8580c04d0dd))
+* **shared:** reload database credentials without restarting services ([#801](https://github.com/BMogetta/recess/issues/801)) ([2f19cd9](https://github.com/BMogetta/recess/commit/2f19cd9a9900e9a32934b9a4e6c166a89159ef9b))
+* **user-service:** add admin tools to inspect, replay and discard dead letters ([#698](https://github.com/BMogetta/recess/issues/698)) ([277e414](https://github.com/BMogetta/recess/commit/277e41439f2870cb5ef8bdd80ef45fd08561d5f9))
+* **user-service:** audit every admin action with actor, target and reason ([#689](https://github.com/BMogetta/recess/issues/689)) ([74551cf](https://github.com/BMogetta/recess/commit/74551cfb148ceacc57cda52206aa662173b3149b))
+
+
+### Bug Fixes
+
+* **auth-service:** clear the OAuth state cookie with its original flags ([#813](https://github.com/BMogetta/recess/issues/813)) ([bde1fdc](https://github.com/BMogetta/recess/commit/bde1fdc090ce2e9f0df40b0c943e66b8092f046d))
+* **auth-service:** validate the bot-login body and check every body route ([#606](https://github.com/BMogetta/recess/issues/606)) ([2daac91](https://github.com/BMogetta/recess/commit/2daac91e52ed7622a7391f15e324573d2326cf39))
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** allow only one active session per room ([#816](https://github.com/BMogetta/recess/issues/816)) ([a98ae4a](https://github.com/BMogetta/recess/commit/a98ae4a24276edd9e327fc360deb9e8fa4c46f25))
+* **game-server:** apply the spectator rules to the session read routes ([#828](https://github.com/BMogetta/recess/issues/828)) ([a70f378](https://github.com/BMogetta/recess/commit/a70f378d67d4f89192f2dfb59376e5c64a4cb07c))
+* **game-server:** connect every service and Asynq to Redis as its own ACL user ([#792](https://github.com/BMogetta/recess/issues/792)) ([eefaa2e](https://github.com/BMogetta/recess/commit/eefaa2eaa571bd7a5bf7cedb273cce43c4e726b0))
+* **game-server:** create the add-bot player row in the seat transaction ([#584](https://github.com/BMogetta/recess/issues/584)) ([b243426](https://github.com/BMogetta/recess/commit/b243426ca8352905489c0ae81f9d2a5d3ce0ebcd))
+* **game-server:** drop a room bot move computed for an earlier turn ([#604](https://github.com/BMogetta/recess/issues/604)) ([5bcd8b4](https://github.com/BMogetta/recess/commit/5bcd8b40169f18fa3229e8b4bd67f812d0f74d93))
+* **game-server:** escape untrusted values before they reach log lines ([#807](https://github.com/BMogetta/recess/issues/807)) ([5bc87c6](https://github.com/BMogetta/recess/commit/5bc87c6f5822ebc7e0acd5ea185340c2e7929122))
+* **game-server:** let the others play on after a surrender in 3+ player games ([#634](https://github.com/BMogetta/recess/issues/634)) ([35e5c14](https://github.com/BMogetta/recess/commit/35e5c1463a6e71edc215ddfc71a61a16c9a027d9))
+* **game-server:** limit session listing and apply block and privacy rules to spectators ([#716](https://github.com/BMogetta/recess/issues/716)) ([386cbcb](https://github.com/BMogetta/recess/commit/386cbcbc341c5e96f1076007c1f3f36f815e072c))
+* **game-server:** make rematch votes right after a game ends retryable ([#739](https://github.com/BMogetta/recess/issues/739)) ([ab5cb15](https://github.com/BMogetta/recess/commit/ab5cb155419ce715103f570c5395e398a621d3ad))
+* **game-server:** one game result per session in the database ([#611](https://github.com/BMogetta/recess/issues/611)) ([1cd526a](https://github.com/BMogetta/recess/commit/1cd526aa3bc831664a9a904665a17645ad39fe70))
+* **game-server:** resume bot turns and timers after a restart ([#706](https://github.com/BMogetta/recess/issues/706)) ([9d4af25](https://github.com/BMogetta/recess/commit/9d4af251e3494374d1d969f58de1d722857ea60d))
+* **game-server:** run one bot turn per session at a time ([#579](https://github.com/BMogetta/recess/issues/579)) ([4326d8d](https://github.com/BMogetta/recess/commit/4326d8d063c8e00838beb6661c4f0ff050ba92ca))
+* **game-server:** scope game-server's Redis ACL to its own keys ([#811](https://github.com/BMogetta/recess/issues/811)) ([70eebba](https://github.com/BMogetta/recess/commit/70eebba18d27a03c19cf78d4a329a60668f77b30))
+* **game-server:** start the rematch when a non-owner casts the last vote ([#793](https://github.com/BMogetta/recess/issues/793)) ([3a99e5c](https://github.com/BMogetta/recess/commit/3a99e5ce784a2c265ff71891ee3c240da04cc4fe))
+* **game-server:** stop the bot-runner backfill when its context is cancelled ([#587](https://github.com/BMogetta/recess/issues/587)) ([5e2ee37](https://github.com/BMogetta/recess/commit/5e2ee3708109b844ba3ba6c00db88c677c03b6bf))
+* **game-server:** update the room status after the move commits ([#615](https://github.com/BMogetta/recess/issues/615)) ([0f41bbb](https://github.com/BMogetta/recess/commit/0f41bbb981ee5ca2bb04b1a7f191972dcc2acedc))
+* **match-service:** hand a late-started ranked session to its players instead of re-queueing them ([#759](https://github.com/BMogetta/recess/issues/759)) ([bda284c](https://github.com/BMogetta/recess/commit/bda284cc39fb84b971a1196d7cf14e312fb993e8))
+* rate-limit every player write endpoint per caller ([#688](https://github.com/BMogetta/recess/issues/688)) ([8b1d092](https://github.com/BMogetta/recess/commit/8b1d0928d09c10df11d0ea38eeaf3ed6f07f9a97))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
+
+### Documentation
+
+* **game-server:** document what the bot personality weights do per game ([#658](https://github.com/BMogetta/recess/issues/658)) ([9619b3c](https://github.com/BMogetta/recess/commit/9619b3c8b4f9f24cd4a347afba4f304521d2629c))
+
 ## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.5.0-alpha.1...game-server-v0.6.0-alpha.1) (2026-12-30)
 
 
