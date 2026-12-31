@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react'
 import { useTranslation } from 'react-i18next'
-import { setMaintenanceHandler } from '@/lib/api'
+import { setMaintenanceHandler, setRateLimitHandler } from '@/lib/api'
 import type { AppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
 import { Icon } from './icons'
@@ -96,6 +96,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       add({ variant: 'warning', message: t('maintenance.actionBlocked') })
     })
     return () => setMaintenanceHandler(null)
+  }, [add, t])
+
+  useEffect(() => {
+    setRateLimitHandler(retryAfter => {
+      add({
+        variant: 'warning',
+        message:
+          retryAfter === null
+            ? t('rateLimit.actionBlocked')
+            : t('rateLimit.actionBlockedRetry', { seconds: retryAfter }),
+      })
+    })
+    return () => setRateLimitHandler(null)
   }, [add, t])
 
   return (

@@ -37,7 +37,8 @@ const (
 // work so a temporarily-disabled chat can still be inspected/cleaned up.
 const FlagChatEnabled = "chat-enabled"
 
-// limiter rate-limits message hides per admin; nil disables it (tests).
+// limiter rate-limits message hides per admin and player writes per player;
+// nil disables it (tests).
 // avatars puts avatars in room message and DM conversation lists; nil
 // serves them without (tests).
 func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource) http.Handler {
@@ -65,23 +66,29 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	sendGate := chatSendGate(flags)
 
+	// prl applies a player's write budget (sharedmw.PlayerRateLimit), keyed
+	// by the authenticated caller.
+	prl := func(action string) func(http.Handler) http.Handler {
+		return limiter.Middleware(sharedmw.PlayerRateLimit(action))
+	}
+
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 
 	// --- Room chat -----------------------------------------------------------
-	r.With(sendGate, validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
+	r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
 	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
-	r.Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
+	r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
 	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide))).
 		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 	// --- Direct messages -----------------------------------------------------
-	r.With(sendGate, validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
+	r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
 	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
 	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
 	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
-	r.Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
-	r.With(validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
+	r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
+	r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
 	}) // end auth group
 
 	return r

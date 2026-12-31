@@ -80,7 +80,7 @@ func main() {
 	log := slog.Default()
 	pub := publisher.New(rdb, log)
 	executor := api.NewGRPCExecutor(userClient)
-	handler := api.New(st, pub, executor, log)
+	handler := api.New(st, pub, executor, log).WithLimiter(sharedmw.NewActorLimiter(rdb, serviceName))
 	hostname, _ := os.Hostname()
 	if hostname == "" {
 		hostname = "notification-service"

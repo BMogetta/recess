@@ -27,6 +27,10 @@
     "message": "New games and write actions are paused. Existing matches keep running.",
     "actionBlocked": "Action blocked — maintenance mode is active."
   },
+  "rateLimit": {
+    "actionBlocked": "Too many of these actions in a short time. Try again in a moment.",
+    "actionBlockedRetry": "Too many of these actions in a short time. Try again in {{seconds}} s."
+  },
   "systemStatus": {
     "rankedPausedTitle": "Ranked matchmaking is paused",
     "rankedPausedMessage": "New queue entries are blocked. Casual rooms and matches in progress are not affected."

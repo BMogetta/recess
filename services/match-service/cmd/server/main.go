@@ -186,7 +186,7 @@ func main() {
 		return
 	}
 
-	r.Mount("/", api.NewRouter(queueSvc, authMW, schemaReg, flags))
+	r.Mount("/", api.NewRouter(queueSvc, authMW, schemaReg, flags, sharedmw.NewActorLimiter(rdb, "match-service")))
 
 	// --- HTTP server ---------------------------------------------------------
 	addr := config.Env("HTTP_ADDR", ":8087")

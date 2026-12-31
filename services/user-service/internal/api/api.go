@@ -17,7 +17,8 @@ import (
 	sharedmw "github.com/recess/shared/middleware"
 )
 
-// limiter rate-limits admin actions per actor; nil disables it (tests).
+// limiter rate-limits admin actions per actor and player writes per player;
+// nil disables it (tests).
 func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, limiter *sharedmw.ActorLimiter) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
@@ -51,6 +52,11 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	rl := func(action string) func(http.Handler) http.Handler {
 		return limiter.Middleware(sharedmw.AdminRateLimit(action))
 	}
+	// prl applies a player's write budget (sharedmw.PlayerRateLimit), keyed
+	// by the authenticated caller.
+	prl := func(action string) func(http.Handler) http.Handler {
+		return limiter.Middleware(sharedmw.PlayerRateLimit(action))
+	}
 
 	// Public, outside the auth group: the achievement catalog is the same for
 	// every client and holds no player data (see handleListAchievementDefinitions).
@@ -61,8 +67,8 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Profiles ------------------------------------------------------------
 	r.Get("/api/v1/players/{playerID}/profile", handleGetProfile(st))
-	r.With(validate("upsert_profile.request")).Put("/api/v1/players/{playerID}/profile", handleUpsertProfile(st))
-	r.With(validate("update_avatar.request")).Put("/api/v1/players/{playerID}/profile/avatar", handleUpdateAvatar(st))
+	r.With(prl(sharedmw.PlayerActionProfile), validate("upsert_profile.request")).Put("/api/v1/players/{playerID}/profile", handleUpsertProfile(st))
+	r.With(prl(sharedmw.PlayerActionProfile), validate("update_avatar.request")).Put("/api/v1/players/{playerID}/profile/avatar", handleUpdateAvatar(st))
 
 	// --- Player search -------------------------------------------------------
 	r.Get("/api/v1/players/search", handleSearchPlayer(st))
@@ -70,19 +76,19 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Friendships ---------------------------------------------------------
 	r.Get("/api/v1/players/{playerID}/friends", handleListFriends(st))
 	r.Get("/api/v1/players/{playerID}/friends/pending", handleListPendingRequests(st))
-	r.Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
-	r.Put("/api/v1/players/{playerID}/friends/{requesterID}/accept", handleAcceptFriendRequest(st, pub))
-	r.Delete("/api/v1/players/{playerID}/friends/{requesterID}/decline", handleDeclineFriendRequest(st))
-	r.Delete("/api/v1/players/{playerID}/friends/{friendID}", handleRemoveFriend(st))
+	r.With(prl(sharedmw.PlayerActionFriendRequest)).Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
+	r.With(prl(sharedmw.PlayerActionFriendship)).Put("/api/v1/players/{playerID}/friends/{requesterID}/accept", handleAcceptFriendRequest(st, pub))
+	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{requesterID}/decline", handleDeclineFriendRequest(st))
+	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{friendID}", handleRemoveFriend(st))
 
 	// --- Blocks --------------------------------------------------------------
-	r.Post("/api/v1/players/{playerID}/block/{targetID}", handleBlockPlayer(st))
-	r.Delete("/api/v1/players/{playerID}/block/{targetID}", handleUnblockPlayer(st))
+	r.With(prl(sharedmw.PlayerActionBlock)).Post("/api/v1/players/{playerID}/block/{targetID}", handleBlockPlayer(st))
+	r.With(prl(sharedmw.PlayerActionBlock)).Delete("/api/v1/players/{playerID}/block/{targetID}", handleUnblockPlayer(st))
 	r.Get("/api/v1/players/{playerID}/blocks", handleListBlockedPlayers(st))
 
 	// --- Mutes ---------------------------------------------------------------
-	r.With(validate("mute_player.request")).Post("/api/v1/players/{playerID}/mute", handleMutePlayer(st))
-	r.Delete("/api/v1/players/{playerID}/mute/{mutedID}", handleUnmutePlayer(st))
+	r.With(prl(sharedmw.PlayerActionMute), validate("mute_player.request")).Post("/api/v1/players/{playerID}/mute", handleMutePlayer(st))
+	r.With(prl(sharedmw.PlayerActionMute)).Delete("/api/v1/players/{playerID}/mute/{mutedID}", handleUnmutePlayer(st))
 	r.Get("/api/v1/players/{playerID}/mutes", handleGetMutes(st))
 
 	// --- Achievements --------------------------------------------------------
@@ -90,7 +96,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	// --- Player settings -----------------------------------------------------
 	r.Get("/api/v1/players/{playerID}/settings", handleGetPlayerSettings(st))
-	r.With(validate("upsert_player_settings.request")).Put("/api/v1/players/{playerID}/settings", handleUpsertPlayerSettings(st))
+	r.With(prl(sharedmw.PlayerActionSettings), validate("upsert_player_settings.request")).Put("/api/v1/players/{playerID}/settings", handleUpsertPlayerSettings(st))
 
 	// --- Admin: bans ---------------------------------------------------------
 	r.Group(func(r chi.Router) {
@@ -105,7 +111,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/reports", handleListPendingReports(st))
 		r.Get("/api/v1/admin/players/{playerID}/reports", handleListReportsByPlayer(st))
-		r.With(validate("review_report.request")).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
+		r.With(validate("review_report.request"), rl(sharedmw.AdminActionReportReview)).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
 	})
 
 	// --- Admin: feedback -----------------------------------------------------
@@ -113,7 +119,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/feedback", handleListFeedback(st))
 		r.Get("/api/v1/admin/feedback/{feedbackID}/screenshot", handleGetFeedbackScreenshot(st))
-		r.With(validate("update_feedback_status.request")).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
+		r.With(validate("update_feedback_status.request"), rl(sharedmw.AdminActionFeedbackReview)).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
 	})
 
 	// --- Admin: broadcast ----------------------------------------------------
@@ -126,15 +132,15 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.Group(func(r chi.Router) {
 		r.Use(requireRole(st, sharedmw.RoleManager))
 		r.Get("/api/v1/admin/allowed-emails", handleListAllowedEmails(st))
-		r.With(validate("add_allowed_email.request")).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
-		r.Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
+		r.With(validate("add_allowed_email.request"), rl(sharedmw.AdminActionAllowedEmail)).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
+		r.With(rl(sharedmw.AdminActionAllowedEmail)).Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
 		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
 	})
 
 	// --- Player: reports -----------------------------------------------------
-	r.With(validate("create_report.request")).Post("/api/v1/players/{playerID}/report", handleCreateReport(st))
+	r.With(prl(sharedmw.PlayerActionReport), validate("create_report.request")).Post("/api/v1/players/{playerID}/report", handleCreateReport(st))
 
 	// --- Player: feedback ----------------------------------------------------
 	// The rate limit runs before validation so malformed bodies spend the

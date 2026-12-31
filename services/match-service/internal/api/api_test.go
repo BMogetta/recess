@@ -28,7 +28,7 @@ func noopAuthMW(next http.Handler) http.Handler { return next }
 // newTestRouter builds a router with a nil queue.Service.
 // Only handlers that return before calling any Service method are safe to hit.
 func newTestRouter() http.Handler {
-	return NewRouter(nil, noopAuthMW, nil, nil)
+	return NewRouter(nil, noopAuthMW, nil, nil, nil)
 }
 
 // stubFlags implements featureflags.Checker without a real Unleash client.
@@ -57,7 +57,7 @@ func newTestRouterWithService(t *testing.T) (http.Handler, *queue.Service, *mini
 	rdb, mr := testutil.NewTestRedis(t)
 
 	svc := queue.New(rdb, &stubRatingClient{}, nil, nil, "", nil, nil)
-	router := NewRouter(svc, noopAuthMW, nil, nil)
+	router := NewRouter(svc, noopAuthMW, nil, nil, nil)
 	return router, svc, mr
 }
 
@@ -82,7 +82,7 @@ func TestJoinQueue_FlagOff_Returns503(t *testing.T) {
 	// Flag OFF (ranked killed) short-circuits before the auth check. Queue
 	// service is nil because the handler returns before touching it.
 	flags := stubFlags{flags: map[string]bool{FlagRankedEnabled: false}}
-	router := NewRouter(nil, noopAuthMW, nil, flags)
+	router := NewRouter(nil, noopAuthMW, nil, flags, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
 	rec := httptest.NewRecorder()
@@ -98,7 +98,7 @@ func TestJoinQueue_FlagOn_FallsThroughToAuth(t *testing.T) {
 	// Flag ON (normal ranked operation) lets the handler continue. No player
 	// in context → 401.
 	flags := stubFlags{flags: map[string]bool{FlagRankedEnabled: true}}
-	router := NewRouter(nil, noopAuthMW, nil, flags)
+	router := NewRouter(nil, noopAuthMW, nil, flags, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
 	rec := httptest.NewRecorder()
@@ -347,7 +347,7 @@ func (e *errRatingClient) GetRating(_ context.Context, _ *ratingv1.GetRatingRequ
 func TestJoinQueue_RatingUnavailable_Returns503(t *testing.T) {
 	rdb, _ := testutil.NewTestRedis(t)
 	svc := queue.New(rdb, &errRatingClient{}, nil, nil, "", nil, nil)
-	router := NewRouter(svc, noopAuthMW, nil, nil)
+	router := NewRouter(svc, noopAuthMW, nil, nil, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/queue", nil)
 	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), uuid.New(), "testuser", "player"))

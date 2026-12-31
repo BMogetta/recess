@@ -24,7 +24,8 @@ const FlagRankedEnabled = "ranked-matchmaking-enabled"
 // NewRouter builds the match-service HTTP router.
 // schemas may be nil — request validation is skipped (tests only).
 // flags may be nil — gating falls back to "flag OFF" (never block).
-func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, flags featureflags.Checker) http.Handler {
+// limiter applies each player's queue write budget; nil disables it (tests).
+func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, flags featureflags.Checker, limiter *sharedmw.ActorLimiter) http.Handler {
 	r := chi.NewRouter()
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -38,14 +39,17 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 		return schemas.ValidateBody(name)
 	}
 
+	queueLimit := limiter.Middleware(sharedmw.PlayerRateLimit(sharedmw.PlayerActionQueue))
+	responseLimit := limiter.Middleware(sharedmw.PlayerRateLimit(sharedmw.PlayerActionMatchResponse))
+
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMW)
 
-		r.Post("/queue", handleJoinQueue(svc, flags))
+		r.With(queueLimit).Post("/queue", handleJoinQueue(svc, flags))
 		r.Get("/queue/cooldown", handleGetCooldown(svc))
-		r.Delete("/queue", handleLeaveQueue(svc))
-		r.With(validate("accept_match.request")).Post("/queue/accept", handleAcceptMatch(svc))
-		r.With(validate("decline_match.request")).Post("/queue/decline", handleDeclineMatch(svc))
+		r.With(queueLimit).Delete("/queue", handleLeaveQueue(svc))
+		r.With(responseLimit, validate("accept_match.request")).Post("/queue/accept", handleAcceptMatch(svc))
+		r.With(responseLimit, validate("decline_match.request")).Post("/queue/decline", handleDeclineMatch(svc))
 		r.Delete("/queue/players/{id}/state", handleResetPlayer(svc))
 	})
 

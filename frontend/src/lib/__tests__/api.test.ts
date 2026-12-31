@@ -24,7 +24,14 @@ vi.mock('@opentelemetry/api', () => ({
   propagation: { inject: vi.fn() },
 }))
 
-import { ApiError, request, SchemaError, validatedRequest } from '../api'
+import {
+  ApiError,
+  request,
+  resetRateLimitNotifyForTests,
+  SchemaError,
+  setRateLimitHandler,
+  validatedRequest,
+} from '../api'
 import { resetAuthRefreshForTests } from '../authRefresh'
 
 // ---------------------------------------------------------------------------
@@ -141,6 +148,23 @@ describe('request()', () => {
 
     await expect(request('/rooms')).rejects.toThrow(ApiError)
     expect(window.location.href).toBe('/rate-limited')
+  })
+
+  it('toasts a per-action rate_limited 429 with Retry-After instead of redirecting', async () => {
+    resetRateLimitNotifyForTests()
+    const handler = vi.fn()
+    setRateLimitHandler(handler)
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({ error: 'rate_limited' }, 429, { 'Retry-After': '42' }),
+    )
+
+    await expect(request('/players/x/friends/y', { method: 'POST' })).rejects.toMatchObject({
+      status: 429,
+      message: 'rate_limited',
+    })
+    expect(window.location.href).toBe('')
+    expect(handler).toHaveBeenCalledWith(42)
+    setRateLimitHandler(null)
   })
 
   it('does not redirect on a match-service queue ban 429', async () => {

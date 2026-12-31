@@ -27,6 +27,10 @@
     "message": "Partidas nuevas y acciones de escritura están en pausa. Las partidas en curso siguen funcionando.",
     "actionBlocked": "Acción bloqueada — mantenimiento activo."
   },
+  "rateLimit": {
+    "actionBlocked": "Demasiadas acciones de este tipo en poco tiempo. Inténtalo de nuevo en un momento.",
+    "actionBlockedRetry": "Demasiadas acciones de este tipo en poco tiempo. Inténtalo de nuevo en {{seconds}} s."
+  },
   "systemStatus": {
     "rankedPausedTitle": "Matchmaking ranked pausado",
     "rankedPausedMessage": "No se aceptan nuevas entradas a la cola. Partidas casuales y matches en curso no se ven afectados."
@@ -222,7 +226,7 @@
     "matchFoundHint": "Aceptá para iniciar la partida.",
     "acceptMatch": "Aceptar",
     "declineMatch": "Rechazar",
-    "queueBanned": "Rechazaste o dejaste pasar demasiadas partidas. Probá de nuevo más tarde.",
+    "queueBanned": "Rechazaste o dejaste pasar demasiadas partidas. Inténtalo de nuevo más tarde.",
     "cooldownNoShow": "No confirmaste tu participación en una partida competitiva, así que no podés buscar partida competitiva por un rato.",
     "cooldownDeclines": "Rechazaste o dejaste pasar demasiadas partidas, así que no podés buscar partida competitiva por un rato.",
     "cooldownRemaining": "Podés volver a buscar en {{time}}",
@@ -1406,7 +1410,7 @@
     "preview": "Vista previa del avatar",
     "randomize": "Aleatorio",
     "saving": "Guardando...",
-    "saveFailed": "No se pudo guardar. Probá de nuevo.",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "none": "Ninguno",
     "variantOf": "{{index}} / {{count}}",
     "previous": "{{part}}: anterior",
