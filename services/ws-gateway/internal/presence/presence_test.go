@@ -216,3 +216,65 @@ func TestTTLExpiry(t *testing.T) {
 		t.Error("expected offline after TTL expiry")
 	}
 }
+
+func TestSetAddsToOnlineSet(t *testing.T) {
+	s, rdb := newTestStore(t)
+	ctx := context.Background()
+	id := uuid.New()
+
+	before := time.Now().UnixMilli()
+	if err := s.Set(ctx, id); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	score, err := rdb.ZScore(ctx, OnlineSetKey, id.String()).Result()
+	if err != nil {
+		t.Fatalf("ZSCORE: %v", err)
+	}
+	if int64(score) < before || int64(score) > time.Now().UnixMilli() {
+		t.Errorf("score %v not the time of the Set", score)
+	}
+}
+
+func TestDelRemovesFromOnlineSet(t *testing.T) {
+	s, rdb := newTestStore(t)
+	ctx := context.Background()
+	gone, stays := uuid.New(), uuid.New()
+	for _, id := range []uuid.UUID{gone, stays} {
+		if err := s.Set(ctx, id); err != nil {
+			t.Fatalf("Set: %v", err)
+		}
+	}
+	if err := s.Del(ctx, gone); err != nil {
+		t.Fatalf("Del: %v", err)
+	}
+	members, err := rdb.ZRange(ctx, OnlineSetKey, 0, -1).Result()
+	if err != nil {
+		t.Fatalf("ZRANGE: %v", err)
+	}
+	if len(members) != 1 || members[0] != stays.String() {
+		t.Errorf("online set = %v, want [%s]", members, stays)
+	}
+}
+
+// A player whose connection died without a Del (a crashed pod) must not stay
+// in the set forever: the next Set by anyone prunes members older than ttl.
+func TestSetPrunesStaleMembers(t *testing.T) {
+	s, rdb := newTestStore(t)
+	ctx := context.Background()
+	stale := uuid.New()
+	old := float64(time.Now().Add(-ttl - time.Second).UnixMilli())
+	if err := rdb.ZAdd(ctx, OnlineSetKey, redis.Z{Score: old, Member: stale.String()}).Err(); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	fresh := uuid.New()
+	if err := s.Set(ctx, fresh); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	members, err := rdb.ZRange(ctx, OnlineSetKey, 0, -1).Result()
+	if err != nil {
+		t.Fatalf("ZRANGE: %v", err)
+	}
+	if len(members) != 1 || members[0] != fresh.String() {
+		t.Errorf("online set = %v, want [%s]", members, fresh)
+	}
+}

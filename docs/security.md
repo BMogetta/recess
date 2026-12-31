@@ -376,7 +376,8 @@ from the answer) the player is treated as hidden: failing closed costs a
 grey dot, failing open would expose someone who asked not to be seen.
 Failed lookups are not cached and are counted in
 `recess_ws_presence_visibility_failures_total`. The `presence:{player_id}`
-key itself is written regardless of the setting.
+key itself, and the `presence:online` set the admin online count reads, are
+written regardless of the setting.
 
 ### Watching friends' games
 

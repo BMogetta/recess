@@ -131,6 +131,14 @@ func TestACL_GameServer(t *testing.T) {
 	assertDenied(t, rdb, forbiddenEverywhere()...)
 	assertDenied(t, rdb,
 		[]any{"get", "presence:x"},
+		[]any{"zadd", "presence:online", "1", "x"},
+		[]any{"scan", "0"},
+		// Only its own rate-limit buckets: not the old unprefixed per-IP
+		// key, nor other services' admin and player buckets.
+		[]any{"zadd", "rl:203.0.113.7", "1", "x"},
+		[]any{"hset", "rl:admin:ban:" + uuid.NewString(), "t", "1"},
+		[]any{"hset", "rl:player:friend_request:" + uuid.NewString(), "t", "1"},
+		[]any{"hset", "rl:player:queue:" + uuid.NewString(), "t", "1"},
 		[]any{"xadd", "player.banned", "*", "payload", "{}"},
 		[]any{"xreadgroup", "group", "rating-service", "c", "streams", "game.session.finished", ">"},
 		[]any{"publish", "asynq:cancel", "x"},

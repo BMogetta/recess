@@ -12,6 +12,16 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// Keyspaces of the per-IP limiters; keys are "<keyspace>:<ip>". Each has a
+// prefix of its own so the game-server ACL user can be granted exactly these
+// keys instead of every rl:* bucket (shared/redis-keymap.md).
+const (
+	// IPKeyspace is the global per-IP limit New applies.
+	IPKeyspace = "rl:ip"
+	// MoveKeyspace is the per-IP limit on move submissions.
+	MoveKeyspace = "rl:move"
+)
+
 // Limiter enforces a sliding-window rate limit backed by Redis.
 type Limiter struct {
 	runner   ScriptRunner
@@ -29,7 +39,7 @@ func New(rdb *redis.Client, limit int, window time.Duration) *Limiter {
 		clock:    RealClock{},
 		limit:    limit,
 		window:   window,
-		keyspace: "rl",
+		keyspace: IPKeyspace,
 	}
 }
 
