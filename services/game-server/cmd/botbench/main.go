@@ -84,7 +84,7 @@ func runCmd(args []string) error {
 	if *game == "" {
 		return errors.New("run: -game is required")
 	}
-	dir, err := outDir(*out)
+	dir, err := outDir(context.Background(), *out)
 	if err != nil {
 		return err
 	}
@@ -124,7 +124,7 @@ func runCmd(args []string) error {
 		return err
 	}
 
-	commit, dirty := gitState()
+	commit, dirty := gitState(ctx)
 	res := bench.Result{
 		SchemaVersion:   bench.SchemaVersion,
 		Game:            *game,
@@ -167,7 +167,7 @@ func reportCmd(args []string) error {
 	fs := flag.NewFlagSet("report", flag.ExitOnError)
 	out := fs.String("out", "", "benchmarks directory (default: <repo>/benchmarks/bots)")
 	_ = fs.Parse(args)
-	dir, err := outDir(*out)
+	dir, err := outDir(context.Background(), *out)
 	if err != nil {
 		return err
 	}
@@ -243,11 +243,11 @@ func writeJSON(path string, v any) error {
 }
 
 // outDir returns dir, or benchmarks/bots at the repository root.
-func outDir(dir string) (string, error) {
+func outDir(ctx context.Context, dir string) (string, error) {
 	if dir != "" {
 		return dir, nil
 	}
-	top, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	top, err := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return "", errors.New("not in a git checkout: pass -out")
 	}
@@ -257,12 +257,12 @@ func outDir(dir string) (string, error) {
 // gitState returns the HEAD commit and whether tracked files differ from it.
 // Module checksum files are ignored: the go command rewrites them on its own
 // (go.work.sum in particular), and they do not change what the code does.
-func gitState() (string, bool) {
-	sha, err := exec.Command("git", "rev-parse", "HEAD").Output()
+func gitState(ctx context.Context) (string, bool) {
+	sha, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()
 	if err != nil {
 		return "unknown", false
 	}
-	status, _ := exec.Command("git", "status", "--porcelain", "--untracked-files=no", "--",
+	status, _ := exec.CommandContext(ctx, "git", "status", "--porcelain", "--untracked-files=no", "--",
 		":/", ":(exclude,top)go.work.sum", ":(exclude,glob,top)**/go.sum").Output()
 	return strings.TrimSpace(string(sha)), len(strings.TrimSpace(string(status))) > 0
 }

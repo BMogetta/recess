@@ -581,7 +581,9 @@ func chooseGive(t *table, p int, taken [numGoods]int8, n, minGoods int, guardsFi
 				best, bestVal = g, v
 			}
 		}
-		hand[best]--
+		// nGoods <= avail guarantees a candidate each round, so best is a
+		// good here, never cardNone.
+		hand[best]-- //nolint:gosec // G602: best < numGoods, see above
 		give = append(give, best)
 	}
 	for i := 0; i < nGuards; i++ {

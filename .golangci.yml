@@ -1,7 +1,32 @@
 version: "2"
 
 linters:
+  # Security and correctness checks on top of the default set, suited to an
+  # HTTP, gRPC, Postgres and Redis codebase: injection and unsafe patterns
+  # (gosec), unclosed bodies and rows (bodyclose, sqlclosecheck,
+  # rowserrcheck), context propagation (noctx, contextcheck) and wrapped
+  # error handling (errorlint).
+  enable:
+    - gosec
+    - bodyclose
+    - noctx
+    - errorlint
+    - contextcheck
+    - sqlclosecheck
+    - rowserrcheck
   settings:
+    gosec:
+      excludes:
+        # Unhandled errors: errcheck already covers them, with the
+        # exclude-functions list below that G104 does not honour.
+        - G104
+        # Integer narrowing: every int -> int8/int32/uint conversion is
+        # flagged, and the converted values are bounded by game rules, board
+        # sizes and proto ranges. Bound checks belong in the domain code.
+        - G115
+        # Log injection: logs go through slog handlers that quote attribute
+        # values, so user input cannot forge a log line.
+        - G706
     errcheck:
       # Exclude Go-idiomatic deferred cleanup where the error is not
       # actionable (connection close on shutdown, HTTP response writes in
@@ -12,3 +37,29 @@ linters:
         - (*github.com/redis/go-redis/v9.PubSub).Close
         - (github.com/jackc/pgx/v5.Tx).Rollback
         - (net/http.ResponseWriter).Write
+  exclusions:
+    rules:
+      # Tests drive in-process handlers through httptest (in-memory bodies,
+      # background request contexts), use fixed fixtures and fake
+      # credentials, and compare returned sentinels exactly on purpose. The
+      # checks stay on for production code.
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+          - bodyclose
+          - errorlint
+          - contextcheck
+      # Game engines, bots and the matchmaking simulator use math/rand for
+      # shuffles and rollouts: fast, seedable randomness, never a secret.
+      - path: game-server/(games|internal/bot|cmd/simulate|cmd/bot-runner)/
+        linters:
+          - gosec
+        text: G404
+      # The bot benchmark CLI reads the files named on its command line and
+      # writes reports that are committed to the repository, so they keep
+      # the usual 0755 / 0644 modes.
+      - path: game-server/(cmd/botbench|internal/bot/bench)/
+        linters:
+          - gosec
+        text: G30[146]|G703

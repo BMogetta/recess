@@ -997,9 +997,11 @@ func evaluate(t *table, seat int) float64 {
 	lineMe, lineOpp, sum := 0.0, 0.0, 0.0
 	for i := range q {
 		sum += q[i]
+		// q is a [numPosts] array and i+2 < numPosts bounds both lines;
+		// gosec's G602 does not follow the guard.
 		if i+2 < numPosts {
-			lineMe = max(lineMe, q[i]*q[i+1]*q[i+2])
-			lineOpp = max(lineOpp, (1-q[i])*(1-q[i+1])*(1-q[i+2]))
+			lineMe = max(lineMe, q[i]*q[i+1]*q[i+2])               //nolint:gosec // G602: bounded by the guard above
+			lineOpp = max(lineOpp, (1-q[i])*(1-q[i+1])*(1-q[i+2])) //nolint:gosec // G602: bounded by the guard above
 		}
 	}
 	x := 2.5*(lineMe-lineOpp) + 0.35*(sum-(numPosts-sum))

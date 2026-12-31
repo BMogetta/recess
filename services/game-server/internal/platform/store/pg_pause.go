@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -113,7 +114,7 @@ func (s *PGStore) allPlayersVoted(ctx context.Context, sessionID uuid.UUID, vote
 		sessionID, voteType,
 	).Scan(&allVoted)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return false, fmt.Errorf("allPlayersVoted: session not found")
 		}
 		return false, fmt.Errorf("allPlayersVoted (%s): %w", voteType, err)

@@ -41,6 +41,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/recess/shared/tracing"
 	sharedws "github.com/recess/shared/ws"
@@ -148,7 +149,7 @@ func (h *Hub) SubscribeRoom(roomID uuid.UUID, c *Client) {
 	}
 	h.rooms[roomID][c] = struct{}{}
 	if _, running := h.roomCancels[roomID]; !running && h.rdb != nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in roomCancels and called by UnsubscribeRoom
 		h.roomCancels[roomID] = cancel
 		go h.listenRoom(ctx, roomID)
 	}
@@ -180,7 +181,7 @@ func (h *Hub) SubscribePlayer(playerID uuid.UUID, c *Client) {
 	}
 	h.players[playerID][c] = struct{}{}
 	if _, running := h.playerCancels[playerID]; !running && h.rdb != nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in playerCancels and called by UnsubscribePlayer
 		h.playerCancels[playerID] = cancel
 		go h.listenPlayer(ctx, playerID)
 	}
@@ -334,7 +335,7 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			}
 			span.End()
 			if targets := h.revalidationTargets(roomID, header.Type, header.Payload); len(targets) > 0 {
-				go h.revalidate(roomID, targets)
+				go h.revalidate(ctx, roomID, targets)
 			}
 		}
 	}
@@ -424,8 +425,9 @@ func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload
 // participant that is no longer one (it may subscribe again as a spectator,
 // which re-runs the subscribe-time checks), or a spectator once spectators
 // are switched off. On a failed check the client is left as is.
-func (h *Hub) revalidate(roomID uuid.UUID, targets []revalidationTarget) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+func (h *Hub) revalidate(ctx context.Context, roomID uuid.UUID, targets []revalidationTarget) {
+	// Finish the checks even if the room listener stops meanwhile.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	type verdict struct{ participant, allowed bool }
 	seen := make(map[uuid.UUID]verdict)
@@ -601,7 +603,7 @@ var wsMessagesDelivered = promauto.NewCounterVec(prometheus.CounterOpts{
 // would only add parentless root traces with nothing to follow.
 func startFanoutSpan(ctx context.Context, carrier map[string]string, destination string, attrs ...attribute.KeyValue) trace.Span {
 	if len(carrier) == 0 {
-		return trace.SpanFromContext(context.Background())
+		return noop.Span{}
 	}
 	_, span := tracing.StartConsumer(ctx, carrier, messagingSystem, destination, attrs...)
 	return span

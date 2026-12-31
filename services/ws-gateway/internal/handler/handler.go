@@ -89,10 +89,11 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 			return
 		}
 
-		// Use a detached context for pre-upgrade gRPC checks — the HTTP request
-		// context is canceled when the browser closes the connection during fast
-		// React re-renders, causing "context canceled" on the gRPC round-trip.
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// Drop the request's cancellation for the pre-upgrade gRPC checks: the
+		// HTTP request context is canceled when the browser closes the
+		// connection during fast React re-renders, causing "context canceled"
+		// on the gRPC round-trip.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 		defer cancel()
 
 		// Ban check via user-service gRPC.
@@ -133,8 +134,8 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 		spectator := !isParticipant
 		c := hub.NewClient(h, roomID, playerID, conn, spectator, ps)
 		setSession(c, r)
-		h.SubscribeRoom(roomID, c)
-		h.SubscribePlayer(playerID, c)
+		h.SubscribeRoom(roomID, c)     //nolint:contextcheck // the room listener follows its subscribers, not this request
+		h.SubscribePlayer(playerID, c) //nolint:contextcheck // the player listener follows its connections, not this request
 
 		if spectator {
 			h.Publish(ctx, roomID, hub.Event{
@@ -166,12 +167,12 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 			}
 		}
 
-		go func() {
+		go func() { //nolint:contextcheck // the read pump runs for the connection, after the handler returns
 			c.ReadPump()
 			h.ReleaseConn(playerID)
 			publishRoomLeave(h, ps, vis, roomID, playerID, spectator)
 		}()
-		go c.WritePump()
+		go c.WritePump() //nolint:contextcheck // the write pump runs for the connection, after the handler returns
 	}
 }
 
@@ -187,7 +188,8 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// Detached from the request's cancellation, as in RoomHandler.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 		defer cancel()
 
 		// Ban check via user-service gRPC.
@@ -218,7 +220,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 
 		// Room subscription callbacks — called from ReadPump when the client
 		// sends subscribe_room / unsubscribe_room control messages.
-		c.OnRoomSubscribe = func(c *hub.Client, roomID uuid.UUID) {
+		c.OnRoomSubscribe = func(c *hub.Client, roomID uuid.UUID) { //nolint:contextcheck // runs on a client control message, after the handler returns
 			rctx, rcancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer rcancel()
 
@@ -277,7 +279,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			h.SendDirect(c, ack)
 		}
 
-		c.OnRoomUnsubscribe = func(c *hub.Client) {
+		c.OnRoomUnsubscribe = func(c *hub.Client) { //nolint:contextcheck // runs on a client control message, after the handler returns
 			roomID := c.RoomID
 			spectator := c.IsSpectator()
 
@@ -292,9 +294,9 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			c.SetPresence(nil)
 		}
 
-		h.SubscribePlayer(playerID, c)
+		h.SubscribePlayer(playerID, c) //nolint:contextcheck // the player listener follows its connections, not this request
 
-		go func() {
+		go func() { //nolint:contextcheck // the read pump runs for the connection, after the handler returns
 			c.ReadPump()
 			h.ReleaseConn(playerID)
 			// ReadPump already left the room and cleared the presence key, but
@@ -304,7 +306,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 				publishRoomLeave(h, ps, vis, roomID, c.PlayerID, c.IsSpectator())
 			}
 		}()
-		go c.WritePump()
+		go c.WritePump() //nolint:contextcheck // the write pump runs for the connection, after the handler returns
 	}
 }
 

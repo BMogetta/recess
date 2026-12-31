@@ -250,9 +250,14 @@ func applyMigrations(ctx context.Context, dsn string, migrations []Migration) er
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
-	dir := migrationsDir()
+	// os.Root keeps a Migration name from reading outside the directory.
+	dir, err := os.OpenRoot(migrationsDir())
+	if err != nil {
+		return fmt.Errorf("open migrations dir: %w", err)
+	}
+	defer func() { _ = dir.Close() }()
 	for _, m := range migrations {
-		sql, err := os.ReadFile(filepath.Join(dir, string(m)))
+		sql, err := dir.ReadFile(string(m))
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", m, err)
 		}

@@ -331,7 +331,7 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	// cancelled by the time we defer-run, and we still need the SREMs to
 	// land so the detector stops considering us.
 	defer func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 		if err := rdb.SRem(cleanupCtx, keyBotKnown, botID).Err(); err != nil {
 			r.log.Warn("srem bot:known on shutdown", "error", err)
@@ -417,7 +417,7 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 	handedOff := false
 	defer func() {
 		if !handedOff {
-			r.release(rdb)
+			r.release(taskCtx, rdb)
 			r.games.Done()
 		}
 	}()
@@ -465,7 +465,7 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 // it from being picked while it plays.
 func (r *Runner) playBackfillGame(ctx context.Context, rdb *redis.Client, mr matchReadyPayload, roomWS *websocket.Conn, log *slog.Logger) {
 	defer r.games.Done()
-	defer r.release(rdb)
+	defer r.release(ctx, rdb)
 	defer func() { _ = roomWS.Close() }()
 	if err := r.playGame(ctx, roomWS, mr.RoomID, mr.SessionID, log); err != nil && ctx.Err() == nil {
 		log.Error("backfill game failed", "error", err)
@@ -474,12 +474,12 @@ func (r *Runner) playBackfillGame(ctx context.Context, rdb *redis.Client, mr mat
 
 // release marks the bot idle and puts it back in bot:available. Idle comes
 // first: once the bot is in the set the detector may activate it at once, and
-// a still-busy bot would drop that activation. It runs on a fresh context:
+// a still-busy bot would drop that activation. It drops ctx's cancellation:
 // the task or lifetime context may already be done, and the re-add must
 // still land.
-func (r *Runner) release(rdb *redis.Client) {
+func (r *Runner) release(ctx context.Context, rdb *redis.Client) {
 	r.busy.Store(false)
-	ctx, cancel := context.WithTimeout(context.Background(), releaseTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := rdb.SAdd(ctx, keyBotAvailable, r.bot.ID.String()).Err(); err != nil {
 		r.log.Error("re-add bot:available", "error", err)

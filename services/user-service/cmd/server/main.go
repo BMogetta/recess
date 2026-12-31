@@ -118,7 +118,7 @@ func main() {
 	)
 	userv1.RegisterUserServiceServer(grpcServer, usgrpc.NewServer(st, pub))
 
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on gRPC addr", "addr", grpcAddr, "error", err)
 		panic(err)

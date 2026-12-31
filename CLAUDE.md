@@ -44,7 +44,10 @@ go test -run TestName ./path/to/package/...
 cd services/game-server && go run ./cmd/server
 
 # Lint like CI: golangci-lint (pinned version) in every module + Biome check.
-# Exits non-zero on any finding.
+# Exits non-zero on any finding. The root .golangci.yml (shared by every
+# module) adds gosec, bodyclose, noctx, errorlint, contextcheck,
+# sqlclosecheck and rowserrcheck to the defaults; suppress a finding only
+# with `//nolint:<linter> // <reason>`.
 make lint
 
 # Apply the full DB migration chain on fresh Postgres (needs Docker)

@@ -121,7 +121,7 @@ func main() {
 
 	// --- gRPC server (lobby.v1 + game.v1 for match-service) ------------------
 	grpcAddr := config.Env("GRPC_ADDR", ":9080")
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		os.Exit(1)

@@ -133,7 +133,7 @@ func TestOnTimeout_SkipsFinishedSession(t *testing.T) {
 	_ = fs.FinishSession(ctx, session.ID)
 
 	// Should be a no-op — session is already finished.
-	h.onTimeout(session.ID, &session.MoveCount)
+	h.onTimeout(ctx, session.ID, &session.MoveCount)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.FinishedAt == nil {
@@ -148,7 +148,7 @@ func TestOnTimeout_SkipsSuspendedSession(t *testing.T) {
 	_ = fs.SuspendSession(ctx, session.ID, "pause_vote")
 
 	// Should be a no-op — session is suspended.
-	h.onTimeout(session.ID, &session.MoveCount)
+	h.onTimeout(ctx, session.ID, &session.MoveCount)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.SuspendedAt == nil {
@@ -162,7 +162,7 @@ func TestOnTimeout_SkipsSuspendedSession(t *testing.T) {
 func TestOnTimeout_SkipsNonExistentSession(t *testing.T) {
 	h, _ := newTimerHandlersForTest(t)
 	// Should not panic on unknown session.
-	h.onTimeout(uuid.New(), nil)
+	h.onTimeout(context.Background(), uuid.New(), nil)
 }
 
 func TestOnReadyTimeout_SkipsSuspendedSession(t *testing.T) {
@@ -172,7 +172,7 @@ func TestOnReadyTimeout_SkipsSuspendedSession(t *testing.T) {
 	_ = fs.SuspendSession(ctx, session.ID, "pause_vote")
 
 	// Should be a no-op — session is suspended.
-	h.onReadyTimeout(session.ID)
+	h.onReadyTimeout(ctx, session.ID)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.SuspendedAt == nil {
