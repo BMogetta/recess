@@ -81,6 +81,11 @@ func (c *Client) SetSession(sessionID string, expiresAt time.Time) {
 	c.expiresAt = expiresAt
 }
 
+// Attach sets the WebSocket connection of a client created before the
+// upgrade (handlers subscribe it first so no event is missed between the
+// browser's open and the subscription). Call it before starting the pumps.
+func (c *Client) Attach(conn *websocket.Conn) { c.conn = conn }
+
 // SessionID returns the refresh token family the socket was opened with.
 func (c *Client) SessionID() string { return c.sessionID }
 

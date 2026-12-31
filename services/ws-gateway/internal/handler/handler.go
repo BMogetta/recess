@@ -79,6 +79,26 @@ func refuseWhileDraining(w http.ResponseWriter, h *hub.Hub) bool {
 	return true
 }
 
+// refuseBadHandshake rejects what Upgrade would reject (not a WebSocket
+// handshake, a foreign Origin) before the handler subscribes the client:
+// subscribing costs a Redis round trip, so a refused request must not.
+func refuseBadHandshake(w http.ResponseWriter, r *http.Request) bool {
+	if !websocket.IsWebSocketUpgrade(r) {
+		http.Error(w, "websocket handshake required", http.StatusBadRequest)
+		return true
+	}
+	if !checkOrigin(r) {
+		http.Error(w, "origin not allowed", http.StatusForbidden)
+		return true
+	}
+	return false
+}
+
+// subscribeBeforeUpgrade: the handlers subscribe a client to its Redis
+// channels, and wait for Redis to confirm, before answering the upgrade. The
+// browser sees the socket open only once the upgrade answers, so an event
+// published right after that (a match found, a DM) is already routed to the
+// client; it waits in the client's send buffer until the write pump starts.
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
@@ -136,21 +156,36 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 		if refuseWhileDraining(w, h) {
 			return
 		}
+		// The 429 comes before the handshake check: the client reads it
+		// with a plain GET (the browser hides a failed handshake's status).
 		if !h.AcquireConn(playerID) {
 			http.Error(w, "too many connections", http.StatusTooManyRequests)
 			return
 		}
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
+		if refuseBadHandshake(w, r) {
 			h.ReleaseConn(playerID)
 			return
 		}
-
 		spectator := !isParticipant
-		c := hub.NewClient(h, roomID, playerID, conn, spectator, ps)
+		c := hub.NewClient(h, roomID, playerID, nil, spectator, ps)
 		setSession(c, r)
+		// Subscribe before the upgrade (see subscribeBeforeUpgrade).
 		h.SubscribeRoom(roomID, c)     //nolint:contextcheck // the room listener follows its subscribers, not this request
 		h.SubscribePlayer(playerID, c) //nolint:contextcheck // the player listener follows its connections, not this request
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			h.UnsubscribeRoom(roomID, c)
+			h.UnsubscribePlayer(playerID, c)
+			h.ReleaseConn(playerID)
+			// While subscribed, the client counted for HasParticipant and
+			// SpectatorCount: undo what a close in that window skipped.
+			if !spectator && ps != nil && !h.HasParticipant(roomID, playerID) {
+				_ = ps.Del(context.WithoutCancel(r.Context()), playerID)
+			}
+			publishRoomLeave(h, ps, vis, roomID, playerID, spectator) //nolint:contextcheck // same background publish as on a socket close
+			return
+		}
+		c.Attach(conn)
 
 		if spectator {
 			h.Publish(ctx, roomID, hub.Event{
@@ -223,17 +258,17 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 		if refuseWhileDraining(w, h) {
 			return
 		}
+		// The 429 comes before the handshake check: the client reads it
+		// with a plain GET (the browser hides a failed handshake's status).
 		if !h.AcquireConn(playerID) {
 			http.Error(w, "too many connections", http.StatusTooManyRequests)
 			return
 		}
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
+		if refuseBadHandshake(w, r) {
 			h.ReleaseConn(playerID)
 			return
 		}
-
-		c := hub.NewClient(h, uuid.Nil, playerID, conn, false, nil)
+		c := hub.NewClient(h, uuid.Nil, playerID, nil, false, nil)
 		setSession(c, r)
 
 		// Room subscription callbacks — called from ReadPump when the client
@@ -312,7 +347,15 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			c.SetPresence(nil)
 		}
 
+		// Subscribe before the upgrade (see subscribeBeforeUpgrade).
 		h.SubscribePlayer(playerID, c) //nolint:contextcheck // the player listener follows its connections, not this request
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			h.UnsubscribePlayer(playerID, c)
+			h.ReleaseConn(playerID)
+			return
+		}
+		c.Attach(conn)
 
 		go func() { //nolint:contextcheck // the read pump runs for the connection, after the handler returns
 			c.ReadPump()
