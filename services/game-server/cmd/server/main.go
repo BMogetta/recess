@@ -193,7 +193,6 @@ func main() {
 		verifier,
 		limiter,
 		eventStore,
-		userClient,
 		schemaReg,
 		rdb,
 		flags,

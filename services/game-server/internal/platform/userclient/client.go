@@ -1,6 +1,5 @@
-// Package userclient provides a gRPC client for user-service.
-// The monolith uses this for synchronous read operations: ban checks,
-// friendship status, and mute list retrieval.
+// Package userclient provides a gRPC client for user-service. game-server
+// uses it to look up the avatars of the player lists it serves.
 //
 // The client is initialized once at startup and injected into handlers
 // that need it. All methods are safe for concurrent use.
@@ -45,58 +44,8 @@ func (c *Client) Close() error {
 	return c.conn.Close()
 }
 
-// BanResult holds the result of a ban check.
-type BanResult struct {
-	IsBanned  bool
-	Reason    string
-	ExpiresAt string // RFC3339; empty if permanent
-}
-
-// CheckBan returns the active ban for playerID, or IsBanned=false if not banned.
-func (c *Client) CheckBan(ctx context.Context, playerID string) (BanResult, error) {
-	resp, err := c.client.CheckBan(ctx, &userv1.CheckBanRequest{PlayerId: playerID})
-	if err != nil {
-		return BanResult{}, fmt.Errorf("userclient: CheckBan: %w", err)
-	}
-	return BanResult{
-		IsBanned:  resp.IsBanned,
-		Reason:    resp.Reason,
-		ExpiresAt: resp.ExpiresAt,
-	}, nil
-}
-
-// FriendshipStatus holds the relationship between two players.
-type FriendshipStatus struct {
-	Status    string // "none" | "pending" | "accepted" | "blocked"
-	BlockedBy string // UUID of the player who issued the block; empty if not blocked
-}
-
-// GetFriendship returns the relationship status between two players.
-func (c *Client) GetFriendship(ctx context.Context, playerAID, playerBID string) (FriendshipStatus, error) {
-	resp, err := c.client.GetFriendship(ctx, &userv1.GetFriendshipRequest{
-		PlayerAId: playerAID,
-		PlayerBId: playerBID,
-	})
-	if err != nil {
-		return FriendshipStatus{}, fmt.Errorf("userclient: GetFriendship: %w", err)
-	}
-	return FriendshipStatus{
-		Status:    resp.Status,
-		BlockedBy: resp.BlockedBy,
-	}, nil
-}
-
 // GetAvatars returns the avatar specs of playerIDs in one call, bounded by
 // avatar.LookupTimeout. It matches lobby.AvatarLookup.
 func (c *Client) GetAvatars(ctx context.Context, playerIDs []string) (map[string]avatar.Spec, error) {
 	return avatar.Lookup(ctx, c.client, playerIDs)
-}
-
-// GetMutes returns all player IDs muted by the given player.
-func (c *Client) GetMutes(ctx context.Context, playerID string) ([]string, error) {
-	resp, err := c.client.GetMutes(ctx, &userv1.GetMutesRequest{PlayerId: playerID})
-	if err != nil {
-		return nil, fmt.Errorf("userclient: GetMutes: %w", err)
-	}
-	return resp.MutedPlayerIds, nil
 }

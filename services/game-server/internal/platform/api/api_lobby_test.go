@@ -160,7 +160,7 @@ func TestGetRoom_PlayersCarryAvatars(t *testing.T) {
 		}
 		return out, nil
 	}))
-	router := api.NewRouter(svc, runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(svc, runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil)
 	owner, _ := s.CreatePlayer(context.Background(), "alice")
 
 	createResp := postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]string{"game_id": "chess"})
@@ -951,7 +951,7 @@ func TestForceCloseSession_PersistsEventStream(t *testing.T) {
 	rdb, _ := sharedtestutil.NewTestRedis(t)
 	ev := events.New(rdb, s)
 	rt := runtime.New(s, reg, ev, rdb, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil)
 
 	_, _, sessionID := setupSuspendedSession(t, router, s)
 	id := uuid.MustParse(sessionID)
@@ -1012,7 +1012,7 @@ func TestForceCloseSession_RateLimited(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
 	rt := runtime.New(s, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, rdb, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, rdb, nil)
 	_, _, first := setupActiveSession(t, router, s)
 	_, _, second := setupActiveSession(t, router, s)
 	admin := uuid.New()
@@ -1060,7 +1060,7 @@ func TestForceCloseSession_RateLimitRefund(t *testing.T) {
 	failing := &forceCloseFailStore{fakeStore: s, listErr: errors.New("db down")}
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
 	rt := runtime.New(failing, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, rdb, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, rdb, nil)
 	_, _, sessionID := setupActiveSession(t, router, s)
 	admin := uuid.New()
 

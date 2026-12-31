@@ -67,7 +67,7 @@ func newHistoryFixture(t *testing.T) historyFixture {
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	ev := events.New(rdb, s)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, ev, nil, nil, nil)
 
 	alice, bob := uuid.New(), uuid.New()
 	state, _ := json.Marshal(engine.GameState{

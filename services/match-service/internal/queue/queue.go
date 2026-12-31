@@ -102,7 +102,7 @@ const (
 	keyPending        = "queue:pending:"         // hash prefix: player_a, player_b, accepted_a, accepted_b, mmr_a, mmr_b
 	keyShadow         = "queue:shadow:"          // hash prefix: player_a, player_b, accepted_a, accepted_b — survives pending expiry
 	keyDeclines       = "queue:declines:"        // list prefix: ISO timestamps of recent declines
-	keyBan            = "queue:ban:"             // string prefix: ban expiry unix timestamp
+	keyBan            = "queue:ban:"             // string prefix: value "1", TTL is the ban duration
 	keyMatchmakeLock  = "queue:lock"             // SET NX EX lock for FindMatches
 
 	// TypeMatchExpiry is the Asynq task type for pending match expiration.

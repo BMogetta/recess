@@ -43,7 +43,9 @@ func (m *mockStore) GetRating(_ context.Context, playerID uuid.UUID, gameID stri
 	}, nil
 }
 
-func (m *mockStore) GetRatings(_ context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*store.PlayerRating, error) {
+// ratingsFor reads the current ratings the way the Postgres store does
+// inside ApplyRatings: missing rows come back with default values.
+func (m *mockStore) ratingsFor(playerIDs []uuid.UUID, gameID string) map[uuid.UUID]*store.PlayerRating {
 	result := make(map[uuid.UUID]*store.PlayerRating, len(playerIDs))
 	for _, id := range playerIDs {
 		if r, ok := m.ratings[m.key(id, gameID)]; ok {
@@ -57,7 +59,7 @@ func (m *mockStore) GetRatings(_ context.Context, playerIDs []uuid.UUID, gameID 
 			}
 		}
 	}
-	return result, nil
+	return result
 }
 
 func (m *mockStore) GetLeaderboard(_ context.Context, _ string, _, _, _ int, _ bool) ([]*store.LeaderboardRow, error) {
@@ -96,7 +98,7 @@ func (m *mockStore) UpsertRatings(_ context.Context, updates []*store.PlayerRati
 }
 
 func (m *mockStore) ApplyRatings(ctx context.Context, gameID string, playerIDs []uuid.UUID, compute store.RatingUpdateFunc) error {
-	current, _ := m.GetRatings(ctx, playerIDs, gameID)
+	current := m.ratingsFor(playerIDs, gameID)
 	updates, history, err := compute(current)
 	if err != nil {
 		return err

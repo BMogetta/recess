@@ -19,7 +19,6 @@ import (
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/ratelimit"
 	"github.com/recess/game-server/internal/platform/store"
-	"github.com/recess/game-server/internal/platform/userclient"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
@@ -38,7 +37,6 @@ func NewRouter(
 	verifier *sharedmw.TokenVerifier,
 	limiter *ratelimit.Limiter,
 	eventStore *events.Store,
-	userClient *userclient.Client,
 	schemas *sharedmw.SchemaRegistry,
 	rdb *redis.Client,
 	flags featureflags.Checker,

@@ -1,10 +1,7 @@
 // UserService — owned by user-service.
-// Used by: game-server (ban check on login + WS connect,
-//                        mute list for chat filtering,
-//                        friendship status for DM/room join validation)
-//          notification-service (accept friend request on notification action)
+// Used by: notification-service (accept friend request on notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
-//          any service that creates game invites (CanInviteToGame)
+//          any service that creates game invites (CanInviteToGame; none yet)
 //          chat-service (DM permission, CanSendDirectMessage)
 //          game-server, chat-service, rating-service (avatars for the player
 //                        lists they serve, GetAvatars)
@@ -35,8 +32,6 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	UserService_CheckBan_FullMethodName              = "/user.v1.UserService/CheckBan"
-	UserService_GetFriendship_FullMethodName         = "/user.v1.UserService/GetFriendship"
-	UserService_GetMutes_FullMethodName              = "/user.v1.UserService/GetMutes"
 	UserService_AcceptFriendRequest_FullMethodName   = "/user.v1.UserService/AcceptFriendRequest"
 	UserService_GetPresenceVisibility_FullMethodName = "/user.v1.UserService/GetPresenceVisibility"
 	UserService_CanInviteToGame_FullMethodName       = "/user.v1.UserService/CanInviteToGame"
@@ -48,16 +43,9 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type UserServiceClient interface {
-	// CheckBan is called on login and WebSocket connect.
+	// CheckBan is called by ws-gateway before it upgrades a WebSocket.
 	// Returns is_banned=false if no active ban exists (not an error).
 	CheckBan(ctx context.Context, in *CheckBanRequest, opts ...grpc.CallOption) (*CheckBanResponse, error)
-	// GetFriendship returns the relationship status between two players.
-	// Used by game-server to gate DMs (allow_dms=friends_only) and
-	// to prevent blocked players from joining the same room.
-	GetFriendship(ctx context.Context, in *GetFriendshipRequest, opts ...grpc.CallOption) (*GetFriendshipResponse, error)
-	// GetMutes returns all player IDs muted by the given player.
-	// Called by game-server on WS connect to populate the in-memory mute set.
-	GetMutes(ctx context.Context, in *GetMutesRequest, opts ...grpc.CallOption) (*GetMutesResponse, error)
 	// AcceptFriendRequest accepts a pending friend request on behalf of the
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
@@ -72,6 +60,9 @@ type UserServiceClient interface {
 	// allow_game_invites=friends_only. Whichever service creates game invites
 	// must call it and drop the invite when allowed=false; user-service owns
 	// both inputs, so callers never read them directly.
+	// Reserved: no service creates game invites yet (the Settings control for
+	// allow_game_invites stays behind the game-invites-enabled flag). It stays
+	// so the first invite creator has the gate the setting already promises.
 	CanInviteToGame(ctx context.Context, in *CanInviteToGameRequest, opts ...grpc.CallOption) (*CanInviteToGameResponse, error)
 	// CanSendDirectMessage decides whether sender may send recipient a direct
 	// message: never across a block, never when the recipient set
@@ -99,26 +90,6 @@ func (c *userServiceClient) CheckBan(ctx context.Context, in *CheckBanRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CheckBanResponse)
 	err := c.cc.Invoke(ctx, UserService_CheckBan_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *userServiceClient) GetFriendship(ctx context.Context, in *GetFriendshipRequest, opts ...grpc.CallOption) (*GetFriendshipResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetFriendshipResponse)
-	err := c.cc.Invoke(ctx, UserService_GetFriendship_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *userServiceClient) GetMutes(ctx context.Context, in *GetMutesRequest, opts ...grpc.CallOption) (*GetMutesResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetMutesResponse)
-	err := c.cc.Invoke(ctx, UserService_GetMutes_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -179,16 +150,9 @@ func (c *userServiceClient) GetAvatars(ctx context.Context, in *GetAvatarsReques
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
 type UserServiceServer interface {
-	// CheckBan is called on login and WebSocket connect.
+	// CheckBan is called by ws-gateway before it upgrades a WebSocket.
 	// Returns is_banned=false if no active ban exists (not an error).
 	CheckBan(context.Context, *CheckBanRequest) (*CheckBanResponse, error)
-	// GetFriendship returns the relationship status between two players.
-	// Used by game-server to gate DMs (allow_dms=friends_only) and
-	// to prevent blocked players from joining the same room.
-	GetFriendship(context.Context, *GetFriendshipRequest) (*GetFriendshipResponse, error)
-	// GetMutes returns all player IDs muted by the given player.
-	// Called by game-server on WS connect to populate the in-memory mute set.
-	GetMutes(context.Context, *GetMutesRequest) (*GetMutesResponse, error)
 	// AcceptFriendRequest accepts a pending friend request on behalf of the
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
@@ -203,6 +167,9 @@ type UserServiceServer interface {
 	// allow_game_invites=friends_only. Whichever service creates game invites
 	// must call it and drop the invite when allowed=false; user-service owns
 	// both inputs, so callers never read them directly.
+	// Reserved: no service creates game invites yet (the Settings control for
+	// allow_game_invites stays behind the game-invites-enabled flag). It stays
+	// so the first invite creator has the gate the setting already promises.
 	CanInviteToGame(context.Context, *CanInviteToGameRequest) (*CanInviteToGameResponse, error)
 	// CanSendDirectMessage decides whether sender may send recipient a direct
 	// message: never across a block, never when the recipient set
@@ -228,12 +195,6 @@ type UnimplementedUserServiceServer struct{}
 
 func (UnimplementedUserServiceServer) CheckBan(context.Context, *CheckBanRequest) (*CheckBanResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckBan not implemented")
-}
-func (UnimplementedUserServiceServer) GetFriendship(context.Context, *GetFriendshipRequest) (*GetFriendshipResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetFriendship not implemented")
-}
-func (UnimplementedUserServiceServer) GetMutes(context.Context, *GetMutesRequest) (*GetMutesResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetMutes not implemented")
 }
 func (UnimplementedUserServiceServer) AcceptFriendRequest(context.Context, *AcceptFriendRequestRequest) (*AcceptFriendRequestResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AcceptFriendRequest not implemented")
@@ -285,42 +246,6 @@ func _UserService_CheckBan_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(UserServiceServer).CheckBan(ctx, req.(*CheckBanRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _UserService_GetFriendship_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetFriendshipRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(UserServiceServer).GetFriendship(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: UserService_GetFriendship_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(UserServiceServer).GetFriendship(ctx, req.(*GetFriendshipRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _UserService_GetMutes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetMutesRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(UserServiceServer).GetMutes(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: UserService_GetMutes_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(UserServiceServer).GetMutes(ctx, req.(*GetMutesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -425,14 +350,6 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckBan",
 			Handler:    _UserService_CheckBan_Handler,
-		},
-		{
-			MethodName: "GetFriendship",
-			Handler:    _UserService_GetFriendship_Handler,
-		},
-		{
-			MethodName: "GetMutes",
-			Handler:    _UserService_GetMutes_Handler,
 		},
 		{
 			MethodName: "AcceptFriendRequest",

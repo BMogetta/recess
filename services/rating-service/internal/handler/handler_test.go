@@ -43,23 +43,6 @@ func (m *mockStore) GetRating(_ context.Context, playerID uuid.UUID, gameID stri
 	}, nil
 }
 
-func (m *mockStore) GetRatings(_ context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*store.PlayerRating, error) {
-	result := make(map[uuid.UUID]*store.PlayerRating, len(playerIDs))
-	for _, id := range playerIDs {
-		if r, ok := m.ratings[m.key(id, gameID)]; ok {
-			result[id] = r
-		} else {
-			result[id] = &store.PlayerRating{
-				PlayerID:      id,
-				GameID:        gameID,
-				MMR:           rating.DefaultMMR,
-				DisplayRating: rating.DefaultMMR,
-			}
-		}
-	}
-	return result, nil
-}
-
 func (m *mockStore) GetLeaderboard(_ context.Context, _ string, limit, offset, _ int, includeBots bool) ([]*store.LeaderboardRow, error) {
 	filtered := m.leaderboard
 	if !includeBots {
