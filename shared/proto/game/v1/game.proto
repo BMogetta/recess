@@ -1,13 +1,14 @@
 // shared/proto/game/v1/game.proto
 //
-// GameService — owned by game-service.
-// Used by: match-service (start session after both players accept match)
-//          replay-service (fetch move log for a finished session)
-//          ws-gateway (TODO: IsParticipant once game-service is extracted)
+// GameService: owned by game-server.
+// Used by: match-service (StartSession, after both players accept a match)
+//          ws-gateway (IsParticipant on room connect and hub revalidation,
+//                      GetRoomPlayers for the presence snapshot on connect)
 //
-// Note: real-time game actions (moves, pause, ready) go through the
-// WebSocket → game-service directly, NOT through gRPC. gRPC here is
-// only for control-plane operations initiated by other services.
+// Note: real-time game actions (moves, pause, ready) go through game-server's
+// REST API and their results reach clients over ws-gateway's WebSocket, NOT
+// through gRPC. gRPC here is only for control-plane operations initiated by
+// other services.
 
 syntax = "proto3";
 package game.v1;
@@ -17,9 +18,6 @@ service GameService {
   // StartSession is called by match-service after both players accept.
   // Creates the game_session row and starts the ready-handshake timer.
   rpc StartSession(StartSessionRequest) returns (StartSessionResponse);
-
-  // GetMoveLog is called by replay-service to fetch the ordered move list.
-  rpc GetMoveLog(GetMoveLogRequest) returns (GetMoveLogResponse);
 
   // IsParticipant is called by ws-gateway before upgrading a room WebSocket
   // connection to determine participant vs spectator status without reading
@@ -39,23 +37,6 @@ message StartSessionRequest {
 
 message StartSessionResponse {
   string session_id = 1; // UUID of the created game_session
-}
-
-message GetMoveLogRequest {
-  string session_id = 1;
-}
-
-message Move {
-  int32  move_number = 1;
-  string player_id   = 2;
-  string payload     = 3; // JSON-encoded engine.Move.Payload
-  string applied_at  = 4; // RFC3339
-}
-
-message GetMoveLogResponse {
-  string         session_id = 1;
-  string         game_id    = 2;
-  repeated Move  moves      = 3;
 }
 
 message IsParticipantRequest {

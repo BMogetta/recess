@@ -39,10 +39,10 @@ Proto definitions live in [`shared/proto/`](../../shared/proto/). Regenerate stu
 
 | Proto package | Service | Served by | RPCs |
 |--------------|---------|-----------|------|
-| [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating, GetRatings, GetLeaderboard |
-| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, GetFriendship, GetMutes, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
+| [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating |
+| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
 | [`lobby.v1`](../../shared/proto/lobby/v1/lobby.proto) | LobbyService | game-server (`:9080`) | CreateRankedRoom |
-| [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, GetMoveLog, IsParticipant, GetRoomPlayers |
+| [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, IsParticipant, GetRoomPlayers |
 
 ## Async events (Streams, Asynq, Pub/Sub)
 

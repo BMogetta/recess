@@ -70,10 +70,6 @@ type Store interface {
 	// Any other database error is returned, never masked as the default.
 	GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error)
 
-	// GetRatings returns ratings for a batch of playerIDs under the same game.
-	// Missing rows are returned with default values — never an error.
-	GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*PlayerRating, error)
-
 	// GetLeaderboard returns up to limit rows ordered by display_rating DESC,
 	// ties broken by player_id ASC so limit/offset pages never overlap.
 	// Only players with at least minGames games are included. When includeBots
@@ -154,48 +150,6 @@ func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID stri
 		return nil, fmt.Errorf("get rating: %w", err)
 	}
 	return pr, nil
-}
-
-func (s *pgStore) GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*PlayerRating, error) {
-	result := make(map[uuid.UUID]*PlayerRating, len(playerIDs))
-
-	// Pre-populate with defaults so every requested ID is present in the map.
-	for _, id := range playerIDs {
-		result[id] = &PlayerRating{
-			PlayerID:      id,
-			GameID:        gameID,
-			MMR:           rating.DefaultMMR,
-			DisplayRating: rating.DefaultMMR,
-		}
-	}
-
-	if len(playerIDs) == 0 {
-		return result, nil
-	}
-
-	const q = `
-		SELECT player_id, game_id, mmr, display_rating, games_played,
-		       win_streak, loss_streak, wins, losses, draws, updated_at
-		FROM ratings.ratings
-		WHERE player_id = ANY($1) AND game_id = $2`
-
-	rows, err := s.db.Query(ctx, q, playerIDs, gameID)
-	if err != nil {
-		return nil, fmt.Errorf("get ratings batch: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		pr := &PlayerRating{}
-		if err := rows.Scan(
-			&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
-			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.Wins, &pr.Losses, &pr.Draws, &pr.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan rating row: %w", err)
-		}
-		result[pr.PlayerID] = pr // overwrite default with real row
-	}
-	return result, rows.Err()
 }
 
 func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offset, minGames int, includeBots bool) ([]*LeaderboardRow, error) {

@@ -124,7 +124,7 @@ Recess is a **microservices monorepo**. All services live under `services/` and 
 | `services/notification-service` | In-app notifications, Redis consumer | 8086 | — |
 | `services/match-service` | Ranked matchmaking queue | 8087 | — |
 
-game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, GetMoveLog, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers. GetMoveLog has no caller today.
+game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers.
 
 bot-runner (`services/game-server/cmd/bot-runner`) is not a service: it is a separate command, built from the game-server module but not into its image, that plays ranked matches as an external API client with game-server's bot engine. Bots sign in on auth-service's internal `/auth/bot-login` and play over the public HTTP and WebSocket routes. In backfill mode each bot serves its own Asynq queue and waits for match-service to activate it.
 

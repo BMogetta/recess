@@ -142,18 +142,15 @@ the room's player list.
 
 ### `rating.v1.RatingService`
 **Owner:** rating-service
-**Callers:** match-service (`GetRating`). `GetRatings` and `GetLeaderboard`
-have no caller today.
+**Callers:** match-service (`GetRating`). The leaderboard and per-player
+ratings reach the frontend through rating-service's REST API.
 
 ```protobuf
 rpc GetRating(GetRatingRequest)           returns (GetRatingResponse)
-rpc GetRatings(GetRatingsRequest)         returns (GetRatingsResponse)
-rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse)
 ```
 
 A player with no rated games in that game gets the default rating (MMR
 1500, 0 games), not an error. Database failures return `Internal`.
-`GetLeaderboard` always excludes bots.
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
@@ -177,18 +174,14 @@ proposal and make no call.
 | RPC | Callers |
 |---|---|
 | `CheckBan` | ws-gateway |
-| `GetFriendship` | none today |
-| `GetMutes` | none today |
 | `AcceptFriendRequest` | notification-service |
 | `GetPresenceVisibility` | ws-gateway |
-| `CanInviteToGame` | none today (see below) |
+| `CanInviteToGame` | none yet, reserved (see below) |
 | `CanSendDirectMessage` | chat-service |
 | `GetAvatars` | game-server, chat-service, rating-service (through `avatar.Lookup`) |
 
 ```protobuf
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
-rpc GetFriendship(GetFriendshipRequest) returns (GetFriendshipResponse)
-rpc GetMutes(GetMutesRequest)       returns (GetMutesResponse)
 rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
@@ -233,7 +226,9 @@ pending request does not count). No service creates game invites yet (the Settin
 behind the `game-invites-enabled` flag until one does):
 the first one that does must call this RPC before it stores or delivers
 the invite and drop the invite when `allowed` is false, never read
-`player_settings` or `users.friendships` itself.
+`player_settings` or `users.friendships` itself. It is the only RPC
+served without a caller, on purpose: the gate the setting promises exists
+before the first invite does.
 
 **CanSendDirectMessage.** The server-side gate for direct messages, owned
 by user-service because it holds every input: friendships, blocks and the
@@ -275,11 +270,10 @@ WS event payload.
 ### `game.v1.GameService`
 **Owner:** game-server
 **Callers:** match-service (`StartSession`), ws-gateway (`IsParticipant`,
-`GetRoomPlayers`). `GetMoveLog` has no caller today.
+`GetRoomPlayers`).
 
 ```protobuf
 rpc StartSession(StartSessionRequest)         returns (StartSessionResponse)
-rpc GetMoveLog(GetMoveLogRequest)             returns (GetMoveLogResponse)
 rpc IsParticipant(IsParticipantRequest)       returns (IsParticipantResponse)
 rpc GetRoomPlayers(GetRoomPlayersRequest)     returns (GetRoomPlayersResponse)
 ```
@@ -287,10 +281,6 @@ rpc GetRoomPlayers(GetRoomPlayersRequest)     returns (GetRoomPlayersResponse)
 **StartSession — when:** Both players accept a match. match-service calls
 this after `CreateRankedRoom` to get the session_id for the `match_ready`
 WS event. Synchronous.
-
-**GetMoveLog:** returns the ordered move list of a session. Served, but no
-service calls it (the proto comment names a replay-service that does not
-exist).
 
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres

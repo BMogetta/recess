@@ -3,8 +3,9 @@
 // RatingService — owned by rating-service.
 // Consumers:
 //   match-service  → GetRating (read MMR on ranked queue enqueue)
-//   ws-gateway     → (future) GetLeaderboard for lobby display
-//   frontend       → leaderboard via HTTP transcoding (future)
+//
+// The leaderboard and per-player ratings reach the frontend through
+// rating-service's REST API, not gRPC.
 //
 // Rating updates are NOT exposed via gRPC. They are triggered by the
 // game.session.finished Redis event consumed internally by rating-service.
@@ -30,9 +31,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RatingService_GetRating_FullMethodName      = "/rating.v1.RatingService/GetRating"
-	RatingService_GetRatings_FullMethodName     = "/rating.v1.RatingService/GetRatings"
-	RatingService_GetLeaderboard_FullMethodName = "/rating.v1.RatingService/GetLeaderboard"
+	RatingService_GetRating_FullMethodName = "/rating.v1.RatingService/GetRating"
 )
 
 // RatingServiceClient is the client API for RatingService service.
@@ -42,11 +41,6 @@ type RatingServiceClient interface {
 	// GetRating returns the current MMR + display rating for one player/game pair.
 	// Called by match-service when a player joins the ranked queue.
 	GetRating(ctx context.Context, in *GetRatingRequest, opts ...grpc.CallOption) (*GetRatingResponse, error)
-	// GetRatings is a batch variant for lobby/room display (up to 100 players).
-	GetRatings(ctx context.Context, in *GetRatingsRequest, opts ...grpc.CallOption) (*GetRatingsResponse, error)
-	// GetLeaderboard returns players ranked by display_rating for a game.
-	// Paginated: use offset + limit. Only players with >= 5 games are included.
-	GetLeaderboard(ctx context.Context, in *GetLeaderboardRequest, opts ...grpc.CallOption) (*GetLeaderboardResponse, error)
 }
 
 type ratingServiceClient struct {
@@ -67,26 +61,6 @@ func (c *ratingServiceClient) GetRating(ctx context.Context, in *GetRatingReques
 	return out, nil
 }
 
-func (c *ratingServiceClient) GetRatings(ctx context.Context, in *GetRatingsRequest, opts ...grpc.CallOption) (*GetRatingsResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetRatingsResponse)
-	err := c.cc.Invoke(ctx, RatingService_GetRatings_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *ratingServiceClient) GetLeaderboard(ctx context.Context, in *GetLeaderboardRequest, opts ...grpc.CallOption) (*GetLeaderboardResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetLeaderboardResponse)
-	err := c.cc.Invoke(ctx, RatingService_GetLeaderboard_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // RatingServiceServer is the server API for RatingService service.
 // All implementations must embed UnimplementedRatingServiceServer
 // for forward compatibility.
@@ -94,11 +68,6 @@ type RatingServiceServer interface {
 	// GetRating returns the current MMR + display rating for one player/game pair.
 	// Called by match-service when a player joins the ranked queue.
 	GetRating(context.Context, *GetRatingRequest) (*GetRatingResponse, error)
-	// GetRatings is a batch variant for lobby/room display (up to 100 players).
-	GetRatings(context.Context, *GetRatingsRequest) (*GetRatingsResponse, error)
-	// GetLeaderboard returns players ranked by display_rating for a game.
-	// Paginated: use offset + limit. Only players with >= 5 games are included.
-	GetLeaderboard(context.Context, *GetLeaderboardRequest) (*GetLeaderboardResponse, error)
 	mustEmbedUnimplementedRatingServiceServer()
 }
 
@@ -111,12 +80,6 @@ type UnimplementedRatingServiceServer struct{}
 
 func (UnimplementedRatingServiceServer) GetRating(context.Context, *GetRatingRequest) (*GetRatingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRating not implemented")
-}
-func (UnimplementedRatingServiceServer) GetRatings(context.Context, *GetRatingsRequest) (*GetRatingsResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetRatings not implemented")
-}
-func (UnimplementedRatingServiceServer) GetLeaderboard(context.Context, *GetLeaderboardRequest) (*GetLeaderboardResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method GetLeaderboard not implemented")
 }
 func (UnimplementedRatingServiceServer) mustEmbedUnimplementedRatingServiceServer() {}
 func (UnimplementedRatingServiceServer) testEmbeddedByValue()                       {}
@@ -157,42 +120,6 @@ func _RatingService_GetRating_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _RatingService_GetRatings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetRatingsRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(RatingServiceServer).GetRatings(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: RatingService_GetRatings_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(RatingServiceServer).GetRatings(ctx, req.(*GetRatingsRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _RatingService_GetLeaderboard_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetLeaderboardRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(RatingServiceServer).GetLeaderboard(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: RatingService_GetLeaderboard_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(RatingServiceServer).GetLeaderboard(ctx, req.(*GetLeaderboardRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
 // RatingService_ServiceDesc is the grpc.ServiceDesc for RatingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -203,14 +130,6 @@ var RatingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRating",
 			Handler:    _RatingService_GetRating_Handler,
-		},
-		{
-			MethodName: "GetRatings",
-			Handler:    _RatingService_GetRatings_Handler,
-		},
-		{
-			MethodName: "GetLeaderboard",
-			Handler:    _RatingService_GetLeaderboard_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

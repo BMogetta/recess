@@ -20,7 +20,6 @@ type mockStore struct {
 	store.Store // embed to satisfy interface; unused methods panic
 	ban         *store.Ban
 	friendship  store.Friendship
-	mutes       []store.PlayerMute
 	acceptErr   error
 	username    string
 	hidden      map[uuid.UUID]bool
@@ -78,9 +77,6 @@ func (m *mockStore) CheckActiveBan(_ context.Context, _ uuid.UUID) (*store.Ban, 
 }
 func (m *mockStore) GetFriendship(_ context.Context, _, _ uuid.UUID) (store.Friendship, error) {
 	return m.friendship, m.friendshipErr
-}
-func (m *mockStore) GetMutedPlayers(_ context.Context, _ uuid.UUID) ([]store.PlayerMute, error) {
-	return m.mutes, nil
 }
 func (m *mockStore) GetProfile(_ context.Context, playerID uuid.UUID) (store.PlayerProfile, error) {
 	return store.PlayerProfile{PlayerID: playerID, Username: m.username}, nil
@@ -179,143 +175,6 @@ func TestCheckBan_InvalidPlayerID(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid player_id")
 	}
-	if status.Code(err) != codes.InvalidArgument {
-		t.Errorf("expected InvalidArgument, got %s", status.Code(err))
-	}
-}
-
-// --- GetFriendship -----------------------------------------------------------
-
-func TestGetFriendship_None(t *testing.T) {
-	s := NewServer(&mockStore{friendship: store.Friendship{}}, &mockPublisher{})
-
-	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
-		PlayerAId: uuid.NewString(),
-		PlayerBId: uuid.NewString(),
-	})
-	if err != nil {
-		t.Fatalf("GetFriendship: %v", err)
-	}
-	if resp.Status != "none" {
-		t.Errorf("expected none, got %s", resp.Status)
-	}
-}
-
-func TestGetFriendship_Accepted(t *testing.T) {
-	a := uuid.New()
-	b := uuid.New()
-	s := NewServer(&mockStore{friendship: store.Friendship{
-		RequesterID: a,
-		AddresseeID: b,
-		Status:      store.FriendshipStatusAccepted,
-	}}, &mockPublisher{})
-
-	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
-		PlayerAId: a.String(),
-		PlayerBId: b.String(),
-	})
-	if err != nil {
-		t.Fatalf("GetFriendship: %v", err)
-	}
-	if resp.Status != "accepted" {
-		t.Errorf("expected accepted, got %s", resp.Status)
-	}
-	if resp.BlockedBy != "" {
-		t.Error("expected no blocked_by for accepted friendship")
-	}
-}
-
-func TestGetFriendship_Blocked(t *testing.T) {
-	blocker := uuid.New()
-	s := NewServer(&mockStore{friendship: store.Friendship{
-		RequesterID: blocker,
-		AddresseeID: uuid.New(),
-		Status:      store.FriendshipStatusBlocked,
-	}}, &mockPublisher{})
-
-	resp, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
-		PlayerAId: blocker.String(),
-		PlayerBId: uuid.NewString(),
-	})
-	if err != nil {
-		t.Fatalf("GetFriendship: %v", err)
-	}
-	if resp.Status != "blocked" {
-		t.Errorf("expected blocked, got %s", resp.Status)
-	}
-	if resp.BlockedBy != blocker.String() {
-		t.Errorf("expected blocked_by %s, got %s", blocker, resp.BlockedBy)
-	}
-}
-
-func TestGetFriendship_InvalidPlayerA(t *testing.T) {
-	s := NewServer(&mockStore{}, &mockPublisher{})
-
-	_, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
-		PlayerAId: "bad",
-		PlayerBId: uuid.NewString(),
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Errorf("expected InvalidArgument, got %s", status.Code(err))
-	}
-}
-
-func TestGetFriendship_InvalidPlayerB(t *testing.T) {
-	s := NewServer(&mockStore{}, &mockPublisher{})
-
-	_, err := s.GetFriendship(context.Background(), &userv1.GetFriendshipRequest{
-		PlayerAId: uuid.NewString(),
-		PlayerBId: "bad",
-	})
-	if status.Code(err) != codes.InvalidArgument {
-		t.Errorf("expected InvalidArgument, got %s", status.Code(err))
-	}
-}
-
-// --- GetMutes ----------------------------------------------------------------
-
-func TestGetMutes_Empty(t *testing.T) {
-	s := NewServer(&mockStore{mutes: []store.PlayerMute{}}, &mockPublisher{})
-
-	resp, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
-		PlayerId: uuid.NewString(),
-	})
-	if err != nil {
-		t.Fatalf("GetMutes: %v", err)
-	}
-	if len(resp.MutedPlayerIds) != 0 {
-		t.Errorf("expected 0 mutes, got %d", len(resp.MutedPlayerIds))
-	}
-}
-
-func TestGetMutes_WithMutes(t *testing.T) {
-	muter := uuid.New()
-	m1, m2 := uuid.New(), uuid.New()
-	s := NewServer(&mockStore{mutes: []store.PlayerMute{
-		{MuterID: muter, MutedID: m1},
-		{MuterID: muter, MutedID: m2},
-	}}, &mockPublisher{})
-
-	resp, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
-		PlayerId: muter.String(),
-	})
-	if err != nil {
-		t.Fatalf("GetMutes: %v", err)
-	}
-	if len(resp.MutedPlayerIds) != 2 {
-		t.Fatalf("expected 2 mutes, got %d", len(resp.MutedPlayerIds))
-	}
-	if resp.MutedPlayerIds[0] != m1.String() {
-		t.Errorf("expected %s, got %s", m1, resp.MutedPlayerIds[0])
-	}
-}
-
-func TestGetMutes_InvalidPlayerID(t *testing.T) {
-	s := NewServer(&mockStore{}, &mockPublisher{})
-
-	_, err := s.GetMutes(context.Background(), &userv1.GetMutesRequest{
-		PlayerId: "bad",
-	})
 	if status.Code(err) != codes.InvalidArgument {
 		t.Errorf("expected InvalidArgument, got %s", status.Code(err))
 	}
