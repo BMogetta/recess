@@ -25,10 +25,14 @@ The `.env` file controls all secrets and configuration. Required values:
 
 | Variable | How to get it |
 |----------|---------------|
-| `GITHUB_CLIENT_ID` | [GitHub OAuth App](https://github.com/settings/developers) |
-| `GITHUB_CLIENT_SECRET` | Same OAuth app |
+| `GITHUB_CLIENT_ID` | [GitHub OAuth App](https://github.com/settings/developers) (not needed in test mode, see below) |
+| `GITHUB_CLIENT_SECRET` | Same OAuth app (not needed in test mode) |
 | `JWT_SIGNING_KEY`, `JWT_PUBLIC_KEYS`, `AUTH_KEY_SEED` | `make gen-keys` (writes a local keypair and seed into `.env`) |
 | `OWNER_EMAIL` | Your GitHub primary email (first-run allowlist) |
+
+The GitHub OAuth pair is optional in test mode (`make up-test`, or
+`TEST_MODE=true`): auth-service starts without it, GitHub login answers 503
+and players sign in through `/auth/test-login`.
 
 All other variables have sensible defaults for local development. See `.env.example` for the full list with comments.
 

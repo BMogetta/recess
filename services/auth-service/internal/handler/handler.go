@@ -121,6 +121,12 @@ func New(st Store, revoker SessionRevoker, clientID, clientSecret string, keys K
 // stays server-side in the signed oauth_state cookie, so a stolen
 // authorization code cannot be exchanged without it.
 func (h *Handler) HandleGitHubLogin(w http.ResponseWriter, r *http.Request) {
+	// No OAuth app is configured only in TEST_MODE; GitHub would answer a
+	// redirect without client_id with its own error page.
+	if h.clientID == "" {
+		http.Error(w, "github login is not configured", http.StatusServiceUnavailable)
+		return
+	}
 	state, err := randomToken()
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)

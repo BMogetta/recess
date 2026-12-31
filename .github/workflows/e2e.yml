@@ -219,16 +219,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # auth-service refuses to start without GitHub OAuth credentials, even
-      # in test mode where only /auth/test-login is used. Dummy values suffice.
+      # No GitHub OAuth credentials: in test mode auth-service starts without
+      # them and players sign in through /auth/test-login.
       - name: Create .env for CI
         run: |
           cp .env.example .env
           {
             echo "TEST_MODE=true"
             echo "POSTGRES_PASSWORD=recess"
-            echo "GITHUB_CLIENT_ID=ci-dummy-client-id"
-            echo "GITHUB_CLIENT_SECRET=ci-dummy-client-secret"
           } >> .env
           # A throwaway token keypair and seed per run; nothing is committed.
           bash scripts/gen-auth-keys.sh .env
