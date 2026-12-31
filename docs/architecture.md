@@ -289,6 +289,16 @@ Central Yard the same heuristic that reads the weights also decides which
 moves the search sees and how well rollouts play, so dropping it is a
 strength change for every profile, which belongs with their recalibration.
 
+Profiles also carry `Forgetting`, the memory and inference axis (0, full
+memory, in every built-in profile): each world a card game's Determinize
+samples drops each fact the public history gives about hidden cards (played
+and discarded cards, cards an opponent is known to hold, deck tops the bot
+put back itself) with that probability, and samples the hidden cards as if
+those facts were unknown. Root Access, Central Yard and Borderwatch read it,
+each game's page says what it forgets; TicTacToe has no hidden information
+and Containment Protocol does not search. The bot benchmark sets it as
+`memory` (1 - Forgetting).
+
 Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
 aggressive 2 s). It is a UX limit, not a strength knob: every game's
