@@ -37,28 +37,33 @@ func (s *PGStore) ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, 
 	return sessions, rows.Err()
 }
 
-// ListSessionsOnBotTurn returns active, non-suspended casual sessions whose
-// current player (state.current_player_id) is a bot. Ranked bots are played
-// by bot-runner, which wakes them itself.
-func (s *PGStore) ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, error) {
+// ListSessionsWithBots returns active, non-suspended casual sessions whose
+// current player (state.current_player_id) is a bot, or that seat a bot. A
+// seated bot may owe a move in a simultaneous phase, which has no current
+// player; only the game can tell, so the caller checks the state. Ranked bots
+// are played by bot-runner, which wakes them itself.
+func (s *PGStore) ListSessionsWithBots(ctx context.Context) ([]GameSession, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT gs.id, gs.room_id, gs.game_id, gs.name, gs.state, gs.mode, gs.move_count,
 		        gs.suspend_count, gs.suspended_at, gs.suspended_reason,
 		        gs.ready_players,
 		        gs.turn_timeout_secs, gs.last_move_at, gs.started_at, gs.finished_at, gs.deleted_at, gs.solo
 		 FROM game_sessions gs
-		 JOIN players p ON p.id = CASE
+		 LEFT JOIN players p ON p.id = CASE
 		     WHEN gs.state->>'current_player_id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 		     THEN (gs.state->>'current_player_id')::UUID END
 		 WHERE gs.finished_at IS NULL
 		   AND gs.deleted_at IS NULL
 		   AND gs.suspended_at IS NULL
 		   AND gs.mode = $1
-		   AND p.is_bot`,
+		   AND (p.is_bot OR EXISTS (
+		       SELECT 1 FROM room_players rp
+		       JOIN players b ON b.id = rp.player_id
+		       WHERE rp.room_id = gs.room_id AND b.is_bot))`,
 		string(SessionModeCasual),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("ListSessionsOnBotTurn: %w", err)
+		return nil, fmt.Errorf("ListSessionsWithBots: %w", err)
 	}
 	defer rows.Close()
 
@@ -66,7 +71,7 @@ func (s *PGStore) ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, err
 	for rows.Next() {
 		gs, err := scanSession(rows)
 		if err != nil {
-			return nil, fmt.Errorf("ListSessionsOnBotTurn scan: %w", err)
+			return nil, fmt.Errorf("ListSessionsWithBots scan: %w", err)
 		}
 		sessions = append(sessions, gs)
 	}

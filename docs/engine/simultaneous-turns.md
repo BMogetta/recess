@@ -150,6 +150,13 @@ another replica's bot is refused by the primary key.
 
 Bots see the server state, which never contains other players' commits.
 
+After a restart, `ResumeBotTurns` (startup) wakes the bots of every casual
+session that seats one: in a phase it fires the bots without a commit for
+the current phase id, so a bot that committed before the restart does not
+commit again and the others commit their own pick instead of waiting for the
+deadline default. A session without a turn timeout therefore does not stall.
+The restart test `restart_phase_pg_test.go` covers it.
+
 A bot adapter for a simultaneous game decides for `bp.ID`, not for
 `CurrentPlayer`: implement `bot.Decider`, or make the search treat the bot as
 the acting player.
@@ -217,9 +224,6 @@ phase never spans sessions.
 
 - bot-runner (ranked bots, an API client) does not know about phases yet (#768):
   a simultaneous game must not be offered in ranked until it does.
-- `ResumeBotTurns` (startup) finds sessions by a bot `current_player_id` (#769), so
-  bots of a phase interrupted by a restart wait for the phase deadline,
-  which commits their default. Sessions without a turn timeout would stall.
 - No frontend UI yet: the first simultaneous game adds it, reading `phase`
   with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`).
   The session cache written from `move_applied` (`useGameSocket`) does not

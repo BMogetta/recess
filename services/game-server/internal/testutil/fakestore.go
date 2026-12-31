@@ -636,11 +636,15 @@ func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSes
 	return result, nil
 }
 
-// ListSessionsOnBotTurn returns active, non-suspended casual sessions whose
-// current player is a bot.
-func (f *FakeStore) ListSessionsOnBotTurn(_ context.Context) ([]store.GameSession, error) {
+// ListSessionsWithBots returns active, non-suspended casual sessions whose
+// current player is a bot or that seat a bot.
+func (f *FakeStore) ListSessionsWithBots(_ context.Context) ([]store.GameSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	isBot := func(id uuid.UUID) bool {
+		p, ok := f.Players[id]
+		return ok && p.IsBot
+	}
 	var result []store.GameSession
 	for _, gs := range f.Sessions {
 		if gs.FinishedAt != nil || gs.DeletedAt != nil || gs.SuspendedAt != nil || gs.Mode != store.SessionModeCasual {
@@ -649,15 +653,16 @@ func (f *FakeStore) ListSessionsOnBotTurn(_ context.Context) ([]store.GameSessio
 		var state struct {
 			CurrentPlayerID string `json:"current_player_id"`
 		}
-		if json.Unmarshal(gs.State, &state) != nil {
-			continue
-		}
-		id, err := uuid.Parse(state.CurrentPlayerID)
-		if err != nil {
-			continue
-		}
-		if p, ok := f.Players[id]; ok && p.IsBot {
+		_ = json.Unmarshal(gs.State, &state)
+		if id, err := uuid.Parse(state.CurrentPlayerID); err == nil && isBot(id) {
 			result = append(result, gs)
+			continue
+		}
+		for _, rp := range f.RoomPlayers[gs.RoomID] {
+			if isBot(rp.PlayerID) {
+				result = append(result, gs)
+				break
+			}
 		}
 	}
 	return result, nil

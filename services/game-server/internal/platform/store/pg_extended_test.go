@@ -679,46 +679,62 @@ func TestListSessionsNeedingTimer_ExcludesSuspended(t *testing.T) {
 	}
 }
 
-func TestListSessionsOnBotTurn(t *testing.T) {
+func TestListSessionsWithBots(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 
+	// The bot is on the move in room's sessions but not seated there.
 	human, _, room := setupRoom(t, s)
 	b, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
 	if err != nil {
 		t.Fatalf("CreateBotPlayer: %v", err)
 	}
-	newSession := func(current uuid.UUID, mode store.SessionMode) store.GameSession {
+	newSession := func(roomID uuid.UUID, current string, mode store.SessionMode) store.GameSession {
 		t.Helper()
-		state := []byte(`{"current_player_id":"` + current.String() + `","data":{}}`)
-		gs, err := s.CreateGameSession(ctx, room.ID, "tictactoe", state, nil, mode)
+		state := []byte(`{"current_player_id":"` + current + `","data":{}}`)
+		gs, err := s.CreateGameSession(ctx, roomID, "tictactoe", state, nil, mode)
 		if err != nil {
 			t.Fatalf("CreateGameSession: %v", err)
 		}
 		return gs
 	}
-	botTurn := newSession(b.ID, store.SessionModeCasual)
-	newSession(human.ID, store.SessionModeCasual)
-	newSession(b.ID, store.SessionModeRanked)
-	suspended := newSession(b.ID, store.SessionModeCasual)
+	botTurn := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
+	newSession(room.ID, human.ID.String(), store.SessionModeCasual)
+	newSession(room.ID, "", store.SessionModeCasual)
+	newSession(room.ID, b.ID.String(), store.SessionModeRanked)
+	suspended := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
 	if err := s.SuspendSession(ctx, suspended.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	finished := newSession(b.ID, store.SessionModeCasual)
+	finished := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
 	if err := s.FinishSession(ctx, finished.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	sessions, err := s.ListSessionsOnBotTurn(ctx)
+	// A room that seats a bot: its session in a simultaneous phase has no
+	// player on the move, and is listed for the caller to check.
+	_, _, botRoom := setupRoom(t, s)
+	seated, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
 	if err != nil {
-		t.Fatalf("ListSessionsOnBotTurn: %v", err)
+		t.Fatalf("CreateBotPlayer: %v", err)
 	}
-	if len(sessions) != 1 || sessions[0].ID != botTurn.ID {
-		ids := make([]uuid.UUID, len(sessions))
-		for i, gs := range sessions {
-			ids[i] = gs.ID
-		}
-		t.Fatalf("got %v, want only the active casual session on the bot's turn %s", ids, botTurn.ID)
+	if err := s.AddPlayerToRoom(ctx, botRoom.ID, seated.ID, 2); err != nil {
+		t.Fatalf("AddPlayerToRoom bot: %v", err)
+	}
+	inPhase := newSession(botRoom.ID, "", store.SessionModeCasual)
+	newSession(botRoom.ID, "", store.SessionModeRanked)
+
+	sessions, err := s.ListSessionsWithBots(ctx)
+	if err != nil {
+		t.Fatalf("ListSessionsWithBots: %v", err)
+	}
+	got := map[uuid.UUID]bool{}
+	for _, gs := range sessions {
+		got[gs.ID] = true
+	}
+	if len(sessions) != 2 || !got[botTurn.ID] || !got[inPhase.ID] {
+		t.Fatalf("got %v, want only the casual session on the bot's turn %s and the casual session seating a bot %s",
+			got, botTurn.ID, inPhase.ID)
 	}
 }
 

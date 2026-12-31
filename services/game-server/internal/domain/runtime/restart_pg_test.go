@@ -40,6 +40,14 @@ type gameServer struct {
 
 func startGameServer(t *testing.T, dsn string, opt asynq.RedisClientOpt) *gameServer {
 	t.Helper()
+	return startGameServerWith(t, dsn, opt, games.DefaultRegistry(), nil)
+}
+
+// startGameServerWith starts a game-server with reg as its game registry.
+// beforeResume, when set, runs before the startup bot recovery, for a test
+// to register bots this server could not rebuild from the store.
+func startGameServerWith(t *testing.T, dsn string, opt asynq.RedisClientOpt, reg engine.Registry, beforeResume func(*runtime.Service)) *gameServer {
+	t.Helper()
 	ctx := context.Background()
 	st, err := store.New(ctx, dsn)
 	if err != nil {
@@ -51,7 +59,6 @@ func startGameServer(t *testing.T, dsn string, opt asynq.RedisClientOpt) *gameSe
 		client:  asynq.NewClient(opt),
 		inspect: asynq.NewInspector(opt),
 	}
-	reg := games.DefaultRegistry()
 	gs.svc = runtime.New(st, reg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	timer := runtime.NewAsynqTimer(gs.client, gs.inspect)
 	gs.svc.SetTimer(timer)
@@ -70,6 +77,9 @@ func startGameServer(t *testing.T, dsn string, opt asynq.RedisClientOpt) *gameSe
 	mux.HandleFunc(runtime.TypeReadyTimeout, h.HandleReadyTimeout)
 	if err := gs.srv.Start(mux); err != nil {
 		t.Fatalf("asynq server start: %v", err)
+	}
+	if beforeResume != nil {
+		beforeResume(gs.svc)
 	}
 	gs.svc.ResumeBotTurns(ctx, gs.hub)
 	t.Cleanup(gs.stop)
