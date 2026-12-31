@@ -208,11 +208,12 @@
   }
 
   /* A larger own hand (hand card size preference) takes felt height the
-     stacked piles need on a short table: shrink their cap to match. */
+     stacked piles need on a short table: shrink their cap to match. The cap
+     keeps the column inside the felt's padding box, clear of the rail. */
   .objects {
     --card-w-sm: clamp(
       40px,
-      min(calc(var(--gt-card-w) * 0.95), calc(10.5cqh / var(--hand-card-scale))),
+      min(calc(var(--gt-card-w) * 0.95), calc(9cqh / var(--hand-card-scale))),
       112px
     );
   }
