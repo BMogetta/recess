@@ -2,15 +2,12 @@
 set -e
 
 # This script runs once during postgres first initialization (docker-entrypoint-initdb.d).
-# It creates application users and the unleash database.
-# The recess database is already created by POSTGRES_DB=recess.
+# It creates the unleash database and its user. The recess database is
+# already created by POSTGRES_DB=recess and stays owned by the superuser,
+# which runs the migrations; the service login roles are created after them
+# by 998_grant_permissions.sh.
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
-    -- Application user (owns the recess database)
-    CREATE USER recess WITH PASSWORD '${RECESS_DB_PASSWORD}';
-    ALTER DATABASE recess OWNER TO recess;
-    GRANT ALL PRIVILEGES ON DATABASE recess TO recess;
-
     -- Unleash user and database (feature flags)
     CREATE USER unleash WITH PASSWORD '${UNLEASH_DB_PASSWORD}';
     CREATE DATABASE unleash OWNER unleash;

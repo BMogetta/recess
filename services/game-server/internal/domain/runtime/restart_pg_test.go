@@ -276,19 +276,9 @@ func TestRestart_InProgressGamesResume(t *testing.T) {
 		t.Skip("needs Postgres and Redis containers")
 	}
 	ctx := context.Background()
-	dsn := sharedtestutil.NewTestDB(t,
-		sharedtestutil.MigrationInitial,
-		sharedtestutil.MigrationUserService,
-		sharedtestutil.MigrationRating,
-		sharedtestutil.MigrationAdmin,
-		sharedtestutil.MigrationBotProfile,
-		sharedtestutil.MigrationEventOutbox,
-		sharedtestutil.MigrationCoopResults,
-		sharedtestutil.MigrationAdminAborted,
-		sharedtestutil.MigrationAuditTrail,
-		sharedtestutil.MigrationResultsUnique,
-		sharedtestutil.MigrationWithdrawals,
-	)
+	dsn := sharedtestutil.NewTestDB(t, sharedtestutil.AllMigrations(t)...)
+	// Both servers run as game-server's database role, as in production.
+	roleDSN := sharedtestutil.NewServiceDSN(t, dsn, sharedtestutil.RoleGame)
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -304,7 +294,7 @@ func TestRestart_InProgressGamesResume(t *testing.T) {
 	const timerSecs = 4
 	timerTimeout, shortTimeout := timerSecs, 3
 
-	a := startGameServer(t, dsn, opt)
+	a := startGameServer(t, roleDSN, opt)
 
 	twoPlayer := seedRestartGame(t, a.st, "tictactoe", 2, 0, nil)
 	rootAccess := seedRestartGame(t, a.st, "rootaccess", 3, 0, nil)
@@ -356,7 +346,7 @@ func TestRestart_InProgressGamesResume(t *testing.T) {
 	a.stop()
 	restartedAt := time.Now()
 
-	b := startGameServer(t, dsn, opt)
+	b := startGameServer(t, roleDSN, opt)
 
 	// Nothing was lost or changed by the restart itself.
 	for _, g := range all {

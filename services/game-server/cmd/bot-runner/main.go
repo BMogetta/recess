@@ -10,7 +10,7 @@
 // reachable from the host (compose's data_network is internal by default).
 // Grab the UUIDs with:
 //
-//	docker exec postgres psql -U recess -d recess -tAc \
+//	docker exec postgres psql -U game_server -d recess -tAc \
 //	    "SELECT username||':'||id FROM players WHERE is_bot = TRUE ORDER BY username"
 //
 // Then:
@@ -23,7 +23,7 @@
 //
 // Username form (requires host-reachable postgres via DATABASE_URL):
 //
-//	export DATABASE_URL=postgres://recess:recess@localhost:5432/recess
+//	export DATABASE_URL=postgres://game_server:recess@localhost:5432/recess
 //	go run ./cmd/bot-runner ... --bots bot_easy_1:easy,bot_hard_1:hard ...
 //
 // Requirements for Phase 1:

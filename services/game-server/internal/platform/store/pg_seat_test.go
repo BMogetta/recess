@@ -16,16 +16,9 @@ import (
 )
 
 func TestAddPlayerToRoomNextSeat(t *testing.T) {
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
-		testutil.Migration("012_room_players_unique_seat.up.sql"),
-	)
+	_, roleDSN := newRoleDB(t)
 	ctx := context.Background()
-	s, err := store.New(ctx, dsn)
+	s, err := store.New(ctx, roleDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,16 +62,9 @@ func TestAddPlayerToRoomNextSeat(t *testing.T) {
 // Add-bot creates the bot row and seats it in one transaction. A seat insert
 // that fails (the room filled) must roll the bot row back with it (#459).
 func TestCreateBotPlayer_RolledBackWithSeatTx(t *testing.T) {
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
-		testutil.Migration("012_room_players_unique_seat.up.sql"),
-	)
+	_, roleDSN := newRoleDB(t)
 	ctx := context.Background()
-	s, err := store.New(ctx, dsn)
+	s, err := store.New(ctx, roleDSN)
 	if err != nil {
 		t.Fatal(err)
 	}

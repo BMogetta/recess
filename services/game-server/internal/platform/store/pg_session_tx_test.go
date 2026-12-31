@@ -6,22 +6,15 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/platform/store"
-	"github.com/recess/shared/testutil"
 )
 
 // StartGame creates the session and marks the room in progress in one
 // transaction, so a failed start leaves no session row behind. That needs
 // CreateGameSession to run inside the transaction it is given.
 func TestCreateGameSession_RollsBackWithTx(t *testing.T) {
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
-	)
+	_, roleDSN := newRoleDB(t)
 	ctx := context.Background()
-	s, err := store.New(ctx, dsn)
+	s, err := store.New(ctx, roleDSN)
 	if err != nil {
 		t.Fatal(err)
 	}

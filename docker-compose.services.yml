@@ -22,7 +22,7 @@ services:
       - app_network
       - data_network
     environment:
-      - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
+      - DATABASE_URL=postgres://auth_service:${AUTH_SERVICE_DB_PASSWORD:-${RECESS_DB_PASSWORD}}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
       - REDIS_URL=redis://auth-service:${REDIS_PASSWORD_AUTH_SERVICE:-recess-auth-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=auth-service
@@ -87,7 +87,7 @@ services:
       - app_network
       - data_network
     environment:
-      - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
+      - DATABASE_URL=postgres://user_service:${USER_SERVICE_DB_PASSWORD:-${RECESS_DB_PASSWORD}}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
       - REDIS_URL=redis://user-service:${REDIS_PASSWORD_USER_SERVICE:-recess-user-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=user-service
@@ -160,7 +160,7 @@ services:
       - app_network
       - data_network
     environment:
-      - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
+      - DATABASE_URL=postgres://chat_service:${CHAT_SERVICE_DB_PASSWORD:-${RECESS_DB_PASSWORD}}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
       - REDIS_URL=redis://chat-service:${REDIS_PASSWORD_CHAT_SERVICE:-recess-chat-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=chat-service
@@ -291,7 +291,7 @@ services:
       - app_network
       - data_network
     environment:
-      - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
+      - DATABASE_URL=postgres://rating_service:${RATING_SERVICE_DB_PASSWORD:-${RECESS_DB_PASSWORD}}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
       - REDIS_URL=redis://rating-service:${REDIS_PASSWORD_RATING_SERVICE:-recess-rating-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=rating-service
@@ -418,7 +418,7 @@ services:
       - app_network
       - data_network
     environment:
-      - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
+      - DATABASE_URL=postgres://notification_service:${NOTIFICATION_SERVICE_DB_PASSWORD:-${RECESS_DB_PASSWORD}}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
       - REDIS_URL=redis://notification-service:${REDIS_PASSWORD_NOTIFICATION_SERVICE:-recess-notification-service}@redis:6379
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=notification-service
@@ -544,7 +544,11 @@ services:
     image: edoburu/pgbouncer:latest
     profiles: ["production"]
     environment:
-      DATABASE_URL: postgres://recess:${RECESS_DB_PASSWORD}@postgres:5432/recess
+      # The user here is pgbouncer's auth_user: it looks up each service
+      # login role's SCRAM secret with auth_query, so every service still
+      # connects to Postgres as its own role. Reading pg_shadow needs the
+      # superuser.
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/recess
       MAX_CLIENT_CONN: 200
       DEFAULT_POOL_SIZE: 20
     depends_on:
@@ -570,8 +574,10 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_DB: recess
-      POSTGRES_USER: recess
-      POSTGRES_PASSWORD: ${RECESS_DB_PASSWORD}
+      # The superuser owns the schema (it ran the migrations), so a dump
+      # restores with owners and grants intact.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       SCHEDULE: "@daily"
       BACKUP_KEEP_DAYS: 14
       BACKUP_KEEP_WEEKS: 4

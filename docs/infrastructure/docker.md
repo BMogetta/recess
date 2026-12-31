@@ -160,8 +160,8 @@ This only runs once. To re-initialize: `make reset` (wipes all volumes).
 
 When running with `--profile production`:
 
-- **PgBouncer** -- connection pooler sitting between services and Postgres. Set `DB_HOST=pgbouncer` in `.env` to route through it (200 max connections, pool size 20).
-- **pg-backup** -- daily automated Postgres backups. Retention: 14 days, 4 weeks, 6 months.
+- **PgBouncer** -- connection pooler sitting between services and Postgres. Set `DB_HOST=pgbouncer` in `.env` to route through it (200 max connections, pool size 20). It logs in as the superuser only to look up each service role's password (`auth_user`); every service still reaches Postgres as its own role.
+- **pg-backup** -- daily automated Postgres backups, taken as the superuser that owns the schema. Retention: 14 days, 4 weeks, 6 months.
 - **cloudflared** -- Cloudflare Tunnel connector. Egress-only (outbound 443 to Cloudflare) so the host never needs an open port or public IP. Configure the tunnel in the Cloudflare dashboard to route the public hostname to `http://traefik:80`. The container resolves `traefik` over `proxy_network`, the only network it joins, so a compromised tunnel cannot reach the app or data networks. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; `make up-prod` fails fast if the token is empty.
 
 ### Bringing up production

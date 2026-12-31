@@ -8,21 +8,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/game-server/internal/platform/store"
-	"github.com/recess/shared/testutil"
 )
 
 // A ranked room whose session never started (StartSession failed after
 // CreateRankedRoom) must be reaped so its players are no longer "busy".
 func TestCleanupOrphanRooms_ReapsRankedRoomWithoutSession(t *testing.T) {
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.MigrationCoopResults,
-	)
+	dsn, roleDSN := newRoleDB(t)
 	ctx := context.Background()
-	s, err := store.New(ctx, dsn)
+	s, err := store.New(ctx, roleDSN)
 	if err != nil {
 		t.Fatal(err)
 	}

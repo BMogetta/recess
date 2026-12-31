@@ -22,15 +22,10 @@ func TestProcessGameFinished_ConcurrentEventsForSamePlayer_NoLostUpdate(t *testi
 	if testing.Short() {
 		t.Skip("requires docker")
 	}
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationRating,
-		testutil.MigrationBotProfile,
-		testutil.Migration("008_rating_history_unique.up.sql"),
-		testutil.Migration("015_rating_win_loss_draw.up.sql"),
-	)
+	dsn := testutil.NewTestDB(t, testutil.AllMigrations(t)...)
 	ctx := context.Background()
-	st, err := store.New(ctx, dsn)
+	// The store runs as rating-service's role, as in production.
+	st, err := store.New(ctx, testutil.NewServiceDSN(t, dsn, testutil.RoleRating))
 	if err != nil {
 		t.Fatal(err)
 	}

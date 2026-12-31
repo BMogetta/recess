@@ -1,37 +1,39 @@
 #!/bin/bash
 set -e
 
-# Runs after all SQL migrations (sorted after 009 *.up.sql, before
-# 999_apply_dev_seed.sh). Grants the application user ownership of all
-# objects created by the postgres superuser during migration.
-# docker-compose only — k8s never sees this file (.sh files excluded
-# from the migrator image via shared/db/.dockerignore).
+# Runs after every SQL migration (sorted after the *.up.sql files, before
+# 999_apply_dev_seed.sh). docker-compose only: k8s never sees this file
+# (.sh files are excluded from the migrator image via shared/db/.dockerignore).
+#
+# The superuser ran the migrations, so it owns every object here, as the
+# migrations owner role does in the cluster. This script creates the login
+# roles the services connect with, one per service, each a member of the
+# group role that 030_service_roles.up.sql granted its tables to. A service
+# password falls back to RECESS_DB_PASSWORD when its own variable is unset.
+#
+# claude_mcp_ro is a read-only login for local tooling (Postgres MCP,
+# Grafana): pg_read_all_data reads every table, now and after later
+# migrations, and writes nothing.
 
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname recess <<-EOSQL
-    -- Grant schema usage
-    GRANT USAGE ON SCHEMA public, users, ratings, admin TO recess;
+pw() {
+  local v="${1}_DB_PASSWORD"
+  printf '%s' "${!v:-${RECESS_DB_PASSWORD:?RECESS_DB_PASSWORD is not set}}"
+}
 
-    -- Transfer ownership of all tables, sequences, and functions
-    -- Read-only user for Claude MCP (no inserts, updates, or deletes)
-    CREATE USER claude_mcp_ro WITH PASSWORD '${CLAUDE_MCP_RO_PASSWORD:-claude_ro}';
-    GRANT USAGE ON SCHEMA public, users, ratings, admin TO claude_mcp_ro;
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname recess \
+  -v game_pw="$(pw GAME_SERVER)" \
+  -v auth_pw="$(pw AUTH_SERVICE)" \
+  -v user_pw="$(pw USER_SERVICE)" \
+  -v chat_pw="$(pw CHAT_SERVICE)" \
+  -v rating_pw="$(pw RATING_SERVICE)" \
+  -v notification_pw="$(pw NOTIFICATION_SERVICE)" \
+  -v mcp_pw="${CLAUDE_MCP_RO_PASSWORD:-claude_ro}" <<-'EOSQL'
+    CREATE ROLE game_server          LOGIN PASSWORD :'game_pw'         IN ROLE svc_game;
+    CREATE ROLE auth_service         LOGIN PASSWORD :'auth_pw'         IN ROLE svc_auth;
+    CREATE ROLE user_service         LOGIN PASSWORD :'user_pw'         IN ROLE svc_user;
+    CREATE ROLE chat_service         LOGIN PASSWORD :'chat_pw'         IN ROLE svc_chat;
+    CREATE ROLE rating_service       LOGIN PASSWORD :'rating_pw'       IN ROLE svc_rating;
+    CREATE ROLE notification_service LOGIN PASSWORD :'notification_pw' IN ROLE svc_notification;
 
-    DO \$\$
-    DECLARE
-        s TEXT;
-    BEGIN
-        FOR s IN SELECT unnest(ARRAY['public', 'users', 'ratings', 'admin'])
-        LOOP
-            -- Application user: full access
-            EXECUTE format('GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA %I TO recess', s);
-            EXECUTE format('GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA %I TO recess', s);
-            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT ALL PRIVILEGES ON TABLES TO recess', s);
-            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT ALL PRIVILEGES ON SEQUENCES TO recess', s);
-
-            -- MCP user: read-only
-            EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA %I TO claude_mcp_ro', s);
-            EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT SELECT ON TABLES TO claude_mcp_ro', s);
-        END LOOP;
-    END
-    \$\$;
+    CREATE ROLE claude_mcp_ro LOGIN PASSWORD :'mcp_pw' IN ROLE pg_read_all_data;
 EOSQL

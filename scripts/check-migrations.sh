@@ -3,14 +3,17 @@
 # Postgres instances, the way each environment does it, and compare results.
 #
 #   1. Production path: build the recess-db-migrate image (golang-migrate +
-#      entrypoint.sh) and run it twice as a non-superuser database owner,
-#      with the prod seed. The second run must be a no-op, and
-#      schema_migrations must end at the newest *.up.sql version, not dirty.
+#      entrypoint.sh) and run it twice as a non-superuser database owner
+#      with CREATEROLE (it creates the service group roles), with the prod
+#      seed. The second run must be a no-op, and schema_migrations must end
+#      at the newest *.up.sql version, not dirty.
 #   2. docker-compose path: boot Postgres with shared/db/migrations mounted
-#      as /docker-entrypoint-initdb.d (000 init, *.up.sql, 998 grants,
-#      999 dev seed with TEST_MODE=true). Init failures exit the container.
-#   3. Both paths must produce the same schema (pg_dump --schema-only,
-#      owners and privileges ignored).
+#      as /docker-entrypoint-initdb.d (000 init, *.up.sql, 998 service login
+#      roles, 999 dev seed with TEST_MODE=true). Init failures exit the
+#      container. Each service login role must be able to log in, and be a
+#      member of its group role only.
+#   3. Both paths must produce the same schema and the same grants
+#      (pg_dump --schema-only, owners ignored).
 #
 # Requires only Docker. Usage: make check-migrations
 set -euo pipefail
@@ -66,7 +69,7 @@ psql_super() {
 dump_schema() {
   # \restrict / \unrestrict lines carry a random per-dump key.
   docker exec "$1" pg_dump -U postgres -d recess --schema-only --no-owner \
-    --no-privileges --exclude-table=public.schema_migrations \
+    --exclude-table=public.schema_migrations \
     | grep -v -E '^\\(un)?restrict '
 }
 
@@ -88,8 +91,9 @@ echo "==> Production path: golang-migrate as database owner"
 docker run -d --name "$PROD" --network "$NET" \
   -e POSTGRES_PASSWORD=check -e POSTGRES_DB=recess "$PG_IMAGE" >/dev/null
 wait_ready "$PROD"
-# Mirror the cluster: the app role owns the database but is not a superuser.
-psql_super "$PROD" -c "CREATE ROLE app LOGIN PASSWORD 'check'" \
+# Mirror the cluster: the app role owns the database but is not a superuser;
+# CREATEROLE lets the migrations create the service group roles.
+psql_super "$PROD" -c "CREATE ROLE app LOGIN CREATEROLE PASSWORD 'check'" \
   -c "ALTER DATABASE recess OWNER TO app"
 url="postgres://app:check@$PROD:5432/recess?sslmode=disable"
 for run in 1 2; do
@@ -114,6 +118,22 @@ docker run -d --name "$COMPOSE" --network "$NET" \
 wait_ready "$COMPOSE"
 echo "initdb scripts applied"
 
+echo "==> Service login roles (docker-compose)"
+for pair in game_server:svc_game auth_service:svc_auth user_service:svc_user \
+  chat_service:svc_chat rating_service:svc_rating notification_service:svc_notification; do
+  login="${pair%%:*}" group="${pair##*:}"
+  # Over TCP with the password, the way a service connects.
+  docker exec -e PGPASSWORD=check "$COMPOSE" \
+    psql -X -q -h 127.0.0.1 -U "$login" -d recess -c 'SELECT 1' >/dev/null
+  groups=$(psql_super "$COMPOSE" -A -t -c "SELECT string_agg(m.roleid::regrole::text, ',')
+    FROM pg_auth_members m WHERE m.member = '$login'::regrole")
+  if [ "$groups" != "$group" ]; then
+    echo "ERROR: $login is a member of '$groups', want '$group'" >&2
+    exit 1
+  fi
+done
+echo "every service logs in as its own role"
+
 echo "==> Comparing schemas"
 dump_schema "$PROD" >"$WORK/prod.sql"
 dump_schema "$COMPOSE" >"$WORK/compose.sql"
@@ -125,4 +145,4 @@ if ! diff -u "$WORK/prod.sql" "$WORK/compose.sql"; then
   echo "ERROR: production and docker-compose paths produce different schemas" >&2
   exit 1
 fi
-echo "OK: migration chain applies on both paths and schemas match"
+echo "OK: migration chain applies on both paths; schemas and grants match"
