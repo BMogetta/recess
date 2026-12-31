@@ -143,7 +143,7 @@
 
 .cooldownTimer {
   margin: var(--space-2) 0 0;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   color: var(--color-interactive);
   letter-spacing: 0.05em;

@@ -106,18 +106,26 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     queryFn: () => queue.cooldown(),
     enabled: mode === 'ranked' && !queueLive,
     staleTime: 0,
+    // A cached answer is stale on the next visit: its countdown already ran.
+    gcTime: 0,
   })
   const [cooldownOver, setCooldownOver] = useState(false)
   const cooldownSecs = cooldown.data?.retry_after_secs ?? 0
   const cooldownEndsAt = cooldown.dataUpdatedAt + cooldownSecs * 1000
   const cooldownReason = cooldown.data?.reason
-  const coolingDown = cooldownSecs > 0 && !!cooldownReason && !cooldownOver
+  const coolingDown =
+    cooldownSecs > 0 && !!cooldownReason && !cooldownOver && cooldownEndsAt > Date.now()
   const refetchCooldown = cooldown.refetch
   useEffect(() => {
     if (cooldown.dataUpdatedAt) setCooldownOver(false)
   }, [cooldown.dataUpdatedAt])
+  // Declared before joinQueue uses it below; the mutation reset is read
+  // through a ref so this callback stays stable for the countdown.
+  const resetJoinRef = useRef<() => void>(() => {})
   const onCooldownExpired = useCallback(() => {
     setCooldownOver(true)
+    // The refused join belonged to the cooldown that just ended.
+    resetJoinRef.current()
     refetchCooldown()
   }, [refetchCooldown])
 
@@ -166,10 +174,15 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     onError: dropGoneMatch,
   })
 
+  resetJoinRef.current = joinQueue.reset
+
   // The countdown explains a 429 itself; the text is the fallback when the
   // cooldown could not be loaded.
   const queueBanned =
-    joinQueue.error instanceof ApiError && joinQueue.error.status === 429 && !coolingDown
+    joinQueue.error instanceof ApiError &&
+    joinQueue.error.status === 429 &&
+    joinQueue.error.message === 'queue ban active' &&
+    !coolingDown
 
   const error =
     createRoom.error?.message ||
@@ -265,13 +278,17 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
           {mode === 'ranked' && (
             <div className={styles.rankedBody}>
-              {queueStatus === 'idle' && coolingDown && cooldownReason && (
-                <QueueCooldown
-                  reason={cooldownReason}
-                  endsAt={cooldownEndsAt}
-                  onExpired={onCooldownExpired}
-                />
-              )}
+              {/* A live region must exist before its content changes, so it
+                  stays mounted and the cooldown renders inside it. */}
+              <div aria-live='polite' role='status'>
+                {queueStatus === 'idle' && coolingDown && cooldownReason && (
+                  <QueueCooldown
+                    reason={cooldownReason}
+                    endsAt={cooldownEndsAt}
+                    onExpired={onCooldownExpired}
+                  />
+                )}
+              </div>
 
               {queueStatus === 'idle' && !coolingDown && (
                 <button

@@ -22,9 +22,9 @@ interface Props {
 }
 
 /**
- * Remaining ranked queue cooldown. The reason is announced once (status
- * region); the countdown is a timer, which screen readers do not announce
- * on every tick.
+ * Remaining ranked queue cooldown. Render it inside a live region that stays
+ * mounted, so the reason is announced when it appears; the countdown is a
+ * timer, which screen readers do not announce on every tick.
  */
 export function QueueCooldown({ reason, endsAt, onExpired }: Props) {
   const { t } = useTranslation()
@@ -43,7 +43,7 @@ export function QueueCooldown({ reason, endsAt, onExpired }: Props) {
 
   return (
     <div {...testId('queue-cooldown')} className={styles.cooldown}>
-      <p className={styles.cooldownReason} role='status' aria-live='polite'>
+      <p className={styles.cooldownReason}>
         {reason === 'no_show' ? t('lobby.cooldownNoShow') : t('lobby.cooldownDeclines')}
       </p>
       <p className={styles.cooldownTimer} role='timer' {...testId('queue-cooldown-remaining')}>

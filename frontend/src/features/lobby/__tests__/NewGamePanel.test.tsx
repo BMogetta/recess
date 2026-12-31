@@ -163,6 +163,7 @@ describe('NewGamePanel queue cooldown', () => {
     const status = screen.getByRole('status')
     expect(status.getAttribute('aria-live')).toBe('polite')
     expect(status.textContent).toMatch(/ready check/)
+    expect(status.contains(remaining)).toBe(true)
     expect(screen.queryByTestId('find-match-btn')).toBeNull()
   })
 
@@ -190,6 +191,24 @@ describe('NewGamePanel queue cooldown', () => {
     fireEvent.click(screen.getByTestId('find-match-btn'))
 
     expect(await screen.findByTestId('queue-cooldown')).toBeTruthy()
+    expect(screen.queryByText(/too many matches/)).toBeNull()
+  })
+
+  it('drops the refused join once the cooldown ends', async () => {
+    vi.mocked(queue.cooldown)
+      .mockResolvedValueOnce({ retry_after_secs: 0 })
+      .mockResolvedValueOnce({ retry_after_secs: 1, reason: 'declines' })
+      .mockResolvedValue({ retry_after_secs: 0 })
+    vi.mocked(queue.join).mockRejectedValue(new ApiError(429, 'queue ban active'))
+    renderPanel()
+    openRanked()
+    await waitFor(() => expect(queue.cooldown).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+
+    await screen.findByTestId('queue-cooldown')
+    await waitFor(() => expect(screen.getByTestId('find-match-btn')).toBeTruthy(), {
+      timeout: 3000,
+    })
     expect(screen.queryByText(/too many matches/)).toBeNull()
   })
 })
