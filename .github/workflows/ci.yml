@@ -116,10 +116,6 @@ jobs:
         with:
           version: v2.11.4
           working-directory: ${{ matrix.module.dir }}
-          # shared/ entered CI with 21 pre-existing findings (mostly errcheck
-          # in tests). Gate only new ones there until they are fixed; the
-          # services are clean and stay fully gated.
-          only-new-issues: ${{ matrix.module.name == 'shared' }}
 
   # Fails when `go mod tidy` would change the module's go.mod or go.sum (an
   # import change left them stale). Tidy resolves each module on its own,

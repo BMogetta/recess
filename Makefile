@@ -283,12 +283,7 @@ setup:
 
 # Run the same linters as CI and fail on any error: golangci-lint in every
 # go.work module, then Biome check on the frontend.
-# Modules in LINT_NEW_ONLY still carry pre-existing findings, so (like CI's
-# only-new-issues) they only fail on issues introduced since the merge base
-# with LINT_BASE.
 GOLANGCI_LINT_VERSION := 2.11.4
-LINT_NEW_ONLY := shared
-LINT_BASE ?= origin/main
 
 lint:
 	@command -v golangci-lint >/dev/null 2>&1 || { \
@@ -297,11 +292,8 @@ lint:
 		echo "warning: CI uses golangci-lint v$(GOLANGCI_LINT_VERSION), found: $$(golangci-lint --version | head -1)"
 	@fail=0; \
 	for dir in $$(go list -m -f '{{.Dir}}'); do \
-		mod=$$(basename "$$dir"); \
-		extra=""; \
-		case " $(LINT_NEW_ONLY) " in *" $$mod "*) extra="--new-from-merge-base=$(LINT_BASE)" ;; esac; \
-		echo "=== golangci-lint: $$mod $$extra"; \
-		(cd "$$dir" && golangci-lint run $$extra ./...) || fail=1; \
+		echo "=== golangci-lint: $$(basename "$$dir")"; \
+		(cd "$$dir" && golangci-lint run ./...) || fail=1; \
 	done; \
 	echo "=== Biome check: frontend"; \
 	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \

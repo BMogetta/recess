@@ -194,7 +194,9 @@ func TestValidateBody_MissingRequiredField(t *testing.T) {
 	}
 
 	var resp validationErrorResponse
-	json.NewDecoder(rec.Body).Decode(&resp)
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
 	if resp.Error != "validation failed" {
 		t.Errorf("unexpected error message: %q", resp.Error)
 	}
@@ -269,7 +271,9 @@ func TestValidateBody_MalformedJSON(t *testing.T) {
 	}
 
 	var resp validationErrorResponse
-	json.NewDecoder(rec.Body).Decode(&resp)
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
 	if resp.Error != "invalid JSON" {
 		t.Errorf("expected 'invalid JSON', got %q", resp.Error)
 	}

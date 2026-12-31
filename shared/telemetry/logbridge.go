@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	otellog "go.opentelemetry.io/otel/log"
-	"go.opentelemetry.io/otel/log/global"
 )
 
 // otelHandler implements slog.Handler and forwards records to the OTel log pipeline.
@@ -19,7 +19,7 @@ type otelHandler struct {
 
 func NewOtelHandler(serviceName string) slog.Handler {
 	return &otelHandler{
-		logger: global.Logger(serviceName),
+		logger: otel.Logger(serviceName),
 	}
 }
 

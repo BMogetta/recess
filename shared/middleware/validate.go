@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -204,10 +205,14 @@ type validationErrorResponse struct {
 func writeValidationError(w http.ResponseWriter, status int, msg string, details []string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(validationErrorResponse{
+	// The status is already sent, so a failed body write (client gone) can
+	// only be logged.
+	if err := json.NewEncoder(w).Encode(validationErrorResponse{
 		Error:   msg,
 		Details: details,
-	})
+	}); err != nil {
+		slog.Warn("validate: write error response", "error", err)
+	}
 }
 
 // flattenErrors extracts human-readable messages from nested validation errors.
