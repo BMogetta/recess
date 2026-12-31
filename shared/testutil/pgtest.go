@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -60,7 +61,28 @@ const (
 	MigrationWithdrawals         Migration = "023_session_withdrawals.up.sql"
 	MigrationPlayerFeedback      Migration = "024_player_feedback.up.sql"
 	MigrationAuditLogReason      Migration = "025_audit_log_reason.up.sql"
+	MigrationQueryIndexes        Migration = "026_query_indexes.up.sql"
 )
+
+// AllMigrations returns every *.up.sql migration in version order: the full
+// chain production applies, for tests that need the complete schema.
+func AllMigrations(t testing.TB) []Migration {
+	t.Helper()
+	names, err := filepath.Glob(filepath.Join(migrationsDir(), "*.up.sql"))
+	if err != nil {
+		t.Fatalf("testutil: list migrations: %v", err)
+	}
+	if len(names) == 0 {
+		t.Fatalf("testutil: no migrations in %s", migrationsDir())
+	}
+	// Zero-padded version prefixes make lexical order the version order.
+	slices.Sort(names)
+	out := make([]Migration, len(names))
+	for i, n := range names {
+		out[i] = Migration(filepath.Base(n))
+	}
+	return out
+}
 
 const (
 	pgUser     = "test"

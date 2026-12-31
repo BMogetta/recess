@@ -73,6 +73,9 @@ test in the package shares them. Both run the exact images of
   from that template (`CREATE DATABASE test_N TEMPLATE tmpl_...`, a few
   milliseconds). Tests never see each other's rows and are safe to run with
   `t.Parallel()`. The database is dropped (`WITH (FORCE)`) when the test ends.
+  `testutil.AllMigrations(t)` lists the whole chain, for tests that need the
+  complete schema (the EXPLAIN index test in `shared/db`, see
+  `docs/database-performance.md`).
 - `testutil.NewTestRedisContainer(t)` returns a client selected on a logical
   database no other test in the package uses, flushed when the test ends. A
   second client for the same test, such as asynq options or an inspector, must

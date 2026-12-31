@@ -48,6 +48,16 @@ services:
     # (shared/testutil/pgtest.go) runs the same image; keep them in step.
     image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: postgres
+    # pg_stat_statements is preloaded for local query profiling. The
+    # extension itself is created by hand (docs/database-performance.md), not
+    # by an init script, so the compose schema stays identical to the one the
+    # production migrator builds (make check-migrations compares them).
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
