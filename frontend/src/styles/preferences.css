@@ -2,7 +2,7 @@
    PLAYER PREFERENCES
    Settings > Appearance. lib/preferences.ts mirrors each preference onto an
    attribute of <html> (data-font, data-font-size, data-accent, data-density,
-   data-hand-size, data-contrast, data-cvd, data-motion); the rules below turn those
+   data-hand-size, data-cursor, data-contrast, data-cvd, data-motion); the rules below turn those
    attributes into token values, so components only ever read tokens.
    data-table-style (table style "felt") is the one exception: GameTable's
    own module drops the game material for it, as it does under high contrast.
@@ -95,6 +95,177 @@
 
 [data-motion="none"] {
   --motion-scale: 0;
+}
+
+/* -----------------------------------------------------------------------------
+   Cursor style: each --cursor-* token (global.css) becomes a cursor image
+   with its keyword as the fallback, so a failed load shows the system
+   cursor. Images are 32px with a 64px copy for 2x screens (image-set where
+   the browser takes it in cursor); the two numbers are the hotspot in CSS
+   pixels. The sets are static, outlined in the opposite colour of their
+   fill so they read on light and dark surfaces, and drawn at least as large
+   as the system cursors. Sources, licences and hotspots: docs/credits.md.
+   High contrast resets every token to the system cursor (section below).
+   lib/preferences.ts never sets "system" on <html>; the Settings preview
+   tile of the system cursors carries it to undo a set chosen on <html>.
+   ----------------------------------------------------------------------------- */
+
+[data-cursor="system"] {
+  --cursor-auto: auto;
+  --cursor-default: default;
+  --cursor-pointer: pointer;
+  --cursor-text: text;
+  --cursor-grab: grab;
+  --cursor-grabbing: grabbing;
+  --cursor-not-allowed: not-allowed;
+  --cursor-wait: wait;
+  --cursor-progress: progress;
+}
+
+[data-cursor="clean"] {
+  --cursor-auto: url("/cursors/clean/default.png") 1 1, auto;
+  --cursor-default: url("/cursors/clean/default.png") 1 1, default;
+  --cursor-pointer: url("/cursors/clean/pointer.png") 9 3, pointer;
+  --cursor-text: url("/cursors/clean/text.png") 15 15, text;
+  --cursor-grab: url("/cursors/clean/grab.png") 13 13, grab;
+  --cursor-grabbing: url("/cursors/clean/grabbing.png") 13 13, grabbing;
+  --cursor-not-allowed: url("/cursors/clean/not-allowed.png") 16 16, not-allowed;
+  --cursor-wait: url("/cursors/clean/wait.png") 16 16, wait;
+  --cursor-progress: url("/cursors/clean/progress.png") 1 1, progress;
+}
+
+[data-cursor="ink"] {
+  --cursor-auto: url("/cursors/ink/default.png") 1 1, auto;
+  --cursor-default: url("/cursors/ink/default.png") 1 1, default;
+  --cursor-pointer: url("/cursors/ink/pointer.png") 9 3, pointer;
+  --cursor-text: url("/cursors/ink/text.png") 15 15, text;
+  --cursor-grab: url("/cursors/ink/grab.png") 13 13, grab;
+  --cursor-grabbing: url("/cursors/ink/grabbing.png") 13 13, grabbing;
+  --cursor-not-allowed: url("/cursors/ink/not-allowed.png") 16 16, not-allowed;
+  --cursor-wait: url("/cursors/ink/wait.png") 16 16, wait;
+  --cursor-progress: url("/cursors/ink/progress.png") 1 1, progress;
+}
+
+[data-cursor="tabletop"] {
+  --cursor-auto: url("/cursors/tabletop/default.png") 3 2, auto;
+  --cursor-default: url("/cursors/tabletop/default.png") 3 2, default;
+  --cursor-pointer: url("/cursors/tabletop/pointer.png") 10 3, pointer;
+  --cursor-text: url("/cursors/tabletop/text.png") 16 16, text;
+  --cursor-grab: url("/cursors/tabletop/grab.png") 16 16, grab;
+  --cursor-grabbing: url("/cursors/tabletop/grabbing.png") 16 16, grabbing;
+  --cursor-not-allowed: url("/cursors/tabletop/not-allowed.png") 2 2, not-allowed;
+  --cursor-wait: url("/cursors/tabletop/wait.png") 16 16, wait;
+  --cursor-progress: url("/cursors/tabletop/progress.png") 2 2, progress;
+}
+
+@supports (
+    cursor:
+      image-set(url("/cursors/clean/default.png") 1x) 1 1,
+      auto
+  ) {
+  [data-cursor="clean"] {
+    --cursor-auto:
+      image-set(url("/cursors/clean/default.png") 1x, url("/cursors/clean/default@2x.png") 2x) 1 1,
+      auto;
+    --cursor-default:
+      image-set(url("/cursors/clean/default.png") 1x, url("/cursors/clean/default@2x.png") 2x) 1 1,
+      default;
+    --cursor-pointer:
+      image-set(url("/cursors/clean/pointer.png") 1x, url("/cursors/clean/pointer@2x.png") 2x) 9 3,
+      pointer;
+    --cursor-text:
+      image-set(url("/cursors/clean/text.png") 1x, url("/cursors/clean/text@2x.png") 2x) 15 15, text;
+    --cursor-grab:
+      image-set(url("/cursors/clean/grab.png") 1x, url("/cursors/clean/grab@2x.png") 2x) 13 13, grab;
+    --cursor-grabbing:
+      image-set(url("/cursors/clean/grabbing.png") 1x, url("/cursors/clean/grabbing@2x.png") 2x) 13
+      13,
+      grabbing;
+    --cursor-not-allowed:
+      image-set(
+        url("/cursors/clean/not-allowed.png") 1x,
+        url("/cursors/clean/not-allowed@2x.png") 2x
+      )
+      16 16,
+      not-allowed;
+    --cursor-wait:
+      image-set(url("/cursors/clean/wait.png") 1x, url("/cursors/clean/wait@2x.png") 2x) 16 16, wait;
+    --cursor-progress:
+      image-set(url("/cursors/clean/progress.png") 1x, url("/cursors/clean/progress@2x.png") 2x) 1 1,
+      progress;
+  }
+
+  [data-cursor="ink"] {
+    --cursor-auto:
+      image-set(url("/cursors/ink/default.png") 1x, url("/cursors/ink/default@2x.png") 2x) 1 1, auto;
+    --cursor-default:
+      image-set(url("/cursors/ink/default.png") 1x, url("/cursors/ink/default@2x.png") 2x) 1 1,
+      default;
+    --cursor-pointer:
+      image-set(url("/cursors/ink/pointer.png") 1x, url("/cursors/ink/pointer@2x.png") 2x) 9 3,
+      pointer;
+    --cursor-text:
+      image-set(url("/cursors/ink/text.png") 1x, url("/cursors/ink/text@2x.png") 2x) 15 15, text;
+    --cursor-grab:
+      image-set(url("/cursors/ink/grab.png") 1x, url("/cursors/ink/grab@2x.png") 2x) 13 13, grab;
+    --cursor-grabbing:
+      image-set(url("/cursors/ink/grabbing.png") 1x, url("/cursors/ink/grabbing@2x.png") 2x) 13 13,
+      grabbing;
+    --cursor-not-allowed:
+      image-set(url("/cursors/ink/not-allowed.png") 1x, url("/cursors/ink/not-allowed@2x.png") 2x)
+      16 16,
+      not-allowed;
+    --cursor-wait:
+      image-set(url("/cursors/ink/wait.png") 1x, url("/cursors/ink/wait@2x.png") 2x) 16 16, wait;
+    --cursor-progress:
+      image-set(url("/cursors/ink/progress.png") 1x, url("/cursors/ink/progress@2x.png") 2x) 1 1,
+      progress;
+  }
+
+  [data-cursor="tabletop"] {
+    --cursor-auto:
+      image-set(url("/cursors/tabletop/default.png") 1x, url("/cursors/tabletop/default@2x.png") 2x)
+      3 2,
+      auto;
+    --cursor-default:
+      image-set(url("/cursors/tabletop/default.png") 1x, url("/cursors/tabletop/default@2x.png") 2x)
+      3 2,
+      default;
+    --cursor-pointer:
+      image-set(url("/cursors/tabletop/pointer.png") 1x, url("/cursors/tabletop/pointer@2x.png") 2x)
+      10 3,
+      pointer;
+    --cursor-text:
+      image-set(url("/cursors/tabletop/text.png") 1x, url("/cursors/tabletop/text@2x.png") 2x) 16 16,
+      text;
+    --cursor-grab:
+      image-set(url("/cursors/tabletop/grab.png") 1x, url("/cursors/tabletop/grab@2x.png") 2x) 16 16,
+      grab;
+    --cursor-grabbing:
+      image-set(
+        url("/cursors/tabletop/grabbing.png") 1x,
+        url("/cursors/tabletop/grabbing@2x.png") 2x
+      )
+      16 16,
+      grabbing;
+    --cursor-not-allowed:
+      image-set(
+        url("/cursors/tabletop/not-allowed.png") 1x,
+        url("/cursors/tabletop/not-allowed@2x.png") 2x
+      )
+      2 2,
+      not-allowed;
+    --cursor-wait:
+      image-set(url("/cursors/tabletop/wait.png") 1x, url("/cursors/tabletop/wait@2x.png") 2x) 16 16,
+      wait;
+    --cursor-progress:
+      image-set(
+        url("/cursors/tabletop/progress.png") 1x,
+        url("/cursors/tabletop/progress@2x.png") 2x
+      )
+      2 2,
+      progress;
+  }
 }
 
 /* -----------------------------------------------------------------------------
@@ -283,6 +454,23 @@
   --color-felt-edge: rgba(0, 0, 0, 0);
   --color-table-light: rgba(0, 0, 0, 0);
   --color-card-rim: var(--color-card-border);
+}
+
+/* The system cursors are the ones the operating system's own contrast and
+   size settings reach, so high contrast always keeps them. Two attributes
+   beat the single-attribute cursor style rules above. */
+[data-cursor="clean"][data-contrast="high"],
+[data-cursor="ink"][data-contrast="high"],
+[data-cursor="tabletop"][data-contrast="high"] {
+  --cursor-auto: auto;
+  --cursor-default: default;
+  --cursor-pointer: pointer;
+  --cursor-text: text;
+  --cursor-grab: grab;
+  --cursor-grabbing: grabbing;
+  --cursor-not-allowed: not-allowed;
+  --cursor-wait: wait;
+  --cursor-progress: progress;
 }
 
 [data-theme="dark"][data-contrast="high"] {

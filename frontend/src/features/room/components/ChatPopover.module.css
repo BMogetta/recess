@@ -141,7 +141,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: all var(--transition);
 }
 
@@ -153,7 +153,7 @@
 
 .sendBtn:disabled {
   opacity: 0.3;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .senderName {

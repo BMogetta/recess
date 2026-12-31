@@ -76,6 +76,7 @@ and in every component that follows these rules.
 | Hand card size | `data-hand-size` | `--hand-card-scale` (0.85 / 1 / 1.2), the multiplier the game layouts apply to the own hand's card width (`GameTable` bottom seat, Containment Protocol's own hand) |
 | Table style | `data-table-style` | none: `GameTable.module.css` drops the game's table material for the plain felt (`felt`); the default `material` sets no attribute |
 | Table perspective | `data-table-tilt` | `--table-plane-transform`: `none` (flat) or the tilt of the `GameTable` plane (far seat and felt), which leans away around its near edge while the own seat stays upright; tilted, the plane is a stacking context, so the seats stay above flying cards; it eases in over `--motion-scale` (none under reduced motion) |
+| Cursor style | `data-cursor` | every `--cursor-*` token (`auto`, `default`, `pointer`, `text`, `grab`, `grabbing`, `not-allowed`, `wait`, `progress`): an image of the set (`clean`, `ink`, `tabletop`) at 1x and 2x with the keyword as fallback; the default `system` sets no attribute, and high contrast resets every token to its keyword |
 | High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain, no game table vignette, felt edge shade or pool of light (`--color-room-edge`, `--color-felt-edge`, `--color-table-light`), the opaque card border as table card rim (`--color-card-rim`), and always plain felt instead of a game material |
 | Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
 | Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |
@@ -288,6 +289,18 @@ Desktop-first. Default styles target 1280px+. Use `max-width` media queries to a
 | `640px` | Mobile: single column |
 
 No `min-width` in CSS `@media` or `@container` queries (`scripts/check-css-rules.mjs` fails on it). For font scaling on small screens, adjust `--font-scale` on `:root`.
+
+## Cursors
+
+Write cursors as tokens, `cursor: var(--cursor-pointer)`, never the keyword
+(`scripts/check-css-rules.mjs` fails on `cursor: pointer` and the other
+keywords that have a token). `global.css` defines each token as its system
+keyword and sets them on the elements whose cursor otherwise comes from the
+browser (`html`, links, text inputs); the cursor style preference swaps them
+for a bundled set. The sets live in `public/cursors/<set>/` as 32px PNGs with
+a 64px `@2x` copy and the set's licence; `styles/__tests__/cursor-style.test.ts`
+checks every token of every set against those files. Sources, licences and
+hotspots: [`docs/credits.md`](../credits.md).
 
 ## Accessibility (WCAG 2.1 AA)
 

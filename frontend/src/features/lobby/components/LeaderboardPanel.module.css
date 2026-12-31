@@ -42,13 +42,13 @@
   gap: var(--space-1);
   font-size: var(--text-xs);
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   user-select: none;
 }
 
 .toggle input {
   accent-color: var(--color-interactive);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .empty {

@@ -23,12 +23,12 @@
   border: none;
   background: transparent;
   padding: 0;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border-radius: calc(var(--radius-lg) + 4px);
 }
 
 .pileButton:disabled {
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .pileButton:focus-visible {

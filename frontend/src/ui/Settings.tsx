@@ -14,6 +14,7 @@ import {
   AllowGameInvites,
   AnimationSpeed,
   ColorVision,
+  CursorStyle,
   Density,
   type EmojiSkinTone,
   FontFamily,
@@ -325,6 +326,11 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('table_perspective', v as TablePerspective)}
                 tid='settings-table-perspective'
+              />
+              <CursorPicker
+                value={settings.cursor_style}
+                highContrast={settings.high_contrast}
+                onChange={v => change('cursor_style', v)}
               />
               <SelectRow
                 label={t('settings.friendsEntry')}
@@ -1022,6 +1028,75 @@ function AccentPicker({
               data-theme={dataTheme}
               data-accent={accent === Accent.Default ? undefined : accent}
             />
+          </button>
+        ))}
+      </fieldset>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Cursor picker: one preview tile per cursor set
+// ---------------------------------------------------------------------------
+
+const CURSOR_LABEL_KEYS: Record<CursorStyle, string> = {
+  system: 'settings.cursorStyleSystem',
+  clean: 'settings.cursorStyleClean',
+  ink: 'settings.cursorStyleInk',
+  tabletop: 'settings.cursorStyleTabletop',
+}
+
+/** Cursors each tile shows, from public/cursors/<set>/. */
+const CURSOR_PREVIEW = ['default', 'pointer', 'text', 'grab'] as const
+
+function CursorPicker({
+  value,
+  highContrast,
+  onChange,
+}: {
+  value: string
+  highContrast: boolean
+  onChange: (v: CursorStyle) => void
+}) {
+  const { t } = useTranslation()
+  const labelId = useId()
+  return (
+    <div className={`${styles.row} ${styles.cursorRow}`}>
+      <div className={styles.rowLabel}>
+        <span id={labelId}>{t('settings.cursorStyle')}</span>
+        <span className={styles.rowDesc}>{t('settings.cursorStyleDescription')}</span>
+      </div>
+      <fieldset className={styles.cursorPicker} aria-labelledby={labelId}>
+        {Object.values(CursorStyle).map(style => (
+          <button
+            type='button'
+            key={style}
+            className={`${styles.cursorOption} ${value === style ? styles.cursorOptionActive : ''}`}
+            onClick={() => onChange(style)}
+            aria-pressed={value === style}
+            // The tile's own data-cursor makes the same preferences.css rules
+            // that restyle the app show this set's cursors while hovering it.
+            // High contrast keeps the system cursors, in the preview too.
+            data-cursor={highContrast ? undefined : style}
+            {...testId(`settings-cursor-${style}`)}
+          >
+            <span className={styles.cursorPreview} aria-hidden='true'>
+              {style === CursorStyle.System ? (
+                <Icon name='system-cursor' size='xl' />
+              ) : (
+                CURSOR_PREVIEW.map(name => (
+                  <img
+                    key={name}
+                    src={`/cursors/${style}/${name}.png`}
+                    srcSet={`/cursors/${style}/${name}.png 1x, /cursors/${style}/${name}@2x.png 2x`}
+                    width={32}
+                    height={32}
+                    alt=''
+                  />
+                ))
+              )}
+            </span>
+            <span className={styles.cursorName}>{t(CURSOR_LABEL_KEYS[style])}</span>
           </button>
         ))}
       </fieldset>

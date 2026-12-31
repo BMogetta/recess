@@ -135,7 +135,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   position: relative;
   transition: color var(--transition);
 }
@@ -239,7 +239,7 @@
   background: none;
   border: none;
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   font-size: 8px;
   padding: 2px var(--space-2);
   border-radius: 3px;
@@ -345,7 +345,7 @@
   background: var(--color-border);
   border-radius: 2px;
   outline: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   position: relative;
   z-index: 1;
 }
@@ -356,7 +356,7 @@
   height: 14px;
   border-radius: 50%;
   background: var(--color-interactive);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border: 2px solid var(--color-bg-base);
   box-shadow: 0 0 0 1px var(--color-interactive);
 }
@@ -366,7 +366,7 @@
   height: 14px;
   border-radius: 50%;
   background: var(--color-interactive);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border: 2px solid var(--color-bg-base);
 }
 

@@ -9,6 +9,7 @@ import {
   AllowGameInvites,
   AnimationSpeed,
   ColorVision,
+  CursorStyle,
   Density,
   EmojiSkinTone,
   FontFamily,
@@ -172,6 +173,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   // Per card game id; a missing game keeps draw order.
   hand_sort: {},
   table_style: TableStyle.Material,
+  cursor_style: CursorStyle.System,
   emoji_skin_tone: EmojiSkinTone.Default,
   // Only the bindings that differ from the defaults, keyed by action id.
   hotkeys: {},

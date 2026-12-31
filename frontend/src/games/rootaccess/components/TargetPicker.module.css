@@ -38,7 +38,7 @@
   font-size: var(--text-sm);
   font-family: var(--font-body);
   letter-spacing: 0.06em;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: all var(--transition);
   display: flex;
   align-items: center;
@@ -60,7 +60,7 @@
 /* Protected / eliminated — cannot be targeted */
 .unavailable {
   opacity: 0.35;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .targetName {
@@ -87,7 +87,7 @@
   font-family: var(--font-body);
   font-size: var(--text-sm);
   padding: var(--space-2) var(--space-3);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   outline: none;
   transition: border-color var(--transition);
   width: 100%;

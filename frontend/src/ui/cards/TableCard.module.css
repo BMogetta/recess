@@ -14,7 +14,7 @@
 }
 
 .slot[data-flying] .flight {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing);
 }
 
 .pose {

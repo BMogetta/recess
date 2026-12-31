@@ -19,7 +19,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .toggle:focus-visible {

@@ -39,7 +39,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   font-size: var(--text-lg);
   line-height: 1;
   transition:
@@ -78,7 +78,7 @@
   border-top: none;
   width: 100%;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: background var(--transition);
 }
 

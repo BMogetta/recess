@@ -101,7 +101,7 @@
   font-size: var(--text-sm);
   line-height: var(--line-height-tight);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     background var(--transition),
     color var(--transition),
@@ -213,7 +213,7 @@
   font-family: inherit;
   font-size: var(--text-sm);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color var(--transition);
 }
 

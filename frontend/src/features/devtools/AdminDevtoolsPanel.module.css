@@ -15,7 +15,7 @@
 
 .summary {
   padding: var(--space-2) var(--space-3);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   font-weight: 600;
   user-select: none;
   color: var(--color-interactive);

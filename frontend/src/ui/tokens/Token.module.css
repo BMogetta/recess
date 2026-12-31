@@ -9,7 +9,7 @@
   border-radius: 50%;
   background: var(--color-bg-surface);
   border: 2px solid var(--color-border);
-  cursor: default;
+  cursor: var(--cursor-default);
   user-select: none;
 }
 
@@ -19,7 +19,7 @@
 }
 
 .clickable {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .claimed {

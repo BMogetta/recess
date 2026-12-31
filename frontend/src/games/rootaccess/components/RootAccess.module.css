@@ -93,7 +93,7 @@
   border: none;
   background: transparent;
   padding: 0;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border-radius: var(--radius-lg);
 }
 

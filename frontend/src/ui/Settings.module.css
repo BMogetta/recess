@@ -262,7 +262,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     border-color var(--transition),
     box-shadow var(--transition),
@@ -324,7 +324,7 @@
   border: 1px solid var(--color-border);
   border-radius: 50%;
   background: var(--color-bg-surface);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: border-color var(--transition);
 }
 
@@ -345,6 +345,69 @@
   height: 22px;
   border-radius: 50%;
   background: var(--color-interactive);
+}
+
+/* Cursor picker: one tile per cursor set, under the label because four
+   tiles of real-size (32px) cursors do not fit beside it. */
+.cursorRow {
+  flex-wrap: wrap;
+}
+
+.cursorPicker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.cursorOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  cursor: var(--cursor-pointer);
+  transition: border-color var(--transition);
+}
+
+.cursorOption:hover {
+  border-color: var(--color-border-bright);
+}
+
+.cursorOptionActive {
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 0 1px var(--color-interactive);
+  color: var(--color-interactive);
+}
+
+/* Real size, so the preview matches what the pointer will look like. */
+.cursorPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  color: var(--color-text-primary);
+}
+
+.cursorPreview img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.cursorName {
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 /* Do-not-disturb window */
@@ -439,7 +502,7 @@
   background: var(--color-bg-hover);
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     background var(--transition),
     border-color var(--transition);
@@ -448,7 +511,7 @@
 }
 
 .toggle:disabled {
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .toggle:focus-visible {
@@ -495,7 +558,7 @@
   color: var(--color-text-primary);
   font-size: var(--text-sm);
   font-family: var(--font-body);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   min-width: 140px;
   flex-shrink: 0;
 }
@@ -526,7 +589,7 @@
 
 .muteBtn {
   font-size: var(--text-base);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   padding: 2px var(--space-1);
   border-radius: var(--radius);
   transition: background var(--transition);
@@ -546,12 +609,12 @@
   flex: 1;
   height: 3px;
   accent-color: var(--color-interactive);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .slider:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .volumeValue {

@@ -57,7 +57,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--color-text-primary);
-  cursor: default;
+  cursor: var(--cursor-default);
   overflow: hidden;
 }
 
@@ -119,7 +119,7 @@
 
 .room[data-state="available"],
 .block[data-state="available"] {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   box-shadow: inset 0 0 0 3px var(--color-interactive-glow);
 }
 
@@ -134,7 +134,7 @@
 
 .room[data-state="pending"],
 .block[data-state="pending"] {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .room[data-state="locked"] {

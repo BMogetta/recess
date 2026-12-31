@@ -152,12 +152,12 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-lg);
-  cursor: default;
+  cursor: var(--cursor-default);
   transition: background var(--transition);
 }
 
 .cellHoverable {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .cellHoverable:hover {

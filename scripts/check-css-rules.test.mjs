@@ -186,3 +186,17 @@ test('does not take a ring on a pseudo-element or :focus-within for the element 
 test('ignores outline: none inside comments', () => {
   assert.deepEqual(focusMsgs('/* .x { outline: none } */\n.y { color: red }'), [])
 })
+
+test('flags cursor keywords that have a token, not the tokens themselves', () => {
+  const src = `:root { --cursor-pointer: pointer; }
+a { cursor: pointer; }
+b { cursor:not-allowed }
+c { cursor: var(--cursor-grab); }
+d { cursor: crosshair; }
+e { cursor: none; }
+`
+  assert.deepEqual(msgs(src), [
+    '2: cursor: pointer: write cursor: var(--cursor-pointer)',
+    '3: cursor: not-allowed: write cursor: var(--cursor-not-allowed)',
+  ])
+})

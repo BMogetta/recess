@@ -38,7 +38,7 @@
   color: var(--color-text-muted);
   background: var(--color-bg-surface);
   border: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: all var(--transition);
 }
 
@@ -52,7 +52,7 @@
 }
 
 .tab:disabled {
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
   opacity: 0.45;
 }
 

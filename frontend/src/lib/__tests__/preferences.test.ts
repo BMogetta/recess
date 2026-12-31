@@ -11,6 +11,7 @@ const ATTRS = [
   'data-density',
   'data-table-style',
   'data-table-tilt',
+  'data-cursor',
   'data-contrast',
   'data-cvd',
   'data-motion',
@@ -42,6 +43,7 @@ describe('applyPreferences', () => {
       animation_speed: 'fast',
       table_style: 'felt',
       table_perspective: 'tilted',
+      cursor_style: 'tabletop',
     })
     const html = document.documentElement
     expect(html.getAttribute('data-theme')).toBe('ivory')
@@ -54,6 +56,17 @@ describe('applyPreferences', () => {
     expect(html.getAttribute('data-motion')).toBe('fast')
     expect(html.getAttribute('data-table-style')).toBe('felt')
     expect(html.getAttribute('data-table-tilt')).toBe('tilted')
+    expect(html.getAttribute('data-cursor')).toBe('tabletop')
+  })
+
+  it('maps every bundled cursor set to data-cursor and system to none', () => {
+    const html = document.documentElement
+    for (const style of ['clean', 'ink', 'tabletop'] as const) {
+      applyPreferences({ ...DEFAULT_SETTINGS, cursor_style: style })
+      expect(html.getAttribute('data-cursor')).toBe(style)
+    }
+    applyPreferences({ ...DEFAULT_SETTINGS, cursor_style: 'system' })
+    expect(html.hasAttribute('data-cursor')).toBe(false)
   })
 
   it('turns motion off, in CSS and in Motion, for reduce motion or speed none', () => {

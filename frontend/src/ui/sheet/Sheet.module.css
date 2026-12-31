@@ -147,12 +147,12 @@
   background: transparent;
   border: none;
   color: var(--color-text-muted);
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .cell[data-state="available"],
 .cell[data-state="pending"] {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 /* Available: dashed accent frame and a small dot. */
@@ -259,7 +259,7 @@
   background: var(--color-sheet-paper);
   border: 1.5px solid var(--color-sheet-line);
   border-radius: 50%;
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .trackBox[data-milestone] {
@@ -270,13 +270,13 @@
 .trackBox[data-state="available"] {
   border: 1.5px dashed var(--color-interactive);
   box-shadow: 0 0 0 3px var(--color-interactive-glow);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .trackBox[data-state="pending"] {
   border-style: dashed;
   border-color: var(--color-pen-pending);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .trackBox:focus-visible {
@@ -366,7 +366,7 @@
   border: 2px solid var(--color-sheet-line);
   border-radius: 50%;
   color: var(--color-text-secondary);
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .nodeIcon {
@@ -436,12 +436,12 @@
 .node[data-state="available"] {
   border: 2px dashed var(--color-interactive);
   box-shadow: 0 0 0 4px var(--color-interactive-glow);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .node[data-state="pending"] {
   border: 2px dashed var(--color-pen-pending);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .node[data-state="visited"] {
@@ -625,7 +625,7 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   color: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     border-color var(--transition),
     box-shadow var(--transition);
@@ -637,7 +637,7 @@ button.thumb:hover {
 }
 
 .thumb[data-hidden] {
-  cursor: default;
+  cursor: var(--cursor-default);
   border-style: dashed;
 }
 

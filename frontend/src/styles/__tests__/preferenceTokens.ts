@@ -8,10 +8,11 @@ import { parse, primitives, type RGBA, raw, THEMES } from './themeTokens'
 // ties. Rules here always beat the theme blocks of global.css, as they do in
 // the browser (same or higher specificity, later source).
 
-const css = readFileSync(resolve(__dirname, '../preferences.css'), 'utf8').replace(
-  /\/\*[\s\S]*?\*\//g,
-  '',
-)
+// @supports wrappers are unwrapped: their rules come later in source order,
+// which is how they win in a browser that supports the condition.
+const css = readFileSync(resolve(__dirname, '../preferences.css'), 'utf8')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/@supports[^{]*\{([\s\S]*?\}\s*)\}/g, '$1')
 
 /** data-theme value of each skin. */
 export const DATA_THEME: Record<string, string> = {
@@ -47,7 +48,7 @@ for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
 
 /** Preference attributes, as lib/preferences.ts sets them (without data-). */
 export type Prefs = Partial<
-  Record<'accent' | 'contrast' | 'cvd' | 'font' | 'density' | 'motion', string>
+  Record<'accent' | 'contrast' | 'cvd' | 'cursor' | 'font' | 'density' | 'motion', string>
 >
 
 /** Whether preferences.css has a rule for exactly these attributes. */

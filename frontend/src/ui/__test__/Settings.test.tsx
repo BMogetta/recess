@@ -608,6 +608,42 @@ describe('preferences', () => {
     expect(document.documentElement).toHaveAttribute('data-accent', 'teal')
   })
 
+  it('offers the system cursor and every cursor set, and applies the chosen one', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    vi.mocked(playerSettings.update).mockClear()
+    renderSettings()
+    const system = screen.getByRole('button', { name: 'System' })
+    expect(system).toHaveAttribute('aria-pressed', 'true')
+    for (const name of ['Clean', 'Ink', 'Tabletop']) {
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false')
+    }
+    // Each tile carries its own set, so hovering it previews those cursors.
+    expect(screen.getByTestId('settings-cursor-ink')).toHaveAttribute('data-cursor', 'ink')
+    expect(screen.getByTestId('settings-cursor-tabletop').querySelector('img')).toHaveAttribute(
+      'srcset',
+      '/cursors/tabletop/default.png 1x, /cursors/tabletop/default@2x.png 2x',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tabletop' }))
+    expect(useSettingsStore.getState().settings.cursor_style).toBe('tabletop')
+    expect(document.documentElement).toHaveAttribute('data-cursor', 'tabletop')
+    expect(playerSettings.update).toHaveBeenLastCalledWith(
+      'player-1',
+      expect.objectContaining({ cursor_style: 'tabletop' }),
+    )
+
+    fireEvent.click(system)
+    expect(useSettingsStore.getState().settings.cursor_style).toBe('system')
+    expect(document.documentElement).not.toHaveAttribute('data-cursor')
+  })
+
+  it('keeps the cursor previews on the system cursor under high contrast', () => {
+    renderSettings(vi.fn(), { high_contrast: true, cursor_style: 'ink' })
+    for (const style of ['system', 'clean', 'ink', 'tabletop']) {
+      expect(screen.getByTestId(`settings-cursor-${style}`)).not.toHaveAttribute('data-cursor')
+    }
+  })
+
   it.each([
     ['Font', 'opendyslexic', 'font_family', 'data-font', 'Accessibility'],
     ['Density', 'compact', 'density', 'data-density', 'Appearance'],

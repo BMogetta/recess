@@ -13,6 +13,8 @@
 //     ring and passes. Another cue (a background change, an accent bar) does
 //     not count: the ring is what keyboard users look for. A ring under an
 //     at-rule covers only an outline removed under the same at-rule.
+//   - cursor values that have a --cursor-* token (global.css) use the token,
+//     so the cursor style preference reaches them.
 //
 // matchMedia queries and inline styles in TypeScript are out of scope.
 //
@@ -24,6 +26,18 @@ import { readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const BREAKPOINTS = new Set(['640px', '768px', '1024px', '1280px'])
+// Cursor keywords with a --cursor-<keyword> token in global.css.
+const CURSOR_TOKENS = new Set([
+  'auto',
+  'default',
+  'pointer',
+  'text',
+  'grab',
+  'grabbing',
+  'not-allowed',
+  'wait',
+  'progress',
+])
 const root = process.argv[2] ?? join(import.meta.dirname, '..', 'frontend', 'src')
 
 function cssFiles(dir) {
@@ -271,6 +285,18 @@ export function check(src) {
       }
     }
   }
+
+  // The property only: custom properties (--cursor-pointer: pointer) are the
+  // token definitions themselves.
+  for (const m of text.matchAll(/(?<![-\w])cursor\s*:\s*([^;}]+)/gi)) {
+    const value = m[1].trim().toLowerCase()
+    if (CURSOR_TOKENS.has(value)) {
+      findings.push({
+        line: lineOf(text, m.index),
+        msg: `cursor: ${value}: write cursor: var(--cursor-${value})`,
+      })
+    }
+  }
   return findings
 }
 
@@ -284,7 +310,9 @@ if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
     }
   }
   if (total > 0) {
-    console.log(`\n${total} CSS rule violation(s) (CLAUDE.md, Responsive and Accessibility).`)
+    console.log(
+      `\n${total} CSS rule violation(s) (CLAUDE.md, Responsive, Styling and Accessibility).`,
+    )
     process.exit(1)
   }
 }

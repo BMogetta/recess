@@ -45,7 +45,7 @@
 }
 
 button.card {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 button.card:hover:not([data-disabled="true"]),
@@ -56,7 +56,7 @@ button.card:hover:not([data-disabled="true"]),
 }
 
 button.card[data-disabled="true"] {
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .card[data-selected="true"]::after {

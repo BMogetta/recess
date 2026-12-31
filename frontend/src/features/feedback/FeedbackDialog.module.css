@@ -90,7 +90,7 @@
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
   font: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 /* Keeps the input focusable for "Remove" to return focus, without showing
