@@ -277,8 +277,12 @@ func TestSurrender_LeaverHasNoPauseVote(t *testing.T) {
 	if _, err := svc.VotePause(ctx, gs.ID, ids[2]); !errors.Is(err, runtime.ErrNotParticipant) {
 		t.Errorf("leaver pause vote: got %v, want ErrNotParticipant", err)
 	}
-	if _, err := svc.VotePause(ctx, gs.ID, ids[0]); err != nil {
+	first, err := svc.VotePause(ctx, gs.ID, ids[0])
+	if err != nil {
 		t.Fatalf("VotePause: %v", err)
+	}
+	if first.Required != 2 {
+		t.Errorf("Required = %d, want the 2 players still in the game", first.Required)
 	}
 	res, err := svc.VotePause(ctx, gs.ID, ids[1])
 	if err != nil {
@@ -289,9 +293,9 @@ func TestSurrender_LeaverHasNoPauseVote(t *testing.T) {
 	}
 }
 
-// A withdrawal during the ready check counts the leaver as ready, so the
-// others do not wait for the ready timeout, and arms no turn timer itself.
-func TestSurrender_DuringReadyCheckCompletesIt(t *testing.T) {
+// A withdrawal during the ready check arms no turn timer and tells the
+// caller the game has not started, so no bot is fired.
+func TestSurrender_DuringReadyCheckLeavesTimersAlone(t *testing.T) {
 	svc, fs, timer := newWithdrawRuntime(t)
 	ctx := context.Background()
 	gs, ids := seedRootAccess(t, fs, 3)
@@ -302,8 +306,8 @@ func TestSurrender_DuringReadyCheckCompletesIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Surrender: %v", err)
 	}
-	if res.IsOver || !res.AllReady {
-		t.Errorf("over=%v allReady=%v, want the game to go on with the ready check complete", res.IsOver, res.AllReady)
+	if res.IsOver || !res.BeforeStart {
+		t.Errorf("over=%v beforeStart=%v, want the session to go on, not started", res.IsOver, res.BeforeStart)
 	}
 	if len(timer.Scheduled)+len(timer.ScheduledIn)+len(timer.Cancelled) != 0 {
 		t.Errorf("turn timer touched before the game started: %+v", timer)
@@ -320,8 +324,12 @@ func TestSurrender_BystanderKeepsTurnClock(t *testing.T) {
 	gs.LastMoveAt = time.Now().Add(-40 * time.Second)
 	fs.Sessions[gs.ID] = gs
 
-	if _, err := svc.Surrender(ctx, gs.ID, ids[2]); err != nil {
+	res, err := svc.Surrender(ctx, gs.ID, ids[2])
+	if err != nil {
 		t.Fatalf("Surrender: %v", err)
+	}
+	if res.BeforeStart {
+		t.Error("BeforeStart set on a started game")
 	}
 	if len(timer.Scheduled) != 0 || len(timer.ScheduledIn) != 1 {
 		t.Fatalf("want one ScheduleIn with the time left, got Schedule=%d ScheduleIn=%d", len(timer.Scheduled), len(timer.ScheduledIn))

@@ -56,9 +56,6 @@ type applyOpts struct {
 	// withdraw applies a surrender through engine.Withdrawer instead of a
 	// player move: no turn check, recorded as a move and a withdrawal.
 	withdraw bool
-	// beforeStart marks a withdrawal during the ready check: no turn timer
-	// runs yet, so none is cancelled or armed.
-	beforeStart bool
 }
 
 // MoveResult is returned after a move is successfully applied.
@@ -67,9 +64,10 @@ type MoveResult struct {
 	State   engine.GameState  `json:"state"`
 	IsOver  bool              `json:"is_over"`
 	Result  *engine.Result    `json:"result,omitempty"`
-	// AllReady is set when a withdrawal during the ready check completed it:
-	// the caller starts the game as on the last ready vote.
-	AllReady bool `json:"-"`
+	// BeforeStart is set when a withdrawal happened during the ready check:
+	// the game has not started, so the caller fires no bot (the last ready
+	// vote does, through OnAllReady).
+	BeforeStart bool `json:"-"`
 }
 
 // Service processes moves for active game sessions.
@@ -300,6 +298,18 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	// The turn that this move ends; its timer is disarmed after commit.
 	endedTurn := session
 
+	// A withdrawal during the ready check: no turn timer runs yet, so none is
+	// cancelled or armed. The leaver stays not ready, so if the others are
+	// waiting on nobody else, the ready timeout aborts the session.
+	beforeStart := false
+	if opts.withdraw {
+		roomPlayers, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
+		if err != nil {
+			return MoveResult{}, fmt.Errorf("ApplyMove: list players: %w", err)
+		}
+		beforeStart = len(readyTimeoutOutcome(roomPlayers, session.ReadyPlayers).notReady) > 0
+	}
+
 	game, err := svc.registry.Get(session.GameID)
 	if err != nil {
 		return MoveResult{}, ErrGameNotFound
@@ -465,7 +475,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, fmt.Errorf("ApplyMove: reload session: %w", err)
 	}
 
-	if svc.timer != nil && !opts.fromTurnTimer && !opts.beforeStart {
+	if svc.timer != nil && !opts.fromTurnTimer && !beforeStart {
 		svc.timer.Cancel(endedTurn)
 	}
 
@@ -508,7 +518,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	// A paused session gets its timer back on resume, and before the ready
 	// check completes there is no turn to time.
 	switch {
-	case svc.timer == nil || session.SuspendedAt != nil || opts.beforeStart:
+	case svc.timer == nil || session.SuspendedAt != nil || beforeStart:
 	case keepTurnClock && endedTurn.TurnTimeoutSecs != nil:
 		left := time.Until(endedTurn.LastMoveAt.Add(time.Duration(*endedTurn.TurnTimeoutSecs) * time.Second))
 		svc.timer.ScheduleIn(session, max(left, 0))
@@ -517,9 +527,10 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	return MoveResult{
-		Session: session,
-		State:   newState,
-		IsOver:  false,
+		Session:     session,
+		State:       newState,
+		IsOver:      false,
+		BeforeStart: beforeStart,
 	}, nil
 }
 
@@ -834,31 +845,11 @@ func (svc *Service) withdraw(ctx context.Context, sessionID, playerID uuid.UUID)
 		if slices.Contains(withdrawn, playerID) {
 			return MoveResult{}, ErrNotParticipant
 		}
-		session, err := svc.store.GetGameSession(ctx, sessionID)
-		if err != nil {
-			return MoveResult{}, ErrSessionNotFound
-		}
-		players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
-		if err != nil {
-			return MoveResult{}, fmt.Errorf("Surrender: list players: %w", err)
-		}
-		beforeStart := len(readyTimeoutOutcome(players, session.ReadyPlayers).notReady) > 0
-		opts := applyOpts{withdraw: true, beforeStart: beforeStart}
-		res, err := svc.applyMove(ctx, sessionID, playerID, map[string]any{withdrawPayloadKey: true}, opts)
+		res, err := svc.applyMove(ctx, sessionID, playerID, map[string]any{withdrawPayloadKey: true}, applyOpts{withdraw: true})
 		if errors.Is(err, ErrMoveConflict) && attempt < withdrawAttempts {
 			continue
 		}
-		if err != nil || res.IsOver || !beforeStart {
-			return res, err
-		}
-		// The leaver no longer holds up the ready check: count them as
-		// ready, which may complete it.
-		allReady, err := svc.store.VoteReady(ctx, sessionID, playerID)
-		if err != nil && !errors.Is(err, store.ErrSessionFinished) {
-			svc.log.ErrorContext(ctx, "Surrender: ready vote for the leaver", "session_id", sessionID, "error", err)
-		}
-		res.AllReady = allReady
-		return res, nil
+		return res, err
 	}
 }
 
