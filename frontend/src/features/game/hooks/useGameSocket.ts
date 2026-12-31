@@ -114,7 +114,9 @@ export function useGameSocket({
     if (!gateway) return
 
     const off = gateway.on(event => {
-      if (event.type === 'ws_connected') {
+      // Refetch on reconnect, and again once the room subscription is back:
+      // an event published between the two reached neither path.
+      if (event.type === 'ws_connected' || event.type === 'room_subscribed') {
         qc.invalidateQueries({ queryKey: keys.session(sessionId) })
       }
       if (event.type === 'move_applied') {
