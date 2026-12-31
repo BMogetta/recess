@@ -55,8 +55,10 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 
 ### Health probes (HTTP, every service)
 
-Consumed by the orchestrator (Kubernetes probes in recess-deploy, Docker
-Compose healthchecks), never routed through Traefik.
+Consumed by the orchestrator (Kubernetes `httpGet` probes in recess-deploy,
+Docker Compose healthchecks), never routed through Traefik. Compose runs
+`<binary> healthcheck` in exec form, which GETs `/healthz` on the service's
+own `ADDR`/`HTTP_ADDR` and exits 0 on 200 (the images have no shell).
 
 | Path | Meaning | Response |
 |------|---------|----------|

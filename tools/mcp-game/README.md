@@ -92,7 +92,8 @@ doesn't leak into shared config:
 ## Troubleshooting
 
 - `test-login failed (404)` — auth-service isn't in TEST_MODE. Check
-  `docker compose exec auth-service env | grep TEST_MODE`.
+  `docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(docker compose ps -q auth-service) | grep TEST_MODE`
+  (the image has no shell, so `docker compose exec` cannot run `env`).
 - `404` on `/games/:id/scenarios` — game-server doesn't have
   `ALLOW_DEBUG_SCENARIOS=true`. Bounce it with
   `docker compose up -d --no-deps game-server` after verifying the override

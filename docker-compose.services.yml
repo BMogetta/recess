@@ -43,7 +43,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/healthz || exit 1"]
+      test: ["CMD", "/bin/auth-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -101,7 +101,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/healthz || exit 1"]
+      test: ["CMD", "/bin/user-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -169,7 +169,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/healthz || exit 1"]
+      test: ["CMD", "/bin/chat-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -228,7 +228,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8084/healthz || exit 1"]
+      test: ["CMD", "/bin/ws-gateway", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -295,7 +295,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/healthz || exit 1"]
+      test: ["CMD", "/app/rating-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -364,7 +364,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8087/healthz || exit 1"]
+      test: ["CMD", "/app/match-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -422,7 +422,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8086/healthz || exit 1"]
+      test: ["CMD", "/app/notification-service", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
