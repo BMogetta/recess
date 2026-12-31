@@ -34,6 +34,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
 	sharedredis "github.com/recess/shared/redis"
@@ -72,6 +73,7 @@ func main() {
 			slog.Warn("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6080"))
 
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
 	if err != nil {
@@ -211,17 +213,13 @@ func main() {
 		flags,
 	)
 
-	var handler http.Handler = router //nolint:staticcheck // explicit type documents handler chain
-	if limiter != nil {
-		handler = limiter.Middleware(router)
-	}
-	handler = sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption(verifier, sharedmw.NewRedisDenylist(rdb), api.IsModerationRoute))(handler)
+	handler := newHandler(router, limiter, flags, verifier, sharedmw.NewRedisDenylist(rdb),
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
