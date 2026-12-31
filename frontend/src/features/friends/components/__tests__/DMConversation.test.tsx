@@ -120,7 +120,11 @@ describe('DMConversation header', () => {
   it('plays dm_send once a DM is sent, with no click sound on the send button', async () => {
     playUiSound.mockClear()
     renderConversation()
+    // The panel moves focus to its first control a frame after opening; typing
+    // before that would lose keystrokes to the focus move.
+    await waitFor(() => expect(screen.getByTestId('dm-back-btn')).toHaveFocus())
     await userEvent.type(screen.getByTestId('dm-input'), 'hi')
+    expect(screen.getByTestId('dm-input')).toHaveValue('hi')
     expect(screen.getByTestId('dm-send-btn')).toHaveAttribute('data-no-button-sound')
     await userEvent.click(screen.getByTestId('dm-send-btn'))
     await waitFor(() => expect(playUiSound).toHaveBeenCalledWith('dm_send'))
