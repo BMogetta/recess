@@ -256,6 +256,29 @@ func handleBlockPlayer(st store.Store) http.HandlerFunc {
 	}
 }
 
+// handleListBlockedPlayers returns the caller's own block list. It is
+// private: nobody else, managers included, may read whom a player blocked.
+func handleListBlockedPlayers(st store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid player id")
+			return
+		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if callerID != playerID {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		blocked, err := st.ListBlockedPlayers(r.Context(), playerID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to list blocked players")
+			return
+		}
+		writeJSON(w, http.StatusOK, blocked)
+	}
+}
+
 func handleUnblockPlayer(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))

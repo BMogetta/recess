@@ -62,6 +62,9 @@
           },
           {
             "context": "PR attribution"
+          },
+          {
+            "context": "PR release scope"
           }
         ]
       }

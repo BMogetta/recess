@@ -272,6 +272,71 @@ func TestBlockAndUnblock(t *testing.T) {
 	}
 }
 
+func TestListBlockedPlayers(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+	carol := env.seedPlayer(t, "carol")
+	dave := env.seedPlayer(t, "dave")
+
+	if _, err := env.store.BlockPlayer(ctx, alice, bob); err != nil {
+		t.Fatalf("BlockPlayer bob: %v", err)
+	}
+	if _, err := env.store.BlockPlayer(ctx, alice, carol); err != nil {
+		t.Fatalf("BlockPlayer carol: %v", err)
+	}
+	// Blocks placed on alice, and her pending requests, are not in her list.
+	if _, err := env.store.BlockPlayer(ctx, dave, alice); err != nil {
+		t.Fatalf("BlockPlayer by dave: %v", err)
+	}
+	eve := env.seedPlayer(t, "eve")
+	if _, err := env.store.SendFriendRequest(ctx, alice, eve); err != nil {
+		t.Fatalf("SendFriendRequest: %v", err)
+	}
+
+	list, err := env.store.ListBlockedPlayers(ctx, alice)
+	if err != nil {
+		t.Fatalf("ListBlockedPlayers: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("expected 2 blocked players, got %d: %+v", len(list), list)
+	}
+	got := map[uuid.UUID]string{}
+	for _, b := range list {
+		got[b.PlayerID] = b.Username
+		if b.Avatar.Style == "" {
+			t.Errorf("expected an avatar for %s", b.Username)
+		}
+		if b.BlockedAt.IsZero() {
+			t.Errorf("expected blocked_at for %s", b.Username)
+		}
+	}
+	if got[bob] != "bob" || got[carol] != "carol" {
+		t.Errorf("unexpected list: %+v", got)
+	}
+
+	if err := env.store.UnblockPlayer(ctx, alice, bob); err != nil {
+		t.Fatalf("UnblockPlayer: %v", err)
+	}
+	list, err = env.store.ListBlockedPlayers(ctx, alice)
+	if err != nil {
+		t.Fatalf("ListBlockedPlayers after unblock: %v", err)
+	}
+	if len(list) != 1 || list[0].PlayerID != carol {
+		t.Errorf("expected only carol after unblock, got %+v", list)
+	}
+
+	empty, err := env.store.ListBlockedPlayers(ctx, bob)
+	if err != nil {
+		t.Fatalf("ListBlockedPlayers empty: %v", err)
+	}
+	if empty == nil || len(empty) != 0 {
+		t.Errorf("expected an empty, non-nil list, got %#v", empty)
+	}
+}
+
 // --- Mutes -------------------------------------------------------------------
 
 func TestMuteAndUnmute(t *testing.T) {

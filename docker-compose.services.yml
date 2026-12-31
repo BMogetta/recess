@@ -112,7 +112,7 @@ services:
       # Paths owned by user-service:
       #   /api/v1/players/{id}/profile
       #   /api/v1/players/{id}/friends (+ /friends/*)
-      #   /api/v1/players/{id}/block/*
+      #   /api/v1/players/{id}/block/* (+ /blocks, the caller's block list)
       #   /api/v1/players/{id}/mute (+ /mute/*, /mutes)
       #   /api/v1/players/{id}/achievements
       #   /api/v1/players/{id}/report

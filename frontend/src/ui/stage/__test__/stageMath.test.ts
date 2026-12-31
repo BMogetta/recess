@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   canPan,
   clampView,
+  clearCorner,
   fitScale,
   fitView,
   NO_INSETS,
@@ -72,6 +73,36 @@ describe('fitView', () => {
     )
     expect(v.scale).toBe(1)
     expect(v.y).toBeCloseTo(100)
+  })
+})
+
+describe('clearCorner', () => {
+  const box = { width: 120, height: 40 }
+
+  it('clears below the box when the content is limited by height', () => {
+    // 1000x200 content in 800x600: width-limited, room above and below.
+    const b = bounds({ content: { width: 1000, height: 200 } })
+    expect(clearCorner(b, 'top-start', box)).toEqual({ top: 40, right: 0, bottom: 0, left: 0 })
+  })
+
+  it('clears beside the box when that keeps a larger fit', () => {
+    // 400x600 content in 800x600: height-limited, room at the sides.
+    const b = bounds({ content: { width: 400, height: 600 } })
+    expect(clearCorner(b, 'top-start', box)).toEqual({ top: 0, right: 0, bottom: 0, left: 120 })
+    expect(clearCorner(b, 'bottom-end', box)).toEqual({ top: 0, right: 120, bottom: 0, left: 0 })
+  })
+
+  it('keeps larger insets the game already set', () => {
+    const b = bounds({
+      content: { width: 1000, height: 200 },
+      insets: { top: 60, right: 0, bottom: 10, left: 0 },
+    })
+    expect(clearCorner(b, 'top-start', box).top).toBe(60)
+  })
+
+  it('leaves the insets alone before the box is measured', () => {
+    const b = bounds()
+    expect(clearCorner(b, 'top-start', { width: 0, height: 0 })).toBe(b.insets)
   })
 })
 
