@@ -1,0 +1,17 @@
+// Files that still break a lint rule which holds everywhere else. biome.json
+// extends this file. Each entry names the rule, the date it was added and the
+// issue that removes it; add nothing here without an issue, and delete the
+// entry in the change that fixes the file.
+{
+  "overrides": [
+    {
+      // noRestrictedGlobals (confirm). Added 2026-12-31, removed by #756.
+      "includes": [
+        "src/features/admin/components/AllowedEmailsTab.tsx",
+        "src/features/admin/components/DeadLettersTab.tsx",
+        "src/features/admin/components/RoomsTab.tsx"
+      ],
+      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
+    }
+  ]
+}

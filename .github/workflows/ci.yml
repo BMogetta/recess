@@ -42,6 +42,7 @@ jobs:
       go-modules: ${{ steps.go-modules.outputs.matrix }}
       go-test: ${{ steps.go-modules.outputs.test-matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      frontend-checks: ${{ steps.filter.outputs.frontend-checks }}
       compose: ${{ steps.filter.outputs.compose }}
       db-migrations: ${{ steps.filter.outputs.db-migrations }}
       proto: ${{ steps.filter.outputs.proto }}
@@ -240,7 +241,7 @@ jobs:
   frontend-ci:
     name: Frontend
     needs: changes
-    if: ${{ needs.changes.outputs.frontend == 'true' }}
+    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.frontend-checks == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -261,6 +262,10 @@ jobs:
         run: npx @biomejs/biome lint ./src
       - name: Biome check (formatting + lint + import sort)
         run: npx @biomejs/biome check ./src
+      - name: CSS rules (desktop-first breakpoints)
+        run: |
+          node --test ../scripts/check-css-rules.test.mjs
+          node ../scripts/check-css-rules.mjs
       - name: Production build (tsc + vite)
         run: npm run build
       - name: Vitest

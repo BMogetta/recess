@@ -279,7 +279,8 @@ Components never read these settings.
 - Colour is never the only cue: factions, cable colours and other colour-coded
   pieces also differ by glyph, letter, shape or pattern.
 - Motion (the `motion` package): use `useReducedMotionPreference()` instead of
-  `useReducedMotion()` (it adds the player's reduce motion and speed none), and
+  `useReducedMotion()` (it adds the player's reduce motion and speed none;
+  Biome `noRestrictedImports` enforces it), and
   `scaleTransition(t, useMotionScale())` for the fast speed. Speed none sets
   `MotionGlobalConfig.skipAnimations`. Timings that gate game logic keep their
   speed.
@@ -300,7 +301,8 @@ Components never read these settings.
   the trigger. Full dialogs stay on `ModalOverlay`.
 - Destructive row and panel actions (remove a friend, block a player) sit
   behind an options menu and ask first with `ConfirmDialog`
-  (`src/ui/confirm`), never `window.confirm`. Render it inside the
+  (`src/ui/confirm`), never `window.confirm` (Biome enforces it; the
+  leftovers are listed in `frontend/biome.allowlist.jsonc`). Render it inside the
   component that opens it, so a confirmation opened from a popover keeps
   that popover open behind it.
 
@@ -337,7 +339,7 @@ Components never read these settings.
 
 - CSS Modules for all page and component styles
 - Local variables at the top of the module or in `:local` scope
-- Never use `!important`
+- Never use `!important` (Biome `noImportantStyles`)
 
 #### Responsive
 
@@ -347,8 +349,10 @@ Use `max-width` media queries to adapt down:
 - `768px`  — tablet: collapse sidebars, simplify navigation
 - `640px`  — mobile: single column, hide secondary panels
 
-Never use `min-width` unless building a genuinely mobile-first component.
-Page breakpoints: `@media` queries with 640 / 768 / 1024 / 1280px only, no other values.
+No `min-width` in CSS `@media` or `@container` queries. Page breakpoints:
+`@media` queries with 640 / 768 / 1024 / 1280px only.
+`scripts/check-css-rules.mjs` (`make lint`, CI Frontend job) enforces both in
+CSS files.
 Component thresholds are a different tool: `@container` queries on a named
 container (for example `card`, `game-table`, `cp-slot`), defined in the
 component's own CSS module with a comment saying what the container measures
@@ -440,7 +444,8 @@ dev and test mode but are stripped from production builds.
   <button {...testId('submit-btn')}>Submit</button>
   ```
 - Dynamic IDs use template literals: `{...testId(\`player-row-${id}\`)}`
-- Never hardcode `data-testid="..."` directly — always use the helper
+- Never write a `data-testid` attribute in app code, always use the helper
+  (Biome plugin `biome-plugins/no-literal-testid.grit`; test files are exempt)
 - The helper checks `import.meta.env.DEV || import.meta.env.VITE_TEST_MODE`
 - Vitest runs with `DEV=true`, Playwright runs with `VITE_TEST_MODE=true`
 - When adding new interactive elements, include a `testId` — e2e tests depend on
@@ -498,6 +503,12 @@ Rules:
   participant via `store.IsRoomParticipant` before reading or mutating data.
 - If a resource is intentionally public (profiles, achievements), document it
   with a comment above the handler explaining why no ownership check is needed.
+- A `TestPlayerRoutesCheckOwnership` next to each service's routes calls every
+  route with a player path parameter (`/players/{playerID}`, `/players/{id}`)
+  as another player and fails unless it answers 403, so the check must run
+  before the body is decoded or the store is read. Any 403 passes (admin
+  routes pass on the role gate). Public routes go in that test's
+  `openPlayerRoutes` with the reason.
 - Never trust a `player_id` from the request body — always derive identity from
   `sharedmw.PlayerIDFromContext` (JWT context). Request body fields named
   `player_id` should not exist; if they do, the handler must ignore them.
@@ -511,7 +522,7 @@ check. Example: `WHERE id = $1 AND receiver_id = $2` instead of `WHERE id = $1`.
 #### Injection prevention
 
 - SQL: always use parameterized queries (`$1`, `$2`). Never use `fmt.Sprintf`
-  or string concatenation for SQL.
+  or string concatenation for SQL (gosec G201/G202 in golangci-lint).
 - Redis: build keys via helper functions (`RoomChannelKey`, `PlayerChannelKey`),
   never from raw user input.
 - Errors: return generic messages ("forbidden", "not found"). Never reflect

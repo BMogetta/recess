@@ -1,6 +1,8 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.4.7/schema.json",
+  "extends": ["./biome.allowlist.jsonc"],
   "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "plugins": ["./biome-plugins/no-literal-testid.grit", "./biome-plugins/no-window-confirm.grit"],
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
@@ -56,7 +58,30 @@
         "useCollapsedElseIf": "on",
         "useConst": "on",
         "useReactFunctionComponents": "error",
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "noRestrictedGlobals": {
+          "level": "error",
+          "options": {
+            "deniedGlobals": {
+              "confirm": "Ask with ConfirmDialog (src/ui/confirm), never window.confirm (CLAUDE.md, Components)."
+            }
+          }
+        },
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "motion/react": {
+                "importNames": ["useReducedMotion"],
+                "message": "Use useReducedMotionPreference() from @/hooks/useMotionPreference: it adds the player's reduce motion and speed none (CLAUDE.md, Player preferences)."
+              },
+              "framer-motion": {
+                "importNames": ["useReducedMotion"],
+                "message": "Use useReducedMotionPreference() from @/hooks/useMotionPreference: it adds the player's reduce motion and speed none (CLAUDE.md, Player preferences)."
+              }
+            }
+          }
+        }
       },
       "performance": {
         "noDelete": "off",

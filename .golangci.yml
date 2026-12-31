@@ -16,6 +16,8 @@ linters:
     - rowserrcheck
   settings:
     gosec:
+      # G201 and G202 (SQL built with fmt or string concatenation) enforce
+      # the parameterized SQL rule in CLAUDE.md: never exclude them.
       excludes:
         # Unhandled errors: errcheck already covers them, with the
         # exclude-functions list below that G104 does not honour.

@@ -303,7 +303,7 @@ setup:
 # ── Lint ──────────────────────────────────────────────────────────────────────
 
 # Run the same linters as CI and fail on any error: golangci-lint in every
-# go.work module, then Biome check on the frontend.
+# go.work module, then Biome check and the CSS rules script on the frontend.
 GOLANGCI_LINT_VERSION := 2.14.0
 
 lint:
@@ -318,6 +318,8 @@ lint:
 	done; \
 	echo "=== Biome check: frontend"; \
 	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \
+	echo "=== CSS rules: frontend"; \
+	node scripts/check-css-rules.mjs || fail=1; \
 	exit $$fail
 # ── Claude Code launchers ─────────────────────────────────────────────────────
 #

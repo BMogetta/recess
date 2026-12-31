@@ -30,6 +30,7 @@ shared/schemas/*.json  -->  Go: embedded + validated at runtime (middleware)
 ### Validation Rules
 
 - **Backend requests**: all POST/PUT/DELETE with a body must have a JSON Schema + `validate()` middleware. Returns 400 with structured errors on failure. Each service's `TestBodyRoutesAreValidated` walks its router package and fails on a write route without it; routes that read no body are listed in that test's `bodilessRoutes`.
+- **Ownership**: each service's `TestPlayerRoutesCheckOwnership` calls every route with a player path parameter (`/players/{playerID}`, `/players/{id}`) as another player and fails unless it answers 403 before reading the body or the store; public routes are listed with their reason in that test's `openPlayerRoutes` (helper: `shared/middleware/ownershiptest`).
 - **Frontend responses**: use `validatedRequest()` with the Zod schema. Throws `SchemaError` on mismatch (loud in dev, generic in production).
 - **Frontend requests**: not validated at runtime. TypeScript enforces shape at compile time, backend validates at runtime.
 
