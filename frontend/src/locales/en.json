@@ -748,6 +748,7 @@
     "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw.",
     "cell": "Cell {{n}}",
     "cellMark": "Cell {{n}}: {{mark}}",
+    "board": "Board",
     "shortcuts": {
       "square": "Mark square {{n}}",
       "squares": "Mark a square: 1 is top left, 9 bottom right, in reading order"

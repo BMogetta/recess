@@ -1,14 +1,68 @@
-.opponentStrip {
+/* TicTacToe on a GameTable: a name plate at each end of the table,
+   straddling the rail, and the board on the felt inside a BoardStage. */
+
+.table {
+  /* The seats hold plates, not cards: they only dip onto the rail. */
+  --gt-top-reach: var(--space-3);
+  --gt-bottom-reach: var(--space-3);
+}
+
+.seat {
   display: flex;
+  width: fit-content;
+  margin-inline: auto;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-muted);
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-bright);
+  border-radius: 999px;
+  box-shadow: var(--shadow-card);
+}
+
+/* Whose turn: the plate lights up in the accent. */
+.seat[data-turn] {
+  border-color: var(--color-interactive);
+  box-shadow:
+    0 0 0 3px var(--color-interactive-glow),
+    var(--shadow-card);
+}
+
+.turnChip {
+  font-size: var(--text-2xs);
+  line-height: 1.3;
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--color-bg-base);
+  background: var(--color-interactive);
+  white-space: nowrap;
+}
+
+.markChip {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+}
+
+/* The chip shows the mark at full strength, not as a placement ghost. */
+.markChip .markGhost {
+  width: 100%;
+  height: 100%;
+  opacity: 1;
 }
 
 .opponentName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-text-primary);
 }
 
 .presenceDot {
@@ -50,9 +104,8 @@
 }
 
 .board {
-  /* Square that fills the shorter side of the GameViewport board region,
-     up to a comfortable maximum. */
-  --ttt-size: calc(min(100cqmin, 520px) - var(--space-2) * 2 - 2px);
+  /* Fixed natural size: the BoardStage scales it to the felt. */
+  --ttt-size: 300px;
   position: relative;
   width: var(--ttt-size);
   height: var(--ttt-size);
@@ -62,13 +115,8 @@
   padding: var(--space-2);
   box-sizing: content-box;
   border-radius: calc(var(--radius-lg) * 2);
-  background:
-    radial-gradient(ellipse at 50% 40%, var(--color-table) 0%, transparent 75%),
-    linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
-  border: 1px solid var(--color-border);
-  box-shadow:
-    var(--shadow-card-raised),
-    inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+  /* Drawn on the felt: only a faint frame that lights up on your turn. */
+  border: 1px solid transparent;
   transition:
     border-color calc(240ms * var(--motion-scale)) ease,
     box-shadow calc(240ms * var(--motion-scale)) ease;
@@ -76,10 +124,7 @@
 
 .board[data-my-turn] {
   border-color: color-mix(in srgb, var(--color-interactive) 45%, transparent);
-  box-shadow:
-    var(--shadow-card-raised),
-    0 0 28px var(--color-interactive-glow),
-    inset 0 1px 0 color-mix(in srgb, var(--color-text-primary) 5%, transparent);
+  box-shadow: 0 0 28px var(--color-interactive-glow);
 }
 
 .grid,

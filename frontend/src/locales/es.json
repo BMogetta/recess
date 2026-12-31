@@ -748,6 +748,7 @@
     "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate.",
     "cell": "Celda {{n}}",
     "cellMark": "Celda {{n}}: {{mark}}",
+    "board": "Tablero",
     "shortcuts": {
       "square": "Marcar la casilla {{n}}",
       "squares": "Marcar una casilla: la 1 es la de arriba a la izquierda y la 9 la de abajo a la derecha, en orden de lectura"
