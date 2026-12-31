@@ -191,6 +191,7 @@ export function ChatPopover({
       qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
         appendRoomMessage(prev, msg),
       )
+      playUiSound('chat_send')
       // A GIF send leaves the draft alone.
       if (typeof message === 'string') setDraft('')
       inputRef.current?.focus()

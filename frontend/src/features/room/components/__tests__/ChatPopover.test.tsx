@@ -12,6 +12,11 @@ import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { ChatPopover } from '../ChatPopover'
 
 const { sendMessage } = vi.hoisted(() => ({ sendMessage: vi.fn() }))
+const playUiSound = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sfx', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/sfx')>()),
+  playUiSound,
+}))
 
 vi.mock('@/features/room/api', () => ({
   rooms: {
@@ -120,6 +125,18 @@ describe('ChatPopover own messages', () => {
     send('hello there')
 
     expect(await screen.findByText('hello there')).toBeInTheDocument()
+  })
+
+  it('plays chat_send for the sent message and no chat_receive for its echo', async () => {
+    playUiSound.mockClear()
+    sendMessage.mockResolvedValue(message())
+    const { emit } = renderChat()
+
+    send('hello there')
+
+    await waitFor(() => expect(playUiSound).toHaveBeenCalledWith('chat_send'))
+    emit({ type: 'chat_message', payload: message() })
+    expect(playUiSound).toHaveBeenCalledTimes(1)
   })
 
   it('does not duplicate the message when the WS echo arrives after the POST', async () => {

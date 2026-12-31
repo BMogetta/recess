@@ -13,7 +13,7 @@ rest of the app plays UI events through the player's UI sound profile.
 | `soundMap.ts` | A sound map is a fixed set of events, each with a catalog key or `null`. `playCue` plays one and is silent for `null`, an unknown key or a missing file, so a map is declared in full before its files exist. |
 | `gameSounds.ts` | Game maps: `defineGameSounds(events, map)` and `playSound(game, event)`. |
 | `useGameSounds.ts` | Hook that diffs consecutive game states and plays the events a game's deriver returns. |
-| `uiSounds.ts` | UI events (button, chat, DM, invite, match found) and the selectable profiles. |
+| `uiSounds.ts` | The ten UI events (see [ui-sounds.md](ui-sounds.md)) and the selectable profiles. |
 
 What the engine respects for every sound:
 
@@ -83,17 +83,22 @@ across devices:
 
 | Profile | Sounds |
 |---|---|
-| `classic` (default) | The app's own slots: chat chime, plus the click, DM, invite and match found slots |
-| `tabletop` | Card and chip files: chip for buttons, card draw for chat, chips for DMs and invites, a shuffle for match found |
-| `quiet` | Only DMs, invites and match found |
+| `classic` (default) | The app's own slots, one per event: the chat chime, the rest waiting for files |
+| `tabletop` | Card, chip and dice files for every event |
+| `quiet` | Only what needs attention: received DMs, invites, friend requests, other notifications, match found and errors |
 | `off` | None |
+
+Every profile maps all ten events. The events, their trigger points and the
+current file of each event in each profile are in
+[ui-sounds.md](ui-sounds.md).
 
 Each UI event keeps its own category whatever file the profile uses, so a
 chip sound standing in for a DM still follows the notification volume, the
 notification sound toggle and do not disturb. Button sounds come from one
 document listener (`listenForButtonSounds`) for `.btn` buttons, silent while a
 game page is open (its dialogs included). DMs from the player whose
-conversation is open sound as chat messages, not as DM alerts.
+conversation is open sound as chat messages, not as DM alerts. Error toasts
+play the `error` event, once per burst.
 
 Replays render the real game renderers, so stepping a replay sounds each move
 like live play.

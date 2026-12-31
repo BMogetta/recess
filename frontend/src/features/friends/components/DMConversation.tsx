@@ -183,6 +183,7 @@ export function DMConversation({
       dm.send(player.id, otherPlayerId, message),
     // A GIF send leaves the draft alone.
     onSuccess: (_msg, message) => {
+      playUiSound('dm_send')
       if (typeof message === 'string') setText('')
     },
     onError: e => toast.showError(catchToAppError(e)),
@@ -316,6 +317,8 @@ export function DMConversation({
         <button
           className='btn btn-primary btn-sm'
           {...testId('dm-send-btn')}
+          // The send plays dm_send on success; a click sound too would double it.
+          data-no-button-sound={true}
           type='submit'
           disabled={sendMut.isPending || !text.trim()}
         >

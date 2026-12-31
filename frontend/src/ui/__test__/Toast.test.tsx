@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppError } from '@/utils/errors'
 import { ToastProvider, useToast } from '../Toast'
 
+const playErrorSound = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sfx', () => ({ playErrorSound }))
+
 // ---------------------------------------------------------------------------
 // Test harness
 // ---------------------------------------------------------------------------
@@ -78,6 +81,16 @@ describe('ToastProvider / useToast', () => {
     renderToast()
     fireEvent.click(screen.getByTestId('show-error'))
     expect(screen.getByText('internal server error')).toBeInTheDocument()
+  })
+
+  it('sounds error toasts only', () => {
+    playErrorSound.mockClear()
+    renderToast()
+    fireEvent.click(screen.getByTestId('show-warning'))
+    fireEvent.click(screen.getByTestId('show-info'))
+    expect(playErrorSound).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('show-error'))
+    expect(playErrorSound).toHaveBeenCalledTimes(1)
   })
 
   it('shows a warning toast', () => {
