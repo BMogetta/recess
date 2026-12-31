@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -126,6 +127,24 @@ func TestQueue_RunsAsMatchServiceACLUser(t *testing.T) {
 	svc.BackfillScan(ctx)
 	if err := svc.ResetPlayer(ctx, h); err != nil {
 		t.Fatalf("reset player: %v", err)
+	}
+
+	// No-show cooldown: count, redelivery, refused enqueue, status, reset.
+	n, session := uuid.New(), uuid.NewString()
+	for range 2 {
+		if _, err := svc.RecordNoShow(ctx, session, n); err != nil {
+			t.Fatalf("record no-show: %v", err)
+		}
+	}
+	var cd *ErrNoShowCooldown
+	if _, err := svc.Enqueue(ctx, n); !errors.As(err, &cd) {
+		t.Fatalf("enqueue during cooldown: %v", err)
+	}
+	if info, err := svc.CooldownStatus(ctx, n); err != nil || info.Reason != CooldownReasonNoShow {
+		t.Fatalf("CooldownStatus = %+v, %v", info, err)
+	}
+	if err := svc.ResetNoShows(ctx, []uuid.UUID{n}); err != nil {
+		t.Fatalf("reset no-shows: %v", err)
 	}
 
 	acl.AssertNoDenials(t)

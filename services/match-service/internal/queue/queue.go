@@ -259,6 +259,7 @@ return 1
 
 // Enqueue adds a player to the ranked queue.
 // Returns ErrBanned if the player is currently serving a penalty ban.
+// Returns ErrNoShowCooldown while a no-show cooldown runs.
 // Returns ErrAlreadyQueued if the player is already in the queue.
 // Returns ErrMatchPending if the player is confirming a proposed match.
 // Returns ErrInSession if the player is still in a ranked session.
@@ -272,6 +273,13 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (JoinResult, 
 	}
 	if ban.Banned {
 		return JoinResult{}, &ErrBanned{RetryAfterSecs: ban.RetryAfterSecs}
+	}
+	cooldown, err := s.remaining(ctx, cooldownKey(playerID))
+	if err != nil {
+		return JoinResult{}, fmt.Errorf("Enqueue: check cooldown: %w", err)
+	}
+	if cooldown > 0 {
+		return JoinResult{}, &ErrNoShowCooldown{RetryAfterSecs: cooldown}
 	}
 
 	// Check already queued.
@@ -1399,7 +1407,8 @@ var (
 )
 
 // ResetPlayer removes all queue state for a player: queue entry, metadata,
-// decline history, and bans. Intended for test cleanup only.
+// decline history, bans, and no-show count and cooldown. Intended for test
+// cleanup only.
 func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe := s.rdb.Pipeline()
 	pipe.ZRem(ctx, keyQueueSortedSet, playerID.String())
@@ -1409,6 +1418,8 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe.Del(ctx, banGuardKey(playerID))
 	pipe.Del(ctx, declinesKey(playerID))
 	pipe.Del(ctx, banKey(playerID))
+	pipe.Del(ctx, noShowsKey(playerID))
+	pipe.Del(ctx, cooldownKey(playerID))
 	_, err := pipe.Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("ResetPlayer: %w", err)

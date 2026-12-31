@@ -29,6 +29,12 @@ func (q *countingQueue) ClearSession(context.Context, string, []uuid.UUID) error
 	return nil
 }
 
+func (q *countingQueue) RecordNoShow(context.Context, string, uuid.UUID) (time.Duration, error) {
+	return 0, nil
+}
+
+func (q *countingQueue) ResetNoShows(context.Context, []uuid.UUID) error { return nil }
+
 // Both match-service consumers, run as the match-service ACL user documented
 // in shared/redis-keymap.md, fed by the user-service and game-server users.
 // A redelivered player.banned (same event_id) goes through the dedupe keys.

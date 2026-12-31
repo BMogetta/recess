@@ -153,6 +153,20 @@ per human, from `joined_at` to the session start, to
 the elapsed time, plus the estimate when there is one. There is no queue
 position: matching is by MMR and wait, not first come first served.
 
+No-show cooldown: a ranked session where a player does not ready up ends
+as `ready_timeout`, aborted and unrated, so a no-show costs queue time
+instead of rating. The match-service `game.session.finished` consumer
+counts a no-show for every player with a non-win outcome in a ranked
+`ready_timeout` session (once per session, so redeliveries count once) and
+starts a cooldown: 2 minutes for the first no-show, 10 for the second, 30
+for the third and 2 hours for the fourth and every later one. The count
+resets after 24 hours without a no-show, or when the player finishes a
+ranked game that was played (not aborted). During the cooldown
+`POST /api/v1/queue` answers 429 with `reason` `no_show` and
+`retry_after_secs` (a decline ban answers the same shape with `declines`),
+and `GET /api/v1/queue/cooldown` returns the longer of the two waits, which
+the ranked panel shows as a countdown instead of the Find Match button.
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `MATCHMAKER_TICK_INTERVAL` | `5s` | How often each instance runs a tick (Go duration, must be positive) |

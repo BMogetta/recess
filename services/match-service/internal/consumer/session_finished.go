@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
@@ -15,14 +16,21 @@ import (
 
 const streamGameSessionFinished = "game.session.finished"
 
-// SessionClearer releases the in-session queue guard of a finished session.
+// SessionClearer releases the in-session queue guard of a finished session
+// and keeps the players' no-show count.
 type SessionClearer interface {
 	ClearSession(ctx context.Context, sessionID string, playerIDs []uuid.UUID) error
+	RecordNoShow(ctx context.Context, sessionID string, playerID uuid.UUID) (time.Duration, error)
+	ResetNoShows(ctx context.Context, playerIDs []uuid.UUID) error
 }
 
 // SessionFinishedConsumer reads game.session.finished (consumer group
 // "match-service") so players of a finished ranked session can queue again.
-// Clearing is idempotent, so redeliveries need no dedupe.
+// For ranked sessions it also starts a no-show cooldown for each player who
+// did not ready up (ended_by ready_timeout), and resets the no-show count of
+// everyone in a ranked game that was played. Clearing and resetting are
+// idempotent and a no-show is counted once per session, so redeliveries need
+// no dedupe.
 type SessionFinishedConsumer struct {
 	worker  *streams.Worker
 	clearer SessionClearer
@@ -66,8 +74,54 @@ func (c *SessionFinishedConsumer) handle(ctx context.Context, payload []byte) er
 		}
 		players = append(players, id)
 	}
+	// Before the guard is cleared, so a no-show cannot slip into the queue
+	// between the two.
+	if err := c.trackNoShows(ctx, evt); err != nil {
+		return err
+	}
 	if err := c.clearer.ClearSession(ctx, evt.SessionID, players); err != nil {
 		return fmt.Errorf("clear session %s: %w", evt.SessionID, err)
+	}
+	return nil
+}
+
+// trackNoShows applies the no-show rules of a ranked session. In a
+// ready_timeout every player who did not ready up has a non-win outcome (loss,
+// or draw when nobody readied up); the ones who did are the winners.
+func (c *SessionFinishedConsumer) trackNoShows(ctx context.Context, evt sharedevents.GameSessionFinished) error {
+	if evt.Mode != "ranked" {
+		return nil
+	}
+	if evt.EndedBy == sharedevents.EndedByReadyTimeout {
+		for _, sp := range evt.Players {
+			if sp.Outcome == sharedevents.OutcomeWin {
+				continue
+			}
+			id, err := uuid.Parse(sp.PlayerID)
+			if err != nil {
+				continue
+			}
+			cooldown, err := c.clearer.RecordNoShow(ctx, evt.SessionID, id)
+			if err != nil {
+				return fmt.Errorf("record no-show %s: %w", id, err)
+			}
+			if cooldown > 0 {
+				c.log.InfoContext(ctx, "match: no-show cooldown started", "player_id", id, "session_id", evt.SessionID, "cooldown", cooldown)
+			}
+		}
+		return nil
+	}
+	if evt.Aborted() {
+		return nil
+	}
+	var played []uuid.UUID
+	for _, sp := range evt.Players {
+		if id, err := uuid.Parse(sp.PlayerID); err == nil {
+			played = append(played, id)
+		}
+	}
+	if err := c.clearer.ResetNoShows(ctx, played); err != nil {
+		return fmt.Errorf("reset no-shows: %w", err)
 	}
 	return nil
 }

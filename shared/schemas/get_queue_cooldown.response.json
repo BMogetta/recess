@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "get_queue_cooldown.response.json",
+  "title": "GetQueueCooldownResponse",
+  "description": "How long the player must wait before joining the ranked queue again: the longer of a no-show cooldown and a decline ban.",
+  "type": "object",
+  "properties": {
+    "retry_after_secs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds left; 0 when the player may queue now."
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["no_show", "declines"],
+      "description": "no_show: missed the ready check of a ranked game. declines: declined or let expire too many match proposals. Absent with no cooldown."
+    }
+  },
+  "required": ["retry_after_secs"],
+  "additionalProperties": false
+}
