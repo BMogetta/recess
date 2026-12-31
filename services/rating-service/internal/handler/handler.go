@@ -7,11 +7,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/rating-service/internal/store"
 	"github.com/recess/shared/avatar"
+	"github.com/recess/shared/domain/rating"
 )
 
 const (
@@ -43,9 +45,11 @@ func New(st store.Store, log *slog.Logger, avatars AvatarSource) *Handler {
 //
 //	GET /api/v1/ratings/{game_id}/leaderboard
 //	GET /api/v1/players/{id}/ratings/{game_id}
+//	GET /api/v1/players/{id}/ratings/{game_id}/history
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/api/v1/ratings/{game_id}/leaderboard", h.handleLeaderboard)
 	r.Get("/api/v1/players/{id}/ratings/{game_id}", h.handlePlayerRating)
+	r.Get("/api/v1/players/{id}/ratings/{game_id}/history", h.handleRatingHistory)
 }
 
 // handleLeaderboard returns the top-N players for a given game.
@@ -183,6 +187,79 @@ func (h *Handler) handlePlayerRating(w http.ResponseWriter, r *http.Request) {
 		"losses":         pr.Losses,
 		"draws":          pr.Draws,
 	})
+}
+
+const (
+	defaultHistoryLimit = 50
+	maxHistoryLimit     = 200
+)
+
+type ratingPoint struct {
+	CreatedAt time.Time `json:"created_at"`
+	Rating    float64   `json:"rating"`
+}
+
+// handleRatingHistory returns the player's display rating after each of
+// their latest rated games in one game, oldest first, for the profile chart.
+// Public like the current rating (handlePlayerRating): no ownership check.
+// Only display ratings are served; the hidden MMR stays in the service.
+//
+// GET /api/v1/players/{id}/ratings/{game_id}/history?limit=50 (max 200)
+func (h *Handler) handleRatingHistory(w http.ResponseWriter, r *http.Request) {
+	playerID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "invalid player id", http.StatusBadRequest)
+		return
+	}
+	gameID := chi.URLParam(r, "game_id")
+	if gameID == "" {
+		http.Error(w, "game_id is required", http.StatusBadRequest)
+		return
+	}
+	limit := queryInt(r, "limit", defaultHistoryLimit)
+	if limit <= 0 || limit > maxHistoryLimit {
+		http.Error(w, "limit must be between 1 and 200", http.StatusBadRequest)
+		return
+	}
+
+	history, err := h.store.ListMMRHistory(r.Context(), playerID, gameID)
+	if err != nil {
+		h.log.ErrorContext(r.Context(), "handler: rating history", "player_id", playerID, "game_id", sanitizeLog(gameID), "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+
+	start, points := displayHistory(rating.DefaultConfig(), history, limit)
+	writeJSON(w, map[string]any{
+		"player_id":    playerID.String(),
+		"game_id":      gameID,
+		"start_rating": start,
+		"points":       points,
+		"total":        len(history),
+	})
+}
+
+// displayHistory replays the display rating over a full MMR history, the way
+// the engine moves it after every rated game (starting at DefaultMMR, then
+// display += DisplayConvergenceRate * (mmr - display)). It returns the last
+// limit points and the display rating just before the first of them. The
+// replay runs forward over every row because each value depends on all the
+// earlier ones.
+func displayHistory(cfg rating.Config, history []store.MMRPoint, limit int) (float64, []ratingPoint) {
+	display := cfg.DefaultMMR
+	start := display
+	first := max(len(history)-limit, 0)
+	points := make([]ratingPoint, 0, len(history)-first)
+	for i, h := range history {
+		if i == first {
+			start = display
+		}
+		display += cfg.DisplayConvergenceRate * (h.MMRAfter - display)
+		if i >= first {
+			points = append(points, ratingPoint{CreatedAt: h.CreatedAt, Rating: display})
+		}
+	}
+	return start, points
 }
 
 // --- helpers -----------------------------------------------------------------

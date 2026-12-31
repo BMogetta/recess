@@ -108,6 +108,9 @@ export type PauseVoteResult = z.infer<typeof pauseVoteResultSchema>
 export const playerAchievementSchema = z.object({ "id": z.string(), "player_id": z.string(), "achievement_key": z.string(), "tier": z.number().int(), "progress": z.number().int(), "unlocked_at": z.string().datetime({ offset: true }) })
 export type PlayerAchievement = z.infer<typeof playerAchievementSchema>
 
+export const playerGameStatsSchema = z.object({ "game_id": z.string(), "games_played": z.number().int().gte(0), "wins": z.number().int().gte(0), "losses": z.number().int().gte(0), "draws": z.number().int().gte(0), "forfeits": z.number().int().gte(0), "cooperative": z.number().int().gte(0), "win_rate": z.number().gte(0).lte(1).optional(), "current_streak": z.number().int().gte(0), "best_streak": z.number().int().gte(0) }).describe("One player's record in one game. games_played counts every finished result (aborted ones excluded, cooperative ones included). win_rate (0 to 1) and the streaks only count competitive results (win, loss, draw, forfeit); win_rate is absent when there are none. A streak is consecutive wins.")
+export type PlayerGameStats = z.infer<typeof playerGameStatsSchema>
+
 export const playerMuteSchema = z.object({ "muter_id": z.string(), "muted_id": z.string(), "created_at": z.string().datetime({ offset: true }) })
 export type PlayerMute = z.infer<typeof playerMuteSchema>
 
@@ -122,6 +125,9 @@ export type PlayerSettingMap = z.infer<typeof playerSettingMapSchema>
 
 export const playerStatsSchema = z.object({ "player_id": z.string(), "total_games": z.number().int(), "wins": z.number().int(), "losses": z.number().int(), "draws": z.number().int(), "forfeits": z.number().int() })
 export type PlayerStats = z.infer<typeof playerStatsSchema>
+
+export const ratingPointSchema = z.object({ "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game.")
+export type RatingPoint = z.infer<typeof ratingPointSchema>
 
 export const readyVoteResultSchema = z.object({ "all_ready": z.boolean(), "ready_players": z.array(z.string()), "required": z.number().int() })
 export type ReadyVoteResult = z.infer<typeof readyVoteResultSchema>
@@ -334,6 +340,15 @@ export type GetPlayerStatsResponse = z.infer<typeof getPlayerStatsResponseSchema
 export const getQueueCooldownResponseSchema = z.object({ "retry_after_secs": z.number().int().gte(0).describe("Seconds left; 0 when the player may queue now."), "reason": z.enum(["no_show","declines"]).describe("no_show: missed the ready check of a ranked game. declines: declined or let expire too many match proposals. Absent with no cooldown.").optional() }).strict().describe("How long the player must wait before joining the ranked queue again: the longer of a no-show cooldown and a decline ban.")
 export type GetQueueCooldownResponse = z.infer<typeof getQueueCooldownResponseSchema>
 
+export const getRatingHistoryResponseSchema = z.object({
+  "player_id": z.string(),
+  "game_id": z.string(),
+  "start_rating": z.number(),
+  "points": z.array(ratingPointSchema),
+  "total": z.number().int().gte(0)
+})
+export type GetRatingHistoryResponse = z.infer<typeof getRatingHistoryResponseSchema>
+
 export const getRoomResponseSchema = z.object({
   "room": roomSchema,
   "players": z.array(roomPlayerSchema),
@@ -394,6 +409,12 @@ export const listNotificationsResponseSchema = z.object({
   "total": z.number().int()
 })
 export type ListNotificationsResponse = z.infer<typeof listNotificationsResponseSchema>
+
+export const listPlayerGameStatsResponseSchema = z.object({
+  "player_id": z.string(),
+  "games": z.array(playerGameStatsSchema)
+})
+export type ListPlayerGameStatsResponse = z.infer<typeof listPlayerGameStatsResponseSchema>
 
 export const listPlayerMatchesResponseSchema = z.object({
   "matches": z.array(matchHistoryEntrySchema),

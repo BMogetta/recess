@@ -59,6 +59,12 @@ type HistoryEntry struct {
 	Delta     float64
 }
 
+// MMRPoint is a player's MMR right after one rated game, from rating_history.
+type MMRPoint struct {
+	CreatedAt time.Time
+	MMRAfter  float64
+}
+
 // --- Interface ---------------------------------------------------------------
 
 type Store interface {
@@ -76,6 +82,11 @@ type Store interface {
 	// is false, rows for bot accounts are filtered out so human rankings are
 	// not distorted by the always-on backfill pool.
 	GetLeaderboard(ctx context.Context, gameID string, limit, offset, minGames int, includeBots bool) ([]*LeaderboardRow, error)
+
+	// ListMMRHistory returns every rating_history row of (playerID, gameID),
+	// oldest first. It is internal: MMR never leaves the service, callers
+	// turn it into display ratings.
+	ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID string) ([]MMRPoint, error)
 
 	// CountLeaderboard returns the total number of players eligible for the
 	// leaderboard. Mirrors GetLeaderboard's includeBots semantics.
@@ -188,6 +199,27 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 			return nil, fmt.Errorf("scan leaderboard row: %w", err)
 		}
 		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+func (s *pgStore) ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID string) ([]MMRPoint, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT created_at, mmr_after
+		FROM ratings.rating_history
+		WHERE player_id = $1 AND game_id = $2
+		ORDER BY created_at, id`, playerID, gameID)
+	if err != nil {
+		return nil, fmt.Errorf("list mmr history: %w", err)
+	}
+	defer rows.Close()
+	out := []MMRPoint{}
+	for rows.Next() {
+		var p MMRPoint
+		if err := rows.Scan(&p.CreatedAt, &p.MMRAfter); err != nil {
+			return nil, fmt.Errorf("list mmr history: scan: %w", err)
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }
