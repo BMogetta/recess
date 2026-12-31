@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/dead_letter_service.json",
+  "title": "DeadLetterService",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "string"
+    },
+    "available": {
+      "type": "boolean",
+      "description": "false when the service did not answer; its sources and dead letters are then empty."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "dead_letter_source.json"
+      }
+    },
+    "dead_letters": {
+      "type": "array",
+      "items": {
+        "$ref": "dead_letter.json"
+      }
+    }
+  },
+  "required": [
+    "service",
+    "available",
+    "sources",
+    "dead_letters"
+  ]
+}

@@ -268,6 +268,19 @@ when it did not and the API answered 503) is written after the publish, and
 `feedback_status_changed` (new status) after the status update; a failed
 write is logged and does not undo the action.
 
+Dead letters (`GET /api/v1/admin/dead-letters`, `POST
+/api/v1/admin/dead-letters/replay` and `/discard`, manager or owner): every
+replay or discard that reaches the owning service is recorded as
+`dead_letter_replayed` or `dead_letter_discarded`, target
+`<service>/<kind>/<source>/<id>`, with `outcome` (`ok`, `failed` when a
+replayed handler failed again, `not_found`, `invalid`, `unavailable`) and
+the owner's error. The API answers failures with a generic message (409,
+404, 400 or 502); the error itself is only in the audit row and in the
+listed entry. Requests rejected before reaching the owner (unknown service,
+missing fields) are not recorded. The owners' `deadletter.v1` gRPC servers
+have no authentication of their own, like every internal gRPC server: the
+network policy must only let user-service reach them.
+
 game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
 body `{"reason": "..."}`, reason required and at most 500 characters) as
 `session_force_closed` with the reason, through its task outbox in the same

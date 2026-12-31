@@ -303,7 +303,7 @@ func (w *Worker) processMessage(ctx context.Context, m redis.XMessage) {
 	}
 
 	if count >= int64(w.maxRetries) {
-		if w.toDLQ(settleCtx, m.ID, payload, carrier, err) {
+		if w.toDLQ(settleCtx, m.ID, payload, carrier, count, err) {
 			messagesProcessed.WithLabelValues(w.stream, w.group, ResultDLQ).Inc()
 		} else {
 			messagesProcessed.WithLabelValues(w.stream, w.group, ResultRetry).Inc()
@@ -336,16 +336,17 @@ func (w *Worker) deliveryCount(ctx context.Context, id string) (int64, error) {
 // toDLQ copies the entry to the DLQ stream and acks the original. It
 // reports whether the entry left the group's pending list.
 //
-// DLQ entry fields: payload, original_id, group, error, failed_at, plus the
+// DLQ entry fields: payload, original_id, group, error, attempts, failed_at, plus the
 // original trace fields (traceparent/tracestate) when present so the failed
 // trace can be found in Tempo.
-func (w *Worker) toDLQ(ctx context.Context, originalID string, payload []byte, carrier map[string]string, handlerErr error) bool {
+func (w *Worker) toDLQ(ctx context.Context, originalID string, payload []byte, carrier map[string]string, attempts int64, handlerErr error) bool {
 	values := map[string]any{
 		fieldPayload:  payload,
-		"original_id": originalID,
-		"group":       w.group,
-		"error":       handlerErr.Error(),
-		"failed_at":   time.Now().UTC().Format(time.RFC3339Nano),
+		dlqOriginalID: originalID,
+		dlqGroup:      w.group,
+		dlqError:      handlerErr.Error(),
+		dlqAttempts:   attempts,
+		dlqFailedAt:   time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	for k, v := range carrier {
 		values[k] = v

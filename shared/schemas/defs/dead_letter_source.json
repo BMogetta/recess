@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/dead_letter_source.json",
+  "title": "DeadLetterSource",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "stream",
+        "task"
+      ],
+      "description": "stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."
+    },
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "name"
+  ]
+}

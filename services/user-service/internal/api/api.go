@@ -20,7 +20,11 @@ import (
 
 // limiter rate-limits admin actions per actor and player writes per player;
 // nil disables it (tests).
-func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, limiter *sharedmw.ActorLimiter) http.Handler {
+func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, limiter *sharedmw.ActorLimiter, opts ...RouterOption) http.Handler {
+	var o routerOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
 	r.Use(otelchi.Middleware("user-service",
@@ -142,6 +146,16 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Get("/api/v1/admin/players", handleListPlayers(st))
 		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange), sharedmw.Audited(audit.ActionRoleChanged)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
 		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
+	})
+
+	// --- Admin: dead letters -------------------------------------------------
+	// Failed Streams events and archived Asynq tasks of every owning service
+	// (DeadLetterOwner); replays and discards are audited.
+	r.Group(func(r chi.Router) {
+		r.Use(requireRole(st, sharedmw.RoleManager))
+		r.Get("/api/v1/admin/dead-letters", handleListDeadLetters(o.deadLetterOwners))
+		r.With(validate("dead_letter_action.request")).Post("/api/v1/admin/dead-letters/replay", handleDeadLetterAction(st, o.deadLetterOwners, true))
+		r.With(validate("dead_letter_action.request")).Post("/api/v1/admin/dead-letters/discard", handleDeadLetterAction(st, o.deadLetterOwners, false))
 	})
 
 	// --- Player: reports -----------------------------------------------------

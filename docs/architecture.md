@@ -7,13 +7,13 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
 | `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080 |
-| `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | -- |
+| `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | 9081 (dead letters only) |
 | `user-service` | Profiles, friends, bans, mutes, reports, settings | 8082 | 9082 |
 | `chat-service` | Room messages, direct messages | 8083 | -- |
 | `ws-gateway` | WebSocket hub, real-time fan-out (room + player channels) | 8084 | -- |
 | `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
-| `notification-service` | In-app notifications, Redis event consumer | 8086 | -- |
-| `match-service` | Ranked matchmaking queue, match confirmation | 8087 | -- |
+| `notification-service` | In-app notifications, Redis event consumer | 8086 | 9086 (dead letters only) |
+| `match-service` | Ranked matchmaking queue, match confirmation | 8087 | 9087 (dead letters only) |
 
 ### Access tokens
 
@@ -45,7 +45,7 @@ Every service serves two probes on its HTTP port, with no Traefik route:
 |---------|------------------|-------------------|
 | `game-server` | Postgres, Redis | user-service: no request path waits on it |
 | `auth-service` | Postgres, Redis | |
-| `user-service` | Postgres, Redis | |
+| `user-service` | Postgres, Redis | the dead-letter owners: only the admin dead-letter view needs them, and it lists an owner that does not answer as unavailable |
 | `chat-service` | Postgres, Redis | user-service: only DM permission checks, which fail closed |
 | `ws-gateway` | Redis, user-service | game-server: only room sockets need it, and the game is down with it anyway |
 | `rating-service` | Postgres, Redis | |
