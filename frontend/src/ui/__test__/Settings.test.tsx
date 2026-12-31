@@ -580,7 +580,7 @@ describe('preferences', () => {
       within(select)
         .getAllByRole('option')
         .map(o => o.getAttribute('value')),
-    ).toEqual(['classic', 'tabletop', 'quiet', 'off'])
+    ).toEqual(['classic', 'tabletop', 'minimal', 'retro', 'off'])
     await act(async () => {
       fireEvent.change(select, { target: { value: 'tabletop' } })
     })

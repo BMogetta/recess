@@ -135,6 +135,28 @@ describe('setSettings', () => {
     expect(s.language).toBe('es')
   })
 
+  it('renames a cached quiet sound profile, from before the rename, to minimal', () => {
+    // A settings copy cached in the browser can predate the rename.
+    useSettingsStore
+      .getState()
+      .setSettings({ ...DEFAULT_SETTINGS, ui_sound_profile: 'quiet' as never })
+    expect(useSettingsStore.getState().settings.ui_sound_profile).toBe('minimal')
+
+    useSettingsStore.getState().hydrateSettings({
+      player_id: 'p1',
+      settings: { ui_sound_profile: 'quiet' as never },
+      updated_at: new Date().toISOString(),
+    })
+    expect(useSettingsStore.getState().settings.ui_sound_profile).toBe('minimal')
+  })
+
+  it('keeps the current sound profile values as they are', () => {
+    for (const profile of ['classic', 'tabletop', 'minimal', 'retro', 'off'] as const) {
+      useSettingsStore.getState().setSettings({ ...DEFAULT_SETTINGS, ui_sound_profile: profile })
+      expect(useSettingsStore.getState().settings.ui_sound_profile).toBe(profile)
+    }
+  })
+
   it('does not affect other store state', () => {
     const playerBefore = useAppStore.getState().player
 

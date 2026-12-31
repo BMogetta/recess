@@ -537,7 +537,8 @@ export function Settings({ onClose }: Props) {
                 options={[
                   { value: UiSoundProfile.Classic, label: t('settings.uiSoundProfileClassic') },
                   { value: UiSoundProfile.Tabletop, label: t('settings.uiSoundProfileTabletop') },
-                  { value: UiSoundProfile.Quiet, label: t('settings.uiSoundProfileQuiet') },
+                  { value: UiSoundProfile.Minimal, label: t('settings.uiSoundProfileMinimal') },
+                  { value: UiSoundProfile.Retro, label: t('settings.uiSoundProfileRetro') },
                   { value: UiSoundProfile.Off, label: t('settings.uiSoundProfileOff') },
                 ]}
                 onChange={v => change('ui_sound_profile', v as UiSoundProfile)}

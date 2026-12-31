@@ -1,0 +1,89 @@
+UI sounds (Settings > Sound > Interface sounds)
+
+Each file is named after its source, so a changed sound gets a new URL.
+Files were trimmed and loudness-matched for Recess; nothing else was changed
+unless noted. Files labelled "(quiet)" are quieter versions of their source.
+docs/credits.md lists the same sources.
+
+==============================================================================
+Source: Kenney Digital Audio, by Kenney (www.kenney.nl)
+URL: https://kenney.nl/assets/digital-audio
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  d-threetone1.mp3  (Digital: threeTone1; used for classic invite)
+  d-threetone2.mp3  (Digital: threeTone2; used for classic match_found)
+
+==============================================================================
+Source: Generated for Recess with a small synthesiser script
+Licence: Original work made for Recess, licensed with the project.
+
+  g-button-3.mp3  (Synth: button-3; used for retro button)
+  g-chat-receive-4.mp3  (Synth: chat receive-4; used for retro chat_receive)
+  g-chat-send-4.mp3  (Synth: chat send-4; used for retro chat_send)
+  g-error-2.mp3  (Synth: error-2; used for retro error)
+  g-friend-request-1.mp3  (Synth: friend request-1; used for retro friend_request)
+  g-invite-2.mp3  (Synth: invite-2; used for retro invite)
+  g-match-found-1.mp3  (Synth: match found-1; used for retro match_found)
+  g-notification-1.mp3  (Synth: notification-1; used for retro notification)
+  g-soft-dm-receive-1-min.mp3  (Synth: soft-dm receive-1 (quiet); used for minimal dm_receive)
+  g-soft-error-1-min.mp3  (Synth: soft-error-1 (quiet); used for minimal error)
+  g-soft-error-3-min.mp3  (Synth: soft-error-3 (quiet); used for classic error)
+  g-soft-friend-request-1-min.mp3  (Synth: soft-friend request-1 (quiet); used for minimal friend_request)
+  g-soft-match-found-1-min.mp3  (Synth: soft-match found-1 (quiet); used for minimal match_found)
+  g-soft-notification-2-min.mp3  (Synth: soft-notification-2 (quiet); used for minimal notification)
+  x-dm-send-1-down5-soft.mp3  (New: dm send-1, 5 semitones lower, quieter; used for retro dm_send)
+
+==============================================================================
+Source: Kenney Interface Sounds, by Kenney (www.kenney.nl)
+URL: https://kenney.nl/assets/interface-sounds
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  i-click-001.mp3  (Interface: click 001; used for classic button)
+  i-click-002-min.mp3  (Interface: click 002 (quiet); used for minimal button)
+  i-confirmation-001.mp3  (Interface: confirmation 001; used for classic notification)
+  i-confirmation-001-min.mp3  (Interface: confirmation 001 (quiet); used for minimal invite)
+  i-drop-003.mp3  (Interface: drop 003; used for classic dm_send)
+  i-glass-002.mp3  (Interface: glass 002; used for classic chat_receive)
+  i-question-004.mp3  (Interface: question 004; used for classic friend_request)
+
+==============================================================================
+Source: Kenney Impact Sounds, by Kenney (www.kenney.nl)
+URL: https://kenney.nl/assets/impact-sounds
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  m-impactbell-heavy-001.mp3  (Impact: impactBell heavy 001; used for tabletop invite)
+  m-impactbell-heavy-002.mp3  (Impact: impactBell heavy 002; used for tabletop friend_request)
+  m-impactglass-medium-000.mp3  (Impact: impactGlass medium 000; used for tabletop notification)
+  m-impactplank-medium-000.mp3  (Impact: impactPlank medium 000; used for tabletop dm_receive)
+  m-impactplank-medium-001.mp3  (Impact: impactPlank medium 001; used for tabletop dm_send)
+  m-impactplate-heavy-000.mp3  (Impact: impactPlate heavy 000; used for tabletop error)
+  m-impactsoft-medium-000.mp3  (Impact: impactSoft medium 000; used for tabletop chat_send)
+  m-impactwood-light-000.mp3  (Impact: impactWood light 000; used for tabletop button)
+  m-impactwood-light-003.mp3  (Impact: impactWood light 003; used for tabletop chat_receive)
+
+==============================================================================
+Source: The Essential Retro Video Game Sound Effects Collection [512 sounds], by Juhani Junkala (SubspaceAudio)
+URL: https://opengameart.org/content/512-sound-effects-8-bit-style
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  o-coin-double1.mp3  (8-bit: sfx coin double1; used for retro dm_receive)
+
+==============================================================================
+Source: Existing Recess asset: the room chat chime the app played before these files
+Licence: Origin unknown: it was in the project before sources were recorded. Replace it
+if its origin turns out to need terms the project cannot meet.
+
+  r-chat-chime.mp3  (Recess: chat-chime; used for classic dm_receive)
+  r-chat-chime-min.mp3  (Recess: chat-chime (quiet); used for minimal chat_receive)
+
+==============================================================================
+Source: Kenney Impact Sounds, by Kenney (www.kenney.nl), two files layered for Recess
+URL: https://kenney.nl/assets/impact-sounds
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  x-bell-double.mp3  (New: double bell (heavy 001 + 002); used for tabletop match_found)

@@ -103,7 +103,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 			t.Errorf("cursor_style %q: got %d, want 200", cursor, code)
 		}
 	}
-	for _, profile := range []string{"classic", "tabletop", "quiet", "off"} {
+	for _, profile := range []string{"classic", "tabletop", "minimal", "retro", "off"} {
 		if code := put(fmt.Sprintf(`{"ui_sound_profile":%q}`, profile)); code != http.StatusOK {
 			t.Errorf("ui_sound_profile %q: got %d, want 200", profile, code)
 		}
@@ -157,6 +157,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"hotkeys":{"global.chat":"` + strings.Repeat("M", 65) + `"}}`,
 		`{"single_key_shortcuts":"no"}`,
 		`{"ui_sound_profile":"loud"}`,
+		`{"ui_sound_profile":"quiet"}`,
 		`{"ui_sound_profile":true}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {

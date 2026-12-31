@@ -1,10 +1,12 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GAME_RENDERERS, GAME_SOUNDS } from '@/games/registry'
 import { rootAccessSounds } from '@/games/rootaccess'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { UiSoundProfile } from '@/lib/preferences'
 import { useSettingsStore } from '@/stores/settingsStore'
-import { CATALOG } from '../catalog'
+import { CATALOG, type SfxId } from '../catalog'
 import { sfx } from '../engine'
 import { defineGameSounds, playSound, SESSION_SOUND_EVENTS } from '../gameSounds'
 import { cueHasFile, cuesOf, playCue } from '../soundMap'
@@ -190,35 +192,104 @@ describe('UI sound profiles', () => {
     }
   })
 
-  it('classic gives every event its own slot', () => {
-    expect(UI_SOUND_PROFILES.classic).toEqual({
-      button: 'ui.click',
-      chat_send: 'chat.send',
-      chat_receive: 'chat.receive',
-      dm_send: 'chat.dm_send',
-      dm_receive: 'notification.dm',
-      invite: 'notification.invite',
-      friend_request: 'notification.friend_request',
-      notification: 'notification.generic',
-      match_found: 'queue.match_found',
-      error: 'ui.error',
-    })
-  })
+  // The owner's picks: one file per event, null where silence was chosen.
+  const PICKS: Record<string, Record<string, string | null>> = {
+    classic: {
+      button: 'i-click-001',
+      chat_send: null,
+      chat_receive: 'i-glass-002',
+      dm_send: 'i-drop-003',
+      dm_receive: 'r-chat-chime',
+      invite: 'd-threetone1',
+      friend_request: 'i-question-004',
+      notification: 'i-confirmation-001',
+      match_found: 'd-threetone2',
+      error: 'g-soft-error-3-min',
+    },
+    tabletop: {
+      button: 'm-impactwood-light-000',
+      chat_send: 'm-impactsoft-medium-000',
+      chat_receive: 'm-impactwood-light-003',
+      dm_send: 'm-impactplank-medium-001',
+      dm_receive: 'm-impactplank-medium-000',
+      invite: 'm-impactbell-heavy-001',
+      friend_request: 'm-impactbell-heavy-002',
+      notification: 'm-impactglass-medium-000',
+      match_found: 'x-bell-double',
+      error: 'm-impactplate-heavy-000',
+    },
+    minimal: {
+      button: 'i-click-002-min',
+      chat_send: null,
+      chat_receive: 'r-chat-chime-min',
+      dm_send: null,
+      dm_receive: 'g-soft-dm-receive-1-min',
+      invite: 'i-confirmation-001-min',
+      friend_request: 'g-soft-friend-request-1-min',
+      notification: 'g-soft-notification-2-min',
+      match_found: 'g-soft-match-found-1-min',
+      error: 'g-soft-error-1-min',
+    },
+    retro: {
+      button: 'g-button-3',
+      chat_send: 'g-chat-send-4',
+      chat_receive: 'g-chat-receive-4',
+      dm_send: 'x-dm-send-1-down5-soft',
+      dm_receive: 'o-coin-double1',
+      invite: 'g-invite-2',
+      friend_request: 'g-friend-request-1',
+      notification: 'g-notification-1',
+      match_found: 'g-match-found-1',
+      error: 'g-error-2',
+    },
+  }
 
-  it('tabletop only uses table sounds that have files', () => {
-    for (const [event, cue] of Object.entries(UI_SOUND_PROFILES.tabletop)) {
-      expect(cueHasFile(cue), event).toBe(true)
+  it.each(Object.entries(PICKS))('%s plays the picked file for every event', (profile, picks) => {
+    const map = UI_SOUND_PROFILES[profile as UiSoundProfile]
+    for (const event of UI_SOUND_EVENTS) {
+      const cue = map[event]
+      const file = picks[event]
+      if (file === null) {
+        expect(cue, event).toBeNull()
+      } else {
+        expect(cueHasFile(cue), event).toBe(true)
+        expect(CATALOG[cue as SfxId], event).toBe(`/sfx/ui/${file}.mp3`)
+      }
     }
   })
 
-  it('quiet keeps only the events that need attention', () => {
-    const audible = Object.entries(UI_SOUND_PROFILES.quiet)
-      .filter(([, cue]) => cue !== null)
+  it('self-hosts every UI file, with its source in the licence file', () => {
+    const dir = resolve(__dirname, '../../../../public/sfx/ui')
+    const licence = readFileSync(resolve(dir, 'LICENSE.txt'), 'utf8')
+    const urls = new Set(
+      Object.values(UI_SOUND_PROFILES).flatMap(map =>
+        cuesOf(map).map(cue => CATALOG[cue] as string),
+      ),
+    )
+    const shipped = readdirSync(dir).filter(f => f.endsWith('.mp3'))
+    expect([...urls].map(u => u.replace('/sfx/ui/', '')).sort()).toEqual(shipped.sort())
+    for (const file of shipped) expect(licence, file).toContain(file)
+  })
+
+  it("minimal keeps every event but the player's own sends", () => {
+    const silent = Object.entries(UI_SOUND_PROFILES.minimal)
+      .filter(([, cue]) => cue === null)
       .map(([event]) => event)
       .sort()
-    expect(audible).toEqual(
-      ['dm_receive', 'invite', 'friend_request', 'notification', 'match_found', 'error'].sort(),
-    )
+    expect(silent).toEqual(['chat_send', 'dm_send'])
+  })
+
+  it('plays a stored quiet profile, from before the rename, as minimal', () => {
+    expect(uiSoundMap('quiet')).toBe(UI_SOUND_PROFILES.minimal)
+    setSettings({ ui_sound_profile: 'quiet' as never })
+    playUiSound('dm_receive')
+    expect(play).toHaveBeenCalledWith('ui.minimal.dm_receive', { category: 'notification' })
+  })
+
+  it('plays the retro profile', () => {
+    setSettings({ ui_sound_profile: 'retro' })
+    playUiSound('match_found')
+    expect(play).toHaveBeenCalledWith('ui.retro.match_found', { category: 'queue' })
   })
 
   it('keeps sends and errors off the notification channel', () => {
@@ -246,7 +317,7 @@ describe('UI sound profiles', () => {
     playErrorSound(t0)
     playErrorSound(t0 + ERROR_SOUND_GAP_MS - 1)
     expect(play).toHaveBeenCalledTimes(1)
-    expect(play).toHaveBeenCalledWith('card.discard', { category: 'ui' })
+    expect(play).toHaveBeenCalledWith('ui.tabletop.error', { category: 'ui' })
     playErrorSound(t0 + ERROR_SOUND_GAP_MS)
     expect(play).toHaveBeenCalledTimes(2)
   })
@@ -254,7 +325,9 @@ describe('UI sound profiles', () => {
   it('plays the stored profile with each event keeping its own channel', () => {
     setSettings({ ui_sound_profile: 'tabletop' })
     playUiSound('dm_receive')
-    expect(play).toHaveBeenCalledWith('chip.handle', { category: UI_SOUND_CATEGORY.dm_receive })
+    expect(play).toHaveBeenCalledWith('ui.tabletop.dm_receive', {
+      category: UI_SOUND_CATEGORY.dm_receive,
+    })
     expect(UI_SOUND_CATEGORY.dm_receive).toBe('notification')
   })
 
@@ -283,7 +356,7 @@ describe('UI sound profiles', () => {
     expect(play).not.toHaveBeenCalled()
     document.getElementById('page')!.remove()
     document.getElementById('app')!.click()
-    expect(play).toHaveBeenCalledWith('chip.place', { category: 'ui' })
+    expect(play).toHaveBeenCalledWith('ui.tabletop.button', { category: 'ui' })
     stop()
     play.mockClear()
     document.getElementById('app')!.click()

@@ -109,10 +109,25 @@ export type EmojiSkinTone = (typeof EmojiSkinTone)[keyof typeof EmojiSkinTone]
 export const UiSoundProfile = {
   Classic: 'classic',
   Tabletop: 'tabletop',
-  Quiet: 'quiet',
+  Minimal: 'minimal',
+  Retro: 'retro',
   Off: 'off',
 } as const
 export type UiSoundProfile = (typeof UiSoundProfile)[keyof typeof UiSoundProfile]
+
+/**
+ * Stored profile values that were renamed, with their current value. A
+ * settings copy cached in the browser before the rename still holds them;
+ * user-service rewrites its own stored copies.
+ */
+const RENAMED_UI_SOUND_PROFILES: Readonly<Record<string, UiSoundProfile>> = {
+  quiet: UiSoundProfile.Minimal,
+}
+
+/** The current name of a stored profile value; other values pass through. */
+export function normalizeUiSoundProfile(profile: string | undefined): string | undefined {
+  return (profile !== undefined && RENAMED_UI_SOUND_PROFILES[profile]) || profile
+}
 
 export const AllowGameInvites = {
   Anyone: 'anyone',

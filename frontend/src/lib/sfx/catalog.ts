@@ -2,40 +2,38 @@
  * SFX asset catalog — single source of truth for all UI sound URLs.
  *
  * ## Adding a new sound
- * 1. Upload the file to UploadThing (or any CDN with stable URLs).
- * 2. Add the URL to the appropriate category below.
+ * 1. Self-host the file under `frontend/public/` (UI sounds live in
+ *    `public/sfx/ui/`, with their sources in its `LICENSE.txt`) or upload it
+ *    to a CDN with stable URLs.
+ * 2. Add the URL to the appropriate category below. Self-hosted files use a
+ *    root-relative URL (`/sfx/ui/<file>.mp3`).
  * 3. Name the key in a sound map: a game's `sounds.ts` or a UI sound profile
  *    (`uiSounds.ts`). Feature code never plays a key directly.
  *
  * ## Naming convention
  * Keys follow `{category}.{action}` dot notation:
- *   - chat.*           — messaging sounds (room chat, DMs)
- *   - notification.*   — alerts (friend request, invite, generic)
  *   - game.*           — abstract game state (turn, win, lose, round end, start)
  *   - card.*           — physical card interactions (play, draw, shuffle)
  *   - chip.*           — chip / token interactions (score, accumulate)
  *   - dice.* / die.*   — dice interactions (shake, throw)
- *   - ui.*             — generic UI interactions (click, toggle, error)
- *   - queue.*          — matchmaking events
+ *   - ui.{profile}.*   - the UI sound profiles' files, one key per event
+ *                        (`ui.classic.button`)
  *
  * ## URL requirements
  * - Must be a direct link to an audio file (mp3, ogg, wav).
- * - Must support CORS (UploadThing, S3, Cloudflare R2 all do).
+ * - A CDN URL must support CORS (UploadThing, S3, Cloudflare R2 all do) and
+ *   its host must be in the CSP `connect-src`; self-hosted files are
+ *   same-origin and need neither.
+ * - The engine caches each URL for good (Cache API), so a changed sound gets
+ *   a new URL: self-hosted files are named after their source, never after
+ *   the slot they fill.
  * - Prefer short files (<100KB) to keep cache small.
  */
 
+/** Root-relative URL of a self-hosted UI sound in `public/sfx/ui/`. */
+const ui = (file: string) => `/sfx/ui/${file}.mp3`
+
 const CATALOG = {
-  // -- Chat ------------------------------------------------------------------
-  'chat.send': '',
-  'chat.receive': 'https://l4kdz58q3w.ufs.sh/f/emSxdi95EKfJlzzTPoHAqPzRYN6uLM3mEfoOhTtnbW59BreZ',
-  'chat.dm_send': '',
-
-  // -- Notifications ---------------------------------------------------------
-  'notification.dm': '',
-  'notification.invite': '',
-  'notification.friend_request': '',
-  'notification.generic': '',
-
   // -- Game (abstract state) -------------------------------------------------
   'game.card_play': [''] as readonly string[],
   'game.card_draw': [''] as readonly string[],
@@ -150,12 +148,49 @@ const CATALOG = {
     'https://l4kdz58q3w.ufs.sh/f/emSxdi95EKfJhK8nVOZJj3ADCI5xnrFQigRyEUV7wHZpmNOf',
   ] as readonly string[],
 
-  // -- UI --------------------------------------------------------------------
-  'ui.click': '',
-  'ui.error': '',
+  // -- UI sound profiles (uiSounds.ts) ---------------------------------------
+  // Sources and licences: public/sfx/ui/LICENSE.txt and docs/credits.md.
+  // Events a profile keeps silent have no key.
+  'ui.classic.button': ui('i-click-001'),
+  'ui.classic.chat_receive': ui('i-glass-002'),
+  'ui.classic.dm_send': ui('i-drop-003'),
+  'ui.classic.dm_receive': ui('r-chat-chime'),
+  'ui.classic.invite': ui('d-threetone1'),
+  'ui.classic.friend_request': ui('i-question-004'),
+  'ui.classic.notification': ui('i-confirmation-001'),
+  'ui.classic.match_found': ui('d-threetone2'),
+  'ui.classic.error': ui('g-soft-error-3-min'),
 
-  // -- Queue -----------------------------------------------------------------
-  'queue.match_found': '',
+  'ui.tabletop.button': ui('m-impactwood-light-000'),
+  'ui.tabletop.chat_send': ui('m-impactsoft-medium-000'),
+  'ui.tabletop.chat_receive': ui('m-impactwood-light-003'),
+  'ui.tabletop.dm_send': ui('m-impactplank-medium-001'),
+  'ui.tabletop.dm_receive': ui('m-impactplank-medium-000'),
+  'ui.tabletop.invite': ui('m-impactbell-heavy-001'),
+  'ui.tabletop.friend_request': ui('m-impactbell-heavy-002'),
+  'ui.tabletop.notification': ui('m-impactglass-medium-000'),
+  'ui.tabletop.match_found': ui('x-bell-double'),
+  'ui.tabletop.error': ui('m-impactplate-heavy-000'),
+
+  'ui.minimal.button': ui('i-click-002-min'),
+  'ui.minimal.chat_receive': ui('r-chat-chime-min'),
+  'ui.minimal.dm_receive': ui('g-soft-dm-receive-1-min'),
+  'ui.minimal.invite': ui('i-confirmation-001-min'),
+  'ui.minimal.friend_request': ui('g-soft-friend-request-1-min'),
+  'ui.minimal.notification': ui('g-soft-notification-2-min'),
+  'ui.minimal.match_found': ui('g-soft-match-found-1-min'),
+  'ui.minimal.error': ui('g-soft-error-1-min'),
+
+  'ui.retro.button': ui('g-button-3'),
+  'ui.retro.chat_send': ui('g-chat-send-4'),
+  'ui.retro.chat_receive': ui('g-chat-receive-4'),
+  'ui.retro.dm_send': ui('x-dm-send-1-down5-soft'),
+  'ui.retro.dm_receive': ui('o-coin-double1'),
+  'ui.retro.invite': ui('g-invite-2'),
+  'ui.retro.friend_request': ui('g-friend-request-1'),
+  'ui.retro.notification': ui('g-notification-1'),
+  'ui.retro.match_found': ui('g-match-found-1'),
+  'ui.retro.error': ui('g-error-2'),
 } as const satisfies Record<string, string | readonly string[]>
 
 export type SfxId = keyof typeof CATALOG

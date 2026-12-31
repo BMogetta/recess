@@ -69,3 +69,29 @@ pointer size and contrast settings.
   are a Figma document only.
 - [Bibata](https://github.com/ful1e5/Bibata_Cursor): GPL-3.0; the
   permissive CC0 sets above cover the same states.
+
+## UI sounds
+
+The interface sound profiles (Settings > Sound > Interface sounds) play files
+self-hosted in `frontend/public/sfx/ui/`. Its `LICENSE.txt` lists every file
+with its source, licence and the events it plays; which file each event plays
+in each profile is in [ui-sounds.md](frontend/ui-sounds.md). The files were
+trimmed and loudness-matched for Recess, and some are quieter versions
+(`-min`) or layered from two source files.
+
+| Source | Author | Licence | Files (prefix) |
+|--------|--------|---------|----------------|
+| [Interface Sounds](https://kenney.nl/assets/interface-sounds) | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `i-` |
+| [Digital Audio](https://kenney.nl/assets/digital-audio) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `d-` |
+| [Impact Sounds](https://kenney.nl/assets/impact-sounds) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `m-`, and `x-bell-double` (two Impact Sounds bells layered) |
+| [The Essential Retro Video Game Sound Effects Collection [512 sounds]](https://opengameart.org/content/512-sound-effects-8-bit-style) | Juhani Junkala (SubspaceAudio) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `o-` |
+| Generated for Recess with a small synthesiser script | Recess | Original work, under the project licence | `g-`, and `x-dm-send-1-down5-soft` |
+| The room chat chime the app played before these files | Unknown | Unknown: an existing Recess asset whose origin was not recorded | `r-chat-chime`, `r-chat-chime-min` |
+
+CC0 needs no attribution; it is given here. No CC BY or share-alike material
+is used. The chat chime is the one file without a known source: replace it if
+its origin turns out to carry terms the project cannot meet.
+
+The card, chip and dice files the games play (served from the sound CDN, see
+`frontend/src/lib/sfx/catalog.ts`) are byte-identical to the files of Kenney's
+[Casino Audio](https://kenney.nl/assets/casino-audio), CC0 1.0.

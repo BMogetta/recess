@@ -2,10 +2,11 @@
  * SFX playback engine with persistent Cache API storage.
  *
  * ## How it works
- * 1. `sfx.play('chat.receive')` is called from any component.
+ * 1. `sfx.play('card.play')` is called from a sound map (soundMap.ts).
  * 2. The engine checks the browser Cache API (`tf-sfx-v1`) for the audio.
  *    - Cache hit  → decode + play instantly (no network).
- *    - Cache miss → fetch from CDN, store in cache, decode + play.
+ *    - Cache miss → fetch the URL (a CDN, or same origin for files under
+ *      `public/`), store in cache, decode + play.
  *    - No Cache API (insecure context such as plain http on a LAN IP, or a
  *      browser that refuses storage) → plain fetch; the decoded buffer still
  *      lives in the in-session cache below.

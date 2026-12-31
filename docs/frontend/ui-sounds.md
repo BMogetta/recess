@@ -3,8 +3,9 @@
 The app outside a game plays ten fixed UI events. Each UI sound profile
 (`ui_sound_profile`, Settings > Sound > Interface) maps every one of them to a
 catalog key or to silence. The events, categories and profiles live in
-`frontend/src/lib/sfx/uiSounds.ts`; the files live in
-`frontend/src/lib/sfx/catalog.ts`. How the engine, categories and sound maps
+`frontend/src/lib/sfx/uiSounds.ts`; the catalog keys
+(`ui.{profile}.{event}`) live in `frontend/src/lib/sfx/catalog.ts` and point
+at files self-hosted in `frontend/public/sfx/ui/`. How the engine, categories and sound maps
 work is in [sound.md](sound.md).
 
 ## Events and trigger points
@@ -35,41 +36,44 @@ What the category means:
 
 Warning and info toasts (rate limit, maintenance, gateway notices) do not
 play `error`. Notifications are not held back while a game page is open, so
-an achievement can sound next to the game over cues. Every table file in
-`tabletop` is also used by some game (for example `card.discard` for
-`error`), so a profile file can sound like a game move.
+an achievement can sound next to the game over cues.
 
 ## Current file per profile
 
-"Slot" means the catalog key exists with an empty URL: the event is silent
-until a file is added there. A dash means the profile maps the event to
-silence on purpose.
+Each cell is the file in `frontend/public/sfx/ui/` (without `.mp3`) that the
+event plays, through the catalog key `ui.{profile}.{event}`. A dash means the
+profile maps the event to silence on purpose. Sources and licences:
+`frontend/public/sfx/ui/LICENSE.txt` and [credits](../credits.md#ui-sounds).
 
-| Event | `classic` (default) | `tabletop` | `quiet` | `off` |
-|---|---|---|---|---|
-| `button` | `ui.click` (slot) | `chip.place` | - | - |
-| `chat_send` | `chat.send` (slot) | `card.play` | - | - |
-| `chat_receive` | `chat.receive` | `card.draw` | - | - |
-| `dm_send` | `chat.dm_send` (slot) | `chip.stack` | - | - |
-| `dm_receive` | `notification.dm` (slot) | `chip.handle` | `notification.dm` (slot) | - |
-| `invite` | `notification.invite` (slot) | `chip.collide` | `notification.invite` (slot) | - |
-| `friend_request` | `notification.friend_request` (slot) | `card.deal` | `notification.friend_request` (slot) | - |
-| `notification` | `notification.generic` (slot) | `dice.grab` | `notification.generic` (slot) | - |
-| `match_found` | `queue.match_found` (slot) | `card.shuffle` | `queue.match_found` (slot) | - |
-| `error` | `ui.error` (slot) | `card.discard` | `ui.error` (slot) | - |
+| Event | `classic` (default) | `tabletop` | `minimal` | `retro` | `off` |
+|---|---|---|---|---|---|
+| `button` | `i-click-001` | `m-impactwood-light-000` | `i-click-002-min` | `g-button-3` | - |
+| `chat_send` | - | `m-impactsoft-medium-000` | - | `g-chat-send-4` | - |
+| `chat_receive` | `i-glass-002` | `m-impactwood-light-003` | `r-chat-chime-min` | `g-chat-receive-4` | - |
+| `dm_send` | `i-drop-003` | `m-impactplank-medium-001` | - | `x-dm-send-1-down5-soft` | - |
+| `dm_receive` | `r-chat-chime` | `m-impactplank-medium-000` | `g-soft-dm-receive-1-min` | `o-coin-double1` | - |
+| `invite` | `d-threetone1` | `m-impactbell-heavy-001` | `i-confirmation-001-min` | `g-invite-2` | - |
+| `friend_request` | `i-question-004` | `m-impactbell-heavy-002` | `g-soft-friend-request-1-min` | `g-friend-request-1` | - |
+| `notification` | `i-confirmation-001` | `m-impactglass-medium-000` | `g-soft-notification-2-min` | `g-notification-1` | - |
+| `match_found` | `d-threetone2` | `x-bell-double` | `g-soft-match-found-1-min` | `g-match-found-1` | - |
+| `error` | `g-soft-error-3-min` | `m-impactplate-heavy-000` | `g-soft-error-1-min` | `g-error-2` | - |
 
-`quiet` shares the classic slots, so a file chosen for a classic slot sounds
-in both. To give a profile a different file, add a new catalog key and point
-the profile at it.
+`minimal` replaced the `quiet` profile (alerts only). A stored `quiet` reads
+as `minimal`: migration `031` rewrote the rows in user-service's settings,
+user-service reads a leftover `quiet` as `minimal`, and the frontend renames
+a `quiet` in its cached settings on load.
 
 ## Changing a sound
 
-1. Add the file URL to its key in `catalog.ts` (sources and licences:
-   [audio-assets.md](audio-assets.md)). Filling a slot makes every profile
-   that uses it audible.
-2. To use another key for an event, change the profile's entry in
-   `UI_SOUND_PROFILES`.
+1. Add the file to `frontend/public/sfx/ui/`, named after its source (the
+   engine caches every URL for good, so a changed sound needs a new file
+   name), and record its source and licence in that folder's `LICENSE.txt`
+   and in [credits](../credits.md#ui-sounds).
+2. Point the event's key `ui.{profile}.{event}` in `catalog.ts` at it, or
+   add the key when the event was silent and set it in `UI_SOUND_PROFILES`.
 3. Update the table above.
 
 `src/lib/sfx/__tests__/soundMaps.test.ts` fails if a profile misses one of
-the ten events or names a key that is not in the catalog.
+the ten events, names a key that is not in the catalog, plays another file
+than the table above, or if a file in `public/sfx/ui/` is unused or missing
+from its `LICENSE.txt`.
