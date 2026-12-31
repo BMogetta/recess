@@ -33,6 +33,16 @@ describe('GamesPreview', () => {
     }
   }
 
+  it('renders the solo run chrome with no pause, then its summary', () => {
+    render(<GamesPreview game='solo' scenario='mid' theme='dark' onChange={vi.fn()} />)
+    expect(screen.getByTestId('preview-solo')).toBeInTheDocument()
+    expect(screen.queryByTestId('pause-btn')).toBeNull()
+    expect(screen.getByTestId('game-status')).toHaveTextContent('Your turn')
+    fireEvent.click(screen.getByTestId('preview-solo-victory'))
+    expect(screen.getByTestId('match-summary-score')).toHaveTextContent('Score 42/42')
+    expect(screen.getByTestId('rematch-btn')).toHaveTextContent('Play again')
+  })
+
   it('applies the selected theme to the document and restores it on unmount', () => {
     document.documentElement.setAttribute('data-theme', 'slate')
     const { rerender, unmount } = render(

@@ -427,6 +427,8 @@
     "rematch": "Revancha",
     "rematchVotes": "Revancha ({{current}}/{{total}} votaron)",
     "rematchWaiting": "Esperando al oponente… ({{current}}/{{total}})",
+    "playAgain": "Jugar de nuevo",
+    "playAgainStarting": "Iniciando la siguiente partida...",
     "spectating": "Espectando",
     "turnNumber": "Turno {{n}}",
     "viewRules": "? Reglas",
@@ -435,6 +437,8 @@
     "opponentOffline": "Oponente desconectado",
     "forfeitTitle": "¿Rendirse?",
     "forfeitDesc": "Serás registrado como perdedor. Tu oponente gana.",
+    "forfeitTitleSolo": "¿Terminar esta partida?",
+    "forfeitDescSolo": "Tu partida termina ahora y se registra como derrota.",
     "forfeiting": "Rindiéndose...",
     "forfeit": "Rendirse",
     "backToLobby": "Volver al lobby",
@@ -457,17 +461,25 @@
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
     },
+    "solo": {
+      "title": "Resultado en solitario",
+      "victory": "Victoria",
+      "defeat": "Derrota",
+      "completed": "Partida completada"
+    },
     "status": {
       "paused": "Partida pausada",
       "watching": "Espectando...",
       "youWon": "¡Ganaste!",
-      "youLost": "Perdiste."
+      "youLost": "Perdiste.",
+      "soloWaiting": "Esperando al juego..."
     },
     "noRenderer": "No hay vista disponible para el juego: {{game}}",
     "loadingScreen": {
       "loading": "Cargando...",
       "loadingPct": "Cargando {{pct}}%",
       "waiting": "Esperando al oponente...",
+      "waitingSolo": "Iniciando tu partida...",
       "ready": "{{ready}} / {{required}} listos",
       "backToLobby": "← Volver al lobby"
     },
@@ -547,6 +559,8 @@
     },
     "summary": {
       "matchOver": "Fin de la partida",
+      "soloOver": "Fin de la partida en solitario",
+      "soloScore": "Puntuación {{score}}/{{max}}",
       "youWon": "Ganaste",
       "playerWon": "Gana {{name}}",
       "draw": "Empate",

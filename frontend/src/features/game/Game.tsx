@@ -24,13 +24,14 @@ import { PauseVoteOverlay } from './components/PauseVoteOverlay'
 import { SurrenderModal } from './components/SurrenderModal'
 import { SuspendedScreen } from './components/SuspendedScreen'
 import styles from './Game.module.css'
+import { canVotePause, gameStatusText } from './game-status'
 import { useGameSession } from './hooks/useGameSession'
 import { useGameSocket } from './hooks/useGameSocket'
 import { usePauseResume } from './hooks/usePauseResume'
 import { useQuickReactions } from './hooks/useQuickReactions'
 import { useRatingChange } from './hooks/useRatingChange'
 import { useRematch } from './hooks/useRematch'
-import { type TeamResult, teamSummary } from './team-result'
+import type { TeamResult } from './team-result'
 import { GameTopBarSlotContext } from './top-bar-slot'
 
 export function Game({ sessionId }: { sessionId: string }) {
@@ -49,7 +50,7 @@ export function Game({ sessionId }: { sessionId: string }) {
     isOver: boolean
     winnerId: string | null
     isDraw: boolean
-    /** Set only for cooperative games. */
+    /** Set only for sessions against the game (cooperative games, solo runs). */
     team: TeamResult | null
   }>({ isOver: false, winnerId: null, isDraw: false, team: null })
 
@@ -228,6 +229,8 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   // --- Derived state ---------------------------------------------------------
 
+  const isSolo = session.solo === true
+
   const isMyTurn =
     !isSpectator &&
     gameData.current_player_id === player.id &&
@@ -235,32 +238,25 @@ export function Game({ sessionId }: { sessionId: string }) {
     !session.finished_at &&
     !pauseResume.isSuspended
 
-  const canPause =
-    !isSpectator && !gameOver.isOver && !pauseResume.isSuspended && !pauseResume.votedPause
+  const canPause = canVotePause({
+    isSolo,
+    isSpectator,
+    isOver: gameOver.isOver,
+    isSuspended: pauseResume.isSuspended,
+    votedPause: pauseResume.votedPause,
+  })
   const canResume =
     !isSpectator && pauseResume.isSuspended && !pauseResume.votedResume && !gameOver.isOver
 
-  let statusText = ''
-  if (gameOver.team) {
-    // Cooperative: the whole table won or lost together.
-    statusText = teamSummary(t, session.game_id, gameOver.team)
-  } else if (isSpectator) {
-    if (pauseResume.isSuspended) statusText = t('game.status.paused')
-    else if (gameOver.winnerId) statusText = t('game.gameOver')
-    else if (gameOver.isDraw) statusText = t('game.draw')
-    else statusText = t('game.status.watching')
-  } else if (pauseResume.isSuspended) {
-    statusText = t('game.status.paused')
-  } else if (gameOver.winnerId) {
-    statusText =
-      gameOver.winnerId === player.id ? t('game.status.youWon') : t('game.status.youLost')
-  } else if (gameOver.isDraw) {
-    statusText = t('game.draw')
-  } else if (isMyTurn) {
-    statusText = t('game.yourTurn')
-  } else {
-    statusText = t('game.opponentTurn')
-  }
+  const statusText = gameStatusText(t, {
+    gameId: session.game_id,
+    localPlayerId: player.id,
+    isSpectator,
+    isSuspended: pauseResume.isSuspended,
+    isMyTurn,
+    isSolo,
+    gameOver,
+  })
 
   const Renderer = GAME_RENDERERS[session.game_id]
 
@@ -376,11 +372,12 @@ export function Game({ sessionId }: { sessionId: string }) {
             players={roomPlayers}
             localPlayerId={player.id}
             isSpectator={isSpectator}
-            result={gameOver}
+            result={{ ...gameOver, solo: isSolo }}
             rating={ratingChange}
             actions={{
               isSpectator,
               isRanked: session.mode === 'ranked',
+              isSolo,
               votedRematch: rematch.votedRematch,
               rematchVotes: rematch.rematchVotes,
               totalPlayers: rematch.totalPlayers,
@@ -403,6 +400,7 @@ export function Game({ sessionId }: { sessionId: string }) {
             if (blocker.status === 'blocked') blocker.reset()
           }}
           isPending={surrender.isPending}
+          isSolo={isSolo}
         />
       )}
     </div>

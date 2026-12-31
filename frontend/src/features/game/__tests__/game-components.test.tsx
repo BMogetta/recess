@@ -222,6 +222,22 @@ describe('GameOverActions', () => {
     expect(onViewReplay).toHaveBeenCalledTimes(1)
   })
 
+  it('reads Play again in a solo run, without a vote count', () => {
+    const { rerender } = render(<GameOverActions {...defaults} totalPlayers={1} isSolo={true} />)
+    expect(screen.getByTestId('rematch-btn')).toHaveTextContent('Play again')
+    rerender(
+      <GameOverActions
+        {...defaults}
+        totalPlayers={1}
+        rematchVotes={1}
+        votedRematch={true}
+        isSolo={true}
+      />,
+    )
+    expect(screen.getByTestId('rematch-btn')).toHaveTextContent('Starting the next run...')
+    expect(screen.getByTestId('rematch-btn')).not.toHaveTextContent('1/1')
+  })
+
   it('shows rematch button for participants', () => {
     render(<GameOverActions {...defaults} />)
     expect(screen.getByTestId('rematch-btn')).toBeInTheDocument()

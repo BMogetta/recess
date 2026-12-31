@@ -427,6 +427,8 @@
     "rematch": "Rematch",
     "rematchVotes": "Rematch ({{current}}/{{total}} voted)",
     "rematchWaiting": "Waiting for opponent… ({{current}}/{{total}})",
+    "playAgain": "Play again",
+    "playAgainStarting": "Starting the next run...",
     "spectating": "Spectating",
     "turnNumber": "Turn {{n}}",
     "viewRules": "? Rules",
@@ -435,6 +437,8 @@
     "opponentOffline": "Opponent offline",
     "forfeitTitle": "Forfeit game?",
     "forfeitDesc": "You will be recorded as the loser. Your opponent wins.",
+    "forfeitTitleSolo": "End this run?",
+    "forfeitDescSolo": "Your run ends now and is recorded as a defeat.",
     "forfeiting": "Forfeiting...",
     "forfeit": "Forfeit",
     "backToLobby": "Back to Lobby",
@@ -457,17 +461,25 @@
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
     },
+    "solo": {
+      "title": "Solo result",
+      "victory": "Victory",
+      "defeat": "Defeat",
+      "completed": "Run complete"
+    },
     "status": {
       "paused": "Game paused",
       "watching": "Watching...",
       "youWon": "You won!",
-      "youLost": "You lost."
+      "youLost": "You lost.",
+      "soloWaiting": "Waiting for the game..."
     },
     "noRenderer": "No renderer available for game: {{game}}",
     "loadingScreen": {
       "loading": "Loading...",
       "loadingPct": "Loading {{pct}}%",
       "waiting": "Waiting for opponent...",
+      "waitingSolo": "Starting your run...",
       "ready": "{{ready}} / {{required}} ready",
       "backToLobby": "← Back to Lobby"
     },
@@ -547,6 +559,8 @@
     },
     "summary": {
       "matchOver": "Match over",
+      "soloOver": "Solo run over",
+      "soloScore": "Score {{score}}/{{max}}",
       "youWon": "You won",
       "playerWon": "{{name}} wins",
       "draw": "Draw",

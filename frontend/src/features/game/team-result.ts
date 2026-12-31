@@ -22,9 +22,12 @@ export function asTeamResult(value: unknown): TeamResult | null {
   return null
 }
 
-/** Localized title of a team outcome ("Team victory", ...). */
-export function teamOutcomeLabel(t: TFunction, team: TeamResult): string {
-  return t(`game.team.${team.outcome}`)
+/**
+ * Localized title of a team outcome ("Team victory", ...). A solo run has no
+ * team, so it reads "Victory", "Defeat" or "Run complete".
+ */
+export function teamOutcomeLabel(t: TFunction, team: TeamResult, solo = false): string {
+  return t(solo ? `game.solo.${team.outcome}` : `game.team.${team.outcome}`)
 }
 
 /** Localized rating label for a team score, when the game defines one. */
@@ -34,10 +37,10 @@ export function teamRatingLabel(t: TFunction, gameId: string, team: TeamResult):
 }
 
 /** One-line summary for status regions: "Team victory: 25/25 (Perfect ...)". */
-export function teamSummary(t: TFunction, gameId: string, team: TeamResult): string {
+export function teamSummary(t: TFunction, gameId: string, team: TeamResult, solo = false): string {
   const rating = teamRatingLabel(t, gameId, team)
   const base = t('game.team.summary', {
-    outcome: teamOutcomeLabel(t, team),
+    outcome: teamOutcomeLabel(t, team, solo),
     score: team.score,
     max: team.max_score,
   })

@@ -7,9 +7,11 @@ interface Props {
   onConfirm: () => void
   onCancel: () => void
   isPending: boolean
+  /** A solo run: there is no opponent to win, the run ends as a defeat. */
+  isSolo?: boolean
 }
 
-export function SurrenderModal({ onConfirm, onCancel, isPending }: Props) {
+export function SurrenderModal({ onConfirm, onCancel, isPending, isSolo = false }: Props) {
   const { t } = useTranslation()
   const trapRef = useFocusTrap<HTMLDivElement>()
 
@@ -23,9 +25,9 @@ export function SurrenderModal({ onConfirm, onCancel, isPending }: Props) {
         aria-labelledby='surrender-title'
       >
         <h2 id='surrender-title' className={styles.title}>
-          {t('game.forfeitTitle')}
+          {t(isSolo ? 'game.forfeitTitleSolo' : 'game.forfeitTitle')}
         </h2>
-        <p className={styles.body}>{t('game.forfeitDesc')}</p>
+        <p className={styles.body}>{t(isSolo ? 'game.forfeitDescSolo' : 'game.forfeitDesc')}</p>
         <div className={styles.actions}>
           <button type='button' className='btn btn-ghost' onClick={onCancel} disabled={isPending}>
             {t('common.cancel')}

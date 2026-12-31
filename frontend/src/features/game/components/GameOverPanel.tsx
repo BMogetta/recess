@@ -44,7 +44,11 @@ export function GameOverPanel({ actions, revealDelayMs = REVEAL_DELAY_MS, ...sum
   return (
     <>
       {summary.result.team && (
-        <TeamResultBanner gameId={summary.gameId} team={summary.result.team} />
+        <TeamResultBanner
+          gameId={summary.gameId}
+          team={summary.result.team}
+          solo={summary.result.solo}
+        />
       )}
       <GameOverActions {...actions} onShowSummary={() => setOpen(true)} />
     </>

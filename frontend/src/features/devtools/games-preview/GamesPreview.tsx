@@ -45,6 +45,7 @@ import { KitPlayground } from './KitPlayground'
 import { applyProtocolMove } from './protocolFixtures'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
 import { SheetPreview } from './SheetPreview'
+import { SoloPreview } from './SoloPreview'
 
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
@@ -62,6 +63,7 @@ export const PREVIEW_VIEWS = [
   'sheet',
   'gallery',
   'replay',
+  'solo',
   ...PREVIEW_GAMES,
 ] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
@@ -72,6 +74,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   sheet: 'Sheet kit',
   gallery: 'Card gallery',
   replay: 'Replay',
+  solo: 'Solo run',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
   centralyard: 'Central Yard',
@@ -191,6 +194,7 @@ export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, o
       {game === 'sheet' && <SheetPreview key={resetKey} />}
       {game === 'gallery' && <CardGalleries />}
       {game === 'replay' && <ReplayPreview key={resetKey} />}
+      {game === 'solo' && <SoloPreview key={resetKey} />}
       {isGameView(game) && (
         <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
       )}

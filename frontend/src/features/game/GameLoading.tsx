@@ -16,13 +16,15 @@ const READY_TIMEOUT_SECS = 60
 interface Props {
   sessionId: string
   gameId: string
+  /** A solo run has nobody else to wait for. */
+  solo?: boolean
   onReady: () => void
   onTimeout: () => void
 }
 
 type Phase = 'loading' | 'waiting' | 'done'
 
-export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
+export function GameLoading({ sessionId, gameId, solo = false, onReady, onTimeout }: Props) {
   const { t } = useTranslation()
   const gameName = t(`lobby.gameNames.${gameId}`, { defaultValue: gameId })
   const gateway = useSocketStore(s => s.gateway)
@@ -164,8 +166,11 @@ export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
     <div className={styles.root}>
       <div className={styles.inner}>
         <p className={styles.title}>{gameName}</p>
-        <p className={styles.waiting}>{t('game.loadingScreen.waiting')}</p>
-        {required > 0 && (
+        <p className={styles.waiting}>
+          {t(solo ? 'game.loadingScreen.waitingSolo' : 'game.loadingScreen.waiting')}
+        </p>
+        {/* A solo run has nobody else to count as ready. */}
+        {required > 0 && !solo && (
           <p className={styles.label}>
             {t('game.loadingScreen.ready', { ready: waitingPlayers.length, required })}
           </p>

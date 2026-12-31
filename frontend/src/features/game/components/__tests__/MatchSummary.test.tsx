@@ -267,3 +267,39 @@ describe('GameOverPanel', () => {
     expect(within(dialog).getByTestId('match-summary-rating')).toHaveTextContent('+12')
   })
 })
+
+describe('MatchSummary solo run', () => {
+  const solo = {
+    gameId: 'nogame',
+    state: null,
+    players: [{ id: 'p1', username: 'you' }],
+    localPlayerId: 'p1',
+    isSpectator: false,
+    result: {
+      winnerId: null,
+      isDraw: false,
+      team: { outcome: 'completed' as const, score: 31, max_score: 42 },
+      solo: true,
+    },
+    rating: null,
+  }
+
+  it('shows the solo result and score with no team or rating wording', () => {
+    render(<MatchSummary {...solo} actions={null} onClose={vi.fn()} />)
+    const dialog = screen.getByRole('dialog', { name: 'Solo run over Run complete' })
+    expect(within(dialog).getByTestId('match-summary-score')).toHaveTextContent('Score 31/42')
+    expect(dialog).not.toHaveTextContent(/team/i)
+    expect(within(dialog).queryByTestId('match-summary-rating-change')).toBeNull()
+  })
+
+  it('offers Play again as its rematch', () => {
+    render(
+      <GameOverPanel
+        {...solo}
+        revealDelayMs={0}
+        actions={{ ...actionDefaults, totalPlayers: 1, isSolo: true }}
+      />,
+    )
+    expect(screen.getByTestId('rematch-btn')).toHaveTextContent('Play again')
+  })
+})
