@@ -1,22 +1,35 @@
-// shared/events/events.go
+// Package events holds the payload structs of the async contracts between
+// services. One package covers all three async transports:
 //
-// Async event contracts for inter-service communication via Redis Pub/Sub.
+//   - Redis Streams: fan-out events, each consuming service reads every
+//     event once across its replicas through its consumer group
+//     (game.session.finished, player.banned).
+//   - Asynq: point-to-point tasks on a per-service queue
+//     (notification:friendship-requested, notification:friendship-accepted,
+//     notification:achievement-unlocked on queue "notification";
+//     audit:record on queue "user").
+//   - Redis Pub/Sub: messages every subscribed replica must see
+//     (player.session.revoked, admin.broadcast.sent, and player.unbanned,
+//     which has no consumer today).
 //
 // Conventions:
-//   - Channel names follow the pattern:  {domain}.{entity}.{verb}
-//   - All events carry a metadata header: event_id, occurred_at, version
-//   - Payloads are JSON. Each event type has a dedicated Go struct.
-//   - Publishers own the channel. Consumers must not write to it.
-//   - Breaking changes require a new channel version: game.session.finished.v2
+//   - Stream and channel names follow {domain}.{entity}.{verb}; Asynq task
+//     types follow {consumer}:{name}.
+//   - Every payload embeds Meta: event_id, occurred_at, version.
+//   - Payloads are JSON, one Go struct per event or task.
+//   - Breaking changes need a new name, for example game.session.finished.v2.
 //
-// Channel ownership:
-//   game-service    → game.session.finished, game.move.applied
-//   match-service   → match.found, match.cancelled, match.ready
-//   user-service    → player.banned, player.unbanned, friendship.requested, friendship.accepted, admin.broadcast.sent, achievement.unlocked
-//   auth-service    → player.session.revoked
+// Ownership (producer -> payload):
 //
-// These are DIFFERENT from the ws hub event types (those are client-facing).
-// Inter-service events are internal — they never go directly to the browser.
+//	game-server  -> game.session.finished (Stream), audit:record (Asynq)
+//	chat-service -> audit:record (Asynq)
+//	user-service -> player.banned (Stream), notification:* (Asynq),
+//	                admin.broadcast.sent, player.unbanned,
+//	                player.session.revoked (Pub/Sub)
+//	auth-service -> player.session.revoked (Pub/Sub)
+//
+// shared/contracts.md is the full contract map. These structs are internal
+// and never reach the browser; client-facing WebSocket events are separate.
 
 package events
 
