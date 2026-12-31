@@ -250,12 +250,15 @@ func outDir(dir string) (string, error) {
 }
 
 // gitState returns the HEAD commit and whether tracked files differ from it.
+// Module checksum files are ignored: the go command rewrites them on its own
+// (go.work.sum in particular), and they do not change what the code does.
 func gitState() (string, bool) {
 	sha, err := exec.Command("git", "rev-parse", "HEAD").Output()
 	if err != nil {
 		return "unknown", false
 	}
-	status, _ := exec.Command("git", "status", "--porcelain", "--untracked-files=no").Output()
+	status, _ := exec.Command("git", "status", "--porcelain", "--untracked-files=no", "--",
+		":/", ":(exclude,top)go.work.sum", ":(exclude,glob,top)**/go.sum").Output()
 	return strings.TrimSpace(string(sha)), len(strings.TrimSpace(string(status))) > 0
 }
 
