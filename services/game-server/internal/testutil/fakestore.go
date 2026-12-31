@@ -3,6 +3,7 @@ package testutil
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -41,6 +42,9 @@ type FakeStore struct {
 	// GameResultPlayers holds the per-player outcomes of each result, keyed
 	// by session ID.
 	GameResultPlayers map[uuid.UUID][]store.GameResultPlayer
+
+	// Withdrawals holds each session's withdrawn players, earliest first.
+	Withdrawals map[uuid.UUID][]uuid.UUID
 
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
@@ -455,6 +459,9 @@ func (f *FakeStore) ListActiveSessions(_ context.Context, playerID uuid.UUID) ([
 		if gs.FinishedAt != nil || gs.DeletedAt != nil {
 			continue
 		}
+		if slices.Contains(f.Withdrawals[gs.ID], playerID) {
+			continue
+		}
 		for _, rp := range f.RoomPlayers[gs.RoomID] {
 			if rp.PlayerID == playerID {
 				sessions = append(sessions, gs)
@@ -567,6 +574,25 @@ func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams)
 	}
 	f.Moves[params.SessionID] = append(f.Moves[params.SessionID], m)
 	return m, nil
+}
+
+func (f *FakeStore) RecordWithdrawal(_ context.Context, sessionID, playerID uuid.UUID, _ int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if slices.Contains(f.Withdrawals[sessionID], playerID) {
+		return errors.New("fakestore: player already withdrawn")
+	}
+	if f.Withdrawals == nil {
+		f.Withdrawals = make(map[uuid.UUID][]uuid.UUID)
+	}
+	f.Withdrawals[sessionID] = append(f.Withdrawals[sessionID], playerID)
+	return nil
+}
+
+func (f *FakeStore) ListWithdrawals(_ context.Context, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.Withdrawals[sessionID]), nil
 }
 
 func (f *FakeStore) ListSessionMoves(_ context.Context, sessionID uuid.UUID, _, _ int) ([]store.Move, error) {

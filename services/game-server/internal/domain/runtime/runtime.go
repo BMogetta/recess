@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,9 @@ type applyOpts struct {
 	// the move. It must be appended before a game-over Persist flushes the
 	// stream, or it would recreate the stream after the session ended.
 	timedOutPlayer *uuid.UUID
+	// withdraw applies a surrender through engine.Withdrawer instead of a
+	// player move: no turn check, recorded as a move and a withdrawal.
+	withdraw bool
 }
 
 // MoveResult is returned after a move is successfully applied.
@@ -272,7 +276,8 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	if session.FinishedAt != nil {
 		return MoveResult{}, ErrGameOver
 	}
-	if session.SuspendedAt != nil {
+	// A player may always surrender, paused or not.
+	if session.SuspendedAt != nil && !opts.withdraw {
 		return MoveResult{}, ErrSuspended
 	}
 	if opts.expectedMoveCount != nil && session.MoveCount != *opts.expectedMoveCount {
@@ -298,19 +303,31 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		FromTurnTimer: opts.fromTurnTimer,
 	}
 
-	// Turn enforcement at the runtime level — plugins no longer need to check
-	// this themselves, though they may keep the check for defense in depth.
-	if move.PlayerID != state.CurrentPlayerID {
-		return MoveResult{}, ErrNotYourTurn
-	}
-
-	if err := game.ValidateMove(state, move); err != nil {
-		return MoveResult{}, fmt.Errorf("%w: %s", ErrInvalidMove, err.Error())
-	}
-
-	newState, err := game.ApplyMove(state, move)
-	if err != nil {
-		return MoveResult{}, fmt.Errorf("ApplyMove: apply: %w", err)
+	var newState engine.GameState
+	if opts.withdraw {
+		w, ok := game.(engine.Withdrawer)
+		if !ok {
+			return MoveResult{}, fmt.Errorf("ApplyMove: %s does not support withdrawal", session.GameID)
+		}
+		if newState, err = w.Withdraw(state, move.PlayerID); err != nil {
+			return MoveResult{}, fmt.Errorf("%w: %s", ErrInvalidMove, err.Error())
+		}
+	} else {
+		if _, reserved := payload[withdrawPayloadKey]; reserved {
+			return MoveResult{}, fmt.Errorf("%w: %s is reserved", ErrInvalidMove, withdrawPayloadKey)
+		}
+		// Turn enforcement at the runtime level: plugins no longer need to
+		// check this themselves, though they may keep the check for defense
+		// in depth.
+		if move.PlayerID != state.CurrentPlayerID {
+			return MoveResult{}, ErrNotYourTurn
+		}
+		if err := game.ValidateMove(state, move); err != nil {
+			return MoveResult{}, fmt.Errorf("%w: %s", ErrInvalidMove, err.Error())
+		}
+		if newState, err = game.ApplyMove(state, move); err != nil {
+			return MoveResult{}, fmt.Errorf("ApplyMove: apply: %w", err)
+		}
 	}
 
 	payloadJSON, err := json.Marshal(payload)
@@ -359,6 +376,11 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		if err := tx.TouchLastMoveAt(ctx, sessionID); err != nil {
 			return fmt.Errorf("touch last_move_at: %w", err)
 		}
+		if opts.withdraw {
+			if err := tx.RecordWithdrawal(ctx, sessionID, playerID, moveNumber); err != nil {
+				return fmt.Errorf("record withdrawal: %w", err)
+			}
+		}
 
 		if over {
 			if err := tx.FinishSession(ctx, sessionID); err != nil {
@@ -368,8 +390,14 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			if err != nil {
 				return fmt.Errorf("list room players: %w", err)
 			}
+			// Earlier surrenders, and this one when it ends the game.
+			withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
+			if err != nil {
+				return fmt.Errorf("list withdrawals: %w", err)
+			}
 			resultParams := buildGameResultParams(session, result, players)
 			resultParams.EndedBy = store.EndedBy(result.EndedBy)
+			markForfeits(resultParams.Players, withdrawn)
 			gameResult, err := tx.CreateGameResult(ctx, resultParams)
 			if err != nil {
 				return fmt.Errorf("create game result: %w", err)
@@ -378,7 +406,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			// concerns: rating-service skips non-ranked, achievements count all.
 			finished := session
 			finished.MoveCount = moveNumber
-			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players); err != nil {
+			if outboxID, err = enqueueGameFinished(ctx, tx, finished, players, gameResult, resultParams.Players, withdrawn); err != nil {
 				return err
 			}
 		}
@@ -427,10 +455,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 		svc.relayOutboxEvent(ctx, outboxID)
 
 		if svc.events != nil {
-			svc.events.Append(ctx, sessionID, events.TypeMoveApplied, &playerID, map[string]any{
-				"move_number": moveNumber,
-				"payload":     payload,
-			})
+			svc.appendMoveEvent(ctx, sessionID, playerID, moveNumber, payload, opts.withdraw)
 			gameOver := map[string]any{
 				"winner_id": result.WinnerID,
 				"status":    result.Status,
@@ -452,13 +477,11 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	if svc.events != nil {
-		svc.events.Append(ctx, sessionID, events.TypeMoveApplied, &playerID, map[string]any{
-			"move_number": moveNumber,
-			"payload":     payload,
-		})
+		svc.appendMoveEvent(ctx, sessionID, playerID, moveNumber, payload, opts.withdraw)
 	}
 
-	if svc.timer != nil {
+	// A paused session gets its timer back on resume.
+	if svc.timer != nil && session.SuspendedAt == nil {
 		svc.timer.Schedule(session)
 	}
 
@@ -562,10 +585,14 @@ func (svc *Service) GetStateAt(ctx context.Context, sessionID uuid.UUID, moveNum
 		if err := json.Unmarshal(m.Payload, &p); err != nil {
 			return engine.GameState{}, fmt.Errorf("GetStateAt: unmarshal move %d: %w", m.MoveNumber, err)
 		}
-		state, err = eng.ApplyMove(state, engine.Move{
-			PlayerID: engine.PlayerID(m.PlayerID.String()),
-			Payload:  p,
-		})
+		if w, ok := eng.(engine.Withdrawer); ok && isWithdrawPayload(p) {
+			state, err = w.Withdraw(state, engine.PlayerID(m.PlayerID.String()))
+		} else {
+			state, err = eng.ApplyMove(state, engine.Move{
+				PlayerID: engine.PlayerID(m.PlayerID.String()),
+				Payload:  p,
+			})
+		}
 		if err != nil {
 			return engine.GameState{}, fmt.Errorf("GetStateAt: apply move %d: %w", m.MoveNumber, err)
 		}
@@ -577,7 +604,25 @@ func (svc *Service) GetStateAt(ctx context.Context, sessionID uuid.UUID, moveNum
 // ErrNotParticipant is returned when the player is not part of the session.
 var ErrNotParticipant = errors.New("player is not a participant in this session")
 
-// Surrender forfeits the session on behalf of playerID.
+// withdrawPayloadKey marks the move a surrender is recorded as when the game
+// goes on without the player. Player moves may not carry it, so a recorded
+// move is a withdrawal exactly when it has it.
+const withdrawPayloadKey = "surrender"
+
+// withdrawAttempts bounds the retries of a surrender that lost the session
+// row to a concurrent move: a surrender is never refused for that.
+const withdrawAttempts = 3
+
+func isWithdrawPayload(p map[string]any) bool {
+	v, ok := p[withdrawPayloadKey].(bool)
+	return ok && v
+}
+
+// Surrender forfeits the session on behalf of playerID. In a competitive
+// game that implements engine.Withdrawer (every one of three or more
+// players) the player leaves and the others play on: see withdraw.
+// Otherwise the session ends now: the opponent wins, or for a cooperative
+// game the team is defeated.
 func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID) (MoveResult, error) {
 	session, err := svc.store.GetGameSession(ctx, sessionID)
 	if err != nil {
@@ -608,6 +653,12 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 		return MoveResult{}, ErrNotParticipant
 	}
 
+	if game, err := svc.registry.Get(session.GameID); err == nil {
+		if _, ok := game.(engine.Withdrawer); ok && !engine.IsCooperative(game) {
+			return svc.withdraw(ctx, sessionID, playerID)
+		}
+	}
+
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		return MoveResult{}, fmt.Errorf("Surrender: deserialize state: %w", err)
@@ -634,6 +685,8 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 			outcome = store.OutcomeCooperative
 		case opponentID != nil && p.PlayerID == *opponentID:
 			outcome = store.OutcomeWin
+		case p.PlayerID == playerID:
+			outcome = store.OutcomeForgeit
 		}
 		resultPlayers[i] = store.GameResultPlayer{
 			PlayerID: p.PlayerID,
@@ -662,7 +715,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 			return fmt.Errorf("create game result: %w", err)
 		}
 		// See ApplyMove: publish for every mode and let consumers filter.
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, resultPlayers)
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, resultPlayers, []uuid.UUID{playerID})
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -733,6 +786,46 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	}, nil
 }
 
+// withdraw applies a surrender as a recorded move through
+// engine.Withdrawer: the player leaves the game, the others play on, and the
+// game ends by its own rule. The session finishes now only when the
+// withdrawal ends the game (ended_by forfeit). The player is recorded as
+// withdrawn, so they no longer see the session as active and the final
+// result places them below everyone still playing.
+func (svc *Service) withdraw(ctx context.Context, sessionID, playerID uuid.UUID) (MoveResult, error) {
+	withdrawn, err := svc.store.ListWithdrawals(ctx, sessionID)
+	if err != nil {
+		return MoveResult{}, fmt.Errorf("Surrender: list withdrawals: %w", err)
+	}
+	if slices.Contains(withdrawn, playerID) {
+		return MoveResult{}, ErrNotParticipant
+	}
+	opts := applyOpts{withdraw: true, endedBy: store.EndedByForfeit}
+	for attempt := 1; ; attempt++ {
+		res, err := svc.applyMove(ctx, sessionID, playerID, map[string]any{withdrawPayloadKey: true}, opts)
+		if errors.Is(err, ErrMoveConflict) && attempt < withdrawAttempts {
+			continue
+		}
+		return res, err
+	}
+}
+
+// appendMoveEvent records the session event for an applied move, or for a
+// surrender applied as a withdrawal.
+func (svc *Service) appendMoveEvent(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int, payload map[string]any, withdraw bool) {
+	if withdraw {
+		svc.events.Append(ctx, sessionID, events.TypePlayerSurrendered, &playerID, map[string]any{
+			"player_id":   playerID.String(),
+			"move_number": moveNumber,
+		})
+		return
+	}
+	svc.events.Append(ctx, sessionID, events.TypeMoveApplied, &playerID, map[string]any{
+		"move_number": moveNumber,
+		"payload":     payload,
+	})
+}
+
 // ErrForceCloseNotApplied wraps a ForceClose failure that happened before any
 // write (loading the room's players, building the audit task): nothing
 // changed, so the caller may treat the attempt as not made.
@@ -800,7 +893,11 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 		if err != nil {
 			return fmt.Errorf("create game result: %w", err)
 		}
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, result, resultPlayers)
+		withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
+		if err != nil {
+			return fmt.Errorf("list withdrawals: %w", err)
+		}
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, result, resultPlayers, withdrawn)
 		if err != nil {
 			return err
 		}
@@ -1019,7 +1116,7 @@ const outboxPublishTimeout = 5 * time.Second
 // resultPlayers are the persisted per-player outcomes. A cooperative result
 // publishes them as they are ("cooperative", or "forfeit" for a player who
 // surrendered); a competitive one derives each outcome with outcomeFor.
-func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer) sharedEvents.GameSessionFinished {
+func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer, surrendered []uuid.UUID) sharedEvents.GameSessionFinished {
 	persisted := make(map[uuid.UUID]store.Outcome, len(resultPlayers))
 	for _, rp := range resultPlayers {
 		persisted[rp.PlayerID] = rp.Outcome
@@ -1027,6 +1124,9 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 	sessionPlayers := make([]sharedEvents.SessionPlayer, len(players))
 	for i, rp := range players {
 		outcome := outcomeFor(rp.PlayerID, result)
+		if slices.Contains(surrendered, rp.PlayerID) {
+			outcome = string(store.OutcomeForgeit)
+		}
 		if result.EndedBy == store.EndedByAdmin {
 			outcome = string(store.OutcomeAborted)
 		}
@@ -1041,6 +1141,14 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 			Seat:     rp.Seat,
 			Outcome:  outcome,
 		}
+	}
+	var surrenderedIDs []string
+	for _, id := range surrendered {
+		surrenderedIDs = append(surrenderedIDs, id.String())
+	}
+	// Aborted and cooperative sessions have no placement.
+	if result.Team == nil && result.EndedBy != store.EndedByAdmin && result.EndedBy != store.EndedByReadyTimeout {
+		rankPlayers(sessionPlayers, surrenderedIDs)
 	}
 	var team *sharedEvents.TeamResult
 	if result.Team != nil {
@@ -1069,14 +1177,16 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 		Players:      sessionPlayers,
 		Cooperative:  team != nil,
 		Team:         team,
+
+		SurrenderedPlayerIDs: surrenderedIDs,
 	}
 }
 
 // enqueueGameFinished writes game.session.finished to the transactional
 // outbox. tx must be the transaction that finishes the session, so the event
 // exists if and only if the finish commits.
-func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer) (uuid.UUID, error) {
-	evt := gameFinishedEvent(session, players, result, resultPlayers)
+func enqueueGameFinished(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, result store.GameResult, resultPlayers []store.GameResultPlayer, surrendered []uuid.UUID) (uuid.UUID, error) {
+	evt := gameFinishedEvent(session, players, result, resultPlayers, surrendered)
 	payload, err := json.Marshal(evt)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("marshal game.session.finished: %w", err)
@@ -1162,6 +1272,45 @@ func (svc *Service) outboxPublisher(ctx context.Context) func(store.OutboxEvent)
 		}
 		svc.log.Info("outbox: published", "event_id", e.EventID, "stream", e.Stream, "stream_id", id)
 		return nil
+	}
+}
+
+// markForfeits records the players who surrendered and left the game as
+// forfeits: they placed below everyone still playing, whatever the end.
+func markForfeits(players []store.GameResultPlayer, withdrawn []uuid.UUID) {
+	for i := range players {
+		if slices.Contains(withdrawn, players[i].PlayerID) {
+			players[i].Outcome = store.OutcomeForgeit
+		}
+	}
+}
+
+// rankPlayers sets each player's final placement: winners and draws first,
+// then the other players still in the game, then the surrendered ones in
+// reverse order of surrender (each surrender placed the player last among
+// those still playing). Tied players share a rank.
+func rankPlayers(players []sharedEvents.SessionPlayer, surrendered []string) {
+	topped := false
+	for _, p := range players {
+		if !slices.Contains(surrendered, p.PlayerID) && (p.Outcome == sharedEvents.OutcomeWin || p.Outcome == sharedEvents.OutcomeDraw) {
+			topped = true
+		}
+	}
+	standing := 0
+	for i, p := range players {
+		if slices.Contains(surrendered, p.PlayerID) {
+			continue
+		}
+		players[i].Rank = 1
+		if topped && p.Outcome != sharedEvents.OutcomeWin && p.Outcome != sharedEvents.OutcomeDraw {
+			players[i].Rank = 2
+		}
+		standing = max(standing, players[i].Rank)
+	}
+	for i, p := range players {
+		if at := slices.Index(surrendered, p.PlayerID); at >= 0 {
+			players[i].Rank = standing + len(surrendered) - at
+		}
 	}
 }
 

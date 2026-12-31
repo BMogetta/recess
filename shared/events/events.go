@@ -78,6 +78,12 @@ type GameSessionFinished struct {
 	// outcome string and nothing else changes.
 	Cooperative bool        `json:"cooperative,omitempty"`
 	Team        *TeamResult `json:"team,omitempty"`
+	// SurrenderedPlayerIDs lists the players who surrendered, earliest
+	// first; each one's Outcome is OutcomeForfeit. In a competitive game of
+	// three or more players a surrender removes the player and the others
+	// play on, so the session can end later, by any rule, with several
+	// entries. Omitted when nobody surrendered.
+	SurrenderedPlayerIDs []string `json:"surrendered_player_ids,omitempty"`
 }
 
 // TeamResult is the shared result of a cooperative session.
@@ -138,6 +144,11 @@ type SessionPlayer struct {
 	PlayerID string `json:"player_id"`
 	Seat     int    `json:"seat"`
 	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit" | "cooperative" | "aborted"
+	// Rank is the player's final placement, 1 for the best; tied players
+	// share a rank. A player who surrendered is placed below everyone still
+	// playing at that moment, so the earliest surrender is last. Omitted (0)
+	// for cooperative and aborted sessions, which have no placement.
+	Rank int `json:"rank,omitempty"`
 }
 
 // ─── user-service events ──────────────────────────────────────────────────────

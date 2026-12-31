@@ -216,7 +216,11 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 		// Published in every mode, like the other finish paths. rating-service
 		// and user-service treat ended_by=ready_timeout as aborted: not rated.
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players)
+		withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
+		if err != nil {
+			return fmt.Errorf("list withdrawals: %w", err)
+		}
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {

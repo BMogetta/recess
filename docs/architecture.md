@@ -301,8 +301,10 @@ Which sessions are rated:
 
 How a session becomes an update:
 
-- Outcomes map to placements: `win` is rank 1, `draw` is rank 1 for everyone,
-  `loss` and `forfeit` are rank 2. A table of N players becomes C(N,2)
+- Each player's placement is the event's `rank` (1 for the best, a
+  surrendered player below everyone still playing). An event without
+  `rank` falls back to the outcome: `win` is rank 1, `draw` is rank 1 for
+  everyone, `loss` and `forfeit` are rank 2. A table of N players becomes C(N,2)
   pairwise Elo games, averaged over the N-1 opponents, so a multi-player
   winner gains about what a 1v1 winner gains.
 - Expected score uses the 400-point logistic curve. K is 48 while fewer

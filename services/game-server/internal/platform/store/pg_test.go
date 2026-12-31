@@ -22,6 +22,7 @@ var storeMigrations = []testutil.Migration{
 	testutil.MigrationAdminAborted,
 	testutil.MigrationAuditTrail,
 	testutil.MigrationResultsUnique,
+	testutil.MigrationWithdrawals,
 }
 
 func newTestStore(t *testing.T) store.Store {

@@ -57,6 +57,7 @@ const (
 	MigrationProfileIdentity     Migration = "020_profile_identity.up.sql"
 	MigrationDefaultAvatars      Migration = "021_generated_default_avatars.up.sql"
 	MigrationResultsUnique       Migration = "022_game_results_unique_session.up.sql"
+	MigrationWithdrawals         Migration = "023_session_withdrawals.up.sql"
 )
 
 const (

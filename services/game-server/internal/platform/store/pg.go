@@ -623,6 +623,9 @@ func (s *PGStore) ListActiveSessions(ctx context.Context, playerID uuid.UUID) ([
 		 WHERE rp.player_id = $1
 		   AND gs.finished_at IS NULL
 		   AND gs.deleted_at IS NULL
+		   AND NOT EXISTS (
+		       SELECT 1 FROM session_withdrawals sw
+		       WHERE sw.session_id = gs.id AND sw.player_id = $1)
 		 ORDER BY gs.started_at DESC`,
 		playerID,
 	)
@@ -726,6 +729,31 @@ func (s *PGStore) RecordMove(ctx context.Context, params RecordMoveParams) (Move
 		return Move{}, fmt.Errorf("RecordMove: %w", err)
 	}
 	return m, nil
+}
+
+func (s *PGStore) RecordWithdrawal(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int) error {
+	if _, err := s.db().Exec(ctx,
+		`INSERT INTO session_withdrawals (session_id, player_id, move_number) VALUES ($1, $2, $3)`,
+		sessionID, playerID, moveNumber,
+	); err != nil {
+		return fmt.Errorf("RecordWithdrawal: %w", err)
+	}
+	return nil
+}
+
+func (s *PGStore) ListWithdrawals(ctx context.Context, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db().Query(ctx,
+		`SELECT player_id FROM session_withdrawals WHERE session_id = $1 ORDER BY move_number`,
+		sessionID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListWithdrawals: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("ListWithdrawals: %w", err)
+	}
+	return ids, nil
 }
 
 func (s *PGStore) ListSessionMoves(ctx context.Context, sessionID uuid.UUID, limit, offset int) ([]Move, error) {
