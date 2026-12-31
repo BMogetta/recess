@@ -52,7 +52,7 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
-    minmax(0, calc(var(--gt-card-w) * 7.5))
+    minmax(0, calc(var(--gt-hand-card-w) * 7.5))
     minmax(0, 1fr);
   align-items: end;
   column-gap: var(--space-3);

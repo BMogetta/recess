@@ -195,7 +195,7 @@ rules component, card types, and assets.
   internal exports with `/** @package */`, and register in `registry.tsx`
   importing from the barrel (renderer, rules, shortcuts and the rest).
 
-Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hover lift, fan layout, fly animations, and AnimatePresence transitions.
+Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hand cards that stand upright and grow toward the viewer on hover or keyboard focus (instantly with reduced motion), fan layout, fly animations, and AnimatePresence transitions.
 
 Avatars: render a player with `Avatar` from `src/ui/avatar` (`playerId`, `size` `xs`..`xl` or `fill`, optional `label`, `spec`), never the GitHub `avatar_url` or an initial in a circle. It draws the DiceBear Lorelei SVG from an avatar spec. Player lists carry each player's spec (`avatar`, `friend_avatar`, `other_avatar`; see "Avatars in player lists" in `shared/contracts.md`), so a list passes `spec={item.avatar ?? null}` (`avatarFromList(entry)` for a roster lookup) and sends no request: `null` means the list has none and shows the deterministic default from the player id. Only where no list provides one (a profile page, the own header avatar) leave `spec` out: the stored spec is then fetched through the shared profile query, with the default shown until then, so nobody has an empty circle. A new player list must carry the spec too: user-service joins its own table, other services call `user.v1.UserService.GetAvatars` once per list through `avatar.Lookup` and serve the list without avatars when it fails. Specs are only ever built from the `defs/avatar_spec.json` enums; `AvatarBuilder` edits one and `defaultAvatarSpec` must stay in step with `avatar.Default` in `shared/avatar` (shared fixture).
 
@@ -244,7 +244,7 @@ Keyboard shortcuts: `?` (outside text inputs) or the keyboard button in the game
 ##### Player preferences
 
 Settings > Appearance preferences (font family and size, accent, density,
-high contrast, colour vision palette, animation speed) apply through tokens
+hand card size, high contrast, colour vision palette, animation speed) apply through tokens
 only: `applyPreferences` (`src/lib/preferences.ts`) mirrors each one onto a
 `data-*` attribute of `<html>`, and `src/styles/preferences.css` (loaded after
 `global.css`) maps the attributes to token values for each of the four themes.

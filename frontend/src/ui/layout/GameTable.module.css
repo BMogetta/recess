@@ -24,7 +24,10 @@
   /* Own hand cards take about a sixth of the height, within the kit sizes. */
   --gt-hand-share: 17cqh;
   --gt-card-w: clamp(48px, min(calc(var(--gt-hand-share) / 1.4), 9cqw), 116px);
-  --gt-card-h: calc(var(--gt-card-w) * var(--card-ratio));
+  /* The own hand follows the hand card size preference; the opponent's
+     hidden hand and the table objects keep the base width. */
+  --gt-hand-card-w: calc(var(--gt-card-w) * var(--hand-card-scale));
+  --gt-card-h: calc(var(--gt-hand-card-w) * var(--card-ratio));
   --gt-opp-card-w: calc(var(--gt-card-w) * 0.62);
   --gt-opp-card-h: calc(var(--gt-opp-card-w) * var(--card-ratio));
   /* How far each seat reaches over the felt. */
@@ -158,7 +161,7 @@
   z-index: 3;
   align-self: end;
   /* The card kit sizes hand cards from this. */
-  --card-w-md: var(--gt-card-w);
+  --card-w-md: var(--gt-hand-card-w);
 }
 
 /* Small laptops: a bit less hand so the felt keeps its height. */
@@ -166,6 +169,16 @@
   .grid {
     --gt-hand-share: 16cqh;
     --gt-felt-pad: var(--space-2);
+  }
+
+  /* A larger own hand (hand card size preference) takes felt height the
+     stacked piles need on a short table: shrink their cap to match. */
+  .objects {
+    --card-w-sm: clamp(
+      40px,
+      min(calc(var(--gt-card-w) * 0.95), calc(10.5cqh / var(--hand-card-scale))),
+      112px
+    );
   }
 }
 

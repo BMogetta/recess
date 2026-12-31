@@ -18,6 +18,7 @@
     },
     "animation_speed": { "type": "string", "enum": ["normal", "fast", "none"] },
     "friends_entry": { "type": "string", "enum": ["floating", "header"] },
+    "hand_card_size": { "type": "string", "enum": ["small", "medium", "large"] },
     "emoji_skin_tone": {
       "type": "string",
       "enum": ["default", "light", "medium-light", "medium", "medium-dark", "dark"]

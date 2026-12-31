@@ -85,7 +85,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
 		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
-		`"friends_entry":"header",` +
+		`"friends_entry":"header","hand_card_size":"large",` +
 		`"emoji_skin_tone":"medium-dark"}`
 	if code := put(valid); code != http.StatusOK {
 		t.Fatalf("valid preferences: got %d, want 200", code)
@@ -112,6 +112,8 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"allow_game_invites":"nobody"}`,
 		`{"friends_entry":"sidebar"}`,
 		`{"friends_entry":true}`,
+		`{"hand_card_size":"huge"}`,
+		`{"hand_card_size":1.2}`,
 		`{"emoji_skin_tone":"tan"}`,
 		`{"emoji_skin_tone":"1F3FD"}`,
 		`{"emoji_skin_tone":3}`,

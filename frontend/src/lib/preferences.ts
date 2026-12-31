@@ -44,6 +44,14 @@ export const AnimationSpeed = {
 } as const
 export type AnimationSpeed = (typeof AnimationSpeed)[keyof typeof AnimationSpeed]
 
+/** Size of the cards in the player's own hand, in every card game. */
+export const HandCardSize = {
+  Small: 'small',
+  Medium: 'medium',
+  Large: 'large',
+} as const
+export type HandCardSize = (typeof HandCardSize)[keyof typeof HandCardSize]
+
 /** Where the friends entry lives: the floating button or an app header item. */
 export const FriendsEntry = {
   Floating: 'floating',
@@ -107,6 +115,13 @@ export function applyPreferences(s: PlayerSettingMap): void {
   setAttr(el, 'data-font-size', s.font_size && s.font_size !== 'medium' ? s.font_size : null)
   setAttr(el, 'data-accent', s.accent && s.accent !== Accent.Default ? s.accent : null)
   setAttr(el, 'data-density', s.density === Density.Compact ? Density.Compact : null)
+  setAttr(
+    el,
+    'data-hand-size',
+    s.hand_card_size === HandCardSize.Small || s.hand_card_size === HandCardSize.Large
+      ? s.hand_card_size
+      : null,
+  )
   setAttr(el, 'data-contrast', s.high_contrast ? 'high' : null)
   setAttr(
     el,

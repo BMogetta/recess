@@ -59,7 +59,7 @@ For card-based games, use the shared components in `src/ui/cards/`:
 | Component | Purpose |
 |-----------|---------|
 | `Card` | Single card with flip animation |
-| `CardHand` | Fan layout with hover lift, supports reveal/play actions |
+| `CardHand` | Fan layout, hovered or focused card grows toward the viewer, supports reveal/play actions |
 | `CardPile` | Stack visualization with count |
 | `CardZone` | Layout container (pile/spread/stack modes) |
 

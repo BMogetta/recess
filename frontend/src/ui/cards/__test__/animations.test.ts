@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fanPose, fanStep, getFlyOutTarget, seededTilt, slideInVariants } from '../animations'
+import {
+  fanPose,
+  fanStep,
+  getFlyOutTarget,
+  inspectPose,
+  seededTilt,
+  slideInVariants,
+} from '../animations'
 
 function mockRect(left: number, top: number, width: number, height: number): DOMRect {
   return {
@@ -70,5 +77,30 @@ describe('fan geometry', () => {
     for (const id of ['a', 'b', 'c', 'discard-17']) {
       expect(Math.abs(seededTilt(id, 7))).toBeLessThanOrEqual(7)
     }
+  })
+})
+
+describe('inspectPose', () => {
+  const fan = { x: 0, y: 6, rotate: -12 }
+
+  it('stands the card upright and lifts it off the fan', () => {
+    const p = inspectPose(fan, 80)
+    expect(p.rotate).toBe(0)
+    expect(p.x).toBe(0)
+    expect(p.y).toBe(6 - 16)
+  })
+
+  it('grows small cards most and large cards at least by a quarter', () => {
+    expect(inspectPose(fan, 60).scale).toBe(1.6)
+    expect(inspectPose(fan, 152).scale).toBeCloseTo(1.25)
+    expect(inspectPose(fan, 300).scale).toBe(1.25)
+    expect(inspectPose(fan, 100).scale).toBeCloseTo(1.6)
+    expect(inspectPose(fan, 130).scale).toBeCloseTo(190 / 130)
+  })
+
+  it('falls back to a sane size before the card is measured', () => {
+    const p = inspectPose(fan, 0)
+    expect(p.scale).toBe(1.6)
+    expect(Number.isFinite(p.y)).toBe(true)
   })
 })

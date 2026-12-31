@@ -110,33 +110,67 @@ for (const [game, scenarios] of Object.entries(GAMES)) {
         expect(onScreen(m.board, m.innerHeight)).toBe(true)
       })
     }
+
+    // The hand card size preference (Settings > Appearance) grows or shrinks
+    // the own hand; the screen must still fit with either extreme.
+    for (const size of ['small', 'large']) {
+      for (const [width, height] of [[1280, 720], ...NARROW] as const) {
+        test(`mid fits ${width}x${height} with ${size} hand cards`, async ({ page }) => {
+          await page.setViewportSize({ width, height })
+          await open(page, game, 'mid')
+          await page.evaluate(s => document.documentElement.setAttribute('data-hand-size', s), size)
+          await page.waitForTimeout(300)
+          const m = await measure(page)
+          if (width >= 1280) {
+            expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+          }
+          expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+          expect(onScreen(m.board, m.innerHeight), 'board on screen').toBe(true)
+          if (m.hand) expect(onScreen(m.hand, m.innerHeight), 'hand on screen').toBe(true)
+        })
+      }
+    }
   })
 }
 
 // GameTable objects (decks, discard) must stay on the felt and clear of the
 // own hand at every desktop size, with the order deck shown, and on a short
-// window too. Only Borderwatch uses GameTable today.
-for (const [width, height] of [...DESKTOP, [1280, 600]] as const) {
-  test(`borderwatch table objects stay on the felt at ${width}x${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await open(page, 'borderwatch', 'ordersTargeting')
-    const m = await page.evaluate(() => {
-      const objects = document.querySelector('[data-testid="gt-objects"]')
-      const felt = objects?.parentElement?.getBoundingClientRect()
-      const items = [
-        ...(objects?.querySelectorAll('[data-testid^="bw-deck"], [data-testid="bw-discard"]') ??
-          []),
-      ].map(el => el.getBoundingClientRect())
-      return {
-        felt: felt ? { top: felt.top, bottom: felt.bottom } : null,
-        top: Math.min(...items.map(r => r.top)),
-        bottom: Math.max(...items.map(r => r.bottom)),
-        count: items.length,
+// window too, also with large hand cards (a taller own seat leaves the felt
+// less height). Only Borderwatch uses GameTable today.
+for (const handSize of ['medium', 'large']) {
+  for (const [width, height] of [...DESKTOP, [1280, 600]] as const) {
+    test(`borderwatch table objects stay on the felt at ${width}x${height}, ${handSize} hand`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await open(page, 'borderwatch', 'ordersTargeting')
+      if (handSize !== 'medium') {
+        await page.evaluate(
+          v => document.documentElement.setAttribute('data-hand-size', v),
+          handSize,
+        )
+        await page.waitForTimeout(300)
       }
+      const m = await page.evaluate(() => {
+        const objects = document.querySelector('[data-testid="gt-objects"]')
+        const felt = objects?.parentElement?.getBoundingClientRect()
+        const items = [
+          ...(objects?.querySelectorAll('[data-testid^="bw-deck"], [data-testid="bw-discard"]') ??
+            []),
+        ].map(el => el.getBoundingClientRect())
+        return {
+          felt: felt ? { top: felt.top, bottom: felt.bottom } : null,
+          top: Math.min(...items.map(r => r.top)),
+          bottom: Math.max(...items.map(r => r.bottom)),
+          count: items.length,
+        }
+      })
+      expect(m.felt, 'felt').not.toBeNull()
+      expect(m.count, 'troop deck, order deck and discard').toBe(3)
+      expect(m.top, 'objects below the felt top').toBeGreaterThanOrEqual((m.felt?.top ?? 0) - 1)
+      expect(m.bottom, 'objects above the felt bottom').toBeLessThanOrEqual(
+        (m.felt?.bottom ?? 0) + 1,
+      )
     })
-    expect(m.felt, 'felt').not.toBeNull()
-    expect(m.count, 'troop deck, order deck and discard').toBe(3)
-    expect(m.top, 'objects below the felt top').toBeGreaterThanOrEqual((m.felt?.top ?? 0) - 1)
-    expect(m.bottom, 'objects above the felt bottom').toBeLessThanOrEqual((m.felt?.bottom ?? 0) + 1)
-  })
+  }
 }

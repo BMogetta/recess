@@ -93,8 +93,9 @@
 
 .hand {
   grid-area: hand;
-  /* The card kit sizes hand cards and small piles from these. */
-  --card-w-md: var(--gv-card-w);
+  /* The card kit sizes hand cards and small piles from these. Hand cards
+     follow the player's hand card size preference. */
+  --card-w-md: calc(var(--gv-card-w) * var(--hand-card-scale));
   --card-w-sm: calc(var(--gv-card-w) * 0.6);
 }
 

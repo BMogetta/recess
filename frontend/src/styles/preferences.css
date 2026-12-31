@@ -2,7 +2,7 @@
    PLAYER PREFERENCES
    Settings > Appearance. lib/preferences.ts mirrors each preference onto an
    attribute of <html> (data-font, data-font-size, data-accent, data-density,
-   data-contrast, data-cvd, data-motion); the rules below turn those
+   data-hand-size, data-contrast, data-cvd, data-motion); the rules below turn those
    attributes into token values, so components only ever read tokens.
    Loaded after global.css: a rule here beats the theme block it overrides by
    source order or by specificity. High contrast comes last so it wins over
@@ -51,6 +51,20 @@
 
 [data-density="compact"] {
   --density: 0.75;
+}
+
+/* -----------------------------------------------------------------------------
+   Hand card size: the game layouts multiply the own hand's card width by
+   --hand-card-scale (GameViewport, GameTable and games that size their own
+   hand). Card faces are drawn in card units, so their text scales along.
+   ----------------------------------------------------------------------------- */
+
+[data-hand-size="small"] {
+  --hand-card-scale: 0.85;
+}
+
+[data-hand-size="large"] {
+  --hand-card-scale: 1.2;
 }
 
 /* -----------------------------------------------------------------------------
