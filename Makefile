@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -135,6 +135,17 @@ seed-test:
 GOTEST_FLAGS ?=
 test-go:
 	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
+
+# Benchmark bot configurations for one game (docs/testing.md, "Bot benchmark").
+# Writes benchmarks/bots/<game>/<date>-<sha>.json and regenerates the charts
+# and benchmarks/bots/README.md. Not run in CI: a run takes minutes.
+#   make bench-bots GAME=borderwatch [CONFIG=path/to/config.json] [WORKERS=4]
+CONFIG ?= benchmarks/bots/configs/$(GAME).json
+WORKERS ?= 4
+bench-bots:
+	@test -n "$(GAME)" || { echo "usage: make bench-bots GAME=<game> [CONFIG=file] [WORKERS=n]"; exit 2; }
+	cd services/game-server && go run ./cmd/botbench run -game $(GAME) \
+		-config $(abspath $(CONFIG)) -workers $(WORKERS) -out $(CURDIR)/benchmarks/bots
 
 # Apply the full shared/db migration chain on fresh Postgres via the production
 # migrator image and the docker-compose initdb path, then diff the schemas.

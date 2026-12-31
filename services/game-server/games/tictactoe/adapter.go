@@ -8,6 +8,8 @@
 package tictactoe
 
 import (
+	"math/rand"
+	"sync"
 	"time"
 
 	"github.com/recess/game-server/internal/bot"
@@ -27,11 +29,20 @@ func init() {
 // only pass moves returned by ValidMoves.
 type Adapter struct {
 	game *TicTacToe
+
+	// rng drives rollouts when set; nil uses the process-wide source.
+	mu  sync.Mutex
+	rng *rand.Rand
 }
 
 // NewAdapter returns a fresh TicTacToe bot adapter.
 func NewAdapter() *Adapter {
 	return &Adapter{game: &TicTacToe{}}
+}
+
+// newSeededAdapter makes rollouts reproducible, for the benchmark.
+func newSeededAdapter(seed int64) *Adapter {
+	return &Adapter{game: &TicTacToe{}, rng: rand.New(rand.NewSource(seed))}
 }
 
 // ValidMoves returns one move per empty cell as {"cell":N} JSON payloads.
@@ -117,5 +128,10 @@ func (a *Adapter) Determinize(s bot.BotGameState, _ engine.PlayerID) bot.BotGame
 // RolloutPolicy delegates to uniform random selection. TicTacToe has no
 // meaningful heuristic that would justify a guided rollout.
 func (a *Adapter) RolloutPolicy(s bot.BotGameState, moves []bot.BotMove) bot.BotMove {
-	return mcts.RandomRolloutPolicy(s, moves)
+	if a.rng == nil {
+		return mcts.RandomRolloutPolicy(s, moves)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return moves[a.rng.Intn(len(moves))]
 }

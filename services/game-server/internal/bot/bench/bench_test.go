@@ -1,0 +1,271 @@
+package bench_test
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+
+	_ "github.com/recess/game-server/games/borderwatch"
+	_ "github.com/recess/game-server/games/centralyard"
+	_ "github.com/recess/game-server/games/containmentprotocol"
+	_ "github.com/recess/game-server/games/rootaccess"
+	_ "github.com/recess/game-server/games/tictactoe"
+	"github.com/recess/game-server/internal/bot/bench"
+)
+
+func lookup(t *testing.T, id string) bench.Game {
+	t.Helper()
+	g, err := bench.Lookup(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+func TestDeriveSeed(t *testing.T) {
+	a := bench.DeriveSeed(1, "deal", "tictactoe", "0")
+	if a != bench.DeriveSeed(1, "deal", "tictactoe", "0") {
+		t.Fatal("DeriveSeed is not deterministic")
+	}
+	seen := map[int64]bool{a: true}
+	for _, other := range []int64{
+		bench.DeriveSeed(2, "deal", "tictactoe", "0"),
+		bench.DeriveSeed(1, "deal", "tictactoe", "1"),
+		bench.DeriveSeed(1, "deal", "tictactoe0"),
+		bench.DeriveSeed(1, "dealtictactoe", "0"),
+		bench.DeriveSeed(1, "bot", "tictactoe", "0"),
+	} {
+		if seen[other] {
+			t.Errorf("seed collision: %d", other)
+		}
+		seen[other] = true
+	}
+	for i := int64(0); i < 1000; i++ {
+		if bench.DeriveSeed(i, "x") < 0 {
+			t.Fatal("negative seed")
+		}
+	}
+}
+
+func TestSchedule(t *testing.T) {
+	jobs := bench.Schedule(3, 2, false, 2)
+	if len(jobs) != 3*2*2 {
+		t.Fatalf("%d jobs, want 12", len(jobs))
+	}
+	for k := 0; k < len(jobs); k += 2 {
+		a, b := jobs[k], jobs[k+1]
+		if a.Deal != b.Deal || a.Seats[0] != b.Seats[1] || a.Seats[1] != b.Seats[0] || a.Mirror != 0 || b.Mirror != 1 {
+			t.Errorf("jobs %d and %d are not a mirrored pair: %+v %+v", k, k+1, a, b)
+		}
+	}
+	coop := bench.Schedule(2, 3, true, 4)
+	if len(coop) != 6 || len(coop[0].Seats) != 4 || coop[5].Seats[3] != 1 {
+		t.Errorf("cooperative schedule: %+v", coop)
+	}
+}
+
+func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
+	g := lookup(t, "centralyard")
+	cfg, err := bench.ParseConfig([]byte(`{
+		"deals": 1, "seed": 1,
+		"configurations": [
+			{"name": "easy", "profile": "easy"},
+			{"name": "budget", "profile": "medium", "params": {"iterations": [100, 400], "exploration_c": {"from": 0.5, "to": 1.5, "step": 0.5}}},
+			{"name": "geo", "profile": "medium", "params": {"iterations": {"from": 100, "to": 900, "factor": 3}}},
+			{"name": "fixed", "profile": "hard", "params": {"aggressiveness": 0.2}}
+		]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfgs, err := bench.Resolve(g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range cfgs {
+		names = append(names, c.Name)
+	}
+	want := []string{
+		"random", "greedy", "easy",
+		"budget@exploration_c=0.5,iterations=100", "budget@exploration_c=0.5,iterations=400",
+		"budget@exploration_c=1,iterations=100", "budget@exploration_c=1,iterations=400",
+		"budget@exploration_c=1.5,iterations=100", "budget@exploration_c=1.5,iterations=400",
+		"geo@iterations=100", "geo@iterations=300", "geo@iterations=900",
+		"fixed",
+	}
+	if !reflect.DeepEqual(names, want) {
+		t.Fatalf("names:\n got %v\nwant %v", names, want)
+	}
+	last := cfgs[len(cfgs)-1]
+	if last.Effective.Aggressiveness != 0.2 || last.Effective.Iterations != 2000 || last.Group != "fixed" {
+		t.Errorf("fixed: %+v", last.Effective)
+	}
+	if e := cfgs[4].Effective; e.Iterations != 400 || e.ExplorationC != 0.5 {
+		t.Errorf("sweep values not applied: %+v", e)
+	}
+
+	for _, bad := range []struct{ game, config, want string }{
+		{"tictactoe", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"aggressiveness":0.5}}]}`, "declares no parameter"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":1.5}}]}`, "integer"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"risk_aversion":2}}]}`, "outside"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"nope"}]}`, "unknown profile"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"random","profile":"easy"}]}`, "duplicate"},
+		{"centralyard", `{"deals":0,"configurations":[{"name":"a","profile":"easy"}]}`, "deals"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":{"from":1,"to":5}}}]}`, "step"},
+		{"containmentprotocol", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":10}}]}`, "declared: none"},
+		{"borderwatch", `{"deals":1,"settings":{"gamemode":"orders"},"configurations":[{"name":"a","profile":"easy"}]}`, "reads no setting"},
+		{"borderwatch", `{"deals":1,"table_size":3,"configurations":[{"name":"a","profile":"easy"}]}`, "cooperative"},
+		{"borderwatch", `{"deals":1,"bootstrap":-1,"configurations":[{"name":"a","profile":"easy"}]}`, "bootstrap"},
+	} {
+		c, err := bench.ParseConfig([]byte(bad.config))
+		if err == nil {
+			_, err = bench.Resolve(lookup(t, bad.game), c)
+		}
+		if err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("%s %s: got %v, want an error containing %q", bad.game, bad.config, err, bad.want)
+		}
+	}
+	if _, err := bench.ParseConfig([]byte(`{"deals":1,"typo":2}`)); err == nil {
+		t.Error("unknown config field accepted")
+	}
+}
+
+// outcomes strips the machine-dependent timing from records.
+func outcomes(recs []bench.GameRecord) []bench.GameRecord {
+	out := make([]bench.GameRecord, len(recs))
+	for i, r := range recs {
+		r.ThinkMS = nil
+		out[i] = r
+	}
+	return out
+}
+
+// run plays config. Without greedy the greedy anchor sits out: its
+// playouts make card games too slow for a test under -race.
+func run(t *testing.T, game, config string, workers int, greedy bool) []bench.GameRecord {
+	t.Helper()
+	g := lookup(t, game)
+	cfg, err := bench.ParseConfig([]byte(config))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := bench.Resolve(g, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfgs []bench.Configuration
+	for _, c := range all {
+		if greedy || c.Kind != bench.KindGreedy {
+			cfgs = append(cfgs, c)
+		}
+	}
+	recs, err := bench.Runner{Game: g, Config: cfg, Configurations: cfgs, Workers: workers}.Run(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return outcomes(recs)
+}
+
+// A run's games depend only on the seed, never on the worker count or the
+// order games finish in.
+func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
+	cases := []struct{ game, config string }{
+		{"tictactoe", `{"deals": 2, "seed": 11, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 30}},
+			{"name": "b", "profile": "easy", "params": {"iterations": 60}}]}`},
+		{"borderwatch", `{"deals": 1, "seed": 5, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+		{"rootaccess", `{"deals": 1, "seed": 5, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+		{"centralyard", `{"deals": 1, "seed": 5, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2}}]}`},
+		{"containmentprotocol", `{"deals": 2, "seed": 5, "table_size": 2, "configurations": [
+			{"name": "policy", "profile": "medium"}]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.game, func(t *testing.T) {
+			greedy := c.game == "tictactoe"
+			one := run(t, c.game, c.config, 1, greedy)
+			four := run(t, c.game, c.config, 4, greedy)
+			if !reflect.DeepEqual(one, four) {
+				t.Fatalf("1 worker and 4 workers differ:\n%+v\n%+v", one, four)
+			}
+			if c.game == "tictactoe" {
+				return // no deal: only the bots' seeds move
+			}
+			moved := strings.Replace(c.config, `"seed": `, `"seed": 1`, 1)
+			if reflect.DeepEqual(one, run(t, c.game, moved, 2, greedy)) {
+				t.Error("a different seed replayed the same games")
+			}
+		})
+	}
+}
+
+func TestAnalyze_HeadToHead(t *testing.T) {
+	res := bench.Result{
+		Game: "x", Seed: 1,
+		Configurations: []bench.Configuration{{Name: "random"}, {Name: "greedy"}, {Name: "bot"}},
+		Model:          bench.Model{Bootstrap: 200},
+	}
+	add := func(a, b string, deal, winner int) {
+		res.Games = append(res.Games, bench.GameRecord{Seats: []string{a, b}, Deal: deal, Winner: winner,
+			ThinkMS: []float64{1, 3}, Decisions: []int{1, 1}})
+	}
+	for d := 0; d < 10; d++ {
+		add("random", "greedy", d, 1)
+		add("greedy", "random", d, d%3-1) // greedy wins, draws or loses
+		add("random", "bot", d, 1)
+		add("bot", "random", d, 0)
+		add("greedy", "bot", d, 1)
+		add("bot", "greedy", d, -1)
+	}
+	if err := bench.Analyze(&res, false); err != nil {
+		t.Fatal(err)
+	}
+	r := res.Ratings
+	if r[0].Rating != 0 || r[0].Low != 0 || r[0].High != 0 {
+		t.Errorf("random anchor: %+v", r[0])
+	}
+	if !(r[2].Rating > r[1].Rating && r[1].Rating > 0) {
+		t.Errorf("ordering: %+v", r)
+	}
+	if h := res.HeadToHead[1][0]; h.Wins+h.Draws+h.Losses != 20 {
+		t.Errorf("greedy vs random tally %+v", h)
+	}
+	if res.HeadToHead[2][1] != (bench.Tally{Wins: 10, Draws: 10, Losses: 0}) {
+		t.Errorf("bot vs greedy tally %+v", res.HeadToHead[2][1])
+	}
+	if r[2].Wins != 30 || r[2].Draws != 10 || r[2].Losses != 0 {
+		t.Errorf("bot tally %+v", r[2].Tally)
+	}
+	if res.DrawParameter <= 0 {
+		t.Errorf("draw parameter %v, want > 0", res.DrawParameter)
+	}
+	if r[0].AvgThinkMS != 2 {
+		t.Errorf("avg think %v, want 2", r[0].AvgThinkMS)
+	}
+}
+
+func TestAnalyze_Cooperative(t *testing.T) {
+	res := bench.Result{Game: "x", Seed: 1, Configurations: []bench.Configuration{{Name: "random"}, {Name: "policy"}},
+		Model: bench.Model{Bootstrap: 100}}
+	for d := 0; d < 4; d++ {
+		res.Games = append(res.Games,
+			bench.GameRecord{Seats: []string{"random", "random"}, Outcome: "defeat", TeamScore: 0, MaxScore: 25},
+			bench.GameRecord{Seats: []string{"policy", "policy"}, Outcome: map[bool]string{true: "victory", false: "completed"}[d < 3], TeamScore: 20 + d, MaxScore: 25})
+	}
+	if err := bench.Analyze(&res, true); err != nil {
+		t.Fatal(err)
+	}
+	p := res.Cooperative[1]
+	if p.Games != 4 || p.Successes != 3 || p.SuccessRate != 0.75 || p.MeanScore != 21.5 || p.MaxScore != 25 {
+		t.Errorf("policy: %+v", p)
+	}
+	if !(p.SuccessLow < 0.75 && p.SuccessHigh > 0.75) {
+		t.Errorf("success interval %+v", p)
+	}
+	if res.Cooperative[0].SuccessRate != 0 || res.Cooperative[0].SuccessHigh == 0 {
+		t.Errorf("random: %+v", res.Cooperative[0])
+	}
+}

@@ -1,0 +1,3482 @@
+{
+ "schema_version": 1,
+ "game": "centralyard",
+ "started_at": "2026-12-31T01:00:41Z",
+ "commit": "3d7ea920f1c9549d3c1b67097ec3f0583e43737e",
+ "go_version": "go1.26.12",
+ "seed": 1,
+ "deals": 3,
+ "table_size": 2,
+ "settings": {
+  "match_mode": "quick"
+ },
+ "workers": 4,
+ "duration_seconds": 342,
+ "model": {
+  "name": "davidson",
+  "scale": "elo",
+  "anchor": "random",
+  "prior_games": 1,
+  "bootstrap": 1000,
+  "ci_level": 0.95
+ },
+ "configurations": [
+  {
+   "name": "random",
+   "kind": "random"
+  },
+  {
+   "name": "greedy",
+   "kind": "greedy"
+  },
+  {
+   "name": "easy",
+   "kind": "bot",
+   "group": "easy",
+   "profile": "easy",
+   "effective": {
+    "iterations": 100,
+    "determinizations": 5,
+    "exploration_c": 2,
+    "aggressiveness": 0.3,
+    "risk_aversion": 0.7
+   }
+  },
+  {
+   "name": "medium",
+   "kind": "bot",
+   "group": "medium",
+   "profile": "medium",
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "hard",
+   "kind": "bot",
+   "group": "hard",
+   "profile": "hard",
+   "effective": {
+    "iterations": 2000,
+    "determinizations": 30,
+    "exploration_c": 1,
+    "aggressiveness": 0.7,
+    "risk_aversion": 0.3
+   }
+  },
+  {
+   "name": "budget@iterations=30",
+   "kind": "bot",
+   "group": "budget",
+   "profile": "medium",
+   "params": {
+    "iterations": 30
+   },
+   "effective": {
+    "iterations": 30,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "budget@iterations=100",
+   "kind": "bot",
+   "group": "budget",
+   "profile": "medium",
+   "params": {
+    "iterations": 100
+   },
+   "effective": {
+    "iterations": 100,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "budget@iterations=300",
+   "kind": "bot",
+   "group": "budget",
+   "profile": "medium",
+   "params": {
+    "iterations": 300
+   },
+   "effective": {
+    "iterations": 300,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  }
+ ],
+ "games": [
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    8.597,
+    4060.3489999999997
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    4235.173999999999,
+    7.918999999999999
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    3.7480000000000016,
+    4398.304
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    4731.967000000001,
+    5.150000000000001
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 66,
+   "think_ms": [
+    6.1690000000000005,
+    3282.8049999999994
+   ],
+   "decisions": [
+    33,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 67,
+   "think_ms": [
+    2920.636,
+    7.769000000000002
+   ],
+   "decisions": [
+    34,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 67,
+   "think_ms": [
+    5.338000000000001,
+    1418.6189999999997
+   ],
+   "decisions": [
+    34,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    1275.8039999999999,
+    3.7499999999999996
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 73,
+   "think_ms": [
+    5.71,
+    1769.641
+   ],
+   "decisions": [
+    37,
+    36
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 83,
+   "think_ms": [
+    1910.7620000000002,
+    7.646000000000001
+   ],
+   "decisions": [
+    42,
+    41
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 85,
+   "think_ms": [
+    7.130000000000002,
+    1477.3520000000003
+   ],
+   "decisions": [
+    43,
+    42
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 66,
+   "think_ms": [
+    1196.62,
+    5.0360000000000005
+   ],
+   "decisions": [
+    33,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 48,
+   "think_ms": [
+    3.774000000000001,
+    3933.6730000000002
+   ],
+   "decisions": [
+    24,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    4328.535,
+    3.1289999999999996
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 63,
+   "think_ms": [
+    3.6740000000000004,
+    4723.625999999998
+   ],
+   "decisions": [
+    32,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 64,
+   "think_ms": [
+    4629.6720000000005,
+    4.236000000000001
+   ],
+   "decisions": [
+    32,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    2.6279999999999997,
+    4391.557999999998
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 48,
+   "think_ms": [
+    3544.9370000000004,
+    2.4230000000000005
+   ],
+   "decisions": [
+    24,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    3.3400000000000003,
+    13857.852
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    14885.301000000007,
+    3.3899999999999997
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 66,
+   "think_ms": [
+    5.514000000000001,
+    22012.717
+   ],
+   "decisions": [
+    33,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 65,
+   "think_ms": [
+    25010.146999999997,
+    5.010999999999999
+   ],
+   "decisions": [
+    33,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    5.774,
+    30185.82
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    25796.930999999997,
+    4.023
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    4.838,
+    681.4030000000001
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 62,
+   "think_ms": [
+    989.8760000000001,
+    17.019000000000002
+   ],
+   "decisions": [
+    31,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    8.761000000000001,
+    1410.5420000000004
+   ],
+   "decisions": [
+    36,
+    35
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    645.2209999999998,
+    10.613
+   ],
+   "decisions": [
+    32,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 62,
+   "think_ms": [
+    6.117999999999999,
+    644.1709999999999
+   ],
+   "decisions": [
+    31,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 62,
+   "think_ms": [
+    529.1659999999998,
+    4.272
+   ],
+   "decisions": [
+    31,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    5.081,
+    1427.936
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 61,
+   "think_ms": [
+    1702.9919999999997,
+    4.56
+   ],
+   "decisions": [
+    31,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 72,
+   "think_ms": [
+    22.408000000000005,
+    1712.556999999999
+   ],
+   "decisions": [
+    36,
+    36
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    1384.0020000000002,
+    3.4720000000000004
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 48,
+   "think_ms": [
+    3.8000000000000007,
+    1266.8510000000003
+   ],
+   "decisions": [
+    24,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 85,
+   "think_ms": [
+    2332.2779999999993,
+    8.558
+   ],
+   "decisions": [
+    43,
+    42
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 67,
+   "think_ms": [
+    5.542,
+    4857.431
+   ],
+   "decisions": [
+    34,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 61,
+   "think_ms": [
+    4510.092000000001,
+    6.519
+   ],
+   "decisions": [
+    31,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 59,
+   "think_ms": [
+    4.234000000000001,
+    4131.210999999999
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 56,
+   "think_ms": [
+    3767.6739999999995,
+    4.856999999999999
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 68,
+   "think_ms": [
+    5.527,
+    4628.8499999999985
+   ],
+   "decisions": [
+    34,
+    34
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 73,
+   "think_ms": [
+    5132.747000000001,
+    7.440000000000001
+   ],
+   "decisions": [
+    37,
+    36
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    1878.5020000000004,
+    1491.657
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 55,
+   "think_ms": [
+    1202.8079999999998,
+    1729.639
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 56,
+   "think_ms": [
+    1588.9030000000002,
+    1399.017
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 50,
+   "think_ms": [
+    1361.767,
+    1605.95
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    1638.5430000000001,
+    1394.1589999999999
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 64,
+   "think_ms": [
+    2069.5029999999997,
+    2064.4300000000003
+   ],
+   "decisions": [
+    32,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 56,
+   "think_ms": [
+    2142.466,
+    6913.439999999999
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    6267.754999999998,
+    1124.9099999999999
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 48,
+   "think_ms": [
+    1755.0889999999997,
+    6296.795999999998
+   ],
+   "decisions": [
+    24,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    6839.955,
+    1795.7220000000002
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    1328.3190000000004,
+    5795.171
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 60,
+   "think_ms": [
+    6353.614,
+    1567.2070000000006
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    1157.466,
+    18945.119
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    18999.307999999997,
+    1614.1160000000004
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    1231.4800000000005,
+    17128.114999999998
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 44,
+   "think_ms": [
+    14877.482999999998,
+    790.954
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    1642.0230000000004,
+    21971.454
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    27661.071999999996,
+    1928.747
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    1249.7240000000002,
+    355.5779999999999
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 61,
+   "think_ms": [
+    444.396,
+    2046.535
+   ],
+   "decisions": [
+    31,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    2151.1,
+    422.69900000000007
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    373.5190000000001,
+    1525.1500000000003
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 55,
+   "think_ms": [
+    1227.4060000000004,
+    354.75800000000004
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 70,
+   "think_ms": [
+    502.4,
+    1348.1340000000002
+   ],
+   "decisions": [
+    35,
+    35
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 59,
+   "think_ms": [
+    1397.562,
+    1024.3590000000002
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    1032.0710000000001,
+    1394.865
+   ],
+   "decisions": [
+    32,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 44,
+   "think_ms": [
+    1401.1490000000001,
+    1075.878
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    1316.9089999999999,
+    1328.859
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 64,
+   "think_ms": [
+    1545.0240000000006,
+    1143.6289999999997
+   ],
+   "decisions": [
+    32,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 50,
+   "think_ms": [
+    883.0919999999999,
+    1384.744
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 42,
+   "think_ms": [
+    1727.827,
+    4880.434
+   ],
+   "decisions": [
+    21,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    6669.683999999998,
+    3542.6589999999997
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 53,
+   "think_ms": [
+    1991.869,
+    5661.106
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    5508.586000000002,
+    1966.2070000000006
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    2232.741,
+    4464.080000000001
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    5553.612000000001,
+    2031.9910000000007
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    1953.9599999999998,
+    8341.954
+   ],
+   "decisions": [
+    36,
+    35
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    7010.85,
+    1314.1159999999998
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 55,
+   "think_ms": [
+    1386.528,
+    6152.829000000001
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    5050.857999999999,
+    1039.0089999999998
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 44,
+   "think_ms": [
+    976.163,
+    4478.809
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 45,
+   "think_ms": [
+    4421.895,
+    898.3770000000001
+   ],
+   "decisions": [
+    23,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    1045.957,
+    16802.749
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    19233.12,
+    1004.7050000000002
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 47,
+   "think_ms": [
+    912.5790000000001,
+    15726.341000000004
+   ],
+   "decisions": [
+    24,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 44,
+   "think_ms": [
+    14945.789,
+    869.0099999999999
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    987.0550000000002,
+    17023.053999999996
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    14504.801000000001,
+    841.29
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    1094.9769999999999,
+    350.86300000000006
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 65,
+   "think_ms": [
+    423.56899999999996,
+    1262.3709999999999
+   ],
+   "decisions": [
+    33,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 55,
+   "think_ms": [
+    1119.31,
+    370.45200000000006
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    378.96899999999994,
+    1207.7070000000003
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 47,
+   "think_ms": [
+    841.918,
+    260.537
+   ],
+   "decisions": [
+    24,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 56,
+   "think_ms": [
+    310.931,
+    899.699
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 57,
+   "think_ms": [
+    849.6069999999997,
+    775.9220000000003
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    768.2770000000002,
+    795.3149999999998
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    929.637,
+    889.9419999999999
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    721.433,
+    685.551
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    844.833,
+    805.93
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 65,
+   "think_ms": [
+    1053.0800000000002,
+    1030.606
+   ],
+   "decisions": [
+    33,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    878.1490000000002,
+    2390.175
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 64,
+   "think_ms": [
+    2461.4599999999996,
+    848.6489999999997
+   ],
+   "decisions": [
+    32,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    906.7199999999999,
+    2425.984000000001
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    2222.8110000000006,
+    772.081
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    788.7270000000002,
+    2179.225
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    2669.4909999999995,
+    893.8449999999999
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 49,
+   "think_ms": [
+    7469.187999999999,
+    25859.492000000002
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 51,
+   "think_ms": [
+    24116.445,
+    6249.9929999999995
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 51,
+   "think_ms": [
+    8434.955000000002,
+    31238.816999999995
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 46,
+   "think_ms": [
+    23685.870000000003,
+    6397.67
+   ],
+   "decisions": [
+    23,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    6438.206,
+    23952.192999999992
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 43,
+   "think_ms": [
+    20402.045000000002,
+    4974.373
+   ],
+   "decisions": [
+    22,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 48,
+   "think_ms": [
+    6799.123,
+    502.6170000000001
+   ],
+   "decisions": [
+    24,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "medium"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    621.5369999999999,
+    7900.014
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 56,
+   "think_ms": [
+    8578.006000000001,
+    616.192
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "medium"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 61,
+   "think_ms": [
+    408.23499999999996,
+    6144.665999999999
+   ],
+   "decisions": [
+    31,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 56,
+   "think_ms": [
+    5474.6910000000025,
+    363.539
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "medium"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    314.852,
+    4600.293
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    4330.756,
+    925.7209999999999
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "medium"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    993.502,
+    4759.102999999999
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    3907.87,
+    823.8899999999999
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "medium"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 56,
+   "think_ms": [
+    906.182,
+    4019.511
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 55,
+   "think_ms": [
+    4222.965,
+    820.3340000000001
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "medium"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 53,
+   "think_ms": [
+    802.445,
+    3695.7180000000008
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 44,
+   "think_ms": [
+    3307.6419999999994,
+    1936.99
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "medium"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 46,
+   "think_ms": [
+    2077.9109999999996,
+    3255.8169999999996
+   ],
+   "decisions": [
+    23,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    3699.757,
+    2140.8239999999996
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "medium"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 44,
+   "think_ms": [
+    1989.914,
+    3139.5759999999996
+   ],
+   "decisions": [
+    22,
+    22
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 42,
+   "think_ms": [
+    3314.419000000001,
+    1937.7280000000005
+   ],
+   "decisions": [
+    21,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "medium"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    2405.4170000000004,
+    3842.7520000000004
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    13965.017999999998,
+    240.61799999999997
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "hard"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 63,
+   "think_ms": [
+    314.786,
+    16304.211
+   ],
+   "decisions": [
+    32,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    14537.929999999997,
+    267.26200000000006
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "hard"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 53,
+   "think_ms": [
+    258.866,
+    13569.258000000002
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    15753.332000000002,
+    274.29499999999996
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "hard"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    320.951,
+    17518.304
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    14096.978000000001,
+    740.531
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "hard"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    806.5429999999998,
+    13717.180999999999
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 47,
+   "think_ms": [
+    14529.57,
+    749.325
+   ],
+   "decisions": [
+    24,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "hard"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    790.965,
+    14007.257999999998
+   ],
+   "decisions": [
+    27,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    15199.697000000004,
+    804.0649999999999
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "hard"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 59,
+   "think_ms": [
+    874.6,
+    15805.177000000001
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 46,
+   "think_ms": [
+    15334.063999999998,
+    2424.4599999999996
+   ],
+   "decisions": [
+    23,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "hard"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    3176.848,
+    19303.902000000002
+   ],
+   "decisions": [
+    29,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 41,
+   "think_ms": [
+    16471.89,
+    2464.755
+   ],
+   "decisions": [
+    21,
+    20
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "hard"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 43,
+   "think_ms": [
+    2477.3309999999997,
+    13764.116
+   ],
+   "decisions": [
+    22,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 47,
+   "think_ms": [
+    24760.725000000006,
+    3975.426
+   ],
+   "decisions": [
+    24,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "hard"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 42,
+   "think_ms": [
+    3592.6639999999998,
+    21143.457
+   ],
+   "decisions": [
+    21,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    467.191,
+    1384.6259999999997
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 64,
+   "think_ms": [
+    1651.0279999999998,
+    538.2639999999999
+   ],
+   "decisions": [
+    32,
+    32
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 66,
+   "think_ms": [
+    586.9010000000002,
+    1714.493
+   ],
+   "decisions": [
+    33,
+    33
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 60,
+   "think_ms": [
+    1578.687,
+    509.45000000000005
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 55,
+   "think_ms": [
+    503.7429999999999,
+    1433.4959999999999
+   ],
+   "decisions": [
+    28,
+    27
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    1834.59,
+    601.9650000000001
+   ],
+   "decisions": [
+    38,
+    38
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 60,
+   "think_ms": [
+    460.975,
+    4132.468999999999
+   ],
+   "decisions": [
+    30,
+    30
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=30"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 46,
+   "think_ms": [
+    3241.045,
+    357.589
+   ],
+   "decisions": [
+    23,
+    23
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    487.16399999999993,
+    3855.414999999999
+   ],
+   "decisions": [
+    30,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=30"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 56,
+   "think_ms": [
+    4957.351,
+    608.7260000000002
+   ],
+   "decisions": [
+    28,
+    28
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=30",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 51,
+   "think_ms": [
+    504.101,
+    4051.935
+   ],
+   "decisions": [
+    26,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=30"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 49,
+   "think_ms": [
+    4054.6440000000002,
+    455.1209999999999
+   ],
+   "decisions": [
+    25,
+    24
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=300"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 43,
+   "think_ms": [
+    1117.6839999999997,
+    3008.5470000000005
+   ],
+   "decisions": [
+    22,
+    21
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=100"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    3017.3699999999994,
+    1005.5609999999998
+   ],
+   "decisions": [
+    29,
+    29
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=300"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    970.2329999999998,
+    2603.3419999999996
+   ],
+   "decisions": [
+    25,
+    25
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=100"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 63,
+   "think_ms": [
+    2833.4610000000002,
+    925.158
+   ],
+   "decisions": [
+    32,
+    31
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=100",
+    "budget@iterations=300"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    913.3750000000001,
+    2429.3979999999997
+   ],
+   "decisions": [
+    26,
+    26
+   ]
+  },
+  {
+   "seats": [
+    "budget@iterations=300",
+    "budget@iterations=100"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 53,
+   "think_ms": [
+    1833.5659999999996,
+    587.903
+   ],
+   "decisions": [
+    27,
+    26
+   ]
+  }
+ ],
+ "ratings": [
+  {
+   "name": "random",
+   "rating": 0,
+   "low": 0,
+   "high": 0,
+   "w": 0,
+   "d": 0,
+   "l": 42,
+   "avg_think_ms": 0.197
+  },
+  {
+   "name": "greedy",
+   "rating": 331.1,
+   "low": 202.5,
+   "high": 464.4,
+   "w": 13,
+   "d": 0,
+   "l": 29,
+   "avg_think_ms": 72.726
+  },
+  {
+   "name": "easy",
+   "rating": 463.5,
+   "low": 339.2,
+   "high": 601.5,
+   "w": 20,
+   "d": 0,
+   "l": 22,
+   "avg_think_ms": 40.039
+  },
+  {
+   "name": "medium",
+   "rating": 703.5,
+   "low": 564.4,
+   "high": 846.2,
+   "w": 33,
+   "d": 0,
+   "l": 9,
+   "avg_think_ms": 203.291
+  },
+  {
+   "name": "hard",
+   "rating": 837.2,
+   "low": 697.4,
+   "high": 990.7,
+   "w": 39,
+   "d": 0,
+   "l": 3,
+   "avg_think_ms": 723.49
+  },
+  {
+   "name": "budget@iterations=30",
+   "rating": 224.6,
+   "low": 98,
+   "high": 361.1,
+   "w": 8,
+   "d": 0,
+   "l": 34,
+   "avg_think_ms": 16.571
+  },
+  {
+   "name": "budget@iterations=100",
+   "rating": 535.7,
+   "low": 418.2,
+   "high": 681.6,
+   "w": 24,
+   "d": 0,
+   "l": 18,
+   "avg_think_ms": 39.151
+  },
+  {
+   "name": "budget@iterations=300",
+   "rating": 664.3,
+   "low": 535.5,
+   "high": 795.5,
+   "w": 31,
+   "d": 0,
+   "l": 11,
+   "avg_think_ms": 130.273
+  }
+ ],
+ "head_to_head": [
+  [
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 4
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 3
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 3
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 5
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 4
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ]
+ ]
+}

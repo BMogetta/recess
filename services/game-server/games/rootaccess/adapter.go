@@ -48,6 +48,11 @@ func init() {
 type Adapter struct {
 	personality bot.PersonalityProfile
 
+	// rng drives Determinize and RolloutPolicy when set; nil uses the
+	// process-wide sources.
+	rngMu sync.Mutex
+	rng   *rand.Rand
+
 	payloads sync.Map // bot.BotMove -> map[string]any, read-only
 	cached   atomic.Int64
 }
@@ -62,6 +67,30 @@ func New() *Adapter { return &Adapter{} }
 // the same behaviour as New().
 func NewWithProfile(profile bot.PersonalityProfile) *Adapter {
 	return &Adapter{personality: profile}
+}
+
+// newSeeded makes Determinize and RolloutPolicy reproducible, for the
+// benchmark.
+func newSeeded(profile bot.PersonalityProfile, seed int64) *Adapter {
+	return &Adapter{personality: profile, rng: rand.New(rand.NewSource(seed))}
+}
+
+func (a *Adapter) intn(n int) int {
+	if a.rng == nil {
+		return rand.Intn(n)
+	}
+	a.rngMu.Lock()
+	defer a.rngMu.Unlock()
+	return a.rng.Intn(n)
+}
+
+func (a *Adapter) float() float64 {
+	if a.rng == nil {
+		return rand.Float64()
+	}
+	a.rngMu.Lock()
+	defer a.rngMu.Unlock()
+	return a.rng.Float64()
 }
 
 // GameID implements bot.BotAdapter.
@@ -85,11 +114,13 @@ func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) 
 
 	visible := collectVisible(s, playerID)
 	pool := buildUnknownPool(visible)
-	shuffled, err := randutil.Shuffle(pool)
-	if err != nil {
-		shuffled = pool
+	if a.rng != nil {
+		a.rngMu.Lock()
+		a.rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
+		a.rngMu.Unlock()
+	} else if shuffled, err := randutil.Shuffle(pool); err == nil {
+		pool = shuffled
 	}
-	pool = shuffled
 
 	// Work on a copy of the engine state: EngineState() returns by value
 	// so we can mutate freely and wrap in a new BotGameState at the end.
@@ -129,8 +160,12 @@ func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) 
 	}
 
 	// The real seed would let rollouts deal the actual next rounds.
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
+	var seed int
+	if a.rng != nil {
+		seed = a.intn(1 << 31)
+	} else if n, err := randutil.Intn(1 << 31); err == nil {
+		seed = n
+	} else {
 		seed = rand.Intn(1 << 31)
 	}
 	cs.Data["game_seed"] = seed
@@ -529,11 +564,14 @@ const rolloutEpsilon = 0.3
 // move under scoreMove.
 func (a *Adapter) RolloutPolicy(state bot.BotGameState, moves []bot.BotMove) bot.BotMove {
 	if a.personality.Aggressiveness == 0 && a.personality.RiskAversion == 0 {
-		return mcts.RandomRolloutPolicy(state, moves)
+		if a.rng == nil {
+			return mcts.RandomRolloutPolicy(state, moves)
+		}
+		return moves[a.intn(len(moves))]
 	}
 
-	if rand.Float64() < rolloutEpsilon {
-		return moves[rand.Intn(len(moves))]
+	if a.float() < rolloutEpsilon {
+		return moves[a.intn(len(moves))]
 	}
 
 	bestIdx := 0

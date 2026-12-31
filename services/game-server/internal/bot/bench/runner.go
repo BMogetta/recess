@@ -1,0 +1,271 @@
+package bench
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math/rand"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/recess/game-server/internal/bot"
+	"github.com/recess/game-server/internal/bot/arena"
+	"github.com/recess/game-server/internal/bot/mcts"
+	"github.com/recess/game-server/internal/domain/engine"
+)
+
+// unboundedThink replaces MaxThinkTime so a slow machine measures the same
+// strength as a fast one.
+const unboundedThink = 24 * time.Hour
+
+// GameRecord is the raw result of one game, enough to recompute any
+// statistic later.
+type GameRecord struct {
+	// Seats holds the configuration name playing each seat; seat 0 moves
+	// first.
+	Seats []string `json:"seats"`
+	// Deal is the deal index; both games of a mirrored pair share it.
+	Deal int `json:"deal"`
+	// Mirror is 1 for the second game of a pair, seats swapped.
+	Mirror int `json:"mirror,omitempty"`
+	// Winner is the winning seat, or -1 for a draw (head-to-head only).
+	Winner  int  `json:"winner"`
+	Stalled bool `json:"stalled,omitempty"`
+	Moves   int  `json:"moves"`
+	// Cooperative games only.
+	Outcome   string `json:"outcome,omitempty"`
+	TeamScore int    `json:"team_score,omitempty"`
+	MaxScore  int    `json:"max_score,omitempty"`
+	// Per seat: total decision time and number of decisions. Timing
+	// depends on the machine; nothing else in a record does.
+	ThinkMS   []float64 `json:"think_ms"`
+	Decisions []int     `json:"decisions"`
+}
+
+// Observer receives every move of every game, for analyses that need more
+// than outcomes (mistake size, per-game behaviour metrics). It is called
+// from the worker goroutines, concurrently across games, so it must be safe
+// for concurrent use; job identifies the game in schedule order.
+type Observer func(job int, seats []string, ev arena.MoveEvent)
+
+// Runner plays a resolved run.
+type Runner struct {
+	Game           Game
+	Config         Config
+	Configurations []Configuration
+	// Workers caps concurrent games; zero means 1. It never changes results.
+	Workers int
+	// Progress, when set, is called after each finished game.
+	Progress func(done, total int)
+	// Observe, when set, sees every move.
+	Observe Observer
+}
+
+// Job is one scheduled game: the configuration index per seat.
+type Job struct {
+	Seats  []int
+	Deal   int
+	Mirror int
+}
+
+// Schedule lists a run's games in a fixed order. Head-to-head: every pair of
+// configurations plays every deal twice, seats swapped. Cooperative: every
+// configuration plays every deal at a table of tableSize copies of itself.
+func Schedule(n, deals int, cooperative bool, tableSize int) []Job {
+	var jobs []Job
+	if cooperative {
+		for c := 0; c < n; c++ {
+			for d := 0; d < deals; d++ {
+				seats := make([]int, tableSize)
+				for s := range seats {
+					seats[s] = c
+				}
+				jobs = append(jobs, Job{Seats: seats, Deal: d})
+			}
+		}
+		return jobs
+	}
+	for i := 0; i < n; i++ {
+		for j := i + 1; j < n; j++ {
+			for d := 0; d < deals; d++ {
+				jobs = append(jobs, Job{Seats: []int{i, j}, Deal: d}, Job{Seats: []int{j, i}, Deal: d, Mirror: 1})
+			}
+		}
+	}
+	return jobs
+}
+
+// TableSize returns the seat count of the run's tables.
+func (r Runner) TableSize() int {
+	if !r.Game.Cooperative {
+		return 2
+	}
+	if r.Config.TableSize > 0 {
+		return r.Config.TableSize
+	}
+	return max(r.Game.TableSize, r.Game.Game.MinPlayers())
+}
+
+// Settings returns the game's default settings with the config's overrides.
+func (r Runner) Settings() map[string]string {
+	out := map[string]string{}
+	for k, v := range r.Game.Settings {
+		out[k] = v
+	}
+	for k, v := range r.Config.Settings {
+		out[k] = v
+	}
+	return out
+}
+
+// Run plays every scheduled game and returns the records in schedule order.
+// Each game's deal and bot seeds derive from the run seed and the game's
+// identity only, so the records are the same for any worker count. The
+// first failed game (an illegal move, a bot error) aborts the run.
+func (r Runner) Run(ctx context.Context) ([]GameRecord, error) {
+	table := r.TableSize()
+	if table < r.Game.Game.MinPlayers() || table > r.Game.Game.MaxPlayers() {
+		return nil, fmt.Errorf("bench: %s seats %d to %d players, not %d",
+			r.Game.Game.ID(), r.Game.Game.MinPlayers(), r.Game.Game.MaxPlayers(), table)
+	}
+	jobs := Schedule(len(r.Configurations), r.Config.Deals, r.Game.Cooperative, table)
+	records := make([]GameRecord, len(jobs))
+	settings := r.Settings()
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var (
+		mu       sync.Mutex
+		firstErr error
+		done     int
+	)
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range max(r.Workers, 1) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				rec, err := r.play(ctx, i, jobs[i], settings)
+				mu.Lock()
+				if err != nil && firstErr == nil {
+					firstErr = fmt.Errorf("bench: game %d (%s, deal %d): %w", i, strings.Join(rec.Seats, " vs "), jobs[i].Deal, err)
+					cancel()
+				}
+				records[i] = rec
+				done++
+				if r.Progress != nil {
+					r.Progress(done, len(jobs))
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	for i := range jobs {
+		if ctx.Err() != nil {
+			break
+		}
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+// seatID is the player ID of a seat. It is fixed so that states, and any
+// order derived from player IDs, are the same in every run.
+func seatID(seat int) uuid.UUID {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("botbench-seat-"+itoa(seat)))
+}
+
+func (r Runner) play(ctx context.Context, idx int, j Job, settings map[string]string) (GameRecord, error) {
+	gameID := r.Game.Game.ID()
+	names := make([]string, len(j.Seats))
+	for s, c := range j.Seats {
+		names[s] = r.Configurations[c].Name
+	}
+	rec := GameRecord{Seats: names, Deal: j.Deal, Mirror: j.Mirror, Winner: -1,
+		ThinkMS: make([]float64, len(names)), Decisions: make([]int, len(names))}
+
+	players := make([]engine.Player, len(names))
+	bots := make(map[engine.PlayerID]*bot.BotPlayer, len(names))
+	seatOf := make(map[engine.PlayerID]int, len(names))
+	for s, c := range j.Seats {
+		id := seatID(s)
+		pid := engine.PlayerID(id.String())
+		players[s] = engine.Player{ID: pid, Username: "seat-" + itoa(s)}
+		seed := DeriveSeed(r.Config.Seed, "bot", gameID, strings.Join(names, "\x01"), itoa(j.Deal), itoa(j.Mirror), itoa(s))
+		bp, err := r.newBot(id, r.Configurations[c], seed)
+		if err != nil {
+			return rec, err
+		}
+		bots[pid] = bp
+		seatOf[pid] = s
+	}
+
+	// Games draw their own seeds from [0, 2^31); deals stay in that range.
+	dealSeed := DeriveSeed(r.Config.Seed, "deal", gameID, itoa(j.Deal)) & (1<<31 - 1)
+	state, err := r.Game.Deal(dealSeed, players, settings)
+	if err != nil {
+		return rec, fmt.Errorf("deal: %w", err)
+	}
+	opts := arena.Options{
+		Filtered: r.Game.Filtered,
+		MaxMoves: r.Game.MaxMoves,
+		OnMove: func(ev arena.MoveEvent) {
+			s := seatOf[ev.Player]
+			rec.ThinkMS[s] += float64(ev.Think.Microseconds()) / 1000
+			rec.Decisions[s]++
+			if r.Observe != nil {
+				r.Observe(idx, names, ev)
+			}
+		},
+	}
+	out, err := arena.Play(ctx, r.Game.Game, state, bots, opts)
+	rec.Moves = out.Moves
+	if errors.Is(err, arena.ErrTooLong) {
+		rec.Stalled, err = true, nil
+	}
+	if err != nil {
+		return rec, err
+	}
+	if w := out.Result.WinnerID; w != nil {
+		rec.Winner = seatOf[*w]
+	}
+	if t := out.Result.Team; t != nil {
+		rec.Outcome, rec.TeamScore, rec.MaxScore = string(t.Outcome), t.Score, t.MaxScore
+	}
+	return rec, nil
+}
+
+func (r Runner) newBot(id uuid.UUID, c Configuration, seed int64) (*bot.BotPlayer, error) {
+	gameID := r.Game.Game.ID()
+	if c.Kind == KindBot {
+		cfg, err := BotConfig(r.Game, c.Profile, c.Params)
+		if err != nil {
+			return nil, err
+		}
+		return &bot.BotPlayer{ID: id, GameID: gameID, Adapter: r.Game.NewAdapter(cfg, c.Params, seed), Config: cfg, Search: mcts.Search}, nil
+	}
+	cfg := bot.BotConfig{MaxThinkTime: unboundedThink}
+	adapter := searchOnly{r.Game.NewAdapter(cfg, nil, seed)}
+	rng := rand.New(rand.NewSource(DeriveSeed(seed, "anchor")))
+	var search bot.SearchFunc
+	switch c.Kind {
+	case KindRandom:
+		search = randomSearch(rng)
+	case KindGreedy:
+		search = greedySearch(rng)
+	default:
+		return nil, fmt.Errorf("bench: unknown configuration kind %q", c.Kind)
+	}
+	return &bot.BotPlayer{ID: id, GameID: gameID, Adapter: adapter, Config: cfg, Search: search}, nil
+}
