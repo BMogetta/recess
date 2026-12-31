@@ -72,6 +72,15 @@ func Play(ctx context.Context, game engine.Game, state engine.GameState, bots ma
 		if moves >= limit {
 			return Outcome{Moves: moves, State: state}, ErrTooLong
 		}
+		if order := engine.SimultaneousPlayers(game, state); len(order) > 0 {
+			next, played, err := playPhase(ctx, game, filter, state, order, bots, moves, opts)
+			if err != nil {
+				return Outcome{Moves: moves + played, State: state}, err
+			}
+			state = next
+			moves += played - 1
+			continue
+		}
 		cur := state.CurrentPlayerID
 		bp, ok := bots[cur]
 		if !ok {
@@ -100,6 +109,57 @@ func Play(ctx context.Context, game engine.Game, state engine.GameState, bots ma
 		}
 		state = next
 	}
+}
+
+// playPhase plays one simultaneous phase (engine.SimultaneousGame) the way
+// the runtime does: every phase player decides against the same phase
+// state, each move is validated against it, and only then are the moves
+// applied in the order SimultaneousPlayers lists the players. Each bot sees
+// the phase state (filtered for its seat when opts.Filtered) with
+// CurrentPlayerID set to its own seat, so adapters that read the mover from
+// the state (the search, the benchmark anchors) decide for that seat. It
+// returns the state after the reveal and the number of moves applied.
+func playPhase(ctx context.Context, game engine.Game, filter engine.StateFilter, state engine.GameState,
+	order []engine.PlayerID, bots map[engine.PlayerID]*bot.BotPlayer, ply int, opts Options) (engine.GameState, int, error) {
+	type decision struct {
+		view  engine.GameState
+		move  engine.Move
+		think time.Duration
+	}
+	decisions := make([]decision, 0, len(order))
+	for _, p := range order {
+		bp, ok := bots[p]
+		if !ok {
+			return state, 0, fmt.Errorf("arena: no bot for seat %q", p)
+		}
+		view := state
+		if opts.Filtered && filter != nil {
+			view = filter.FilterState(state, p)
+		}
+		view.CurrentPlayerID = p
+		start := time.Now()
+		payload, err := bp.DecideMove(ctx, view)
+		think := time.Since(start)
+		if err != nil {
+			return state, 0, fmt.Errorf("arena: move %d: %w", ply, err)
+		}
+		move := engine.Move{PlayerID: p, Payload: payload}
+		if err := game.ValidateMove(state, move); err != nil {
+			return state, 0, fmt.Errorf("arena: move %d: illegal %v: %w", ply, payload, err)
+		}
+		decisions = append(decisions, decision{view: view, move: move, think: think})
+	}
+	for i, d := range decisions {
+		next, err := game.ApplyMove(state, d.move)
+		if err != nil {
+			return state, i, fmt.Errorf("arena: move %d: apply %v: %w", ply+i, d.move.Payload, err)
+		}
+		if opts.OnMove != nil {
+			opts.OnMove(MoveEvent{Ply: ply + i, Player: d.move.PlayerID, Before: state, View: d.view, Move: d.move, After: next, Think: d.think})
+		}
+		state = next
+	}
+	return state, len(decisions), nil
 }
 
 // Series describes a head-to-head between two personality profiles.
