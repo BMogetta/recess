@@ -3,18 +3,20 @@ name: Coverage
 # Uploads main's Go coverage to Codecov after CI, from the coverage-*
 # artifacts the CI test jobs upload.
 #
-# Why a separate workflow and not a job in ci.yml: CD starts only when the
-# whole CI run concludes `success`, and any failed job fails the run, even
-# one outside `CI Success`'s needs. Here a Codecov outage turns this run red
-# (visible in the Actions tab, and fail_ci_if_error makes failures loud)
-# without touching CI's conclusion or stopping a deploy. Pull requests upload
-# from ci.yml (failing on upload errors, except from forks).
+# Why a separate workflow and not a job in ci.yml: any failed job fails the
+# CI run, even one outside `CI Success`'s needs, and CD's change detection
+# only counts a fully green main run as built, so later pushes would rebuild
+# its components. Here a Codecov outage turns this run red (visible in the
+# Actions tab, and fail_ci_if_error makes failures loud) without touching
+# CI's conclusion. Pull requests upload from ci.yml
+# (failing on upload errors, except from forks).
 #
-# Trust: workflow_run runs with this repository's secrets. Like cd.yml, it
-# acts only on CI runs from a push to main of this repository (the
-# `branches` filter alone only compares the branch name, which a fork can
-# copy), so the artifacts come from trusted code. They are passed to the
-# Codecov uploader as data and never executed.
+# Trust: workflow_run runs with this repository's secrets. It acts only on
+# CI runs from a push to main of this repository (the `branches` filter
+# alone only compares the branch name, which a fork can copy), so the
+# artifacts come from trusted code. They are passed to the Codecov uploader
+# as data and never executed, and nothing from the triggering run is
+# checked out.
 # zizmor: dangerous-triggers is ignored for the reason in the trust note.
 on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
@@ -28,12 +30,15 @@ permissions:
 jobs:
   list:
     name: List coverage artifacts
-    # Only green CI runs: a failed or cancelled run would upload partial
-    # profiles as the commit's coverage, so that commit gets none instead.
+    # Only runs whose tests all passed: a cancelled run, or one where a test
+    # job failed, would upload partial profiles as the commit's coverage, so
+    # that commit gets none instead. A run that failed or was cancelled only
+    # in CD (which runs after `CI Success` in the same run) still uploads:
+    # the step below checks `CI Success` itself.
     if: >-
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.conclusion == 'success'
+      contains(fromJSON('["success", "failure", "cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -47,6 +52,13 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
+          ci_success=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+            | jq -r '.jobs[] | select(.name == "CI Success") | .conclusion')
+          if [ "$ci_success" != "success" ]; then
+            echo "::notice::CI Success did not pass in run $RUN_ID (${ci_success:-not found}): no coverage uploaded"
+            echo "artifacts=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           artifacts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
             --jq '.artifacts[] | select(.name | startswith("coverage-")) | select(.expired | not) | .name' \
             | jq -Rsc 'split("\n") | map(select(. != ""))')

@@ -2,38 +2,32 @@ name: CD
 
 # Builds, scans, signs and pushes images for main after CI passes.
 #
-# Trust boundary: workflow_run runs in this repository's context with
-# packages: write, id-token: write (cosign identity) and write access to the
-# GitHub Actions cache that release.yml reads, but it checks out the
-# triggering run's head_sha. The `branches: [main]` filter below only
-# compares the head branch NAME, and a fork can name its branch `main`, so a
-# fork pull request whose CI passed would otherwise get its code built and
-# pushed here. Every job therefore also requires the CI run to come from a
-# push (`workflow_run.event == 'push'`) to this repository
-# (`head_repository.full_name == github.repository`). workflow_dispatch needs
-# write access to start and builds a ref of this repository.
+# Trust boundary: the automatic run is the `CD` job of ci.yml, which calls
+# this workflow on a push to main of this repository once `CI Success`
+# passed for that same commit. It runs in the push's own context (github.sha
+# is the pushed commit, github.ref is refs/heads/main), so there is no
+# second, privileged run that checks out another run's commit. Pull requests
+# never reach it: the caller job and every job below also require a push to
+# main. The caller grants this workflow exactly contents: read, actions:
+# read, packages: write and id-token: write (cosign identity); write access
+# to the GitHub Actions cache that release.yml reads comes with the push to
+# main. workflow_dispatch needs write access to start and builds a ref of
+# this repository.
 #
 # Change detection: a push builds every component whose inputs differ
-# between the commit CI ran on and the commit the last successful automatic
+# between the pushed commit and the commit the last successful automatic
 # CD run built (see the `changes` job). Diffing against the previous commit
-# instead would drop changes whenever CI on main is cancelled by a newer push
-# (ci.yml cancels in progress) or a build fails, because the next run would
-# not look back past them.
+# instead would drop changes whenever a CI run on main is cancelled or
+# replaced while pending, or a build fails, because the next run would not
+# look back past them.
 
-# The title carries the commit an automatic run built, so the next run can
-# find it from the runs API without artifacts or extra state.
-run-name: >-
-  ${{ github.event_name == 'workflow_run'
-      && format('CD {0}', github.event.workflow_run.head_sha)
-      || format('CD manual: {0}', inputs.target) }}
+# Only manual runs use this title: a called workflow runs under its caller's
+# run (CI), whose title is the commit message.
+run-name: "CD manual: ${{ inputs.target }}"
 
-# zizmor: dangerous-triggers is ignored; every job acts only on push runs of
-# this repository (see the trust note above and the job `if:` conditions).
-on: # zizmor: ignore[dangerous-triggers]
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+on:
+  # Automatic run: the `CD` job of ci.yml on a push to main.
+  workflow_call:
   # Manual rebuild escape hatch: useful for first-time bootstrap (before any
   # service code has changed), for re-publishing a tag after a GHCR delete,
   # or for forcing a rebuild when paths-filter would otherwise skip.
@@ -70,16 +64,20 @@ on: # zizmor: ignore[dangerous-triggers]
         default: false
         type: boolean
 
-# Dry runs get their own group: joining cd-main would let one replace a
-# pending automatic run, delaying that commit's images until the next push.
+# Automatic and manual builds share cd-main and never cancel each other in
+# progress. Dry runs get their own group: joining cd-main would let one
+# replace a pending automatic run, delaying that commit's images until the
+# next push. A called run evaluates this group too (inputs.dry_run is empty
+# there); it must differ from CI's own group, or the call would wait on
+# itself.
 concurrency:
   group: ${{ inputs.dry_run && format('cd-dry-{0}', github.run_id) || 'cd-main' }}
   cancel-in-progress: false
 
+# Each job grants what it needs; a called run is further capped by the
+# caller job's grants in ci.yml.
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 env:
   REGISTRY: ghcr.io
@@ -87,15 +85,15 @@ env:
 jobs:
   changes:
     name: Detect changes
-    # Fork guard: see the header comment.
+    # Push-to-main guard (see the header), repeated on every job so no job
+    # can run from another event if this workflow is ever called elsewhere.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    # actions: read lists earlier CD runs to find the last built commit. This
-    # job builds nothing, so it drops the packages and id-token grants.
+    # actions: read lists earlier CI runs and their jobs to find the last
+    # built commit. This job builds nothing, so it drops the packages and
+    # id-token grants.
     permissions:
       contents: read
       actions: read
@@ -107,30 +105,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       # Picks the commit to diff against. paths-filter compares `base` with
       # `ref` directly only when base is a commit sha. Given the branch name
-      # `main` it diffs from the merge-base of main and head_sha, which is
-      # head_sha itself on a push to main, so nothing was ever detected.
+      # `main` it diffs from the merge-base of main and the pushed commit,
+      # which is that commit itself on a push to main, so nothing was ever
+      # detected.
       - name: Resolve change base
         id: base
-        if: ${{ github.event_name == 'workflow_run' || inputs.target == 'changed' }}
+        if: ${{ github.event_name == 'push' || inputs.target == 'changed' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BASE_INPUT: ${{ inputs.base }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          # Job name of a called workflow: "<caller job name> / <job name>".
+          # Keep in step with the caller job's `name:` in ci.yml.
+          CD_JOB: "CD / Detect changes"
         run: |
           set -euo pipefail
           if [ -n "$BASE_INPUT" ]; then
             base="$BASE_INPUT"
             source="dispatch input"
           else
-            # Newest successful automatic run on main. Its title is
-            # "CD <sha>" (run-name above); older runs titled "CD" do not
-            # match and are skipped.
-            base=$(gh api "repos/$REPO/actions/workflows/cd.yml/runs?event=workflow_run&status=success&branch=main&per_page=50" \
-              --jq '[.workflow_runs[].display_title | capture("^CD (?<sha>[0-9a-f]{40})$") | .sha] | first // empty')
+            # Newest successful push run of CI on main. CD runs inside CI
+            # and needs `CI Success`, and any failed job fails the run, so
+            # a successful run with this job built its head commit. Runs
+            # from before CD moved into CI have no such job: none is found
+            # and every component is built once.
+            base=""
+            run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=push&status=success&branch=main&per_page=1" \
+              --jq '.workflow_runs[0] // empty | "\(.id) \(.head_sha)"')
+            if [ -n "$run" ]; then
+              read -r run_id run_sha <<<"$run"
+              found=$(gh api --paginate "repos/$REPO/actions/runs/$run_id/jobs?filter=latest&per_page=100" \
+                | jq -r --arg name "$CD_JOB" '.jobs[] | select(.name == $name and .conclusion == "success") | .id')
+              if [ -n "$found" ]; then
+                base="$run_sha"
+              fi
+            fi
             source="last successful automatic CD run"
           fi
           if [ -n "$base" ] && ! [[ "$base" =~ ^[0-9a-f]{40}$ ]]; then
@@ -148,7 +161,7 @@ jobs:
         if: ${{ steps.base.outputs.sha != '' }}
         with:
           base: ${{ steps.base.outputs.sha }}
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           filters: .github/paths-filters.yml
       # Single step that resolves (services, frontend, sha) for every
       # trigger: detected changes (push or target=changed), a full build when
@@ -159,10 +172,9 @@ jobs:
         # can be parsed as shell.
         env:
           EVENT_NAME: ${{ github.event_name }}
-          DISPATCH_SHA: ${{ github.sha }}
+          SHA: ${{ github.sha }}
           TARGET: ${{ inputs.target }}
           DRY_RUN: ${{ inputs.dry_run }}
-          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           BASE_SHA: ${{ steps.base.outputs.sha }}
           FILTER_CHANGES: ${{ steps.filter.outputs.changes }}
           FILTER_FRONTEND: ${{ steps.filter.outputs.frontend }}
@@ -171,11 +183,10 @@ jobs:
           # Deployable services. paths-filters.yml also has CI-only groups
           # (shared, compose, ...) that must never become build targets.
           all_services='["auth-service","chat-service","game-server","match-service","notification-service","rating-service","user-service","ws-gateway"]'
+          sha="$SHA"
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            sha="$DISPATCH_SHA"
             target="$TARGET"
           else
-            sha="$RUN_HEAD_SHA"
             target=changed
           fi
           if [ "$target" = "changed" ] && [ -z "$BASE_SHA" ]; then
@@ -217,12 +228,10 @@ jobs:
   build-services:
     name: "Build: ${{ matrix.service }}"
     needs: changes
-    # Fork guard repeated so this job cannot run on its own: see the header.
+    # Push-to-main guard repeated so this job cannot run on its own.
     if: >-
       (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_repository.full_name == github.repository)) &&
+       (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
       needs.changes.outputs.services != '[]'
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
@@ -316,12 +325,10 @@ jobs:
   build-frontend:
     name: "Build: frontend"
     needs: changes
-    # Fork guard repeated so this job cannot run on its own: see the header.
+    # Push-to-main guard repeated so this job cannot run on its own.
     if: >-
       (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.head_repository.full_name == github.repository)) &&
+       (github.event_name == 'push' && github.ref == 'refs/heads/main')) &&
       needs.changes.outputs.frontend == 'true'
     # The cluster is arm64. Build on GitHub's native arm64 runner (free for
     # public repos) instead of emulating arm64 with QEMU on x64.
@@ -416,15 +423,3 @@ jobs:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-frontend
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
-
-  # Posts the failed run to Discord on push, schedule and push-started
-  # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
-  notify-failure:
-    name: Notify failure
-    needs: [changes, build-services, build-frontend]
-    if: ${{ failure() && !cancelled() }}
-    permissions: {}
-    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
-    uses: ./.github/workflows/notify-failure.yml # zizmor: ignore[self-repository]
-    secrets:
-      DISCORD_CI_WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}

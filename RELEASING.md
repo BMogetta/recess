@@ -212,21 +212,25 @@ in a commit that touches the component.
 
 ## Main builds (cd.yml)
 
-Separate from releases, `cd.yml` runs after every successful CI run on a
-push to `main` and publishes `:latest` and `:<sha>` images for the
-components that changed (Trivy gate, SBOM, provenance, cosign signature).
+Separate from releases, `cd.yml` runs on every push to `main` as the `CD`
+job of the CI run, once `CI Success` passed, and publishes `:latest` and
+`:<sha>` images for the components that changed (Trivy gate, SBOM,
+provenance, cosign signature). Pull requests never reach it.
 Nothing deploys them: the cluster runs only the `vX.Y.Z` tags from
 `release.yml`. They give a signed image per main commit and keep the
 GitHub Actions build cache warm for `release.yml`.
 
 A component is built when a file in its `.github/paths-filters.yml` group
-differs between the commit CI ran on and the commit the last successful
-automatic CD run built. Each automatic run is titled `CD <sha>` so the next
-one can find that commit through the runs API. Comparing against the last
-build, not the previous commit, keeps changes from being lost when CI on
-`main` is cancelled by a newer push or a CD build fails. When no earlier
-build is found (the first run after this scheme landed), every component is
-built.
+differs between the pushed commit and the commit the last successful
+automatic CD run built. That commit is the head of the newest successful
+push run of CI on `main` that contains the `CD / Detect changes` job, found
+through the runs API: a CI run succeeds only when every job, CD included,
+succeeded. Comparing against the last build, not the previous commit, keeps
+changes from being lost when a pending CI run on `main` is replaced by a
+newer push, a run is cancelled or a CD build fails. When no earlier build
+is found (the first run after CD moved into CI), every component is built.
+`main` CI runs never cancel in progress, so a newer push waits for the
+current run's CD instead of interrupting an image push.
 
 Consequences of diffing against the last build:
 
@@ -247,7 +251,10 @@ Manual runs (Actions > CD > Run workflow):
   the last automatic build.
 - `dry_run`: print the detected targets in the run summary and build
   nothing. Dry runs use their own concurrency group, so they never delay an
-  automatic run. On a branch, pass the branch's merge-base with main as
+  automatic run. A non-dry manual run shares `cd-main` with the automatic
+  one: either replaces the other while it is still queued (a replaced
+  automatic run shows its CI run as cancelled, and the next push builds
+  what it missed). On a branch, pass the branch's merge-base with main as
   `base` to see what merging it would build:
   `gh workflow run cd.yml --ref <branch> -f target=changed -f dry_run=true -f base=$(git merge-base origin/main <branch>)`.
   Without `base`, the diff runs from the last main build, so main commits
