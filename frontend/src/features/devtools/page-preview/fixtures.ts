@@ -10,6 +10,7 @@ import type {
   GameInfo,
   GameSession,
   GetRatingHistoryResponse,
+  GetRoomMessagesResponse,
   GetRoomResponse,
   LeaderboardEntry,
   ListAchievementDefinitionsResponse,
@@ -22,7 +23,6 @@ import type {
   PlayerProfile,
   PlayerReport,
   PlayerStats,
-  RoomMessage,
   SystemStats,
 } from '@/lib/schema-generated.zod'
 import { defaultAvatarSpec } from '@/ui/avatar'
@@ -241,7 +241,8 @@ export const ROOMS: { items: GetRoomResponse[]; total: number } = {
   total: 3,
 }
 
-export const ROOM_MESSAGES: { items: RoomMessage[]; total: number } = {
+// The newest page of a longer chat, so the preview shows the load earlier control.
+export const ROOM_MESSAGES: GetRoomMessagesResponse = {
   items: [
     ['p-ada', 'gl hf everyone'],
     [ME.id, 'ready when you are'],
@@ -256,7 +257,8 @@ export const ROOM_MESSAGES: { items: RoomMessage[]; total: number } = {
     hidden: false,
     timestamp: ago(8 - i),
   })),
-  total: 4,
+  total: 64,
+  has_more: true,
 }
 
 export const LEADERBOARD: LeaderboardEntry[] = [

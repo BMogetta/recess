@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -66,16 +67,19 @@ func (m *mockStore) SaveRoomMessage(_ context.Context, roomID, playerID uuid.UUI
 	return msg, nil
 }
 
-func (m *mockStore) GetRoomMessages(_ context.Context, roomID uuid.UUID, limit, offset int) ([]store.RoomMessage, error) {
+// GetRoomMessages pages like the real store; roomMessages is in insertion
+// (oldest first) order.
+func (m *mockStore) GetRoomMessages(_ context.Context, roomID uuid.UUID, before *uuid.UUID, limit int) ([]store.RoomMessage, bool, error) {
 	msgs := m.roomMessages[roomID]
-	if offset > len(msgs) {
-		return []store.RoomMessage{}, nil
+	end := len(msgs)
+	if before != nil {
+		end = slices.IndexFunc(msgs, func(msg store.RoomMessage) bool { return msg.ID == *before })
+		if end < 0 {
+			return nil, false, store.ErrNotFound
+		}
 	}
-	msgs = msgs[offset:]
-	if limit < len(msgs) {
-		msgs = msgs[:limit]
-	}
-	return msgs, nil
+	start := max(end-limit, 0)
+	return slices.Clone(msgs[start:end]), start > 0, nil
 }
 
 func (m *mockStore) CountRoomMessages(_ context.Context, roomID uuid.UUID) (int, error) {
@@ -156,15 +160,22 @@ func (m *mockStore) SaveDM(_ context.Context, senderID, receiverID uuid.UUID, co
 	return msg, nil
 }
 
-func (m *mockStore) GetDMHistory(_ context.Context, playerA, playerB uuid.UUID, limit, offset int) ([]store.DirectMessage, error) {
-	var result []store.DirectMessage
+func (m *mockStore) GetDMHistory(_ context.Context, playerA, playerB uuid.UUID, before *uuid.UUID, limit int) ([]store.DirectMessage, error) {
+	var conv []store.DirectMessage
 	for _, msg := range m.directMsgs {
 		if (msg.SenderID == playerA && msg.ReceiverID == playerB) ||
 			(msg.SenderID == playerB && msg.ReceiverID == playerA) {
-			result = append(result, msg)
+			conv = append(conv, msg)
 		}
 	}
-	return result, nil
+	end := len(conv)
+	if before != nil {
+		end = slices.IndexFunc(conv, func(msg store.DirectMessage) bool { return msg.ID == *before })
+		if end < 0 {
+			return nil, store.ErrNotFound
+		}
+	}
+	return conv[max(end-limit, 0):end], nil
 }
 
 func (m *mockStore) MarkDMRead(_ context.Context, messageID, receiverID uuid.UUID) (uuid.UUID, bool, error) {
@@ -434,6 +445,67 @@ func TestGetRoomMessages(t *testing.T) {
 	}
 }
 
+// The first page is the newest messages, oldest first; before pages back.
+func TestGetRoomMessages_NewestPageAndCursor(t *testing.T) {
+	st := newMockStore()
+	roomID := uuid.New()
+	playerID := uuid.New()
+	st.participants[st.participantKey(roomID, playerID)] = true
+	for i := range 5 {
+		st.roomMessages[roomID] = append(st.roomMessages[roomID], store.RoomMessage{
+			ID: uuid.New(), RoomID: roomID, PlayerID: playerID, Content: "m" + strconv.Itoa(i), CreatedAt: time.Now(),
+		})
+	}
+	router := newTestRouter(st)
+	type page struct {
+		Items   []store.RoomMessage `json:"items"`
+		Total   int                 `json:"total"`
+		HasMore bool                `json:"has_more"`
+	}
+	get := func(query string) page {
+		t.Helper()
+		rec := getJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages"+query, playerID, sharedmw.RolePlayer)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s: %d", query, rec.Code)
+		}
+		return decodeResponse[page](t, rec)
+	}
+	contents := func(p page) string {
+		var c []string
+		for _, m := range p.Items {
+			c = append(c, m.Content)
+		}
+		return strings.Join(c, ",")
+	}
+
+	newest := get("?limit=2")
+	if contents(newest) != "m3,m4" || !newest.HasMore || newest.Total != 5 {
+		t.Fatalf("newest page: %q has_more=%v total=%d", contents(newest), newest.HasMore, newest.Total)
+	}
+	older := get("?limit=2&before=" + newest.Items[0].ID.String())
+	if contents(older) != "m1,m2" || !older.HasMore {
+		t.Fatalf("older page: %q has_more=%v", contents(older), older.HasMore)
+	}
+	oldest := get("?limit=2&before=" + older.Items[0].ID.String())
+	if contents(oldest) != "m0" || oldest.HasMore {
+		t.Fatalf("oldest page: %q has_more=%v", contents(oldest), oldest.HasMore)
+	}
+}
+
+func TestGetRoomMessages_InvalidCursor(t *testing.T) {
+	st := newMockStore()
+	roomID := uuid.New()
+	playerID := uuid.New()
+	st.participants[st.participantKey(roomID, playerID)] = true
+	router := newTestRouter(st)
+	for _, before := range []string{"not-a-uuid", uuid.NewString()} {
+		rec := getJSONAs(t, router, "/api/v1/rooms/"+roomID.String()+"/messages?before="+before, playerID, sharedmw.RolePlayer)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("before=%s: expected 400, got %d", before, rec.Code)
+		}
+	}
+}
+
 func TestHideRoomMessage_ManagerOnly(t *testing.T) {
 	st := newMockStore()
 	roomID := uuid.New()
@@ -541,6 +613,34 @@ func TestGetDMHistory(t *testing.T) {
 	}
 }
 
+func TestGetDMHistory_NewestPageAndCursor(t *testing.T) {
+	st := newMockStore()
+	playerA := uuid.New()
+	playerB := uuid.New()
+	for i := range 3 {
+		st.directMsgs = append(st.directMsgs, store.DirectMessage{
+			ID: uuid.New(), SenderID: playerA, ReceiverID: playerB, Content: "dm" + strconv.Itoa(i), CreatedAt: time.Now(),
+		})
+	}
+	router := newTestRouter(st)
+	base := "/api/v1/players/" + playerA.String() + "/dm/" + playerB.String()
+
+	rec := getJSONAs(t, router, base+"?limit=2", playerA, sharedmw.RolePlayer)
+	newest := decodeResponse[[]store.DirectMessage](t, rec)
+	if len(newest) != 2 || newest[0].Content != "dm1" || newest[1].Content != "dm2" {
+		t.Fatalf("newest page: %+v", newest)
+	}
+	rec = getJSONAs(t, router, base+"?limit=2&before="+newest[0].ID.String(), playerA, sharedmw.RolePlayer)
+	older := decodeResponse[[]store.DirectMessage](t, rec)
+	if len(older) != 1 || older[0].Content != "dm0" {
+		t.Fatalf("older page: %+v", older)
+	}
+	rec = getJSONAs(t, router, base+"?before=not-a-uuid", playerA, sharedmw.RolePlayer)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("malformed cursor: expected 400, got %d", rec.Code)
+	}
+}
+
 func TestGetDMHistory_Forbidden(t *testing.T) {
 	st := newMockStore()
 	playerA := uuid.New()
@@ -587,18 +687,18 @@ func TestGetDMHistory_OwnerPagesShareOneRecord(t *testing.T) {
 	playerA, playerB, playerC := uuid.New(), uuid.New(), uuid.New()
 	owner := uuid.New()
 	router := newTestRouter(st)
-	read := func(a, b uuid.UUID, offset int) {
+	read := func(a, b uuid.UUID, limit int) {
 		t.Helper()
-		path := "/api/v1/players/" + a.String() + "/dm/" + b.String() + "?limit=50&offset=" + strconv.Itoa(offset)
+		path := "/api/v1/players/" + a.String() + "/dm/" + b.String() + "?limit=" + strconv.Itoa(limit)
 		if rec := getJSONAs(t, router, path, owner, sharedmw.RoleOwner); rec.Code != http.StatusOK {
 			t.Fatalf("GET %s: %d", path, rec.Code)
 		}
 	}
 
-	read(playerA, playerB, 0)
 	read(playerA, playerB, 50)
-	read(playerB, playerA, 100) // same conversation from the other side
-	read(playerA, playerC, 0)
+	read(playerA, playerB, 20)
+	read(playerB, playerA, 50) // same conversation from the other side
+	read(playerA, playerC, 50)
 	if len(st.tasks) != 4 {
 		t.Fatalf("want one outbox task per page, got %d", len(st.tasks))
 	}
@@ -620,7 +720,7 @@ func TestGetDMHistory_OwnerPagesShareOneRecord(t *testing.T) {
 	}
 
 	clear(st.dmReadWindows) // window expired
-	read(playerA, playerB, 0)
+	read(playerA, playerB, 50)
 	if st.auditRecord(t, 4).EventID == conv {
 		t.Fatal("a read after the window must start a new record")
 	}

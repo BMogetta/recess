@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -91,7 +92,7 @@ func TestSaveAndGetRoomMessages(t *testing.T) {
 		t.Error("expected hidden=false and reported=false")
 	}
 
-	messages, err := env.store.GetRoomMessages(ctx, roomID, 100, 0)
+	messages, _, err := env.store.GetRoomMessages(ctx, roomID, nil, 100)
 	if err != nil {
 		t.Fatalf("GetRoomMessages: %v", err)
 	}
@@ -100,6 +101,70 @@ func TestSaveAndGetRoomMessages(t *testing.T) {
 	}
 	if messages[0].ID != msg.ID {
 		t.Errorf("message ID mismatch")
+	}
+}
+
+// The first page is the newest messages, oldest first; the cursor walks back
+// without overlap or gaps, also across equal timestamps, and stays inside
+// the room.
+func TestGetRoomMessagesPagesNewestFirst(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	owner := env.seedPlayer(t, "carol")
+	roomID := env.seedRoom(t, owner)
+	var ids []uuid.UUID
+	for i := range 5 {
+		msg, err := env.store.SaveRoomMessage(ctx, roomID, owner, fmt.Sprintf("m%d", i))
+		if err != nil {
+			t.Fatalf("SaveRoomMessage: %v", err)
+		}
+		ids = append(ids, msg.ID)
+	}
+	// m1..m3 share a timestamp: the id breaks the tie.
+	if _, err := env.pool.Exec(ctx,
+		`UPDATE room_messages SET created_at = (SELECT created_at FROM room_messages WHERE id = $1)
+		 WHERE id = ANY($2)`, ids[1], []uuid.UUID{ids[2], ids[3]}); err != nil {
+		t.Fatal(err)
+	}
+
+	var got []uuid.UUID
+	var before *uuid.UUID
+	for page := 0; ; page++ {
+		messages, hasMore, err := env.store.GetRoomMessages(ctx, roomID, before, 2)
+		if err != nil {
+			t.Fatalf("GetRoomMessages page %d: %v", page, err)
+		}
+		if page == 0 && (len(messages) != 2 || messages[1].ID != ids[4]) {
+			t.Fatalf("first page must end with the newest message, got %v", messages)
+		}
+		pageIDs := make([]uuid.UUID, 0, len(messages))
+		for _, m := range messages {
+			pageIDs = append(pageIDs, m.ID)
+		}
+		got = append(pageIDs, got...)
+		if !hasMore {
+			break
+		}
+		before = &messages[0].ID
+	}
+	if len(got) != len(ids) {
+		t.Fatalf("paged %d messages, want %d", len(got), len(ids))
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range got {
+		if seen[id] {
+			t.Fatalf("message %s on two pages", id)
+		}
+		seen[id] = true
+	}
+	if got[0] != ids[0] || got[len(got)-1] != ids[4] {
+		t.Fatalf("pages out of order: %v", got)
+	}
+
+	other := env.seedRoom(t, owner)
+	if _, _, err := env.store.GetRoomMessages(ctx, other, &ids[2], 2); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("cursor from another room: got %v, want ErrNotFound", err)
 	}
 }
 
@@ -117,7 +182,7 @@ func TestHideRoomMessage(t *testing.T) {
 	if err := env.store.HideRoomMessage(ctx, other, msg.ID, refused); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("hiding through another room: got %v, want ErrNotFound", err)
 	}
-	if messages, _ := env.store.GetRoomMessages(ctx, roomID, 100, 0); messages[0].Hidden {
+	if messages, _, _ := env.store.GetRoomMessages(ctx, roomID, nil, 100); messages[0].Hidden {
 		t.Fatal("message hidden through another room")
 	}
 
@@ -126,7 +191,7 @@ func TestHideRoomMessage(t *testing.T) {
 		t.Fatalf("HideRoomMessage: %v", err)
 	}
 
-	messages, _ := env.store.GetRoomMessages(ctx, roomID, 100, 0)
+	messages, _, _ := env.store.GetRoomMessages(ctx, roomID, nil, 100)
 	if !messages[0].Hidden {
 		t.Error("expected message to be hidden")
 	}
@@ -174,7 +239,7 @@ func TestReportRoomMessage(t *testing.T) {
 		t.Fatalf("ReportRoomMessage: %v", err)
 	}
 
-	messages, _ := env.store.GetRoomMessages(ctx, roomID, 100, 0)
+	messages, _, _ := env.store.GetRoomMessages(ctx, roomID, nil, 100)
 	if !messages[0].Reported {
 		t.Error("expected message to be reported")
 	}
@@ -224,7 +289,7 @@ func TestSaveAndGetDMHistory(t *testing.T) {
 
 	dm2, _ := env.store.SaveDM(ctx, bob, alice, "hey alice")
 
-	history, err := env.store.GetDMHistory(ctx, alice, bob, 50, 0)
+	history, err := env.store.GetDMHistory(ctx, alice, bob, nil, 50)
 	if err != nil {
 		t.Fatalf("GetDMHistory: %v", err)
 	}
@@ -234,6 +299,42 @@ func TestSaveAndGetDMHistory(t *testing.T) {
 	// Ordered by created_at ASC (chronological).
 	if history[0].ID != dm1.ID || history[1].ID != dm2.ID {
 		t.Error("expected messages in chronological order")
+	}
+}
+
+func TestGetDMHistoryPagesNewestFirst(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+
+	alice := env.seedPlayer(t, "alice")
+	bob := env.seedPlayer(t, "bob")
+	carol := env.seedPlayer(t, "carol")
+	var ids []uuid.UUID
+	for i := range 3 {
+		dm, err := env.store.SaveDM(ctx, alice, bob, fmt.Sprintf("dm%d", i))
+		if err != nil {
+			t.Fatalf("SaveDM: %v", err)
+		}
+		ids = append(ids, dm.ID)
+	}
+	elsewhere, _ := env.store.SaveDM(ctx, alice, carol, "other conversation")
+
+	newest, err := env.store.GetDMHistory(ctx, bob, alice, nil, 2)
+	if err != nil {
+		t.Fatalf("GetDMHistory: %v", err)
+	}
+	if len(newest) != 2 || newest[0].ID != ids[1] || newest[1].ID != ids[2] {
+		t.Fatalf("newest page: got %v", newest)
+	}
+	older, err := env.store.GetDMHistory(ctx, alice, bob, &newest[0].ID, 2)
+	if err != nil {
+		t.Fatalf("GetDMHistory older: %v", err)
+	}
+	if len(older) != 1 || older[0].ID != ids[0] {
+		t.Fatalf("older page: got %v", older)
+	}
+	if _, err := env.store.GetDMHistory(ctx, alice, bob, &elsewhere.ID, 2); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("cursor from another conversation: got %v, want ErrNotFound", err)
 	}
 }
 
@@ -350,7 +451,7 @@ func TestReportDM(t *testing.T) {
 		t.Fatalf("ReportDM: %v", err)
 	}
 
-	history, _ := env.store.GetDMHistory(ctx, alice, bob, 50, 0)
+	history, _ := env.store.GetDMHistory(ctx, alice, bob, nil, 50)
 	if !history[0].Reported {
 		t.Error("expected DM to be reported")
 	}

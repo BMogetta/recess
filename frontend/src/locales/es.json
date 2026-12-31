@@ -354,6 +354,8 @@
     "chat": "Chat",
     "roomChat": "Chat de sala",
     "noMessages": "Sin mensajes. Escribí /help para ver comandos.",
+    "loadEarlier": "Cargar mensajes anteriores",
+    "loadingEarlier": "Cargando...",
     "typeMessage": "Mensaje o /comando...",
     "send": "Enviar",
     "inviteCode": "Código de invitación",

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -71,7 +70,9 @@ func handleSendRoomMessage(st store.Store, pub *Publisher) http.HandlerFunc {
 	}
 }
 
-// GET /api/v1/rooms/{roomID}/messages
+// GET /api/v1/rooms/{roomID}/messages?before={messageID}&limit=N
+// Returns the newest page of the room's messages (older than `before` when
+// set), oldest first, so a busy room shows its latest messages on load.
 func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		roomID, err := uuid.Parse(chi.URLParam(r, "roomID"))
@@ -96,21 +97,18 @@ func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFun
 			return
 		}
 
-		limit := 50
-		offset := 0
-		if v := r.URL.Query().Get("limit"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 200 {
-				limit = n
-			}
-		}
-		if v := r.URL.Query().Get("offset"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-				offset = n
-			}
+		before, limit, ok := historyPage(r)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid cursor")
+			return
 		}
 
-		messages, err := st.GetRoomMessages(r.Context(), roomID, limit, offset)
+		messages, hasMore, err := st.GetRoomMessages(r.Context(), roomID, before, limit)
 		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusBadRequest, "invalid cursor")
+				return
+			}
 			writeError(w, http.StatusInternalServerError, "failed to get messages")
 			return
 		}
@@ -122,8 +120,9 @@ func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFun
 		}
 
 		writeJSON(w, http.StatusOK, map[string]any{
-			"items": withAuthorAvatars(r.Context(), avatars, messages),
-			"total": total,
+			"items":    withAuthorAvatars(r.Context(), avatars, messages),
+			"total":    total,
+			"has_more": hasMore,
 		})
 	}
 }

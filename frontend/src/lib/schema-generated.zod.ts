@@ -426,7 +426,8 @@ export type GetRoomResponse = z.infer<typeof getRoomResponseSchema>
 
 export const getRoomMessagesResponseSchema = z.object({
   "items": z.array(roomMessageSchema),
-  "total": z.number().int()
+  "total": z.number().int(),
+  "has_more": z.boolean().optional()
 })
 export type GetRoomMessagesResponse = z.infer<typeof getRoomMessagesResponseSchema>
 

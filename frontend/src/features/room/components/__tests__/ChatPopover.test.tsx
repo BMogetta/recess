@@ -244,3 +244,102 @@ describe('ChatPopover resync on room subscription', () => {
     expect(screen.getByText('live during resync')).toBeInTheDocument()
   })
 })
+
+describe('ChatPopover load earlier', () => {
+  const at = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString()
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.mocked(rooms.messages).mockReset()
+    useAppStore.setState({
+      player: { id: 'p2', username: 'bob', role: 'user' } as never,
+    })
+  })
+
+  it('pages back from the oldest message held and keeps the newest page', async () => {
+    vi.mocked(rooms.messages)
+      .mockResolvedValueOnce({
+        items: [
+          message({ message_id: 'm2', content: 'second', timestamp: at(2) }),
+          message({ message_id: 'm3', content: 'third', timestamp: at(3) }),
+        ],
+        total: 3,
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        items: [message({ message_id: 'm1', content: 'first', timestamp: at(1) })],
+        total: 3,
+        has_more: false,
+      })
+    renderChat()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Load earlier messages' }))
+
+    expect(await screen.findByText('first')).toBeInTheDocument()
+    expect(rooms.messages).toHaveBeenLastCalledWith('room-1', { before: 'm2' })
+    expect(screen.getByText('second')).toBeInTheDocument()
+    expect(screen.getByText('third')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Load earlier messages' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the reader at the same distance from the bottom after loading earlier', async () => {
+    // jsdom has no layout: every child of an element counts as 100px of
+    // height, and scrollTop is stored as set.
+    const tops = new WeakMap<Element, number>()
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.childElementCount * 100
+      })
+    const top = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: Element) {
+        return tops.get(this) ?? 0
+      },
+      set(this: Element, v: number) {
+        tops.set(this, v)
+      },
+    })
+    vi.mocked(rooms.messages)
+      .mockResolvedValueOnce({
+        items: [
+          message({ message_id: 'm2', content: 'second', timestamp: at(2) }),
+          message({ message_id: 'm3', content: 'third', timestamp: at(3) }),
+        ],
+        total: 3,
+        has_more: true,
+      })
+      .mockResolvedValueOnce({
+        items: [message({ message_id: 'm1', content: 'first', timestamp: at(1) })],
+        total: 4,
+        has_more: true,
+      })
+    renderChat()
+    const button = await screen.findByRole('button', { name: 'Load earlier messages' })
+    const list = button.parentElement as HTMLElement
+    // The reader scrolled to the top of 300px of content (button + 2 lines).
+    list.scrollTop = 0
+    const fromBottom = list.scrollHeight - list.scrollTop
+
+    fireEvent.click(button)
+    await screen.findByText('first')
+
+    expect(list.scrollHeight - list.scrollTop).toBe(fromBottom)
+    expect(list.scrollTop).toBe(100)
+    height.mockRestore()
+    if (top) Object.defineProperty(Element.prototype, 'scrollTop', top)
+  })
+
+  it('offers no earlier messages when the newest page is the whole history', async () => {
+    vi.mocked(rooms.messages).mockResolvedValue({
+      items: [message({ content: 'only one' })],
+      total: 1,
+      has_more: false,
+    })
+    renderChat()
+
+    await screen.findByText('only one')
+    expect(screen.queryByRole('button', { name: 'Load earlier messages' })).not.toBeInTheDocument()
+  })
+})

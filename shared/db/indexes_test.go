@@ -235,13 +235,26 @@ func indexCases() []indexCase {
 			 FROM direct_messages
 			 WHERE (sender_id = $1 AND receiver_id = $2)
 			    OR (sender_id = $2 AND receiver_id = $1)
-			 ORDER BY created_at ASC
-			 LIMIT $3 OFFSET $4`,
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $3`,
 			// seedSQL sends message i from player i%3000+1 to player
 			// (i*7)%3000+1, so player 42 (i = 41 mod 3000) writes to 288.
-			args: []any{p, player(41*7%3000 + 1), 50, 0},
+			args: []any{p, player(41*7%3000 + 1), 50},
 			// Either composite index serves both arms of the OR: each arm
 			// fixes sender and receiver.
+			indexes: []string{"idx_direct_messages_sender_receiver", "idx_direct_messages_receiver_sender"},
+			anyOf:   true,
+		},
+		{
+			name: "chat-service GetDMHistory (older page)",
+			query: `SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			 FROM direct_messages
+			 WHERE ((sender_id = $1 AND receiver_id = $2)
+			     OR (sender_id = $2 AND receiver_id = $1))
+			   AND (created_at, id) < ($3, $4)
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $5`,
+			args:    []any{p, player(41*7%3000 + 1), "2100-01-01T00:00:00Z", md5UUID("dm", 1), 50},
 			indexes: []string{"idx_direct_messages_sender_receiver", "idx_direct_messages_receiver_sender"},
 			anyOf:   true,
 		},

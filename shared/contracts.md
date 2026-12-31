@@ -139,6 +139,27 @@ same face user-service would have returned. The lobby's waiting-room list
 messages (`chat_message` WS events) carry none either; their authors are in
 the room's player list.
 
+### Chat history pages (REST, chat-service)
+
+Room chat history (`GET /api/v1/rooms/{id}/messages`) and DM history
+(`GET /api/v1/players/{id}/dm/{otherId}`) return the **newest** page of
+messages, ordered oldest to newest, so a busy room or long conversation
+shows its latest messages on load. They page back with a cursor:
+
+- `limit`: page size, 1 to 200 (default 50; an out-of-range value falls back
+  to the default).
+- `before`: the `message_id` of the oldest message the client holds. The
+  page holds the messages just older than it. The cursor must be a message
+  of that room or conversation, otherwise the request is a 400
+  (`invalid cursor`). Ties on the timestamp break by message id, so pages
+  never overlap or skip a message.
+
+Room history answers `{items, total, has_more}`: `has_more` says older
+messages exist before `items[0]` and `total` counts every message of the
+room. `has_more` is optional in the schema so a client tolerates an older
+server during a rollout. DM history answers a bare array; a page shorter
+than `limit` is the oldest one. There is no `offset` parameter.
+
 ### Rate-limited writes (REST)
 
 Every POST, PUT, PATCH and DELETE endpoint with an authenticated caller has a

@@ -75,11 +75,12 @@ export const rooms = {
       body: JSON.stringify(body),
     })
   },
-  messages: (roomId: string, limit = 50, offset = 0) =>
-    validatedRequest(
-      getRoomMessagesResponseSchema,
-      `/rooms/${roomId}/messages?limit=${limit}&offset=${offset}`,
-    ),
+  /** Newest page of the room chat, oldest first; `before` pages back from a message id. */
+  messages: (roomId: string, { before, limit = 50 }: { before?: string; limit?: number } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (before) params.set('before', before)
+    return validatedRequest(getRoomMessagesResponseSchema, `/rooms/${roomId}/messages?${params}`)
+  },
   sendMessage: (roomId: string, playerId: string, content: string) => {
     const body: SendRoomMessageRequest = { content }
     return validatedRequest(sendRoomMessageResponseSchema, `/rooms/${roomId}/messages`, {

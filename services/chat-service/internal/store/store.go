@@ -58,7 +58,9 @@ type DMConversation struct {
 type Store interface {
 	// Room chat
 	SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string) (RoomMessage, error)
-	GetRoomMessages(ctx context.Context, roomID uuid.UUID, limit, offset int) ([]RoomMessage, error)
+	// GetRoomMessages returns the newest page older than before (nil for the
+	// newest), oldest first, and whether older messages remain.
+	GetRoomMessages(ctx context.Context, roomID uuid.UUID, before *uuid.UUID, limit int) ([]RoomMessage, bool, error)
 	CountRoomMessages(ctx context.Context, roomID uuid.UUID) (int, error)
 	// HideRoomMessage hides the message and writes the audit:record task in
 	// the same transaction.
@@ -67,7 +69,9 @@ type Store interface {
 
 	// Direct messages
 	SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string) (DirectMessage, error)
-	GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, limit, offset int) ([]DirectMessage, error)
+	// GetDMHistory returns the newest page of the conversation older than
+	// before (nil for the newest), oldest first.
+	GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, before *uuid.UUID, limit int) ([]DirectMessage, error)
 	// MarkDMRead marks the DM read iff the caller is the receiver and the
 	// message is unread. Returns the sender_id (so the caller can notify the
 	// sender their message was read) and a bool indicating whether the row
