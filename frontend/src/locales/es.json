@@ -19,7 +19,8 @@
     "disconnected": "Desconectado. Recargá la página.",
     "copy": "Copiar",
     "you": "vos",
-    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cierra algunas para reconectar; reintentando en breve."
+    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cierra algunas para reconectar; reintentando en breve.",
+    "player": "Jugador"
   },
   "maintenance": {
     "title": "Recess está en mantenimiento",
@@ -489,7 +490,11 @@
     "removeTitle": "¿Eliminar a {{username}}?",
     "removeBody": "{{username}} va a salir de tu lista de amigos. Más adelante podés enviarle una nueva solicitud.",
     "blockTitle": "¿Bloquear a {{username}}?",
-    "blockBody": "Bloquear también elimina a {{username}} de tus amigos y frena sus mensajes e invitaciones."
+    "blockBody": "Bloquear también elimina a {{username}} de tus amigos y frena sus mensajes e invitaciones.",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "blocked": "Bloqueaste a {{username}}.",
+    "unblocked": "Desbloqueaste a {{username}}."
   },
   "dm": {
     "back": "Volver a las conversaciones",
@@ -499,7 +504,10 @@
     "inputLabel": "Mensaje directo",
     "placeholder": "Escribí un mensaje...",
     "send": "Enviar",
-    "blockBody": "Bloquear frena los mensajes e invitaciones de {{username}} y lo elimina de tus amigos si son amigos."
+    "blockBody": "Bloquear frena los mensajes e invitaciones de {{username}} y lo elimina de tus amigos si son amigos.",
+    "inboxTitle": "Mensajes",
+    "closeInbox": "Cerrar mensajes",
+    "noConversations": "Todavía no tenés conversaciones."
   },
   "header": {
     "gameRules": "Reglas del juego",

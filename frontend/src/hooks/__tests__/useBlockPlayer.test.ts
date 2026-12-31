@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/lib/i18n'
 import { useBlockPlayer } from '../useBlockPlayer'
 
 const mockBlock = vi.fn()
@@ -38,7 +39,26 @@ beforeEach(() => {
   })
 })
 
+afterEach(async () => {
+  await i18n.changeLanguage('en')
+})
+
 describe('useBlockPlayer', () => {
+  it('shows the block and unblock toasts in the player language', async () => {
+    await i18n.changeLanguage('es')
+    mockBlock.mockResolvedValue({})
+    mockUnblock.mockResolvedValue({})
+    const { result } = renderHook(() => useBlockPlayer(), { wrapper })
+    act(() => {
+      result.current.block({ targetId: 'target-1', username: 'bob' })
+    })
+    await waitFor(() => expect(mockShowInfo).toHaveBeenCalledWith('Bloqueaste a bob.'))
+    act(() => {
+      result.current.unblock('target-1')
+    })
+    await waitFor(() => expect(mockShowInfo).toHaveBeenCalledWith('Desbloqueaste a bob.'))
+  })
+
   it('starts with empty blocked list', () => {
     const { result } = renderHook(() => useBlockPlayer(), { wrapper })
     expect(result.current.blockedPlayers).toEqual([])

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { type DMConversation as DMConversationType, dmConversations } from '@/features/friends/api'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
@@ -30,6 +31,7 @@ export function DMInboxPanel({
   initialTarget,
   anchor = defaultAnchor,
 }: DMInboxPanelProps) {
+  const { t } = useTranslation()
   const player = useAppStore(s => s.player)!
   const [selectedId, setSelectedId] = useState<string | null>(initialTarget ?? null)
   const [selectedUsername, setSelectedUsername] = useState('')
@@ -44,7 +46,7 @@ export function DMInboxPanel({
 
   if (selectedId) {
     const selected = safeConversations.find(c => c.other_player_id === selectedId)
-    const name = selectedUsername || selected?.other_username || 'Player'
+    const name = selectedUsername || selected?.other_username || t('common.player')
     return (
       <Popover
         key='conversation'
@@ -83,7 +85,7 @@ export function DMInboxPanel({
     >
       <div className={styles.header}>
         <h2 className={styles.title} id='dm-inbox-title'>
-          Messages
+          {t('dm.inboxTitle')}
         </h2>
         <button
           type='button'
@@ -92,7 +94,7 @@ export function DMInboxPanel({
             focusAnchor(anchor)
             onClose()
           }}
-          aria-label='Close messages'
+          aria-label={t('dm.closeInbox')}
         >
           <Icon name='close' />
         </button>
@@ -100,7 +102,7 @@ export function DMInboxPanel({
 
       <div className={styles.list}>
         {safeConversations.length === 0 ? (
-          <p className={styles.empty}>No conversations yet.</p>
+          <p className={styles.empty}>{t('dm.noConversations')}</p>
         ) : (
           safeConversations.map((conv: DMConversationType) => (
             <button

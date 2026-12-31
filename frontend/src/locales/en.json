@@ -19,7 +19,8 @@
     "disconnected": "Disconnected. Please refresh the page.",
     "copy": "Copy",
     "you": "you",
-    "tooManyTabs": "Too many tabs are open. Close some to reconnect; retrying shortly."
+    "tooManyTabs": "Too many tabs are open. Close some to reconnect; retrying shortly.",
+    "player": "Player"
   },
   "maintenance": {
     "title": "Recess is in maintenance mode",
@@ -489,7 +490,11 @@
     "removeTitle": "Remove {{username}}?",
     "removeBody": "{{username}} will leave your friends list. You can send a new friend request later.",
     "blockTitle": "Block {{username}}?",
-    "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites."
+    "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "blocked": "{{username}} has been blocked.",
+    "unblocked": "{{username}} has been unblocked."
   },
   "dm": {
     "back": "Back to conversations",
@@ -499,7 +504,10 @@
     "inputLabel": "Direct message",
     "placeholder": "Type a message...",
     "send": "Send",
-    "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends."
+    "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends.",
+    "inboxTitle": "Messages",
+    "closeInbox": "Close messages",
+    "noConversations": "No conversations yet."
   },
   "header": {
     "gameRules": "Game Rules",
