@@ -161,7 +161,8 @@ module name as its Codecov flag (`shared` included). Uploads to Codecov:
 fails when the lines a PR changes are covered less than the base commit's
 coverage minus 1% (`target: auto`, `threshold: 1%` in `codecov.yml`). Add
 tests for the changed lines to fix it. Generated stubs, tests, the JSON
-schemas, the `testutil` packages and each service's `cmd/server/main.go`
+schemas, the `testutil` and `*test` helper packages (fakes only tests
+import, like `openbaotest`) and each service's `cmd/server/main.go`
 are left out (`ignore` in
 `codecov.yml`): `main` is startup wiring no unit test runs, so put logic worth
 testing in a package it calls. `codecov.yml` sets `manual_trigger`:
