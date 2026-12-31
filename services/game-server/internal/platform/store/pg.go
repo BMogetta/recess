@@ -532,7 +532,7 @@ func (s *PGStore) ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]Room
 // --- Game sessions -----------------------------------------------------------
 
 func (s *PGStore) CreateGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte, turnTimeoutSecs *int, mode SessionMode) (GameSession, error) {
-	row := s.pool.QueryRow(ctx,
+	row := s.db().QueryRow(ctx,
 		`INSERT INTO game_sessions (room_id, game_id, state, turn_timeout_secs, mode)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, room_id, game_id, name, state, mode, move_count, suspend_count,

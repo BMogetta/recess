@@ -211,9 +211,14 @@ func (x *CancelRankedRoomRequest) GetRoomId() string {
 // cancelled is false when there was nothing to cancel: the room is already
 // gone (a retried call), its session started, or it is not a ranked room.
 // The call is idempotent; repeating it never fails because of an earlier one.
+//
+// session_id is set when the room was not cancelled because its session did
+// start and is still active: a StartSession the caller gave up on (deadline)
+// may still have created it. The caller then treats the match as started.
 type CancelRankedRoomResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cancelled     bool                   `protobuf:"varint,1,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
+	SessionId     string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // UUID of the room's active session, or empty
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -255,6 +260,13 @@ func (x *CancelRankedRoomResponse) GetCancelled() bool {
 	return false
 }
 
+func (x *CancelRankedRoomResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
 var File_shared_proto_lobby_v1_lobby_proto protoreflect.FileDescriptor
 
 const file_shared_proto_lobby_v1_lobby_proto_rawDesc = "" +
@@ -270,9 +282,11 @@ const file_shared_proto_lobby_v1_lobby_proto_rawDesc = "" +
 	"\aroom_id\x18\x01 \x01(\tR\x06roomId\x12\x1b\n" +
 	"\troom_code\x18\x02 \x01(\tR\broomCode\"2\n" +
 	"\x17CancelRankedRoomRequest\x12\x17\n" +
-	"\aroom_id\x18\x01 \x01(\tR\x06roomId\"8\n" +
+	"\aroom_id\x18\x01 \x01(\tR\x06roomId\"W\n" +
 	"\x18CancelRankedRoomResponse\x12\x1c\n" +
-	"\tcancelled\x18\x01 \x01(\bR\tcancelled2\xc4\x01\n" +
+	"\tcancelled\x18\x01 \x01(\bR\tcancelled\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId2\xc4\x01\n" +
 	"\fLobbyService\x12Y\n" +
 	"\x10CreateRankedRoom\x12!.lobby.v1.CreateRankedRoomRequest\x1a\".lobby.v1.CreateRankedRoomResponse\x12Y\n" +
 	"\x10CancelRankedRoom\x12!.lobby.v1.CancelRankedRoomRequest\x1a\".lobby.v1.CancelRankedRoomResponseB1Z/github.com/recess/shared/proto/lobby/v1;lobbyv1b\x06proto3"

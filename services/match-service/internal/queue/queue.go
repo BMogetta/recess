@@ -480,8 +480,10 @@ func (s *Service) Accept(ctx context.Context, playerID uuid.UUID, matchID uuid.U
 		s.recoverFailedMatch(context.WithoutCancel(ctx), matchID, []requeueEntry{pA, pB}, err)
 		return fmt.Errorf("%w: %w", ErrMatchStartFailed, err)
 	}
-	s.clearPlayerMatch(ctx, matchID, pA.playerID, pB.playerID)
-	s.recordTimeToMatch(startCtx, time.Now(), pA, pB)
+	// startCtx can be done here: a start that ran out its deadline can still
+	// succeed (see cancelRankedRoom).
+	s.clearPlayerMatch(context.WithoutCancel(ctx), matchID, pA.playerID, pB.playerID)
+	s.recordTimeToMatch(context.WithoutCancel(ctx), time.Now(), pA, pB)
 	return nil
 }
 
@@ -1297,33 +1299,50 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 		Mode:   "ranked",
 	})
 	if err != nil {
-		s.cancelRankedRoom(ctx, roomResp.RoomId)
-		return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
+		sessionID := s.cancelRankedRoom(ctx, roomResp.RoomId)
+		if sessionID == "" {
+			return fmt.Errorf("startMatch: start session for room %s: %w", roomResp.RoomId, err)
+		}
+		// The call failed on our side (typically our deadline), but
+		// game-server finished the start: the players have a game waiting,
+		// so hand it to them instead of re-queueing them. ctx may be done.
+		slog.WarnContext(ctx, "queue: start session failed but the session started, handing it to the players",
+			"room_id", roomResp.RoomId, "session_id", sessionID, "error", err)
+		s.announceMatch(context.WithoutCancel(ctx), roomResp.RoomId, sessionID, playerA, playerB)
+		return nil
 	}
 
+	s.announceMatch(ctx, roomResp.RoomId, sessionResp.SessionId, playerA, playerB)
+	return nil
+}
+
+// announceMatch marks both players in their session and sends match_ready.
+func (s *Service) announceMatch(ctx context.Context, roomID, sessionID string, playerA, playerB uuid.UUID) {
 	// Mark the players before they learn about the match, so they cannot
 	// queue again while the game runs.
-	s.markInSession(ctx, sessionResp.SessionId, playerA, playerB)
+	s.markInSession(ctx, sessionID, playerA, playerB)
 
 	payload := map[string]any{
-		"room_id":    roomResp.RoomId,
-		"session_id": sessionResp.SessionId,
+		"room_id":    roomID,
+		"session_id": sessionID,
 	}
 	s.publishToPlayer(ctx, playerA, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 	s.publishToPlayer(ctx, playerB, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 
 	slog.Info("queue: match started",
-		"room_id", roomResp.RoomId,
-		"session_id", sessionResp.SessionId,
+		"room_id", roomID,
+		"session_id", sessionID,
 		"player_a", playerA,
 		"player_b", playerB,
 	)
-	return nil
 }
 
 // cancelRoomTimeout bounds CancelRankedRoom. It runs on its own context:
 // StartSession often fails by using up the start context's deadline.
 const cancelRoomTimeout = 3 * time.Second
+
+// cancelRoomAttempts is how many times cancelRankedRoom calls game-server.
+const cancelRoomAttempts = 2
 
 // cancelRankedRoom asks game-server to delete the room of a match whose
 // session could not start, so its players are free to be matched again at
@@ -1331,21 +1350,41 @@ const cancelRoomTimeout = 3 * time.Second
 // the next CreateRankedRoom for the same players, still remove the room.
 // game-server never deletes a room whose session did start; cancelled=false
 // means the room was already gone or its session started after all.
-func (s *Service) cancelRankedRoom(ctx context.Context, roomID string) {
-	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelRoomTimeout)
-	defer cancel()
-	resp, err := s.lobbyClient.CancelRankedRoom(cctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID})
+//
+// It returns the room's session ID when that session did start (the
+// StartSession call failed on our side, for example on its deadline, but
+// game-server completed it), and "" otherwise. A failed call also returns
+// "": the start most likely failed for real (game-server unreachable), so
+// the players are re-queued as before. The call is tried twice: a slow
+// game-server, the usual reason StartSession ran out its deadline, can also
+// make the first cancel time out, and only an answer tells a session that
+// started from one that did not. Retrying is safe, the call is idempotent.
+func (s *Service) cancelRankedRoom(ctx context.Context, roomID string) string {
+	var resp *lobbyv1.CancelRankedRoomResponse
+	var err error
+	for range cancelRoomAttempts {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelRoomTimeout)
+		resp, err = s.lobbyClient.CancelRankedRoom(cctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID})
+		cancel()
+		if err == nil {
+			break
+		}
+	}
 	if err != nil {
 		slog.WarnContext(ctx, "queue: cancel ranked room failed, leaving it to the reaper",
 			"room_id", roomID, "error", err)
-		return
+		return ""
 	}
-	if !resp.GetCancelled() {
-		slog.WarnContext(ctx, "queue: ranked room of failed start not cancelled: already gone or session started",
-			"room_id", roomID)
-		return
+	if resp.GetCancelled() {
+		slog.InfoContext(ctx, "queue: ranked room cancelled after failed start", "room_id", roomID)
+		return ""
 	}
-	slog.InfoContext(ctx, "queue: ranked room cancelled after failed start", "room_id", roomID)
+	if sessionID := resp.GetSessionId(); sessionID != "" {
+		return sessionID
+	}
+	slog.WarnContext(ctx, "queue: ranked room of failed start not cancelled: already gone",
+		"room_id", roomID)
+	return ""
 }
 
 // markInSession records the started session for each human player. Bots are

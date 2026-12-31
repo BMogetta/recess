@@ -344,8 +344,9 @@ both accept. Synchronous because the room_id and join code must be in the
 `match_ready` WS event payload.
 
 **CancelRankedRoom, when:** `StartSession` failed after `CreateRankedRoom`.
-match-service calls it once, on its own 3 s deadline (the start deadline is
-often what ran out), before it re-queues both players, so the room stops
+match-service calls it on its own 3 s deadline (the start deadline is often
+what ran out), retrying once if the call fails, before it re-queues both
+players, so the room stops
 keeping them busy at once. game-server deletes the room only if it is a
 ranked room still waiting with no session; `cancelled` says whether this call
 deleted it. Anything else (room already gone, session started, not ranked)
@@ -354,6 +355,15 @@ malformed `room_id` is `InvalidArgument`, a database failure `Internal`. It
 is best effort: when the call fails, the reaper removes the room after
 `RankedRoomStartGrace` (2 min), and the next `CreateRankedRoom` for either
 player clears it after 10 s.
+
+When the room was not cancelled because its ranked session did start and is
+still active, `session_id` carries that session. This happens when
+`StartSession` failed on match-service's side (its deadline) but game-server
+finished the start, which it does even after the caller gave up. The delete
+and the session insert cannot both succeed, so the answer is final:
+match-service then marks both players in that session and sends
+`match_ready` instead of re-queueing them. If both calls fail, the players
+are re-queued: match-service cannot tell then whether the session started.
 
 **Proto file:** `shared/proto/lobby/v1/lobby.proto`
 
@@ -372,7 +382,12 @@ rpc GetRoomPlayers(GetRoomPlayersRequest)     returns (GetRoomPlayersResponse)
 
 **StartSession — when:** Both players accept a match. match-service calls
 this after `CreateRankedRoom` to get the session_id for the `match_ready`
-WS event. Synchronous.
+WS event. Synchronous. game-server writes the session row and marks the room
+in progress in one transaction, and runs the start detached from the
+caller's cancellation (bounded at 10 s), so neither a caller that gives up
+nor a failed start leaves an active session whose runtime never started.
+A session that finished starting after the caller gave up is reported by
+`CancelRankedRoom`.
 
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
@@ -746,7 +761,10 @@ bot-runner. Every event about a proposal carries its `match_id`.
 
 Accept answers 404 once the proposal is resolved and 503 when both accepted
 but the room or session could not be created (both players are then back in
-the queue, `queue_joined` with `match_start_failed`).
+the queue, `queue_joined` with `match_start_failed`). A start that failed on
+match-service's side but whose session game-server did create (reported by
+`CancelRankedRoom`) counts as started: Accept answers 204 and both players
+get `match_ready`.
 
 These events are not replayed: one published while the player's socket is
 down is lost. `GET /api/v1/queue/status` (`get_queue_status.response.json`)

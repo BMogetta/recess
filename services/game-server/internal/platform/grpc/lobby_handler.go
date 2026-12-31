@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -88,6 +89,11 @@ func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.Create
 // and has no session is deleted: a room whose session did start is never
 // touched, and a repeated call (the room is already gone) answers
 // cancelled=false instead of failing.
+//
+// When the room was not cancelled because its ranked session started (a
+// StartSession whose caller gave up on its deadline can still finish), the
+// answer carries that session's id, so match-service treats the match as
+// started instead of re-queueing players who have a game waiting.
 func (h *LobbyHandler) CancelRankedRoom(ctx context.Context, req *lobbyv1.CancelRankedRoomRequest) (*lobbyv1.CancelRankedRoomResponse, error) {
 	roomID, err := uuid.Parse(req.RoomId)
 	if err != nil {
@@ -97,5 +103,17 @@ func (h *LobbyHandler) CancelRankedRoom(ctx context.Context, req *lobbyv1.Cancel
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "cancel ranked room: %v", err)
 	}
-	return &lobbyv1.CancelRankedRoomResponse{Cancelled: cancelled}, nil
+	if cancelled {
+		return &lobbyv1.CancelRankedRoomResponse{Cancelled: true}, nil
+	}
+	session, err := h.st.GetActiveSessionByRoom(ctx, roomID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return &lobbyv1.CancelRankedRoomResponse{}, nil
+	case err != nil:
+		return nil, status.Errorf(codes.Internal, "look up session of ranked room: %v", err)
+	case session.Mode != store.SessionModeRanked:
+		return &lobbyv1.CancelRankedRoomResponse{}, nil
+	}
+	return &lobbyv1.CancelRankedRoomResponse{SessionId: session.ID.String()}, nil
 }

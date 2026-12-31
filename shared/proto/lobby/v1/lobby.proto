@@ -42,6 +42,11 @@ message CancelRankedRoomRequest {
 // cancelled is false when there was nothing to cancel: the room is already
 // gone (a retried call), its session started, or it is not a ranked room.
 // The call is idempotent; repeating it never fails because of an earlier one.
+//
+// session_id is set when the room was not cancelled because its session did
+// start and is still active: a StartSession the caller gave up on (deadline)
+// may still have created it. The caller then treats the match as started.
 message CancelRankedRoomResponse {
   bool cancelled = 1;
+  string session_id = 2; // UUID of the room's active session, or empty
 }
