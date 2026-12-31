@@ -92,11 +92,7 @@ func (s *pgStore) SendFriendRequest(ctx context.Context, requesterID, addresseeI
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	lo, hi := requesterID.String(), addresseeID.String()
-	if hi < lo {
-		lo, hi = hi, lo
-	}
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "friendship:"+lo+":"+hi); err != nil {
+	if err := lockFriendshipPair(ctx, tx, requesterID, addresseeID); err != nil {
 		return Friendship{}, err
 	}
 
@@ -187,19 +183,45 @@ func (s *pgStore) DeclineFriendRequest(ctx context.Context, requesterID, address
 	return nil
 }
 
+// BlockPlayer records requester's block on addressee and, in the same
+// transaction, deletes any pending or accepted row in the other direction, so
+// after a block no row in either direction says the players are friends or
+// have a request open. A block placed by addressee stays: each player's block
+// is lifted only by that player. Unblocking later leaves no relationship, so a
+// new friend request starts from scratch.
 func (s *pgStore) BlockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error) {
-	// Upsert: if a friendship row exists in any direction, replace it with a block.
-	row := s.db.QueryRow(ctx, `
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return Friendship{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := lockFriendshipPair(ctx, tx, requesterID, addresseeID); err != nil {
+		return Friendship{}, err
+	}
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM users.friendships
+		WHERE requester_id = $2 AND addressee_id = $1 AND status <> 'blocked'
+	`, requesterID, addresseeID); err != nil {
+		return Friendship{}, err
+	}
+	// The requester's own row, whatever its status, becomes the block.
+	row := tx.QueryRow(ctx, `
 		INSERT INTO users.friendships (requester_id, addressee_id, status)
 		VALUES ($1, $2, 'blocked')
 		ON CONFLICT (requester_id, addressee_id)
-		DO UPDATE SET status = 'blocked', updated_at = NOW()
+		DO UPDATE SET status = 'blocked', note = NULL, updated_at = NOW()
 		RETURNING requester_id, addressee_id, status, note, created_at, updated_at
 	`, requesterID, addresseeID)
 
 	var f Friendship
-	err := row.Scan(&f.RequesterID, &f.AddresseeID, &f.Status, &f.Note, &f.CreatedAt, &f.UpdatedAt)
-	return f, err
+	if err := row.Scan(&f.RequesterID, &f.AddresseeID, &f.Status, &f.Note, &f.CreatedAt, &f.UpdatedAt); err != nil {
+		return Friendship{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Friendship{}, err
+	}
+	return f, nil
 }
 
 func (s *pgStore) UnblockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) error {
@@ -245,8 +267,8 @@ func (s *pgStore) ListBlockedPlayers(ctx context.Context, playerID uuid.UUID) ([
 func (s *pgStore) RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) error {
 	tag, err := s.db.Exec(ctx, `
 		DELETE FROM users.friendships
-		WHERE (requester_id = $1 AND addressee_id = $2)
-		   OR (requester_id = $2 AND addressee_id = $1)
+		WHERE ((requester_id = $1 AND addressee_id = $2)
+		    OR (requester_id = $2 AND addressee_id = $1))
 		  AND status = 'accepted'
 	`, playerA, playerB)
 	if err != nil {
@@ -259,6 +281,18 @@ func (s *pgStore) RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) 
 }
 
 // --- helpers -----------------------------------------------------------------
+
+// lockFriendshipPair serializes writes that read and change both directions of
+// a pair, so concurrent requests and blocks between the same two players see
+// each other's rows. The lock is released when tx ends.
+func lockFriendshipPair(ctx context.Context, tx pgx.Tx, a, b uuid.UUID) error {
+	lo, hi := a.String(), b.String()
+	if hi < lo {
+		lo, hi = hi, lo
+	}
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "friendship:"+lo+":"+hi)
+	return err
+}
 
 func scanFriendshipViews(ctx context.Context, rows pgx.Rows) ([]FriendshipView, error) {
 	var out []FriendshipView

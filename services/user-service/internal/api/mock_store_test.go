@@ -175,9 +175,11 @@ func (m *mockStore) DeclineFriendRequest(_ context.Context, requesterID, address
 func (m *mockStore) BlockPlayer(_ context.Context, requesterID, addresseeID uuid.UUID) (store.Friendship, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	// Remove any existing friendship in either direction.
-	delete(m.friendships, friendKey(requesterID, addresseeID))
-	delete(m.friendships, friendKey(addresseeID, requesterID))
+	// Like the store: the reverse row goes unless it is the other player's block.
+	reverse := friendKey(addresseeID, requesterID)
+	if f, ok := m.friendships[reverse]; ok && f.Status != store.FriendshipStatusBlocked {
+		delete(m.friendships, reverse)
+	}
 
 	key := friendKey(requesterID, addresseeID)
 	f := store.Friendship{
