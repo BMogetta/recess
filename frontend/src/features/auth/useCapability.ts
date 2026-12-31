@@ -10,8 +10,8 @@ const EMPTY_CAPABILITIES: GetMeCapabilitiesResponse = {
 /**
  * useCapability fetches the current user's server-computed capability flags
  * from auth-service's `/auth/me/capabilities` (outside the `/api/v1` base
- * that `request()` prefixes, so it goes through `auth.capabilities`). The hook returns a `GetMeCapabilitiesResponse`
- * always — if the user is unauthenticated, the request 401s and the hook
+ * that `request()` prefixes, so it goes through `auth.capabilities`).
+ * The hook returns a `GetMeCapabilitiesResponse` always — if the user is unauthenticated, the request 401s and the hook
  * falls back to a zero-capability object so consumers can render safely.
  *
  * The server pairs JWT role with live Unleash flag state, so client-side code

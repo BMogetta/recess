@@ -461,6 +461,32 @@ describe('request() with an Idempotency-Key', () => {
 })
 
 // ---------------------------------------------------------------------------
+// auth.me()
+// ---------------------------------------------------------------------------
+
+describe('auth.me()', () => {
+  it('refreshes an expired token once and retries /auth/me', async () => {
+    const me = { id: 'p1', username: 'ada', role: 'player', is_bot: false, created_at: '' }
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 200 })) // POST /auth/refresh
+      .mockResolvedValueOnce(jsonResponse(me))
+
+    await expect(auth.me()).resolves.toEqual(me)
+    expect(mockFetch.mock.calls.map(c => c[0])).toEqual(['/auth/me', '/auth/refresh', '/auth/me'])
+  })
+
+  it('throws ApiError without redirecting when the refresh fails', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+
+    await expect(auth.me()).rejects.toBeInstanceOf(ApiError)
+    expect(window.location.href).toBe('')
+  })
+})
+
+// ---------------------------------------------------------------------------
 // auth.capabilities()
 // ---------------------------------------------------------------------------
 
