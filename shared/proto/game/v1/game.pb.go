@@ -192,7 +192,7 @@ func (x *IsParticipantRequest) GetPlayerId() string {
 type IsParticipantResponse struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	IsParticipant     bool                   `protobuf:"varint,1,opt,name=is_participant,json=isParticipant,proto3" json:"is_participant,omitempty"`             // true if player is seated in the room
-	SpectatorsAllowed bool                   `protobuf:"varint,2,opt,name=spectators_allowed,json=spectatorsAllowed,proto3" json:"spectators_allowed,omitempty"` // value of room_settings.allow_spectators
+	SpectatorsAllowed bool                   `protobuf:"varint,2,opt,name=spectators_allowed,json=spectatorsAllowed,proto3" json:"spectators_allowed,omitempty"` // true when this caller may watch the room
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }

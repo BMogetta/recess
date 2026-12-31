@@ -46,7 +46,7 @@ message IsParticipantRequest {
 
 message IsParticipantResponse {
   bool is_participant     = 1; // true if player is seated in the room
-  bool spectators_allowed = 2; // value of room_settings.allow_spectators
+  bool spectators_allowed = 2; // true when this caller may watch the room
 }
 
 message GetRoomPlayersRequest {

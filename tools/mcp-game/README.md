@@ -65,7 +65,7 @@ doesn't leak into shared config:
 |------|---------|
 | `list_games` | All games registered on the server. |
 | `list_scenarios` | Debug fixtures available for a game id. |
-| `list_player_sessions` | Active sessions for a player (defaults to you). |
+| `list_player_sessions` | Active sessions for a player (defaults to you; another player needs a manager or owner account). |
 | `get_session` | Current state of a session by id. |
 | `load_scenario` | Apply a named fixture. |
 | `load_state` | Raw state override (full `engine.GameState`). |

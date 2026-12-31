@@ -98,3 +98,39 @@ func watchable(g store.PlayerInGame, viewerID uuid.UUID, blocked map[uuid.UUID]b
 	}
 	return true
 }
+
+// MaySpectate reports whether viewerID, who holds no seat, may watch a room
+// that already allows spectators and is not ranked. seated lists every seated
+// player and private is the room's room_visibility. The viewer is refused
+// when any seated player is in a block with them (either way), and a private
+// room is open only to a friend of a seated player (a friend who hides their
+// online status does not count, as in ListFriendGames). Invitations are not
+// consulted: a friendship is the only relation that opens a private room. It
+// fails closed: ErrFriendsUnavailable when user-service cannot be read.
+func (svc *Service) MaySpectate(ctx context.Context, viewerID uuid.UUID, seated []uuid.UUID, private bool) (bool, error) {
+	if svc.friends == nil {
+		return false, ErrFriendsUnavailable
+	}
+	af, err := svc.friends(ctx, viewerID)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrFriendsUnavailable, err)
+	}
+	blocked := make(map[uuid.UUID]bool, len(af.BlockedIDs))
+	for _, id := range af.BlockedIDs {
+		blocked[id] = true
+	}
+	friends := make(map[uuid.UUID]bool, len(af.FriendIDs))
+	for _, id := range af.FriendIDs {
+		friends[id] = true
+	}
+	friendSeated := false
+	for _, id := range seated {
+		if blocked[id] {
+			return false, nil
+		}
+		if friends[id] {
+			friendSeated = true
+		}
+	}
+	return !private || friendSeated, nil
+}

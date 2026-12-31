@@ -114,9 +114,26 @@ func (h *GameHandler) IsParticipant(ctx context.Context, req *gamev1.IsParticipa
 		}
 	}
 
+	allowed := settings["allow_spectators"] == "yes" && !ranked
+	// spectators_allowed answers for this caller. A participant never needs
+	// it, so the user-service lookup is skipped for them and an outage there
+	// never keeps a player out of their own room.
+	if allowed && !isParticipant {
+		seated := make([]uuid.UUID, len(players))
+		for i, p := range players {
+			seated[i] = p.PlayerID
+		}
+		private := settings["room_visibility"] == "private"
+		allowed, err = h.lobbySvc.MaySpectate(ctx, playerID, seated, private)
+		if err != nil {
+			// Fail closed: ws-gateway refuses the socket when this call errors.
+			return nil, status.Errorf(codes.Unavailable, "check spectator access: %v", err)
+		}
+	}
+
 	return &gamev1.IsParticipantResponse{
 		IsParticipant:     isParticipant,
-		SpectatorsAllowed: settings["allow_spectators"] == "yes" && !ranked,
+		SpectatorsAllowed: allowed,
 	}, nil
 }
 

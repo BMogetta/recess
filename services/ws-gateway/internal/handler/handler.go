@@ -27,6 +27,8 @@ import (
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	sharedws "github.com/recess/shared/ws"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // allowedOrigins is parsed once from the ALLOWED_ORIGINS env var (comma-separated).
@@ -144,6 +146,10 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 		// Participant + spectator check via game-server gRPC.
 		isParticipant, spectatorsAllowed, err := checkParticipant(ctx, gc, roomID, playerID)
 		if err != nil {
+			if status.Code(err) == codes.Unavailable {
+				http.Error(w, "room access check unavailable", http.StatusServiceUnavailable)
+				return
+			}
 			http.Error(w, "room not found", http.StatusNotFound)
 			return
 		}

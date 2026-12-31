@@ -206,7 +206,8 @@ rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriends
 
 **ListActivityFriends.** Called by game-server for
 `GET /api/v1/players/{id}/friend-games` (the friends panel's "Playing" line
-and Watch action), with a 2 s deadline. Request: `player_id` (invalid UUID
+and Watch action) and for the spectator checks in `IsParticipant` (see
+below), with a 2 s deadline. Request: `player_id` (invalid UUID
 is `InvalidArgument`). Response: `friend_ids`, the accepted friends whose
 game activity the player may see: friends who stored
 `show_online_status: false` and friends in a block with the player (either
@@ -313,9 +314,17 @@ WS event. Synchronous.
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
 directly. Synchronous because the upgrade decision depends on it.
-`spectators_allowed` is the room's `allow_spectators` setting, except that
-it is always false for a ranked room (`session_mode` setting or session
-mode `ranked`): ranked games are never watched while they run.
+`spectators_allowed` answers for the calling player: true only when the
+room's `allow_spectators` setting is `yes`, the room is not ranked
+(`session_mode` setting or session mode `ranked`; ranked games are never
+watched while they run), no seated player is in a block with the caller in
+either direction, and the room is public or the caller is a friend of a
+seated player. The block and friend checks use
+`user.v1.UserService/ListActivityFriends` and run only for non-participants;
+when user-service cannot answer, the call fails with `Unavailable` and
+ws-gateway refuses the socket with 503. ws-gateway re-checks spectators when
+`allow_spectators` or `room_visibility` changes and when a player joins or
+leaves (rules in `docs/security.md`, "Spectator rules").
 
 **GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
 of a room on connect. Returns the seated player IDs ordered by seat.
