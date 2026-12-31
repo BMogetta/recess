@@ -144,3 +144,15 @@ export function intentPayload(intent: Intent): Record<string, unknown> {
       return { action: 'sell', good: intent.good, count: intent.count }
   }
 }
+
+/**
+ * Goods the hand holds enough of to sell right now (move hints). A sale
+ * needs only the cards: an empty token stack still allows it.
+ *
+ * @package
+ */
+export function sellableGoods(hand: readonly CardName[]): Set<GoodName> {
+  const counts = new Map<GoodName, number>()
+  for (const c of hand) if (isGood(c)) counts.set(c, (counts.get(c) ?? 0) + 1)
+  return new Set([...counts].filter(([g, n]) => n >= minSale(g)).map(([g]) => g))
+}

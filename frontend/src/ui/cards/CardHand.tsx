@@ -213,6 +213,7 @@ export function CardHand<T>({
               back={renderBack?.(entry)}
               faceDown={entry.faceDown}
               label={entry.label}
+              hint={entry.hint}
               disabled={entry.disabled}
               selected={isSelected}
               pose={pose}

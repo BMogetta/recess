@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { borderwatchFixture } from '@/features/devtools/games-preview/borderwatchFixtures'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -54,6 +54,11 @@ function fillMySides(s: BorderwatchState): BorderwatchState {
 }
 
 describe('Borderwatch', () => {
+  // Move hints default to on; these cases cover the plain table.
+  beforeEach(() =>
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: false } }),
+  )
+
   it('renders nine posts with both sides and per-post slots', () => {
     renderState('mid')
     for (let i = 0; i < 9; i++) {
@@ -454,6 +459,60 @@ describe('Borderwatch', () => {
       await user.click(screen.getByTestId('bw-draw-troop'))
     })
     expect(screen.getByTestId('bw-draw-troop')).not.toBeDisabled()
+  })
+
+  describe('move hints', () => {
+    afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+    function hintsOn() {
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: true } })
+    }
+
+    it('marks nothing while the setting is off', () => {
+      renderState('mid')
+      expect(document.querySelector('[data-hint]')).toBeNull()
+    })
+
+    it('marks playable hand cards and names them a legal play', () => {
+      hintsOn()
+      renderState('mid')
+      const slot = hand().getByRole('button', { name: /Crimson 6/ })
+      expect(slot).toHaveAccessibleName(expect.stringContaining('Legal play'))
+      expect(slot.closest('[data-card-pose]')).toHaveAttribute('data-hint')
+    })
+
+    it('outlines and badges every target of the selected card', async () => {
+      hintsOn()
+      const user = userEvent.setup()
+      renderState('mid')
+      await user.click(hand().getByRole('button', { name: /Crimson 6/ }))
+      const target = screen.getByRole('button', { name: /^Place Crimson 6 on post 5\./ })
+      expect(target.className).toMatch(/hintTarget/)
+      expect(target.querySelector('[data-kind="legal"]')).not.toBeNull()
+    })
+
+    it('badges a claimable post', () => {
+      hintsOn()
+      renderState('claimable')
+      expect(screen.getByTestId('bw-claim-2').querySelector('[data-kind="legal"]')).not.toBeNull()
+    })
+
+    it('marks nothing on the opponent turn', () => {
+      hintsOn()
+      const f = borderwatchFixture('mid')
+      render(
+        <Borderwatch
+          state={f.state}
+          currentPlayerId={BOT}
+          localPlayerId={ME}
+          onMove={vi.fn()}
+          disabled={true}
+          isOver={false}
+          players={f.players}
+        />,
+      )
+      expect(document.querySelector('[data-hint]')).toBeNull()
+    })
   })
 
   describe('capturing a post', () => {

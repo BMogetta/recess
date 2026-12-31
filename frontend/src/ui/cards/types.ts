@@ -48,6 +48,11 @@ export interface CardEntry<T> {
   disabled?: boolean
   /** Extra accessible text when face-up (see `CardProps.label`). */
   label?: string
+  /**
+   * Move hint: outline and badge the card (a legal play while move hints
+   * are on). Say the same in `label`, the badge is decorative.
+   */
+  hint?: boolean
   /** Anchor to fly in from when this card has no previous position. */
   enterFrom?: string
   /** Anchor to fly toward when this card leaves and does not reappear. */

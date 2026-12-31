@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, avatarFromList } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard } from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
 import { testId } from '@/utils/testId'
 import { CardBack } from './CardBack'
@@ -13,6 +14,8 @@ import {
   clueOptions,
   cluePayload,
   groupDiscard,
+  isPlayable,
+  knownPlayable,
   teamRatingKey,
   turnOrder,
 } from './logic'
@@ -51,6 +54,9 @@ export function ContainmentProtocol({
   const [clueTarget, setClueTarget] = useState<string | null>(null)
   const [clue, setClue] = useState<ClueChoice | null>(null)
   const [pending, setPending] = useState(false)
+  // Hints: teammates' cards that extend a stack now, and own cards the
+  // clues prove playable.
+  const hintsOn = useHintsEnabled() && !isSpectator && !gameOver
 
   // A new turn invalidates whatever the player was composing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every server turn
@@ -155,6 +161,7 @@ export function ContainmentProtocol({
                     hand={hand}
                     colors={state.colors}
                     lifted={c => isTarget && preview.includes(c.id)}
+                    hinted={c => hintsOn && isPlayable(state.stacks, c.color, c.value)}
                     renderCard={(c, i) => (
                       <ModuleCard
                         color={c.color}
@@ -163,7 +170,12 @@ export function ContainmentProtocol({
                         colors={state.colors}
                         showKnowledge={false}
                         highlighted={isTarget && preview.includes(c.id)}
-                        label={cardLabel(t, c, i, hand.length, colorName)}
+                        label={withHint(
+                          cardLabel(t, c, i, hand.length, colorName),
+                          hintsOn && isPlayable(state.stacks, c.color, c.value)
+                            ? t('game.hints.playableNow')
+                            : '',
+                        )}
                         testIdValue={`cp-card-${c.id}`}
                       />
                     )}
@@ -254,6 +266,7 @@ export function ContainmentProtocol({
               isCurrent={currentPlayerId === localPlayerId && !gameOver}
               isMyTurn={isMyTurn}
               pending={pending}
+              hints={hintsOn}
               selected={selectedCard}
               onSelect={id => {
                 setSelectedCard(selectedCard === id ? null : id)
@@ -289,11 +302,14 @@ function HandCards({
   hand,
   colors,
   lifted,
+  hinted,
   renderCard,
 }: {
   hand: HandCard[]
   colors: string[]
   lifted: (c: HandCard) => boolean
+  /** Move hints: outline and badge these cards. */
+  hinted?: (c: HandCard) => boolean
   renderCard: (c: HandCard, index: number) => ReactNode
 }) {
   return (
@@ -306,6 +322,7 @@ function HandCards({
             className={styles.handSlot}
             enterFrom={DECK_ANCHOR}
             pose={{ y: lifted(c) ? -6 : 0 }}
+            hint={hinted?.(c) ?? false}
             front={renderCard(c, i)}
             caption={<ModuleKnowledge knowledge={c.knowledge} colors={colors} />}
           />
@@ -313,6 +330,11 @@ function HandCards({
       </AnimatePresence>
     </div>
   )
+}
+
+/** Appends a move hint sentence to a card's accessible name. */
+function withHint(label: string, hint: string): string {
+  return hint ? `${label}. ${hint}` : label
 }
 
 function cardLabel(
@@ -512,6 +534,7 @@ function OwnHand({
   isCurrent,
   isMyTurn,
   pending,
+  hints,
   selected,
   onSelect,
   onPlay,
@@ -524,6 +547,8 @@ function OwnHand({
   isCurrent: boolean
   isMyTurn: boolean
   pending: boolean
+  /** Move hints on: mark the cards the clues prove playable. */
+  hints: boolean
   selected: number | null
   onSelect: (id: number) => void
   onPlay: (id: number) => void
@@ -553,6 +578,7 @@ function OwnHand({
         hand={hand}
         colors={state.colors}
         lifted={c => selected === c.id}
+        hinted={c => hints && knownPlayable(state.stacks, c)}
         renderCard={(c, i) => (
           <ModuleCard
             color={c.color}
@@ -561,7 +587,10 @@ function OwnHand({
             colors={state.colors}
             showKnowledge={false}
             selected={selected === c.id}
-            label={cardLabel(t, c, i, hand.length, colorName)}
+            label={withHint(
+              cardLabel(t, c, i, hand.length, colorName),
+              hints && knownPlayable(state.stacks, c) ? t('game.hints.knownPlayable') : '',
+            )}
             onClick={isMyTurn ? () => onSelect(c.id) : undefined}
             disabled={pending}
             testIdValue={`cp-own-card-${c.id}`}

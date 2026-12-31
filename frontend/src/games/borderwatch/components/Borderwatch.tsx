@@ -6,6 +6,7 @@ import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
 import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
 import { GameTable } from '@/ui/layout'
@@ -124,6 +125,7 @@ export function Borderwatch({
   const cardName = useCardName()
   const topBarSlot = useGameTopBarSlot()
   const ids = useCardIds(state, localPlayerId)
+  const hintsOn = useHintsEnabled()
 
   const isSpectator = !state.players.includes(localPlayerId)
   const self = isSpectator ? (state.players[1] ?? state.players[0]) : localPlayerId
@@ -185,10 +187,17 @@ export function Borderwatch({
 
   const handEntries: CardEntry<string>[] = ids.hand.map(e => {
     const block = canPlay ? playBlock(state, localPlayerId, e.data) : null
+    // Hints mark every card that can be played now.
+    const hint = hintsOn && canPlay && block === null
     return {
       ...e,
       disabled: block !== null,
-      label: block ? t(`borderwatch.blocked.${block}`) : undefined,
+      hint,
+      label: block
+        ? t(`borderwatch.blocked.${block}`)
+        : hint
+          ? t('game.hints.legalPlay')
+          : undefined,
     }
   })
 
@@ -231,7 +240,7 @@ export function Borderwatch({
 
   // ---- Board interaction ----------------------------------------------------
 
-  const interaction: BoardInteraction = {}
+  const interaction: BoardInteraction = { hints: hintsOn }
   if (canPlay && flow.step === 'idle') {
     interaction.claim = post =>
       canClaim(state, localPlayerId, post)

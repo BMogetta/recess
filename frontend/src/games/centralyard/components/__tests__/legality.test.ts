@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { centralYardFixture } from '@/features/devtools/games-preview/centralYardFixtures'
 import { centralyardStateSchema } from '@/lib/schema-generated.zod'
-import { EMPTY_SELECTION, evaluateSelection, intentPayload, type Selection } from '../legality'
+import {
+  EMPTY_SELECTION,
+  evaluateSelection,
+  intentPayload,
+  type Selection,
+  sellableGoods,
+} from '../legality'
 import type { CentralYardState } from '../types'
 
 const LOCAL = 'p-local'
@@ -109,6 +115,20 @@ describe('evaluateSelection', () => {
     const s = state({ bonus_counts: { BON_3: 0, BON_4: 6, BON_5: 5 } })
     const ev = evaluateSelection(s, LOCAL, sel({ hand: ['GOOD_TEA', 'GOOD_TEA', 'GOOD_TEA'] }))
     expect(ev.sell?.bonusTier).toBeNull()
+  })
+})
+
+describe('sellableGoods', () => {
+  it('lists goods held in a legal sale size: two for expensive goods, one otherwise', () => {
+    const goods = sellableGoods([
+      'GOOD_TEA',
+      'GOOD_PHONE',
+      'UTIL_GUARD',
+      'GOOD_SHIV',
+      'GOOD_SHIV',
+      'GOOD_CIGS',
+    ])
+    expect([...goods].sort()).toEqual(['GOOD_CIGS', 'GOOD_SHIV', 'GOOD_TEA'])
   })
 })
 

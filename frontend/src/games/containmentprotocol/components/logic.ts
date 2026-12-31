@@ -70,6 +70,23 @@ export function canDiscard(state: ContainmentProtocolState): boolean {
   return state.clues < state.max_clues
 }
 
+/** Whether a face-up card would extend its system stack now. @package */
+export function isPlayable(stacks: Record<string, number>, color: string, value: number): boolean {
+  return color !== '' && value > 0 && value === (stacks[color] ?? 0) + 1
+}
+
+/**
+ * Whether the clues alone prove a hidden card is playable now: every color
+ * and value it may still be extends its stack (move hints, own hand).
+ *
+ * @package
+ */
+export function knownPlayable(stacks: Record<string, number>, card: HandCard): boolean {
+  const { colors, values } = card.knowledge
+  if (colors.length === 0 || values.length === 0) return false
+  return colors.every(c => values.every(v => isPlayable(stacks, c, v)))
+}
+
 /** Short letter shown on a card next to its color, for color-blind players. @package */
 export function colorLetter(color: string): string {
   return color === 'MULTI' ? 'M' : color.charAt(0)
