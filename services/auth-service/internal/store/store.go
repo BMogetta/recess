@@ -23,9 +23,10 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
-// New connects to Postgres and returns a Store.
-func New(ctx context.Context, connStr string) (*Store, error) {
-	pool, err := pgpool.New(ctx, connStr)
+// New connects to Postgres and returns a Store; opts tune the pool
+// (pgpool.WithDSNFile).
+func New(ctx context.Context, connStr string, opts ...pgpool.Option) (*Store, error) {
+	pool, err := pgpool.New(ctx, connStr, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("pgpool.New: %w", err)
 	}

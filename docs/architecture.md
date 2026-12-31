@@ -524,6 +524,8 @@ Migrations are in `shared/db/migrations/`. In docker-compose the directory is mo
 
 Each service that talks to Postgres has its own group role (`svc_game`, `svc_auth`, `svc_user`, `svc_chat`, `svc_rating`, `svc_notification`) with grants on the tables its queries use and nothing else; services log in as a member of that role and never own objects. Every object belongs to the role that runs the migrations (the `postgres` superuser in docker-compose, the database owner in the cluster, which needs `CREATEROLE` unless the group roles exist already). match-service and ws-gateway have no database access. The grant table, the rules for adding a table or a query, and the tests that enforce them: `shared/db/README.md`.
 
+Services read their connection string from `DATABASE_URL`, or from the file named by `DATABASE_URL_FILE` when that is set (`config.LoadDatabase`). With the file, the pool reads it again before every new connection and logs in with the user and password it holds (`pgpool.WithDSNFile`), so a credential the secrets manager rotates into a mounted Secret takes effect without a restart. Connections already open keep their credential until the pool retires them (`MaxConnLifetime`, one hour by default), so a replaced credential must stay valid at least that long; host, port and database stay those of the first read. Compose uses `DATABASE_URL`.
+
 Hot query indexes, the EXPLAIN test that proves them and local profiling with `pg_stat_statements`: `docs/database-performance.md`.
 
 A separate `unleash` database exists for the feature flag service (Unleash), with its own user and credentials.

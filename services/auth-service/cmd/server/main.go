@@ -21,6 +21,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/pgpool"
 	"github.com/recess/shared/profiling"
 	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
@@ -60,7 +61,10 @@ func main() {
 	}
 	secure := config.Env("ENV", "production") != "development"
 
-	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
+	// DATABASE_URL_FILE, when set, is re-read before each new connection
+	// so a rotated credential needs no restart.
+	db := config.LoadDatabase()
+	st, err := store.New(ctx, db.URL, pgpool.WithDSNFile(db.URLFile))
 	if err != nil {
 		slog.Error("failed to connect to database", "error", err)
 		panic(err)

@@ -34,6 +34,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/pgpool"
 	"github.com/recess/shared/profiling"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
@@ -75,7 +76,10 @@ func main() {
 	}()
 	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6080"))
 
-	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
+	// DATABASE_URL_FILE, when set, is re-read before each new connection
+	// so a rotated credential needs no restart.
+	db := config.LoadDatabase()
+	st, err := store.New(ctx, db.URL, pgpool.WithDSNFile(db.URLFile))
 	if err != nil {
 		slog.Error("failed to connect to database", "error", err)
 		os.Exit(1)
