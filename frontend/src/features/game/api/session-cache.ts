@@ -15,6 +15,8 @@ export interface SessionCache {
   state: unknown
   result?: {
     winner_id?: string | null
+    /** The one loser of a game with no single winner (every other player won). */
+    loser_id?: string | null
     is_draw?: boolean
     /** Set only for cooperative games. */
     team?: TeamResult | null

@@ -199,10 +199,13 @@ const (
 )
 
 type GameResult struct {
-	ID           uuid.UUID  `json:"id"`
-	SessionID    uuid.UUID  `json:"session_id"`
-	GameID       string     `json:"game_id"`
-	WinnerID     *uuid.UUID `json:"winner_id,omitempty"`
+	ID        uuid.UUID  `json:"id"`
+	SessionID uuid.UUID  `json:"session_id"`
+	GameID    string     `json:"game_id"`
+	WinnerID  *uuid.UUID `json:"winner_id,omitempty"`
+	// LoserID is set only for a game with one loser and no single winner
+	// (engine.Result.LoserID): every other player still in the game won.
+	LoserID      *uuid.UUID `json:"loser_id,omitempty"`
 	IsDraw       bool       `json:"is_draw"`
 	EndedBy      EndedBy    `json:"ended_by"`
 	DurationSecs *int       `json:"duration_secs,omitempty"`
@@ -528,9 +531,11 @@ type CreateGameResultParams struct {
 	SessionID uuid.UUID
 	GameID    string
 	WinnerID  *uuid.UUID
-	IsDraw    bool
-	EndedBy   EndedBy
-	Players   []GameResultPlayer
+	// LoserID is set only for a game with one loser and no single winner.
+	LoserID *uuid.UUID
+	IsDraw  bool
+	EndedBy EndedBy
+	Players []GameResultPlayer
 	// Team is set only for cooperative games.
 	Team *TeamResult
 }

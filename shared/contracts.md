@@ -562,7 +562,11 @@ single winner (`engine.Result.LoserID`, for example Bureaucracy) leaves
 player still in the game `win` and rank 1, surrendered players `forfeit`
 below them. No new field: consumers read `outcome` and `rank` as for any
 competitive game. The `game_over` session event and WS result carry
-`loser_id` next to `winner_id`.
+`loser_id` next to `winner_id`, and the stored result keeps it
+(`game_results.loser_id`), so `GET /api/v1/sessions/{id}` serves it in
+`result.loser_id` (`defs/game_result_record.json`) once the session ended:
+a reload or a replay reads the same result as the live end. It is omitted
+for every other result.
 
 **Cooperative sessions.** A cooperative game (one team of every player
 against the game, `engine.CooperativeGame`) sets `cooperative: true` and a

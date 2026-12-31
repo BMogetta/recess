@@ -322,8 +322,11 @@ export function Replay({ sessionId }: { sessionId: string }) {
   const participants = withBotDisplayNames(roomData?.players ?? [], t).map(toReplayPlayer)
   const baseTime = events[0]?.occurred_at ?? session?.started_at ?? new Date().toISOString()
 
-  // Resolve winner name from player list
-  const isWinner = result?.winner_id === player.id
+  // A one-loser game names the loser instead of a single winner: everyone
+  // else won, as the live game over status reads it.
+  const loserId = result?.winner_id ? undefined : result?.loser_id
+  const isWinner = result?.winner_id === player.id || (!!loserId && loserId !== player.id)
+  const isLoser = (!!result?.winner_id && !isWinner) || loserId === player.id
   const isDraw = result?.is_draw ?? false
   // Cooperative games share one team result instead of a winner.
   const team = asTeamResult(result?.team)
@@ -367,7 +370,7 @@ export function Replay({ sessionId }: { sessionId: string }) {
                 ? t('game.replay.result.win')
                 : isDraw
                   ? t('game.replay.result.draw')
-                  : result?.winner_id
+                  : isLoser
                     ? t('game.replay.result.loss')
                     : t('game.replay.result.ended')}
             </div>

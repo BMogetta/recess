@@ -103,6 +103,23 @@ describe('useGameSession', () => {
     await waitFor(() => expect(onGameOver).toHaveBeenCalledWith('p1', false, null, null))
   })
 
+  it('calls onGameOver with the stored loser of a one-loser game', async () => {
+    mockGetSession.mockResolvedValue({
+      session: makeSession({ game_id: 'bureaucracy', finished_at: new Date().toISOString() }),
+      state: {},
+      result: { loser_id: 'p3', is_draw: false },
+    })
+    mockGetRoom.mockResolvedValue({
+      room: { id: 'room-1' },
+      players: [],
+      settings: {},
+    })
+
+    render()
+
+    await waitFor(() => expect(onGameOver).toHaveBeenCalledWith(null, false, null, 'p3'))
+  })
+
   it('calls onGameOver with draw', async () => {
     mockGetSession.mockResolvedValue({
       session: makeSession({ finished_at: new Date().toISOString() }),

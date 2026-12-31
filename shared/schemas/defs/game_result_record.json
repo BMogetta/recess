@@ -8,6 +8,10 @@
     "session_id": { "type": "string" },
     "game_id": { "type": "string" },
     "winner_id": { "type": "string" },
+    "loser_id": {
+      "type": "string",
+      "description": "Set by games with one loser and no single winner: every other player still in the game won."
+    },
     "is_draw": { "type": "boolean" },
     "ended_by": {
       "type": "string",

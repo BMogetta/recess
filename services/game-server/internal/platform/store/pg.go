@@ -579,11 +579,11 @@ func (s *PGStore) GetGameResult(ctx context.Context, sessionID uuid.UUID) (GameR
 	var r GameResult
 	var team teamColumns
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, session_id, game_id, winner_id, is_draw, ended_by, created_at,
+		`SELECT id, session_id, game_id, winner_id, loser_id, is_draw, ended_by, created_at,
                 team_outcome, team_score, team_max_score
          FROM game_results WHERE session_id = $1`,
 		sessionID,
-	).Scan(&r.ID, &r.SessionID, &r.GameID, &r.WinnerID, &r.IsDraw, &r.EndedBy, &r.CreatedAt,
+	).Scan(&r.ID, &r.SessionID, &r.GameID, &r.WinnerID, &r.LoserID, &r.IsDraw, &r.EndedBy, &r.CreatedAt,
 		&team.outcome, &team.score, &team.maxScore)
 	if err != nil {
 		return GameResult{}, err
@@ -900,14 +900,14 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	var gr GameResult
 	in := teamColumnsOf(params.Team)
 	row = q.QueryRow(ctx,
-		`INSERT INTO game_results (session_id, game_id, winner_id, is_draw, ended_by, duration_secs,
+		`INSERT INTO game_results (session_id, game_id, winner_id, loser_id, is_draw, ended_by, duration_secs,
 		                           team_outcome, team_score, team_max_score)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		 RETURNING id, session_id, game_id, winner_id, is_draw, ended_by, duration_secs, created_at`,
-		params.SessionID, params.GameID, params.WinnerID, params.IsDraw, params.EndedBy, durationSecs,
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 RETURNING id, session_id, game_id, winner_id, loser_id, is_draw, ended_by, duration_secs, created_at`,
+		params.SessionID, params.GameID, params.WinnerID, params.LoserID, params.IsDraw, params.EndedBy, durationSecs,
 		in.outcome, in.score, in.maxScore,
 	)
-	if err := row.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
+	if err := row.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.LoserID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
 		if isResultExists(err) {
 			// The session already has its result: another finish path won.
 			// The statement failed, so the caller's transaction is aborted;
@@ -1077,7 +1077,7 @@ func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) (
 
 func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error) {
 	rows, err := s.pool.Query(ctx,
-		`SELECT gr.id, gr.session_id, gr.game_id, gr.winner_id, gr.is_draw,
+		`SELECT gr.id, gr.session_id, gr.game_id, gr.winner_id, gr.loser_id, gr.is_draw,
 		        gr.ended_by, gr.duration_secs, gr.created_at,
 		        gr.team_outcome, gr.team_score, gr.team_max_score
 		 FROM game_results gr
@@ -1096,7 +1096,7 @@ func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, lim
 	for rows.Next() {
 		var gr GameResult
 		var team teamColumns
-		if err := rows.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt,
+		if err := rows.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.LoserID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt,
 			&team.outcome, &team.score, &team.maxScore); err != nil {
 			return nil, fmt.Errorf("ListPlayerHistory scan: %w", err)
 		}

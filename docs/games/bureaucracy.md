@@ -135,7 +135,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 ## 11. Implementation notes and open questions
 
 ### Rules decisions
-1. **One loser on the platform:** the platform used to record only a winner or a draw. `engine.Result.LoserID` lets a game end with one loser: every other player still seated gets the `win` outcome and rank 1, the loser `loss` and rank 2, and players who left keep `forfeit` below them. On a table of two the result also names the winner, so the match summary headline reads as for any 2-player game; with more players the headline is neutral and the reason line names the loser.
+1. **One loser on the platform:** the platform used to record only a winner or a draw. `engine.Result.LoserID` lets a game end with one loser: every other player still seated gets the `win` outcome and rank 1, the loser `loss` and rank 2, and players who left keep `forfeit` below them. On a table of two the result also names the winner, so the match summary headline reads as for any 2-player game; with more players the headline is neutral and the reason line names the loser. The stored result keeps the loser (`game_results.loser_id`), so a finished game reloaded later, or its replay, shows the same status and result as the live end.
 2. **Deal order:** "as evenly as possible" is a round-robin deal from the first seat, so the first seats get the extra cards.
 3. **The starter sees the card:** the player who chose it knows it, so the starter is the first entry of `seen_by`.
 4. **Hues:** the theme has eight suit hues, so the types use green, amber, teal, red, purple, blue, white and grey. Each type also has its own glyph, stamp outline and code, so the hue is never the only cue.

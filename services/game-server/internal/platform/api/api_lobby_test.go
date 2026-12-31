@@ -610,6 +610,45 @@ func TestGetSession_Success(t *testing.T) {
 	}
 }
 
+// A finished game with one loser serves the stored loser, so a reload names
+// the same player as the live game_over result.
+func TestGetSession_FinishedServesLoser(t *testing.T) {
+	router, s := newTestRouter(t)
+	owner, guest, sessionID := setupActiveSession(t, router, s)
+	sid := uuid.MustParse(sessionID)
+	loser := uuid.MustParse(guest.id)
+
+	session := s.Sessions[sid]
+	finished := session.StartedAt
+	session.FinishedAt = &finished
+	s.Sessions[sid] = session
+	if _, err := s.CreateGameResult(context.Background(), store.CreateGameResultParams{
+		SessionID: sid,
+		GameID:    session.GameID,
+		LoserID:   &loser,
+		EndedBy:   store.EndedByNormal,
+	}); err != nil {
+		t.Fatalf("CreateGameResult: %v", err)
+	}
+
+	w := getJSON(t, router, "/api/v1/sessions/"+sessionID, uuid.MustParse(owner.id))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Result map[string]any `json:"result"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Result["loser_id"] != guest.id {
+		t.Fatalf("result = %v, want loser_id %s", resp.Result, guest.id)
+	}
+	if _, ok := resp.Result["winner_id"]; ok {
+		t.Fatalf("result = %v, want no winner_id", resp.Result)
+	}
+}
+
 func TestGetSession_InvalidID(t *testing.T) {
 	router, _ := newTestRouter(t)
 
