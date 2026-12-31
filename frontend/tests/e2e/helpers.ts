@@ -80,9 +80,10 @@ export async function enableSpectators(p1: Page, roomId: string, p1Id: string) {
 
 /** Sets room visibility to private via the settings API. */
 export async function setRoomPrivate(p1: Page, roomId: string, p1Id: string) {
-  await p1.request.put(`/api/v1/rooms/${roomId}/settings/room_visibility`, {
+  const res = await p1.request.put(`/api/v1/rooms/${roomId}/settings/room_visibility`, {
     data: { player_id: p1Id, value: 'private' },
   })
+  if (!res.ok()) throw new Error(`setRoomPrivate failed: ${res.status()}`)
 }
 
 /**

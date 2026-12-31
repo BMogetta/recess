@@ -15,6 +15,20 @@ interface RoomState {
   settings: Record<string, string>
   updateSetting: (key: string, value: string) => void
 
+  /**
+   * Bumped by every updateSetting. A room fetch records it when it starts, so
+   * applyView can tell which settings changed while the request was in flight.
+   */
+  settingsRev: number
+  /** The settingsRev at which each setting key was last updated. */
+  settingRevs: Record<string, number>
+  /**
+   * Applies a fetched room view. Settings updated after the fetch started
+   * (startedAtRev) keep their store value: the response may have been read
+   * before that update, and a setting_updated event is never resent.
+   */
+  applyView: (view: RoomView, startedAtRev: number) => void
+
   isSpectator: boolean
   setIsSpectator: (value: boolean) => void
 
@@ -41,6 +55,7 @@ const roomDefaults = {
   view: null as RoomView | null,
   ownerId: null as string | null,
   settings: {} as Record<string, string>,
+  settingRevs: {} as Record<string, number>,
   isSpectator: false,
   spectatorCount: 0,
   presenceMap: {} as Record<string, boolean>,
@@ -50,6 +65,9 @@ export const useRoomStore = create<RoomState>((set, get) => ({
   activeRoomId: null,
   roomSocketStatus: 'disconnected',
   roomAccessLost: null,
+  // Never reset, so a fetch started before a room change still compares
+  // against a lower revision.
+  settingsRev: 0,
 
   ...roomDefaults,
 
@@ -57,7 +75,23 @@ export const useRoomStore = create<RoomState>((set, get) => ({
 
   setView: view => set({ view }),
   setOwnerId: id => set({ ownerId: id }),
-  updateSetting: (key, value) => set(state => ({ settings: { ...state.settings, [key]: value } })),
+  updateSetting: (key, value) =>
+    set(state => {
+      const rev = state.settingsRev + 1
+      return {
+        settings: { ...state.settings, [key]: value },
+        settingsRev: rev,
+        settingRevs: { ...state.settingRevs, [key]: rev },
+      }
+    }),
+  applyView: (view, startedAtRev) =>
+    set(state => {
+      const settings = { ...(view.settings ?? {}) }
+      for (const [key, rev] of Object.entries(state.settingRevs)) {
+        if (rev > startedAtRev && key in state.settings) settings[key] = state.settings[key]
+      }
+      return { view, settings }
+    }),
 
   setIsSpectator: value => set({ isSpectator: value }),
   setSpectatorCount: count => set({ spectatorCount: count }),
