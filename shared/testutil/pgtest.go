@@ -135,6 +135,11 @@ func NewTestDB(t *testing.T, migrations ...Migration) string {
 	return srv.dsn(name)
 }
 
+// pgImage is the Postgres image docker-compose.yml runs, so tests hit the
+// same server build as the local stack. TestPGImageMatchesCompose keeps the
+// two in step.
+const pgImage = "postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8"
+
 func sharedPG() (*pgServer, error) {
 	pgOnce.Do(func() {
 		pgShared, pgErr = startPG(context.Background())
@@ -143,7 +148,7 @@ func sharedPG() (*pgServer, error) {
 }
 
 func startPG(ctx context.Context) (*pgServer, error) {
-	container, err := postgres.Run(ctx, "postgres:16-alpine",
+	container, err := postgres.Run(ctx, pgImage,
 		postgres.WithDatabase(pgAdminDB),
 		postgres.WithUsername(pgUser),
 		postgres.WithPassword(pgPassword),

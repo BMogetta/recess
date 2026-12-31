@@ -228,9 +228,11 @@ proto:
   - '.github/workflows/ci.yml'
 
 # The shared module itself: any change under shared/ runs its own tests and lint.
-# Not a deployable, so CD ignores this group.
+# docker-compose.yml is here because shared/testutil checks that its Postgres
+# image matches the testcontainers one. Not a deployable, so CD ignores this group.
 shared:
   - 'shared/**'
+  - 'docker-compose.yml'
 
 # Frontend depends on shared/schemas because make gen-types emits the Zod types from JSON Schema.
 frontend:
