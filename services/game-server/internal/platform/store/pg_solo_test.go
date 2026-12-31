@@ -100,7 +100,9 @@ func TestSoloSessionCannotBeRanked(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE game_sessions SET mode = 'ranked' WHERE id = $1`, gs.ID); err == nil {
 		t.Fatal("a solo session was made ranked")
 	}
-	ranked, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{"data":{}}`), nil, store.SessionModeRanked)
+	// Another room: a room has at most one active session.
+	_, _, rankedRoom := setupRoom(t, s)
+	ranked, err := s.CreateGameSession(ctx, rankedRoom.ID, "tictactoe", []byte(`{"data":{}}`), nil, store.SessionModeRanked)
 	if err != nil {
 		t.Fatalf("CreateGameSession ranked: %v", err)
 	}

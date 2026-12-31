@@ -54,6 +54,10 @@ type FakeStore struct {
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
 	OnListSessionEvents       func(ctx context.Context, sessionID uuid.UUID) ([]store.SessionEvent, error)
+	// CreateGameSessionErr, when set, is returned by CreateGameSession and
+	// CreateSoloGameSession instead of creating a session (for example store.ErrActiveSessionExists
+	// to play a start that lost the race to another one).
+	CreateGameSessionErr error
 	// GameStats is what ListPlayerGameStats returns per player (the real
 	// aggregation is covered by the Postgres store tests).
 	GameStats map[uuid.UUID][]store.PlayerGameStats
@@ -403,6 +407,9 @@ func (f *FakeStore) CreateGameSession(
 ) (store.GameSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.CreateGameSessionErr != nil {
+		return store.GameSession{}, f.CreateGameSessionErr
+	}
 	gs := store.GameSession{
 		ID:              uuid.New(),
 		RoomID:          roomID,
@@ -421,6 +428,9 @@ func (f *FakeStore) CreateGameSession(
 func (f *FakeStore) CreateSoloGameSession(_ context.Context, roomID uuid.UUID, gameID string, initialState []byte) (store.GameSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.CreateGameSessionErr != nil {
+		return store.GameSession{}, f.CreateGameSessionErr
+	}
 	gs := store.GameSession{
 		ID:           uuid.New(),
 		RoomID:       roomID,

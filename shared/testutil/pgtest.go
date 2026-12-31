@@ -65,6 +65,7 @@ const (
 	MigrationMessageGifs         Migration = "027_message_gifs.up.sql"
 	MigrationSimultaneousCommits Migration = "029_simultaneous_commits.up.sql"
 	MigrationSoloSessions        Migration = "031_solo_sessions.up.sql"
+	MigrationOneActiveSession    Migration = "032_one_active_session_per_room.up.sql"
 )
 
 // AllMigrations returns every *.up.sql migration in version order: the full

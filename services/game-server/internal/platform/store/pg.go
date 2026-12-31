@@ -540,7 +540,18 @@ func (s *PGStore) CreateGameSession(ctx context.Context, roomID uuid.UUID, gameI
                    turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo`,
 		roomID, gameID, initialState, turnTimeoutSecs, mode,
 	)
-	return scanSession(row)
+	gs, err := scanSession(row)
+	if isActiveSessionExists(err) {
+		return GameSession{}, ErrActiveSessionExists
+	}
+	return gs, err
+}
+
+// isActiveSessionExists reports whether err is the unique violation of
+// game_sessions_one_active_per_room: the room already has an active session.
+func isActiveSessionExists(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "game_sessions_one_active_per_room"
 }
 
 // CreateSoloGameSession inserts a solo session: casual, with no turn timeout.
@@ -553,7 +564,11 @@ func (s *PGStore) CreateSoloGameSession(ctx context.Context, roomID uuid.UUID, g
                    turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo`,
 		roomID, gameID, initialState, SessionModeCasual,
 	)
-	return scanSession(row)
+	gs, err := scanSession(row)
+	if isActiveSessionExists(err) {
+		return GameSession{}, ErrActiveSessionExists
+	}
+	return gs, err
 }
 
 func (s *PGStore) GetGameSession(ctx context.Context, id uuid.UUID) (GameSession, error) {

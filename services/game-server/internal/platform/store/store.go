@@ -20,6 +20,11 @@ var ErrSessionFinished = errors.New("session already finished")
 // longer on the expected turn: another move or a timeout got there first.
 var ErrStaleMoveCount = errors.New("session moved past the expected turn")
 
+// ErrActiveSessionExists is returned by CreateGameSession when the room
+// already has an active (unfinished, not deleted) session: another start
+// won the race. The database enforces it with a partial unique index.
+var ErrActiveSessionExists = errors.New("room already has an active session")
+
 // Errors returned by AddPlayerToRoomNextSeat.
 var (
 	ErrSeatRoomNotFound   = errors.New("room not found")
@@ -314,9 +319,12 @@ type Store interface {
 	ListPlayersInGame(ctx context.Context, playerIDs []uuid.UUID) ([]PlayerInGame, error)
 
 	// Game sessions
+	// CreateGameSession returns ErrActiveSessionExists when the room already
+	// has an active session.
 	CreateGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte, turnTimeoutSecs *int, mode SessionMode) (GameSession, error)
 	// CreateSoloGameSession creates a solo session: casual mode, no turn
-	// timeout, solo set.
+	// timeout, solo set. Returns ErrActiveSessionExists like
+	// CreateGameSession.
 	CreateSoloGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte) (GameSession, error)
 	GetGameSession(ctx context.Context, id uuid.UUID) (GameSession, error)
 	GetGameResult(ctx context.Context, sessionID uuid.UUID) (GameResult, error)

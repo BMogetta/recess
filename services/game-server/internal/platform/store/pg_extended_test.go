@@ -644,8 +644,10 @@ func TestListSessionsNeedingTimer(t *testing.T) {
 	// Session without timeout — should NOT appear.
 	createSession(t, s, room.ID)
 
-	// Session with timeout — should appear.
-	timerSession := createSessionWithTimeout(t, s, room.ID, 30)
+	// Session with timeout, in another room (a room has at most one active
+	// session): should appear.
+	_, _, timerRoom := setupRoom(t, s)
+	timerSession := createSessionWithTimeout(t, s, timerRoom.ID, 30)
 
 	sessions, err := s.ListSessionsNeedingTimer(ctx)
 	if err != nil {
@@ -683,8 +685,9 @@ func TestListSessionsWithBots(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 
-	// The bot is on the move in room's sessions but not seated there.
-	human, _, room := setupRoom(t, s)
+	// The bot is on the move in these sessions but not seated in their rooms.
+	// Each session has its own room: a room has at most one active session.
+	human, _, _ := setupRoom(t, s)
 	b, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
 	if err != nil {
 		t.Fatalf("CreateBotPlayer: %v", err)
@@ -698,31 +701,40 @@ func TestListSessionsWithBots(t *testing.T) {
 		}
 		return gs
 	}
-	botTurn := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
-	newSession(room.ID, human.ID.String(), store.SessionModeCasual)
-	newSession(room.ID, "", store.SessionModeCasual)
-	newSession(room.ID, b.ID.String(), store.SessionModeRanked)
-	suspended := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
+	room := func() uuid.UUID {
+		t.Helper()
+		_, _, r := setupRoom(t, s)
+		return r.ID
+	}
+	botTurn := newSession(room(), b.ID.String(), store.SessionModeCasual)
+	newSession(room(), human.ID.String(), store.SessionModeCasual)
+	newSession(room(), "", store.SessionModeCasual)
+	newSession(room(), b.ID.String(), store.SessionModeRanked)
+	suspended := newSession(room(), b.ID.String(), store.SessionModeCasual)
 	if err := s.SuspendSession(ctx, suspended.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	finished := newSession(room.ID, b.ID.String(), store.SessionModeCasual)
+	finished := newSession(room(), b.ID.String(), store.SessionModeCasual)
 	if err := s.FinishSession(ctx, finished.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	// A room that seats a bot: its session in a simultaneous phase has no
-	// player on the move, and is listed for the caller to check.
-	_, _, botRoom := setupRoom(t, s)
-	seated, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
-	if err != nil {
-		t.Fatalf("CreateBotPlayer: %v", err)
+	// Rooms that seat a bot: a session in a simultaneous phase has no player
+	// on the move, and the casual one is listed for the caller to check.
+	botRoom := func() uuid.UUID {
+		t.Helper()
+		r := room()
+		seated, err := s.CreateBotPlayer(ctx, "bot:easy:"+uuid.NewString()[:8], "easy")
+		if err != nil {
+			t.Fatalf("CreateBotPlayer: %v", err)
+		}
+		if err := s.AddPlayerToRoom(ctx, r, seated.ID, 2); err != nil {
+			t.Fatalf("AddPlayerToRoom bot: %v", err)
+		}
+		return r
 	}
-	if err := s.AddPlayerToRoom(ctx, botRoom.ID, seated.ID, 2); err != nil {
-		t.Fatalf("AddPlayerToRoom bot: %v", err)
-	}
-	inPhase := newSession(botRoom.ID, "", store.SessionModeCasual)
-	newSession(botRoom.ID, "", store.SessionModeRanked)
+	inPhase := newSession(botRoom(), "", store.SessionModeCasual)
+	newSession(botRoom(), "", store.SessionModeRanked)
 
 	sessions, err := s.ListSessionsWithBots(ctx)
 	if err != nil {

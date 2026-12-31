@@ -1237,3 +1237,70 @@ func TestForceCloseSession_RateLimitRefund(t *testing.T) {
 		t.Fatalf("after an ambiguous failure the token is spent: got %d, want 429", w.Code)
 	}
 }
+
+// errorBody decodes the {"error": ...} body of a failed request.
+func errorBody(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var body map[string]string
+	if err := json.NewDecoder(w.Body).Decode(&body); err != nil {
+		t.Fatalf("decode error body: %v", err)
+	}
+	return body["error"]
+}
+
+// The owner's Start loses to another start of the same room, either at the
+// room status check or at the session insert: 409 "game already started",
+// never a 500.
+func TestStartGame_AlreadyStartedIsConflict(t *testing.T) {
+	cases := []struct {
+		name       string
+		roomStatus store.RoomStatus
+		insertErr  error
+	}{
+		{"room already in progress", store.RoomStatusInProgress, nil},
+		{"lost the session insert", store.RoomStatusWaiting, store.ErrActiveSessionExists},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			router, s := newTestRouter(t)
+			owner, room, finished := rematchRoom(t, s, "STARTED", tc.roomStatus)
+			if _, err := s.CreateGameResult(context.Background(), store.CreateGameResultParams{SessionID: finished.ID, GameID: "tictactoe", IsDraw: true}); err != nil {
+				t.Fatalf("create result: %v", err)
+			}
+			s.CreateGameSessionErr = tc.insertErr
+
+			w := postJSONAs(t, router, "/api/v1/rooms/"+room.ID.String()+"/start", owner.ID, "player", map[string]string{})
+			requireStatus(t, w, http.StatusConflict, "start a started game")
+			if got := errorBody(t, w); got != "game already started" {
+				t.Errorf("error = %q, want %q", got, "game already started")
+			}
+		})
+	}
+}
+
+// The rematch auto-start loses the session insert to the owner's Start:
+// the last vote gets 409 "game already started" instead of a 200 that sends
+// the players back to the room.
+func TestRematch_LostStartRaceIsConflict(t *testing.T) {
+	router, s := newTestRouter(t)
+	ctx := context.Background()
+	owner, room, finished := rematchRoom(t, s, "LOSTRACE", store.RoomStatusFinished)
+	if _, err := s.CreateGameResult(ctx, store.CreateGameResultParams{SessionID: finished.ID, GameID: "tictactoe", IsDraw: true}); err != nil {
+		t.Fatalf("create result: %v", err)
+	}
+	players, _ := s.ListRoomPlayers(ctx, room.ID)
+	path := "/api/v1/sessions/" + finished.ID.String() + "/rematch"
+	for _, p := range players {
+		if p.PlayerID == owner.ID {
+			continue
+		}
+		requireStatus(t, postJSONAs(t, router, path, p.PlayerID, "player", map[string]string{}), http.StatusOK, "guest vote")
+	}
+
+	s.CreateGameSessionErr = store.ErrActiveSessionExists
+	w := postJSONAs(t, router, path, owner.ID, "player", map[string]string{})
+	requireStatus(t, w, http.StatusConflict, "last vote")
+	if got := errorBody(t, w); got != "game already started" {
+		t.Errorf("error = %q, want %q", got, "game already started")
+	}
+}
