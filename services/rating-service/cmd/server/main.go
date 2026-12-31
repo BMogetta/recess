@@ -26,12 +26,12 @@ import (
 	"github.com/recess/rating-service/internal/userclient"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/domain/rating"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
-	"github.com/recess/shared/domain/rating"
 	sharedmw "github.com/recess/shared/middleware"
-	sharedredis "github.com/recess/shared/redis"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
+	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
 )
 

@@ -15,8 +15,8 @@ import (
 	"github.com/recess/match-service/internal/queue"
 	sharedmw "github.com/recess/shared/middleware"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/shared/testutil"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 )
 

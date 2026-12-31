@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/services/user-service/internal/store"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 func TestGetPlayerSettings_Defaults(t *testing.T) {

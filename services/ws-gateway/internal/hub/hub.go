@@ -144,7 +144,6 @@ func (h *Hub) ReleaseConn(playerID uuid.UUID) {
 	h.conns[playerID]--
 }
 
-
 // SubscribeRoom adds a client to the room index and starts a Redis listener
 // if this is the first client in the room. The listener is bound to a
 // per-channel context so it terminates deterministically when the room

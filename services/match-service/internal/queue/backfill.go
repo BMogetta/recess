@@ -66,9 +66,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
-	"github.com/redis/go-redis/v9"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 )
 
 // ---------------------------------------------------------------------------
@@ -519,4 +519,3 @@ func (s *Service) botMMR(ctx context.Context, botID uuid.UUID) (float64, error) 
 	}
 	return resp.Mmr, nil
 }
-

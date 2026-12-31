@@ -9,10 +9,10 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/shared/domain/matchmaking"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	"github.com/recess/shared/testutil"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 )
 

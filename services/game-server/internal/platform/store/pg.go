@@ -866,7 +866,6 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	return gr, nil
 }
 
-
 // isResultExists reports whether err is the unique violation of
 // game_results_session_id_key: the session already has a result.
 func isResultExists(err error) bool {

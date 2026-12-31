@@ -27,7 +27,7 @@ type spyTimer struct {
 	ReadyCancelled []uuid.UUID
 }
 
-func (t *spyTimer) Schedule(session store.GameSession)                          { t.Scheduled = append(t.Scheduled, session.ID) }
+func (t *spyTimer) Schedule(session store.GameSession) { t.Scheduled = append(t.Scheduled, session.ID) }
 func (t *spyTimer) ScheduleIn(s store.GameSession, delay time.Duration) {
 	t.ScheduledIn = append(t.ScheduledIn, struct {
 		ID    uuid.UUID
@@ -35,8 +35,10 @@ func (t *spyTimer) ScheduleIn(s store.GameSession, delay time.Duration) {
 	}{s.ID, delay})
 }
 func (t *spyTimer) Cancel(s store.GameSession) { t.Cancelled = append(t.Cancelled, s.ID) }
-func (t *spyTimer) ScheduleReady(id uuid.UUID, timeout time.Duration)          { t.ReadyScheduled = append(t.ReadyScheduled, id) }
-func (t *spyTimer) CancelReady(id uuid.UUID)                                   { t.ReadyCancelled = append(t.ReadyCancelled, id) }
+func (t *spyTimer) ScheduleReady(id uuid.UUID, timeout time.Duration) {
+	t.ReadyScheduled = append(t.ReadyScheduled, id)
+}
+func (t *spyTimer) CancelReady(id uuid.UUID) { t.ReadyCancelled = append(t.ReadyCancelled, id) }
 
 func newRuntimeWithTimer(t *testing.T) (*runtime.Service, *testutil.FakeStore, *spyTimer) {
 	t.Helper()

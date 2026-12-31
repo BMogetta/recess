@@ -53,21 +53,22 @@ type Meta struct {
 // Stream: game.session.finished
 // Published by: game-server when a session ends with a result.
 // Consumers:
-//   rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
-//                    (aborted: ended_by ready_timeout or admin, see Aborted)
-//   user-service   → achievement progress (not aborted)
-//   match-service  → clear the players' queue:in_session guard
+//
+//	rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
+//	                 (aborted: ended_by ready_timeout or admin, see Aborted)
+//	user-service   → achievement progress (not aborted)
+//	match-service  → clear the players' queue:in_session guard
 type GameSessionFinished struct {
 	Meta
-	SessionID    string         `json:"session_id"`
-	ResultID     string         `json:"result_id"`
-	RoomID       string         `json:"room_id"`
-	GameID       string         `json:"game_id"`
-	Mode         string         `json:"mode"`          // "casual" | "ranked"
-	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout" | "admin"
-	WinnerID     string         `json:"winner_id"`     // empty string if draw or suspended
-	IsDraw       bool           `json:"is_draw"`
-	DurationSecs int            `json:"duration_secs"`
+	SessionID    string          `json:"session_id"`
+	ResultID     string          `json:"result_id"`
+	RoomID       string          `json:"room_id"`
+	GameID       string          `json:"game_id"`
+	Mode         string          `json:"mode"`      // "casual" | "ranked"
+	EndedBy      string          `json:"ended_by"`  // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout" | "admin"
+	WinnerID     string          `json:"winner_id"` // empty string if draw or suspended
+	IsDraw       bool            `json:"is_draw"`
+	DurationSecs int             `json:"duration_secs"`
 	MoveCount    int             `json:"move_count"`
 	Players      []SessionPlayer `json:"players"`
 	// Cooperative marks a session of a cooperative game: every player was on
@@ -156,9 +157,10 @@ type SessionPlayer struct {
 // Stream: player.banned
 // Published by: user-service when a ban is issued.
 // Consumer groups:
-//   auth-service         → revoke every refresh token family, publish player.session.revoked
-//   match-service        → leave the queue, cancel a pending proposal, block enqueue
-//   notification-service → create a ban_issued notification
+//
+//	auth-service         → revoke every refresh token family, publish player.session.revoked
+//	match-service        → leave the queue, cancel a pending proposal, block enqueue
+//	notification-service → create a ban_issued notification
 type PlayerBanned struct {
 	Meta
 	PlayerID  string  `json:"player_id"`
@@ -181,18 +183,20 @@ type PlayerUnbanned struct {
 // Asynq task: notification:friendship-requested (queue "notification")
 // Published by: user-service when a friend request is sent.
 // Consumer:
-//   notification-service → friend_request notification to the addressee
+//
+//	notification-service → friend_request notification to the addressee
 type FriendshipRequested struct {
 	Meta
-	RequesterID      string `json:"requester_id"`
+	RequesterID       string `json:"requester_id"`
 	RequesterUsername string `json:"requester_username"`
-	AddresseeID      string `json:"addressee_id"`
+	AddresseeID       string `json:"addressee_id"`
 }
 
 // Asynq task: notification:friendship-accepted (queue "notification")
 // Published by: user-service when a friend request is accepted.
 // Consumer:
-//   notification-service → friend_request_accepted notification to the requester
+//
+//	notification-service → friend_request_accepted notification to the requester
 type FriendshipAccepted struct {
 	Meta
 	RequesterID       string `json:"requester_id"`
@@ -205,7 +209,8 @@ type FriendshipAccepted struct {
 // Channel (Pub/Sub): admin.broadcast.sent
 // Published by: user-service when an admin sends a broadcast message.
 // Consumers:
-//   ws-gateway → fan out to ALL connected WebSocket clients
+//
+//	ws-gateway → fan out to ALL connected WebSocket clients
 type AdminBroadcastSent struct {
 	Meta
 	Message       string `json:"message"`
@@ -219,7 +224,8 @@ type AdminBroadcastSent struct {
 // Published by: user-service when a player unlocks or tiers up an
 // achievement, through its task outbox (users.task_outbox).
 // Consumer:
-//   notification-service → achievement_unlocked notification + WS push
+//
+//	notification-service → achievement_unlocked notification + WS push
 type AchievementUnlocked struct {
 	Meta
 	PlayerID       string `json:"player_id"`
@@ -252,7 +258,8 @@ type PlayerSessionRevoked struct {
 // message hidden, owner reading another player's DMs), from their task
 // outbox (shared/taskoutbox).
 // Consumer:
-//   user-service → one admin.audit_logs row, deduplicated on event_id
+//
+//	user-service → one admin.audit_logs row, deduplicated on event_id
 //
 // event_id identifies the audit row, not the task: dm_read tasks for the
 // pages of one owner access share it and fold into one row, while each task

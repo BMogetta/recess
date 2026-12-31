@@ -205,7 +205,6 @@ func TestVotePause_InvalidSessionID(t *testing.T) {
 	}
 }
 
-
 // --- POST /sessions/{sessionID}/resume ---------------------------------------
 
 func TestVoteResume_FirstVote(t *testing.T) {

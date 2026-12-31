@@ -12,10 +12,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/riandyrn/otelchi"
 )
 
 // limiter rate-limits admin actions per actor and player writes per player;
@@ -74,97 +74,97 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 
-	// --- Profiles ------------------------------------------------------------
-	r.Get("/api/v1/players/{playerID}/profile", handleGetProfile(st))
-	r.With(prl(sharedmw.PlayerActionProfile), validate("upsert_profile.request")).Put("/api/v1/players/{playerID}/profile", handleUpsertProfile(st))
-	r.With(prl(sharedmw.PlayerActionProfile), validate("update_avatar.request")).Put("/api/v1/players/{playerID}/profile/avatar", handleUpdateAvatar(st))
+		// --- Profiles ------------------------------------------------------------
+		r.Get("/api/v1/players/{playerID}/profile", handleGetProfile(st))
+		r.With(prl(sharedmw.PlayerActionProfile), validate("upsert_profile.request")).Put("/api/v1/players/{playerID}/profile", handleUpsertProfile(st))
+		r.With(prl(sharedmw.PlayerActionProfile), validate("update_avatar.request")).Put("/api/v1/players/{playerID}/profile/avatar", handleUpdateAvatar(st))
 
-	// --- Player search -------------------------------------------------------
-	r.Get("/api/v1/players/search", handleSearchPlayer(st))
+		// --- Player search -------------------------------------------------------
+		r.Get("/api/v1/players/search", handleSearchPlayer(st))
 
-	// --- Friendships ---------------------------------------------------------
-	r.Get("/api/v1/players/{playerID}/friends", handleListFriends(st))
-	r.Get("/api/v1/players/{playerID}/friends/pending", handleListPendingRequests(st))
-	r.With(prl(sharedmw.PlayerActionFriendRequest), idem).Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
-	r.With(prl(sharedmw.PlayerActionFriendship)).Put("/api/v1/players/{playerID}/friends/{requesterID}/accept", handleAcceptFriendRequest(st, pub))
-	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{requesterID}/decline", handleDeclineFriendRequest(st))
-	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{friendID}", handleRemoveFriend(st))
+		// --- Friendships ---------------------------------------------------------
+		r.Get("/api/v1/players/{playerID}/friends", handleListFriends(st))
+		r.Get("/api/v1/players/{playerID}/friends/pending", handleListPendingRequests(st))
+		r.With(prl(sharedmw.PlayerActionFriendRequest), idem).Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
+		r.With(prl(sharedmw.PlayerActionFriendship)).Put("/api/v1/players/{playerID}/friends/{requesterID}/accept", handleAcceptFriendRequest(st, pub))
+		r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{requesterID}/decline", handleDeclineFriendRequest(st))
+		r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{friendID}", handleRemoveFriend(st))
 
-	// --- Blocks --------------------------------------------------------------
-	r.With(prl(sharedmw.PlayerActionBlock)).Post("/api/v1/players/{playerID}/block/{targetID}", handleBlockPlayer(st))
-	r.With(prl(sharedmw.PlayerActionBlock)).Delete("/api/v1/players/{playerID}/block/{targetID}", handleUnblockPlayer(st))
-	r.Get("/api/v1/players/{playerID}/blocks", handleListBlockedPlayers(st))
+		// --- Blocks --------------------------------------------------------------
+		r.With(prl(sharedmw.PlayerActionBlock)).Post("/api/v1/players/{playerID}/block/{targetID}", handleBlockPlayer(st))
+		r.With(prl(sharedmw.PlayerActionBlock)).Delete("/api/v1/players/{playerID}/block/{targetID}", handleUnblockPlayer(st))
+		r.Get("/api/v1/players/{playerID}/blocks", handleListBlockedPlayers(st))
 
-	// --- Mutes ---------------------------------------------------------------
-	r.With(prl(sharedmw.PlayerActionMute), validate("mute_player.request")).Post("/api/v1/players/{playerID}/mute", handleMutePlayer(st))
-	r.With(prl(sharedmw.PlayerActionMute)).Delete("/api/v1/players/{playerID}/mute/{mutedID}", handleUnmutePlayer(st))
-	r.Get("/api/v1/players/{playerID}/mutes", handleGetMutes(st))
+		// --- Mutes ---------------------------------------------------------------
+		r.With(prl(sharedmw.PlayerActionMute), validate("mute_player.request")).Post("/api/v1/players/{playerID}/mute", handleMutePlayer(st))
+		r.With(prl(sharedmw.PlayerActionMute)).Delete("/api/v1/players/{playerID}/mute/{mutedID}", handleUnmutePlayer(st))
+		r.Get("/api/v1/players/{playerID}/mutes", handleGetMutes(st))
 
-	// --- Achievements --------------------------------------------------------
-	r.Get("/api/v1/players/{playerID}/achievements", handleListAchievements(st))
+		// --- Achievements --------------------------------------------------------
+		r.Get("/api/v1/players/{playerID}/achievements", handleListAchievements(st))
 
-	// --- Player settings -----------------------------------------------------
-	r.Get("/api/v1/players/{playerID}/settings", handleGetPlayerSettings(st))
-	r.With(prl(sharedmw.PlayerActionSettings), validate("upsert_player_settings.request")).Put("/api/v1/players/{playerID}/settings", handleUpsertPlayerSettings(st))
+		// --- Player settings -----------------------------------------------------
+		r.Get("/api/v1/players/{playerID}/settings", handleGetPlayerSettings(st))
+		r.With(prl(sharedmw.PlayerActionSettings), validate("upsert_player_settings.request")).Put("/api/v1/players/{playerID}/settings", handleUpsertPlayerSettings(st))
 
-	// --- Admin: bans ---------------------------------------------------------
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("issue_ban.request"), rl(sharedmw.AdminActionBan), sharedmw.Audited(audit.ActionBanIssued)).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
-		r.With(validate("lift_ban.request"), rl(sharedmw.AdminActionUnban), sharedmw.Audited(audit.ActionBanLifted)).Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
-		r.Get("/api/v1/admin/players/{playerID}/bans", handleListBans(st))
-	})
+		// --- Admin: bans ---------------------------------------------------------
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.With(validate("issue_ban.request"), rl(sharedmw.AdminActionBan), sharedmw.Audited(audit.ActionBanIssued)).Post("/api/v1/admin/players/{playerID}/ban", handleIssueBan(st, pub))
+			r.With(validate("lift_ban.request"), rl(sharedmw.AdminActionUnban), sharedmw.Audited(audit.ActionBanLifted)).Delete("/api/v1/admin/bans/{banID}", handleLiftBan(st, pub))
+			r.Get("/api/v1/admin/players/{playerID}/bans", handleListBans(st))
+		})
 
-	// --- Admin: reports ------------------------------------------------------
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.Get("/api/v1/admin/reports", handleListPendingReports(st))
-		r.Get("/api/v1/admin/players/{playerID}/reports", handleListReportsByPlayer(st))
-		r.With(validate("review_report.request"), rl(sharedmw.AdminActionReportReview), sharedmw.Audited(audit.ActionReportReviewed)).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
-	})
+		// --- Admin: reports ------------------------------------------------------
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.Get("/api/v1/admin/reports", handleListPendingReports(st))
+			r.Get("/api/v1/admin/players/{playerID}/reports", handleListReportsByPlayer(st))
+			r.With(validate("review_report.request"), rl(sharedmw.AdminActionReportReview), sharedmw.Audited(audit.ActionReportReviewed)).Put("/api/v1/admin/reports/{reportID}/review", handleReviewReport(st))
+		})
 
-	// --- Admin: feedback -----------------------------------------------------
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.Get("/api/v1/admin/feedback", handleListFeedback(st))
-		r.Get("/api/v1/admin/feedback/{feedbackID}/screenshot", handleGetFeedbackScreenshot(st))
-		r.With(validate("update_feedback_status.request"), rl(sharedmw.AdminActionFeedbackReview), sharedmw.Audited(audit.ActionFeedbackStatusChanged)).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
-	})
+		// --- Admin: feedback -----------------------------------------------------
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.Get("/api/v1/admin/feedback", handleListFeedback(st))
+			r.Get("/api/v1/admin/feedback/{feedbackID}/screenshot", handleGetFeedbackScreenshot(st))
+			r.With(validate("update_feedback_status.request"), rl(sharedmw.AdminActionFeedbackReview), sharedmw.Audited(audit.ActionFeedbackStatusChanged)).Put("/api/v1/admin/feedback/{feedbackID}/status", handleSetFeedbackStatus(st))
+		})
 
-	// --- Admin: broadcast ----------------------------------------------------
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.With(validate("admin_broadcast.request"), rl(sharedmw.AdminActionBroadcast), sharedmw.Audited(audit.ActionBroadcastSent)).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
-	})
+		// --- Admin: broadcast ----------------------------------------------------
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.With(validate("admin_broadcast.request"), rl(sharedmw.AdminActionBroadcast), sharedmw.Audited(audit.ActionBroadcastSent)).Post("/api/v1/admin/broadcast", handleBroadcast(st, pub))
+		})
 
-	// --- Admin: players & allowed emails -------------------------------------
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.Get("/api/v1/admin/allowed-emails", handleListAllowedEmails(st))
-		r.With(validate("add_allowed_email.request"), rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailAdded)).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
-		r.With(rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailRemoved)).Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
-		r.Get("/api/v1/admin/players", handleListPlayers(st))
-		r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange), sharedmw.Audited(audit.ActionRoleChanged)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
-		r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
-	})
+		// --- Admin: players & allowed emails -------------------------------------
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.Get("/api/v1/admin/allowed-emails", handleListAllowedEmails(st))
+			r.With(validate("add_allowed_email.request"), rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailAdded)).Post("/api/v1/admin/allowed-emails", handleAddAllowedEmail(st))
+			r.With(rl(sharedmw.AdminActionAllowedEmail), sharedmw.Audited(audit.ActionEmailRemoved)).Delete("/api/v1/admin/allowed-emails/{email}", handleRemoveAllowedEmail(st))
+			r.Get("/api/v1/admin/players", handleListPlayers(st))
+			r.With(requireRole(st, sharedmw.RoleOwner), validate("set_player_role.request"), rl(sharedmw.AdminActionRoleChange), sharedmw.Audited(audit.ActionRoleChanged)).Put("/api/v1/admin/players/{playerID}/role", handleSetPlayerRole(st, pub))
+			r.Get("/api/v1/admin/audit-logs", handleListAuditLogs(st))
+		})
 
-	// --- Admin: dead letters -------------------------------------------------
-	// Failed Streams events and archived Asynq tasks of every owning service
-	// (DeadLetterOwner); replays and discards are audited.
-	r.Group(func(r chi.Router) {
-		r.Use(requireRole(st, sharedmw.RoleManager))
-		r.Get("/api/v1/admin/dead-letters", handleListDeadLetters(o.deadLetterOwners))
-		r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter), sharedmw.Audited(audit.ActionDeadLetterReplayed)).Post("/api/v1/admin/dead-letters/replay", handleDeadLetterAction(st, o.deadLetterOwners, true))
-		r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter), sharedmw.Audited(audit.ActionDeadLetterDiscarded)).Post("/api/v1/admin/dead-letters/discard", handleDeadLetterAction(st, o.deadLetterOwners, false))
-	})
+		// --- Admin: dead letters -------------------------------------------------
+		// Failed Streams events and archived Asynq tasks of every owning service
+		// (DeadLetterOwner); replays and discards are audited.
+		r.Group(func(r chi.Router) {
+			r.Use(requireRole(st, sharedmw.RoleManager))
+			r.Get("/api/v1/admin/dead-letters", handleListDeadLetters(o.deadLetterOwners))
+			r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter), sharedmw.Audited(audit.ActionDeadLetterReplayed)).Post("/api/v1/admin/dead-letters/replay", handleDeadLetterAction(st, o.deadLetterOwners, true))
+			r.With(validate("dead_letter_action.request"), rl(sharedmw.AdminActionDeadLetter), sharedmw.Audited(audit.ActionDeadLetterDiscarded)).Post("/api/v1/admin/dead-letters/discard", handleDeadLetterAction(st, o.deadLetterOwners, false))
+		})
 
-	// --- Player: reports -----------------------------------------------------
-	r.With(prl(sharedmw.PlayerActionReport), validate("create_report.request")).Post("/api/v1/players/{playerID}/report", handleCreateReport(st))
+		// --- Player: reports -----------------------------------------------------
+		r.With(prl(sharedmw.PlayerActionReport), validate("create_report.request")).Post("/api/v1/players/{playerID}/report", handleCreateReport(st))
 
-	// --- Player: feedback ----------------------------------------------------
-	// The rate limit runs before validation so malformed bodies spend the
-	// budget too.
-	r.With(feedbackLimit(limiter), validate("create_feedback.request")).Post("/api/v1/players/{playerID}/feedback", handleCreateFeedback(st))
+		// --- Player: feedback ----------------------------------------------------
+		// The rate limit runs before validation so malformed bodies spend the
+		// budget too.
+		r.With(feedbackLimit(limiter), validate("create_feedback.request")).Post("/api/v1/players/{playerID}/feedback", handleCreateFeedback(st))
 	}) // end auth group
 
 	return r

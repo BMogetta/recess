@@ -32,9 +32,9 @@ type Friendship struct {
 }
 
 type FriendshipView struct {
-	FriendID        uuid.UUID        `json:"friend_id"`
-	FriendUsername  string           `json:"friend_username"`
-	FriendAvatarURL *string          `json:"friend_avatar_url,omitempty"`
+	FriendID        uuid.UUID `json:"friend_id"`
+	FriendUsername  string    `json:"friend_username"`
+	FriendAvatarURL *string   `json:"friend_avatar_url,omitempty"`
 	// FriendAvatar is the stored spec, or the default for the friend's id.
 	FriendAvatar avatar.Spec      `json:"friend_avatar"`
 	Status       FriendshipStatus `json:"status"`

@@ -15,8 +15,8 @@ import (
 // mockStore is an in-memory implementation of store.Store for testing.
 type mockStore struct {
 	mu            sync.Mutex
-	friendships   map[string]store.Friendship   // key: "requesterID|addresseeID"
-	mutes         map[string]store.PlayerMute   // key: "muterID|mutedID"
+	friendships   map[string]store.Friendship // key: "requesterID|addresseeID"
+	mutes         map[string]store.PlayerMute // key: "muterID|mutedID"
 	bans          map[uuid.UUID]store.Ban
 	reports       map[uuid.UUID]store.PlayerReport
 	feedback      []mockFeedback

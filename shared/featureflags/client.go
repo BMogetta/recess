@@ -71,10 +71,10 @@ func (c *Client) Close() error {
 // its internal channels block. We just forward them to slog at the right level.
 type slogListener struct{}
 
-func (l *slogListener) OnError(err error)     { slog.Warn("unleash: error", "err", err) }
-func (l *slogListener) OnWarning(err error)   { slog.Debug("unleash: warning", "err", err) }
-func (l *slogListener) OnReady()              { slog.Info("unleash: ready") }
-func (l *slogListener) OnCount(string, bool)  {}
-func (l *slogListener) OnSent(unleash.MetricsData) {}
-func (l *slogListener) OnRegistered(unleash.ClientData) {}
+func (l *slogListener) OnError(err error)                    { slog.Warn("unleash: error", "err", err) }
+func (l *slogListener) OnWarning(err error)                  { slog.Debug("unleash: warning", "err", err) }
+func (l *slogListener) OnReady()                             { slog.Info("unleash: ready") }
+func (l *slogListener) OnCount(string, bool)                 {}
+func (l *slogListener) OnSent(unleash.MetricsData)           {}
+func (l *slogListener) OnRegistered(unleash.ClientData)      {}
 func (l *slogListener) OnImpression(unleash.ImpressionEvent) {}

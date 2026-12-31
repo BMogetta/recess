@@ -26,8 +26,8 @@ func fakeUnleashServer(t *testing.T, features map[string]bool) *httptest.Server 
 		featuresArr := make([]map[string]any, 0, len(features))
 		for name, enabled := range features {
 			featuresArr = append(featuresArr, map[string]any{
-				"name":     name,
-				"enabled":  enabled,
+				"name":       name,
+				"enabled":    enabled,
 				"strategies": []map[string]any{{"name": "default"}},
 			})
 		}

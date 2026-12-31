@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
@@ -20,6 +19,7 @@ import (
 	sharedEvents "github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
 	"github.com/recess/shared/taskoutbox"
+	"github.com/redis/go-redis/v9"
 )
 
 var (
@@ -196,7 +196,7 @@ func (svc *Service) BroadcastMove(
 	spectatorResult := result
 	spectatorResult.State = sf.FilterState(result.State, engine.PlayerID(""))
 
-	hub.BroadcastToRoom(ctx, 
+	hub.BroadcastToRoom(ctx,
 		result.Session.RoomID,
 		playerIDs,
 		func(playerID uuid.UUID) ws.Event {
@@ -262,7 +262,7 @@ func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, se
 
 	spectatorSession := projectSession(engine.PlayerID(""))
 
-	hub.BroadcastToRoom(ctx, 
+	hub.BroadcastToRoom(ctx,
 		session.RoomID,
 		playerIDs,
 		func(playerID uuid.UUID) ws.Event {
@@ -321,7 +321,7 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 	}
 
 	move := engine.Move{
-		PlayerID:  engine.PlayerID(playerID.String()),
+		PlayerID:      engine.PlayerID(playerID.String()),
 		Payload:       payload,
 		Timestamp:     time.Now(),
 		FromTurnTimer: opts.fromTurnTimer,
@@ -1440,6 +1440,7 @@ func buildGameResultParams(session store.GameSession, result engine.Result, play
 		Players:   resultPlayers,
 	}
 }
+
 // publicSession returns s without its raw state, for payloads sent to clients.
 func publicSession(s store.GameSession) store.GameSession {
 	s.State = nil

@@ -3,11 +3,12 @@ package borderwatch
 import (
 	"context"
 	"encoding/json"
-	"github.com/recess/game-server/internal/bot/arena"
 	"math/rand"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/recess/game-server/internal/bot/arena"
 
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"

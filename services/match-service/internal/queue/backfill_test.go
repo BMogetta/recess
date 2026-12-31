@@ -3,8 +3,8 @@ package queue
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,8 +14,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
-	"github.com/redis/go-redis/v9"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 )
 
@@ -62,7 +62,6 @@ func newBackfillTestService(t *testing.T, rc ratingv1.RatingServiceClient, cfg B
 	svc.SetBackfillConfig(cfg)
 	return svc, svc.rdb, mr
 }
-
 
 // enqueuePlayer wires queue:ranked + queue:meta directly so tests can control
 // joinedAt precisely. Bypasses svc.Enqueue (which consults rating-service and
@@ -765,7 +764,6 @@ func TestBackfillScan_ManyBotsLargeMMRSpread_PicksClosest(t *testing.T) {
 			expectedClosest, closestDelta, got)
 	}
 }
-
 
 // Every instance ticks. Only the one holding queue:lock may backfill, or two
 // instances activate two different bots for the same lone human.

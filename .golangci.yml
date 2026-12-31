@@ -63,3 +63,11 @@ linters:
         linters:
           - gosec
         text: G30[146]|G703
+
+formatters:
+  # golangci-lint run reports drift from these formatters as issues, so CI's
+  # go-lint job and make lint fail on unformatted code. golangci-lint fmt
+  # applies them.
+  enable:
+    - gofmt
+    - goimports
