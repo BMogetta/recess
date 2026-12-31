@@ -61,6 +61,7 @@ type HistoryEntry struct {
 
 // MMRPoint is a player's MMR right after one rated game, from rating_history.
 type MMRPoint struct {
+	SessionID uuid.UUID
 	CreatedAt time.Time
 	MMRAfter  float64
 }
@@ -205,7 +206,7 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 
 func (s *pgStore) ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID string) ([]MMRPoint, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT created_at, mmr_after
+		SELECT session_id, created_at, mmr_after
 		FROM ratings.rating_history
 		WHERE player_id = $1 AND game_id = $2
 		ORDER BY created_at, id`, playerID, gameID)
@@ -216,7 +217,7 @@ func (s *pgStore) ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID
 	out := []MMRPoint{}
 	for rows.Next() {
 		var p MMRPoint
-		if err := rows.Scan(&p.CreatedAt, &p.MMRAfter); err != nil {
+		if err := rows.Scan(&p.SessionID, &p.CreatedAt, &p.MMRAfter); err != nil {
 			return nil, fmt.Errorf("list mmr history: scan: %w", err)
 		}
 		out = append(out, p)

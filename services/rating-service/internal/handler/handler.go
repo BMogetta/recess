@@ -196,6 +196,7 @@ const (
 )
 
 type ratingPoint struct {
+	SessionID string    `json:"session_id"`
 	CreatedAt time.Time `json:"created_at"`
 	Rating    float64   `json:"rating"`
 }
@@ -259,7 +260,7 @@ func displayHistory(cfg rating.Config, history []store.MMRPoint, limit int) (flo
 		}
 		display += cfg.DisplayConvergenceRate * (h.MMRAfter - display)
 		if i >= first {
-			points = append(points, ratingPoint{CreatedAt: h.CreatedAt, Rating: math.Round(display)})
+			points = append(points, ratingPoint{SessionID: h.SessionID.String(), CreatedAt: h.CreatedAt, Rating: math.Round(display)})
 		}
 	}
 	return math.Round(start), points

@@ -52,9 +52,9 @@ const HISTORY: GetRatingHistoryResponse = {
   start_rating: 1500,
   total: 12,
   points: [
-    { created_at: '2026-12-01T10:00:00Z', rating: 1512 },
-    { created_at: '2026-12-02T10:00:00Z', rating: 1504 },
-    { created_at: '2026-12-03T10:00:00Z', rating: 1521 },
+    { session_id: 's1', created_at: '2026-12-01T10:00:00Z', rating: 1512 },
+    { session_id: 's2', created_at: '2026-12-02T10:00:00Z', rating: 1504 },
+    { session_id: 's3', created_at: '2026-12-03T10:00:00Z', rating: 1521 },
   ],
 }
 

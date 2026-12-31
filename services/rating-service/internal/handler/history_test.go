@@ -72,10 +72,11 @@ func TestHandleRatingHistory(t *testing.T) {
 	st := newMockStore()
 	playerID := uuid.New()
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	firstSession, secondSession := uuid.New(), uuid.New()
 	st.history = map[string][]store.MMRPoint{
 		st.key(playerID, "tictactoe"): {
-			{CreatedAt: t0, MMRAfter: 1548},
-			{CreatedAt: t0.Add(time.Hour), MMRAfter: 1590},
+			{SessionID: firstSession, CreatedAt: t0, MMRAfter: 1548},
+			{SessionID: secondSession, CreatedAt: t0.Add(time.Hour), MMRAfter: 1590},
 		},
 	}
 	router := newTestRouter(st)
@@ -96,9 +97,12 @@ func TestHandleRatingHistory(t *testing.T) {
 	if first["rating"].(float64) != want {
 		t.Fatalf("first rating = %v, want %v", first["rating"], want)
 	}
+	if first["session_id"] != firstSession.String() || points[1].(map[string]any)["session_id"] != secondSession.String() {
+		t.Fatalf("points = %v, want each tied to its session", points)
+	}
 	for _, p := range points {
 		for field := range p.(map[string]any) {
-			if field != "created_at" && field != "rating" {
+			if field != "session_id" && field != "created_at" && field != "rating" {
 				t.Errorf("unexpected field %q: MMR must not be exposed", field)
 			}
 		}
@@ -119,7 +123,7 @@ func TestHandleRatingHistory_MatchesSchema(t *testing.T) {
 	st := newMockStore()
 	playerID := uuid.New()
 	st.history = map[string][]store.MMRPoint{
-		st.key(playerID, "tictactoe"): {{CreatedAt: time.Now().UTC(), MMRAfter: 1530}},
+		st.key(playerID, "tictactoe"): {{SessionID: uuid.New(), CreatedAt: time.Now().UTC(), MMRAfter: 1530}},
 	}
 	rec := httptest.NewRecorder()
 	newTestRouter(st).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/players/"+playerID.String()+"/ratings/tictactoe/history", nil))

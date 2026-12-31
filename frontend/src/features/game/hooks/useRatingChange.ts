@@ -13,8 +13,8 @@ export type RatingChange =
 interface Options {
   playerId: string
   gameId: string
-  /** When the session started: a rating point at or after it belongs to this game. */
-  startedAt: string | null | undefined
+  /** The finished session: only the rating point it produced is shown. */
+  sessionId: string
   /** Ranked, finished, and the viewer played in it. */
   enabled: boolean
 }
@@ -22,55 +22,60 @@ interface Options {
 /** rating-service rates the game asynchronously, so the first reads may miss it. */
 const POLL_MS = 2000
 const MAX_ATTEMPTS = 6
+/**
+ * Latest points read per attempt. More than one so the session's point is
+ * still found when another game of the player was rated right after it.
+ */
+const HISTORY_WINDOW = 5
 
-/** The newest rating point when it was written for this session, else null. */
-function pointForSession(data: GetRatingHistoryResponse | undefined, startedAt: number) {
-  const point = data?.points[data.points.length - 1]
-  if (!point || Number.isNaN(startedAt)) return null
-  return Date.parse(point.created_at) >= startedAt ? point : null
+/** The rating before and after this session's point, or null when it is not in data. */
+function changeForSession(data: GetRatingHistoryResponse | undefined, sessionId: string) {
+  if (!data) return null
+  const i = data.points.findIndex(p => p.session_id === sessionId)
+  if (i < 0) return null
+  const before = i > 0 ? data.points[i - 1].rating : data.start_rating
+  return { before: Math.round(before), after: Math.round(data.points[i].rating) }
 }
 
 /**
  * Reads the viewer's rating change for a finished ranked game from their
- * rating history (the last point and the rating just before it). The
- * game_over event carries no rating, and rating-service applies it a moment
- * after the game ends, so it polls a few times and then gives up.
+ * latest rating history, matching the point by session id. The game_over
+ * event carries no rating, and rating-service applies it a moment after the
+ * game ends, so it polls a few times and then gives up.
  */
 export function useRatingChange({
   playerId,
   gameId,
-  startedAt,
+  sessionId,
   enabled,
 }: Options): RatingChange | null {
-  const start = startedAt ? Date.parse(startedAt) : Number.NaN
-  const on = enabled && !Number.isNaN(start)
+  const on = enabled && sessionId !== '' && gameId !== ''
   // Reads made for this session, successful or not.
-  const attempts = useRef({ start, n: 0 })
-  if (attempts.current.start !== start) attempts.current = { start, n: 0 }
+  const attempts = useRef({ sessionId, n: 0 })
+  if (attempts.current.sessionId !== sessionId) attempts.current = { sessionId, n: 0 }
 
   const query = useQuery({
-    queryKey: [...keys.playerRatingHistory(playerId, gameId), startedAt ?? ''],
+    queryKey: [...keys.playerRatingHistory(playerId, gameId), 'session', sessionId],
     queryFn: () => {
       attempts.current.n++
-      return ratings.history(playerId, gameId, 1)
+      return ratings.history(playerId, gameId, HISTORY_WINDOW)
     },
     enabled: on,
     staleTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
     refetchInterval: q =>
-      pointForSession(q.state.data, start) || attempts.current.n >= MAX_ATTEMPTS ? false : POLL_MS,
+      changeForSession(q.state.data, sessionId) || attempts.current.n >= MAX_ATTEMPTS
+        ? false
+        : POLL_MS,
   })
 
+  // Read before any early return: useQuery re-renders only on the fields a
+  // render read, and the last read changes nothing but fetchStatus.
+  const { data, fetchStatus } = query
   if (!on) return null
-  const point = pointForSession(query.data, start)
-  if (point && query.data) {
-    return {
-      status: 'ready',
-      before: Math.round(query.data.start_rating),
-      after: Math.round(point.rating),
-    }
-  }
-  const gaveUp = attempts.current.n >= MAX_ATTEMPTS && query.fetchStatus === 'idle'
+  const change = changeForSession(data, sessionId)
+  if (change) return { status: 'ready', ...change }
+  const gaveUp = attempts.current.n >= MAX_ATTEMPTS && fetchStatus === 'idle'
   return gaveUp ? { status: 'unavailable' } : { status: 'pending' }
 }
