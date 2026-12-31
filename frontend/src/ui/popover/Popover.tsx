@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { testId as makeTestId } from '@/utils/testId'
+import { useEscapeLayer } from '../escapeStack'
 import styles from './Popover.module.css'
 import { computePosition, type Placement, type PositionResult } from './position'
 
@@ -30,9 +31,6 @@ const FOCUSABLE = [
 ].join(', ')
 
 const VIEWPORT_PADDING = 8
-
-// Open popovers, innermost last: only the innermost one answers Escape.
-const openStack: symbol[] = []
 
 export interface PopoverProps {
   open: boolean
@@ -81,9 +79,10 @@ export function focusAnchor(anchor: PopoverAnchor) {
  * page (`--z-popover`), so it never moves the layout around it, and it
  * flips and shifts to stay inside the viewport.
  *
- * Non-modal: Escape, a click outside, or tabbing away closes it. Nested
- * portals rendered by its children (a confirm dialog, a select) count as
- * inside, because React events bubble through portals.
+ * Non-modal: Escape (when it is the topmost overlay), a click outside, or
+ * tabbing away closes it. Nested portals rendered by its children (a
+ * confirm dialog, a select) count as inside, because React events bubble
+ * through portals.
  *
  * Pair it with `usePopover()` for the trigger's ARIA wiring, or use `Menu`
  * for action menus.
@@ -189,7 +188,6 @@ function PopoverPanel({
   const anchorRef = useRef(anchor)
   anchorRef.current = anchor
   const getAnchor = useCallback(() => resolveAnchor(anchorRef.current), [])
-  const [token] = useState(() => Symbol('popover'))
 
   const close = useCallback(
     (reason: PopoverCloseReason) => {
@@ -289,36 +287,13 @@ function PopoverPanel({
       if (target && getAnchor()?.contains(target)) return
       close('outside')
     }
-    // Capture phase, so the topmost popover handles Escape before a modal
-    // underneath it (ModalOverlay ignores an already handled Escape).
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (openStack[openStack.length - 1] !== token) return
-      // Escape inside a dialog opened from this panel (a confirmation)
-      // belongs to that dialog. A dialog that holds the anchor sits under
-      // this popover instead, so the popover still closes first there.
-      const target = e.target instanceof Element ? e.target : null
-      const overlay = target?.closest('[data-modal-overlay]')
-      const anchorEl = getAnchor()
-      if (overlay && !(anchorEl && overlay.contains(anchorEl))) return
-      e.preventDefault()
-      close('escape')
-    }
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [getAnchor, close, token])
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [getAnchor, close])
 
-  useEffect(() => {
-    openStack.push(token)
-    return () => {
-      const i = openStack.lastIndexOf(token)
-      if (i !== -1) openStack.splice(i, 1)
-    }
-  }, [token])
+  // A dialog opened from this panel (a confirmation) stacks above it and
+  // takes Escape first; a popover opened inside a dialog stacks above that.
+  useEscapeLayer(() => close('escape'))
 
   useEffect(
     () => () => {

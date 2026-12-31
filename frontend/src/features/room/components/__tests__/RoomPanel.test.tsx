@@ -1,6 +1,29 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { ConfirmDialog } from '@/ui/confirm'
 import { RoomPanel } from '../RoomPanel'
+
+function AskButton() {
+  const [ask, setAsk] = useState(false)
+  return (
+    <>
+      <button type='button' onClick={() => setAsk(true)}>
+        Ask
+      </button>
+      {ask && (
+        <ConfirmDialog
+          title='Sure?'
+          message='This cannot be undone.'
+          confirmLabel='Yes'
+          onConfirm={() => setAsk(false)}
+          onCancel={() => setAsk(false)}
+        />
+      )}
+    </>
+  )
+}
 
 function renderPanel(onClose = vi.fn()) {
   render(
@@ -68,5 +91,21 @@ describe('RoomPanel', () => {
     expect(screen.getByTestId('room-panel-close')).toHaveFocus()
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(last).toHaveFocus()
+  })
+
+  it('closes a confirmation over a room panel before the panel', async () => {
+    const onPanelClose = vi.fn()
+    render(
+      <RoomPanel id='panel' title='Settings' onClose={onPanelClose}>
+        <AskButton />
+      </RoomPanel>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(onPanelClose).not.toHaveBeenCalled()
+
+    await userEvent.keyboard('{Escape}')
+    expect(onPanelClose).toHaveBeenCalledWith(true)
   })
 })

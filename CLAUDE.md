@@ -347,6 +347,10 @@ Target: WCAG 2.1 AA compliance.
 - Build modal dialogs on `ModalOverlay`: it traps focus (Tab and Shift+Tab wrap,
   focus moves in on open and back to the opener on close), so the dialog needs
   no focus trap of its own. Popovers opened inside it count as inside.
+- Escape closes only the topmost overlay. `ModalOverlay`, `Popover` and
+  `RoomPanel` share one stack (`useEscapeLayer` in `src/ui/escapeStack.ts`);
+  a new overlay that closes on Escape registers there instead of adding its
+  own document listener.
 - Avoid `div`/`span` with `onClick` — always use `button` or anchor
 
 #### JSON Schema & Zod

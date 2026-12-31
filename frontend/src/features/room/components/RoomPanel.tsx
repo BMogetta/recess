@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useEscapeLayer } from '@/ui/escapeStack'
 import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import styles from '../Room.module.css'
@@ -40,15 +41,14 @@ export function RoomPanel({ id, title, onClose, modal = false, children }: Props
     ;(first ?? panel).focus()
   }, [])
 
+  // Inner handlers (menus, IME composition) get the key first, and a
+  // popover or dialog opened from the panel closes before it.
+  useEscapeLayer(() => onClose(true))
+
   useEffect(() => {
+    if (!modal) return
     const onKey = (e: KeyboardEvent) => {
-      if (modal && e.key === 'Tab') {
-        trapTab(e)
-        return
-      }
-      // Inner handlers (menus, IME composition) get the key first.
-      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return
-      onClose(true)
+      if (e.key === 'Tab') trapTab(e)
     }
     function trapTab(e: KeyboardEvent) {
       const panel = panelRef.current
@@ -71,7 +71,7 @@ export function RoomPanel({ id, title, onClose, modal = false, children }: Props
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose, modal])
+  }, [modal])
 
   return (
     <>

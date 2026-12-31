@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { useEscapeLayer } from './escapeStack'
 import styles from './ModalOverlay.module.css'
 
 interface Props {
@@ -78,7 +79,7 @@ function focusInitial(overlay: HTMLElement) {
 /**
  * Accessible modal backdrop. Renders:
  * - A visually-hidden button covering the backdrop to handle click-to-dismiss
- * - Escape key listener for keyboard dismiss
+ * - Escape to dismiss, only when this is the topmost overlay layer
  * - A focus trap: focus moves into the dialog on open (first focusable
  *   element, else the heading named by `aria-labelledby`), Tab and
  *   Shift+Tab wrap inside it, and focus returns to the opener on close.
@@ -106,16 +107,9 @@ export function ModalOverlay({ onClose, children, className }: Props) {
   // DOM, but their focus events still bubble here through React.
   const lastFocused = useRef<HTMLElement | null>(null)
 
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      // A popover open above this modal handles its own Escape first.
-      if (e.key === 'Escape' && !e.defaultPrevented) {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
+  // Only the topmost layer (this dialog, a dialog stacked on it, or a
+  // popover opened inside it) closes on Escape.
+  useEscapeLayer(() => onClose())
 
   useLayoutEffect(() => {
     openOverlays.add(order)
