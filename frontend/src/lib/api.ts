@@ -234,6 +234,37 @@ function notifyMaintenance(): void {
   maintenanceHandler?.()
 }
 
+// ----------------------------------------------------------------------------
+// Per-action rate limit notifier.
+//
+// A 429 {"error":"rate_limited"} comes from a per-player or per-admin budget
+// on one write endpoint (Retry-After says when it refills). Only that action
+// is refused, so the app stays where it is and shows a toast instead of the
+// /rate-limited page, which is for the proxy's per-IP limit. Registered by
+// the ToastProvider like the maintenance handler, debounced the same way.
+// ----------------------------------------------------------------------------
+
+type RateLimitHandler = (retryAfterSeconds: number | null) => void
+let rateLimitHandler: RateLimitHandler | null = null
+let lastRateLimitNotifyAt = 0
+
+export function setRateLimitHandler(fn: RateLimitHandler | null): void {
+  rateLimitHandler = fn
+}
+
+function notifyRateLimited(retryAfter: string | null): void {
+  const now = Date.now()
+  if (now - lastRateLimitNotifyAt < MAINTENANCE_NOTIFY_DEBOUNCE_MS) return
+  lastRateLimitNotifyAt = now
+  const secs = retryAfter === null ? Number.NaN : Number.parseInt(retryAfter, 10)
+  rateLimitHandler?.(Number.isFinite(secs) && secs > 0 ? secs : null)
+}
+
+/** Resets the notifier debounce between unit tests. */
+export function resetRateLimitNotifyForTests(): void {
+  lastRateLimitNotifyAt = 0
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const url = BASE + path
@@ -285,10 +316,18 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
         const body = await res.json().catch(() => ({}))
         span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${res.status}` })
         span.end()
-        // Redirect to dedicated page on rate limit so the user gets clear feedback.
-        // match-service also answers 429 for a queue ban (repeated declines);
-        // that one is shown inline by the queue UI instead.
-        if (res.status === 429 && body?.error !== 'queue ban active') {
+        // Redirect to the dedicated page on the proxy's per-IP rate limit so
+        // the user gets clear feedback. A per-action budget (rate_limited)
+        // only refuses that action: toast it and stay. match-service also
+        // answers 429 for a queue ban (repeated declines) and user-service
+        // for the feedback budget; those are shown inline by their UI.
+        if (res.status === 429 && body?.error === 'rate_limited') {
+          notifyRateLimited(res.headers.get('Retry-After'))
+        } else if (
+          res.status === 429 &&
+          body?.error !== 'queue ban active' &&
+          body?.error !== 'feedback_rate_limited'
+        ) {
           window.location.href = '/rate-limited'
         }
 

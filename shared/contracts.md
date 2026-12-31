@@ -136,6 +136,16 @@ same face user-service would have returned. The lobby's waiting-room list
 messages (`chat_message` WS events) carry none either; their authors are in
 the room's player list.
 
+### Rate-limited writes (REST)
+
+Every POST, PUT, PATCH and DELETE endpoint with an authenticated caller has a
+per-player (or, on admin routes, per-admin) budget. Past it the endpoint
+answers `429` with body `{"error": "rate_limited"}` and `Retry-After` (whole
+seconds until the next request is allowed). The frontend shows a toast and
+stays on the page. The proxy's per-IP limit also answers 429, without that
+body, and match-service's queue ban answers 429 `queue ban active`. Limits
+and the exempt routes: "Rate Limiting" in `docs/security.md`.
+
 ---
 
 ## gRPC contracts

@@ -86,12 +86,20 @@ func NewRouter(
 	}
 	validate := schemas.ValidateBody
 
-	// Per-admin budget for force-closes; no limiter without Redis (tests).
-	var adminLimiter *sharedmw.ActorLimiter
+	// Per-admin budget for force-closes and per-player write budgets; no
+	// limiter without Redis (tests).
+	var actorLimiter *sharedmw.ActorLimiter
 	if rdb != nil {
-		adminLimiter = sharedmw.NewActorLimiter(rdb, "game-server")
+		actorLimiter = sharedmw.NewActorLimiter(rdb, "game-server")
 	}
-	forceCloseLimit := adminLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
+	forceCloseLimit := actorLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
+	prl := func(action string) func(http.Handler) http.Handler {
+		return actorLimiter.Middleware(sharedmw.PlayerRateLimit(action))
+	}
+	roomCreateLimit := prl(sharedmw.PlayerActionRoomCreate)
+	roomLimit := prl(sharedmw.PlayerActionRoom)
+	roomSettingsLimit := prl(sharedmw.PlayerActionRoomSettings)
+	sessionLimit := prl(sharedmw.PlayerActionSession)
 
 	// API routes: protected in production, open when verifier is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {
@@ -104,23 +112,23 @@ func NewRouter(
 		r.Get("/players/{playerID}/stats", handleGetPlayerStats(st))
 		r.Get("/players/{playerID}/stats/games", handleListPlayerGameStats(st))
 		r.Get("/players/{playerID}/matches", handleListPlayerMatches(st))
-		r.With(validate("create_room.request")).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
+		r.With(roomCreateLimit, validate("create_room.request")).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
 		r.Get("/rooms", handleListRooms(lobbyService))
 		r.Get("/rooms/{roomID}", handleGetRoom(lobbyService))
-		r.With(validate("join_room.request")).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
-		r.With(validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
-		r.With(validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
-		r.With(validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
-		r.With(validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))
-		r.With(validate("remove_bot.request")).Delete("/rooms/{roomID}/bots/{botID}", handleRemoveBot(rt, hub, st))
+		r.With(roomLimit, validate("join_room.request")).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
+		r.With(roomLimit, validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
+		r.With(roomLimit, validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
+		r.With(roomSettingsLimit, validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
+		r.With(roomLimit, validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))
+		r.With(roomLimit, validate("remove_bot.request")).Delete("/rooms/{roomID}/bots/{botID}", handleRemoveBot(rt, hub, st))
 
 		r.Get("/sessions/{sessionID}", handleGetSession(rt))
-		r.Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
+		r.With(sessionLimit).Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
 		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore, st, rt))
-		r.With(validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
-		r.With(validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
-		r.With(validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
-		r.With(validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
+		r.With(sessionLimit, validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
+		r.With(sessionLimit, validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
+		r.With(sessionLimit, validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
+		r.With(sessionLimit, validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))

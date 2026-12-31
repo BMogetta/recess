@@ -435,8 +435,62 @@ Layers:
    | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
    | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 |
    | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 |
+   | `report_review` | user-service `PUT /api/v1/admin/reports/{id}/review` | 120 |
+   | `allowed_email` | user-service `POST /api/v1/admin/allowed-emails`, `DELETE /api/v1/admin/allowed-emails/{email}` | 30 |
+   | `feedback_review` | user-service `PUT /api/v1/admin/feedback/{id}/status` | 120 |
+4. **Per-player write budgets** -- the same token bucket, player-scoped
+   (`sharedmw.PlayerRateLimit`, key `rl:player:{action}:{player_id}`),
+   keyed by the authenticated caller and mounted before request
+   validation, so malformed requests spend tokens too. Past the budget the
+   write answers 429 `rate_limited` with `Retry-After` (seconds until the
+   next token) and `recess_player_action_rate_limited_total{service,action}`
+   grows (no alert: a budget that is too low shows up there and in the
+   `player action rate limited` warning log). The frontend shows a toast
+   for this answer and stays on the page; only the proxy's per-IP 429 goes
+   to `/rate-limited`. Refund and Redis-error behaviour match the admin budgets (a Redis
+   error lets the write through). Routes that share an action share one
+   budget; `report` is shared across user-service and chat-service. Each
+   limit is overridable with `PLAYER_RATE_LIMIT_<ACTION>` (writes per the
+   default window, 0 disables it), and `PLAYER_RATE_LIMITS=off` disables
+   them all (`make up-test` sets it, since the e2e specs reuse a small
+   player pool):
 
-4. **Player feedback** -- `POST /api/v1/players/{id}/feedback` (user-service)
+   | Action | Routes | Default |
+   |---|---|---|
+   | `friend_request` | user-service `POST /api/v1/players/{id}/friends/{targetID}` | 20 per hour |
+   | `friendship` | user-service accept, decline and remove friend | 60 per hour |
+   | `block` | user-service `POST` and `DELETE /api/v1/players/{id}/block/{targetID}` | 30 per hour |
+   | `mute` | user-service `POST /api/v1/players/{id}/mute`, `DELETE .../mute/{mutedID}` | 30 per hour |
+   | `profile` | user-service `PUT` profile and avatar | 60 per hour |
+   | `settings` | user-service `PUT /api/v1/players/{id}/settings` | 300 per hour |
+   | `report` | user-service `POST /api/v1/players/{id}/report`; chat-service room message and DM reports | 10 per hour |
+   | `room_message` | chat-service `POST /api/v1/rooms/{roomID}/messages` | 30 per minute |
+   | `dm` | chat-service `POST /api/v1/players/{id}/dm` | 20 per minute |
+   | `dm_read` | chat-service `POST /api/v1/dm/{messageID}/read` | 300 per minute |
+   | `room_create` | game-server `POST /api/v1/rooms` | 10 per 10 minutes |
+   | `room` | game-server join, leave, start, add and remove bot | 60 per minute |
+   | `room_settings` | game-server `PUT /api/v1/rooms/{roomID}/settings/{key}` | 120 per minute |
+   | `session` | game-server ready, surrender, rematch, pause and resume | 60 per minute |
+   | `queue` | match-service join and leave queue | 30 per minute |
+   | `match_response` | match-service accept and decline match | 30 per minute |
+   | `notification` | notification-service mark read, accept and decline | 120 per minute |
+
+   Every service with an HTTP write API (all but ws-gateway) has a
+   `TestWriteRoutesAreRateLimited` test that walks its
+   router and fails when a POST, PUT, PATCH or DELETE route carries neither
+   a player nor an admin limit. Routes without one are listed in that test
+   with the reason:
+
+   | Route | Why no per-caller limit |
+   |---|---|
+   | auth-service `POST /auth/refresh`, `POST /auth/logout` | No authenticated caller in context; Traefik's per-IP auth limit applies |
+   | auth-service `POST /auth/bot-login` | Internal only, gated by the bot service secret |
+   | game-server `POST /api/v1/sessions/{id}/move` | Per-IP move limit (layer 2); turns pace moves |
+   | game-server `POST .../debug/load-state`, `.../debug/load-scenario` | Mounted only with `TEST_MODE` or `ALLOW_DEBUG_SCENARIOS` |
+   | match-service `DELETE /api/v1/queue/players/{id}/state` | Test-only reset, 404 unless `TEST_MODE=true` |
+   | user-service `POST /api/v1/players/{id}/feedback` | Has its own budget (layer 5 below) with a `feedback_rate_limited` answer the form shows inline |
+
+5. **Player feedback** -- `POST /api/v1/players/{id}/feedback` (user-service)
    spends one token of a per-player bucket on the same script (key
    `rl:admin:feedback:{player_id}`), 5 per hour, before schema validation so
    malformed bodies count too. Past it the route answers 429

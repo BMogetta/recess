@@ -57,17 +57,27 @@ type Handler struct {
 	pub      Publisher
 	executor ActionExecutor
 	log      *slog.Logger
+	limiter  *sharedmw.ActorLimiter
 }
 
 func New(st NotificationStore, pub Publisher, executor ActionExecutor, log *slog.Logger) *Handler {
 	return &Handler{store: st, pub: pub, executor: executor, log: log}
 }
 
+// WithLimiter applies each player's notification write budget
+// (sharedmw.PlayerRateLimit) to the action routes. Without it (tests) they
+// are unlimited.
+func (h *Handler) WithLimiter(l *sharedmw.ActorLimiter) *Handler {
+	h.limiter = l
+	return h
+}
+
 func (h *Handler) RegisterRoutes(r chi.Router) {
+	limit := h.limiter.Middleware(sharedmw.PlayerRateLimit(sharedmw.PlayerActionNotification))
 	r.Get("/api/v1/players/{playerID}/notifications", h.list)
-	r.Post("/api/v1/notifications/{notificationID}/read", h.markRead)
-	r.Post("/api/v1/notifications/{notificationID}/accept", h.accept)
-	r.Post("/api/v1/notifications/{notificationID}/decline", h.decline)
+	r.With(limit).Post("/api/v1/notifications/{notificationID}/read", h.markRead)
+	r.With(limit).Post("/api/v1/notifications/{notificationID}/accept", h.accept)
+	r.With(limit).Post("/api/v1/notifications/{notificationID}/decline", h.decline)
 }
 
 // GET /players/{playerID}/notifications?include_read=false
