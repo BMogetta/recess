@@ -190,6 +190,36 @@ else
   echo -e "  ${GREEN}✓${NC} GET /metrics does not expose Traefik metrics"
   PASS=$((PASS + 1))
 fi
+# pprof lives only on each service's internal profiling listener (608x),
+# which no router targets and Compose does not publish. Through Traefik,
+# /debug/pprof/ falls to the frontend's SPA fallback and the service prefixes
+# reach main routers that 404 it; neither may ever answer with a profile.
+# No router strips its prefix, so this only catches pprof mounted under a
+# routed prefix; the per-service cmd/server tests guard the main routers.
+# A service run outside Docker binds its pprof port on host loopback, which
+# the port loop below would report: stop it before running this script.
+for path in /debug/pprof/ "/debug/pprof/goroutine?debug=1" /api/debug/pprof/ \
+  /auth/debug/pprof/ /ws/debug/pprof/ /api/v1/queue/debug/pprof/ /api/v1/presence/debug/pprof/; do
+  body=$(curl -s --max-time 5 "$BASE$path" 2>/dev/null || true)
+  if grep -qE 'Types of profiles available|goroutine profile:' <<<"$body"; then
+    echo -e "  ${RED}✗${NC} GET $path serves pprof on the public entrypoint"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET $path does not expose pprof"
+    PASS=$((PASS + 1))
+  fi
+done
+check     "GET /api/debug/pprof/ (game-server router)" 404 GET "/api/debug/pprof/"
+for port in 6080 6081 6082 6083 6084 6085 6086 6087; do
+  body=$(curl -s --max-time 2 "http://localhost:$port/debug/pprof/" 2>/dev/null || true)
+  if grep -q 'Types of profiles available' <<<"$body"; then
+    echo -e "  ${RED}✗${NC} pprof port $port is published on the host"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} pprof port $port is not published on the host"
+    PASS=$((PASS + 1))
+  fi
+done
 echo ""
 
 # -- frontend (priority 1) ----------------------------------------------------

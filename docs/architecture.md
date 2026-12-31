@@ -63,6 +63,54 @@ binary itself: `<binary path> healthcheck` GETs its own `/healthz` and exits
 0 or 1 (see [infrastructure/docker.md](infrastructure/docker.md), "Base
 images").
 
+### Profiling (pprof)
+
+Every service serves Go's `net/http/pprof` on an internal listener of its
+own, apart from the main router, for continuous profiling with Pyroscope.
+The port is the HTTP port minus 2000:
+
+| Service | pprof port |
+|---------|------------|
+| `game-server` | 6080 |
+| `auth-service` | 6081 |
+| `user-service` | 6082 |
+| `chat-service` | 6083 |
+| `ws-gateway` | 6084 |
+| `rating-service` | 6085 |
+| `notification-service` | 6086 |
+| `match-service` | 6087 |
+
+- Configured through `config.LoadProfiling` and started by
+  `profiling.Start` (`shared/profiling`), one line in each `main` right after
+  telemetry setup. `PPROF_ENABLED=false` turns it off (default on). A bind
+  failure is logged and the service keeps running.
+- Loopback by default: each service listens on `127.0.0.1:<pprof port>`, so
+  pprof is reachable only from inside its own container (or with
+  `kubectl port-forward`). A deployment that runs a profiler sets
+  `PPROF_ADDR=:<pprof port>` and must, in the same change, add a
+  NetworkPolicy that lets only the profiler reach that port.
+- Endpoints, under `/debug/pprof/`: the index, every named runtime profile
+  (`heap`, `allocs`, `goroutine`, `mutex`, `block`, `threadcreate`),
+  `profile` (CPU, `?seconds=N`, under 65 seconds, the listener's write
+  timeout), `symbol` and `trace`. `cmdline` answers 404: it would print the
+  process arguments and no profiler needs it. The `mutex` and `block`
+  profiles stay empty because no service sets a sampling rate for them.
+- Never public. No Traefik router targets the port (each Traefik service
+  names its HTTP port explicitly), Docker Compose does not publish it, and
+  the main routers never mount pprof: a `cmd/server` test per service checks
+  that the handler the HTTP server serves answers `/debug/pprof/*` with 404.
+  `scripts/test-routing.sh` also checks that no routed prefix serves a
+  profile through Traefik and that no 608x port answers on the host.
+- Pyroscope pulls the profiles: Grafana Alloy's `pyroscope.scrape` (or the
+  Pyroscope agent) targets `<pod IP>:<pprof port>` with the default Go
+  profile set (`process_cpu` from `/debug/pprof/profile`, `memory` from
+  `/debug/pprof/allocs`, `goroutine`, `mutex`, `block`), labelled with the
+  service name. The scrape config lives in the deploy repository.
+- No profiler runs in Docker Compose. To profile one pod by hand, use
+  `kubectl port-forward pod/<pod> 6080` and then
+  `go tool pprof http://localhost:6080/debug/pprof/profile`; locally, run the
+  service outside Docker (it listens on host loopback).
+
 ## Communication Patterns
 
 ### REST/JSON (frontend <-> services)
@@ -429,6 +477,7 @@ The `shared/` directory contains code used by multiple services:
 | `shared/redis/` | Redis client wrapper |
 | `shared/health/` | `/readyz` handler and dependency checks (Postgres, Redis, gRPC peers) |
 | `shared/telemetry/` | OpenTelemetry setup (traces, metrics, logs) |
+| `shared/profiling/` | Internal pprof listener for Pyroscope (see "Profiling (pprof)") |
 | `shared/config/` | Environment variable loader |
 | `shared/db/migrations/` | SQL migrations |
 | `shared/errors/` | Shared API error types |
