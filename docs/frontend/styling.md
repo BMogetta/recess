@@ -75,6 +75,7 @@ and in every component that follows these rules.
 | Density | `data-density` | `--density`, the multiplier inside every `--space-N` |
 | Hand card size | `data-hand-size` | `--hand-card-scale` (0.85 / 1 / 1.2), the multiplier the game layouts apply to the own hand's card width (`GameTable` bottom seat, Containment Protocol's own hand) |
 | Table style | `data-table-style` | none: `GameTable.module.css` drops the game's table material for the plain felt (`felt`); the default `material` sets no attribute |
+| Table perspective | `data-table-tilt` | `--table-plane-transform`: `none` (flat) or the tilt of the `GameTable` plane (far seat and felt), which leans away around its near edge while the own seat stays upright; tilted, the plane is a stacking context, so the seats stay above flying cards; it eases in over `--motion-scale` (none under reduced motion) |
 | High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain, no game table vignette, felt edge shade or pool of light (`--color-room-edge`, `--color-felt-edge`, `--color-table-light`), the opaque card border as table card rim (`--color-card-rim`), and always plain felt instead of a game material |
 | Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
 | Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |

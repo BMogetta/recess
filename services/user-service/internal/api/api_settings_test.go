@@ -86,7 +86,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
 		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
-		`"friends_entry":"header","hand_card_size":"large","table_style":"felt",` +
+		`"friends_entry":"header","hand_card_size":"large","table_style":"felt","table_perspective":"tilted",` +
 		`"hand_sort":{"borderwatch":"suit","centralyard":"type","rootaccess":"value"},` +
 		`"emoji_skin_tone":"medium-dark"}`
 	if code := put(valid); code != http.StatusOK {
@@ -129,6 +129,8 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"friends_entry":true}`,
 		`{"hand_card_size":"huge"}`,
 		`{"hand_card_size":1.2}`,
+		`{"table_perspective":"isometric"}`,
+		`{"table_perspective":true}`,
 		`{"hand_sort":{"borderwatch":"random"}}`,
 		`{"hand_sort":{"borderwatch":"manual"}}`,
 		`{"hand_sort":{"Border Watch":"value"}}`,

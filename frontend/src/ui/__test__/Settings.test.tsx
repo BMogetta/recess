@@ -613,6 +613,7 @@ describe('preferences', () => {
     ['Density', 'compact', 'density', 'data-density', 'Appearance'],
     ['Hand card size', 'large', 'hand_card_size', 'data-hand-size', 'Appearance'],
     ['Table style', 'felt', 'table_style', 'data-table-style', 'Appearance'],
+    ['Table perspective', 'tilted', 'table_perspective', 'data-table-tilt', 'Appearance'],
     ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd', 'Accessibility'],
     ['Animation Speed', 'fast', 'animation_speed', 'data-motion', 'Accessibility'],
   ] as const)(

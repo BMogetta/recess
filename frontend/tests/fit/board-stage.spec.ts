@@ -160,3 +160,60 @@ test('keeps the zoom controls in the top-left corner, clear of the board and sea
     }
   }
 })
+
+// Table perspective preference: the stage lies on a plane drawn in
+// perspective. A zero-size marker in the board content shows where one
+// content point lands on screen.
+test.describe('on the tilted table', () => {
+  async function openTilted(page: Page) {
+    await open(page)
+    await page.evaluate(() => document.documentElement.setAttribute('data-table-tilt', 'tilted'))
+    await page.waitForTimeout(600)
+    await page.evaluate(() => {
+      const content = document.querySelector<HTMLElement>('[data-testid="bw-stage-content"]')
+      if (!content) throw new Error('no stage content')
+      const m = document.createElement('div')
+      m.id = 'tilt-marker'
+      m.style.cssText = `position:absolute;width:0;height:0;left:${content.offsetWidth * 0.4}px;top:${content.offsetHeight * 0.45}px`
+      content.appendChild(m)
+    })
+  }
+
+  function marker(page: Page) {
+    return page.evaluate(() => {
+      const r = document.getElementById('tilt-marker')?.getBoundingClientRect()
+      if (!r) throw new Error('no marker')
+      return { x: r.left, y: r.top }
+    })
+  }
+
+  test('zooms around the cursor and pans with the pointer', async ({ page }) => {
+    await openTilted(page)
+    const start = await marker(page)
+    await page.mouse.move(start.x, start.y)
+    await page.keyboard.down('Control')
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60)
+    await page.keyboard.up('Control')
+    await expect.poll(() => zoom(page)).toBeGreaterThan(1.2)
+    await page.waitForTimeout(250)
+    const zoomed = await marker(page)
+    // Same tolerance as on the flat table: wheel steps round to whole pixels.
+    expect(Math.abs(zoomed.x - start.x), 'zoom keeps x under the cursor').toBeLessThan(3)
+    expect(Math.abs(zoomed.y - start.y), 'zoom keeps y under the cursor').toBeLessThan(3)
+
+    await page.mouse.move(zoomed.x, zoomed.y)
+    await page.mouse.down()
+    await page.mouse.move(zoomed.x + 80, zoomed.y + 40, { steps: 10 })
+    await page.mouse.up()
+    const panned = await marker(page)
+    expect(Math.abs(panned.x - zoomed.x - 80), 'pan follows x').toBeLessThan(1)
+    expect(Math.abs(panned.y - zoomed.y - 40), 'pan follows y').toBeLessThan(1)
+  })
+
+  test('board clicks still play a card', async ({ page }) => {
+    await openTilted(page)
+    await page.getByTestId('card-hand').getByRole('button', { name: 'Crimson 6' }).click()
+    await page.getByTestId('bw-side-4-me').click()
+    await expect(page.getByTestId('bw-side-4-me-card-0')).toBeVisible()
+  })
+})

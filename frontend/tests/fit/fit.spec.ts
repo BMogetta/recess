@@ -64,13 +64,31 @@ function onScreen(b: Box | null, innerHeight: number) {
   return b !== null && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight + 1
 }
 
-async function open(page: Page, game: string, scenario: string, theme = 'dark', lang = 'en') {
+// FIT_TABLE_TILT=tilted runs the whole suite on the tilted table (the table
+// perspective preference); the tilted block below covers it in CI.
+const SUITE_TILT = process.env.FIT_TABLE_TILT === 'tilted'
+
+async function tiltTable(page: Page) {
+  await page.evaluate(() => document.documentElement.setAttribute('data-table-tilt', 'tilted'))
+  // The plane eases into the tilt; measure once it has settled.
+  await page.waitForTimeout(600)
+}
+
+async function open(
+  page: Page,
+  game: string,
+  scenario: string,
+  theme = 'dark',
+  lang = 'en',
+  tilt = SUITE_TILT,
+) {
   await page.goto(
     `/dev/games?game=${game}&scenario=${scenario}&theme=${theme}&lang=${lang}&frame=app`,
   )
   await page.getByTestId('gv-board').waitFor()
   // Let fonts and the card kit's layout settle.
   await page.waitForTimeout(300)
+  if (tilt) await tiltTable(page)
 }
 
 for (const [game, scenarios] of Object.entries(GAMES)) {
@@ -132,6 +150,31 @@ for (const [game, scenarios] of Object.entries(GAMES)) {
     }
   })
 }
+
+// The tilted table (table perspective preference) leans the felt and the far
+// seat away; the screen must fit just as the flat one does, phones included.
+test.describe('tilted table', () => {
+  for (const [game, scenarios] of Object.entries(GAMES)) {
+    for (const scenario of scenarios) {
+      for (const [width, height] of [[1280, 720], ...NARROW, [390, 844]] as const) {
+        test(`${game} ${scenario} fits ${width}x${height} tilted`, async ({ page }) => {
+          await page.setViewportSize({ width, height })
+          await open(page, game, scenario, 'dark', 'en', true)
+          const m = await measure(page)
+          if (width >= 1280) {
+            expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+          }
+          expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+          expect(onScreen(m.board, m.innerHeight), 'board on screen').toBe(true)
+          if (m.hand) expect(onScreen(m.hand, m.innerHeight), 'hand on screen').toBe(true)
+          if (width >= 1280) {
+            expect(m.boardOverflow, 'board needs internal scroll').toBeLessThanOrEqual(1)
+          }
+        })
+      }
+    }
+  }
+})
 
 // End of round and end of match summaries: the dialog stays inside the
 // viewport with its headline and actions on screen (a long body scrolls

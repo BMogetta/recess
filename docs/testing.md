@@ -331,6 +331,9 @@ For each game scenario it asserts:
   scroll inside the board region
 - the board and the own hand on screen at 768 and 640 widths
 - every skin in Spanish at 1280x720
+- the same fit on the tilted table (table perspective preference) at
+  1280x720, 768, 640 and 390 widths; `FIT_TABLE_TILT=tilted npm run test:fit`
+  runs the whole suite tilted
 
 Set `FIT_PORT` to use a port other than 3417. Add new games and scenarios to
 `frontend/tests/fit/fit.spec.ts`.

@@ -27,6 +27,15 @@ describe('GameTable', () => {
     expect(screen.getByTestId('gv-board')).toHaveTextContent('status')
   })
 
+  it('puts the far seat and the felt on one plane, with the own seat outside it', () => {
+    render(<GameTable board={<p>board</p>} top={<p>opponent</p>} bottom={<p>hand</p>} />)
+    const plane = screen.getByTestId('gv-board').closest('[data-table-plane]')
+    expect(plane).not.toBeNull()
+    expect(plane?.contains(screen.getByTestId('gv-opponents'))).toBe(true)
+    expect(plane?.contains(screen.getByTestId('gv-hand'))).toBe(false)
+    expect(plane?.querySelectorAll(':scope > [data-plane-probe]')).toHaveLength(4)
+  })
+
   it('marks its root so the app shell can lock the page height', () => {
     render(<GameTable board={null} tid='my-game' />)
     const root = screen.getByTestId('my-game')

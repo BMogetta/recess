@@ -19,6 +19,7 @@
     "animation_speed": { "type": "string", "enum": ["normal", "fast", "none"] },
     "friends_entry": { "type": "string", "enum": ["floating", "header"] },
     "hand_card_size": { "type": "string", "enum": ["small", "medium", "large"] },
+    "table_perspective": { "type": "string", "enum": ["flat", "tilted"] },
     "hand_sort": {
       "type": "object",
       "description": "How the player's own hand is sorted, per card game id. Missing games keep draw order; a manual order is per table and never stored.",

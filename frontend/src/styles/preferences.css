@@ -70,6 +70,22 @@
 }
 
 /* -----------------------------------------------------------------------------
+   Table perspective: the GameTable plane (far seat and felt) leans away
+   around its near edge, so the own hand stays put and upright. The
+   perspective is 2.5 heights of the table container (the plane is a bit
+   shorter) and its eye sits half a plane above the far edge, so the far
+   edge stays close to where the flat table had it and the shape barely
+   changes with the table size; the far side draws at about nine tenths of
+   its size, which keeps its text readable down to phone widths. On the
+   tilted table the plane is a stacking context: a card flying onto the
+   board passes under the seats instead of over them.
+   ----------------------------------------------------------------------------- */
+
+[data-table-tilt="tilted"] {
+  --table-plane-transform: translateY(-150%) perspective(250cqh) translateY(150%) rotateX(20deg);
+}
+
+/* -----------------------------------------------------------------------------
    Animation speed. "none" is also what reduce motion maps to.
    ----------------------------------------------------------------------------- */
 

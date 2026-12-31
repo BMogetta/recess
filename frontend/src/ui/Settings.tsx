@@ -19,6 +19,7 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
+  TablePerspective,
   TableStyle,
   UiSoundProfile,
 } from '@/lib/preferences'
@@ -313,6 +314,17 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('table_style', v as TableStyle)}
                 tid='settings-table-style'
+              />
+              <SelectRow
+                label={t('settings.tablePerspective')}
+                description={t('settings.tablePerspectiveDescription')}
+                value={settings.table_perspective}
+                options={[
+                  { value: TablePerspective.Flat, label: t('settings.tablePerspectiveFlat') },
+                  { value: TablePerspective.Tilted, label: t('settings.tablePerspectiveTilted') },
+                ]}
+                onChange={v => change('table_perspective', v as TablePerspective)}
+                tid='settings-table-perspective'
               />
               <SelectRow
                 label={t('settings.friendsEntry')}

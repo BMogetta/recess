@@ -1,0 +1,32 @@
+/* Zero-size markers at the corners of a plane's padding box. Their client
+   rects are the projected corners, so the page can map pointer and card
+   positions through any transform the plane carries (plane.tsx). */
+
+.probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.probe[data-plane-probe="tl"] {
+  top: 0;
+  left: 0;
+}
+
+.probe[data-plane-probe="tr"] {
+  top: 0;
+  left: 100%;
+}
+
+.probe[data-plane-probe="br"] {
+  top: 100%;
+  left: 100%;
+}
+
+.probe[data-plane-probe="bl"] {
+  top: 100%;
+  left: 0;
+}

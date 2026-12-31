@@ -10,6 +10,7 @@ const ATTRS = [
   'data-accent',
   'data-density',
   'data-table-style',
+  'data-table-tilt',
   'data-contrast',
   'data-cvd',
   'data-motion',
@@ -40,6 +41,7 @@ describe('applyPreferences', () => {
       color_vision: 'deuteranopia',
       animation_speed: 'fast',
       table_style: 'felt',
+      table_perspective: 'tilted',
     })
     const html = document.documentElement
     expect(html.getAttribute('data-theme')).toBe('ivory')
@@ -51,6 +53,7 @@ describe('applyPreferences', () => {
     expect(html.getAttribute('data-cvd')).toBe('deuteranopia')
     expect(html.getAttribute('data-motion')).toBe('fast')
     expect(html.getAttribute('data-table-style')).toBe('felt')
+    expect(html.getAttribute('data-table-tilt')).toBe('tilted')
   })
 
   it('turns motion off, in CSS and in Motion, for reduce motion or speed none', () => {

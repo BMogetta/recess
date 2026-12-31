@@ -68,6 +68,30 @@
   grid-template-rows: auto var(--gt-top-in) minmax(0, 1fr) var(--gt-bottom-in) auto;
 }
 
+/* The far seat and the felt: one plane over rows 1-4, laid out on the
+   parent's rows (subgrid), so flat it changes nothing. The table perspective
+   preference sets --table-plane-transform (preferences.css) and the plane
+   leans away around its near edge, where the own seat overlaps it. Without
+   a transform it creates no stacking context, so on a flat table a flying
+   card still rises above the seats; tilted, the seats stay above it. */
+.plane {
+  grid-column: 1;
+  grid-row: 1 / 5;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  transform: var(--table-plane-transform);
+  transform-origin: 50% 100%;
+  transition: transform calc(480ms * var(--motion-scale)) cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plane {
+    transition: none;
+  }
+}
+
+.plane,
 .top,
 .bottom,
 .felt,
@@ -91,8 +115,9 @@
 .felt {
   grid-column: 1;
   grid-row: 2 / 5;
-  /* No z-index: the felt stays out of the stacking order, so a card flying
-     from a seat onto the board can rise above the seats. Seat values below
+  /* No z-index: the felt stays out of the stacking order, so on a flat
+     table a card flying from a seat onto the board can rise above the seats
+     (tilted, the plane is a stacking context and the seats stay above). Seat values below
      are local layering inside this grid. */
   position: relative;
   display: grid;

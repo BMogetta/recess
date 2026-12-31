@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@/ui/icons'
+import { pointInBox, readPlane } from '@/ui/plane'
 import { STAGE_SCOPE, useActionHotkeys, useHotkeyScope } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import styles from './BoardStage.module.css'
@@ -168,6 +169,19 @@ function roomCenter(b: StageBounds): Point {
     x: b.insets.left + (b.viewport.width - b.insets.left - b.insets.right) / 2,
     y: b.insets.top + (b.viewport.height - b.insets.top - b.insets.bottom) / 2,
   }
+}
+
+/**
+ * A client point in viewport pixels. On a tilted table the viewport lies on
+ * a plane drawn in perspective, and the point is mapped back onto it, so zoom
+ * to cursor, pans and pinches follow the pointer exactly there too.
+ */
+function viewportPoint(vp: HTMLElement | null, e: { clientX: number; clientY: number }): Point {
+  if (!vp) return { x: e.clientX, y: e.clientY }
+  const o = vp.getBoundingClientRect()
+  const plane = readPlane(vp)
+  if (plane) return pointInBox(plane, o, { x: e.clientX, y: e.clientY })
+  return { x: e.clientX - o.left, y: e.clientY - o.top }
 }
 
 function midpoint(a: Point, b: Point): Point {
@@ -342,6 +356,17 @@ export function BoardStage({
     const vp = viewportRef.current
     if (!vp) return null
     const { view: v } = live.current
+    const plane = readPlane(vp)
+    if (plane) {
+      const r = plane.rectToLocal(el.getBoundingClientRect())
+      const o = plane.rectToLocal(vp.getBoundingClientRect())
+      return {
+        x: (r.x - o.x - v.x) / v.scale,
+        y: (r.y - o.y - v.y) / v.scale,
+        width: r.width / v.scale,
+        height: r.height / v.scale,
+      }
+    }
     const r = el.getBoundingClientRect()
     const o = vp.getBoundingClientRect()
     return {
@@ -400,10 +425,7 @@ export function BoardStage({
   useEffect(() => {
     const vp = viewportRef.current
     if (!vp) return
-    const local = (e: { clientX: number; clientY: number }): Point => {
-      const o = vp.getBoundingClientRect()
-      return { x: e.clientX - o.left, y: e.clientY - o.top }
-    }
+    const local = (e: { clientX: number; clientY: number }): Point => viewportPoint(vp, e)
     const onWheel = (e: WheelEvent) => {
       const { view: v, bounds: b, measured: m } = live.current
       if (!m) return
@@ -457,10 +479,8 @@ export function BoardStage({
   const gesture = useRef<Gesture | null>(null)
   const suppressClick = useRef(false)
 
-  const localPoint = (e: { clientX: number; clientY: number }): Point => {
-    const o = viewportRef.current?.getBoundingClientRect()
-    return { x: e.clientX - (o?.left ?? 0), y: e.clientY - (o?.top ?? 0) }
-  }
+  const localPoint = (e: { clientX: number; clientY: number }): Point =>
+    viewportPoint(viewportRef.current, e)
 
   function startPending(p: Point, pointerType: string) {
     gesture.current = {
