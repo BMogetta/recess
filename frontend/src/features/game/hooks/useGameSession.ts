@@ -3,11 +3,11 @@ import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { rooms } from '@/features/room/api'
 import type { GameData } from '@/games/registry'
-import { sessions } from '@/lib/api/sessions'
 import { keys } from '@/lib/queryClient'
 import type { GameSession } from '@/lib/schema-generated.zod'
 import type { AvatarSpec } from '@/ui/avatar'
 import { withBotDisplayNames } from '@/utils/botNames'
+import { gameSessionQuery } from '../session-load-error'
 import { asTeamResult, type TeamResult } from '../team-result'
 
 interface UseGameSessionOptions {
@@ -27,6 +27,10 @@ interface UseGameSessionReturn {
     avatar: AvatarSpec | null
   }[]
   loadError: Error | null
+  /** Refetches the session after a failed load. */
+  retryLoad: () => void
+  /** The session request is in flight (first load or a retry). */
+  isFetching: boolean
 }
 
 /**
@@ -49,12 +53,7 @@ export function useGameSession({
   sessionId,
   onGameOver,
 }: UseGameSessionOptions): UseGameSessionReturn {
-  const { data, error: loadError } = useQuery({
-    queryKey: keys.session(sessionId),
-    queryFn: () => sessions.get(sessionId),
-    refetchOnWindowFocus: false,
-    staleTime: Infinity,
-  })
+  const { data, error: loadError, refetch, isFetching } = useQuery(gameSessionQuery(sessionId))
 
   const session = data?.session ?? null
   const gameData = (data?.state as GameData) ?? null
@@ -98,5 +97,9 @@ export function useGameSession({
     gameData,
     roomPlayers,
     loadError: loadError as Error | null,
+    retryLoad: () => {
+      refetch()
+    },
+    isFetching,
   }
 }
