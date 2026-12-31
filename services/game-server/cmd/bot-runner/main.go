@@ -47,7 +47,7 @@
 //
 //	export AUTH_SERVICE_URL=http://localhost:58081
 //
-//	export REDIS_URL=redis://:recess@localhost:6379
+//	export REDIS_URL=redis://bot-runner:$REDIS_PASSWORD_BOT_RUNNER@localhost:56379
 //	go run ./cmd/bot-runner \
 //	    --mode backfill \
 //	    --base-url http://localhost \
@@ -75,6 +75,7 @@ import (
 
 	"github.com/recess/game-server/cmd/bot-runner/internal/client"
 	"github.com/recess/game-server/cmd/bot-runner/internal/runner"
+	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
 
 	// Game plugins: engine + bot adapter register from each package's init().
@@ -149,7 +150,7 @@ func main() {
 			log.Error("redis ping failed", "error", err)
 			os.Exit(1)
 		}
-		asynqOpts = asynq.RedisClientOpt{Addr: opt.Addr, Password: opt.Password, DB: opt.DB}
+		asynqOpts = asynqx.RedisOpt(opt)
 	}
 
 	// Resolve any specs that carry a username into UUIDs via DB lookup.

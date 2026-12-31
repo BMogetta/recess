@@ -103,13 +103,7 @@ func main() {
 	runtimeService := runtime.New(st, reg, eventStore, rdb, slog.Default())
 	hub := ws.NewHubWithRedis(rdb)
 
-	redisURL := config.Env("REDIS_URL", "redis://localhost:6379")
-	redisAddr, redisPass, err := runtime.ParseRedisOpt(redisURL)
-	if err != nil {
-		slog.Error("failed to parse redis url for asynq", "error", err)
-		os.Exit(1)
-	}
-	asynqRedis := asynq.RedisClientOpt{Addr: redisAddr, Password: redisPass}
+	asynqRedis := asynqx.RedisOpt(rdb.Options())
 
 	asynqClient := asynq.NewClient(asynqRedis)
 	defer func() { _ = asynqClient.Close() }()

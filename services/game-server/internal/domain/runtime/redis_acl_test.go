@@ -15,6 +15,7 @@ import (
 	"github.com/recess/game-server/internal/platform/ratelimit"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
+	"github.com/recess/shared/asynqx"
 	sharedtestutil "github.com/recess/shared/testutil"
 	sharedws "github.com/recess/shared/ws"
 )
@@ -107,5 +108,5 @@ func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 
 // aclAsynqOpt returns Asynq connection options authenticated as the ACL user.
 func aclAsynqOpt(a *sharedtestutil.ACLRedis) asynq.RedisClientOpt {
-	return asynq.RedisClientOpt{Addr: a.Addr, Username: a.User, Password: a.Password}
+	return asynqx.RedisOpt(a.Options())
 }

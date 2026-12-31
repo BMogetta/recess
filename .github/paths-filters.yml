@@ -26,6 +26,7 @@ game-server:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -58,6 +59,7 @@ auth-service:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -81,6 +83,7 @@ user-service:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -106,6 +109,7 @@ chat-service:
   - 'shared/redis/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -134,6 +138,7 @@ rating-service:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -160,6 +165,7 @@ match-service:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -189,6 +195,7 @@ notification-service:
   - 'shared/streams/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -211,6 +218,7 @@ ws-gateway:
   - 'shared/redis/**'
   - 'shared/telemetry/**'
   - 'shared/testutil/**'
+  - 'shared/redis-keymap.md'
   - 'shared/schemas/**'
   - 'shared/db/migrations/**'
   - 'shared/errors/**'
@@ -248,12 +256,15 @@ proto:
   - '.github/workflows/ci.yml'
 
 # The shared module itself: any change under shared/ runs its own tests and lint.
-# docker-compose.yml is here because shared/testutil checks that its Postgres
-# and Redis (Valkey) images match the testcontainers ones. Not a deployable, so
+# The compose files are here because shared/testutil checks that its Postgres
+# and Redis (Valkey) images match the testcontainers ones and that every
+# service's REDIS_URL names its own ACL user; infra/redis/users.acl because
+# it must equal the ACL lines in shared/redis-keymap.md. Not a deployable, so
 # CD ignores this group.
 shared:
   - 'shared/**'
-  - 'docker-compose.yml'
+  - 'docker-compose*.yml'
+  - 'infra/redis/users.acl'
 
 # Frontend depends on shared/schemas because make gen-types emits the Zod types from JSON Schema.
 frontend:

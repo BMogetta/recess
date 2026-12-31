@@ -108,12 +108,27 @@ services:
   redis:
     image: valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: redis
+    # Each service connects as its own ACL user (infra/redis/users.acl, the
+    # "ACL users" of shared/redis-keymap.md) and the default user is off.
+    # start.sh writes every user's password from the variables below into
+    # the aclfile, then hands over to the image entrypoint (which drops root
+    # for valkey-server); the arguments below go to valkey-server. A
+    # service's password must match the one in its REDIS_URL. Passwords go
+    # into URLs: use hex (openssl rand -hex 32).
+    entrypoint: ["tini", "--", "/bin/sh", "/usr/local/etc/valkey/start.sh"]
+    environment:
+      # admin: operators only (healthcheck, valkey-cli, the Redis MCP server).
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-recess}
+      - REDIS_PASSWORD_AUTH_SERVICE=${REDIS_PASSWORD_AUTH_SERVICE:-recess-auth-service}
+      - REDIS_PASSWORD_BOT_RUNNER=${REDIS_PASSWORD_BOT_RUNNER:-recess-bot-runner}
+      - REDIS_PASSWORD_CHAT_SERVICE=${REDIS_PASSWORD_CHAT_SERVICE:-recess-chat-service}
+      - REDIS_PASSWORD_GAME_SERVER=${REDIS_PASSWORD_GAME_SERVER:-recess-game-server}
+      - REDIS_PASSWORD_MATCH_SERVICE=${REDIS_PASSWORD_MATCH_SERVICE:-recess-match-service}
+      - REDIS_PASSWORD_NOTIFICATION_SERVICE=${REDIS_PASSWORD_NOTIFICATION_SERVICE:-recess-notification-service}
+      - REDIS_PASSWORD_RATING_SERVICE=${REDIS_PASSWORD_RATING_SERVICE:-recess-rating-service}
+      - REDIS_PASSWORD_USER_SERVICE=${REDIS_PASSWORD_USER_SERVICE:-recess-user-service}
+      - REDIS_PASSWORD_WS_GATEWAY=${REDIS_PASSWORD_WS_GATEWAY:-recess-ws-gateway}
     command:
-      # valkey-server, not the redis-server alias: the image entrypoint only
-      # drops root for a command named valkey-server.
-      - valkey-server
-      - --requirepass
-      - "${REDIS_PASSWORD:-recess}"
       - --appendonly
       - "yes"
       - --maxmemory
@@ -131,8 +146,10 @@ services:
       # refused by Valkey's default rdb-version-check strict) never reaches
       # the server.
       - valkey_data:/data
+      - ./infra/redis/users.acl:/usr/local/etc/valkey/users.acl:ro
+      - ./infra/redis/start.sh:/usr/local/etc/valkey/start.sh:ro
     healthcheck:
-      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-recess}", "ping"]
+      test: ["CMD", "valkey-cli", "--user", "admin", "--pass", "${REDIS_PASSWORD:-recess}", "--no-auth-warning", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -169,7 +186,7 @@ services:
       - app_network
     environment:
       - DATABASE_URL=postgres://recess:${RECESS_DB_PASSWORD}@${DB_HOST:-postgres}:5432/recess?sslmode=disable
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-recess}@redis:6379
+      - REDIS_URL=redis://game-server:${REDIS_PASSWORD_GAME_SERVER:-recess-game-server}@redis:6379
       - USER_SERVICE_ADDR=user-service:9082
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=game-server

@@ -882,7 +882,7 @@ cluster-wide numbers: aggregate with `max by (queue)`, never `sum`. The
 same applies to the Streams gauges. The per-bot `bot-activate:<botID>`
 queues are not collected (one queue per bot, short retention).
 
-**Inspecting by hand** (`valkey-cli`, or `redis-cli`, against the shared server):
+**Inspecting by hand** (`valkey-cli`, or `redis-cli`, against the shared server, as the operators' `admin` user: `valkey-cli --user admin --pass "$REDIS_PASSWORD"`; the default user is disabled):
 
 ```bash
 # Streams: group state, pending entries, DLQ contents

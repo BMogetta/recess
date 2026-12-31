@@ -464,6 +464,8 @@ PostgreSQL 19 (`postgres:19-alpine`, digest-pinned; one image for compose, testc
 
 The Redis-compatible server is Valkey 9 (`valkey/valkey:9-alpine`, digest-pinned; one image for compose, testcontainers and CI, see docs/infrastructure/docker.md). The compose service, `REDIS_URL` and the code keep the Redis name. See `shared/redis-keymap.md` for the full key map with TTLs and owners.
 
+In compose every service connects as its own Redis ACL user (`redis://<user>:<password>@redis:6379`) and the default user is disabled (the cluster switch is tracked in recess-deploy). The users are the "ACL users" lines of `shared/redis-keymap.md`; compose loads them from `infra/redis/users.acl`, which a test keeps identical. A new Redis key, command, channel or Asynq queue in a service needs its ACL line, its `redis_acl_test.go` and `users.acl` changed together, or it is refused at runtime. Build Asynq options with `asynqx.RedisOpt(rdb.Options())`, never from the address and password alone (that logs in as the disabled default user).
+
 ### Observability
 
 When running `make up-all`:

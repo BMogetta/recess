@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"net/url"
-
 	"github.com/hibiken/asynq"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/recess/match-service/internal/api"
@@ -94,9 +92,7 @@ func main() {
 	slog.Info("game-server gRPC connected", "addr", gameServerAddr)
 
 	// --- Asynq (match expiry tasks) ------------------------------------------
-	redisURL := config.MustEnv("REDIS_URL")
-	redisAddr, redisPass := parseRedisOpt(redisURL)
-	asynqRedis := asynq.RedisClientOpt{Addr: redisAddr, Password: redisPass}
+	asynqRedis := asynqx.RedisOpt(rdb.Options())
 
 	asynqClient := asynq.NewClient(asynqRedis)
 	defer func() { _ = asynqClient.Close() }()
@@ -282,20 +278,4 @@ func loadBackfillConfig() queue.BackfillConfig {
 		"max_active", cfg.MaxActive,
 	)
 	return cfg
-}
-
-func parseRedisOpt(rawURL string) (addr, password string) {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return "localhost:6379", ""
-	}
-	host := u.Hostname()
-	port := u.Port()
-	if port == "" {
-		port = "6379"
-	}
-	if u.User != nil {
-		password, _ = u.User.Password()
-	}
-	return host + ":" + port, password
 }

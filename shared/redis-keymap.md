@@ -740,11 +740,35 @@ How to read a line:
   +subscribe)`), so subscribing to a channel never grants publishing to it.
 
 `shared/testutil/redisacl_test.go` and the `redis_acl_test.go` tests in
-match-service, game-server (server and bot-runner) and ws-gateway apply
+every service module (game-server for the server and bot-runner) apply
 these exact lines to the Valkey 9 server the stack runs (the testcontainers
-image is the one in `docker-compose.yml`), run each service's traffic as its
-user and fail on any entry in the server's ACL log, then check a set of
-operations each user must be refused. Change a line and its test together.
+image is the one in `docker-compose.yml`), run each service's Redis code
+paths as its user (the shared code in `shared/testutil`, the service's own
+code in its module) and fail on any entry in the server's ACL log, then check a set of
+operations each user must be refused. The test server runs with the default
+user disabled, as the stack does, so a connection built without the user
+name (Asynq's, in particular) fails there too. Change a line and its test
+together.
+
+How services connect. Each service reads its user and password from
+`REDIS_URL` (`redis://<user>:<password>@host:6379`). The go-redis client
+takes both from the URL; Asynq opens its own connections, so every service
+builds its `asynq.RedisClientOpt` with `asynqx.RedisOpt(rdb.Options())`,
+which carries the user name. Without it Asynq would log in with the
+password alone, as the `default` user.
+
+Compose. `infra/redis/users.acl` holds these lines with `user` in place of
+`ACL SETUSER`, plus `user default reset` (the default user is off) and an
+`admin` user with every permission for operators (the container
+healthcheck, `valkey-cli --user admin`, the Redis MCP server); no service
+connects as admin. `infra/redis/start.sh` fills in each user's password from
+`REDIS_PASSWORD_<USER>` (`REDIS_PASSWORD` for admin) and starts the server
+with the result as its `aclfile`; each compose service gets the matching
+`REDIS_URL`. `shared/testutil/compose_acl_test.go` fails if the file and the
+lines below differ, or if a compose service connects as anyone but its own
+user. The E2E workflow fails if the server's ACL log has any entry after the
+Playwright run. The cluster does not use these users yet: switching it over
+is tracked in recess-deploy (phase 7 of the platform rebuild).
 
 ```text
 ACL SETUSER auth-service reset on >$PASSWORD +ping +client|setinfo &player.session.revoked +publish (~session:revoked:* +exists +set) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen +xrange +xrevrange +xdel)
@@ -813,14 +837,6 @@ list when the Asynq version changes.
 
 ### Limits of these users
 
-- Asynq connections do not use the ACL user yet. Every service builds its
-  `asynq.RedisClientOpt` with only `Addr` and `Password` (game-server and
-  match-service parse them from `REDIS_URL` themselves), so with ACL users
-  enabled Asynq would authenticate as the `default` user. Passing
-  `Username` (from the parsed `REDIS_URL`) into those options is the code
-  change that has to land before the users are switched on; the go-redis
-  clients already take the user from `REDIS_URL`
-  (`redis://<user>:<password>@host:6379`).
 - `rl:*` for game-server also covers the admin and player buckets of the
   other services (`rl:admin:*`, `rl:player:*`), because the per-IP limiter writes `rl:{ip}`
   with no prefix of its own. Moving it to `rl:ip:{ip}` would let the line
