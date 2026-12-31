@@ -1,5 +1,4 @@
-import type { Tracer } from '@opentelemetry/api'
-import { SeverityNumber } from '@opentelemetry/api-logs'
+import { context, propagation, SeverityNumber, type Tracer, trace } from '@opentelemetry/api'
 import { isDev } from '@/lib/env'
 
 // ---------------------------------------------------------------------------
@@ -44,8 +43,9 @@ export let initConsoleBridge = () => {}
 // ---------------------------------------------------------------------------
 
 if (!TELEMETRY_DISABLED) {
-  const { WebTracerProvider } = await import('@opentelemetry/sdk-trace-web')
-  const { BatchSpanProcessor } = await import('@opentelemetry/sdk-trace-base')
+  const { TracerProvider, BatchSpanProcessor, StackContextManager } = await import(
+    '@opentelemetry/sdk-trace'
+  )
   const { OTLPTraceExporter } = await import('@opentelemetry/exporter-trace-otlp-http')
   const { OTLPMetricExporter } = await import('@opentelemetry/exporter-metrics-otlp-http')
   const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-http')
@@ -72,11 +72,15 @@ if (!TELEMETRY_DISABLED) {
   // --- Traces ---
 
   const traceExporter = new OTLPTraceExporter({ url: `${COLLECTOR_BASE}/v1/traces` })
-  const tracerProvider = new WebTracerProvider({
+  const tracerProvider = new TracerProvider({
     resource,
-    spanProcessors: [new BatchSpanProcessor(traceExporter)],
+    spanProcessors: [new BatchSpanProcessor({ exporter: traceExporter })],
   })
-  tracerProvider.register({ propagator: new W3CTraceContextPropagator() })
+  // SDK 3.x dropped WebTracerProvider.register(), so the global provider,
+  // context manager and propagator are set by hand, as register() did.
+  trace.setGlobalTracerProvider(tracerProvider)
+  context.setGlobalContextManager(new StackContextManager().enable())
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator())
   registerInstrumentations({
     instrumentations: [
       new FetchInstrumentation({
