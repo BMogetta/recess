@@ -41,8 +41,9 @@ Order matters for two settings on a new repo:
   (must print nothing; local reusable workflows are exempt).
 - **Required checks**: the `main protection` ruleset requires `CI Success`,
   `CodeQL: go`, `CodeQL: javascript-typescript`, `Playwright E2E`,
-  `Dependency review`, `PR title`, `PR attribution` and `PR release scope`.
-  Push the workflows
+  `Dependency review`, `PR title`, `PR attribution`, `PR release scope` and
+  `codecov/patch` (bound to the Codecov GitHub App, ID 254, so only Codecov
+  can report it). Push the workflows
   first, or the first PR waits on checks that never report.
 - **Release tag bypass**: `rulesets/release-tags.json` names the release bot
   App by its App ID. With a new App, put its App ID in `actor_id` before
@@ -112,6 +113,22 @@ A flaky E2E run now blocks a merge until it is re-run, which is the safe way
 to fail; auto-merge waits for it.
 
 The other checks gate what a PR brings in and what it writes to `main`:
+
+- `codecov/patch` (reported by the Codecov GitHub App) fails when the lines
+  a PR changes are covered less than the patch target in `codecov.yml`
+  (`auto`: the base commit's coverage, minus a 1% threshold). Codecov only
+  reports it for a commit that received an upload: PRs that run Go tests
+  upload from their `Test:` jobs, and PRs that run none send an empty upload
+  (`Codecov empty upload` job in `ci.yml`) that passes it. With
+  `manual_trigger` in `codecov.yml`, Codecov reports only when the
+  `Codecov notify` job asks, after every `Test:` job uploaded, so it cannot
+  pass on partial coverage. It needs the Codecov App installed (see
+  [Manual steps the API cannot do](#manual-steps-the-api-cannot-do)) and
+  the `CODECOV_TOKEN` secret, as an Actions secret and as a Dependabot
+  secret (Dependabot PRs only see the latter). A fork PR uploads tokenless
+  and its upload errors do not fail CI; if Codecov rejects it, the check
+  never reports and the PR waits until the upload jobs are re-run. See
+  "Coverage" in `docs/testing.md`.
 
 - `Dependency review` (`dependency-review.yml`) runs on every PR and fails
   when the PR adds or upgrades a dependency with a known vulnerability of
@@ -321,7 +338,7 @@ Names only; never commit values. Set with `gh secret set NAME -R OWNER/NAME`
 |---|---|---|
 | `APP_CLIENT_ID` | `release-please.yml`, `release.yml` | The `recess-deploy-bot` GitHub App: Settings > Developer settings > GitHub Apps > the App > General > Client ID. The App needs Contents and Pull requests read/write on both repos and must be installed on both |
 | `APP_PRIVATE_KEY` | same | Same App page > Private keys > Generate a private key; store the downloaded `.pem` content (`gh secret set APP_PRIVATE_KEY -R OWNER/NAME < key.pem`), then delete the local file |
-| `CODECOV_TOKEN` | `ci.yml` coverage upload | codecov.io > the repo > Configuration > General > Repository upload token. Without it, uploads from `main` fail silently (`fail_ci_if_error: false`) |
+| `CODECOV_TOKEN` | `ci.yml` PR uploads, `coverage.yml` main uploads | codecov.io > the repo > Configuration > General > Repository upload token. Also set it as a Dependabot secret (`gh secret set CODECOV_TOKEN --app dependabot -R OWNER/NAME`): Dependabot PRs cannot read Actions secrets. Without a token, uploads fall back to tokenless, which works only while the Codecov organization does not require tokens for public repositories; set it for reliable uploads and the required `codecov/patch` |
 | `DISCORD_CI_WEBHOOK` | `notify-failure.yml`, through the workflows listed under Failure notifications in [Actions](#actions) | The Discord webhook URL the ArgoCD notifications already post to (or a new one: the Discord channel > Edit channel > Integrations > Webhooks > New webhook > Copy webhook URL). Optional: without it, failure notifications are skipped and the job stays green. Runs whose actor is Dependabot read Dependabot secrets instead; merges by the owner are not affected |
 
 ### Tokens for agent sessions

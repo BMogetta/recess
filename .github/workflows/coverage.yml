@@ -8,7 +8,7 @@ name: Coverage
 # one outside `CI Success`'s needs. Here a Codecov outage turns this run red
 # (visible in the Actions tab, and fail_ci_if_error makes failures loud)
 # without touching CI's conclusion or stopping a deploy. Pull requests upload
-# from ci.yml with fail_ci_if_error: false.
+# from ci.yml (failing on upload errors, except from forks).
 #
 # Trust: workflow_run runs with this repository's secrets. Like cd.yml, it
 # acts only on CI runs from a push to main of this repository (the
@@ -104,11 +104,32 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
+  # codecov.yml sets manual_trigger: main commits get their statuses and
+  # report only once every upload above has finished.
+  codecov-notify:
+    name: Codecov notify
+    needs: [list, codecov]
+    if: >-
+      !cancelled() && needs.list.result == 'success' &&
+      needs.list.outputs.artifacts != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Send Codecov notifications
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          run_command: send-notifications
+          token: ${{ secrets.CODECOV_TOKEN }}
+          override_commit: ${{ github.event.workflow_run.head_sha }}
+          fail_ci_if_error: true
+
   # Posts the failed run to Discord on push, schedule and push-started
   # workflow_run runs (notify-failure.yml). Cancelled runs post nothing.
   notify-failure:
     name: Notify failure
-    needs: [list, codecov]
+    needs: [list, codecov, codecov-notify]
     if: ${{ failure() && !cancelled() }}
     permissions: {}
     # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.

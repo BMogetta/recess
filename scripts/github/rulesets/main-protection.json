@@ -65,6 +65,10 @@
           },
           {
             "context": "PR release scope"
+          },
+          {
+            "context": "codecov/patch",
+            "integration_id": 254
           }
         ]
       }

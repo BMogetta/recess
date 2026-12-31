@@ -1,5 +1,22 @@
-# Codecov statuses are informational: they report coverage but never fail,
-# so they cannot block a merge. The required gate is `CI Success`.
+# `codecov/patch` gates merges: the main ruleset requires it, so a PR whose
+# changed lines fall below the patch target cannot merge. Project statuses
+# stay informational: they report coverage but never fail. A PR that runs no
+# Go test sends an empty upload from ci.yml so the required status still
+# reports (docs/testing.md).
+codecov:
+  # Statuses wait for a `send-notifications` call that ci.yml (PRs) and
+  # coverage.yml (main) make after every upload of the commit finished.
+  # Otherwise Codecov reports on the first of several uploads (one per
+  # changed module, three for game-server), and a required `codecov/patch`
+  # could pass on partial coverage. The default wait_for_ci does not wait
+  # for Actions check runs.
+  notify:
+    manual_trigger: true
+  # The notification job runs after the Test jobs whatever else is still
+  # running, and CI Success already gates CI, so Codecov does not hold or
+  # error its statuses on the state of other checks.
+  require_ci_to_pass: false
+
 coverage:
   precision: 2
   round: down
@@ -20,7 +37,6 @@ coverage:
       default:
         target: auto
         threshold: 1%
-        informational: true
 
 # Main CI tests only the modules a commit changed, so each upload carries only
 # those flags. carryforward keeps the last known coverage of the other flags,
