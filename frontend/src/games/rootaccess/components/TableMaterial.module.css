@@ -1,0 +1,67 @@
+/* Root Access table material: a circuit board. A few long traces run
+   between the corners and end in vias, nothing in the middle of the board.
+   It must stay clearly quieter than the cards: few, large shapes, thin
+   lines in one faint ink a little darker than the surface, no fine
+   texture. The tokens and those limits are checked per theme in
+   styles/__tests__/preferences-contrast.test.ts. Every layer ends in
+   padding-box so it stays off the rail (see TableMaterial in GameTable). */
+
+.circuitBoard {
+  --material-ink: var(--color-circuit-ink);
+  --gt-material-base: var(--color-circuit-paper);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
+  --gt-material-layers:
+    radial-gradient(
+      circle at 6% 18%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    radial-gradient(
+      circle at 30% 18%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    radial-gradient(
+      circle at 70% 84%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    radial-gradient(
+      circle at 94% 84%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    radial-gradient(
+      circle at 94% 30%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    radial-gradient(
+      circle at 6% 70%,
+      transparent 5px,
+      var(--material-ink) 5px 7px,
+      transparent 7.5px
+    )
+    padding-box,
+    /* Traces: a sized layer's position is a share of the free space, so
+       a layer of width w starts at L when placed at L / (1 - w). */
+    linear-gradient(var(--material-ink), var(--material-ink)) 7.9% 18% / 24% 2px no-repeat
+    padding-box,
+    linear-gradient(var(--material-ink), var(--material-ink)) 92.1% 84% / 24% 2px no-repeat
+    padding-box,
+    linear-gradient(var(--material-ink), var(--material-ink)) 94% 65.2% / 2px 54% no-repeat
+    padding-box,
+    linear-gradient(var(--material-ink), var(--material-ink)) 6% 100% / 2px 30% no-repeat
+    padding-box;
+}

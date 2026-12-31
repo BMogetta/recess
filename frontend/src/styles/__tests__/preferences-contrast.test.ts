@@ -184,6 +184,172 @@ describe('game table room and felt', () => {
   }
 })
 
+// --- Table materials and card figure/ground ----------------------------------
+
+// A game material (GameTable `material`) must stay quieter than the cards on
+// it: its drawn lines (ink always darker than the paper, as on a real map)
+// are capped against its own paper, and the card faces keep a step of
+// luminance from the open paper and the pool of light, where the board sits.
+// Text must read on every part of it: paper, lines, light and the shaded
+// edge. Every table card also gets a rim that stands out from every surface
+// under it, plain felt included. The rim alone defines the card where the
+// face and the ground sit near 1:1: plain felt, the shaded edge of the felt
+// or material (dark themes) and board wells (a game's darker slot fill, here
+// Borderwatch's `.well`: --color-bg-base at 30% in Board.module.css). High
+// contrast shows plain felt (GameTable.module.css) and uses the opaque card
+// border as rim. Layers compose as GameTable paints them, top first: light,
+// edge shade, the material's lines, the paper. Not modelled: card shadows,
+// whose blurred peak is not a token, and the rim's width inside a scaled
+// BoardStage.
+const MATERIAL_LIGHT = '--color-material-light'
+const MATERIAL_EDGE = '--color-material-edge'
+const TABLE_MATERIALS = [
+  ['Borderwatch frontier map', 'map'],
+  ['Central Yard concrete', 'yard'],
+  ['Containment Protocol blueprint', 'blueprint'],
+  ['Root Access circuit board', 'circuit'],
+  ['Tic-Tac-Toe squared paper', 'squared'],
+].map(([name, key]) => ({
+  name,
+  paper: `--color-${key}-paper`,
+  ink: `--color-${key}-ink`,
+  light: MATERIAL_LIGHT,
+  edge: MATERIAL_EDGE,
+}))
+/** Most a single drawn line may stand out from the paper under it. */
+const MATERIAL_LINE_MAX = 1.15
+/** Most two crossing lines may stand out from the paper. */
+const MATERIAL_CROSSING_MAX = 1.3
+/** Least a card face (face or its shaded edge) differs from the material. */
+const CARD_ON_MATERIAL_MIN = 1.1
+/** Least the card rim stands out from any table surface. */
+const CARD_RIM_MIN = 2
+const CARD_FACES = ['--color-card-face', '--color-card-face-edge']
+/** Alpha of Borderwatch's board well fill (Board.module.css `.well`). */
+const WELL_ALPHA = 0.3
+
+type Material = (typeof TABLE_MATERIALS)[number]
+
+/** Open paper and the pool of light over it: where the board lies. */
+function openMaterial(theme: string, m: Material, prefs: Prefs = {}): Record<string, RGBA> {
+  const paper = prefColor(theme, m.paper, prefs)
+  return {
+    paper,
+    'paper under the light': over(prefColor(theme, m.light, prefs), paper),
+  }
+}
+
+/** Every part of the material text can sit on. */
+function materialGrounds(theme: string, m: Material, prefs: Prefs = {}): Record<string, RGBA> {
+  const paper = prefColor(theme, m.paper, prefs)
+  const ink = prefColor(theme, m.ink, prefs)
+  const light = prefColor(theme, m.light, prefs)
+  const edge = prefColor(theme, m.edge, prefs)
+  const line = over(ink, paper)
+  return {
+    ...openMaterial(theme, m, prefs),
+    'a line on the paper': line,
+    'a line under the light': over(light, line),
+    'shaded edge': over(edge, paper),
+    'a line under the shaded edge': over(edge, line),
+  }
+}
+
+function well(theme: string, bg: RGBA): RGBA {
+  const [r, g, b] = prefColor(theme, '--color-bg-base')
+  return over([r, g, b, WELL_ALPHA], bg)
+}
+
+describe('table materials and card figure/ground', () => {
+  for (const theme of Object.keys(THEMES)) {
+    for (const m of TABLE_MATERIALS) {
+      const label = `${theme} / ${m.name}`
+
+      it(`${label}: the paper is opaque`, () => {
+        expect(prefColor(theme, m.paper)[3]).toBe(1)
+      })
+
+      it(`${label}: lines stay quiet on the paper (<= ${MATERIAL_LINE_MAX}:1)`, () => {
+        const ink = prefColor(theme, m.ink)
+        const light = prefColor(theme, m.light)
+        const paper = prefColor(theme, m.paper)
+        const line = over(ink, paper)
+        expect(contrast(line, paper), 'line on the paper').toBeLessThanOrEqual(MATERIAL_LINE_MAX)
+        expect(
+          contrast(over(light, line), over(light, paper)),
+          'line under the light',
+        ).toBeLessThanOrEqual(MATERIAL_LINE_MAX)
+        expect(contrast(over(ink, line), paper), 'crossing lines').toBeLessThanOrEqual(
+          MATERIAL_CROSSING_MAX,
+        )
+      })
+
+      it(`${label}: card faces stand apart from the open material (>= ${CARD_ON_MATERIAL_MIN}:1)`, () => {
+        for (const [ground, bg] of Object.entries(openMaterial(theme, m))) {
+          for (const face of CARD_FACES) {
+            expect(
+              contrast(prefColor(theme, face), bg),
+              `${face} on ${ground}`,
+            ).toBeGreaterThanOrEqual(CARD_ON_MATERIAL_MIN)
+          }
+        }
+      })
+
+      it(`${label}: every text token reads on the material (>= 4.5:1)`, () => {
+        for (const [ground, bg] of Object.entries(materialGrounds(theme, m))) {
+          for (const token of TEXT_TOKENS) {
+            expect(
+              contrast(prefColor(theme, token), bg),
+              `${token} on ${ground}`,
+            ).toBeGreaterThanOrEqual(4.5)
+          }
+        }
+        for (const accent of ACCENTS) {
+          const prefs = accentPrefs(accent)
+          for (const [ground, bg] of Object.entries(materialGrounds(theme, m, prefs))) {
+            for (const token of ['--color-interactive', '--color-interactive-muted']) {
+              expect(
+                contrast(prefColor(theme, token, prefs), bg),
+                `${accent} ${token} on ${ground}`,
+              ).toBeGreaterThanOrEqual(4.5)
+            }
+          }
+        }
+      })
+    }
+
+    it(`${theme}: the card rim stands out from every table surface (>= ${CARD_RIM_MIN}:1)`, () => {
+      const rim = prefColor(theme, '--color-card-rim')
+      const grounds: Record<string, RGBA> = { ...tableGrounds(theme, {}) }
+      for (const m of TABLE_MATERIALS) {
+        for (const [name, bg] of Object.entries(materialGrounds(theme, m))) {
+          grounds[`${m.name}: ${name}`] = bg
+        }
+      }
+      for (const [name, bg] of Object.entries({ ...grounds })) {
+        if (!name.startsWith('room')) grounds[`board well on ${name}`] = well(theme, bg)
+      }
+      for (const [ground, bg] of Object.entries(grounds)) {
+        expect(contrast(over(rim, bg), bg), `rim on ${ground}`).toBeGreaterThanOrEqual(CARD_RIM_MIN)
+      }
+    })
+
+    it(`${theme}: high contrast uses an opaque rim that reaches 3:1 on the felt`, () => {
+      const prefs: Prefs = { contrast: 'high' }
+      const rim = prefColor(theme, '--color-card-rim', prefs)
+      expect(rim[3]).toBe(1)
+      for (const [ground, bg] of Object.entries(tableGrounds(theme, prefs))) {
+        if (ground.startsWith('room')) continue
+        expect(contrast(rim, bg), `rim on ${ground}`).toBeGreaterThanOrEqual(3)
+        expect(
+          contrast(rim, well(theme, bg)),
+          `rim on a board well on ${ground}`,
+        ).toBeGreaterThanOrEqual(3)
+      }
+    })
+  }
+})
+
 // --- Colour vision ---------------------------------------------------------
 
 // Machado, Oliveira and Fernandes (2009), severity 1.0, applied to linear RGB.

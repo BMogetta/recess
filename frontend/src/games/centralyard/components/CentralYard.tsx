@@ -37,6 +37,7 @@ import {
 } from './legality'
 import { RoundSummary } from './RoundSummary'
 import { centralYardSoundEvents, centralYardSounds } from './sounds'
+import { YARD_CONCRETE } from './tableMaterial'
 import {
   BONUS_TIERS,
   type CardName,
@@ -465,6 +466,7 @@ export function CentralYard({
       {topBarSlot && createPortal(topBarExtras, topBarSlot)}
       <GameTable
         tid='cy-board'
+        material={YARD_CONCRETE}
         top={
           <PlayerPanel
             state={state}

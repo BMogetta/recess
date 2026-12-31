@@ -1,0 +1,56 @@
+/* Borderwatch table material: an old frontier map under the cards. Map paper,
+   a few large topographic hills and a coarse survey grid, drawn in one faint
+   ink a little darker than the paper. It must stay clearly quieter than the
+   cards: few, large shapes, thin lines, no fine texture, and the paper sits a
+   step away in luminance from the card faces (darker in light themes,
+   lighter in dark ones) so the cards read as objects on it. Dark themes have
+   no pool of light on it and light themes no edge shade, so muted text
+   keeps 4.5:1. Each ring fades out over half a pixel on its outer side so
+   thin vertical strokes do not shimmer. The tokens and those limits are checked per theme in
+   styles/__tests__/preferences-contrast.test.ts. Every layer ends in
+   padding-box so it stays off the rail (see TableMaterial in GameTable). */
+
+.frontierMap {
+  --gt-material-base: var(--color-map-paper);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
+  --gt-material-layers:
+    radial-gradient(
+      ellipse 30% 38% at 14% 24%,
+      transparent calc(22% - 1.5px),
+      var(--color-map-ink) calc(22% - 1.5px) 22%,
+      transparent calc(22% + 0.5px) calc(46% - 1.5px),
+      var(--color-map-ink) calc(46% - 1.5px) 46%,
+      transparent calc(46% + 0.5px) calc(72% - 1.5px),
+      var(--color-map-ink) calc(72% - 1.5px) 72%,
+      transparent calc(72% + 0.5px) calc(100% - 1.5px),
+      var(--color-map-ink) calc(100% - 1.5px) 100%,
+      transparent calc(100% + 0.5px)
+    )
+    padding-box,
+    radial-gradient(
+      ellipse 34% 42% at 88% 80%,
+      transparent calc(26% - 1.5px),
+      var(--color-map-ink) calc(26% - 1.5px) 26%,
+      transparent calc(26% + 0.5px) calc(52% - 1.5px),
+      var(--color-map-ink) calc(52% - 1.5px) 52%,
+      transparent calc(52% + 0.5px) calc(78% - 1.5px),
+      var(--color-map-ink) calc(78% - 1.5px) 78%,
+      transparent calc(78% + 0.5px) calc(100% - 1.5px),
+      var(--color-map-ink) calc(100% - 1.5px) 100%,
+      transparent calc(100% + 0.5px)
+    )
+    padding-box,
+    radial-gradient(
+      ellipse 16% 20% at 64% 10%,
+      transparent calc(40% - 1.5px),
+      var(--color-map-ink) calc(40% - 1.5px) 40%,
+      transparent calc(40% + 0.5px) calc(100% - 1.5px),
+      var(--color-map-ink) calc(100% - 1.5px) 100%,
+      transparent calc(100% + 0.5px)
+    )
+    padding-box,
+    /* Survey grid: four rows by eight columns, whatever the table size. */
+    linear-gradient(var(--color-map-ink) 1px, transparent 1px) 0 0 / 100% 25% padding-box,
+    linear-gradient(90deg, var(--color-map-ink) 1px, transparent 1px) 0 0 / 12.5% 100% padding-box;
+}

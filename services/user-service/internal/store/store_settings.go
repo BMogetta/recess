@@ -41,6 +41,9 @@ type PlayerSettingMap struct {
 	// "value", "suit" or "type". A missing game keeps draw order; the client
 	// offers only the orders that make sense for each game.
 	HandSort map[string]string `json:"hand_sort,omitempty"`
+	// TableStyle is the game table surface: "material" (each game's own,
+	// such as the Borderwatch map) or "felt" (the theme's plain felt).
+	TableStyle *string `json:"table_style,omitempty"`
 	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
 	// sender's client applies it when inserting an emoji; messages store the
 	// final emoji, so other players see exactly what was sent.
@@ -127,6 +130,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	defaultVision := "default"
 	normal := "normal"
 	floating := "floating"
+	material := "material"
 	defaultSkinTone := "default"
 	classicSounds := "classic"
 	dndStart := "22:00"
@@ -147,6 +151,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		AnimationSpeed:      &normal,
 		FriendsEntry:        &floating,
 		HandCardSize:        &medium,
+		TableStyle:          &material,
 		EmojiSkinTone:       &defaultSkinTone,
 		SingleKeyShortcuts:  &t,
 		NotifyDM:            &t,
@@ -284,6 +289,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	if stored.HandSort != nil {
 		m.HandSort = stored.HandSort
 	}
+	mergePtr(&m.TableStyle, stored.TableStyle)
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
 	if stored.Hotkeys != nil {
 		m.Hotkeys = stored.Hotkeys

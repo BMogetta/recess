@@ -13,6 +13,7 @@ import { testId } from '@/utils/testId'
 import { TIC_TAC_TOE_HOTKEYS } from '../shortcuts'
 import { ticTacToeSoundEvents, ticTacToeSounds } from './sounds'
 import styles from './TicTacToe.module.css'
+import { SQUARED_PAPER } from './tableMaterial'
 
 const SQUARE_KEYS = Object.values(TIC_TAC_TOE_HOTKEYS)
 
@@ -185,6 +186,7 @@ export function TicTacToeBoard({
   return (
     <GameTable
       tid='ttt-viewport'
+      material={SQUARED_PAPER}
       className={styles.table}
       top={
         opponent ? (

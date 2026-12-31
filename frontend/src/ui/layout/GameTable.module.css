@@ -44,6 +44,10 @@
   --gt-radius: calc(var(--radius-lg) * 3);
   /* Width of the wooden rail around the felt. */
   --gt-rail-w: 9px;
+  /* Every card on the table, in the seats and on the felt, gets a 1px rim
+     (drawn by the card kit) so it separates from the surface under it in
+     every theme, material or plain felt. */
+  --card-rim: var(--color-card-rim);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -101,21 +105,32 @@
   border: var(--gt-rail-w) solid transparent;
   border-radius: var(--gt-radius);
   /* Lit from above, back to front: a pool of light on the centre, the felt
-     shading toward the rail, the felt itself, and under the border the rail,
+     shading toward the rail, the game material's drawn layers (TableMaterial
+     in GameTable.tsx; none on plain felt), the felt or material colour, and
+     under the border the rail,
      its top catching the light and its front falling dark, over an opaque
      rail base because the highlight is translucent. High contrast makes the
      light and the edge shades transparent (preferences.css). */
   background:
     radial-gradient(
       ellipse 60% 55% at 50% 45%,
-      var(--color-table-light) 0%,
-      color-mix(in srgb, var(--color-table-light) 40%, transparent) 45%,
+      var(--gt-material-light, var(--color-table-light)) 0%,
+      color-mix(in srgb, var(--gt-material-light, var(--color-table-light)) 40%, transparent) 45%,
       transparent 75%
     )
     padding-box,
-    radial-gradient(ellipse 110% 95% at 50% 45%, transparent 45%, var(--color-felt-edge) 100%)
+    radial-gradient(
+      ellipse 110% 95% at 50% 45%,
+      transparent 45%,
+      var(--gt-material-edge, var(--color-felt-edge)) 100%
+    )
     padding-box,
-    linear-gradient(var(--color-felt), var(--color-felt)) padding-box,
+    var(--gt-material-layers, linear-gradient(transparent, transparent) padding-box),
+    linear-gradient(
+      var(--gt-material-base, var(--color-felt)),
+      var(--gt-material-base, var(--color-felt))
+    )
+    padding-box,
     linear-gradient(
       178deg,
       color-mix(in oklab, var(--color-rail), var(--color-rail-hi) 45%) 0%,
@@ -135,7 +150,8 @@
     0 5px 0 0 var(--color-rail-lo),
     0 14px 22px -6px var(--color-table-drop),
     0 34px 60px -18px var(--color-table-drop);
-  /* Cards lying on the felt cast a short shadow away from the light. */
+  /* Cards lying on the felt cast a short shadow away from the light. Their
+     rim (--card-rim, set on .grid) is drawn by the card kit. */
   --shadow-card:
     0 1px 1px color-mix(in srgb, var(--color-shadow) 60%, transparent),
     0 5px 6px -3px color-mix(in srgb, var(--color-shadow) 85%, transparent),
@@ -266,4 +282,16 @@
     /* Phones: a slimmer rail leaves the board more width. */
     --gt-rail-w: 6px;
   }
+}
+
+/* Table style "felt" and high contrast show the theme's plain felt: the
+   material variables go back to their guaranteed-invalid initial value, so
+   the felt background falls back to the felt tokens. These selectors
+   outrank the single class a game material uses. */
+:global(:root[data-table-style="felt"]) .felt,
+:global(:root[data-contrast="high"]) .felt {
+  --gt-material-base: initial;
+  --gt-material-layers: initial;
+  --gt-material-light: initial;
+  --gt-material-edge: initial;
 }

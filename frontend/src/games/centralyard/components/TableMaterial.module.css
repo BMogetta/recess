@@ -1,0 +1,32 @@
+/* Central Yard table material: the concrete of the yard. Large slab joints
+   and two painted court lines, the arc of a key and a straight line.
+   It must stay clearly quieter than the cards: few, large shapes, thin
+   lines in one faint ink a little darker than the surface, no fine
+   texture. The tokens and those limits are checked per theme in
+   styles/__tests__/preferences-contrast.test.ts. Every layer ends in
+   padding-box so it stays off the rail (see TableMaterial in GameTable). */
+
+.yardConcrete {
+  --material-ink: var(--color-yard-ink);
+  --gt-material-base: var(--color-yard-paper);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
+  --gt-material-layers:
+    radial-gradient(
+      ellipse 26% 46% at 8% 50%,
+      transparent calc(100% - 1.5px),
+      var(--material-ink) calc(100% - 1.5px) 100%,
+      transparent calc(100% + 0.5px)
+    )
+    padding-box,
+    linear-gradient(
+      90deg,
+      transparent calc(34% - 1px),
+      var(--material-ink) calc(34% - 1px) 34%,
+      transparent 34%
+    )
+    padding-box,
+    /* Slab joints: three rows by four columns, whatever the table size. */
+    linear-gradient(var(--material-ink) 1px, transparent 1px) 0 0 / 100% calc(100% / 3) padding-box,
+    linear-gradient(90deg, var(--material-ink) 1px, transparent 1px) 0 0 / 25% 100% padding-box;
+}

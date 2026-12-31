@@ -4,6 +4,8 @@
    attribute of <html> (data-font, data-font-size, data-accent, data-density,
    data-hand-size, data-contrast, data-cvd, data-motion); the rules below turn those
    attributes into token values, so components only ever read tokens.
+   data-table-style (table style "felt") is the one exception: GameTable's
+   own module drops the game material for it, as it does under high contrast.
    Loaded after global.css: a rule here beats the theme block it overrides by
    source order or by specificity. High contrast comes last so it wins over
    the accent borders. Unit tests (styles/__tests__) parse this file and check
@@ -254,7 +256,8 @@
    High contrast: secondary and muted text reach 7:1 on every surface,
    borders become opaque and reach 3:1, and the translucent layers (modal
    backdrop, grain overlay, the game table's vignette, edge shade and pool of
-   light) turn opaque or off.
+   light) turn opaque or off. Table cards take the opaque card border as
+   their rim, and GameTable shows plain felt instead of a game material.
    ----------------------------------------------------------------------------- */
 
 [data-contrast="high"] {
@@ -263,6 +266,7 @@
   --color-room-edge: rgba(0, 0, 0, 0);
   --color-felt-edge: rgba(0, 0, 0, 0);
   --color-table-light: rgba(0, 0, 0, 0);
+  --color-card-rim: var(--color-card-border);
 }
 
 [data-theme="dark"][data-contrast="high"] {

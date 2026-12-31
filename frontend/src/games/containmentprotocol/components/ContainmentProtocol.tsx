@@ -27,6 +27,7 @@ import {
 import { ModuleCard, ModuleKnowledge } from './ModuleCard'
 import { SupplyToken } from './SupplyToken'
 import { containmentProtocolSoundEvents, containmentProtocolSounds } from './sounds'
+import { BLUEPRINT_SHEET } from './tableMaterial'
 import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
 
 interface Props {
@@ -138,6 +139,7 @@ export function ContainmentProtocol({
     <CardTable>
       <GameTable
         tid='cp-board'
+        material={BLUEPRINT_SHEET}
         top={
           <section
             className={styles.teammates}

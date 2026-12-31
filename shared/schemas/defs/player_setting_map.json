@@ -29,6 +29,7 @@
         "enum": ["drawn", "value", "suit", "type"]
       }
     },
+    "table_style": { "type": "string", "enum": ["material", "felt"] },
     "emoji_skin_tone": {
       "type": "string",
       "enum": ["default", "light", "medium-light", "medium", "medium-dark", "dark"]
