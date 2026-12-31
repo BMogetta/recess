@@ -166,8 +166,9 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   const backToQueue = useMutation({
     mutationFn: () => queue.join(player.id),
-    onSuccess: res => {
-      setJoined(Date.now(), res.estimated_wait_secs)
+    onMutate: () => useQueueStore.getState().queueEpoch,
+    onSuccess: (res, _vars, epoch) => {
+      setJoined(epoch, Date.now(), res.estimated_wait_secs)
       leaveRoom()
       navigate({ to: '/' })
     },

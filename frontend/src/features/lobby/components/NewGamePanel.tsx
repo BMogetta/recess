@@ -131,11 +131,12 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
   const joinQueue = useMutation({
     mutationFn: () => queue.join(player.id),
-    onSuccess: res => setJoined(Date.now(), res.estimated_wait_secs),
-    onError: err => {
+    onMutate: () => useQueueStore.getState().queueEpoch,
+    onSuccess: (res, _vars, epoch) => setJoined(epoch, Date.now(), res.estimated_wait_secs),
+    onError: (err, _vars, epoch) => {
       // The server still has us queued (e.g. after a page reload wiped the
       // store): show the search so the player can see it and cancel.
-      if (isAlreadyQueued(err)) setJoined(Date.now(), null)
+      if (isAlreadyQueued(err) && epoch !== undefined) setJoined(epoch, Date.now(), null)
       // A cooldown started since the panel last asked: show it.
       if (err instanceof ApiError && err.status === 429) {
         qc.invalidateQueries({ queryKey: cooldownKey })

@@ -102,6 +102,25 @@ describe('NewGamePanel queue status', () => {
     expect(screen.getByTestId('queue-elapsed')).toHaveTextContent('00:00')
   })
 
+  it('keeps match_found when it arrives before the join answer', async () => {
+    let answer: (v: { estimated_wait_secs: number | null }) => void = () => {}
+    vi.mocked(queue.join).mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve
+      }),
+    )
+    renderPanel()
+    openRanked()
+    fireEvent.click(screen.getByTestId('find-match-btn'))
+    await waitFor(() => expect(queue.join).toHaveBeenCalled())
+
+    act(() => useQueueStore.getState().setMatchFound('m1'))
+    await act(async () => answer({ estimated_wait_secs: 30 }))
+
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+    expect(screen.getByTestId('match-found')).toBeInTheDocument()
+  })
+
   it('shows only the elapsed time when the estimate is unknown', async () => {
     vi.mocked(queue.join).mockResolvedValue({ estimated_wait_secs: null })
     renderPanel()
