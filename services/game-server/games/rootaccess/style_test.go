@@ -23,6 +23,7 @@ func TestMoveStyles(t *testing.T) {
 		makeMoveNoTarget(CardFirewall),
 		makeMoveWithTarget(CardSwap, opp),
 		makeMoveNoTarget(CardEncryptedKey),
+		makeMoveNoTarget(CardPing),
 	}
 	want := []bot.MoveStyle{
 		{Attack: 1, Risk: 0.5},
@@ -32,6 +33,7 @@ func TestMoveStyles(t *testing.T) {
 		{},
 		{Attack: 1, Risk: 0.5},
 		{Risk: 0.5},
+		{},
 	}
 	got := New().MoveStyles(st, ms)
 	for i := range want {

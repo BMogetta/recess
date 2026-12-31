@@ -50,6 +50,16 @@ func TestChooseFinal_StyleWithinMargin(t *testing.T) {
 	}
 }
 
+// In a lost position utilities go negative; a candidate ordered before the
+// robust child still wins when its utility is higher.
+func TestChooseFinal_NegativeUtilitiesBeforeRobust(t *testing.T) {
+	c := cands([2]float64{50, 0.01}, [2]float64{100, 0.01})
+	c[0].style, c[1].style = -0.5, -1
+	if got := chooseFinal(c, 1, 0, 0.1, noDraw(t)); got != "a" {
+		t.Errorf("got %s, want a (utility -0.04 beats -0.09)", got)
+	}
+}
+
 // A move with few visits never wins on style or luck.
 func TestChooseFinal_VisitFloor(t *testing.T) {
 	c := cands([2]float64{100, 0.60}, [2]float64{9, 0.95})

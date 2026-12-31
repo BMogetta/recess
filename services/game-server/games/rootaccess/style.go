@@ -24,14 +24,20 @@ func (a *Adapter) MoveStyles(s bot.BotGameState, ms []bot.BotMove) []bot.MoveSty
 		if err != nil {
 			continue
 		}
-		if t, _ := payload["target_player_id"].(string); t != "" && t != self {
+		target, _ := payload["target_player_id"].(string)
+		if target != "" && target != self {
 			out[i].Attack = 1
 		}
 		card, _ := payload["card"].(string)
 		switch CardName(card) {
 		case CardBufferOverflow:
 			out[i].Risk = 1
-		case CardPing, CardSwap, CardEncryptedKey:
+		case CardPing:
+			// Without a target there is no guess to gamble on.
+			if target != "" {
+				out[i].Risk = 0.5
+			}
+		case CardSwap, CardEncryptedKey:
 			out[i].Risk = 0.5
 		}
 	}

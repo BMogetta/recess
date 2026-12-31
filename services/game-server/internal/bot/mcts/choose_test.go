@@ -50,6 +50,8 @@ type hashAdapter struct {
 	// styles, when set, makes the adapter a bot.Styler: the style of a root
 	// move is styles[move index].
 	styles []bot.MoveStyle
+	// draws counts Float64 calls: the final choice's random draws.
+	draws int
 }
 
 func newHashAdapter(seed int64) *hashAdapter {
@@ -113,6 +115,7 @@ func (a *hashAdapter) RolloutPolicy(_ bot.BotGameState, moves []bot.BotMove) bot
 func (a *hashAdapter) Float64() float64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.draws++
 	return a.rng.Float64()
 }
 
@@ -143,7 +146,9 @@ func search(t *testing.T, a bot.BotAdapter, salt string, cfg bot.BotConfig) bot.
 // Temperature 0 without style plays exactly the move the search always
 // played: the most visited root child, first in ValidMoves order on a tie
 // (Evaluate's first entry). Personality weights, a style margin on an
-// adapter without Styler, or a Styler with margin 0, change nothing.
+// adapter without Styler, or a Styler with margin 0, change nothing, and no
+// random number is drawn (a draw would shift every later move of a seeded
+// bot).
 func TestSearch_TemperatureZeroIsRobustChild(t *testing.T) {
 	styles := make([]bot.MoveStyle, hashWidth)
 	for i := range styles {
@@ -162,17 +167,27 @@ func TestSearch_TemperatureZeroIsRobustChild(t *testing.T) {
 		plain.Personality = bot.PersonalityProfile{Aggressiveness: 0.9, RiskAversion: 0.1}
 		noStyler := plain
 		noStyler.Personality.StyleMargin = 0.2
-		styled := stylerAdapter{newHashAdapter(seed)}
-		styled.styles = styles
-
-		for name, got := range map[string]bot.BotMove{
-			"default":          search(t, newHashAdapter(seed), salt, cfg),
-			"weights":          search(t, newHashAdapter(seed), salt, plain),
-			"margin, no style": search(t, newHashAdapter(seed), salt, noStyler),
-			"styler, margin 0": search(t, styled, salt, plain),
+		for _, c := range []struct {
+			name   string
+			styled bool
+			cfg    bot.BotConfig
+		}{
+			{"default", false, cfg},
+			{"weights", false, plain},
+			{"margin, no style", false, noStyler},
+			{"styler, margin 0", true, plain},
 		} {
-			if got != want {
-				t.Errorf("seed %d, %s: played %s, want the robust child %s", seed, name, got, want)
+			h := newHashAdapter(seed)
+			var a bot.BotAdapter = h
+			if c.styled {
+				h.styles = styles
+				a = stylerAdapter{h}
+			}
+			if got := search(t, a, salt, c.cfg); got != want {
+				t.Errorf("seed %d, %s: played %s, want the robust child %s", seed, c.name, got, want)
+			}
+			if h.draws != 0 {
+				t.Errorf("seed %d, %s: drew %d random numbers at temperature 0", seed, c.name, h.draws)
 			}
 		}
 	}

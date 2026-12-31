@@ -43,13 +43,14 @@ func chooseFinal(cands []candidate, robust int, temperature, margin float64, uni
 	ref := cands[robust]
 	floor := minVisitShare * float64(ref.visits)
 	util := make([]float64, len(cands))
+	for i, c := range cands {
+		util[i] = math.Inf(-1)
+		if float64(c.visits) >= floor {
+			util[i] = math.Min(c.value, ref.value) + margin*c.style
+		}
+	}
 	best := robust
 	for i, c := range cands {
-		if float64(c.visits) < floor {
-			util[i] = math.Inf(-1)
-			continue
-		}
-		util[i] = math.Min(c.value, ref.value) + margin*c.style
 		b := cands[best]
 		if util[i] > util[best] || (util[i] == util[best] && (c.visits > b.visits || (c.visits == b.visits && i < best))) {
 			best = i
