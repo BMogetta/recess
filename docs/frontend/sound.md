@@ -58,6 +58,7 @@ keys are slots whose files do not exist yet):
 | Central Yard | deal, take_good, take_guards, exchange, sell, bonus, seal | market_refill, round_end, session events |
 | Containment Protocol | deal, clue, play, fault, discard, draw, bonus_clue | final_round, session events |
 | Bureaucracy | deal, offer, look, pass_on, reveal, take (into a tray), sanction | session events |
+| Forged Provenance | place, bid, reveal, seal, cursed (the forgery turns up), lose_crate, eliminated | pass, session events |
 | Tic-Tac-Toe | place | line, session events |
 
 The dice kit (`DiceTray`) plays `die.throw` for one die and `dice.throw` for
@@ -145,6 +146,7 @@ profile, in user-service and in the client's cached copy.
 | Lobby: Nature (`nature`) | random-loop | Rainforest Night, Ocean Surf, Night River, Crickets and Frogs, Campfire After Rain |
 | Borderwatch | random-loop | The Bard's Tale, Minstrel Dance, King's Feast |
 | Bureaucracy | random-loop | Lobby Time, Deadly Roulette, Dimly lit |
+| Forged Provenance | random-loop | Dimly lit, Deadly Roulette, Lobby Time |
 | Central Yard | random-loop | Dimly lit, Deadly Roulette, Dances and Dames |
 | Containment Protocol | random-loop | Laboratory X11, Morbid Technology |
 | Root Access | shuffle | Electric City (Part 1 loop), Net Infiltration, Brute Force, Dark City |
