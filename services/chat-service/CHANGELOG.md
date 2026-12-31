@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/chat-service-v0.5.0-alpha.1...chat-service-v0.6.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **chat-service:** add GIF search in chat through GIPHY ([#749](https://github.com/BMogetta/recess/issues/749)) ([bcd4580](https://github.com/BMogetta/recess/commit/bcd4580457de8e5dab70a09d3d4ee6070866d2f0))
+* **chat-service:** load earlier direct messages and clear unread past the newest page ([#758](https://github.com/BMogetta/recess/issues/758)) ([a4c6cad](https://github.com/BMogetta/recess/commit/a4c6cad6e60b7db67bb645055628c5124f2cd54f))
+* **game-server:** accept Idempotency-Key on room, move, friend request and DM writes ([#690](https://github.com/BMogetta/recess/issues/690)) ([67e6172](https://github.com/BMogetta/recess/commit/67e6172a7b7aaf2d1f25b0d329da449d777c3e18))
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **shared:** give each service its own Postgres role with least-privilege grants ([#790](https://github.com/BMogetta/recess/issues/790)) ([5890b31](https://github.com/BMogetta/recess/commit/5890b3137477d0103f2d24c698c1b8580c04d0dd))
+* **shared:** reload database credentials without restarting services ([#801](https://github.com/BMogetta/recess/issues/801)) ([2f19cd9](https://github.com/BMogetta/recess/commit/2f19cd9a9900e9a32934b9a4e6c166a89159ef9b))
+* **user-service:** audit every admin action with actor, target and reason ([#689](https://github.com/BMogetta/recess/issues/689)) ([74551cf](https://github.com/BMogetta/recess/commit/74551cfb148ceacc57cda52206aa662173b3149b))
+
+
+### Bug Fixes
+
+* **auth-service:** validate the bot-login body and check every body route ([#606](https://github.com/BMogetta/recess/issues/606)) ([2daac91](https://github.com/BMogetta/recess/commit/2daac91e52ed7622a7391f15e324573d2326cf39))
+* **chat-service:** load the newest chat messages first ([#744](https://github.com/BMogetta/recess/issues/744)) ([aacdf35](https://github.com/BMogetta/recess/commit/aacdf35ae8e68a609ed17ea3c2d69d75ce1bc4e6))
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** connect every service and Asynq to Redis as its own ACL user ([#792](https://github.com/BMogetta/recess/issues/792)) ([eefaa2e](https://github.com/BMogetta/recess/commit/eefaa2eaa571bd7a5bf7cedb273cce43c4e726b0))
+* rate-limit every player write endpoint per caller ([#688](https://github.com/BMogetta/recess/issues/688)) ([8b1d092](https://github.com/BMogetta/recess/commit/8b1d0928d09c10df11d0ea38eeaf3ed6f07f9a97))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/chat-service-v0.4.0-alpha.1...chat-service-v0.5.0-alpha.1) (2026-12-30)
 
 

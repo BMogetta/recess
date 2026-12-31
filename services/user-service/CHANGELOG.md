@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.7.0-alpha.1...user-service-v0.8.0-alpha.1) (2026-12-31)
+
+
+### Features
+
+* **frontend:** add an optional tilted table perspective ([#729](https://github.com/BMogetta/recess/issues/729)) ([e61c234](https://github.com/BMogetta/recess/commit/e61c2341d0e643916f0d04e8591486472940acaa))
+* **frontend:** add background music with a lobby music setting ([#836](https://github.com/BMogetta/recess/issues/836)) ([b58d525](https://github.com/BMogetta/recess/commit/b58d525d6aa7da25ecdb5ae4d4739bcd274ca1a1))
+* **frontend:** add per-game table materials with a table style preference ([#703](https://github.com/BMogetta/recess/issues/703)) ([b8c4033](https://github.com/BMogetta/recess/commit/b8c4033936c86579246f7b365d5c18dff9f5703e))
+* **frontend:** add rebindable keyboard shortcuts with a settings section ([#694](https://github.com/BMogetta/recess/issues/694)) ([801258e](https://github.com/BMogetta/recess/commit/801258e9b434c417bcaf48a9a93e0b0fd6bb9d5e))
+* **frontend:** add Retro and Nature lobby music profiles ([#849](https://github.com/BMogetta/recess/issues/849)) ([0bbea76](https://github.com/BMogetta/recess/commit/0bbea76e22a95bf3e834c293f90f1d386b94d966))
+* **frontend:** give every game a complete sound event map ([#702](https://github.com/BMogetta/recess/issues/702)) ([e24910a](https://github.com/BMogetta/recess/commit/e24910addf77fe3c236d1f939e34e0880c761583))
+* **frontend:** let players choose a mouse cursor style ([#798](https://github.com/BMogetta/recess/issues/798)) ([bde0831](https://github.com/BMogetta/recess/commit/bde083141aca1abde31994d7111004b7c611ceaf))
+* **frontend:** let players see their hand cards larger ([#674](https://github.com/BMogetta/recess/issues/674)) ([ab3aa0d](https://github.com/BMogetta/recess/commit/ab3aa0d9e1143cd90ea39cc8e20565e4f3984bc2))
+* **frontend:** let players sort and reorder their hand ([#701](https://github.com/BMogetta/recess/issues/701)) ([b4126cc](https://github.com/BMogetta/recess/commit/b4126cc9915f7e46e523c55f51b38cbdabcae741))
+* **frontend:** let players watch their friends' games ([#715](https://github.com/BMogetta/recess/issues/715)) ([8e9dc7c](https://github.com/BMogetta/recess/commit/8e9dc7cf0ae4544eab958b188bde7b23561baa8d))
+* **frontend:** ship the chosen UI sounds for every profile ([#805](https://github.com/BMogetta/recess/issues/805)) ([495c6e2](https://github.com/BMogetta/recess/commit/495c6e2b4710ae34abe5a8357bad20d2c02cb458))
+* **game-server:** accept Idempotency-Key on room, move, friend request and DM writes ([#690](https://github.com/BMogetta/recess/issues/690)) ([67e6172](https://github.com/BMogetta/recess/commit/67e6172a7b7aaf2d1f25b0d329da449d777c3e18))
+* **game-server:** support solo sessions in the game engine and lobby ([#799](https://github.com/BMogetta/recess/issues/799)) ([5b4a2ec](https://github.com/BMogetta/recess/commit/5b4a2ecee080e7ce4e1c8f6f7a4592067468723f))
+* serve pprof on an internal port in every service ([#711](https://github.com/BMogetta/recess/issues/711)) ([7900783](https://github.com/BMogetta/recess/commit/790078322182f8bfeac9f41ec1c70b218fc6cf25))
+* **shared:** give each service its own Postgres role with least-privilege grants ([#790](https://github.com/BMogetta/recess/issues/790)) ([5890b31](https://github.com/BMogetta/recess/commit/5890b3137477d0103f2d24c698c1b8580c04d0dd))
+* **shared:** reload database credentials without restarting services ([#801](https://github.com/BMogetta/recess/issues/801)) ([2f19cd9](https://github.com/BMogetta/recess/commit/2f19cd9a9900e9a32934b9a4e6c166a89159ef9b))
+* **user-service:** add admin tools to inspect, replay and discard dead letters ([#698](https://github.com/BMogetta/recess/issues/698)) ([277e414](https://github.com/BMogetta/recess/commit/277e41439f2870cb5ef8bdd80ef45fd08561d5f9))
+* **user-service:** audit every admin action with actor, target and reason ([#689](https://github.com/BMogetta/recess/issues/689)) ([74551cf](https://github.com/BMogetta/recess/commit/74551cfb148ceacc57cda52206aa662173b3149b))
+* **user-service:** list the caller's blocked players ([#621](https://github.com/BMogetta/recess/issues/621)) ([67a2294](https://github.com/BMogetta/recess/commit/67a2294e7dcae79bd81ea8e6e884fb8fff80ce6f))
+* **user-service:** store in-app feedback and list it for admins ([#657](https://github.com/BMogetta/recess/issues/657)) ([80a5d32](https://github.com/BMogetta/recess/commit/80a5d328c2aa33a8ce18b06811a5ae7fee38b04b))
+
+
+### Bug Fixes
+
+* **auth-service:** validate the bot-login body and check every body route ([#606](https://github.com/BMogetta/recess/issues/606)) ([2daac91](https://github.com/BMogetta/recess/commit/2daac91e52ed7622a7391f15e324573d2326cf39))
+* **deps:** upgrade Go to 1.27 across all modules ([#743](https://github.com/BMogetta/recess/issues/743)) ([02963d8](https://github.com/BMogetta/recess/commit/02963d8d0d729cc7a60bd25ccfb787607ab4cf8a))
+* **game-server:** connect every service and Asynq to Redis as its own ACL user ([#792](https://github.com/BMogetta/recess/issues/792)) ([eefaa2e](https://github.com/BMogetta/recess/commit/eefaa2eaa571bd7a5bf7cedb273cce43c4e726b0))
+* **game-server:** escape untrusted values before they reach log lines ([#807](https://github.com/BMogetta/recess/issues/807)) ([5bc87c6](https://github.com/BMogetta/recess/commit/5bc87c6f5822ebc7e0acd5ea185340c2e7929122))
+* rate-limit every player write endpoint per caller ([#688](https://github.com/BMogetta/recess/issues/688)) ([8b1d092](https://github.com/BMogetta/recess/commit/8b1d0928d09c10df11d0ea38eeaf3ed6f07f9a97))
+* **user-service:** clear the friendship in both directions when blocking ([#683](https://github.com/BMogetta/recess/issues/683)) ([ac7939b](https://github.com/BMogetta/recess/commit/ac7939bdbda4921cfc0baf555bc00ade46f95c0f))
+* **user-service:** return an empty array for players without achievements ([#636](https://github.com/BMogetta/recess/issues/636)) ([1517889](https://github.com/BMogetta/recess/commit/1517889f77ea888e2f314591aa8fc42ced22d0ea))
+* **user-service:** serve achievement definitions without auth ([#598](https://github.com/BMogetta/recess/issues/598)) ([a93d359](https://github.com/BMogetta/recess/commit/a93d35963873d93b37b6f0100eb92684229981ba))
+
+
+### Refactors
+
+* run Go services on distroless images ([#614](https://github.com/BMogetta/recess/issues/614)) ([8754d0f](https://github.com/BMogetta/recess/commit/8754d0f5ea16e3c6fad1ce87101cabe2ba0da9a2))
+
 ## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.6.0-alpha.1...user-service-v0.7.0-alpha.1) (2026-12-30)
 
 
