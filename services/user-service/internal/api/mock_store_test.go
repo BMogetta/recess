@@ -764,6 +764,10 @@ func (m *mockStore) GetPresenceVisibility(_ context.Context, ids []uuid.UUID) (m
 	return out, nil
 }
 
+func (m *mockStore) ListActivityFriends(_ context.Context, _ uuid.UUID) ([]uuid.UUID, []uuid.UUID, error) {
+	return nil, nil, nil
+}
+
 func (m *mockStore) RecordRemoteAudit(_ context.Context, e store.RemoteAuditEntry) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

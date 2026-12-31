@@ -59,7 +59,7 @@ Rules are the `traefik.http.routers.*` labels in `docker-compose*.yml`;
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service |
 | 50 | `/api/v1/players/{id}/notifications`, `/api/v1/notifications/*` | notification-service |
 | 50 | `/api/v1/queue` | match-service |
-| 10 | `/api` (catchall) | game-server |
+| 10 | `/api` (catchall) | game-server (includes `/api/v1/players/{id}/friend-games`, named so it does not match the user-service `friends` rule) |
 | 1 | `/` (catchall) | frontend |
 
 Grafana and Unleash are routed by host (`GRAFANA_HOST`, `UNLEASH_HOST`), not
@@ -192,6 +192,7 @@ proposal and make no call.
 | `CanInviteToGame` | none yet, reserved (see below) |
 | `CanSendDirectMessage` | chat-service |
 | `GetAvatars` | game-server, chat-service, rating-service (through `avatar.Lookup`) |
+| `ListActivityFriends` | game-server |
 
 ```protobuf
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
@@ -200,7 +201,21 @@ rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisi
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
 rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse)
 rpc GetAvatars(GetAvatarsRequest)   returns (GetAvatarsResponse)
+rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriendsResponse)
 ```
+
+**ListActivityFriends.** Called by game-server for
+`GET /api/v1/players/{id}/friend-games` (the friends panel's "Playing" line
+and Watch action), with a 2 s deadline. Request: `player_id` (invalid UUID
+is `InvalidArgument`). Response: `friend_ids`, the accepted friends whose
+game activity the player may see: friends who stored
+`show_online_status: false` and friends in a block with the player (either
+direction) are left out; and `blocked_ids`, every player in a block with
+the player in either direction, so game-server withholds Watch from a room
+that seats one. Database failures return `Internal`. game-server answers
+503 when the call fails, so the panel shows nobody as playing rather than
+guessing. game-server never reads `users.friendships` or
+`player_settings` itself.
 
 **GetAvatars.** Called by game-server (room views), chat-service (room chat
 history, DM conversations) and rating-service (leaderboard) to put avatars
@@ -298,6 +313,9 @@ WS event. Synchronous.
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
 directly. Synchronous because the upgrade decision depends on it.
+`spectators_allowed` is the room's `allow_spectators` setting, except that
+it is always false for a ranked room (`session_mode` setting or session
+mode `ranked`): ranked games are never watched while they run.
 
 **GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
 of a room on connect. Returns the seated player IDs ordered by seat.

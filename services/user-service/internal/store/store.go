@@ -323,6 +323,11 @@ type Store interface {
 	// GetPresenceVisibility returns show_online_status per player (default
 	// true).
 	GetPresenceVisibility(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	// ListActivityFriends returns the accepted friends of playerID whose
+	// game activity playerID may see (show_online_status not false, no
+	// block either way), and every player in a block with playerID either
+	// way.
+	ListActivityFriends(ctx context.Context, playerID uuid.UUID) (friends, blocked []uuid.UUID, err error)
 	// RecordRemoteAudit writes an audit:record task from another service,
 	// once per event_id (dm_read repeats widen the row's page range).
 	RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error)

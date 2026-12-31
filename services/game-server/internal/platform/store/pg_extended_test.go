@@ -430,6 +430,66 @@ func TestGetActiveSessionByRoom(t *testing.T) {
 	}
 }
 
+func TestListPlayersInGame(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	owner, guest, room := setupRoom(t, s)
+	_, idle, _ := setupRoom(t, s)
+	session := createSession(t, s, room.ID)
+	if err := s.UpdateRoomStatus(ctx, room.ID, store.RoomStatusInProgress); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRoomSetting(ctx, room.ID, "allow_spectators", "yes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRoomSetting(ctx, room.ID, "session_mode", "ranked"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.ListPlayersInGame(ctx, []uuid.UUID{owner.ID, guest.ID, idle.ID, uuid.New()})
+	if err != nil {
+		t.Fatalf("ListPlayersInGame: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d entries, want 2 (waiting room and unknown player excluded): %+v", len(got), got)
+	}
+	for _, g := range got {
+		if g.RoomID != room.ID || g.GameID != "tictactoe" {
+			t.Errorf("entry %+v: wrong room or game", g)
+		}
+		if !g.AllowSpectators || g.Private || g.Mode != store.SessionModeRanked {
+			t.Errorf("entry %+v: settings not read (want spectators, public, ranked)", g)
+		}
+		if len(g.SeatedPlayerIDs) != 2 || g.SeatedPlayerIDs[0] != owner.ID || g.SeatedPlayerIDs[1] != guest.ID {
+			t.Errorf("entry %+v: seated players %v", g, g.SeatedPlayerIDs)
+		}
+	}
+
+	// A player who withdrew is no longer in the game; the others still are.
+	if err := s.RecordWithdrawal(ctx, session.ID, guest.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.ListPlayersInGame(ctx, []uuid.UUID{owner.ID, guest.ID})
+	if err != nil {
+		t.Fatalf("ListPlayersInGame after withdrawal: %v", err)
+	}
+	if len(got) != 1 || got[0].PlayerID != owner.ID || len(got[0].SeatedPlayerIDs) != 2 {
+		t.Fatalf("after withdrawal: %+v, want only the owner, with both still seated", got)
+	}
+
+	if err := s.FinishSession(ctx, session.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.ListPlayersInGame(ctx, []uuid.UUID{owner.ID, guest.ID})
+	if err != nil {
+		t.Fatalf("ListPlayersInGame after finish: %v", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("finished session still listed: %+v", got)
+	}
+}
+
 func TestSuspendAndResumeSession(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()

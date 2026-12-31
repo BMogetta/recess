@@ -5,6 +5,8 @@
 //          chat-service (DM permission, CanSendDirectMessage)
 //          game-server, chat-service, rating-service (avatars for the player
 //                        lists they serve, GetAvatars)
+//          game-server (the friends a player may see in a game,
+//                       ListActivityFriends)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -53,6 +55,13 @@ service UserService {
   // Callers treat an error as "no avatars" and still serve the list; the
   // frontend then shows the same default.
   rpc GetAvatars(GetAvatarsRequest) returns (GetAvatarsResponse);
+
+  // ListActivityFriends returns, for one player, the accepted friends whose
+  // game activity that player may see (friends who show their online status,
+  // with no block either way), and every player in a block with them either
+  // way. game-server calls it to list the games of a player's friends and to
+  // withhold the Watch action from rooms seating a blocked player.
+  rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriendsResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -126,4 +135,15 @@ message GetAvatarsRequest {
 
 message GetAvatarsResponse {
   map<string, AvatarSpec> avatars = 1; // player UUID -> spec
+}
+
+// --- Friend activity ---------------------------------------------------------
+
+message ListActivityFriendsRequest {
+  string player_id = 1; // UUID
+}
+
+message ListActivityFriendsResponse {
+  repeated string friend_ids  = 1; // UUIDs: visible accepted friends
+  repeated string blocked_ids = 2; // UUIDs: a block with player_id either way
 }

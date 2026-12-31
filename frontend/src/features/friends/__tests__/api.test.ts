@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { blocks, dmConversations, friends, players, presence } from '../api'
+import { blocks, dmConversations, friendGames, friends, players, presence } from '../api'
 
 vi.mock('@/lib/telemetry', () => ({
   tracer: {
@@ -51,6 +51,19 @@ describe('players', () => {
     mockFetch.mockResolvedValue(json({ id: 'p1', username: 'alice' }))
     await players.search('ali ce')
     expect(lastCall().url).toContain('/players/search?username=ali%20ce')
+  })
+})
+
+describe('friendGames', () => {
+  it('list fetches GET and validates the games', async () => {
+    const games = [
+      { player_id: 'f1', game_id: 'borderwatch', watchable: true, room_id: 'r1' },
+      { player_id: 'f2', game_id: 'rootaccess', watchable: false },
+    ]
+    mockFetch.mockResolvedValue(json(games))
+    await expect(friendGames.list('p1')).resolves.toEqual(games)
+    expect(lastCall().url).toContain('/players/p1/friend-games')
+    expect(lastCall().method).toBe('GET')
   })
 })
 

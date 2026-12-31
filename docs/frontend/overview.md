@@ -180,6 +180,17 @@ at once and closes an open panel, since its anchor is gone. At 640px and
 below, header placement tightens the header icon gaps and visually hides the
 RECESS wordmark so the row still fits a 320px phone.
 
+While the panel is open it polls `GET /api/v1/players/{id}/friend-games`
+every 15 seconds (with presence). A friend in a game gets an accent presence
+dot with a ring and a "Playing <game>" line under their name; when the
+answer carries a `room_id` the row also shows a labelled Watch link, which
+closes the panel and opens `/rooms/<room_id>` (a modified click opens a new
+tab and keeps the panel). A failed refresh shows nobody as playing instead
+of keeping the last answer. The room page then joins as a
+spectator and moves to the running game, as for any spectator. The server
+decides who shows as playing and which games may be watched (see "Watching
+friends' games" in `docs/security.md`).
+
 Each friend row (`FriendItem`) shows one visible action, a chat icon button
 that opens the DM conversation. The avatar and name are a single link to the
 friend's profile, and following it closes the panel. Remove (trash icon) and

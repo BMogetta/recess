@@ -119,6 +119,7 @@ func NewRouter(
 		r.Get("/players/{playerID}/stats", handleGetPlayerStats(st))
 		r.Get("/players/{playerID}/stats/games", handleListPlayerGameStats(st))
 		r.Get("/players/{playerID}/matches", handleListPlayerMatches(st))
+		r.Get("/players/{playerID}/friend-games", handleListFriendGames(lobbyService))
 		r.With(roomCreateLimit, validate("create_room.request"), idem).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
 		r.Get("/rooms", handleListRooms(lobbyService))
 		r.Get("/rooms/{roomID}", handleGetRoom(lobbyService))

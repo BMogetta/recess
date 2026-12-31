@@ -152,6 +152,33 @@ func TestIsParticipant_SpectatorsAllowed(t *testing.T) {
 	}
 }
 
+// A ranked room never admits spectators while it runs, even when its
+// allow_spectators setting says yes: by room setting or by session mode.
+func TestIsParticipant_RankedNeverAllowsSpectators(t *testing.T) {
+	h, st := newTestHandler()
+
+	bySetting := uuid.New()
+	st.RoomSettings[bySetting] = map[string]string{"allow_spectators": "yes", "session_mode": "ranked"}
+
+	bySession := uuid.New()
+	st.RoomSettings[bySession] = map[string]string{"allow_spectators": "yes"}
+	sid := uuid.New()
+	st.Sessions[sid] = store.GameSession{ID: sid, RoomID: bySession, Mode: store.SessionModeRanked}
+
+	for name, roomID := range map[string]uuid.UUID{"setting": bySetting, "session": bySession} {
+		resp, err := h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+			RoomId:   roomID.String(),
+			PlayerId: uuid.NewString(),
+		})
+		if err != nil {
+			t.Fatalf("%s: IsParticipant: %v", name, err)
+		}
+		if resp.SpectatorsAllowed {
+			t.Errorf("%s: spectators_allowed = true for a ranked room", name)
+		}
+	}
+}
+
 func TestIsParticipant_MissingFields(t *testing.T) {
 	h, _ := newTestHandler()
 

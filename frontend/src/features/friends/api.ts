@@ -3,6 +3,7 @@ import {
   type DmConversation,
   type FriendshipView,
   listBlockedPlayersResponseSchema,
+  listFriendGamesResponseSchema,
   type PlayerSearchResult,
 } from '@/lib/schema-generated.zod'
 
@@ -10,6 +11,7 @@ import {
 // Preserve existing name casing used by consumers.
 export type {
   DmConversation as DMConversation,
+  FriendGame,
   FriendshipView,
   PlayerSearchResult,
 } from '@/lib/schema-generated.zod'
@@ -51,6 +53,17 @@ export const friends = {
       method: 'DELETE',
       body: JSON.stringify({}),
     }),
+}
+
+// --- Friends' games -----------------------------------------------------------
+
+export const friendGames = {
+  /**
+   * The live games of the caller's friends. Friends who hide their online
+   * status are left out; room_id is only set when the caller may watch.
+   */
+  list: (playerId: string) =>
+    validatedRequest(listFriendGamesResponseSchema, `/players/${playerId}/friend-games`),
 }
 
 // --- DM conversations --------------------------------------------------------

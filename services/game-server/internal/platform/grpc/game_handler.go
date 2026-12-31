@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -99,9 +100,23 @@ func (h *GameHandler) IsParticipant(ctx context.Context, req *gamev1.IsParticipa
 		return nil, status.Errorf(codes.Internal, "get room settings: %v", err)
 	}
 
+	// A ranked room is never watched while it runs, whatever its
+	// allow_spectators setting: a spectator could relay the game to a player.
+	ranked := settings["session_mode"] == string(store.SessionModeRanked)
+	if !ranked {
+		session, err := h.st.GetActiveSessionByRoom(ctx, roomID)
+		switch {
+		case err == nil:
+			ranked = session.Mode == store.SessionModeRanked
+		case !errors.Is(err, pgx.ErrNoRows):
+			// Fail closed: ws-gateway refuses the socket when this call errors.
+			return nil, status.Errorf(codes.Internal, "get active session: %v", err)
+		}
+	}
+
 	return &gamev1.IsParticipantResponse{
 		IsParticipant:     isParticipant,
-		SpectatorsAllowed: settings["allow_spectators"] == "yes",
+		SpectatorsAllowed: settings["allow_spectators"] == "yes" && !ranked,
 	}, nil
 }
 

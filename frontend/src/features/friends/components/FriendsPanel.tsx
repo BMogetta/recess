@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type Ref, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { friends, players, presence } from '@/features/friends/api'
+import { friendGames, friends, players, presence } from '@/features/friends/api'
+import { gameRegistry } from '@/features/lobby/api'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { keys } from '@/lib/queryClient'
 import { useAppStore } from '@/stores/store'
@@ -10,7 +11,7 @@ import { focusAnchor, type Placement, Popover, type PopoverAnchor } from '@/ui/p
 import { useToast } from '@/ui/Toast'
 import { catchToAppError } from '@/utils/errors'
 import { testId } from '@/utils/testId'
-import { FriendItem } from './FriendItem'
+import { FriendItem, type FriendPlaying } from './FriendItem'
 import styles from './FriendsPanel.module.css'
 import { PendingRequestItem } from './PendingRequestItem'
 
@@ -76,6 +77,31 @@ export function FriendsPanel({
     enabled: friendIds.length > 0,
     refetchInterval: 15_000,
   })
+
+  // Which friends are in a game, and which of those games may be watched.
+  // The server leaves out friends who hide their online status.
+  const gamesQuery = useQuery({
+    queryKey: keys.friendGames(player.id),
+    queryFn: () => friendGames.list(player.id),
+    enabled: friendIds.length > 0,
+    refetchInterval: 15_000,
+  })
+  // A failed refresh shows nobody as playing instead of keeping stale games
+  // (and room ids) from the last good answer.
+  const gamesList = gamesQuery.isError ? [] : (gamesQuery.data ?? [])
+  const { data: gameInfos = [] } = useQuery({
+    queryKey: keys.games(),
+    queryFn: gameRegistry.list,
+    enabled: gamesList.length > 0,
+  })
+  const playingMap = new Map<string, FriendPlaying>()
+  for (const g of gamesList) {
+    const info = gameInfos.find(i => i.id === g.game_id)
+    playingMap.set(g.player_id, {
+      gameName: t(`lobby.gameNames.${g.game_id}`, { defaultValue: info?.name ?? g.game_id }),
+      roomId: g.watchable ? g.room_id : undefined,
+    })
+  }
 
   const safeFriends = friendsList ?? []
   const safePending = pendingList ?? []
@@ -231,6 +257,7 @@ export function FriendsPanel({
                 username={f.friend_username}
                 avatar={f.friend_avatar}
                 online={onlineMap[f.friend_id] ?? false}
+                playing={playingMap.get(f.friend_id)}
                 onDM={onOpenDM}
                 onRemove={id => {
                   setPendingId(id)
@@ -238,6 +265,7 @@ export function FriendsPanel({
                 }}
                 onBlock={(id, username, avatar) => block({ targetId: id, username, avatar })}
                 onOpenProfile={onClose}
+                onWatch={onClose}
                 removePending={pendingId === f.friend_id}
                 blockPending={blockPending}
               />

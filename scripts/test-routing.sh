@@ -75,6 +75,8 @@ echo "game-server (catchall /api):"
 check     "GET /api/v1/games"             401 GET  "/api/v1/games"
 check     "GET /api/v1/bots/profiles"     401 GET  "/api/v1/bots/profiles"
 check     "GET /api/v1/sessions/{id}"     401 GET  "/api/v1/sessions/$FAKE_UUID"
+# Must not match user-service's .../friends rule.
+check     "GET /api/v1/players/{id}/friend-games" 401 GET "/api/v1/players/$FAKE_UUID/friend-games"
 check     "GET /api/v1/admin/stats"      401 GET  "/api/v1/admin/stats"
 echo ""
 

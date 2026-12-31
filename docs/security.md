@@ -363,6 +363,9 @@ presence is part of play there.
   (envelope flag `p`), so spectators never receive them. The snapshot a
   participant gets on joining a room lists only that room's players and
   ignores the setting.
+- `GET /api/v1/players/{id}/friend-games` (game-server, owner only) never
+  lists such a friend as playing. The friends panel's "Playing" line and
+  Watch action come from it.
 
 ws-gateway reads the setting from user-service
 (`user.v1.UserService/GetPresenceVisibility`) through a per-replica cache
@@ -373,6 +376,27 @@ grey dot, failing open would expose someone who asked not to be seen.
 Failed lookups are not cached and are counted in
 `recess_ws_presence_visibility_failures_total`. The `presence:{player_id}`
 key itself is written regardless of the setting.
+
+### Watching friends' games
+
+The friends panel lists the live games of the caller's friends from
+`GET /api/v1/players/{id}/friend-games`. game-server serves it only to the
+player in the path (403 otherwise) and takes the friend list from
+user-service (`ListActivityFriends`), which leaves out friends who hide
+their online status and friends in a block with the caller. A game carries
+a `room_id`, and the panel a Watch action, only when the caller may watch
+it: the room allows spectators, is public, is not ranked, seats nobody in a
+block with the caller and does not seat the caller. Otherwise the entry
+names only the game, so the list never hands out the id of a room the caller
+is not meant to watch.
+
+Watch opens the room as an ordinary spectator, so what a spectator receives
+is unchanged: ws-gateway still checks the room on subscribe, and game state
+is filtered per caller as for any spectator. The public, block and
+viewer-seated rules above apply to this list. Ranked games are never
+watched while they run: `IsParticipant` reports spectators not allowed for
+a ranked room whatever its `allow_spectators` setting, and fails (so ws-gateway refuses the socket) when it cannot read the room's
+session.
 
 ## Ownership Checks (Broken Access Control prevention)
 

@@ -35,6 +35,7 @@ export const keys = {
   dmHistory: (playerA: string, playerB: string) => ['dm', playerA, playerB, 'history'] as const,
   friends: (playerId: string) => ['friends', playerId] as const,
   friendsPending: (playerId: string) => ['friends', playerId, 'pending'] as const,
+  friendGames: (playerId: string) => ['friends', playerId, 'games'] as const,
   mutes: (playerId: string) => ['mutes', playerId] as const,
   blockedPlayers: (playerId: string) => ['blocked', playerId] as const,
   playerStats: (id: string) => ['players', id, 'stats'] as const,
