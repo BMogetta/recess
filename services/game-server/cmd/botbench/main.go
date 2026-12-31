@@ -11,7 +11,9 @@
 // run plays the configurations in the config file plus the two anchors
 // (random and greedy), writes <out>/<game>/<date>-<sha>.json and
 // regenerates the report. report regenerates the charts and README from
-// the committed results. analyze recomputes the statistics of existing
+// the committed results. Both also write the measured strength of each
+// built-in profile (internal/bot/strength/measured.json, which the add-bot
+// picker shows) when -out is the repository's benchmarks/bots. analyze recomputes the statistics of existing
 // results files from their games, in place.
 //
 // From the repo root, `make bench-bots GAME=<game> [CONFIG=<file>]` runs
@@ -40,6 +42,7 @@ import (
 	_ "github.com/recess/game-server/games/tictactoe"
 	"github.com/recess/game-server/internal/bot/bench"
 	"github.com/recess/game-server/internal/bot/bench/report"
+	"github.com/recess/game-server/internal/bot/strength"
 )
 
 func main() {
@@ -88,6 +91,7 @@ func runCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	strengthFile := strengthPath(context.Background(), *out)
 	if *configPath == "" {
 		*configPath = filepath.Join(dir, "configs", *game+".json")
 	}
@@ -160,7 +164,7 @@ func runCmd(args []string) error {
 	}
 	printSummary(res)
 	fmt.Println("wrote", path)
-	return regenerate(dir)
+	return regenerate(dir, strengthFile)
 }
 
 func reportCmd(args []string) error {
@@ -171,7 +175,7 @@ func reportCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	return regenerate(dir)
+	return regenerate(dir, strengthPath(context.Background(), *out))
 }
 
 func analyzeCmd(paths []string) error {
@@ -203,10 +207,22 @@ func analyzeCmd(paths []string) error {
 	return nil
 }
 
-func regenerate(dir string) error {
+// regenerate rewrites the charts and README under dir and, when
+// strengthFile is set, the measured strength file.
+func regenerate(dir, strengthFile string) error {
 	runs, err := report.Load(dir)
 	if err != nil {
 		return err
+	}
+	if strengthFile != "" {
+		raw, err := strength.Encode(report.Strength(runs))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(strengthFile, raw, 0o644); err != nil {
+			return err
+		}
+		fmt.Println("regenerated", strengthFile)
 	}
 	for _, f := range report.Generate(runs) {
 		path := filepath.Join(dir, filepath.FromSlash(f.Path))
@@ -252,6 +268,29 @@ func outDir(ctx context.Context, dir string) (string, error) {
 		return "", errors.New("not in a git checkout: pass -out")
 	}
 	return filepath.Join(strings.TrimSpace(string(top)), "benchmarks", "bots"), nil
+}
+
+// strengthPath returns where the measured strength file goes: the strength
+// package of this checkout, or nowhere when the results come from another
+// directory than the committed benchmarks.
+func strengthPath(ctx context.Context, out string) string {
+	top, err := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return ""
+	}
+	return strengthFileFor(strings.TrimSpace(string(top)), out)
+}
+
+// strengthFileFor is strengthPath for the checkout at top: out empty means
+// the default, top/benchmarks/bots (as `make bench-bots` passes explicitly).
+func strengthFileFor(top, out string) string {
+	if out != "" {
+		abs, err := filepath.Abs(out)
+		if err != nil || filepath.Clean(abs) != filepath.Join(top, "benchmarks", "bots") {
+			return ""
+		}
+	}
+	return filepath.Join(top, "services", "game-server", "internal", "bot", "strength", strength.FileName)
 }
 
 // gitState returns the HEAD commit and whether tracked files differ from it.

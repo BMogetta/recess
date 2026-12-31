@@ -11,6 +11,8 @@ const KNOWN_PROFILES = new Set(['easy', 'medium', 'hard', 'aggressive'])
 
 interface BotSectionProps {
   profiles: BotProfile[]
+  /** The room's game: picks each profile's measured strength for it. */
+  gameId?: string
   selectedProfile: string
   onSelectProfile: (name: string) => void
   onAdd: () => void
@@ -22,6 +24,7 @@ interface BotSectionProps {
 
 export function BotSection({
   profiles,
+  gameId,
   selectedProfile,
   onSelectProfile,
   onAdd,
@@ -42,6 +45,9 @@ export function BotSection({
       ? t(`bots.profile.${name}`)
       : name.charAt(0).toUpperCase() + name.slice(1)
   const known = KNOWN_PROFILES.has(selectedProfile)
+  // Measured by the bot benchmark; absent for a profile or game it did not rate.
+  const strengthOf = (p: BotProfile | undefined) => (gameId ? p?.strength?.[gameId] : undefined)
+  const selectedStrength = strengthOf(profiles.find(p => p.name === selectedProfile))
 
   return (
     <section className={styles.popoverSection}>
@@ -59,11 +65,19 @@ export function BotSection({
           aria-describedby={hintId}
           onChange={e => onSelectProfile(e.target.value)}
         >
-          {profiles.map(p => (
-            <option key={p.name} value={p.name}>
-              {profileName(p.name)}
-            </option>
-          ))}
+          {profiles.map(p => {
+            const strength = strengthOf(p)
+            return (
+              <option key={p.name} value={p.name}>
+                {strength
+                  ? t('room.botRatingOption', {
+                      name: profileName(p.name),
+                      rating: Math.round(strength.rating),
+                    })
+                  : profileName(p.name)}
+              </option>
+            )
+          })}
         </select>
         <button
           type='button'
@@ -77,6 +91,15 @@ export function BotSection({
       </div>
       <div id={hintId} className={styles.botHint} {...testId('add-bot-hint')}>
         {known && <p>{t(`room.botProfileHint.${selectedProfile}`)}</p>}
+        {selectedStrength && (
+          <p {...testId('add-bot-strength')}>
+            {t('room.botRatingHint', {
+              rating: Math.round(selectedStrength.rating),
+              low: Math.round(selectedStrength.low),
+              high: Math.round(selectedStrength.high),
+            })}
+          </p>
+        )}
         <p className={styles.botPreview}>
           {t('room.botJoinsAs', {
             name: botDisplayName(t, selectedProfile, nextBotNumber),

@@ -123,6 +123,23 @@ function roomPlayer(
   }
 }
 
+// Measured strength as the bot benchmark reports it (aggressive is not
+// benchmarked, so it has none).
+const BOT_STRENGTH: Record<string, BotProfile['strength']> = {
+  easy: {
+    rootaccess: { rating: 257, low: 132, high: 403 },
+    tictactoe: { rating: 1042, low: 913, high: 1191 },
+  },
+  medium: {
+    rootaccess: { rating: 271, low: 148, high: 409 },
+    tictactoe: { rating: 1217, low: 1075, high: 1383 },
+  },
+  hard: {
+    rootaccess: { rating: 327, low: 205, high: 466 },
+    tictactoe: { rating: 1250, low: 1109, high: 1407 },
+  },
+}
+
 export const BOT_PROFILES: BotProfile[] = (['easy', 'medium', 'hard', 'aggressive'] as const).map(
   (name, i) => ({
     name,
@@ -131,6 +148,7 @@ export const BOT_PROFILES: BotProfile[] = (['easy', 'medium', 'hard', 'aggressiv
     exploration_c: 1.4,
     aggressiveness: name === 'aggressive' ? 0.9 : 0.5,
     risk_aversion: 0.5,
+    strength: BOT_STRENGTH[name],
   }),
 )
 

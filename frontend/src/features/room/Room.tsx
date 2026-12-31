@@ -425,6 +425,7 @@ export function Room({ roomId }: { roomId: string }) {
         return (
           <BotSection
             profiles={botProfiles}
+            gameId={room.game_id}
             selectedProfile={selectedProfile}
             onSelectProfile={setSelectedProfile}
             onAdd={handleAddBot}

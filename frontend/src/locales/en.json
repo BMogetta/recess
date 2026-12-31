@@ -329,6 +329,8 @@
     "removeBotNamed": "Remove {{name}}",
     "botDifficulty": "Difficulty",
     "botJoinsAs": "Joins as {{name}}",
+    "botRatingOption": "{{name}} (rating {{rating}})",
+    "botRatingHint": "Measured rating {{rating}} in this game (95% range {{low}} to {{high}}). A bot playing random moves rates 0.",
     "botProfileHint": {
       "easy": "Plays loosely and makes mistakes. Good for learning the rules.",
       "medium": "A fair opponent that plans a few moves ahead.",
