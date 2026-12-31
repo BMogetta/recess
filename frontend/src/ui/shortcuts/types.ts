@@ -5,6 +5,7 @@ import type { AppHotkeys } from '@tanstack/react-hotkeys'
  * character shown as is (`+`, `0`, `?`).
  */
 export const NAMED_KEYS = {
+  alt: 'shortcuts.keys.alt',
   arrows: 'shortcuts.keys.arrows',
   cmd: 'shortcuts.keys.cmd',
   ctrl: 'shortcuts.keys.ctrl',

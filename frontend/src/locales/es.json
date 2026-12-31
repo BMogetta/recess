@@ -505,6 +505,20 @@
       "knownPlayable": "Las pistas muestran que se puede jugar ya",
       "winningMove": "Jugada ganadora",
       "blockingMove": "Bloquea la victoria de tu rival"
+    },
+    "handSort": {
+      "button": "Ordenar mano: {{mode}}",
+      "current": "(actual)",
+      "reorderNote": "Arrastrá una carta por tu mano, o presioná Alt con Izquierda o Derecha sobre una carta enfocada, para ponerla donde quieras.",
+      "moved": "Movida a la posición {{position}} de {{count}}",
+      "goods": "Por mercancía",
+      "modes": {
+        "drawn": "Como llegaron",
+        "value": "Por valor",
+        "suit": "Por facción",
+        "type": "Por tipo",
+        "manual": "Tu orden"
+      }
     }
   },
   "profile": {
@@ -1374,9 +1388,11 @@
       "ends": "Saltar a la primera o la última carta de tu mano",
       "title": "Mano",
       "card": "Elegir la carta {{n}} de tu mano",
-      "cards": "Elegir una carta de tu mano por su posición, la 1 es la de más a la izquierda (pulsá de nuevo para jugarla si el juego lo permite)"
+      "cards": "Elegir una carta de tu mano por su posición, la 1 es la de más a la izquierda (pulsá de nuevo para jugarla si el juego lo permite)",
+      "reorder": "Mover la carta enfocada a la izquierda o a la derecha en tu mano"
     },
     "keys": {
+      "alt": "Alt",
       "arrows": "Flechas",
       "cmd": "Cmd",
       "ctrl": "Ctrl",

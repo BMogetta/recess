@@ -42,6 +42,29 @@ function SelectableHand({
   )
 }
 
+/** Hand whose order the test owns, like a game using useHandOrder. */
+function ReorderHand({ onReorder }: { onReorder: (id: string, to: number) => void }) {
+  const [order, setOrder] = useState(cards)
+  return (
+    <CardHand
+      cards={order}
+      renderCard={renderCard}
+      onPlay={() => {}}
+      onReorder={(id, to) => {
+        onReorder(id, to)
+        setOrder(o => {
+          const card = o.find(c => c.id === id) as CardEntry<TestCard>
+          const rest = o.filter(c => c.id !== id)
+          rest.splice(to, 0, card)
+          return rest
+        })
+      }}
+      movedLabel={(p, n) => `Moved to ${p} of ${n}`}
+      toolbar={<button type='button'>Sort</button>}
+    />
+  )
+}
+
 /** Hand with a multi-selection owned by the test. */
 function MultiHand({ onPlay }: { onPlay: () => void }) {
   const [ids, setIds] = useState<string[]>([])
@@ -201,6 +224,68 @@ describe('CardHand', () => {
       // Baron moved into slot 1: it is not inspected just for taking the place.
       const baron = document.querySelector('[data-card-id="b"]')
       expect(Number((baron as HTMLElement).style.zIndex)).toBe(2)
+    })
+  })
+
+  describe('reordering', () => {
+    it('moves the focused card with Alt + arrows, keeps focus on it and announces it', async () => {
+      const onReorder = vi.fn()
+      render(<ReorderHand onReorder={onReorder} />)
+      const guard = screen.getByRole('button', { name: /Guard/ })
+      guard.focus()
+      fireEvent.keyDown(guard, { key: 'ArrowRight', altKey: true })
+      expect(onReorder).toHaveBeenCalledWith('g', 1)
+      const order = [...document.querySelectorAll('[data-card-id]')].map(el =>
+        el.getAttribute('data-card-id'),
+      )
+      expect(order).toEqual(['p', 'g', 'b'])
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: /Guard/ }))
+      expect(await screen.findByText('Moved to 2 of 3')).toBeInTheDocument()
+    })
+
+    it('does nothing past the ends and keeps plain arrows for moving focus', () => {
+      const onReorder = vi.fn()
+      render(<ReorderHand onReorder={onReorder} />)
+      const guard = screen.getByRole('button', { name: /Guard/ })
+      fireEvent.keyDown(guard, { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyDown(guard, { key: 'ArrowRight' })
+      expect(onReorder).not.toHaveBeenCalled()
+    })
+
+    it('renders the toolbar only for a hand with cards', () => {
+      const { unmount } = render(<ReorderHand onReorder={vi.fn()} />)
+      expect(screen.getByRole('button', { name: 'Sort' })).toBeInTheDocument()
+      unmount()
+      render(
+        <CardHand
+          cards={[]}
+          renderCard={renderCard}
+          toolbar={<button type='button'>Sort</button>}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: 'Sort' })).not.toBeInTheDocument()
+    })
+
+    it('keeps cards focusable and reorderable off-turn, but not playable', () => {
+      const onReorder = vi.fn()
+      const onPlay = vi.fn()
+      render(
+        <CardHand
+          cards={cards}
+          renderCard={renderCard}
+          onPlay={onPlay}
+          inactive={true}
+          onReorder={onReorder}
+          reorderHint='Use Alt and arrows'
+        />,
+      )
+      const guard = screen.getByRole('button', { name: /Guard/ })
+      expect(guard).toHaveAttribute('aria-disabled', 'true')
+      fireEvent.click(guard)
+      expect(onPlay).not.toHaveBeenCalled()
+      fireEvent.keyDown(guard, { key: 'ArrowRight', altKey: true })
+      expect(onReorder).toHaveBeenCalledWith('g', 1)
+      expect(screen.getByRole('group')).toHaveAccessibleDescription('Use Alt and arrows')
     })
   })
 })

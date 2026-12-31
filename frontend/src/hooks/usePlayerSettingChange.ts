@@ -19,6 +19,20 @@ function saveSettingsToCache(settings: ResolvedSettings) {
 }
 
 /**
+ * The toast API, or null outside a ToastProvider: in-game controls save
+ * settings too, and game components render without the app shell in tests.
+ * `useToast` reads its context before it throws, so the hook order holds.
+ */
+function useOptionalToast(): ReturnType<typeof useToast> | null {
+  try {
+    // biome-ignore lint/correctness/useHookAtTopLevel: always called once; only its throw is caught
+    return useToast()
+  } catch {
+    return null
+  }
+}
+
+/**
  * Changes one player setting: optimistic store update, local cache write and
  * a debounced backend sync (600ms after the last change). Each sync sends the
  * full current settings, so rapid changes never write a partial map.
@@ -26,7 +40,7 @@ function saveSettingsToCache(settings: ResolvedSettings) {
 export function usePlayerSettingChange() {
   const playerId = useAppStore(s => s.player?.id)
   const updateSetting = useSettingsStore(s => s.updateSetting)
-  const toast = useToast()
+  const toast = useOptionalToast()
 
   const syncToBackend = useDebouncedCallback(
     async (next: PlayerSettingMap) => {
@@ -35,7 +49,7 @@ export function usePlayerSettingChange() {
         .update(playerId, next)
         .then(r => [null, r] as const)
         .catch(e => [catchToAppError(e), null] as const)
-      if (err) toast.showError(err)
+      if (err) toast?.showError(err)
     },
     // Flush on unmount: a picker or chat that closes within the wait must
     // still save, or the next boot would restore the old value.

@@ -137,6 +137,12 @@ gzips it, since a new package version gets a new path. frimousse also keeps
 the parsed data in localStorage and checks it against the server with a HEAD
 request (ETag) at most once per browser session.
 
+The hand sort setting (`hand_sort`) maps a card game id to how the player's
+own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only
+the sorts that fit it). `useHandOrder` in `src/ui/cards/` reads and saves it
+from the sort menu above the hand; a drag or keyboard reorder is per table and
+never stored.
+
 The friends entry setting (`friends_entry`: `floating` by default, or
 `header`) picks where friends open from. `FriendsLayer`
 (`src/features/friends/components/FriendsLayer.tsx`, mounted by the root

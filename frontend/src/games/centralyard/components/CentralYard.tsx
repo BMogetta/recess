@@ -5,7 +5,17 @@ import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
 import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
-import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import {
+  type CardEntry,
+  CardHand,
+  CardPile,
+  CardTable,
+  CardZone,
+  HandSortMenu,
+  type HandSortMode,
+  OpponentHand,
+  useHandOrder,
+} from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
 import { useGameHotkeys } from '@/ui/shortcuts'
@@ -67,6 +77,14 @@ interface Props {
 
 const renderBack = () => <CardBack />
 
+const CY_SORT_MODES: readonly HandSortMode[] = ['drawn', 'type', 'value', 'manual']
+
+/** Goods in the yard's order, then bribed guards. */
+function cardOrder(card: CardName): number {
+  const i = (GOODS as readonly string[]).indexOf(card)
+  return i < 0 ? GOODS.length : i
+}
+
 /** Central Yard renderer. @package */
 export function CentralYard({
   state,
@@ -124,6 +142,18 @@ export function CentralYard({
       .join('. ')
     return { ...e, hint, label: label || undefined }
   })
+
+  // By goods: the yard's goods order, guards last. By value: the good whose
+  // next token is worth most first.
+  const handOrder = useHandOrder(
+    'centralyard',
+    handEntries,
+    {
+      type: c => [cardOrder(c)],
+      value: c => [-(state.goods_tokens[c]?.[0] ?? -1), cardOrder(c)],
+    },
+    CY_SORT_MODES,
+  )
 
   function toggleHand(entry: CardEntry<CardName> | null) {
     if (!isMyTurn || pending) return
@@ -523,7 +553,7 @@ export function CentralYard({
             ) : (
               <div className={styles.handWrap}>
                 <CardHand
-                  cards={handEntries}
+                  cards={handOrder.cards}
                   renderCard={(c, entry) => (
                     <CardFace
                       card={c}
@@ -540,6 +570,17 @@ export function CentralYard({
                     selectedHandIds.includes(e.id) ? t('centralyard.selected') : null
                   }
                   emptyLabel={t('centralyard.handEmpty')}
+                  onReorder={handOrder.reorder}
+                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                  reorderHint={t('game.handSort.reorderNote')}
+                  toolbar={
+                    <HandSortMenu
+                      mode={handOrder.mode}
+                      modes={handOrder.modes}
+                      onChange={handOrder.setMode}
+                      labels={{ type: t('game.handSort.goods') }}
+                    />
+                  }
                 />
               </div>
             )}

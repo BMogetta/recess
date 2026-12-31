@@ -62,6 +62,17 @@ describe('CentralYard', () => {
     expect(screen.getByTestId('card-hand').querySelector('[data-hint]')).toBeNull()
   })
 
+  it('offers its own hand sorts and remembers the pick for Central Yard', async () => {
+    const user = userEvent.setup()
+    renderScenario('sellBonus')
+    await user.click(screen.getByTestId('hand-sort-trigger'))
+    const names = screen.getAllByRole('menuitem').map(i => i.textContent?.replace('✓', '').trim())
+    expect(names).toEqual(['As drawn (current)', 'By goods', 'By value', 'Your order'])
+    await user.click(screen.getByRole('menuitem', { name: 'By goods' }))
+    expect(useSettingsStore.getState().settings.hand_sort).toEqual({ centralyard: 'type' })
+    expect(screen.getByTestId('hand-sort-trigger')).toHaveAccessibleName('Sort hand: By goods')
+  })
+
   it('shows the opponent hand as a count and hides bonus values', () => {
     renderScenario('sellBonus')
     expect(screen.getByRole('group', { name: "warden's hand, 2 cards" })).toBeInTheDocument()

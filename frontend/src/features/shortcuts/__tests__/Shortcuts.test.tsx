@@ -260,7 +260,7 @@ describe('ShortcutsOverlay', () => {
     try {
       await openFor('rootaccess')
       expect(screen.getByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument()
-      expect(screen.getByText('Flecha izquierda')).toBeInTheDocument()
+      expect(screen.getAllByText('Flecha izquierda').length).toBeGreaterThan(0)
       expect(screen.getByText('Abrir o cerrar tus mensajes')).toBeInTheDocument()
     } finally {
       await i18n.changeLanguage('en')

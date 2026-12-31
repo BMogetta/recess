@@ -29,6 +29,15 @@ export { CardPile } from './CardPile'
 export { CardZone } from './CardZone'
 export { FitText, type FitTextProps } from './FitText'
 export { FIT_MIN_PX, fitsBox, minScaleFor, searchFitScale } from './fitMath'
+export { HandSortMenu } from './HandSortMenu'
+export {
+  dropIndex,
+  type HandSortKey,
+  type HandSortKeys,
+  type HandSortMode,
+  moveId,
+  orderHand,
+} from './handOrder'
 export { OpponentHand } from './OpponentHand'
 export { CARD_HAND_NAV_SHORTCUTS, HAND_HOTKEYS, useHandHotkeys } from './shortcuts'
 export { matchStableIds } from './stableIds'
@@ -46,3 +55,4 @@ export type {
   CardZoneProps,
   OpponentHandProps,
 } from './types'
+export { type HandOrder, useHandOrder } from './useHandOrder'

@@ -1,5 +1,5 @@
 import { HotkeyManager } from '@tanstack/react-hotkeys'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { borderwatchFixture } from '@/features/devtools/games-preview/borderwatchFixtures'
@@ -437,7 +437,14 @@ describe('Borderwatch', () => {
   it('does not accept input on the opponent turn', () => {
     const { onMove } = renderState('opponentTurn')
     expect(screen.getByTestId('bw-hint')).toHaveTextContent('Waiting for marshal.')
-    expect(hand().queryAllByRole('button')).toHaveLength(0)
+    // Cards stay focusable for reordering, but say they cannot be played.
+    const cards = hand()
+      .getAllByRole('button')
+      .filter(b => b.getAttribute('data-testid') !== 'hand-sort-trigger')
+    expect(cards.length).toBeGreaterThan(0)
+    for (const c of cards) expect(c).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(cards[0])
+    expect(screen.queryByTestId('bw-cancel')).not.toBeInTheDocument()
     expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
     expect(onMove).not.toHaveBeenCalled()
   })
@@ -513,6 +520,54 @@ describe('Borderwatch', () => {
         />,
       )
       expect(document.querySelector('[data-hint]')).toBeNull()
+    })
+  })
+
+  describe('sorting the hand', () => {
+    afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+    const cardNames = () =>
+      hand()
+        .getAllByRole('button')
+        .filter(b => !b.getAttribute('data-testid')?.startsWith('hand-sort'))
+        .map(
+          b =>
+            b.textContent?.match(/(Crimson|Sapphire|Emerald|Amber|Purple|Slate) \d|Defector/)?.[0],
+        )
+
+    it('sorts by value from the menu and remembers it for Borderwatch', async () => {
+      const user = userEvent.setup()
+      renderState('mid')
+      await user.click(screen.getByTestId('hand-sort-trigger'))
+      await user.click(screen.getByRole('menuitem', { name: 'By value' }))
+      expect(cardNames()).toEqual([
+        'Amber 3',
+        'Emerald 5',
+        'Slate 5',
+        'Crimson 6',
+        'Sapphire 6',
+        'Purple 8',
+        'Defector',
+      ])
+      expect(useSettingsStore.getState().settings.hand_sort).toEqual({ borderwatch: 'value' })
+    })
+
+    it('keeps the selection on the card when the hand is reordered', async () => {
+      const user = userEvent.setup()
+      renderState('mid')
+      const crimson = hand().getByRole('button', { name: 'Crimson 6' })
+      await user.click(crimson)
+      expect(screen.getByTestId('bw-hint')).toHaveTextContent('Crimson 6')
+      crimson.focus()
+      await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+      expect(cardNames().slice(0, 2)).toEqual(['Sapphire 6', 'Crimson 6'])
+      expect(hand().getByRole('button', { name: 'Crimson 6' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByTestId('bw-hint')).toHaveTextContent('Crimson 6')
+      // The player's own order is per table: the stored sort is untouched.
+      expect(useSettingsStore.getState().settings.hand_sort).toEqual({})
     })
   })
 
