@@ -7,8 +7,9 @@ queries locally.
 
 `shared/db/indexes_test.go` applies the full migration chain to Postgres 19
 (testcontainers), seeds a few thousand rows per table (3000 players, 6000
-rooms and sessions, about 12000 result rows, 30000 events, direct messages
-and notifications, 9000 friendships), runs `ANALYZE`, then for each hot query:
+rooms and sessions, about 12000 result rows, 30000 events, room messages,
+direct messages and notifications, 9000 friendships), runs `ANALYZE`, then
+for each hot query:
 
 1. runs `EXPLAIN` with sequential scans allowed and checks that the plan uses
    the expected index, so it is the planner's own choice;
@@ -39,7 +40,10 @@ planner units, lower is better):
 | `ListWaitingRooms` (game-server) | `idx_rooms_waiting_created` (partial) | 3 | 166 |
 | `CountWaitingRooms` (game-server) | `idx_rooms_waiting_created` (partial) | 9 | 164 |
 | `ListSessionEvents` (game-server) | `idx_session_events_session` | 23 | 685 |
-| `GetDMHistory` (chat-service) | either `idx_direct_messages_*` | 13 | 1008 |
+| `GetRoomMessages` newest page (chat-service) | `idx_room_messages_room_created` | 166 | 753 |
+| `GetRoomMessages` older page (chat-service) | `idx_room_messages_room_created` | 186 | 900 |
+| `CountRoomMessages` (chat-service) | `idx_room_messages_room_created` | 340 | 747 |
+| `GetDMHistory` (chat-service) | either `idx_direct_messages_*` | 13 | 1040 |
 | `GetUnreadDMCount` (chat-service) | `idx_direct_messages_receiver_sender` | 40 | 783 |
 | `ListDMConversations` (chat-service) | both `idx_direct_messages_*` | 76 | 859 |
 | `List` inbox (notification-service) | `idx_notifications_player_created` | 40 | 835 |
@@ -48,8 +52,12 @@ planner units, lower is better):
 | `ListPendingFriendRequests` (user-service) | `idx_friendships_addressee_status` | 17 | 239 |
 | `FindPlayerByUsername` (user-service) | `idx_players_username_lower` | 8 | 74 |
 
-All of these indexes ship in `026_query_indexes.up.sql`. Without them every
-query above was a sequential scan of its table.
+These indexes ship in `026_query_indexes.up.sql`, except
+`idx_room_messages_room_created` (`028_room_messages_history_index.up.sql`,
+which replaced `idx_room_messages_room_id`: room history pages by a
+`(created_at, id)` keyset cursor, and the room-only index made every page
+sort the room's messages). Without them every query above was a sequential
+scan of its table, or a sort of the whole room for room history.
 
 Checked and left as they are, because an existing index already serves them:
 
@@ -59,9 +67,6 @@ Checked and left as they are, because an existing index already serves them:
 - Moves (`ListSessionMoves`, `GetMoveAt`): unique `(session_id, move_number)`.
 - Room players by room, room participant checks, room settings, pause and
   rematch votes, withdrawals: primary keys lead with the room or session.
-- Room chat history (`GetRoomMessages`, `CountRoomMessages`):
-  `idx_room_messages_room_id`. A room's chat is short-lived and small, so
-  sorting it by `created_at` costs little.
 - Ratings: leaderboard (`idx_ratings_display`, ordered by display rating),
   single rating (primary key), MMR history
   (`idx_rating_history_player_game`).

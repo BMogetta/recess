@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/recess/shared/testutil"
@@ -24,8 +25,9 @@ import (
 //
 // Shape: 3000 players; 6000 rooms (60 waiting, 40 in progress, the rest
 // finished), two players each, one session each; a result with two players
-// per finished session; 5 events per session; 30000 direct messages; 30000
-// notifications (half read); three friendships per player.
+// per finished session; 5 events per session; 30000 room messages (200 in
+// each of the first 150 rooms); 30000 direct messages; 30000 notifications
+// (half read); three friendships per player.
 const seedSQL = `
 INSERT INTO players (id, username, is_bot, created_at)
 SELECT md5('p' || i)::uuid, 'Player_' || i, i % 50 = 0, NOW() - (i || ' minutes')::interval
@@ -65,6 +67,11 @@ SELECT md5('g' || i)::uuid, md5('p' || ((i + 1500) % 3000 + 1))::uuid, 1, 'loss'
 
 INSERT INTO session_events (session_id, stream_id, event_type, occurred_at)
 SELECT md5('s' || (i % 6000 + 1))::uuid, 'e-' || i, 'move_applied', NOW() - (i || ' seconds')::interval
+FROM generate_series(1, 30000) AS i;
+
+INSERT INTO room_messages (id, room_id, player_id, content, created_at)
+SELECT md5('rm' || i)::uuid, md5('r' || (i % 150 + 1))::uuid, md5('p' || (i % 3000 + 1))::uuid,
+       'hello ' || i, NOW() - (i || ' seconds')::interval
 FROM generate_series(1, 30000) AS i;
 
 INSERT INTO direct_messages (sender_id, receiver_id, content, read_at, created_at)
@@ -230,8 +237,36 @@ func indexCases() []indexCase {
 			indexes: []string{"idx_session_events_session"},
 		},
 		{
+			name: "chat-service GetRoomMessages",
+			query: `SELECT id, room_id, player_id, content, gif, reported, hidden, created_at
+			 FROM room_messages
+			 WHERE room_id = $1
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $2`,
+			args:    []any{md5UUID("r", 7), 51},
+			indexes: []string{"idx_room_messages_room_created"},
+		},
+		{
+			name: "chat-service GetRoomMessages (older page)",
+			query: `SELECT id, room_id, player_id, content, gif, reported, hidden, created_at
+			 FROM room_messages
+			 WHERE room_id = $1 AND (created_at, id) < ($2, $3)
+			 ORDER BY created_at DESC, id DESC
+			 LIMIT $4`,
+			// The seed spans about 8 hours back from now: the cursor sits
+			// inside the room's history, as a real older page does.
+			args:    []any{md5UUID("r", 7), time.Now().Add(-4 * time.Hour), md5UUID("rm", 1), 51},
+			indexes: []string{"idx_room_messages_room_created"},
+		},
+		{
+			name:    "chat-service CountRoomMessages",
+			query:   `SELECT COUNT(*) FROM room_messages WHERE room_id = $1`,
+			args:    []any{md5UUID("r", 7)},
+			indexes: []string{"idx_room_messages_room_created"},
+		},
+		{
 			name: "chat-service GetDMHistory",
-			query: `SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			query: `SELECT id, sender_id, receiver_id, content, gif, read_at, reported, hidden, created_at
 			 FROM direct_messages
 			 WHERE (sender_id = $1 AND receiver_id = $2)
 			    OR (sender_id = $2 AND receiver_id = $1)
@@ -247,7 +282,7 @@ func indexCases() []indexCase {
 		},
 		{
 			name: "chat-service GetDMHistory (older page)",
-			query: `SELECT id, sender_id, receiver_id, content, read_at, reported, hidden, created_at
+			query: `SELECT id, sender_id, receiver_id, content, gif, read_at, reported, hidden, created_at
 			 FROM direct_messages
 			 WHERE ((sender_id = $1 AND receiver_id = $2)
 			     OR (sender_id = $2 AND receiver_id = $1))
