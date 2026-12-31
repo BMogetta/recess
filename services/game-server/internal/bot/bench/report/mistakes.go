@@ -194,13 +194,21 @@ func writeMistakes(b *strings.Builder, r bench.Result, chart string) {
 			continue
 		}
 		fmt.Fprintf(b, "| `%s` | %d | %.0f%% | %.1f%% | %.1f%% to %.1f%% | %.1f%% | %.1f%% | %.1f%% |", m.Name, m.Samples,
-			100*m.AgreeRate, 100*m.Mean, 100*m.MeanLow, 100*m.MeanHigh, 100*m.SignedMean, 100*m.Median, 100*m.P90)
+			100*m.AgreeRate, 100*m.Mean, 100*m.MeanLow, 100*m.MeanHigh, noNegZero(100*m.SignedMean), 100*m.Median, 100*m.P90)
 		for _, o := range m.Over {
 			fmt.Fprintf(b, " %.0f%% |", 100*o)
 		}
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
+}
+
+// noNegZero maps a value that prints as -0.0 to 0.
+func noNegZero(v float64) float64 {
+	if v > -0.05 && v < 0.05 {
+		return 0
+	}
+	return v
 }
 
 func writeBehaviour(b *strings.Builder, r bench.Result) {

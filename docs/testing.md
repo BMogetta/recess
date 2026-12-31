@@ -270,9 +270,11 @@ decisions (head-to-head games only):
 - Cost: an agreeing decision costs one reference search, any other three.
   `every` evaluates one decision in N of each seat (at a per-seat offset
   drawn from the seed) and `game_fraction` that share of the games (both
-  games of a mirrored pair together). With the committed configs the
-  evaluator takes roughly as long as the games themselves (the README lists
-  the reference time of each run).
+  games of a mirrored pair together). With the committed configs (4000
+  iterations, one decision in 8, half the games) the evaluator spends 1.2 to
+  1.5 times the bots' own thinking time on the card games, 14 to 24 CPU
+  minutes per game; the five committed baselines took about 50 minutes in
+  all with `WORKERS=2`. The README lists the reference time of each run.
 - The results record the reference's resolved determinizations and
   exploration constant, even when the config leaves them to the profile.
 - Per configuration the results list the number of decisions, the share that
