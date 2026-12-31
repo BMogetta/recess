@@ -104,22 +104,39 @@ test.describe('Notifications', () => {
     await cleanFriendship(p2, p2Id, p1Id)
 
     // Send request to create a notification.
-    await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    const res = await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    expect(res.ok()).toBe(true)
 
-    // P2's notification badge should show a count > 0.
-    // Reload to pick up the new notification.
-    await p2.reload()
-    await expect(p2.getByTestId('notifications-btn')).toBeVisible({ timeout: 10_000 })
-
-    // The badge text should contain a number (e.g., "1", "2", "9+").
+    // notification-service stores the notification asynchronously, after the
+    // POST returns. Wait until it is in the unread list (the default without
+    // include_read), so the page load below fetches it instead of racing it.
+    // Pool players keep unread notifications from earlier tests, so keep the
+    // unread count too: the badge must show exactly that, not just any digit.
+    let unread = 0
     await expect
       .poll(
         async () => {
-          const text = await p2.getByTestId('notifications-btn').textContent()
-          return text !== null && /\d/.test(text)
+          const r = await p2.request.get(`/api/v1/players/${p2Id}/notifications?limit=50&offset=0`)
+          if (!r.ok()) return false
+          const data = await r.json()
+          unread = data.items.length
+          return data.items.some((n: Notification) => isPendingRequestFrom(n, p1Id))
         },
-        { timeout: 10_000, message: 'Notification badge should show a count' },
+        { timeout: 10_000, message: 'P2 should have an unread friend_request notification' },
       )
       .toBe(true)
+
+    // The badge caps at "9+" (the header lists at most 20, all unread).
+    const expected = unread > 9 ? '9+' : String(unread)
+    await p2.reload()
+    const bell = p2.getByTestId('notifications-btn')
+    await expect(bell).toBeVisible({ timeout: 10_000 })
+    // The button's text is its label followed by the badge.
+    await expect
+      .poll(async () => (await bell.textContent())?.match(/(9\+|\d+)\s*$/)?.[1] ?? null, {
+        timeout: 10_000,
+        message: `Notification badge should show ${expected}`,
+      })
+      .toBe(expected)
   })
 })
