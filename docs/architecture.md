@@ -286,9 +286,12 @@ service mid-game and checks every kind of game on a fresh one.
 
 Players of a finished casual session vote with
 `POST /sessions/{id}/rematch`; bots vote with the first human. The last vote
-resets the room to waiting and, when the owner cast it, starts the next
-session at once; otherwise every client gets `rematch_ready` and goes back to
-the room. A session finishes in two steps: the transaction that sets
+resets the room to waiting and starts the next session at once, whoever cast
+it. That start acts for the room, not for the voter (`lobby.StartRematch`):
+it has no owner check, but it only starts the next casual game of a room that
+has finished one, so the owner-only start from the room page is unchanged.
+If the start fails, every client gets `rematch_ready` and goes back to the
+room. A session finishes in two steps: the transaction that sets
 `finished_at`, then the room status update to `finished`. A vote between the
 two gets `409 game is not finished yet` with `Retry-After: 1` (the frontend
 retries it), because resetting the room then would be overwritten by the
@@ -298,8 +301,8 @@ rematch still resets a stranded room. A vote on a session whose room already
 started its rematch gets `409 rematch already decided`. When two last votes
 land together, deleting the votes is the claim: the deletion takes the
 session row lock, and only the request that removed rows resets the room and
-starts the rematch (so the next session starts at once only when that
-request is the owner's).
+starts the rematch, owner or not. Only votes of players still seated count,
+so a vote left by someone who has since left never completes the set.
 
 ## Ranked bot backfill
 

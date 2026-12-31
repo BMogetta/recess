@@ -32,6 +32,10 @@ var (
 	// run in ranked mode. Ranked play pairs two opponents by MMR; a
 	// cooperative team has no opponent and is never rated.
 	ErrCooperativeRanked = errors.New("cooperative games cannot be played ranked")
+	// ErrNotRematch is returned when StartRematch is asked to start a
+	// ranked game or the first game of a room: it only starts the next
+	// casual game of a room that has finished one.
+	ErrNotRematch = errors.New("not a casual rematch")
 )
 
 // RoomViewPlayer combines full player data with room-specific metadata.
@@ -285,7 +289,34 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 	if room.OwnerID != requesterID {
 		return store.GameSession{}, ErrNotOwner
 	}
+	return svc.startGame(ctx, room, mode, false)
+}
 
+// StartRematch starts the next casual game of a room whose players all voted
+// for a rematch. It acts for the room, not for a player, so it has no owner
+// check: the caller is the request that won the rematch claim in
+// runtime.Service.VoteRematch, whoever cast that last vote. It never starts
+// a ranked game or a room's first game (ErrNotRematch), so it gives no player
+// a way around the owner-only StartGame. Call it only after VoteRematch
+// reported the claim as won: nothing here checks that the players voted.
+func (svc *Service) StartRematch(ctx context.Context, roomID uuid.UUID, mode store.SessionMode) (store.GameSession, error) {
+	if mode == store.SessionModeRanked {
+		return store.GameSession{}, ErrNotRematch
+	}
+	room, err := svc.store.GetRoom(ctx, roomID)
+	if err != nil {
+		return store.GameSession{}, ErrRoomNotFound
+	}
+	if room.Status != store.RoomStatusWaiting {
+		return store.GameSession{}, ErrRoomNotWaiting
+	}
+	return svc.startGame(ctx, room, mode, true)
+}
+
+// startGame creates the session of a waiting room once the caller is
+// authorized. rematchOnly refuses a room with no finished session.
+func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.SessionMode, rematchOnly bool) (store.GameSession, error) {
+	roomID := room.ID
 	roomPlayers, err := svc.store.ListRoomPlayers(ctx, roomID)
 	if err != nil {
 		return store.GameSession{}, fmt.Errorf("StartGame: list players: %w", err)
@@ -332,6 +363,9 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 	finishedCount, err := svc.store.CountFinishedSessions(ctx, roomID)
 	if err != nil {
 		return store.GameSession{}, fmt.Errorf("StartGame: count finished sessions: %w", err)
+	}
+	if rematchOnly && finishedCount == 0 {
+		return store.GameSession{}, ErrNotRematch
 	}
 
 	var firstSeat int

@@ -1179,6 +1179,7 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	if err != nil {
 		return nil, 0, uuid.Nil, false, session.Mode, fmt.Errorf("VoteRematch: list votes: %w", err)
 	}
+	votes = seatedVotes(votes, players)
 
 	if len(votes) < len(players) {
 		return votes, len(players), session.RoomID, false, session.Mode, nil
@@ -1204,6 +1205,24 @@ func (svc *Service) VoteRematch(ctx context.Context, sessionID, playerID uuid.UU
 	}
 
 	return votes, len(players), session.RoomID, true, session.Mode, nil
+}
+
+// seatedVotes keeps the votes of players still seated in the room. The claim
+// starts the next game with no owner check, so a vote left by a player who
+// has since left (or one that landed after an earlier claim) must not stand
+// in for a seated player's.
+func seatedVotes(votes []store.RematchVote, players []store.RoomPlayer) []store.RematchVote {
+	seated := make(map[uuid.UUID]bool, len(players))
+	for _, p := range players {
+		seated[p.PlayerID] = true
+	}
+	kept := make([]store.RematchVote, 0, len(votes))
+	for _, v := range votes {
+		if seated[v.PlayerID] {
+			kept = append(kept, v)
+		}
+	}
+	return kept
 }
 
 // rematchFinishGrace bounds how long after finished_at a room still in

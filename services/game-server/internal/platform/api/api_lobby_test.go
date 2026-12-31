@@ -805,6 +805,57 @@ func TestRematch_AfterRematchStartedIsClosed(t *testing.T) {
 	}
 }
 
+// The last vote starts the rematch whoever casts it: a guest voting after
+// the owner starts the next session directly instead of sending everyone
+// back to the room.
+func TestRematch_GuestLastVoteStartsNextSession(t *testing.T) {
+	for _, guestLast := range []bool{true, false} {
+		name := "owner last"
+		if guestLast {
+			name = "guest last"
+		}
+		t.Run(name, func(t *testing.T) {
+			router, s := newTestRouter(t)
+			ctx := context.Background()
+			owner, room, finished := rematchRoom(t, s, "LASTVOTE", store.RoomStatusFinished)
+			if _, err := s.CreateGameResult(ctx, store.CreateGameResultParams{SessionID: finished.ID, GameID: "tictactoe", IsDraw: true}); err != nil {
+				t.Fatalf("create result: %v", err)
+			}
+			players, _ := s.ListRoomPlayers(ctx, room.ID)
+			var guest uuid.UUID
+			for _, p := range players {
+				if p.PlayerID != owner.ID {
+					guest = p.PlayerID
+				}
+			}
+			first, last := owner.ID, guest
+			if !guestLast {
+				first, last = guest, owner.ID
+			}
+			path := "/api/v1/sessions/" + finished.ID.String() + "/rematch"
+
+			w := postJSONAs(t, router, path, first, "player", map[string]string{})
+			requireStatus(t, w, http.StatusOK, "first vote")
+			if _, err := s.GetActiveSessionByRoom(ctx, room.ID); err == nil {
+				t.Fatal("the first vote started a session")
+			}
+
+			w = postJSONAs(t, router, path, last, "player", map[string]string{})
+			requireStatus(t, w, http.StatusOK, "last vote")
+			next, err := s.GetActiveSessionByRoom(ctx, room.ID)
+			if err != nil {
+				t.Fatalf("the last vote started no session: %v", err)
+			}
+			if next.ID == finished.ID || next.Mode != store.SessionModeCasual {
+				t.Errorf("expected a new casual session, got %s (%s)", next.ID, next.Mode)
+			}
+			if got, _ := s.GetRoom(ctx, room.ID); got.Status != store.RoomStatusInProgress {
+				t.Errorf("expected the room in progress, got %s", got.Status)
+			}
+		})
+	}
+}
+
 // --- POST /api/v1/sessions/{sessionID}/move ----------------------------------
 
 func TestMove_InvalidSessionID(t *testing.T) {

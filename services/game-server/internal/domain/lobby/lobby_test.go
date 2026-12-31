@@ -193,3 +193,100 @@ func TestStartGame_AlreadyStarted(t *testing.T) {
 		t.Errorf("expected ErrRoomNotWaiting, got %v", err)
 	}
 }
+
+// --- StartRematch ------------------------------------------------------------
+
+// finishFirstGame plays out a room's first game: started, finished with a
+// result, and the room back to waiting as the rematch claim leaves it.
+func finishFirstGame(t *testing.T, svc *lobby.Service, s *fakeStore, roomID, ownerID uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
+	first, err := svc.StartGame(ctx, roomID, ownerID, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("StartGame: %v", err)
+	}
+	if err := s.FinishSession(ctx, first.ID); err != nil {
+		t.Fatalf("FinishSession: %v", err)
+	}
+	if _, err := s.CreateGameResult(ctx, store.CreateGameResultParams{SessionID: first.ID, GameID: "chess", IsDraw: true}); err != nil {
+		t.Fatalf("CreateGameResult: %v", err)
+	}
+	if err := s.UpdateRoomStatus(ctx, roomID, store.RoomStatusWaiting); err != nil {
+		t.Fatalf("UpdateRoomStatus: %v", err)
+	}
+}
+
+// StartRematch acts for the room, so it starts the next game with no
+// requester and no owner check.
+func TestStartRematch_StartsNextGame(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	guest := createPlayer(t, s, "bob")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	_, _ = svc.JoinRoom(ctx, view.Room.Code, guest.ID)
+	finishFirstGame(t, svc, s, view.Room.ID, owner.ID)
+
+	session, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("StartRematch: %v", err)
+	}
+	if session.Mode != store.SessionModeCasual {
+		t.Errorf("expected a casual session, got %s", session.Mode)
+	}
+	updated, _ := svc.GetRoom(ctx, view.Room.ID)
+	if updated.Room.Status != store.RoomStatusInProgress {
+		t.Errorf("expected status in_progress, got %s", updated.Room.Status)
+	}
+}
+
+// StartRematch never starts a room's first game: that stays owner-only.
+func TestStartRematch_RefusesFirstGame(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	guest := createPlayer(t, s, "bob")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	_, _ = svc.JoinRoom(ctx, view.Room.Code, guest.ID)
+
+	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual); err != lobby.ErrNotRematch {
+		t.Fatalf("expected ErrNotRematch, got %v", err)
+	}
+	updated, _ := svc.GetRoom(ctx, view.Room.ID)
+	if updated.Room.Status != store.RoomStatusWaiting {
+		t.Errorf("expected the room to stay waiting, got %s", updated.Room.Status)
+	}
+}
+
+// Ranked matches go back through matchmaking, never a same-room rematch.
+func TestStartRematch_RefusesRanked(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	guest := createPlayer(t, s, "bob")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	_, _ = svc.JoinRoom(ctx, view.Room.Code, guest.ID)
+	finishFirstGame(t, svc, s, view.Room.ID, owner.ID)
+
+	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeRanked); err != lobby.ErrNotRematch {
+		t.Fatalf("expected ErrNotRematch, got %v", err)
+	}
+}
+
+// A room that already started its rematch is not started again.
+func TestStartRematch_RoomNotWaiting(t *testing.T) {
+	svc, s := newTestService()
+	ctx := context.Background()
+	owner := createPlayer(t, s, "alice")
+	guest := createPlayer(t, s, "bob")
+	view, _ := svc.CreateRoom(ctx, "chess", owner.ID, nil)
+	_, _ = svc.JoinRoom(ctx, view.Room.Code, guest.ID)
+	finishFirstGame(t, svc, s, view.Room.ID, owner.ID)
+	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual); err != nil {
+		t.Fatalf("StartRematch: %v", err)
+	}
+
+	if _, err := svc.StartRematch(ctx, view.Room.ID, store.SessionModeCasual); err != lobby.ErrRoomNotWaiting {
+		t.Fatalf("expected ErrRoomNotWaiting, got %v", err)
+	}
+}
