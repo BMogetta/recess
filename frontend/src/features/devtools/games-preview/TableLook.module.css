@@ -1,0 +1,416 @@
+/* Table look exploration (#623, dev only). The games preview root carries the
+   switches as data attributes:
+   - data-room="plain|texture": the page becomes an ambient room and the felt
+     an object with a rail and a drop shadow onto it.
+   - data-light: a pool of light over the felt and cards casting shadows.
+   - data-table="game" + data-material="<game>": the felt surface comes from
+     the game's world instead of the theme.
+   - data-tilt: the felt and the seat across lean back in perspective.
+   Everything here reads theme tokens, so the four themes tint it. The felt
+   is reached through GameTable's data-gt-* hooks; nothing in GameTable
+   changes when no switch is on. */
+
+/* Neutral grey speckle at a fixed low alpha: lightens a dark surface and
+   darkens a light one by the same amount, so one tile serves every theme. */
+.root,
+.swatch {
+  --tl-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 0.07'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tl-grit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.45' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 0.13'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Ink for drawn lines on a material: the theme text colour, faint, so it
+     is light on dark themes and dark on light ones. */
+  --tl-ink: color-mix(in srgb, var(--color-text-primary) 8%, transparent);
+  --tl-ink-strong: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  /* Topographic contours and a dashed frontier: SVG strokes cannot read
+     custom properties, so each comes in a light and a dark ink. */
+  --tl-contours: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='360' fill='none' stroke='%23e8e4d9' stroke-opacity='0.11' stroke-width='1.2'%3E%3Cpath d='M120 90c40-30 110-20 130 15s-10 80-60 85-100-10-110-45 10-40 40-55z'/%3E%3Cpath d='M108 78c55-45 150-30 170 20s-20 105-85 110-130-15-140-60 20-55 55-70z'/%3E%3Cpath d='M94 64c70-60 190-40 210 25s-30 130-110 135-160-20-170-75 25-70 70-85z'/%3E%3Cpath d='M80 50c85-75 230-50 250 30s-40 155-135 160-190-25-200-90 30-85 85-100z'/%3E%3Cpath d='M372 252c25-20 70-10 80 15s-15 50-45 50-60-15-60-35 5-20 25-30z'/%3E%3Cpath d='M357 237c35-30 100-20 115 20s-20 75-65 75-90-20-90-50 10-30 40-45z'/%3E%3Cpath d='M0 318c60-20 120 10 180-5s110-40 170-20 90 30 130 20'/%3E%3Cpath d='M0 22c50 15 100-10 160 0s120 30 200 10 90-20 120-10'/%3E%3C/svg%3E");
+  --tl-frontier: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M-2 62C10 58 16 66 26 60S38 44 50 48 64 62 74 56 88 40 102 44' stroke='%23db695d' stroke-opacity='0.3' stroke-width='2.5' stroke-dasharray='7 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}
+
+/* ---- Felt layers ----------------------------------------------------------
+   One fixed stack so every switch only swaps custom properties:
+   light pool, edge shade, four material layers, the base colour, the rail.
+   Unused layers are `none`. */
+
+.root,
+.swatch {
+  --tl-rail-w: 9px;
+  --tl-base: var(--color-felt);
+  --tl-light: none;
+  --tl-shade: radial-gradient(
+    ellipse 120% 100% at 50% 50%,
+    transparent 55%,
+    color-mix(in srgb, var(--color-shadow) 22%, transparent) 100%
+  );
+  /* Theme felt: only a fine nap. */
+  --tl-m1: var(--tl-noise);
+  --tl-m1-size: 180px 180px;
+  --tl-m1-pos: 0 0;
+  --tl-m1-rep: repeat;
+  --tl-m2: none;
+  --tl-m2-size: auto;
+  --tl-m2-pos: 0 0;
+  --tl-m2-rep: repeat;
+  --tl-m3: none;
+  --tl-m3-size: auto;
+  --tl-m3-pos: 0 0;
+  --tl-m3-rep: repeat;
+  --tl-m4: none;
+  --tl-m4-size: auto;
+  --tl-m4-pos: 0 0;
+  --tl-m4-rep: repeat;
+  /* Lit from above: the rail's top catches light, its front falls dark. */
+  --tl-rail: linear-gradient(
+    178deg,
+    color-mix(in oklab, var(--color-rail), var(--color-rail-hi) 45%) 0%,
+    var(--color-rail) 30%,
+    var(--color-rail) 70%,
+    color-mix(in oklab, var(--color-rail), var(--color-rail-lo) 60%) 100%
+  );
+}
+
+/* ---- Room ---------------------------------------------------------------- */
+
+.root[data-room] {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 55%, transparent 35%, var(--color-room-edge) 100%),
+    var(--color-room);
+}
+
+/* A very quiet woven wall: speckle plus a faint cross-weave. */
+.root[data-room="texture"] {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 55%, transparent 35%, var(--color-room-edge) 100%),
+    var(--tl-noise) 0 0 / 180px 180px,
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--color-shadow) 30%, transparent) 0 1px,
+      transparent 1px 6px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--color-shadow) 18%, transparent) 0 1px,
+      transparent 1px 6px
+    ),
+    var(--color-room);
+}
+
+/* The game page chrome (top bar) floats in the room instead of sitting on a
+   second surface tone. */
+.root[data-room] :global([data-game-page]) {
+  background: transparent;
+}
+
+/* ---- Table as an object -------------------------------------------------- */
+
+.root[data-room] :global([data-gt-felt]),
+.swatch {
+  border: var(--tl-rail-w) solid transparent;
+  background-color: transparent;
+  background-image:
+    var(--tl-light), var(--tl-shade), var(--tl-m1), var(--tl-m2), var(--tl-m3), var(--tl-m4),
+    linear-gradient(var(--tl-base), var(--tl-base)), var(--tl-rail);
+  background-size:
+    100% 100%,
+    100% 100%,
+    var(--tl-m1-size),
+    var(--tl-m2-size),
+    var(--tl-m3-size),
+    var(--tl-m4-size),
+    100% 100%,
+    100% 100%;
+  background-position:
+    center, center, var(--tl-m1-pos), var(--tl-m2-pos), var(--tl-m3-pos), var(--tl-m4-pos), center,
+    center;
+  background-repeat:
+    no-repeat, no-repeat, var(--tl-m1-rep), var(--tl-m2-rep), var(--tl-m3-rep), var(--tl-m4-rep),
+    no-repeat, no-repeat;
+  background-origin:
+    padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, padding-box,
+    border-box;
+  background-clip:
+    padding-box, padding-box, padding-box, padding-box, padding-box, padding-box, padding-box,
+    border-box;
+  box-shadow:
+    /* The rail's inner lip shades the felt edge. */
+    inset 0 0 0 1px color-mix(in srgb, var(--color-rail-lo) 70%, transparent),
+    inset 0 4px 14px color-mix(in srgb, var(--color-table-drop) 45%, transparent),
+    /* A lit top edge on the rail, then the rail's front face (thickness). */ 0 -1px 0 0
+    var(--color-rail-hi),
+    0 5px 0 0 var(--color-rail-lo),
+    /* The table lifts off the room. */ 0 14px 22px -6px var(--color-table-drop),
+    0 34px 60px -18px var(--color-table-drop);
+}
+
+/* ---- Light --------------------------------------------------------------- */
+
+.root[data-light] :global([data-gt-felt]),
+.swatch {
+  --tl-light: radial-gradient(
+    ellipse 60% 55% at 50% 45%,
+    var(--color-table-light) 0%,
+    color-mix(in srgb, var(--color-table-light) 40%, transparent) 45%,
+    transparent 75%
+  );
+  --tl-shade: radial-gradient(
+    ellipse 110% 95% at 50% 45%,
+    transparent 45%,
+    color-mix(in srgb, var(--color-shadow) 45%, transparent) 100%
+  );
+  /* Cards on the felt cast a short shadow away from the light. */
+  --shadow-card:
+    0 1px 1px color-mix(in srgb, var(--color-shadow) 60%, transparent),
+    0 5px 6px -3px color-mix(in srgb, var(--color-shadow) 85%, transparent),
+    0 12px 16px -10px var(--color-table-drop);
+  --shadow-card-raised:
+    0 2px 3px color-mix(in srgb, var(--color-shadow) 60%, transparent),
+    0 22px 30px -12px var(--color-table-drop);
+}
+
+/* ---- Game materials ------------------------------------------------------ */
+
+/* Borderwatch: an old frontier map. Kraft-tinted paper, contour lines, a
+   survey grid and a dashed frontier across the middle of the table. */
+.root[data-table="game"][data-material="borderwatch"] :global([data-gt-felt]),
+.swatch[data-material="borderwatch"] {
+  --tl-base: color-mix(in oklab, var(--color-felt) 70%, var(--color-kraft) 30%);
+  --tl-m1: var(--tl-contours);
+  --tl-m1-size: 480px 360px;
+  --tl-m1-pos: 40px 10px;
+  --tl-m2: linear-gradient(var(--tl-ink) 1px, transparent 1px);
+  --tl-m2-size: 100% 120px;
+  --tl-m3: linear-gradient(90deg, var(--tl-ink) 1px, transparent 1px);
+  --tl-m3-size: 120px 100%;
+  --tl-m4: var(--tl-frontier);
+  --tl-m4-size: 100% 100%;
+  --tl-m4-rep: no-repeat;
+}
+
+/* Central Yard: prison-yard concrete. Coarse grit, expansion joints and a
+   worn painted line. */
+.swatch[data-material="centralyard"],
+.root[data-table="game"][data-material="centralyard"] :global([data-gt-felt]) {
+  --tl-base: color-mix(in oklab, var(--color-felt) 68%, var(--primitive-steel-600) 32%);
+  --tl-m1: var(--tl-grit);
+  --tl-m1-size: 240px 240px;
+  --tl-m2: linear-gradient(90deg, var(--tl-ink-strong) 0 2px, transparent 2px);
+  --tl-m2-size: 34% 100%;
+  --tl-m2-pos: -2px 0;
+  --tl-m3: linear-gradient(var(--tl-ink-strong) 0 2px, transparent 2px);
+  --tl-m3-size: 100% 50%;
+  --tl-m3-pos: 0 -1px;
+  --tl-m4: linear-gradient(
+    transparent 82%,
+    color-mix(in srgb, var(--color-warning) 30%, transparent) 82% 85%,
+    transparent 85%
+  );
+  --tl-m4-size: 100% 100%;
+  --tl-m4-rep: no-repeat;
+}
+
+/* Containment Protocol: a technical blueprint, minor and major grid. */
+.swatch[data-material="containmentprotocol"],
+.root[data-table="game"][data-material="containmentprotocol"] :global([data-gt-felt]) {
+  --tl-bp-line: color-mix(
+    in srgb,
+    color-mix(in oklab, var(--color-suit-blue) 50%, var(--color-text-primary)) 16%,
+    transparent
+  );
+  --tl-bp-major: color-mix(
+    in srgb,
+    color-mix(in oklab, var(--color-suit-blue) 50%, var(--color-text-primary)) 30%,
+    transparent
+  );
+  --tl-base: color-mix(in oklab, var(--color-felt) 68%, var(--color-suit-blue) 32%);
+  --tl-m1: linear-gradient(var(--tl-bp-line) 1px, transparent 1px);
+  --tl-m1-size: 16px 16px;
+  --tl-m2: linear-gradient(90deg, var(--tl-bp-line) 1px, transparent 1px);
+  --tl-m2-size: 16px 16px;
+  --tl-m3: linear-gradient(var(--tl-bp-major) 1px, transparent 1px);
+  --tl-m3-size: 80px 80px;
+  --tl-m4: linear-gradient(90deg, var(--tl-bp-major) 1px, transparent 1px);
+  --tl-m4-size: 80px 80px;
+}
+
+/* Root Access: a terminal screen. Phosphor tint, scanlines, a centre glow. */
+.swatch[data-material="rootaccess"],
+.root[data-table="game"][data-material="rootaccess"] :global([data-gt-felt]) {
+  --tl-base: color-mix(in oklab, var(--color-felt) 82%, var(--color-success) 18%);
+  --tl-m1: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--color-success) 12%, transparent) 0 1px,
+    transparent 1px 4px
+  );
+  --tl-m1-size: 100% 100%;
+  --tl-m1-rep: no-repeat;
+  --tl-m2: radial-gradient(
+    ellipse 70% 60% at 50% 50%,
+    color-mix(in srgb, var(--color-success) 14%, transparent) 0%,
+    transparent 70%
+  );
+  --tl-m2-size: 100% 100%;
+  --tl-m2-rep: no-repeat;
+  --tl-m3: var(--tl-noise);
+  --tl-m3-size: 180px 180px;
+}
+
+/* TicTacToe: a schoolroom slate, ruled, with old chalk smudges. */
+.swatch[data-material="tictactoe"],
+.root[data-table="game"][data-material="tictactoe"] :global([data-gt-felt]) {
+  --tl-base: color-mix(in oklab, var(--color-felt) 72%, var(--primitive-moss-800) 28%);
+  --tl-m1: radial-gradient(ellipse 28% 16% at 28% 32%, var(--tl-ink-strong) 0%, transparent 100%);
+  --tl-m1-size: 100% 100%;
+  --tl-m1-rep: no-repeat;
+  --tl-m2: radial-gradient(ellipse 34% 14% at 72% 70%, var(--tl-ink) 0%, transparent 100%);
+  --tl-m2-size: 100% 100%;
+  --tl-m2-rep: no-repeat;
+  --tl-m3: linear-gradient(var(--tl-ink) 1px, transparent 1px);
+  --tl-m3-size: 28px 28px;
+  --tl-m4: var(--tl-noise);
+  --tl-m4-size: 180px 180px;
+}
+
+/* ---- Perspective ----------------------------------------------------------
+   Only the felt and the seat across lean back; the own seat stays flat and
+   upright. Both share the grid's perspective so they meet at one vanishing
+   point. Known to break: the stage's pointer math (getBoundingClientRect of
+   a transformed box), card flights between seats and the board, and a
+   transform makes the felt a stacking context, so flying cards no longer
+   rise above the seats. */
+.root[data-tilt] :global([data-game-table]) > div {
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+}
+
+.root[data-tilt] :global([data-gt-felt]) {
+  transform: rotateX(11deg);
+  transform-origin: 50% 70%;
+}
+
+.root[data-tilt] :global([data-gt-top]) {
+  transform: translateY(14%) rotateX(11deg);
+  transform-origin: 50% 100%;
+}
+
+/* ---- Swatches view ------------------------------------------------------- */
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.swatchFigure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.swatchCaption {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.swatchCaption strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.swatch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: 280px;
+  padding: var(--space-8) var(--space-6);
+  border-radius: calc(var(--radius-lg) * 3);
+  --card-w-sm: 104px;
+  --card-w-md: 104px;
+  --card-w-lg: 104px;
+}
+
+/* The game's own card gallery, reduced to three cards at hand size lying on
+   the swatch: every wrapper collapses and only the picked figures show. */
+.swatch :global(section),
+.swatch :global(section > div),
+.swatch :global(section > div > div) {
+  display: contents;
+}
+
+.swatch :global(h2),
+.swatch :global(h3),
+.swatch :global(figcaption),
+.swatch :global(figure) {
+  display: none;
+}
+
+.swatch :global(figure[data-gallery-width="112"]:is(:nth-child(1), :nth-child(4), :nth-child(7))) {
+  display: block;
+  margin: 0;
+}
+
+.swatch :global(figure[data-gallery-width="112"]:nth-child(1)) {
+  transform: rotate(-5deg) translateY(6px);
+}
+
+.swatch :global(figure[data-gallery-width="112"]:nth-child(7)) {
+  transform: rotate(4deg) translateY(4px);
+}
+
+/* Borderwatch lists nine troops per faction first: pick across factions and
+   one order card instead. */
+.swatch[data-material="borderwatch"] :global(figure[data-gallery-width="112"]) {
+  display: none;
+  transform: none;
+}
+
+.swatch[data-material="borderwatch"]
+  :global(figure[data-gallery-width="112"]:is(:nth-child(7), :nth-child(21), :nth-child(56))) {
+  display: block;
+}
+
+.swatch[data-material="borderwatch"] :global(figure[data-gallery-width="112"]:nth-child(7)) {
+  transform: rotate(-5deg) translateY(6px);
+}
+
+.swatch[data-material="borderwatch"] :global(figure[data-gallery-width="112"]:nth-child(56)) {
+  transform: rotate(4deg) translateY(4px);
+}
+
+/* TicTacToe has no cards: three chalk marks on a small grid stand in. */
+.chalkGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 56px);
+}
+
+.chalkCell {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-body);
+  font-size: var(--text-2xl);
+  color: color-mix(in srgb, var(--color-text-primary) 88%, transparent);
+  border-color: color-mix(in srgb, var(--color-text-primary) 45%, transparent);
+  border-style: solid;
+  border-width: 0;
+}
+
+.chalkCell:nth-child(-n + 6) {
+  border-bottom-width: 2px;
+}
+
+.chalkCell:not(:nth-child(3n)) {
+  border-right-width: 2px;
+}
+
+/* ---- Dark ink for light themes ------------------------------------------
+   Last in the file: these override the light ink above. */
+:global([data-theme="light"]) .root,
+:global([data-theme="ivory"]) .root,
+:global([data-theme="light"]) .swatch,
+:global([data-theme="ivory"]) .swatch {
+  --tl-contours: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='360' fill='none' stroke='%232c1810' stroke-opacity='0.12' stroke-width='1.2'%3E%3Cpath d='M120 90c40-30 110-20 130 15s-10 80-60 85-100-10-110-45 10-40 40-55z'/%3E%3Cpath d='M108 78c55-45 150-30 170 20s-20 105-85 110-130-15-140-60 20-55 55-70z'/%3E%3Cpath d='M94 64c70-60 190-40 210 25s-30 130-110 135-160-20-170-75 25-70 70-85z'/%3E%3Cpath d='M80 50c85-75 230-50 250 30s-40 155-135 160-190-25-200-90 30-85 85-100z'/%3E%3Cpath d='M372 252c25-20 70-10 80 15s-15 50-45 50-60-15-60-35 5-20 25-30z'/%3E%3Cpath d='M357 237c35-30 100-20 115 20s-20 75-65 75-90-20-90-50 10-30 40-45z'/%3E%3Cpath d='M0 318c60-20 120 10 180-5s110-40 170-20 90 30 130 20'/%3E%3Cpath d='M0 22c50 15 100-10 160 0s120 30 200 10 90-20 120-10'/%3E%3C/svg%3E");
+  --tl-frontier: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M-2 62C10 58 16 66 26 60S38 44 50 48 64 62 74 56 88 40 102 44' stroke='%23963228' stroke-opacity='0.32' stroke-width='2.5' stroke-dasharray='7 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+}

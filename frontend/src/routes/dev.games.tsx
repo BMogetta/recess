@@ -12,6 +12,14 @@ import {
   type PreviewTheme,
   type PreviewView,
 } from '@/features/devtools/games-preview/GamesPreview'
+import {
+  LOOK_ROOMS,
+  LOOK_TABLES,
+  LOOK_TOGGLES,
+  type LookRoom,
+  type LookTable,
+  type LookToggle,
+} from '@/features/devtools/games-preview/TableLookSwatches'
 
 function pick<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
   return options.includes(value as T) ? (value as T) : fallback
@@ -33,6 +41,18 @@ export const Route = createFileRoute('/dev/games')({
       : {}),
     ...(PREVIEW_LANGS.includes(search.lang as PreviewLang)
       ? { lang: search.lang as PreviewLang }
+      : {}),
+    // Table look exploration (#623): room=plain|texture, table=game,
+    // light=on, tilt=on.
+    ...(LOOK_ROOMS.includes(search.room as LookRoom) ? { room: search.room as LookRoom } : {}),
+    ...(LOOK_TABLES.includes(search.table as LookTable)
+      ? { table: search.table as LookTable }
+      : {}),
+    ...(LOOK_TOGGLES.includes(search.light as LookToggle)
+      ? { light: search.light as LookToggle }
+      : {}),
+    ...(LOOK_TOGGLES.includes(search.tilt as LookToggle)
+      ? { tilt: search.tilt as LookToggle }
       : {}),
   }),
   component: GamesPreviewRoute,

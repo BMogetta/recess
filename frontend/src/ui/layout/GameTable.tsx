@@ -63,11 +63,15 @@ export function GameTable({
         data-bottom={bottom !== undefined || undefined}
       >
         {top !== undefined && (
-          <div className={styles.top} {...testId('gv-opponents')}>
+          <div className={styles.top} data-gt-top='' {...testId('gv-opponents')}>
             {top}
           </div>
         )}
-        <div className={styles.felt} data-objects={objects !== undefined || undefined}>
+        <div
+          className={styles.felt}
+          data-gt-felt=''
+          data-objects={objects !== undefined || undefined}
+        >
           <div className={styles.board} {...testId('gv-board')}>
             {board}
             {overlay !== undefined && <div className={styles.overlay}>{overlay}</div>}
@@ -79,7 +83,7 @@ export function GameTable({
           )}
         </div>
         {bottom !== undefined && (
-          <div className={styles.bottom} {...testId('gv-hand')}>
+          <div className={styles.bottom} data-gt-bottom='' {...testId('gv-hand')}>
             {bottom}
           </div>
         )}

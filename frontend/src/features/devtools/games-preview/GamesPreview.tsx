@@ -38,6 +38,14 @@ import { KitPlayground } from './KitPlayground'
 import { applyProtocolMove } from './protocolFixtures'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from './replayFixtures'
 import { SheetPreview } from './SheetPreview'
+import {
+  LOOK_ROOMS,
+  LOOK_TABLES,
+  type TableLookSelection,
+  TableLookSwatches,
+  tableLookAttrs,
+  tableLookClass,
+} from './TableLookSwatches'
 
 export const PREVIEW_THEMES = ['dark', 'light', 'slate', 'ivory'] as const
 export type PreviewTheme = (typeof PREVIEW_THEMES)[number]
@@ -55,6 +63,7 @@ export const PREVIEW_VIEWS = [
   'sheet',
   'gallery',
   'replay',
+  'swatches',
   ...PREVIEW_GAMES,
 ] as const
 export type PreviewView = (typeof PREVIEW_VIEWS)[number]
@@ -65,6 +74,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   sheet: 'Sheet kit',
   gallery: 'Card gallery',
   replay: 'Replay',
+  swatches: 'Table swatches',
   rootaccess: 'Root Access',
   tictactoe: 'TicTacToe',
   centralyard: 'Central Yard',
@@ -83,7 +93,7 @@ export type PreviewFrame = (typeof PREVIEW_FRAMES)[number]
 export const PREVIEW_LANGS = ['en', 'es'] as const
 export type PreviewLang = (typeof PREVIEW_LANGS)[number]
 
-export interface GamesPreviewSelection {
+export interface GamesPreviewSelection extends TableLookSelection {
   game: PreviewView
   scenario: PreviewScenario
   theme: PreviewTheme
@@ -115,14 +125,28 @@ export function usePreviewTheme(theme: PreviewTheme) {
  * tiny local reducer, so card motion and layout can be checked in every theme
  * without a backend.
  */
-export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, onChange }: Props) {
+export function GamesPreview({
+  game,
+  scenario,
+  theme,
+  frame = 'preview',
+  lang,
+  room,
+  table,
+  light,
+  tilt,
+  onChange,
+}: Props) {
   usePreviewTheme(theme)
   usePreviewLang(lang)
   const [resetKey, setResetKey] = useState(0)
+  // Table look exploration (#623): switches as data attributes on the root.
+  const look = tableLookAttrs({ room, table, light, tilt }, isGameView(game) ? game : null)
+  const rootClass = `${styles.root} ${tableLookClass}`
 
   if (frame === 'app' && isGameView(game)) {
     return (
-      <div className={styles.root} {...testId('games-preview')}>
+      <div className={rootClass} {...look} {...testId('games-preview')}>
         <AppHeaderStandIn />
         <GameStage
           key={`${game}-${scenario}-${resetKey}`}
@@ -135,7 +159,7 @@ export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, o
   }
 
   return (
-    <div className={styles.root} {...testId('games-preview')}>
+    <div className={rootClass} {...look} {...testId('games-preview')}>
       <header className={styles.header}>
         <span className={styles.headerLabel}>Recess</span>
         <h1 className={styles.headerTitle}>Games preview</h1>
@@ -169,6 +193,42 @@ export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, o
             idPrefix='preview-scenario'
           />
         )}
+        {isGameView(game) && (
+          <>
+            <Segmented
+              label='Room'
+              options={['off', ...LOOK_ROOMS] as const}
+              value={room ?? 'off'}
+              getLabel={v => `Room: ${v}`}
+              onSelect={v => onChange({ room: v === 'off' ? undefined : v })}
+              idPrefix='preview-look-room'
+            />
+            <Segmented
+              label='Table material'
+              options={LOOK_TABLES}
+              value={table ?? 'theme'}
+              getLabel={v => `Table: ${v}`}
+              onSelect={v => onChange({ table: v === 'theme' ? undefined : v })}
+              idPrefix='preview-look-table'
+            />
+            <Segmented
+              label='Light'
+              options={['off', 'on'] as const}
+              value={light ?? 'off'}
+              getLabel={v => `Light: ${v}`}
+              onSelect={v => onChange({ light: v === 'on' ? 'on' : undefined })}
+              idPrefix='preview-look-light'
+            />
+            <Segmented
+              label='Tilt'
+              options={['off', 'on'] as const}
+              value={tilt ?? 'off'}
+              getLabel={v => `Tilt: ${v}`}
+              onSelect={v => onChange({ tilt: v === 'on' ? 'on' : undefined })}
+              idPrefix='preview-look-tilt'
+            />
+          </>
+        )}
         <button
           type='button'
           className='btn btn-ghost btn-sm'
@@ -184,6 +244,7 @@ export function GamesPreview({ game, scenario, theme, frame = 'preview', lang, o
       {game === 'sheet' && <SheetPreview key={resetKey} />}
       {game === 'gallery' && <CardGalleries />}
       {game === 'replay' && <ReplayPreview key={resetKey} />}
+      {game === 'swatches' && <TableLookSwatches />}
       {isGameView(game) && (
         <GameStage key={`${game}-${scenario}-${resetKey}`} game={game} scenario={scenario} />
       )}
