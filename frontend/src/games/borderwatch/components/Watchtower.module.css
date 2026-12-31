@@ -137,3 +137,16 @@
     stroke-width: 1.8;
   }
 }
+
+/* Capture animation (see Watchtower.tsx). A post whose capture waits behind
+   another's keeps its flag and portcullis down until its turn. */
+.root[data-capture="pending"] :is(.mast, .bars) {
+  opacity: 0;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--post-acc);
+  stroke-width: 2;
+  pointer-events: none;
+}

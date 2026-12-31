@@ -1025,6 +1025,10 @@
       "claimableByYou": "Podés reclamarlo.",
       "claimableBy": "{{name}} puede reclamarlo."
     },
+    "capture": {
+      "byYou": "Puesto {{n}} asegurado por vos.",
+      "by": "Puesto {{n}} asegurado por {{name}}."
+    },
     "side": {
       "empty": "vacío, {{capacity}} espacios"
     },
