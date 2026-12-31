@@ -10,6 +10,7 @@ Everything runs in Docker Compose. Services are organized into profiles so you c
 | `make up-app` | + traefik + frontend + unleash |
 | `make up-all` | + observability stack (OTel, Tempo, Loki, Prometheus, Grafana) |
 | `make up-prod` | + PgBouncer + pg-backup + cloudflared |
+| `make up-openbao` | `make up-app` + OpenBao, with auth-service signing in OpenBao transit |
 
 | Profile | Services |
 |---------|----------|
@@ -17,6 +18,7 @@ Everything runs in Docker Compose. Services are organized into profiles so you c
 | `app` | traefik, frontend, unleash, unleash-seeder |
 | `monitoring` | otel-collector, tempo, loki, prometheus, grafana |
 | `production` | pgbouncer, pg-backup, cloudflared |
+| `openbao` | openbao, openbao-init (only with `docker-compose.openbao.yml`, which also switches auth-service to `JWT_SIGNER=openbao-transit`) |
 
 The base profile starts every Go service on purpose: game-server alone is not
 usable without auth-service (login) and user-service (profiles). `make up` is
@@ -32,6 +34,7 @@ with feature flags at their defaults because Unleash is not up.
 | `docker-compose.services.yml` | All backend microservices + unleash + production services |
 | `docker-compose.monitoring.yml` | Full observability stack + network definitions |
 | `docker-compose.override.yml` | Development overrides |
+| `docker-compose.openbao.yml` | Opt-in OpenBao transit signer for auth-service (`make up-openbao`; docs/security.md, "Trying it locally") |
 
 ## Base images
 
@@ -115,6 +118,8 @@ Services that need both DB access and Traefik routing (most backend services) ar
 | `loki-data` | Log storage |
 | `prometheus-data` | Metrics storage |
 | `grafana-data` | Grafana dashboards and config |
+| `openbao_state` | Local OpenBao init output (unseal key, root token), `openbao` profile only |
+| `openbao_token` | auth-service's OpenBao token, `openbao` profile only |
 
 ## PostgreSQL version
 

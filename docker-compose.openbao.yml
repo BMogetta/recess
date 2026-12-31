@@ -1,0 +1,88 @@
+# auth-service signing in OpenBao transit, locally. Opt-in: only `make
+# up-openbao` uses this file (with --profile openbao); every other target
+# keeps the local signer. See docs/security.md, "Trying it locally".
+#
+#   openbao        OpenBao server, in-memory storage, plain http on
+#                  data_network only (no published port). Same image and
+#                  digest as the integration tests (shared/testutil).
+#   openbao-init   one-shot: init and unseal, transit key recess-jwt,
+#                  auth-service policy and token (infra/openbao/init.sh).
+#                  Prints the key's public half for JWT_PUBLIC_KEYS and
+#                  nothing secret.
+#
+# In-memory storage means a recreated openbao container has a new key: run
+# `make up-openbao` again so every service gets the new public key.
+
+services:
+  openbao:
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    container_name: openbao
+    profiles: [openbao]
+    networks:
+      - data_network
+    command: ["server"]
+    environment:
+      # Written to /openbao/config by the image's entrypoint. No dev mode:
+      # dev mode logs its root token.
+      BAO_LOCAL_CONFIG: >-
+        {"storage": {"inmem": {}},
+         "listener": [{"tcp": {"address": "0.0.0.0:8200", "tls_disable": true}}],
+         "api_addr": "http://openbao:8200",
+         "disable_mlock": true,
+         "ui": false}
+    restart: unless-stopped
+    # Healthy once unsealed (bao status exits 2 while sealed), which
+    # openbao-init does.
+    healthcheck:
+      test: ["CMD", "bao", "status", "-address=http://127.0.0.1:8200"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  openbao-init:
+    image: openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    container_name: openbao-init
+    profiles: [openbao]
+    networks:
+      - data_network
+    # Root, to hand the token file to auth-service's user (65532).
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/openbao-init/init.sh"]
+    volumes:
+      - ./infra/openbao/init.sh:/openbao-init/init.sh:ro
+      - openbao_state:/openbao-state
+      - openbao_token:/openbao-token
+    depends_on:
+      openbao:
+        condition: service_started
+    restart: "no"
+
+  auth-service:
+    environment:
+      - JWT_SIGNER=openbao-transit
+      # The transit signer refuses to start with a private key set.
+      - JWT_SIGNING_KEY=
+      - OPENBAO_ADDR=http://openbao:8200
+      - OPENBAO_TOKEN_FILE=/run/openbao/token
+    volumes:
+      - openbao_token:/run/openbao:ro
+    depends_on:
+      openbao-init:
+        condition: service_completed_successfully
+
+volumes:
+  # init output (unseal key, root token): openbao-init only.
+  openbao_state:
+  # auth-service's scoped token.
+  openbao_token:

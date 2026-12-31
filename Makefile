@@ -62,6 +62,18 @@ up-prod: networks
 	echo "Using env file: $$ENV_FILE"; \
 	docker compose --env-file $$ENV_FILE -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.monitoring.yml --profile production --profile app --profile monitoring up -d --build
 
+# auth-service signing in OpenBao transit instead of JWT_SIGNING_KEY, with
+# the app profile (docs/security.md, "Trying it locally"). openbao-init sets
+# OpenBao up and prints the transit key's public half; every service then
+# starts with it appended to JWT_PUBLIC_KEYS from .env (a shell value wins
+# over .env in Compose interpolation), so they all accept its tokens.
+OPENBAO_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.openbao.yml --profile app --profile openbao
+up-openbao: networks
+	@set -a; [ -f .env ] && . ./.env; set +a; \
+	pub=$$($(OPENBAO_COMPOSE) run --rm -T openbao-init | sed -n 's/^JWT_PUBLIC_KEY=//p' | tail -n 1); \
+	test -n "$$pub" || { echo "openbao-init did not report the transit public key"; exit 1; }; \
+	JWT_PUBLIC_KEYS="$${JWT_PUBLIC_KEYS:+$$JWT_PUBLIC_KEYS,}$$pub" $(OPENBAO_COMPOSE) up --build -d
+
 # PREBUILT=1 skips every image build in up-test and seed-test: the images
 # (recess-<service>:latest, recess-seed-test) must already be loaded. The E2E
 # workflow builds them in parallel jobs and loads them before booting.
@@ -99,6 +111,7 @@ COMPOSE_ALL = -f docker-compose.yml -f docker-compose.services.yml -f docker-com
 # Stop all services and remove containers.
 down:
 	docker compose $(COMPOSE_ALL) down
+	$(OPENBAO_COMPOSE) down
 
 # Rebuild all images without starting.
 build:

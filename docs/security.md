@@ -205,6 +205,30 @@ to `JWT_SIGNER=openbao-transit` with `JWT_SIGNING_KEY` unset. After the TTL,
 drop the local public key from `JWT_PUBLIC_KEYS` and destroy the local private
 key.
 
+Trying it locally: `make up-openbao` (after `make gen-keys`) starts the app
+stack with auth-service on the transit signer, through the opt-in `openbao`
+Compose profile (`docker-compose.openbao.yml`):
+
+1. `openbao-init` (`infra/openbao/init.sh`) initializes and unseals a local
+   OpenBao (in-memory storage, plain http on `data_network`, no published
+   port, same image digest as the integration tests), enables transit,
+   creates `recess-jwt` and the policy above, and writes a token limited to
+   it to the `openbao_token` volume, readable only by auth-service's user.
+   The init output (unseal key, root token) stays in the `openbao_state`
+   volume; the script prints neither.
+2. The script's last line is the key's public half in SPKI form. The target
+   appends it to `JWT_PUBLIC_KEYS` from `.env` for this run only (`.env` is
+   not changed), so every service accepts the tokens, and starts the stack
+   with auth-service set to `JWT_SIGNER=openbao-transit` and no
+   `JWT_SIGNING_KEY`.
+
+Sign in as usual; the `kid` of the `recess_session` cookie is the transit
+key's. `make up` and the other targets keep the local signer. OpenBao keeps
+everything in memory, so after the `openbao` container is recreated or
+restarted (auth-service then fails `/readyz` with `openbao`), run `make
+up-openbao` again: it sets up a new key and restarts the services with its
+public key. `make down` stops these containers too.
+
 #### Rotating a derived key
 
 Bump the purpose's label in `services/auth-service/internal/keys` (for

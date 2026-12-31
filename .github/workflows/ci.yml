@@ -632,6 +632,8 @@ jobs:
             cmd: docker compose -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.monitoring.yml --profile production --profile app --profile monitoring config --quiet
           - name: test
             cmd: docker compose -f docker-compose.yml --profile app config --quiet
+          - name: openbao
+            cmd: docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.openbao.yml --profile app --profile openbao config --quiet
     env:
       CLOUDFLARE_TUNNEL_TOKEN: stub-for-validation
       TEST_MODE: 'true'

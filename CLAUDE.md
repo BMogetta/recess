@@ -11,6 +11,7 @@ make up          # Start data layer + every Go service (postgres, redis, all 8 s
 make up-app      # Add traefik + frontend + unleash
 make up-all      # Add full observability stack (OTel, Tempo, Loki, Prometheus, Grafana)
 make up-prod     # Start with production profile (adds PgBouncer + pg-backup + cloudflared)
+make up-openbao  # make up-app with auth-service signing in a local OpenBao (transit)
 make up-test     # Start with TEST_MODE=true for e2e tests
 make up-test SERVICES="frontend user-service"  # Rebuild and restart only these (keeps build metadata)
 make down        # Stop all services
