@@ -138,6 +138,14 @@ export type SessionEvent = z.infer<typeof sessionEventSchema>
 export const systemStatsSchema = z.object({ "online_players": z.number().int(), "active_rooms": z.number().int(), "active_sessions": z.number().int(), "total_players": z.number().int(), "total_sessions_today": z.number().int() })
 export type SystemStats = z.infer<typeof systemStatsSchema>
 
+export const blockedPlayerSchema = z.object({
+  "player_id": z.string(),
+  "username": z.string(),
+  "avatar": avatarSpecSchema,
+  "blocked_at": z.string().datetime({ offset: true })
+})
+export type BlockedPlayer = z.infer<typeof blockedPlayerSchema>
+
 export const dmConversationSchema = z.object({
   "other_player_id": z.string(),
   "other_username": z.string(),
@@ -371,6 +379,9 @@ export type ListAchievementsResponse = z.infer<typeof listAchievementsResponseSc
 
 export const listAuditLogsResponseSchema = z.array(auditLogSchema)
 export type ListAuditLogsResponse = z.infer<typeof listAuditLogsResponseSchema>
+
+export const listBlockedPlayersResponseSchema = z.array(blockedPlayerSchema)
+export type ListBlockedPlayersResponse = z.infer<typeof listBlockedPlayersResponseSchema>
 
 export const listNotificationsResponseSchema = z.object({
   "items": z.array(notificationSchema),
