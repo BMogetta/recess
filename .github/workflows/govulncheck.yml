@@ -67,9 +67,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Images are built with the floating golang:<minor>-alpine tag, so they
-      # ship the latest patch release. Scan with that, not go.work's pinned
-      # patch, so stdlib findings reflect what runs in production.
+      # The service Dockerfiles pin golang:<minor>-alpine by digest, and
+      # Dependabot's weekly docker update moves that digest to each new patch
+      # release of the tag. Images therefore track the latest patch of
+      # go.work's minor, up to a week or two behind.
+      # Scan with that latest patch, not go.work's pinned one; a stdlib fix can
+      # look resolved here shortly before the next builder bump ships it.
       - name: Resolve Go version
         id: go
         run: echo "version=$(awk '/^go /{split($2,v,"."); print v[1]"."v[2]".x"}' go.work)" >> "$GITHUB_OUTPUT"

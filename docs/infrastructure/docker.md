@@ -37,9 +37,22 @@ with feature flags at their defaults because Unleash is not up.
 
 | Image | Build stage | Runtime stage |
 |-------|-------------|---------------|
-| Go services (`services/*/Dockerfile`) and `tools/seed-test` | `golang:<minor>-alpine` | `gcr.io/distroless/static-debian13:nonroot`, pinned by the digest of its multi-arch index |
+| Go services (`services/*/Dockerfile`) | `golang:<minor>-alpine`, pinned by the digest of its multi-arch index | `gcr.io/distroless/static-debian13:nonroot`, pinned by the digest of its multi-arch index |
+| E2E seed tool (`tools/seed-test`) | `golang:<minor>-alpine` (tag only, not pinned) | `gcr.io/distroless/static-debian13:nonroot`, pinned by the digest of its multi-arch index |
 | Frontend | `node:<major>-alpine` | `nginx:alpine` (nginx runs its own workers and needs writable cache dirs) |
 | Migrations (`shared/db`) | `migrate/migrate` (binary only) | `alpine` (the entrypoint is a shell script that runs `migrate` and `psql`) |
+
+Digest-pinned images (`<image>:<tag>@sha256:<digest>`) are bumped by the
+Dependabot `docker` entries in `.github/dependabot.yml`, one per Dockerfile
+directory, checked weekly (new versions also wait out a 7-day cooldown).
+When the tag is republished (for example `golang:1.27-alpine` after a Go
+patch release or an Alpine base rebuild) Dependabot moves the digest; when a
+newer tag exists (`1.28-alpine`) it moves the tag and the digest together.
+The Go builder therefore follows the latest patch of the pinned minor, up to
+a week or two behind the upstream release, which is why CI's govulncheck
+jobs scan with the latest patch of `go.work`'s minor. Nothing ties a new
+minor tag to `go.work`: land a `golang:<next minor>` Dependabot PR together
+with the `go.work` bump, not on its own.
 
 The Go runtime base is distroless static because:
 

@@ -308,7 +308,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       # Same toolchain choice as govulncheck.yml: the latest patch of
-      # go.work's minor, which is what the floating Docker builder ships.
+      # go.work's minor, which the digest-pinned Docker builder tracks through
+      # Dependabot's docker updates.
       - name: Resolve Go version
         id: go
         run: echo "version=$(awk '/^go /{split($2,v,"."); print v[1]"."v[2]".x"}' go.work)" >> "$GITHUB_OUTPUT"
