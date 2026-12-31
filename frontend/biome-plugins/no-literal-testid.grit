@@ -1,0 +1,9 @@
+language js
+
+JsxAttribute(name = $name) as $attr where {
+  $name <: `data-testid`,
+  // Test fixtures render plain elements; the rule is about app code.
+  $filename <: not includes "__test",
+  $filename <: not includes ".test.",
+  register_diagnostic(span = $attr, message = "Use the testId() helper instead of a data-testid attribute (CLAUDE.md, Test IDs).")
+}

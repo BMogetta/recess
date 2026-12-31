@@ -287,7 +287,7 @@ Desktop-first. Default styles target 1280px+. Use `max-width` media queries to a
 | `768px` | Tablet: collapse sidebars |
 | `640px` | Mobile: single column |
 
-Never use `min-width` unless building a genuinely mobile-first component. For font scaling on small screens, adjust `--font-scale` on `:root`.
+No `min-width` in CSS `@media` or `@container` queries (`scripts/check-css-rules.mjs` fails on it). For font scaling on small screens, adjust `--font-scale` on `:root`.
 
 ## Accessibility (WCAG 2.1 AA)
 

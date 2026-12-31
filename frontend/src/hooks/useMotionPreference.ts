@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noRestrictedImports: the one wrapper that adds the player's preference to the OS setting
 import { type Transition, useReducedMotion } from 'motion/react'
 import { MOTION_SCALE, motionMode } from '@/lib/preferences'
 import { useSettingsStore } from '@/stores/settingsStore'

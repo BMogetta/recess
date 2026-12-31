@@ -16,6 +16,11 @@ func handleMutePlayer(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid player id")
 			return
 		}
+		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		if callerID != muterID {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 		var req struct {
 			MutedID string `json:"muted_id"`
 		}
@@ -26,11 +31,6 @@ func handleMutePlayer(st store.Store) http.HandlerFunc {
 		mutedID, err := uuid.Parse(req.MutedID)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid muted_id")
-			return
-		}
-		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		if callerID != muterID {
-			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 		if muterID == mutedID {

@@ -281,6 +281,10 @@ func handleReportDM(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
+		if callerID != playerID && callerID != otherID {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 
 		var req struct {
 			MessageID string `json:"message_id"`
@@ -292,11 +296,6 @@ func handleReportDM(st store.Store) http.HandlerFunc {
 		messageID, err := uuid.Parse(req.MessageID)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid message_id")
-			return
-		}
-
-		if callerID != playerID && callerID != otherID {
-			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
 

@@ -1,0 +1,5 @@
+language js
+
+or { `window.confirm($args)`, `globalThis.confirm($args)` } as $call where {
+  register_diagnostic(span = $call, message = "Ask with ConfirmDialog (src/ui/confirm), never window.confirm (CLAUDE.md, Components).")
+}

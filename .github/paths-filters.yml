@@ -260,6 +260,11 @@ frontend:
   - 'frontend/**'
   - 'shared/schemas/**'
 
+# Checkers the Frontend CI job runs. CI-only: a change here must not build a
+# frontend image in CD, which reads the frontend group above.
+frontend-checks:
+  - 'scripts/check-css-rules*.mjs'
+
 # Compose/infra bundle (CI-only).
 compose:
   - 'docker-compose*.yml'
