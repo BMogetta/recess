@@ -2,6 +2,7 @@ package report
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -75,16 +76,21 @@ func Generate(runs map[string][]Run) []File {
 	var b strings.Builder
 	b.WriteString(readmeIntro)
 	for _, g := range games {
-		rs := runs[g]
+		all := runs[g]
+		rs := comparable(all)
 		latest := rs[len(rs)-1].Result
 		fmt.Fprintf(&b, "\n## %s\n\n", g)
 		per := "pairing"
 		if len(latest.Cooperative) > 0 {
 			per = "configuration"
 		}
-		fmt.Fprintf(&b, "Latest run: `%s` (%s, commit `%s`%s), %d games, %d deals per %s, seed %d, %s. %d run(s) on record.\n\n",
+		fmt.Fprintf(&b, "Latest run: `%s` (%s, commit `%s`%s), %d games, %d deals per %s, seed %d, %s. %d run(s) on record",
 			rs[len(rs)-1].File, latest.StartedAt.UTC().Format("2006-01-02"), short(latest.Commit), dirtyNote(latest.Dirty),
-			len(latest.Games), latest.Deals, per, latest.Seed, durationNote(latest.DurationSeconds), len(rs))
+			len(latest.Games), latest.Deals, per, latest.Seed, durationNote(latest.DurationSeconds), len(all))
+		if len(rs) < len(all) {
+			fmt.Fprintf(&b, ", %d with these settings (the charts show only those)", len(rs))
+		}
+		b.WriteString(".\n\n")
 		if len(latest.Settings) > 0 {
 			fmt.Fprintf(&b, "Settings: %s.\n\n", settingsNote(latest.Settings))
 		}
@@ -97,6 +103,8 @@ func Generate(runs map[string][]Run) []File {
 			fmt.Fprintf(&b, "![Mean team score over commits](%s)\n\n", score)
 			fmt.Fprintf(&b, "Tables of %d seats, all played by the same configuration.\n\n", latest.TableSize)
 			writeCoopTable(&b, latest)
+			b.WriteString("\n")
+			writeBehaviour(&b, latest)
 			continue
 		}
 		if c, ok := budgetChart(g, latest); ok {
@@ -106,6 +114,13 @@ func Generate(runs map[string][]Run) []File {
 		}
 		writeRatingTable(&b, latest)
 		writeHeadToHead(&b, latest)
+		b.WriteString("\n")
+		if c, ok := mistakeChart(g, latest); ok {
+			chart := g + "/mistakes.svg"
+			files = append(files, File{chart, c.SVG()})
+			writeMistakes(&b, latest, chart)
+		}
+		writeBehaviour(&b, latest)
 	}
 	files = append(files, File{"README.md", b.String()})
 	return files
@@ -139,7 +154,33 @@ configuration, the seed and every game, so any statistic can be recomputed.
   seats swapped, so deal luck and the first-move advantage cancel out.
 - **Cooperative games** report success rate (Wilson interval) and mean team
   score (bootstrap interval) per configuration instead of ratings.
+- **Mistakes**: a high-budget reference search re-plays a sample of the
+  decisions from the view the bot had. A decision agrees when the bot chose
+  the reference's best move; otherwise its mistake is the expected result
+  (win probability, or the adapter's evaluation where rollouts stop early)
+  the reference gives its best move minus the one it gives the chosen move,
+  each valued by a search restricted to that move, clipped at 0. Few large
+  mistakes and many small ones are different players at the same rating.
+  The reference shares the adapter's heuristics, so treat differences under
+  5% as noise.
+- **Behaviour**: counters each game reports for every move (how often a
+  card kind is played, sales per round, and so on), per configuration, to
+  show whether a parameter changes how a bot plays or only how well.
 `
+
+// comparable returns the runs played with the latest run's settings and
+// table size: a rating in another game mode is not the same quantity, so the
+// history charts leave those runs out.
+func comparable(runs []Run) []Run {
+	latest := runs[len(runs)-1].Result
+	var out []Run
+	for _, r := range runs {
+		if r.Result.TableSize == latest.TableSize && maps.Equal(r.Result.Settings, latest.Settings) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
 
 func metricName(r bench.Result) string {
 	if len(r.Cooperative) > 0 {

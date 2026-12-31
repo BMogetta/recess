@@ -11,9 +11,14 @@ import (
 )
 
 // SchemaVersion is the version of the results file. Bump it when a field
-// changes meaning or is removed, and keep the report able to read every
-// committed version.
-const SchemaVersion = 1
+// is added, changes meaning or is removed, and keep the report able to read
+// every committed version.
+//
+// Version 2 added the mistake analysis (mistake_config, mistakes, and per
+// game mistakes and eval_ms) and the behaviour metrics (metrics, behaviour,
+// and per game counters). Version 1 files have none of them and read as
+// runs without either analysis.
+const SchemaVersion = 2
 
 // Rating model constants. They are recorded in every result; changing one
 // makes ratings incomparable with earlier runs.
@@ -50,6 +55,17 @@ type Result struct {
 
 	// Cooperative games.
 	Cooperative []CoopStats `json:"cooperative,omitempty"`
+
+	// MistakeConfig is the reference evaluator of the mistake analysis,
+	// and Mistakes the distribution per configuration, in Configurations
+	// order.
+	MistakeConfig *MistakeConfig `json:"mistake_config,omitempty"`
+	Mistakes      []MistakeStats `json:"mistakes,omitempty"`
+
+	// Metrics are the game's behaviour metric definitions at the time of
+	// the run, and Behaviour their values per configuration.
+	Metrics   []Metric         `json:"metrics,omitempty"`
+	Behaviour []BehaviourStats `json:"behaviour,omitempty"`
 }
 
 // Model records how ratings were computed.
@@ -138,6 +154,8 @@ func Analyze(res *Result, cooperative bool) error {
 		}
 		return round3(think[i] / float64(decisions[i]))
 	}
+	analyzeMistakes(res, index)
+	analyzeBehaviour(res, index)
 	if cooperative {
 		return analyzeCoop(res, index, avgThink)
 	}

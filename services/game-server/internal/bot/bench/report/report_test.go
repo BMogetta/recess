@@ -103,6 +103,83 @@ func TestGenerate_WritesChartsAndReadme(t *testing.T) {
 	}
 }
 
+func TestGenerate_MistakesAndBehaviour(t *testing.T) {
+	res := headToHead("cccccccccc", 3, 200)
+	res.MistakeConfig = &bench.MistakeConfig{Profile: "medium", Iterations: 4000, Every: 6, GameFraction: 0.5}
+	res.Games = []bench.GameRecord{{Seats: []string{"random", "greedy"}, ThinkMS: []float64{1000, 3000}, EvalMS: 9000,
+		Mistakes: []bench.MistakeSample{{Seat: 0, Best: 0.6, Chosen: 0.2}, {Seat: 1, Agree: true, Best: 0.5, Chosen: 0.5}}}}
+	res.Mistakes = []bench.MistakeStats{
+		{Name: "random", Samples: 1, AgreeRate: 0, Mean: 0.4, MeanLow: 0.4, MeanHigh: 0.4, SignedMean: 0.3, Median: 0.4, P90: 0.4, Over: []float64{1, 1, 1}},
+		{Name: "greedy", Samples: 1, AgreeRate: 1, Over: []float64{0, 0, 0}},
+		{Name: "b@iterations=10"},
+		{Name: "b@iterations=100"},
+	}
+	res.Metrics = []bench.Metric{{Name: "share", Label: "Attack share", Num: "a", Den: "p", Percent: true}, {Name: "n", Label: "Per game", Num: "a"}}
+	res.Behaviour = []bench.BehaviourStats{
+		{Name: "random", Games: 2, Values: map[string]float64{"share": 0.25, "n": 1.5}},
+		{Name: "greedy", Games: 2, Values: map[string]float64{"n": 0}},
+	}
+	files := map[string]string{}
+	for _, f := range Generate(map[string][]Run{"tictactoe": {{File: "tictactoe/x.json", Result: res}}}) {
+		files[f.Path] = f.Content
+	}
+	svg := files["tictactoe/mistakes.svg"]
+	if svg == "" {
+		t.Fatal("mistake chart not generated")
+	}
+	wellFormed(t, svg)
+	if strings.Count(svg, "n=1") != 2 {
+		t.Error("the chart should have one bar per configuration with samples")
+	}
+	readme := files["README.md"]
+	for _, want := range []string{
+		"### Mistakes", "](tictactoe/mistakes.svg)", "one decision in 6 of each seat, in 50% of the games: 2 decisions",
+		"| `random` | 1 | 0% | 40.0% | 40.0% to 40.0% | 30.0% | 40.0% | 40.0% | 100% | 100% | 100% |",
+		"### Behaviour", "| Configuration | Attack share | Per game |", "| `random` | 25.0% | 1.50 |", "| `greedy` | | 0.00 |",
+	} {
+		if !strings.Contains(readme, want) {
+			t.Errorf("README lacks %q", want)
+		}
+	}
+	if strings.Contains(readme, "`b@iterations=10` | 0 |") {
+		t.Error("a configuration without samples is listed")
+	}
+	if strings.ContainsRune(readme, rune(0x2014)) {
+		t.Error("README contains an em dash")
+	}
+}
+
+func TestMistakeShares_SumToOne(t *testing.T) {
+	s := mistakeShares(bench.MistakeStats{Samples: 10, AgreeRate: 0.4, Over: []float64{0.3, 0.2, 0.1}})
+	want := []float64{0.4, 0.3, 0.1, 0.1, 0.1}
+	sum := 0.0
+	for i, v := range s {
+		if diff := v - want[i]; diff > 1e-9 || diff < -1e-9 {
+			t.Errorf("share %d = %v, want %v", i, v, want[i])
+		}
+		sum += v
+	}
+	if sum < 1-1e-9 || sum > 1+1e-9 || len(MistakeBuckets()) != len(s) {
+		t.Errorf("shares %v sum to %v over %d buckets", s, sum, len(MistakeBuckets()))
+	}
+	if mistakeShares(bench.MistakeStats{}) != nil {
+		t.Error("no samples should give no bar")
+	}
+}
+
+func TestComparable_KeepsRunsWithTheLatestSettings(t *testing.T) {
+	a := headToHead("a", 1, 100)
+	a.Settings = map[string]string{"game_mode": "base"}
+	b := headToHead("b", 2, 100)
+	b.Settings = map[string]string{"game_mode": "orders"}
+	c := headToHead("c", 3, 100)
+	c.Settings = map[string]string{"game_mode": "orders"}
+	got := comparable([]Run{{Result: a}, {Result: b}, {Result: c}})
+	if len(got) != 2 || got[0].Result.Commit != "b" {
+		t.Errorf("comparable kept %d runs, first %q", len(got), got[0].Result.Commit)
+	}
+}
+
 func TestBudgetChart_OneCurvePerSweep(t *testing.T) {
 	c, ok := budgetChart("x", headToHead("a", 1, 200))
 	if !ok {

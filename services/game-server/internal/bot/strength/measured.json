@@ -3,29 +3,29 @@
   "anchor": "random",
   "games": {
     "borderwatch": {
-      "run": "borderwatch/2026-12-31-3d7ea92.json",
-      "commit": "3d7ea920f1c9549d3c1b67097ec3f0583e43737e",
+      "run": "borderwatch/2026-12-31-27deeca.json",
+      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
       "profiles": {
         "easy": {
-          "rating": 442,
-          "low": 307,
-          "high": 575
+          "rating": 449,
+          "low": 323,
+          "high": 578
         },
         "hard": {
-          "rating": 651,
-          "low": 522,
-          "high": 800
+          "rating": 688,
+          "low": 556,
+          "high": 838
         },
         "medium": {
-          "rating": 533,
-          "low": 400,
-          "high": 665
+          "rating": 650,
+          "low": 512,
+          "high": 786
         }
       }
     },
     "centralyard": {
-      "run": "centralyard/2026-12-31-3d7ea92.json",
-      "commit": "3d7ea920f1c9549d3c1b67097ec3f0583e43737e",
+      "run": "centralyard/2026-12-31-27deeca.json",
+      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
       "profiles": {
         "easy": {
           "rating": 464,
@@ -45,29 +45,29 @@
       }
     },
     "rootaccess": {
-      "run": "rootaccess/2026-12-31-fa53633.json",
-      "commit": "fa53633d487aa68f5208b5628cffb1badc07bef0",
+      "run": "rootaccess/2026-12-31-27deeca.json",
+      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
       "profiles": {
         "easy": {
-          "rating": 257,
-          "low": 132,
-          "high": 403
+          "rating": 169,
+          "low": 37,
+          "high": 313
         },
         "hard": {
-          "rating": 327,
-          "low": 205,
-          "high": 466
+          "rating": 265,
+          "low": 130,
+          "high": 419
         },
         "medium": {
-          "rating": 271,
-          "low": 148,
-          "high": 409
+          "rating": 187,
+          "low": 39,
+          "high": 340
         }
       }
     },
     "tictactoe": {
-      "run": "tictactoe/2026-12-31-3d7ea92.json",
-      "commit": "3d7ea920f1c9549d3c1b67097ec3f0583e43737e",
+      "run": "tictactoe/2026-12-31-27deeca.json",
+      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
       "profiles": {
         "easy": {
           "rating": 1042,

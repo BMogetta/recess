@@ -117,6 +117,11 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 		{"borderwatch", `{"deals":1,"settings":{"gamemode":"orders"},"configurations":[{"name":"a","profile":"easy"}]}`, "reads no setting"},
 		{"borderwatch", `{"deals":1,"table_size":3,"configurations":[{"name":"a","profile":"easy"}]}`, "cooperative"},
 		{"borderwatch", `{"deals":1,"bootstrap":-1,"configurations":[{"name":"a","profile":"easy"}]}`, "bootstrap"},
+		{"containmentprotocol", `{"deals":1,"configurations":[{"name":"a","profile":"easy"}],"mistakes":{"profile":"medium","iterations":10}}`, "cooperative"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy"}],"mistakes":{"profile":"medium"}}`, "iterations"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy"}],"mistakes":{"profile":"medium","iterations":10,"game_fraction":2}}`, "game_fraction"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy"}],"mistakes":{"profile":"nope","iterations":10}}`, "unknown profile"},
+		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy"}],"mistakes":{"profile":"medium","iterations":10,"every":-1}}`, "negative"},
 	} {
 		c, err := bench.ParseConfig([]byte(bad.config))
 		if err == nil {
@@ -135,7 +140,7 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 func outcomes(recs []bench.GameRecord) []bench.GameRecord {
 	out := make([]bench.GameRecord, len(recs))
 	for i, r := range recs {
-		r.ThinkMS = nil
+		r.ThinkMS, r.EvalMS = nil, 0
 		out[i] = r
 	}
 	return out
@@ -167,19 +172,23 @@ func run(t *testing.T, game, config string, workers int, greedy bool) []bench.Ga
 	return outcomes(recs)
 }
 
-// A run's games depend only on the seed, never on the worker count or the
-// order games finish in.
+// A run's games, mistake samples and behaviour counters depend only on the
+// seed, never on the worker count or the order games finish in.
 func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 	cases := []struct{ game, config string }{
 		{"tictactoe", `{"deals": 2, "seed": 11, "configurations": [
 			{"name": "a", "profile": "easy", "params": {"iterations": 30}},
-			{"name": "b", "profile": "easy", "params": {"iterations": 60}}]}`},
+			{"name": "b", "profile": "easy", "params": {"iterations": 60}}],
+			"mistakes": {"profile": "medium", "iterations": 200}}`},
 		{"borderwatch", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}],
+			"mistakes": {"profile": "medium", "iterations": 30, "determinizations": 4, "every": 3}}`},
 		{"rootaccess", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}],
+			"mistakes": {"profile": "medium", "iterations": 30, "determinizations": 4, "every": 2}}`},
 		{"centralyard", `{"deals": 1, "seed": 5, "configurations": [
-			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2}}]}`},
+			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2}}],
+			"mistakes": {"profile": "medium", "iterations": 20, "determinizations": 2, "every": 3}}`},
 		{"containmentprotocol", `{"deals": 2, "seed": 5, "table_size": 2, "configurations": [
 			{"name": "policy", "profile": "medium"}]}`},
 	}
@@ -190,6 +199,19 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 			four := run(t, c.game, c.config, 4, greedy)
 			if !reflect.DeepEqual(one, four) {
 				t.Fatalf("1 worker and 4 workers differ:\n%+v\n%+v", one, four)
+			}
+			samples, counted := 0, 0
+			for _, g := range one {
+				samples += len(g.Mistakes)
+				if len(g.Counters) == len(g.Seats) {
+					counted++
+				}
+			}
+			if c.game != "containmentprotocol" && samples == 0 {
+				t.Error("no decision was evaluated")
+			}
+			if c.game != "tictactoe" && counted != len(one) {
+				t.Errorf("%d of %d games have behaviour counters", counted, len(one))
 			}
 			if c.game == "tictactoe" {
 				return // no deal: only the bots' seeds move
@@ -267,5 +289,92 @@ func TestAnalyze_Cooperative(t *testing.T) {
 	}
 	if res.Cooperative[0].SuccessRate != 0 || res.Cooperative[0].SuccessHigh == 0 {
 		t.Errorf("random: %+v", res.Cooperative[0])
+	}
+}
+
+// Every metric a game declares gets a value from a short run: its counters
+// are actually produced (a round counter that never fires would leave the
+// per-round metrics empty).
+func TestRun_EveryDeclaredMetricHasAValue(t *testing.T) {
+	for _, c := range []struct{ game, config string }{
+		{"borderwatch", `{"deals": 1, "seed": 3, "settings": {"game_mode": "orders"}, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+		{"rootaccess", `{"deals": 1, "seed": 3, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 20, "determinizations": 4}}]}`},
+		{"centralyard", `{"deals": 1, "seed": 3, "configurations": [
+			{"name": "a", "profile": "easy", "params": {"iterations": 10, "determinizations": 2}}]}`},
+		{"containmentprotocol", `{"deals": 1, "seed": 3, "configurations": [{"name": "a", "profile": "medium"}]}`},
+	} {
+		t.Run(c.game, func(t *testing.T) {
+			g := lookup(t, c.game)
+			cfg, err := bench.ParseConfig([]byte(c.config))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfgs, err := bench.Resolve(g, cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfgs = append(cfgs[:1], cfgs[2:]...) // no greedy: too slow under -race
+			runner := bench.Runner{Game: g, Config: cfg, Configurations: cfgs, Workers: 2}
+			recs, err := runner.Run(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			res := bench.Result{Game: c.game, Seed: cfg.Seed, Model: bench.Model{Bootstrap: 20},
+				Configurations: cfgs, Games: recs, Metrics: g.Metrics}
+			if err := bench.Analyze(&res, g.Cooperative); err != nil {
+				t.Fatal(err)
+			}
+			a := res.Behaviour[len(res.Behaviour)-1]
+			for _, m := range g.Metrics {
+				if _, ok := a.Values[m.Name]; !ok {
+					t.Errorf("metric %s has no value: %+v", m.Name, a)
+				}
+			}
+		})
+	}
+}
+
+// Version 1 files (before the mistake analysis and behaviour metrics) stay
+// readable, and reanalysing one leaves both analyses empty.
+func TestDecode_ReadsEveryVersion(t *testing.T) {
+	v1 := `{"schema_version": 1, "game": "tictactoe", "seed": 1, "deals": 1,
+		"model": {"bootstrap": 50},
+		"configurations": [{"name": "random", "kind": "random"}, {"name": "greedy", "kind": "greedy"}],
+		"games": [{"seats": ["random", "greedy"], "deal": 0, "winner": 1, "moves": 7, "think_ms": [1, 2], "decisions": [4, 3]},
+			{"seats": ["greedy", "random"], "deal": 0, "mirror": 1, "winner": 0, "moves": 7, "think_ms": [1, 2], "decisions": [4, 3]}]}`
+	res, err := bench.Decode([]byte(v1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bench.Analyze(&res, false); err != nil {
+		t.Fatal(err)
+	}
+	if res.Mistakes != nil || res.Behaviour != nil || len(res.Ratings) != 2 {
+		t.Errorf("version 1 reanalysed: mistakes %v, behaviour %v, ratings %v", res.Mistakes, res.Behaviour, res.Ratings)
+	}
+
+	v2 := strings.Replace(v1, `"schema_version": 1`, `"schema_version": 2,
+		"mistake_config": {"profile": "medium", "iterations": 100, "every": 2},
+		"metrics": [{"name": "m", "label": "M", "num": "x"}]`, 1)
+	v2 = strings.Replace(v2, `"decisions": [4, 3]}`, `"decisions": [4, 3],
+		"mistakes": [{"seat": 0, "ply": 2, "moves": 5, "best": 0.8, "chosen": 0.5}], "counters": [{"x": 2}, {}]}`, 1)
+	res, err = bench.Decode([]byte(v2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bench.Analyze(&res, false); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Mistakes) != 2 || res.Mistakes[0].Samples != 1 || res.Mistakes[0].Mean != 0.3 {
+		t.Errorf("version 2 mistakes: %+v", res.Mistakes)
+	}
+	if len(res.Behaviour) != 2 || res.Behaviour[0].Values["m"] != 2 {
+		t.Errorf("version 2 behaviour: %+v", res.Behaviour)
+	}
+
+	if _, err := bench.Decode([]byte(`{"schema_version": 3}`)); err == nil {
+		t.Error("a newer schema version was accepted")
 	}
 }

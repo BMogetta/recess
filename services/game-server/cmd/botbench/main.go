@@ -111,6 +111,14 @@ func runCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	var reference *bench.MistakeConfig
+	if cfg.Mistakes != nil {
+		resolved, err := cfg.Mistakes.Resolved(g)
+		if err != nil {
+			return err
+		}
+		reference = &resolved
+	}
 
 	runner := bench.Runner{Game: g, Config: cfg, Configurations: cfgs, Workers: *workers}
 	total := len(bench.Schedule(len(cfgs), cfg.Deals, g.Cooperative, runner.TableSize()))
@@ -145,6 +153,8 @@ func runCmd(args []string) error {
 		Model:           bench.Model{Bootstrap: cfg.Bootstrap},
 		Configurations:  cfgs,
 		Games:           records,
+		MistakeConfig:   reference,
+		Metrics:         g.Metrics,
 	}
 	if err := bench.Analyze(&res, g.Cooperative); err != nil {
 		return err
@@ -196,6 +206,7 @@ func analyzeCmd(paths []string) error {
 			return err
 		}
 		res.Ratings, res.HeadToHead, res.Cooperative, res.DrawParameter = nil, nil, nil, 0
+		res.Mistakes, res.Behaviour = nil, nil
 		if err := bench.Analyze(&res, g.Cooperative); err != nil {
 			return fmt.Errorf("%s: %w", p, err)
 		}
@@ -244,6 +255,17 @@ func printSummary(res bench.Result) {
 	for _, c := range res.Cooperative {
 		fmt.Printf("  %-36s success %5.1f%% [%5.1f, %5.1f]  score %.1f/%d\n", c.Name,
 			100*c.SuccessRate, 100*c.SuccessLow, 100*c.SuccessHigh, c.MeanScore, c.MaxScore)
+	}
+	if len(res.Mistakes) > 0 {
+		eval := 0.0
+		for _, g := range res.Games {
+			eval += g.EvalMS
+		}
+		fmt.Printf("  mistakes (reference evaluator time %.0f s, summed over workers):\n", eval/1000)
+	}
+	for _, m := range res.Mistakes {
+		fmt.Printf("  %-36s n=%4d  agree %5.1f%%  mean %5.1f%%  p90 %5.1f%%\n", m.Name, m.Samples,
+			100*m.AgreeRate, 100*m.Mean, 100*m.P90)
 	}
 }
 

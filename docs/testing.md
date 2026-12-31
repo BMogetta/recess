@@ -223,17 +223,85 @@ The config file lists configurations as a base profile plus parameters:
   compare runs with the same `deals`. Cooperative games report success rate
   (Wilson interval) and mean team score (bootstrap interval) instead.
 - `settings` keys must be ones the game declares (they are recorded in the
-  results), and `table_size` applies only to cooperative games.
+  results), and `table_size` applies only to cooperative games. The history
+  charts show only runs with the latest run's settings: a rating in another
+  game mode is a different quantity.
 - A second run on the same day and commit is saved as `<date>-<sha>-2.json`
   rather than replacing the first.
 - Bots search to their full iteration budget: `MaxThinkTime` is lifted, so a
   slow machine measures the same strength as a fast one.
 
+##### Mistake size
+
+An optional `mistakes` block runs a reference evaluator over the bots'
+decisions (head-to-head games only):
+
+```json
+"mistakes": {"profile": "medium", "iterations": 4000, "determinizations": 40, "every": 8, "game_fraction": 0.5}
+```
+
+- The reference is an IS-MCTS search of the same game with that profile and
+  budget (keep it well above the strongest configuration). It starts from
+  the view the bot saw, so it judges each decision with the same
+  information, and its seed derives from the game and the ply.
+- A first search finds the reference's best move. If the bot played it, the
+  decision agrees and its mistake is 0. Otherwise the best and the chosen
+  move are each valued by a search whose root may play only that move, with
+  the full budget: the first search barely visits weak moves, and its value
+  for the move it picked is biased upwards by the pick. The mistake is the
+  best value minus the chosen value, clipped at 0 (a negative difference
+  means the reference could not tell the moves apart).
+- Clipping turns the noise of near ties into small positive mistakes, so the
+  clipped mean is biased upwards, more for configurations that disagree
+  more. The results also carry the unclipped mean (negative differences
+  kept, agreements at 0); the gap between the two is roughly the noise.
+- Values are the mover's expected result in [0, 1]: a win probability where
+  rollouts reach the end, the adapter's evaluation where it cuts them short
+  (Borderwatch, Root Access, Central Yard).
+- Decisions with a single candidate are skipped. Adapters prune weak moves
+  from their candidates, so a bot (or an anchor) can play a move outside the
+  reference's list; it is still valued and the sample is marked `outside`.
+- Biases to keep in mind: the reference's personality weights steer its
+  adapter's rollouts and pruning, so configurations that share them look a
+  little better (a neutral profile keeps that small), and a configuration
+  close to the reference's own budget agrees with it more by construction.
+  Each value carries noise of about 1 to 2 points at 4000 iterations, so
+  differences below the 5% threshold are mostly noise.
+- Cost: an agreeing decision costs one reference search, any other three.
+  `every` evaluates one decision in N of each seat (at a per-seat offset
+  drawn from the seed) and `game_fraction` that share of the games (both
+  games of a mirrored pair together). With the committed configs (4000
+  iterations, one decision in 8, half the games) the evaluator spends 1.2 to
+  1.5 times the bots' own thinking time on the card games, 14 to 24 CPU
+  minutes per game; the five committed baselines took about 50 minutes in
+  all with `WORKERS=2`. The README lists the reference time of each run.
+- The results record the reference's resolved determinizations and
+  exploration constant, even when the config leaves them to the profile.
+- Per configuration the results list the number of decisions, the share that
+  agree, the mean mistake with a 95% bootstrap interval that resamples deals
+  of a pairing (decisions of one game, and the two games of a mirrored pair,
+  are correlated), the unclipped mean, the median, p90 and the share of decisions at
+  or above 5%, 15% and 30%. The README charts them as one stacked bar per
+  configuration.
+
+##### Behaviour metrics
+
+Each game's `bench.go` declares `Metrics` (ratios of counters) and a `Count`
+function that reads the counters of each move from the arena's move hook, for
+the mover or for every seat. The run keeps the counters of every seat of
+every game and the README shows the ratios per configuration: Borderwatch
+(Order cards among plays, Maneuvers, Wild Troops, claims, Order deck draws),
+Root Access (targeted plays, Firewall and Encrypted Key shares), Central Yard
+(cards per sale, sales, exchanges and take-guards turns per round) and
+Containment Protocol (clues, plays and discards among turns). TicTacToe has
+none.
+
 The results file has a `schema_version` and keeps every game, so statistics
-can be recomputed (`botbench analyze`) or charted elsewhere later. The run
-also exposes an `Observer` hook (`bench.Runner.Observe`, fed by
-`arena.Options.OnMove`) that sees every move with the state before and after,
-for analyses beyond outcomes.
+can be recomputed (`botbench analyze`) or charted elsewhere later. Version 2
+added the mistake samples and behaviour counters; version 1 files still load
+and read as runs without them. The run also exposes an `Observer` hook
+(`bench.Runner.Observe`, fed by `arena.Options.OnMove`) that sees every move
+with the state before and after, for analyses beyond outcomes.
 
 ### TypeScript (frontend)
 

@@ -42,6 +42,12 @@ type GameRecord struct {
 	// depends on the machine; nothing else in a record does.
 	ThinkMS   []float64 `json:"think_ms"`
 	Decisions []int     `json:"decisions"`
+	// Mistakes are the decisions the mistake analysis evaluated, and
+	// EvalMS the time it spent on this game (machine dependent).
+	Mistakes []MistakeSample `json:"mistakes,omitempty"`
+	EvalMS   float64         `json:"eval_ms,omitempty"`
+	// Counters holds the behaviour counters per seat.
+	Counters []map[string]float64 `json:"counters,omitempty"`
 }
 
 // Observer receives every move of every game, for analyses that need more
@@ -133,6 +139,14 @@ func (r Runner) Run(ctx context.Context) ([]GameRecord, error) {
 	jobs := Schedule(len(r.Configurations), r.Config.Deals, r.Game.Cooperative, table)
 	records := make([]GameRecord, len(jobs))
 	settings := r.Settings()
+	var ref *reference
+	if mc := r.Config.Mistakes; mc != nil {
+		cfg, values, err := mc.validate(r.Game)
+		if err != nil {
+			return nil, err
+		}
+		ref = &reference{cfg: cfg, values: values}
+	}
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -148,7 +162,7 @@ func (r Runner) Run(ctx context.Context) ([]GameRecord, error) {
 		go func() {
 			defer wg.Done()
 			for i := range next {
-				rec, err := r.play(ctx, i, jobs[i], settings)
+				rec, err := r.play(ctx, i, jobs[i], settings, ref)
 				mu.Lock()
 				if err != nil && firstErr == nil {
 					firstErr = fmt.Errorf("bench: game %d (%s, deal %d): %w", i, strings.Join(rec.Seats, " vs "), jobs[i].Deal, err)
@@ -186,7 +200,13 @@ func seatID(seat int) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("botbench-seat-"+itoa(seat)))
 }
 
-func (r Runner) play(ctx context.Context, idx int, j Job, settings map[string]string) (GameRecord, error) {
+// reference is the resolved evaluator of the mistake analysis.
+type reference struct {
+	cfg    bot.BotConfig
+	values Values
+}
+
+func (r Runner) play(ctx context.Context, idx int, j Job, settings map[string]string, ref *reference) (GameRecord, error) {
 	gameID := r.Game.Game.ID()
 	names := make([]string, len(j.Seats))
 	for s, c := range j.Seats {
@@ -217,13 +237,44 @@ func (r Runner) play(ctx context.Context, idx int, j Job, settings map[string]st
 	if err != nil {
 		return rec, fmt.Errorf("deal: %w", err)
 	}
+	if r.Game.Count != nil {
+		rec.Counters = make([]map[string]float64, len(names))
+		for s := range rec.Counters {
+			rec.Counters[s] = map[string]float64{}
+		}
+	}
+	gameKey := []string{gameID, strings.Join(names, "\x01"), itoa(j.Deal), itoa(j.Mirror)}
+	evaluate := ref != nil && gameSampled(r.Config.Mistakes, r.Config.Seed, gameID, names, j.Deal)
+	offsets := make([]int, len(names))
+	for s := range offsets {
+		offsets[s] = moveOffset(r.Config.Mistakes, r.Config.Seed, append(gameKey, itoa(s))...)
+	}
+	var evalErr error
 	opts := arena.Options{
 		Filtered: r.Game.Filtered,
 		MaxMoves: r.Game.MaxMoves,
 		OnMove: func(ev arena.MoveEvent) {
 			s := seatOf[ev.Player]
+			k := rec.Decisions[s]
 			rec.ThinkMS[s] += float64(ev.Think.Microseconds()) / 1000
 			rec.Decisions[s]++
+			if rec.Counters != nil {
+				countMove(r.Game.Count, ev, s, rec.Counters)
+			}
+			if evaluate && evalErr == nil && moveSampled(r.Config.Mistakes, offsets[s], k) {
+				start := time.Now()
+				seed := DeriveSeed(r.Config.Seed, append([]string{"mistake-eval"}, append(gameKey, itoa(s), itoa(ev.Ply))...)...)
+				newAdapter := func() bot.BotAdapter { return r.Game.NewAdapter(ref.cfg, ref.values, seed) }
+				m, ok, err := evaluateDecision(ctx, newAdapter, ref.cfg, ev.View, ev.Player, ev.Move.Payload)
+				switch {
+				case err != nil:
+					evalErr = fmt.Errorf("ply %d: %w", ev.Ply, err)
+				case ok:
+					m.Seat, m.Ply = s, ev.Ply
+					rec.Mistakes = append(rec.Mistakes, m)
+				}
+				rec.EvalMS += float64(time.Since(start).Microseconds()) / 1000
+			}
 			if r.Observe != nil {
 				r.Observe(idx, names, ev)
 			}
@@ -233,6 +284,9 @@ func (r Runner) play(ctx context.Context, idx int, j Job, settings map[string]st
 	rec.Moves = out.Moves
 	if errors.Is(err, arena.ErrTooLong) {
 		rec.Stalled, err = true, nil
+	}
+	if err == nil {
+		err = evalErr
 	}
 	if err != nil {
 		return rec, err

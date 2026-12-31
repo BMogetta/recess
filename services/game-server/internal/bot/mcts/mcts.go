@@ -18,6 +18,7 @@ package mcts
 import (
 	"context"
 	"math/rand"
+	"sort"
 
 	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -55,7 +56,71 @@ func Search(
 	if len(rootMoves) == 0 {
 		return "", bot.ErrNoMoves
 	}
+	rootNode := grow(ctx, root, playerID, adapter, cfg, nil)
+	best := rootNode.mostVisited(adapter.CurrentPlayer(root), rootMoves)
+	if best == nil {
+		// Every iteration was cancelled before a single expansion. Fall back
+		// to the first legal move rather than returning an error, so the bot
+		// never deadlocks a live game.
+		return rootMoves[0], nil
+	}
+	return best.move, nil
+}
 
+// MoveStat is what a search learned about one root move.
+type MoveStat struct {
+	Move   bot.BotMove
+	Visits int
+	// Value is the mean result for the searching player over the visits
+	// through this move, in [0, 1].
+	Value float64
+}
+
+// Evaluate runs the same search as Search and returns the statistics of
+// every root move it visited, most visited first (ties in ValidMoves
+// order). When only is non-empty the root plays exactly those moves, so the
+// whole budget goes below them: each gets a value estimate as precise as
+// the budget allows, instead of the few visits UCB1 leaves a weak move. The
+// caller vouches that they are legal for the root player in every world;
+// they need not be among ValidMoves, since an adapter may prune legal moves
+// it judges weak. The bot benchmark uses it as its reference evaluator.
+func Evaluate(
+	ctx context.Context,
+	root bot.BotGameState,
+	playerID engine.PlayerID,
+	adapter bot.BotAdapter,
+	cfg bot.BotConfig,
+	only []bot.BotMove,
+) ([]MoveStat, error) {
+	rootMoves := adapter.ValidMoves(root)
+	if len(rootMoves) == 0 {
+		return nil, bot.ErrNoMoves
+	}
+	if len(only) > 0 {
+		rootMoves = only
+	}
+	rootNode := grow(ctx, root, playerID, adapter, cfg, only)
+	actor := adapter.CurrentPlayer(root)
+	var out []MoveStat
+	for _, m := range rootMoves {
+		if c := rootNode.child(actor, m); c != nil && c.visits > 0 {
+			out = append(out, MoveStat{Move: m, Visits: c.visits, Value: c.wins / float64(c.visits)})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Visits > out[j].Visits })
+	return out, nil
+}
+
+// grow runs the search iterations and returns the root of the tree. A
+// non-empty rootOnly replaces the root's moves.
+func grow(
+	ctx context.Context,
+	root bot.BotGameState,
+	playerID engine.PlayerID,
+	adapter bot.BotAdapter,
+	cfg bot.BotConfig,
+	rootOnly []bot.BotMove,
+) *node {
 	rootNode := newNode(nil, "", "")
 	// Worlds are kept only when they are reused; with Determinizations unset
 	// every iteration samples (and drops) its own.
@@ -84,7 +149,7 @@ func Search(
 		}
 
 		// 2 & 3. Select + Expand.
-		n, state := selectAndExpand(rootNode, det, adapter, cfg.ExplorationC)
+		n, state := selectAndExpand(rootNode, det, adapter, cfg.ExplorationC, rootOnly)
 
 		// 4. Rollout.
 		score := rollout(state, adapter, playerID)
@@ -92,15 +157,7 @@ func Search(
 		// 5. Backpropagate.
 		n.backpropagate(score, playerID)
 	}
-
-	best := rootNode.mostVisited(adapter.CurrentPlayer(root), rootMoves)
-	if best == nil {
-		// Every iteration was cancelled before a single expansion. Fall back
-		// to the first legal move rather than returning an error, so the bot
-		// never deadlocks a live game.
-		return rootMoves[0], nil
-	}
-	return best.move, nil
+	return rootNode
 }
 
 // selectAndExpand walks the tree from n using UCB1 over the children legal in
@@ -111,6 +168,7 @@ func selectAndExpand(
 	state bot.BotGameState,
 	adapter bot.BotAdapter,
 	explorationC float64,
+	rootOnly []bot.BotMove,
 ) (*node, bot.BotGameState) {
 	for {
 		if adapter.IsTerminal(state) {
@@ -118,7 +176,12 @@ func selectAndExpand(
 		}
 
 		// Guard: a non-terminal state with no legal moves is a dead end.
-		legal := adapter.ValidMoves(state)
+		var legal []bot.BotMove
+		if len(rootOnly) > 0 && n.parent == nil {
+			legal = rootOnly
+		} else {
+			legal = adapter.ValidMoves(state)
+		}
 		if len(legal) == 0 {
 			return n, state
 		}

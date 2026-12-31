@@ -45,6 +45,9 @@ type Config struct {
 	Bootstrap int `json:"bootstrap,omitempty"`
 	// Configurations are the bots to compare, besides the anchors.
 	Configurations []ConfigEntry `json:"configurations"`
+	// Mistakes, when set, runs the mistake analysis (head-to-head games
+	// only).
+	Mistakes *MistakeConfig `json:"mistakes,omitempty"`
 }
 
 // ConfigEntry is one configuration as written in the file: a base profile
@@ -116,6 +119,11 @@ func Resolve(g Game, c Config) ([]Configuration, error) {
 	}
 	if c.TableSize != 0 && !g.Cooperative {
 		return nil, fmt.Errorf("bench: table_size applies only to cooperative games, not %s", g.Game.ID())
+	}
+	if c.Mistakes != nil {
+		if _, _, err := c.Mistakes.validate(g); err != nil {
+			return nil, err
+		}
 	}
 	// A setting the game does not read would be recorded as if it had
 	// been played.
