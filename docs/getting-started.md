@@ -51,8 +51,8 @@ Both application users are created automatically on first Postgres startup by `s
 ## Running the Project
 
 ```bash
-make up          # postgres + redis + game-server
-make up-app      # + traefik + frontend + all backend services
+make up          # postgres + redis + all eight Go services (no proxy, no frontend)
+make up-app      # + traefik + frontend + unleash
 make up-all      # + full observability stack (Grafana, Tempo, Loki, Prometheus)
 make up-prod     # + PgBouncer + pg-backup + cloudflared (production profile)
 ```

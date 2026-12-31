@@ -6,17 +6,23 @@ Everything runs in Docker Compose. Services are organized into profiles so you c
 
 | Command | What starts |
 |---------|-------------|
-| `make up` | postgres + redis + game-server |
-| `make up-app` | + traefik + frontend + all backend services + unleash |
+| `make up` | postgres + redis + all eight Go services |
+| `make up-app` | + traefik + frontend + unleash |
 | `make up-all` | + observability stack (OTel, Tempo, Loki, Prometheus, Grafana) |
 | `make up-prod` | + PgBouncer + pg-backup + cloudflared |
 
 | Profile | Services |
 |---------|----------|
-| (none) | postgres, redis, game-server |
-| `app` | traefik, frontend, auth-service, user-service, chat-service, ws-gateway, rating-service, match-service, notification-service, unleash |
+| (none) | postgres, redis, game-server, auth-service, user-service, chat-service, ws-gateway, rating-service, match-service, notification-service |
+| `app` | traefik, frontend, unleash, unleash-seeder |
 | `monitoring` | otel-collector, tempo, loki, prometheus, grafana |
 | `production` | pgbouncer, pg-backup, cloudflared |
+
+The base profile starts every Go service on purpose: game-server alone is not
+usable without auth-service (login) and user-service (profiles). `make up` is
+the whole backend without the proxy and frontend, not a light stack. Without
+the `app` profile nothing is reachable through Traefik, and the services run
+with feature flags at their defaults because Unleash is not up.
 
 ## Compose Files
 
