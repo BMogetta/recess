@@ -103,26 +103,34 @@ test.describe('Notifications', () => {
     await cleanFriendship(p1, p1Id, p2Id)
     await cleanFriendship(p2, p2Id, p1Id)
 
+    // P2's unread notifications (the default without include_read).
+    const unreadList = async (): Promise<Notification[] | null> => {
+      const r = await p2.request.get(`/api/v1/players/${p2Id}/notifications?limit=50&offset=0`)
+      return r.ok() ? (await r.json()).items : null
+    }
+    // Pool players keep unread notifications from earlier tests and retries,
+    // including pending requests from P1 whose friendship was since removed,
+    // so only a notification that was not there before the POST counts.
+    const before = new Set((await unreadList())?.map(n => n.id) ?? [])
+
     // Send request to create a notification.
     const res = await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
     expect(res.ok()).toBe(true)
 
     // notification-service stores the notification asynchronously, after the
-    // POST returns. Wait until it is in the unread list (the default without
-    // include_read), so the page load below fetches it instead of racing it.
-    // Pool players keep unread notifications from earlier tests, so keep the
-    // unread count too: the badge must show exactly that, not just any digit.
+    // POST returns. Wait until it is in the unread list, so the page load
+    // below fetches it instead of racing it, and keep the unread count: the
+    // badge must show exactly that, not just any digit.
     let unread = 0
     await expect
       .poll(
         async () => {
-          const r = await p2.request.get(`/api/v1/players/${p2Id}/notifications?limit=50&offset=0`)
-          if (!r.ok()) return false
-          const data = await r.json()
-          unread = data.items.length
-          return data.items.some((n: Notification) => isPendingRequestFrom(n, p1Id))
+          const items = await unreadList()
+          if (!items) return false
+          unread = items.length
+          return items.some(n => !before.has(n.id) && isPendingRequestFrom(n, p1Id))
         },
-        { timeout: 10_000, message: 'P2 should have an unread friend_request notification' },
+        { timeout: 10_000, message: 'P2 should have a new unread friend_request notification' },
       )
       .toBe(true)
 
