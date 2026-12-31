@@ -166,7 +166,7 @@
   background: transparent;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     color var(--transition),
     border-color var(--transition),
@@ -261,7 +261,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     color var(--transition),
     border-color var(--transition),
@@ -292,7 +292,7 @@
   border-style: dashed;
   border-color: var(--color-border);
   box-shadow: none;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .toolbarBtnActive,
@@ -692,7 +692,7 @@
   padding: 0;
   border: none;
   background: transparent;
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 /* Panel contents: one section per panel. */
@@ -841,7 +841,7 @@
 .select {
   flex: 1;
   width: auto;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .botHint {
@@ -869,7 +869,7 @@
   background: none;
   border: 1px solid transparent;
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border-radius: var(--radius-md);
   transition:
     color var(--transition),
@@ -884,7 +884,7 @@
 
 .removeBotBtn:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .removeBotBtn:hover:not(:disabled) {
@@ -911,7 +911,7 @@
   max-width: 100%;
   padding: 0 var(--space-1);
   color: var(--color-text-primary);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   background: none;
   border: none;
   border-radius: var(--radius-md);
@@ -979,7 +979,7 @@
   font-family: var(--font-body);
   color: var(--color-text-secondary);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   background: none;
   border: none;
   transition:
@@ -1001,7 +1001,7 @@
 
 .dropdownItem:disabled {
   opacity: 0.35;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .dropdownDivider {

@@ -24,6 +24,7 @@ import {
   Maximize,
   MessageSquare,
   Minus,
+  MousePointer2,
   Palette,
   Plus,
   Send,
@@ -77,6 +78,8 @@ export const ICONS = {
   'shield-check': ShieldCheck,
   smile: Smile,
   sort: ArrowDownUp,
+  /** The operating system's own mouse cursor (Settings > Appearance). */
+  'system-cursor': MousePointer2,
   trash: Trash2,
   users: Users,
   volume: Volume2,

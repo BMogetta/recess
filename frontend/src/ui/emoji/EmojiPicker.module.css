@@ -13,7 +13,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     border-color var(--transition),
     color var(--transition),
@@ -27,7 +27,7 @@
 
 .trigger:disabled {
   opacity: 0.3;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .trigger:hover:not(:disabled),
@@ -130,7 +130,7 @@
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: var(--text-xl);
   line-height: 1;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .emoji:hover,

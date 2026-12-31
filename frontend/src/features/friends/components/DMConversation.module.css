@@ -30,7 +30,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   color: var(--color-text-muted);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     color var(--transition),
     border-color var(--transition),

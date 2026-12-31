@@ -276,7 +276,7 @@
   border-radius: var(--radius-md);
   text-align: left;
   color: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     border-color var(--transition),
     background var(--transition);

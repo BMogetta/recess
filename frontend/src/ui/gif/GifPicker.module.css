@@ -20,7 +20,7 @@
   font-size: var(--text-2xs);
   font-weight: var(--font-weight-medium);
   letter-spacing: 0.04em;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     border-color var(--transition),
     color var(--transition),
@@ -34,7 +34,7 @@
 
 .trigger:disabled {
   opacity: 0.3;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .trigger:hover:not(:disabled),
@@ -98,7 +98,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .result:hover {

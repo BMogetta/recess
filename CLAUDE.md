@@ -260,6 +260,9 @@ Keyboard shortcuts: one action catalog built on `@tanstack/react-hotkeys` (`APP_
 - Always use semantic variables (`--color-bg-surface`, not primitives like `--slate-900`)
 - Spacing only via `--space-N` tokens, never hardcoded pixel values
 - Z-index only via `--z-*` scale tokens (`--z-dropdown`, `--z-modal`, `--z-toast`, etc.)
+- Cursors only via `--cursor-*` tokens (`cursor: var(--cursor-pointer)`, never
+  `cursor: pointer`), so the cursor style preference reaches them;
+  `scripts/check-css-rules.mjs` fails on the bare keyword
 - For themes, the accent color is always `--color-interactive`
 - CSS durations: `calc(<time> * var(--motion-scale))` or `var(--transition)`, so the
   animation speed preference (1, 0.5, 0) reaches them
@@ -267,7 +270,7 @@ Keyboard shortcuts: one action catalog built on `@tanstack/react-hotkeys` (`APP_
 ##### Player preferences
 
 Settings > Appearance preferences (font family and size, accent, density,
-hand card size, table style, table perspective, high contrast, colour vision palette, animation speed) apply through tokens
+hand card size, table style, table perspective, cursor style, high contrast, colour vision palette, animation speed) apply through tokens
 only: `applyPreferences` (`src/lib/preferences.ts`) mirrors each one onto a
 `data-*` attribute of `<html>`, and `src/styles/preferences.css` (loaded after
 `global.css`) maps the attributes to token values for each of the four themes.
@@ -289,6 +292,11 @@ Components never read these settings.
 - Preference fonts are self-hosted under `public/fonts/<family>/` with their
   OFL licence file and declared in `styles/fonts.css` without preloading, so
   only the chosen face downloads. No third-party font host.
+- Cursor sets follow the same pattern: static 32px PNGs with a 64px `@2x`
+  copy under `public/cursors/<set>/` with the set's licence file, wired to
+  the `--cursor-*` tokens in `preferences.css` with the keyword as fallback.
+  No animated cursors; high contrast always resets to the system cursor.
+  Source, licence and hotspots of every set: `docs/credits.md`.
 
 ##### Components
 

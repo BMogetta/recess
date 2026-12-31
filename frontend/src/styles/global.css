@@ -734,12 +734,26 @@
   /* --------------------------------------------------------------------------
      Cursor conventions
      Pick one of these; do not invent ad-hoc cursors in component styles.
+     Always write the token (cursor: var(--cursor-pointer)), never the
+     keyword: the cursor style preference (preferences.css) swaps each token
+     for an image with the keyword as its fallback.
      - pointer     → any actionable surface (button, link, card, pile-to-open)
      - not-allowed → disabled actionable element
-     - help        → info / tooltip-only surface
      - grab        → drag handle (grabbing while pressed)
      - default     → non-interactive / decorative
+     - text        → text inputs (set once in the reset below)
+     - wait / progress → busy surfaces
+     - auto        → the page itself (set on html below)
      -------------------------------------------------------------------------- */
+  --cursor-auto: auto;
+  --cursor-default: default;
+  --cursor-pointer: pointer;
+  --cursor-text: text;
+  --cursor-grab: grab;
+  --cursor-grabbing: grabbing;
+  --cursor-not-allowed: not-allowed;
+  --cursor-wait: wait;
+  --cursor-progress: progress;
 
   /* Card sizes (ui/cards kit). Heights follow from the shared ratio, so a
      container that overrides a width (for example the GameTable bottom seat)
@@ -865,9 +879,35 @@ a {
   text-decoration: none;
 }
 
+/* Cursor tokens on the elements whose cursor comes from the browser's own
+   styles, so a cursor style preference reaches them too. With the system
+   style each token is the keyword the browser would use anyway. */
+html {
+  cursor: var(--cursor-auto);
+}
+
+a:any-link {
+  cursor: var(--cursor-pointer);
+}
+
+:is(
+  textarea,
+  input:not([type]),
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  input[type="url"],
+  input[type="tel"],
+  input[type="number"],
+  [contenteditable]:not([contenteditable="false"])
+):not(:disabled) {
+  cursor: var(--cursor-text);
+}
+
 button {
   font-family: var(--font-body);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border: none;
   background: none;
 }
@@ -938,7 +978,7 @@ select:not([multiple]) {
     color var(--transition),
     box-shadow var(--transition),
     transform calc(80ms * var(--motion-scale)) ease;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .btn:active {
@@ -1008,7 +1048,7 @@ select:not([multiple]) {
 
 .btn:disabled {
   opacity: 0.35;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 /* Form */
@@ -1043,7 +1083,7 @@ select:not([multiple]) {
 }
 .input:disabled {
   opacity: 0.4;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 
 .label {

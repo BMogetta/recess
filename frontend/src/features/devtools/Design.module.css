@@ -59,7 +59,7 @@
   color: var(--color-text-muted);
   border-radius: calc(var(--radius-md) - 2px);
   transition: all var(--transition);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   background: transparent;
   border: none;
 }

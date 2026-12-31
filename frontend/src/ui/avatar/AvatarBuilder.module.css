@@ -142,7 +142,7 @@ legend.rowLabel {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-base);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .thumb:hover {
@@ -174,7 +174,7 @@ legend.rowLabel {
 .swatchLabel {
   position: relative;
   display: inline-flex;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 /* Visually hidden but focusable: the radio keeps native arrow-key
@@ -184,7 +184,7 @@ legend.rowLabel {
   inset: 0;
   opacity: 0;
   margin: 0;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .swatch {

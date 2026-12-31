@@ -61,7 +61,7 @@
   background: transparent;
   border: none;
   border-radius: var(--radius-md);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     color var(--transition),
     background var(--transition),
@@ -173,7 +173,7 @@
 }
 
 .clickableRow {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: background var(--transition);
 }
 
@@ -336,7 +336,7 @@
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 0 var(--space-1);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .idButton:hover {
@@ -414,7 +414,7 @@
   color: var(--color-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 /* History section (collapsed) */

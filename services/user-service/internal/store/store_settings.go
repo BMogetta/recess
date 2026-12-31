@@ -47,6 +47,9 @@ type PlayerSettingMap struct {
 	// TableStyle is the game table surface: "material" (each game's own,
 	// such as the Borderwatch map) or "felt" (the theme's plain felt).
 	TableStyle *string `json:"table_style,omitempty"`
+	// CursorStyle is the mouse cursor set: "system" (the operating system's
+	// own cursors) or one of the bundled sets ("clean", "ink", "tabletop").
+	CursorStyle *string `json:"cursor_style,omitempty"`
 	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
 	// sender's client applies it when inserting an emoji; messages store the
 	// final emoji, so other players see exactly what was sent.
@@ -134,6 +137,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	normal := "normal"
 	floating := "floating"
 	material := "material"
+	systemCursor := "system"
 	flat := "flat"
 	defaultSkinTone := "default"
 	classicSounds := "classic"
@@ -156,6 +160,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		FriendsEntry:        &floating,
 		HandCardSize:        &medium,
 		TableStyle:          &material,
+		CursorStyle:         &systemCursor,
 		TablePerspective:    &flat,
 		EmojiSkinTone:       &defaultSkinTone,
 		SingleKeyShortcuts:  &t,
@@ -296,6 +301,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 		m.HandSort = stored.HandSort
 	}
 	mergePtr(&m.TableStyle, stored.TableStyle)
+	mergePtr(&m.CursorStyle, stored.CursorStyle)
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
 	if stored.Hotkeys != nil {
 		m.Hotkeys = stored.Hotkeys

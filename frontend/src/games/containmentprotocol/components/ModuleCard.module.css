@@ -26,12 +26,12 @@
 }
 
 button.slot {
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   border-radius: 8px;
 }
 
 button.slot:disabled {
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 /* Inset rings: hand cards sit inside the kit's card face, which clips

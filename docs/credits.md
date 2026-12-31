@@ -1,0 +1,71 @@
+# Credits and third-party asset licences
+
+Assets bundled with the frontend that come from other projects. Each one
+keeps its licence file next to the files it covers.
+
+## Fonts
+
+The font family preference faces under `frontend/public/fonts/<family>/`
+carry their SIL Open Font License as `OFL.txt`; Special Elite carries its
+Apache 2.0 licence as `fonts/SPECIAL-ELITE-LICENSE.txt`.
+
+## Cursor sets
+
+The cursor style preference (Settings > Appearance > Cursor) offers the
+system cursors (the default) and three bundled sets from two sources. Both
+are CC0 1.0 (public domain dedication): bundling and modification are
+allowed and attribution is not required, but it is given here.
+
+| Set | Source | Author | Licence | Files |
+|-----|--------|--------|---------|-------|
+| `clean` | [Mocu](https://github.com/sevmeyer/mocu-xcursor), white variant (commit `efdd712`) | sevmeyer | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `frontend/public/cursors/clean/`, licence in `LICENSE.txt` |
+| `ink` | [Mocu](https://github.com/sevmeyer/mocu-xcursor), black variant (commit `efdd712`) | sevmeyer | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `frontend/public/cursors/ink/`, licence in `LICENSE.txt` |
+| `tabletop` | [Cursor Pack](https://kenney.nl/assets/cursor-pack) 1.1, Outline style | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `frontend/public/cursors/tabletop/`, the pack's `License.txt` as `LICENSE.txt` |
+
+### How the files were made
+
+- Mocu ships SVG sources (24px grid) with placeholder colours and a hotspot
+  circle. They were recoloured with Mocu's own theme colours (white: fill
+  `#fcfcfc`, stroke `#222222`; black: fill `#111111`, stroke `#f9f9f9`;
+  shadow `#000000` at 10%), the hotspot circle hidden, and rendered at 4/3
+  scale so the canvas is 32px. Hotspots are Mocu's own, scaled the same way
+  (as its build script rounds them). The animated `wait` and `progress`
+  sources are used at their first frame only.
+- The Kenney pack's Outline SVGs are 32px already and were rendered as is.
+  The pack has no hotspot data; hotspots were set by hand on the tip of
+  each arrow and pointing finger, and at the centre of the symmetric shapes.
+- Every cursor is rendered to a 32px PNG and a 64px `@2x` PNG with a
+  transparent background. All are static.
+
+### Cursor map and hotspots
+
+Hotspots are in CSS pixels on the 32px image (x, y). The same numbers are in
+`frontend/src/styles/preferences.css`.
+
+| Token | `clean` / `ink` (Mocu file) | Hotspot | `tabletop` (Kenney file) | Hotspot |
+|-------|-----------------------------|---------|--------------------------|---------|
+| `default`, `auto` | `default.svg` | 1, 1 | `gauntlet_default.svg` | 3, 2 |
+| `pointer` | `pointer.svg` | 9, 3 | `hand_point.svg` | 10, 3 |
+| `text` | `text.svg` | 15, 15 | `bracket_a_vertical.svg` | 16, 16 |
+| `grab` | `grab.svg` | 13, 13 | `hand_open.svg` | 16, 16 |
+| `grabbing` | `grabbing.svg` | 13, 13 | `hand_closed.svg` | 16, 16 |
+| `not-allowed` | `not-allowed.svg` | 16, 16 | `cursor_disabled.svg` | 2, 2 |
+| `wait` | `wait.svg` (first frame) | 16, 16 | `busy_hourglass_outline.svg` | 16, 16 |
+| `progress` | `progress.svg` (first frame) | 1, 1 | `cursor_busy.svg` | 2, 2 |
+
+### Visibility
+
+Every set draws a light shape with a dark outline (`clean`, `tabletop`) or
+a dark shape with a light outline (`ink`), so each cursor reads on light and
+dark surfaces in every theme, and each is at least as large as the usual
+system cursor at the same scale. High contrast always resets the cursor
+tokens to the system cursors, which follow the operating system's own
+pointer size and contrast settings.
+
+### Sets considered and not bundled
+
+- [phinger-cursors](https://github.com/phisch/phinger-cursors): CC BY-SA
+  4.0, which would put share-alike terms on the modified files; its sources
+  are a Figma document only.
+- [Bibata](https://github.com/ful1e5/Bibata_Cursor): GPL-3.0; the
+  permissive CC0 sets above cover the same states.

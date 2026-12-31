@@ -87,6 +87,7 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
 		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
 		`"friends_entry":"header","hand_card_size":"large","table_style":"felt","table_perspective":"tilted",` +
+		`"cursor_style":"ink",` +
 		`"hand_sort":{"borderwatch":"suit","centralyard":"type","rootaccess":"value"},` +
 		`"emoji_skin_tone":"medium-dark"}`
 	if code := put(valid); code != http.StatusOK {
@@ -95,6 +96,11 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 	for _, tone := range []string{"default", "light", "medium-light", "medium", "medium-dark", "dark"} {
 		if code := put(fmt.Sprintf(`{"emoji_skin_tone":%q}`, tone)); code != http.StatusOK {
 			t.Errorf("emoji_skin_tone %q: got %d, want 200", tone, code)
+		}
+	}
+	for _, cursor := range []string{"system", "clean", "ink", "tabletop"} {
+		if code := put(fmt.Sprintf(`{"cursor_style":%q}`, cursor)); code != http.StatusOK {
+			t.Errorf("cursor_style %q: got %d, want 200", cursor, code)
 		}
 	}
 	for _, profile := range []string{"classic", "tabletop", "quiet", "off"} {
@@ -137,6 +143,9 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"hand_sort":"value"}`,
 		`{"table_style":"wood"}`,
 		`{"table_style":false}`,
+		`{"cursor_style":"crosshair"}`,
+		`{"cursor_style":"System"}`,
+		`{"cursor_style":1}`,
 		`{"emoji_skin_tone":"tan"}`,
 		`{"emoji_skin_tone":"1F3FD"}`,
 		`{"emoji_skin_tone":3}`,

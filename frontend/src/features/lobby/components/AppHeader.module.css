@@ -53,7 +53,7 @@
   border: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text-secondary);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: all var(--transition);
 }
 
@@ -91,7 +91,7 @@
   background: transparent;
   line-height: 0;
   border-radius: 50%;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .avatarTrigger:focus-visible {

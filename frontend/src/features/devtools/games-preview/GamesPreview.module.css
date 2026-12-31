@@ -73,7 +73,7 @@
   background: transparent;
   border: none;
   border-radius: calc(var(--radius-md) - 2px);
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition:
     background var(--transition),
     color var(--transition);

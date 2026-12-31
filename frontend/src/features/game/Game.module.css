@@ -98,7 +98,7 @@
   justify-content: center;
   background: transparent;
   border: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
   transition: background var(--transition);
 }
 
@@ -107,7 +107,7 @@
 }
 
 .cellFilled {
-  cursor: default;
+  cursor: var(--cursor-default);
 }
 
 .symbol {

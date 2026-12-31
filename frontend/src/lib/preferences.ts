@@ -63,6 +63,19 @@ export const TableStyle = {
 export type TableStyle = (typeof TableStyle)[keyof typeof TableStyle]
 
 /**
+ * Mouse cursor set. System keeps the operating system's cursors; the others
+ * are the bundled sets under public/cursors/ (credits in docs/credits.md).
+ * High contrast always shows the system cursors.
+ */
+export const CursorStyle = {
+  System: 'system',
+  Clean: 'clean',
+  Ink: 'ink',
+  Tabletop: 'tabletop',
+} as const
+export type CursorStyle = (typeof CursorStyle)[keyof typeof CursorStyle]
+
+/**
  * How the game table is drawn: seen from straight above (flat) or leaning
  * away in perspective (tilted). The own hand stays upright either way.
  */
@@ -156,6 +169,11 @@ export function applyPreferences(s: PlayerSettingMap): void {
     el,
     'data-table-tilt',
     s.table_perspective === TablePerspective.Tilted ? TablePerspective.Tilted : null,
+  )
+  setAttr(
+    el,
+    'data-cursor',
+    s.cursor_style && s.cursor_style !== CursorStyle.System ? s.cursor_style : null,
   )
   setAttr(el, 'data-contrast', s.high_contrast ? 'high' : null)
   setAttr(
