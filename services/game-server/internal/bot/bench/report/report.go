@@ -78,9 +78,13 @@ func Generate(runs map[string][]Run) []File {
 		rs := runs[g]
 		latest := rs[len(rs)-1].Result
 		fmt.Fprintf(&b, "\n## %s\n\n", g)
-		fmt.Fprintf(&b, "Latest run: `%s` (%s, commit `%s`%s), %d games, %d deals per pairing, seed %d, %s. %d run(s) on record.\n\n",
+		per := "pairing"
+		if len(latest.Cooperative) > 0 {
+			per = "configuration"
+		}
+		fmt.Fprintf(&b, "Latest run: `%s` (%s, commit `%s`%s), %d games, %d deals per %s, seed %d, %s. %d run(s) on record.\n\n",
 			rs[len(rs)-1].File, latest.StartedAt.UTC().Format("2006-01-02"), short(latest.Commit), dirtyNote(latest.Dirty),
-			len(latest.Games), latest.Deals, latest.Seed, durationNote(latest.DurationSeconds), len(rs))
+			len(latest.Games), latest.Deals, per, latest.Seed, durationNote(latest.DurationSeconds), len(rs))
 		if len(latest.Settings) > 0 {
 			fmt.Fprintf(&b, "Settings: %s.\n\n", settingsNote(latest.Settings))
 		}
@@ -88,6 +92,9 @@ func Generate(runs map[string][]Run) []File {
 		files = append(files, File{history, historyChart(g, rs).SVG()})
 		fmt.Fprintf(&b, "![%s over commits](%s)\n\n", metricName(latest), history)
 		if len(latest.Cooperative) > 0 {
+			score := g + "/score.svg"
+			files = append(files, File{score, scoreChart(g, rs).SVG()})
+			fmt.Fprintf(&b, "![Mean team score over commits](%s)\n\n", score)
 			fmt.Fprintf(&b, "Tables of %d seats, all played by the same configuration.\n\n", latest.TableSize)
 			writeCoopTable(&b, latest)
 			continue
@@ -120,8 +127,9 @@ configuration, the seed and every game, so any statistic can be recomputed.
   ` + "`greedy`" + ` (one move of lookahead over uniform random playouts). Neither uses
   the search or the adapter heuristics, so an engine change does not move
   them; a change to a game's rules or move generation does.
-- **Interval**: 95% parametric bootstrap (basic interval): the same schedule
-  replayed with outcomes drawn from the fitted model, then refitted. Every pair that met
+- **Interval**: 95% parametric bootstrap: the same schedule replayed with
+  outcomes drawn from the fitted model, then refitted, with the percentiles
+  shifted so their median is the estimate. Every pair that met
   also gets one virtual game split evenly, which keeps ratings finite when one
   side wins every game. Such a rating mostly reflects how many games were
   played: a 6-0 sweep and a 20-0 sweep give different ratings for the same
@@ -187,6 +195,28 @@ func historyChart(game string, runs []Run) Chart {
 			for _, o := range r.Result.Ratings {
 				if o.Name == cfg.Name {
 					s.Points = append(s.Points, Point{X: float64(i), Y: o.Rating, Low: o.Low, High: o.High})
+				}
+			}
+		}
+		c.Series = append(c.Series, s)
+	}
+	return c
+}
+
+// scoreChart draws the mean team score of each configuration of the latest
+// cooperative run over every run that included it. Success can stay at 0
+// for every configuration while the score still separates them.
+func scoreChart(game string, runs []Run) Chart {
+	c := historyChart(game, runs)
+	c.Title = game + ": mean team score by run"
+	c.YLabel = "mean team score"
+	c.Series = nil
+	for _, cs := range runs[len(runs)-1].Result.Cooperative {
+		s := Series{Name: cs.Name}
+		for i, r := range runs {
+			for _, o := range r.Result.Cooperative {
+				if o.Name == cs.Name && o.Games > 0 {
+					s.Points = append(s.Points, Point{X: float64(i), Y: o.MeanScore, Low: o.ScoreLow, High: o.ScoreHigh})
 				}
 			}
 		}
