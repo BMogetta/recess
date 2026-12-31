@@ -76,7 +76,7 @@ yet.
 
 | Object | svc_game | svc_auth | svc_user | svc_chat | svc_rating | svc_notification |
 |---|---|---|---|---|---|---|
-| `public.players` | SIU | SI U(avatar_url) | SU | S | S | |
+| `public.players` | SI | SI U(avatar_url) | SU | S | S | |
 | `public.player_settings` | | | SIU | | | |
 | `public.player_sessions` | | SIUD | SU | | | |
 | `public.refresh_tokens` | | SIUD | | | | |

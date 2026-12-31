@@ -119,17 +119,6 @@ func (s *PGStore) GetPlayerByUsername(ctx context.Context, username string) (Pla
 	return scanPlayer(row)
 }
 
-func (s *PGStore) SoftDeletePlayer(ctx context.Context, id uuid.UUID) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE players SET deleted_at = NOW() WHERE id = $1`,
-		id,
-	)
-	if err != nil {
-		return fmt.Errorf("SoftDeletePlayer: %w", err)
-	}
-	return nil
-}
-
 // CreateBotPlayer runs on the transaction inside WithTx, so add-bot can roll
 // the row back when seating the bot fails.
 func (s *PGStore) CreateBotPlayer(ctx context.Context, username, profile string) (Player, error) {

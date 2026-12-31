@@ -115,22 +115,6 @@ func TestGetPlayerByUsername(t *testing.T) {
 	}
 }
 
-func TestSoftDeletePlayer(t *testing.T) {
-	s := newTestStore(t)
-	ctx := context.Background()
-
-	p, _ := s.CreatePlayer(ctx, "deleteme")
-	if err := s.SoftDeletePlayer(ctx, p.ID); err != nil {
-		t.Fatalf("SoftDeletePlayer: %v", err)
-	}
-
-	// GetPlayer should fail (filters deleted_at IS NULL).
-	_, err := s.GetPlayer(ctx, p.ID)
-	if err == nil {
-		t.Error("expected error getting soft-deleted player")
-	}
-}
-
 // --- Room tests --------------------------------------------------------------
 
 func TestGetRoomByCode(t *testing.T) {

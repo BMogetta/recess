@@ -122,8 +122,6 @@ func (f *FakeStore) GetPlayerByUsername(_ context.Context, username string) (sto
 	return store.Player{}, ErrNotFound
 }
 
-func (f *FakeStore) SoftDeletePlayer(_ context.Context, _ uuid.UUID) error { return nil }
-
 // --- Rooms -------------------------------------------------------------------
 
 func (f *FakeStore) CreateRoom(_ context.Context, p store.CreateRoomParams) (store.Room, error) {
