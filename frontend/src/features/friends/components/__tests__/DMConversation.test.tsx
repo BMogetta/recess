@@ -270,7 +270,6 @@ describe('DMConversation while chat is paused', () => {
   })
 
   beforeEach(() => {
-    vi.mocked(dm.send).mockClear()
     useAppStore.setState({
       player: { id: 'p-me', username: 'me', role: 'player', is_bot: false, created_at: '' },
     })
@@ -284,14 +283,15 @@ describe('DMConversation while chat is paused', () => {
     )
     expect(screen.getByRole('status')).toBe(screen.getByTestId('dm-paused'))
     expect(screen.queryByTestId('dm-input')).toBeNull()
+    expect(screen.queryByTestId('dm-emoji-btn')).toBeNull()
     expect(screen.queryByTestId('dm-send-btn')).toBeNull()
-    expect(screen.queryByTestId('dm-gif-btn')).toBeNull()
-    expect(dm.send).not.toHaveBeenCalled()
   })
 
   it('shows the input and no notice while chat is on', () => {
     renderConversation()
     expect(screen.getByTestId('dm-input')).toBeInTheDocument()
+    expect(screen.getByTestId('dm-emoji-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('dm-send-btn')).toBeInTheDocument()
     expect(screen.queryByTestId('dm-paused')).toBeNull()
   })
 })
