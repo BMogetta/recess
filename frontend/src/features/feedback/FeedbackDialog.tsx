@@ -54,6 +54,7 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [fileProblem, setFileProblem] = useState<ScreenshotProblem | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const refocusPicker = useRef(false)
 
   // Release the preview's object URL when it is replaced or the dialog closes.
   useEffect(() => {
@@ -96,7 +97,22 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
   function removeFile() {
     setAttachment(null)
     setFileProblem(null)
-    fileInput.current?.focus()
+    refocusPicker.current = true
+  }
+
+  // "Remove" disappears with the attachment: focus the picker, which is
+  // visible again after this render.
+  useEffect(() => {
+    if (!attachment && refocusPicker.current) {
+      refocusPicker.current = false
+      fileInput.current?.focus()
+    }
+  }, [attachment])
+
+  // While a report is on its way the dialog stays open, so the player sees
+  // whether it arrived (each attempt spends the hourly budget).
+  function close() {
+    if (!send.isPending) onClose()
   }
 
   function submit(e: FormEvent) {
@@ -112,7 +128,7 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
       : t('feedback.sendFailed')
 
   return (
-    <ModalOverlay onClose={onClose}>
+    <ModalOverlay onClose={close}>
       <div
         className={styles.modal}
         role='dialog'
@@ -127,7 +143,8 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
           <button
             type='button'
             className='btn btn-ghost btn-sm'
-            onClick={onClose}
+            onClick={close}
+            disabled={send.isPending}
             aria-label={t('common.close')}
           >
             <Icon name='close' />
@@ -210,6 +227,7 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
                 type='file'
                 accept={SCREENSHOT_TYPES.join(',')}
                 className={attachment ? styles.hiddenInput : styles.fileInput}
+                tabIndex={attachment ? -1 : undefined}
                 aria-describedby={id('screenshot-hint')}
                 aria-invalid={fileProblem ? true : undefined}
                 onChange={pickFile}
@@ -236,7 +254,12 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
                   {error}
                 </p>
               )}
-              <button type='button' className='btn btn-ghost' onClick={onClose}>
+              <button
+                type='button'
+                className='btn btn-ghost'
+                onClick={close}
+                disabled={send.isPending}
+              >
                 {t('common.cancel')}
               </button>
               <button

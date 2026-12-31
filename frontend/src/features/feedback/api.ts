@@ -6,6 +6,9 @@ import {
   listFeedbackResponseSchema,
 } from '@/lib/schema-generated.zod'
 
+/** Entries per admin list page (the server caps a page at 200). */
+export const FEEDBACK_PAGE_SIZE = 50
+
 export const feedback = {
   /** Sends feedback as the signed-in player (the server ties it to the caller). */
   send: (playerId: string, body: CreateFeedbackRequest) =>
@@ -15,11 +18,11 @@ export const feedback = {
     }),
 
   // Admin (user-service, manager or owner)
-  list: (status?: FeedbackStatus) =>
-    validatedRequest(
-      listFeedbackResponseSchema,
-      `/admin/feedback${status ? `?status=${encodeURIComponent(status)}` : ''}`,
-    ),
+  list: (status: FeedbackStatus | undefined, offset = 0, limit = FEEDBACK_PAGE_SIZE) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (status) params.set('status', status)
+    return validatedRequest(listFeedbackResponseSchema, `/admin/feedback?${params}`)
+  },
   setStatus: (id: string, status: FeedbackStatus) =>
     request<void>(`/admin/feedback/${encodeURIComponent(id)}/status`, {
       method: 'PUT',

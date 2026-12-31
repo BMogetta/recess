@@ -43,3 +43,41 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
+
+.heading:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  border-radius: var(--radius-md);
+}
+
+/* The description opens the entry: reads as text, behaves as a button. */
+.openBtn {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.openBtn:hover {
+  color: var(--color-interactive);
+  text-decoration: underline;
+}
+
+.openBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.more {
+  align-self: center;
+  margin-top: var(--space-3);
+}

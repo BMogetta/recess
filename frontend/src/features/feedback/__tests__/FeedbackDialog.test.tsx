@@ -64,6 +64,9 @@ describe('FeedbackDialog', () => {
     })
     expect(body.screenshot).toBeUndefined()
     expect(createFeedbackRequestSchema.safeParse(body).success).toBe(true)
+    // The generated Zod type drops patterns; check the server's ones here.
+    expect(body.route).toMatch(/^\/([$]?[A-Za-z][A-Za-z._-]*(\/[$]?[A-Za-z][A-Za-z._-]*)*)?$/)
+    expect(body.app_version).toMatch(/^[A-Za-z0-9._+-]{1,64}$/)
     expect(await screen.findByTestId('feedback-sent')).toHaveAttribute('role', 'status')
   })
 
@@ -101,6 +104,33 @@ describe('FeedbackDialog', () => {
     routeState.routeId = '/profile/0b7e9c1a'
     renderDialog()
     expect(screen.getByTestId('feedback-context')).toHaveTextContent('page /.')
+  })
+
+  it('stays open while a report is being sent', async () => {
+    let finish: (v: unknown) => void = () => {}
+    mockFeedback.send.mockReturnValue(
+      new Promise(r => {
+        finish = r
+      }),
+    )
+    const onClose = renderDialog()
+    await userEvent.type(screen.getByLabelText('Description'), 'slow network')
+    await userEvent.click(screen.getByTestId('feedback-submit'))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+    finish({})
+    expect(await screen.findByTestId('feedback-sent')).toBeInTheDocument()
+  })
+
+  it('returns focus to the picker after removing the screenshot', async () => {
+    renderDialog()
+    const input = screen.getByTestId('feedback-screenshot')
+    await userEvent.upload(input, new File([PNG], 'shot.png', { type: 'image/png' }))
+    expect(input).toHaveAttribute('tabindex', '-1')
+    await userEvent.click(screen.getByTestId('feedback-remove-screenshot'))
+    expect(input).toHaveFocus()
+    expect(input).not.toHaveAttribute('tabindex')
   })
 
   it('shows the rate limit inline and keeps the form', async () => {
