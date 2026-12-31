@@ -101,8 +101,8 @@ func (p PersonalityProfile) Forgets(u float64) bool { return u < p.Forgetting }
 // docs/architecture.md, "Bot profiles"): strength comes from the search
 // budget and the move temperature, character from memory and tilt, and
 // style only from the aggressive profile's root-level style. easy, medium
-// and hard search 10 worlds with the same exploration constant and neutral
-// personality weights, so the weights do not also bias their rollouts.
+// and hard search 10 worlds with the same exploration constant and the
+// same personality weights (0.5), so their rollouts are biased alike.
 var Profiles = map[string]PersonalityProfile{
 	"easy": {
 		Name:             "easy",

@@ -43,6 +43,8 @@ configuration, the seed and every game, so any statistic can be recomputed.
 
 Latest run: `borderwatch/2026-12-31-7592414.json` (2026-12-31, commit `7592414`), 816 games, 4 deals per pairing, seed 835, 75 min. 1 run(s) on record.
 
+Panel: every configuration played only `random`, `greedy`, `neutral@iterations=500`, and those played each other, so the head-to-head table is mostly empty.
+
 Settings: `game_mode=orders`.
 
 ![Rating over commits](borderwatch/history.svg)
@@ -179,6 +181,8 @@ Draw parameter (Davidson nu): 0.000.
 
 Latest run: `centralyard/2026-12-31-7592414.json` (2026-12-31, commit `7592414`), 816 games, 4 deals per pairing, seed 835, 37 min. 1 run(s) on record.
 
+Panel: every configuration played only `random`, `greedy`, `neutral@iterations=500`, and those played each other, so the head-to-head table is mostly empty.
+
 Settings: `match_mode=quick`.
 
 ![Rating over commits](centralyard/history.svg)
@@ -314,6 +318,8 @@ Draw parameter (Davidson nu): 0.003.
 ## tictactoe
 
 Latest run: `tictactoe/2026-12-31-7592414.json` (2026-12-31, commit `7592414`), 2400 games, 20 deals per pairing, seed 835, 11 min. 1 run(s) on record.
+
+Panel: every configuration played only `random`, `greedy`, `neutral@iterations=500`, and those played each other, so the head-to-head table is mostly empty.
 
 ![Rating over commits](tictactoe/history.svg)
 
