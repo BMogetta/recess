@@ -258,6 +258,9 @@ ghcr.io/<repo-owner>/recess-<component>:v<X.Y>     # floating minor
 ghcr.io/<repo-owner>/recess-<component>:latest     # always latest
 ```
 
+The floating minor comes from the version core, so a prerelease moves it
+too: `0.4.1-alpha.1` publishes `:v0.4.1-alpha.1`, `:v0.4` and `:latest`.
+
 ArgoCD values should pin to the exact `vX.Y.Z` tag (set by the bump step).
 Never use `:latest` in k8s manifests — it defeats the whole point of pinning.
 

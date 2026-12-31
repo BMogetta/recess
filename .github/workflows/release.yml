@@ -48,7 +48,11 @@ jobs:
           tag="${GITHUB_REF_NAME}"
           component="${tag%%-v*}"
           version="${tag##*-v}"
-          major_minor="${version%.*}"
+          # The floating vX.Y tag comes from the version core, without the
+          # prerelease or build suffix: 0.4.1-alpha.1 gives 0.4, not
+          # 0.4.1-alpha.
+          core="${version%%[-+]*}"
+          major_minor="${core%.*}"
 
           if [ "$component" = "frontend" ]; then
             context="./frontend"
