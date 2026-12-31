@@ -1,6 +1,7 @@
 package borderwatch
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/recess/game-server/internal/bot"
@@ -112,6 +113,34 @@ func TestDeterminize_ForgettingDropsScoutKnowledge(t *testing.T) {
 		}
 		if moved != c.wantMoved {
 			t.Errorf("forgetting %v: the returned card left the top in some world = %v, want %v", c.forgetting, moved, c.wantMoved)
+		}
+	}
+}
+
+// A forgetful bot proves claims, scores moves and evaluates positions from
+// what it remembers: forgotten Troop cards count as still unplayed, so a
+// claim that rests on a forgotten card is not offered.
+func TestDeterminize_ForgottenCardsAreUnplayedForTheHeuristics(t *testing.T) {
+	tb := emptyTable(false)
+	put(&tb, 0, 3, tc("CRIMSON", 9), tc("CRIMSON", 8), tc("CRIMSON", 7))
+	put(&tb, 1, 3, tc("AMBER", 9), tc("AMBER", 8))
+	// AMBER 7 is gone, so AMBER 9-8 can no longer tie the Royal Phalanx.
+	discardCard(&tb, tc("AMBER", 7))
+	give(&tb, 0, tc("SLATE", 1))
+	give(&tb, 1, tc("SLATE", 2))
+	fillDeck(&tb)
+	st := stateOf(t, tb)
+	for _, c := range []struct {
+		forgetting float64
+		wantClaim  bool
+	}{{0, true}, {1, false}} {
+		a := newSeededAdapter(bot.PersonalityProfile{Forgetting: c.forgetting}, 1)
+		w := a.Determinize(toBotState(st), alice)
+		if got := w.(*simState).forgot.has(tc("AMBER", 7)); got == c.wantClaim {
+			t.Fatalf("forgetting %v: AMBER 7 forgotten = %v", c.forgetting, got)
+		}
+		if got := slices.Contains(a.ValidMoves(w), moves().claim[3]); got != c.wantClaim {
+			t.Errorf("forgetting %v: claim offered = %v, want %v", c.forgetting, got, c.wantClaim)
 		}
 	}
 }

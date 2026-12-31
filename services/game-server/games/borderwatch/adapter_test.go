@@ -516,7 +516,7 @@ func TestAdapter_EvaluateIsZeroSumOnDeadPosts(t *testing.T) {
 			tb.discard = append(tb.discard, c)
 		}
 	}
-	a, b := evaluate(&tb, 0), evaluate(&tb, 1)
+	a, b := evaluate(&tb, 0, 0), evaluate(&tb, 1, 0)
 	if a < 0.45 || a > 0.55 || b < 0.45 || b > 0.55 {
 		t.Fatalf("dead posts must be neutral: %v %v", a, b)
 	}
