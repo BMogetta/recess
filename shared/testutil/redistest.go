@@ -54,8 +54,9 @@ var (
 	redisSeq atomic.Int64
 )
 
-// NewTestRedisContainer returns a client for a real Redis 7 server, selected
-// on a logical database no other call in this test binary uses.
+// NewTestRedisContainer returns a client for a real server (redisImage, the
+// Valkey build docker-compose.yml runs), selected on a logical database no
+// other call in this test binary uses.
 //
 // All calls in one test binary share a single container, started on first
 // use, so tests are isolated by database index instead of by server. A
@@ -95,6 +96,11 @@ func NewTestRedisContainer(t *testing.T) *redis.Client {
 	return rdb
 }
 
+// redisImage is the Redis-compatible server image docker-compose.yml runs
+// (Valkey 9), so tests hit the same server build as the local stack.
+// TestRedisImageMatchesCompose keeps the two in step.
+const redisImage = "valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c"
+
 func sharedRedis() (*redisServer, error) {
 	redisOnce.Do(func() {
 		redisShared, redisErr = startRedis(context.Background())
@@ -104,9 +110,9 @@ func sharedRedis() (*redisServer, error) {
 
 func startRedis(ctx context.Context) (*redisServer, error) {
 	req := testcontainers.ContainerRequest{
-		Image:        "redis:7-alpine",
+		Image:        redisImage,
 		ExposedPorts: []string{"6379/tcp"},
-		Cmd:          []string{"redis-server", "--databases", strconv.Itoa(redisDatabases), "--save", "", "--appendonly", "no"},
+		Cmd:          []string{"valkey-server", "--databases", strconv.Itoa(redisDatabases), "--save", "", "--appendonly", "no"},
 		WaitingFor: wait.ForLog("Ready to accept connections").
 			WithStartupTimeout(60 * time.Second),
 	}

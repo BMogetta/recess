@@ -7,6 +7,10 @@ code: match-service `queue/` and `consumer/`, game-server `events/`,
 ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 `streams/`, `middleware/` (denylist, admin rate limit) and `asynqx/`.
 
+The server is Valkey 9, a Redis-compatible fork (see "Redis server: Valkey"
+in docs/infrastructure/docker.md). "Redis" in this file means the protocol,
+the `redis` compose service and the `REDIS_URL` it is reached at.
+
 ---
 
 ## Namespace summary
@@ -650,7 +654,9 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
 
 One Redis ACL user per service (bot-runner gets its own), limited to the
 keys, channels and commands that service's code uses. Each line below is a
-ready-to-use `ACL SETUSER` command (Redis 7.2 or later: selectors need 7.0 and `CLIENT SETINFO` 7.2);
+ready-to-use `ACL SETUSER` command (Redis 7.2 or later, or any Valkey, which
+forked from Redis 7.2: selectors need 7.0 and `CLIENT SETINFO` 7.2; the stack
+runs Valkey 9);
 replace `$PASSWORD` with the user's secret. For an ACL file, drop the
 leading `ACL SETUSER` and write `user` instead.
 
@@ -671,7 +677,8 @@ How to read a line:
 
 `shared/testutil/redisacl_test.go` and the `redis_acl_test.go` tests in
 match-service, game-server (server and bot-runner) and ws-gateway apply
-these exact lines to a Redis 7 server, run each service's traffic as its
+these exact lines to the Valkey 9 server the stack runs (the testcontainers
+image is the one in `docker-compose.yml`), run each service's traffic as its
 user and fail on any entry in the server's ACL log, then check a set of
 operations each user must be refused. Change a line and its test together.
 
@@ -695,9 +702,10 @@ Every user:
 - `+client|setinfo`: go-redis names the library on each new connection
   (`CLIENT SETINFO`). It ignores a refusal, but the refusal fills the ACL
   log, which is what alerts on a wrong line. go-redis v9.24 also sends
-  `CLIENT MAINT_NOTIFICATIONS` on RESP3 connections; Redis 7 rejects it as
-  an unknown subcommand before the ACL check, so it needs no grant today. A
-  Redis version that implements it would log a refusal per connection:
+  `CLIENT MAINT_NOTIFICATIONS` on RESP3 connections; Valkey 9 (like Redis
+  7) rejects it as an unknown subcommand before the ACL check, so it needs no
+  grant today. A server that implements it (Redis 8) would log a refusal per
+  connection:
   grant `+client|maint_notifications` or disable the feature in
   `shared/redis` then.
 - `(%R~session:revoked:* +exists)`: `middleware.Require` checks the session

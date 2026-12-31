@@ -441,7 +441,7 @@ PostgreSQL 19 (`postgres:19-alpine`, digest-pinned; one image for compose, testc
 
 ### Redis Key Inventory
 
-See `shared/redis-keymap.md` for the full key map with TTLs and owners.
+The Redis-compatible server is Valkey 9 (`valkey/valkey:9-alpine`, digest-pinned; one image for compose, testcontainers and CI, see docs/infrastructure/docker.md). The compose service, `REDIS_URL` and the code keep the Redis name. See `shared/redis-keymap.md` for the full key map with TTLs and owners.
 
 ### Observability
 

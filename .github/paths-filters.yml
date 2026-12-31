@@ -229,7 +229,8 @@ proto:
 
 # The shared module itself: any change under shared/ runs its own tests and lint.
 # docker-compose.yml is here because shared/testutil checks that its Postgres
-# image matches the testcontainers one. Not a deployable, so CD ignores this group.
+# and Redis (Valkey) images match the testcontainers ones. Not a deployable, so
+# CD ignores this group.
 shared:
   - 'shared/**'
   - 'docker-compose.yml'
