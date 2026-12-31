@@ -1,18 +1,25 @@
-name: PR title
+name: PR metadata
 
-# With squash merges the PR title becomes the commit on main, and
-# release-please reads releases from it. This check fails when the title is
-# not a Conventional Commit with an allowed type:
-#   <type>[(<scope>)][!]: <subject>
-# Required on main (scripts/github/rulesets/main-protection.json).
+# Two checks on what a PR writes to main, both required
+# (scripts/github/rulesets/main-protection.json):
 #
-# The `edited` trigger re-runs it when the title changes, so fixing the title
-# turns the check green without a new push. The type list matches the
-# TYPE_LABELS keys in pr-labels.yml; keep the two in step.
+# - `PR title`: with squash merges the PR title becomes the commit on main,
+#   and release-please reads releases from it. Fails when the title is not a
+#   Conventional Commit with an allowed type:
+#     <type>[(<scope>)][!]: <subject>
+#   The type list matches the TYPE_LABELS keys in pr-labels.yml; keep the two
+#   in step.
+# - `PR attribution`: fails when the title, the body or any commit message
+#   carries AI attribution (CLAUDE.md, "Authorship attribution"). The squash
+#   commit takes the PR commit messages as its body, so commits matter most.
 #
-# The title is read as data from the event payload inside github-script,
-# never interpolated into a shell command. No checkout, no token, so fork and
-# Dependabot PRs run it too.
+# `edited` fires on title and body changes and `synchronize` on new commits,
+# so every change to what is checked re-runs both jobs, and fixing it turns
+# them green without a new push. GitHub only counts the latest run.
+#
+# Titles, bodies and messages are read as data inside github-script, never
+# interpolated into a shell command. No checkout, and the token is read-only,
+# so fork and Dependabot PRs run it too.
 
 on:
   pull_request:
@@ -43,4 +50,74 @@ jobs:
               core.setFailed(`Type "${match[1]}" is not allowed. Use one of: ${TYPES.join(', ')}.`);
             } else {
               core.info(`OK: type ${match[1]}${match[2] ? ', scope ' + match[2] : ''}${match[3] ? ', breaking' : ''}`);
+            }
+
+  attribution:
+    name: PR attribution
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check commits, title and body carry no AI attribution
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // Line-anchored: only whitespace (and, for footers, one emoji)
+            // may precede the match, so prose, list items and quotes that
+            // cite the rule (for example the CLAUDE.md bullets) pass; only a
+            // real trailer or footer line fails. The `[:]` classes and the
+            // `(?:with|by)` group keep this file from containing the text it
+            // rejects. Tool names that are also common first names are left
+            // out, so a human co-author is never flagged.
+            const TOOLS = 'claude|anthropic|copilot|codex|openai|chatgpt';
+            const TOOL = `(?<![a-z])(?:${TOOLS})(?![a-z])`;
+            const PATTERNS = [
+              ['co-author trailer naming an AI tool', new RegExp(`^[ \\t]*co-authored-by[ \\t]*[:][^\\n]*${TOOL}`, 'im')],
+              ['trailer with an Anthropic address', /^[ \t]*[\w-]+[ \t]*[:][^\n]*@anthropic\.com\b/im],
+              ['session trailer', /^[ \t]*claude-session[ \t]*[:]/im],
+              ['tool footer', new RegExp(`^[ \\t]*(?:\\p{Extended_Pictographic}\\uFE0F?[ \\t]*)?generated (?:with|by) \\[?(?:github )?(?:${TOOL}|an? ai(?![a-z]))`, 'imu')],
+            ];
+            // GitHub adds a co-author trailer to the squash commit for every
+            // commit author other than the PR author, so an AI bot account
+            // as author or committer is attribution even with a clean message.
+            const IDENTITY = new RegExp(`${TOOL}|@anthropic\\.com\\b`, 'i');
+
+            // Read the PR again instead of trusting the event payload, so a
+            // re-run checks the current title and body.
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+            const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number, per_page: 100 });
+
+            const hits = [];
+            // The commits API lists at most 250 commits; fail closed beyond.
+            if (pr.commits > commits.length) {
+              hits.push(`only ${commits.length} of ${pr.commits} commits could be listed; split the PR`);
+            }
+            const sources = [
+              ['PR title', pr.title],
+              ['PR body', pr.body ?? ''],
+              ...commits.map((c) => [`commit ${c.sha.slice(0, 7)}`, c.commit.message]),
+            ];
+            for (const [where, text] of sources) {
+              for (const [what, re] of PATTERNS) {
+                const m = re.exec(text);
+                if (m) hits.push(`${where}: ${what} ("${m[0].trim()}")`);
+              }
+            }
+            for (const c of commits) {
+              const people = [
+                ['author', c.commit.author?.name, c.commit.author?.email, c.author?.login],
+                ['committer', c.commit.committer?.name, c.commit.committer?.email, c.committer?.login],
+              ];
+              for (const [role, ...ids] of people) {
+                const id = ids.filter(Boolean).join(' ');
+                if (IDENTITY.test(id)) hits.push(`commit ${c.sha.slice(0, 7)}: ${role} is an AI tool account ("${id}")`);
+              }
+            }
+            if (hits.length) {
+              core.setFailed(`AI attribution is not allowed (CLAUDE.md, "Authorship attribution"). Reword the commits and force-push, or edit the PR:\n${hits.join('\n')}`);
+            } else {
+              core.info(`OK: title, body and ${commits.length} commit(s) checked.`);
             }
