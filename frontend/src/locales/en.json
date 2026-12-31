@@ -371,6 +371,90 @@
     "roomTools": "Room tools",
     "settingsHostOnly": "Only the host can change these settings.",
     "saving": "Saving...",
+    "settingText": {
+      "platform": {
+        "room_visibility": {
+          "label": "Visibility",
+          "description": "Public rooms appear in the lobby list. Private rooms are hidden and can only be joined by code.",
+          "options": {
+            "public": "Public",
+            "private": "Private"
+          }
+        },
+        "allow_spectators": {
+          "label": "Spectators",
+          "description": "Allow other players to watch the game without participating.",
+          "options": {
+            "no": "Not allowed",
+            "yes": "Allowed"
+          }
+        },
+        "first_mover_policy": {
+          "label": "First move",
+          "description": "Who takes the first turn at the start of a game.",
+          "options": {
+            "random": "Random",
+            "fixed": "Fixed seat",
+            "game_default": "Decided by the game"
+          }
+        },
+        "first_mover_seat": {
+          "label": "First mover seat",
+          "description": "Which seat goes first when policy is set to Fixed seat (0 = host)."
+        },
+        "rematch_first_mover_policy": {
+          "label": "Rematch first move",
+          "description": "Who takes the first turn on rematches.",
+          "options": {
+            "random": "Random",
+            "fixed": "Fixed seat",
+            "game_default": "Decided by the game",
+            "winner_first": "Winner goes first",
+            "loser_first": "Loser goes first",
+            "winner_chooses": "Winner chooses",
+            "loser_chooses": "Loser chooses"
+          }
+        }
+      },
+      "games": {
+        "borderwatch": {
+          "game_mode": {
+            "label": "Mode",
+            "description": "Base uses the 54 troop cards and 6-card hands. Orders adds the 10 order cards in their own deck and 7-card hands.",
+            "options": {
+              "base": "Base",
+              "orders": "Orders"
+            }
+          }
+        },
+        "centralyard": {
+          "match_mode": {
+            "label": "Match",
+            "description": "Standard is best of 3 rounds (first to 2 Respect Seals). Quick is a single round.",
+            "options": {
+              "standard": "Standard (best of 3)",
+              "quick": "Quick (1 round)"
+            }
+          }
+        },
+        "containmentprotocol": {
+          "variant": {
+            "label": "Mode",
+            "description": "Base uses 5 cable colors (max score 25). Advanced adds the multicolor cables as a 6th system (max score 30).",
+            "options": {
+              "base": "Base (5 systems)",
+              "advanced": "Advanced (6 systems, multicolor)"
+            }
+          }
+        },
+        "rootaccess": {
+          "player_count": {
+            "label": "Players",
+            "description": "Number of players in the game (2 to 5)."
+          }
+        }
+      }
+    },
     "chat": "Chat",
     "roomChat": "Room Chat",
     "noMessages": "No messages yet. Type /help for commands.",

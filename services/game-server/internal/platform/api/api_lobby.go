@@ -59,12 +59,7 @@ func handleListGames(flags featureflags.Checker) http.HandlerFunc {
 			if flags != nil && !flags.IsEnabled(gameEnabledFlag(g.ID()), true) {
 				continue
 			}
-			settings := engine.DefaultLobbySettings()
-			if provider, ok := g.(engine.LobbySettingsProvider); ok {
-				for _, s := range provider.LobbySettings() {
-					settings = upsertLobbySetting(settings, s)
-				}
-			}
+			settings := engine.LobbySettingsFor(g)
 			result = append(result, gameInfo{
 				ID:          g.ID(),
 				Name:        g.Name(),
@@ -77,16 +72,6 @@ func handleListGames(flags featureflags.Checker) http.HandlerFunc {
 		}
 		writeJSON(w, http.StatusOK, result)
 	}
-}
-
-func upsertLobbySetting(settings []engine.LobbySetting, s engine.LobbySetting) []engine.LobbySetting {
-	for i, existing := range settings {
-		if existing.Key == s.Key {
-			settings[i] = s
-			return settings
-		}
-	}
-	return append(settings, s)
 }
 
 // --- Rooms -------------------------------------------------------------------

@@ -31,6 +31,7 @@ import {
 } from './components/RoomToolbar'
 import { SettingsSummary } from './components/SettingsSummary'
 import styles from './Room.module.css'
+import { localizeSetting } from './settingText'
 import { useCompactLayout } from './useCompactLayout'
 
 /** Settings that only matter with other players at the table. */
@@ -370,6 +371,7 @@ export function Room({ roomId }: { roomId: string }) {
   const hasOpenSlot = view.players.length < room.max_players
 
   const visibleDescriptors = settingDescriptors
+    .map(s => localizeSetting(t, room.game_id, s))
     .filter(s => {
       if (isSolo && SOLO_HIDDEN_SETTINGS.has(s.key)) return false
       if (s.key === 'first_mover_seat') return settings.first_mover_policy === 'fixed'

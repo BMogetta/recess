@@ -129,4 +129,30 @@ func DefaultLobbySettings() []LobbySetting {
 	}
 }
 
+// LobbySettingsFor returns the full, ordered settings list of a game: the
+// platform defaults merged with the game's own LobbySettingsProvider
+// settings, the game's taking precedence on key collisions. GET /games
+// serves this list and the lobby validates against it.
+func LobbySettingsFor(game Game) []LobbySetting {
+	settings := DefaultLobbySettings()
+	provider, ok := game.(LobbySettingsProvider)
+	if !ok {
+		return settings
+	}
+	for _, s := range provider.LobbySettings() {
+		settings = upsertLobbySetting(settings, s)
+	}
+	return settings
+}
+
+func upsertLobbySetting(settings []LobbySetting, s LobbySetting) []LobbySetting {
+	for i, existing := range settings {
+		if existing.Key == s.Key {
+			settings[i] = s
+			return settings
+		}
+	}
+	return append(settings, s)
+}
+
 func intPtr(n int) *int { return &n }
