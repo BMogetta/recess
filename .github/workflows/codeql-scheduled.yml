@@ -15,4 +15,5 @@ permissions:
 
 jobs:
   codeql:
-    uses: ./.github/workflows/codeql.yml
+    # Keeps `./`: actionlint does not parse the `$/` self-repository form yet.
+    uses: ./.github/workflows/codeql.yml # zizmor: ignore[self-repository]

@@ -15,7 +15,8 @@ name: Coverage
 # `branches` filter alone only compares the branch name, which a fork can
 # copy), so the artifacts come from trusted code. They are passed to the
 # Codecov uploader as data and never executed.
-on:
+# zizmor: dangerous-triggers is ignored for the reason in the trust note.
+on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     workflows: ["CI"]
     types: [completed]

@@ -58,8 +58,10 @@ jobs:
     steps:
       - name: Resolve target version
         id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ inputs.version }}"
+          VERSION="${INPUT_VERSION}"
           if [ -z "$VERSION" ]; then
             VERSION="${DEFAULT_VERSION}"
           fi
@@ -73,11 +75,13 @@ jobs:
       - name: Checkout recess (for custom Dockerfile)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           path: recess
 
       - name: Checkout hibiken/asynqmon
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: hibiken/asynqmon
           ref: ${{ steps.version.outputs.version }}
           path: asynqmon
@@ -112,7 +116,6 @@ jobs:
 
       - name: Sign image
         env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-asynqmon
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          cosign sign --yes \
-            ${{ env.REGISTRY }}/${{ env.IMAGE_OWNER }}/recess-asynqmon@${DIGEST}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"

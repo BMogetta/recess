@@ -4,12 +4,18 @@ version: 2
 # (type:* plus area:*, matching .github/labeler.yml) themselves: the PR labels
 # workflow skips Dependabot PRs, whose GITHUB_TOKEN is read-only under
 # pull_request. Setting labels replaces Dependabot's default `dependencies`.
+#
+# Every entry waits 7 days after a release before proposing it (`cooldown`),
+# so a broken or compromised release has time to be pulled first. Security
+# updates ignore the cooldown.
 
 updates:
   # GitHub Actions
   - package-ecosystem: github-actions
     directory: /
     labels: ["type:chore", "area:ci"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -25,6 +31,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/game-server
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -37,6 +45,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/auth-service
     labels: ["type:chore", "area:backend", "area:security"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -49,6 +59,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/user-service
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -61,6 +73,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/chat-service
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -73,6 +87,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/rating-service
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -85,6 +101,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/match-service
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -97,6 +115,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/notification-service
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -109,6 +129,8 @@ updates:
   - package-ecosystem: gomod
     directory: /services/ws-gateway
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -121,6 +143,8 @@ updates:
   - package-ecosystem: gomod
     directory: /shared
     labels: ["type:chore", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -135,6 +159,8 @@ updates:
   - package-ecosystem: gomod
     directory: /tools/seed-test
     labels: ["type:chore", "area:ci"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -148,6 +174,8 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     labels: ["type:chore", "area:frontend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
@@ -186,6 +214,8 @@ updates:
   - package-ecosystem: npm
     directory: /tools/mcp-game
     labels: ["type:chore", "area:ci"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
@@ -200,6 +230,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/game-server
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -208,6 +240,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/auth-service
     labels: ["type:chore", "area:deploy", "area:backend", "area:security"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -216,6 +250,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/user-service
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -224,6 +260,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/chat-service
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -232,6 +270,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/rating-service
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -240,6 +280,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/match-service
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -248,6 +290,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/notification-service
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -256,6 +300,8 @@ updates:
   - package-ecosystem: docker
     directory: /services/ws-gateway
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -264,6 +310,8 @@ updates:
   - package-ecosystem: docker
     directory: /frontend
     labels: ["type:chore", "area:deploy", "area:frontend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -272,6 +320,8 @@ updates:
   - package-ecosystem: docker
     directory: /tools/seed-test
     labels: ["type:chore", "area:deploy", "area:ci"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
@@ -281,6 +331,8 @@ updates:
   - package-ecosystem: docker
     directory: /shared/db
     labels: ["type:chore", "area:deploy", "area:backend"]
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
     commit-message:
