@@ -49,8 +49,14 @@ func main() {
 	}()
 
 	authKeys := loadKeys()
-	clientID := config.MustEnv("GITHUB_CLIENT_ID")
-	clientSecret := config.MustEnv("GITHUB_CLIENT_SECRET")
+	clientID, clientSecret, err := githubOAuth(handler.TestModeEnabled(), os.Getenv)
+	if err != nil {
+		slog.Error("invalid GitHub OAuth config", "error", err)
+		os.Exit(1)
+	}
+	if clientID == "" {
+		slog.Warn("GitHub OAuth is not configured, GitHub login is disabled (TEST_MODE)")
+	}
 	secure := config.Env("ENV", "production") != "development"
 
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))

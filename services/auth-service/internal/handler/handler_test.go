@@ -675,6 +675,23 @@ func TestHandleGitHubLogin_RedirectsToGitHub(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubLogin_NotConfigured(t *testing.T) {
+	h := New(newMockStore(), nil, "", "", testKeys, false, nil)
+	rec := httptest.NewRecorder()
+
+	h.HandleGitHubLogin(rec, httptest.NewRequest(http.MethodGet, "/auth/github", nil))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503 without an OAuth app", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "" {
+		t.Errorf("unexpected redirect to %s", loc)
+	}
+	if len(rec.Result().Cookies()) != 0 {
+		t.Error("no oauth_state cookie should be set without an OAuth app")
+	}
+}
+
 func TestHandleTestLogin_Disabled(t *testing.T) {
 	// TEST_MODE is not set — should return 404.
 	st := newMockStore()
