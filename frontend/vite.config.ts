@@ -5,6 +5,7 @@ import { execFileSync } from 'child_process'
 import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
 import { emojibase } from './vite-plugins/emojibase.ts'
+import { runtimeConfig } from './vite-plugins/runtimeConfig.ts'
 
 function git(args: string[]): string | null {
   try {
@@ -54,6 +55,7 @@ export default defineConfig(({ command }) => ({
     }),
     react(),
     emojibase(),
+    runtimeConfig(),
   ],
   resolve: {
     alias: {

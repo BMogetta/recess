@@ -1,0 +1,109 @@
+Background music (lobby music profiles and each game's music)
+
+Each file is named after its artist and title, so a changed track gets a new
+URL. Every file was re-encoded from the source MP3 to Ogg Opus (64 kbps) for
+gapless loops; tracks that are not loops also had leading and trailing
+silence trimmed. Nothing else was changed. docs/credits.md lists the same
+tracks.
+
+==============================================================================
+Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Attribution is required: each track below carries its exact credit line.
+
+  kevin-macleod-dances-and-dames.ogg
+    "Dances and Dames" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100595
+    Credit: "Dances and Dames" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+  kevin-macleod-deadly-roulette.ogg
+    "Deadly Roulette" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600033
+    Credit: "Deadly Roulette" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+  kevin-macleod-lobby-time.ogg
+    "Lobby Time" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054
+    Credit: "Lobby Time" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+  kevin-macleod-midnight-tale.ogg
+    "Midnight Tale" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900004
+    Credit: "Midnight Tale" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+  kevin-macleod-suonatore-di-liuto.ogg
+    "Suonatore di Liuto" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023
+    Credit: "Suonatore di Liuto" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+  kevin-macleod-teller-of-the-tales.ogg
+    "Teller of the Tales" by Kevin MacLeod
+    Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020
+    Credit: "Teller of the Tales" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+==============================================================================
+Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; it is given here.
+
+  cinameng-dark-city.ogg
+    "Dark City" by cinameng
+    Source: https://opengameart.org/content/dark-city-0
+
+  iamoneabe-dimly-lit.ogg
+    "Dimly lit" by iamoneabe
+    Source: https://opengameart.org/content/dimly-lit
+
+  mintodog-cozy-puzzle-in-game-2.ogg
+    "Cozy Puzzle In-Game 2" by MintoDog
+    Source: https://opengameart.org/content/cozy-puzzle-in-game-2
+
+  mintodog-cozy-puzzle-in-game-3.ogg
+    "Cozy Puzzle In-Game 3" by MintoDog
+    Source: https://opengameart.org/content/cozy-puzzle-in-game-3
+
+  mintodog-magic-puzzle-in-game-1.ogg
+    "Magic Puzzle In-Game 1" by MintoDog
+    Source: https://opengameart.org/content/magic-puzzle-in-game-1
+
+  mintodog-sci-fi-puzzle-in-game-2.ogg
+    "Sci-fi Puzzle In-Game 2" by MintoDog
+    Source: https://opengameart.org/content/sci-fi-puzzle-in-game-2
+
+  randommind-kings-feast.ogg
+    "King's Feast" by RandomMind
+    Source: https://opengameart.org/content/medieval-kings-feast
+
+  randommind-minstrel-dance.ogg
+    "Minstrel Dance" by RandomMind
+    Source: https://opengameart.org/content/medieval-minstrel-dance
+
+  randommind-the-bards-tale.ogg
+    "The Bard's Tale" by RandomMind
+    Source: https://opengameart.org/content/medieval-the-bards-tale
+
+  randommind-the-old-tower-inn.ogg
+    "The Old Tower Inn" by RandomMind
+    Source: https://opengameart.org/content/medieval-the-old-tower-inn
+
+  tsorthan-grove-corrupt-data-stream.ogg
+    "Corrupt Data Stream" by Tsorthan Grove
+    Source: https://opengameart.org/content/corrupt-data-stream
+
+  tsorthan-grove-electric-city-part-1-loop.ogg
+    "Electric City (Part 1 loop)" by Tsorthan Grove
+    Source: https://opengameart.org/content/electric-city
+
+  tsorthan-grove-laboratory-x11.ogg
+    "Laboratory X11" by Tsorthan Grove
+    Source: https://opengameart.org/content/laboratory-x11
+
+  tsorthan-grove-morbid-technology.ogg
+    "Morbid Technology" by Tsorthan Grove
+    Source: https://opengameart.org/content/morbid-technology
+
+  vitalezzz-brute-force.ogg
+    "Brute Force" by vitalezzz
+    Source: https://opengameart.org/content/brute-force
+
+  vitalezzz-net-infiltration.ogg
+    "Net Infiltration" by vitalezzz
+    Source: https://opengameart.org/content/net-infiltration

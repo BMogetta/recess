@@ -112,6 +112,25 @@ trigger, which could post a skipped run over a failed one
 A flaky E2E run now blocks a merge until it is re-run, which is the safe way
 to fail; auto-merge waits for it.
 
+Every workflow behind a required check runs only the work a PR needs, and
+the check still reports on every PR:
+
+- `CI Success` treats skipped jobs as passing, and each path-filtered job in
+  `ci.yml` runs only when its group in `.github/paths-filters.yml` matches
+  (`docs/testing.md`, section "Go (backend)", lists them).
+- `Playwright E2E` is skipped as a whole when the PR does not touch the
+  stack, as described above.
+- `CodeQL: go` and `CodeQL: javascript-typescript` always run on PRs, but
+  skip their analysis steps (and pass) when the PR changes no file of that
+  language; `.github/workflows/codeql.yml` itself counts as a change for
+  both. The skip is inside the job because a matrix job skipped by a
+  job-level `if` reports under its unexpanded name, so the required check
+  would never arrive. Pushes to `main` and the weekly run analyze every
+  language. With a language skipped, the non-required `CodeQL` code scanning
+  check can note that the PR has no analysis for that category.
+- `codecov/patch` comes from the `Test:` uploads, or from `Codecov empty
+  upload` on a PR that runs no Go test.
+
 The other checks gate what a PR brings in and what it writes to `main`:
 
 - `codecov/patch` (reported by the Codecov GitHub App) fails when the lines

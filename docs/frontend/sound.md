@@ -14,6 +14,7 @@ rest of the app plays UI events through the player's UI sound profile.
 | `gameSounds.ts` | Game maps: `defineGameSounds(events, map)` and `playSound(game, event)`. |
 | `useGameSounds.ts` | Hook that diffs consecutive game states and plays the events a game's deriver returns. |
 | `uiSounds.ts` | The ten UI events (see [ui-sounds.md](ui-sounds.md)) and the selectable profiles. |
+| `music/` | Background music (see [Background music](#background-music)). |
 
 What the engine respects for every sound:
 
@@ -106,8 +107,94 @@ like live play.
 
 ## Background music
 
-Music is not built yet. It should reuse the same structure: a sound map of
-music events (for example `lobby`, `in_game`, `victory`) played with the
-`music` category, so `volume_music`, mute and the profile model apply, with a
-setting for the music profile if players get to choose. Looping and
-crossfading belong in the engine, not in the map.
+Music lives in `frontend/src/lib/sfx/music/` and plays on the engine's
+AudioContext through the `music` category's channel: volume is
+`volume_master` times `volume_music`, times a fixed `MUSIC_GAIN` of 0.5 so
+music sits under the game and UI sounds, and `mute_all` (or either volume at
+0) stops it within a fraction of a second. Music does not depend on reduce motion or the
+animation speed, and it keeps playing in a hidden tab like every other sound.
+
+| Module | Role |
+|---|---|
+| `tracks.ts` | Every track by id: title, artist, source, licence, exact credit line for CC BY, file, and whether it is made to loop. |
+| `places.ts` | The places with music: the lobby profiles (`LOBBY_MUSIC_PROFILES`, data-driven, in Settings order) and each game's music (`GAME_MUSIC`, by game id). |
+| `modes.ts` | Pure mode logic: which track plays first and which next. |
+| `player.ts` | Playback: loops, crossfades, volume. |
+| `useMusic.ts` | `useBackgroundMusic` (app shell) picks the place; `useGameMusic(gameId)` (game route) marks a game page as open. |
+
+### Where music plays
+
+A signed-in player hears the lobby profile they chose everywhere outside a
+game (lobby, rooms, profiles, replays). The live game page plays that game's
+music from the loading screen on; players do not choose it, and the lobby
+setting does not turn it off (the music volume does). The game's music
+outlives the page by two seconds, so a rematch, which remounts the page and
+loads the new session, keeps it playing. Signed out, nothing plays.
+
+The `lobby_music` player setting (Settings > Sound > Lobby music) stores the
+profile id or `off`, in the player settings like `ui_sound_profile`. A stored
+value outside the schema enum (a removed profile) reads as the default
+profile, in user-service and in the client's cached copy.
+
+| Place | Mode | Tracks |
+|---|---|---|
+| Lobby: Tavern (`tavern`, default) | shuffle | The Old Tower Inn, Midnight Tale, Suonatore di Liuto |
+| Lobby: Lounge (`lounge`) | random-loop | Lobby Time, Dimly lit, Cozy Puzzle In-Game 2 |
+| Borderwatch | random-loop | The Bard's Tale, Minstrel Dance, King's Feast |
+| Central Yard | random-loop | Dimly lit, Deadly Roulette, Dances and Dames |
+| Containment Protocol | random-loop | Laboratory X11, Morbid Technology |
+| Root Access | shuffle | Electric City (Part 1 loop), Net Infiltration, Brute Force, Dark City |
+| Tic-Tac-Toe | ordered | Cozy Puzzle In-Game 2, Magic Puzzle In-Game 1, Cozy Puzzle In-Game 3 |
+
+Teller of the Tales, Sci-fi Puzzle In-Game 2 and Corrupt Data Stream ship
+but no place plays them yet.
+
+### Modes
+
+| Mode | Behaviour |
+|---|---|
+| `loop-one` | The first track, looped. |
+| `random-loop` | One track picked at random on entering the place, looped until the player leaves. |
+| `shuffle` | Every track once in random order, then a new order; never the same track twice in a row. |
+| `ordered` | The tracks in list order, then again from the first. |
+
+### Playback
+
+- A place change crossfades (3 s) from what plays now to the new place's
+  first track; a next track already scheduled for a handover is dropped. Staying in the same place (a rematch of the same game, a
+  volume change) does not restart it.
+- A track that repeats for the whole visit and is made to loop is looped by
+  the buffer source, sample-exact. Any other track hands over to the next
+  one, or to itself, with a crossfade that ends when the track does. When the
+  next track fails to load, the current one plays to its end and the track
+  after is tried.
+- Only the tracks being played are decoded (a decoded track takes tens of
+  megabytes), and decoded buffers are not kept; the file bytes stay in the
+  engine's persistent cache. Nothing is fetched while music is silent.
+- Browsers keep audio suspended until a user gesture, so after a reload the
+  music starts on the first press or key.
+
+### Files
+
+Tracks are self-hosted in `frontend/public/sfx/music/` as Ogg Opus, with
+their sources and licences in that directory's `LICENSE.txt` and in
+[credits](../credits.md#background-music). Opus decoders drop the encoder
+pre-skip, so a decoded loop track has no gap at its seam (MP3 decoding adds
+padding that clicks on every loop). nginx serves `/sfx/` with long-lived
+cache headers and answers a missing file with a 404, never `index.html`.
+
+### Adding a track or a place
+
+1. Re-encode the source to Ogg Opus with `ffmpeg -i <source> -map_metadata -1
+   -c:a libopus -b:a 64k -vbr on -application audio <artist>-<title>.ogg`
+   (for a track that is not a loop, trim leading and trailing silence
+   first), put it in `public/sfx/music/` and list it in `LICENSE.txt`.
+2. Add it to `tracks.ts`; a CC BY track needs its exact credit line in
+   `credit`, `docs/credits.md` and the README Credits section.
+3. Name it in a place in `places.ts`. A new lobby profile also needs its id
+   in the `lobby_music` enum of `shared/schemas/defs/player_setting_map.json`
+   (then `make gen-types`) and a label in every locale.
+
+`src/lib/sfx/__tests__/music.test.ts` checks every game has music, every
+place names known tracks, the profiles match the schema enum, the shipped
+files match the catalog, and every CC BY credit line is in the docs.

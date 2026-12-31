@@ -289,3 +289,38 @@ compose:
   - 'docker-compose*.yml'
   - 'infra/**'
   - 'Makefile'
+
+# CI-only: the Paths filter coverage job (scripts/check-paths-filters.py). Any
+# Go source or go.mod can add a shared import a service filter must cover.
+paths-filters-check:
+  - '**/*.go'
+  - '**/go.mod'
+  - 'go.work'
+  - '.github/paths-filters.yml'
+  - 'scripts/check-paths-filters.py'
+  - '.github/workflows/ci.yml'
+
+# CI-only: Go dependency manifests. The changes job reads this group's file
+# list, not its match: go-vuln runs for a module whose own go.mod or go.sum
+# changed, and for every module when shared's, a workspace file, the vuln
+# script or ci.yml changed.
+go-deps:
+  - '**/go.mod'
+  - '**/go.sum'
+  - 'go.work'
+  - 'go.work.sum'
+  - 'scripts/govulncheck-new.sh'
+  - '.github/workflows/ci.yml'
+
+# CI-only: what the Schema Drift job regenerates from (make gen-types, make
+# gen-proto) and the generated files it compares. The frontend manifests pin
+# the generator libraries; ci.yml pins protoc and its plugins.
+schema-drift:
+  - 'shared/schemas/**'
+  - 'shared/proto/**'
+  - 'frontend/src/lib/schema-generated.zod.ts'
+  - 'frontend/package.json'
+  - 'frontend/package-lock.json'
+  - 'scripts/gen-schema-zod.mjs'
+  - 'Makefile'
+  - '.github/workflows/ci.yml'

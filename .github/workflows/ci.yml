@@ -1,6 +1,8 @@
 # Pull request and main-branch checks. `changes` decides which Go modules,
-# frontend and compose checks a change needs (.github/paths-filters.yml);
-# every other job is skipped otherwise. `CI Success` is the only required
+# frontend, compose, schema and vuln checks a change needs
+# (.github/paths-filters.yml); each such job is skipped otherwise. Besides
+# `changes` and `CI Success`, only Gitleaks and Workflow lint run on every
+# change (and `Codecov empty upload` on a PR without Go tests). `CI Success` is the only required
 # check from this workflow: it fails when any job it needs failed or was
 # cancelled, so jobs can be added, split or renamed without touching the
 # ruleset as long as they stay in its `needs` list.
@@ -51,9 +53,12 @@ jobs:
       go-test: ${{ steps.go-modules.outputs.test-matrix }}
       frontend: ${{ steps.filter.outputs.frontend }}
       frontend-checks: ${{ steps.filter.outputs.frontend-checks }}
+      go-vuln: ${{ steps.go-modules.outputs.vuln-matrix }}
       compose: ${{ steps.filter.outputs.compose }}
       db-migrations: ${{ steps.filter.outputs.db-migrations }}
       proto: ${{ steps.filter.outputs.proto }}
+      schema-drift: ${{ steps.filter.outputs.schema-drift }}
+      paths-filters-check: ${{ steps.filter.outputs.paths-filters-check }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,6 +68,8 @@ jobs:
         id: filter
         with:
           filters: .github/paths-filters.yml
+          # Only go-deps_files is read (the vuln matrix below).
+          list-files: json
 
       # One matrix entry per go.work module whose filter group matched:
       # services/<name> -> group <name>, shared -> group shared. A change to a
@@ -70,10 +77,17 @@ jobs:
       # The test matrix is the same list with game-server split into the
       # shards defined by GS_SHARD_* in the go-test job (its suite is several
       # times longer than any other module's); lint and vuln stay per module.
+      # The vuln matrix keeps only the modules whose own go.mod or go.sum
+      # changed, or every module when a dependency input they all share did
+      # (shared's go.mod or go.sum, the workspace files, the vuln script or
+      # this workflow). Everything else (advisories against unchanged
+      # dependencies, new calls into an already vulnerable one) is reported
+      # after merge by govulncheck.yml (daily, and on Go pushes to main).
       - name: Build Go module matrix
         id: go-modules
         env:
           CHANGES: ${{ steps.filter.outputs.changes }}
+          GO_DEPS_FILES: ${{ steps.filter.outputs.go-deps_files }}
         run: |
           set -euo pipefail
           modules=$(awk '$1 ~ /^\.\// { sub(/^\.\//, "", $1); print $1 }' go.work \
@@ -85,11 +99,22 @@ jobs:
             '[.[] | if .name == "game-server"
                     then (["games", "containers", "rest"][] as $s | . + {shard: $s, label: "\(.name) (\($s))"})
                     else . + {shard: "", label: .name} end]' <<<"$matrix")
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "test-matrix=$test_matrix" >> "$GITHUB_OUTPUT"
+          vuln_matrix=$(jq -c --argjson files "${GO_DEPS_FILES:-[]}" \
+            '(["go.work", "go.work.sum", "shared/go.mod", "shared/go.sum",
+               "scripts/govulncheck-new.sh", ".github/workflows/ci.yml"]) as $shared
+             | if ($files | any(.[]; . as $f | $shared | any(.[]; . == $f))) then .
+               else [.[] | select(.dir as $d | $files | any(.[]; . == "\($d)/go.mod" or . == "\($d)/go.sum"))] end' \
+            <<<"$modules")
+          {
+            echo "matrix=$matrix"
+            echo "test-matrix=$test_matrix"
+            echo "vuln-matrix=$vuln_matrix"
+          } >> "$GITHUB_OUTPUT"
 
   paths-filters:
     name: Paths filter coverage
+    needs: changes
+    if: ${{ needs.changes.outputs.paths-filters-check == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,8 +124,9 @@ jobs:
         with:
           go-version-file: go.work
           cache: true
-      # Runs on every PR: a go.mod change can add a shared import without
-      # touching any file the filters watch.
+      # Runs on any Go source or go.mod change (group paths-filters-check):
+      # either can add a shared import without touching a file the service
+      # filters watch.
       - name: Check every shared import is covered by its service filter
         run: python3 scripts/check-paths-filters.py
 
@@ -349,19 +375,23 @@ jobs:
           retention-days: 3
 
   # Blocks only on vulnerabilities the PR makes newly reachable in the Go
-  # modules it touches (HEAD vs base, same toolchain and vuln DB). Advisories
-  # that already affect main are reported here but gated by the scheduled
-  # full scan in govulncheck.yml, so they cannot block unrelated PRs or the
-  # dependency bumps that fix them.
+  # modules whose dependencies it changes (HEAD vs base, same toolchain and
+  # vuln DB; module selection in the changes job). Advisories that already
+  # affect main are reported here but gated by the full scan in
+  # govulncheck.yml, so they cannot block unrelated PRs or the dependency
+  # bumps that fix them. A PR that changes no go.mod or go.sum is not
+  # scanned here at all: a new call into an already vulnerable dependency
+  # is reported after merge by govulncheck.yml (on the push to main and
+  # daily), not blocked.
   go-vuln:
     name: "Vuln: ${{ matrix.module.name }}"
     needs: changes
-    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.go-modules != '[]' }}
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.go-vuln != '[]' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
+        module: ${{ fromJson(needs.changes.outputs.go-vuln) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -403,6 +433,8 @@ jobs:
 
   schema-drift:
     name: Schema Drift
+    needs: changes
+    if: ${{ needs.changes.outputs.schema-drift == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

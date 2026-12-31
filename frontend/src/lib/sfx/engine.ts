@@ -292,4 +292,31 @@ async function clearCache(): Promise<void> {
   if (typeof caches !== 'undefined') await caches.delete(CACHE_NAME)
 }
 
+// -- Music support -----------------------------------------------------------
+// The music player (music/player.ts) schedules its own sources for loops and
+// crossfades, on the same AudioContext and persistent cache as every sound.
+
+/** The shared AudioContext, or null where the browser has no Web Audio. */
+export function audioContext(): AudioContext | null {
+  return hasWebAudio() ? getContext() : null
+}
+
+/**
+ * Fetches a file through the persistent cache and decodes it, without
+ * keeping the decoded buffer: a decoded music track takes tens of megabytes,
+ * so the music player holds at most the two it is crossfading. Resolves null
+ * for a missing file or one that does not decode.
+ */
+export async function decodeUncached(url: string): Promise<AudioBuffer | null> {
+  const audioCtx = audioContext()
+  if (!audioCtx) return null
+  try {
+    const res = await fetchAndCache(url)
+    if (!res.ok) return null
+    return await audioCtx.decodeAudioData(await res.arrayBuffer())
+  } catch {
+    return null
+  }
+}
+
 export const sfx = { play, preload, preloadAll, clearCache } as const

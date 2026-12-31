@@ -25,6 +25,7 @@ import {
   UiSoundProfile,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
+import { LOBBY_MUSIC_OFF, LOBBY_MUSIC_PROFILES, type LobbyMusicSetting } from '@/lib/sfx'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { testId } from '@/utils/testId'
@@ -543,6 +544,19 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('ui_sound_profile', v as UiSoundProfile)}
                 tid='settings-ui-sound-profile'
+              />
+            </Group>
+            <Group title={t('settings.groups.music')}>
+              <SelectRow
+                label={t('settings.lobbyMusic')}
+                description={t('settings.lobbyMusicDescription')}
+                value={settings.lobby_music}
+                options={[
+                  ...LOBBY_MUSIC_PROFILES.map(p => ({ value: p.id, label: t(p.labelKey) })),
+                  { value: LOBBY_MUSIC_OFF, label: t('settings.lobbyMusicOff') },
+                ]}
+                onChange={v => change('lobby_music', v as LobbyMusicSetting)}
+                tid='settings-lobby-music'
               />
             </Group>
           </>

@@ -196,6 +196,8 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   volume_notifications: 1.0,
   volume_music: 1.0,
   ui_sound_profile: UiSoundProfile.Classic,
+  // The first lobby music profile (lib/sfx/music/places.ts).
+  lobby_music: 'tavern',
   show_move_hints: true,
   confirm_move: false,
   show_timer_warning: true,

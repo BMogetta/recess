@@ -359,6 +359,14 @@ type Store interface {
 	// move in a simultaneous phase). Used on startup to wake the bot turns a
 	// restart interrupted.
 	ListSessionsWithBots(ctx context.Context) ([]GameSession, error)
+	// ListIdleSoloSessions returns up to limit unfinished solo sessions
+	// whose last move is older than idleBefore, oldest first.
+	ListIdleSoloSessions(ctx context.Context, idleBefore time.Time, limit int) ([]GameSession, error)
+	// FinishIdleSoloSession finishes a solo session only if it is still
+	// unfinished and idle since before idleBefore, in one compare-and-set.
+	// It returns false when nothing matched (finished elsewhere, or a move
+	// landed since it was listed).
+	FinishIdleSoloSession(ctx context.Context, id uuid.UUID, idleBefore time.Time) (bool, error)
 
 	// Moves
 	RecordMove(ctx context.Context, params RecordMoveParams) (Move, error)

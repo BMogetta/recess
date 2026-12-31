@@ -246,6 +246,11 @@ func main() {
 	// Retries audit:record tasks the post-commit enqueue missed.
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
 
+	// --- Idle solo sessions ----------------------------------------------------
+	// A solo session has no turn timer: one left without a move this long
+	// is ended as a defeat (docs/architecture.md, "Solo rooms").
+	go runtimeService.RunSoloIdleExpiry(ctx, hub, config.EnvDuration("SOLO_IDLE_EXPIRY", runtime.DefaultSoloIdleExpiry))
+
 	<-ctx.Done()
 	slog.Info("shutting down...")
 

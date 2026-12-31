@@ -62,6 +62,7 @@
     "volume_notifications": { "type": "number" },
     "volume_music": { "type": "number" },
     "ui_sound_profile": { "type": "string", "enum": ["classic", "tabletop", "minimal", "retro", "off"] },
+    "lobby_music": { "type": "string", "enum": ["tavern", "lounge", "off"] },
     "show_move_hints": { "type": "boolean" },
     "confirm_move": { "type": "boolean" },
     "show_timer_warning": { "type": "boolean" },

@@ -159,6 +159,9 @@ const (
 	evtGameReady   = "game_ready"
 	evtMoveApplied = "move_applied"
 	evtGameOver    = "game_over"
+	// evtSimultaneousCommit: a player committed in a simultaneous phase
+	// that still waits for others.
+	evtSimultaneousCommit = "simultaneous_commit"
 )
 
 // wsEvent is the envelope ws-gateway sends to clients. Matches
@@ -190,6 +193,8 @@ type movePayload struct {
 	State  engine.GameState `json:"state"`
 	IsOver bool             `json:"is_over"`
 	Result *engine.Result   `json:"result,omitempty"`
+	// Phase is set when the new state is a simultaneous phase.
+	Phase *phaseStatus `json:"phase,omitempty"`
 }
 
 // Runner wraps a single bot and plays numGames ranked matches.
@@ -209,6 +214,11 @@ type Runner struct {
 	// games tracks backfill games still running after their activation task
 	// returned, so RunBackfill waits for them before deregistering the bot.
 	games sync.WaitGroup
+
+	// committedPhase is the last simultaneous phase the bot committed in
+	// during the current game, or noCommit. A bot plays one game at a time
+	// on one goroutine (playGame), which resets it.
+	committedPhase int
 }
 
 // New builds a Runner.
@@ -243,6 +253,7 @@ func New(
 			Config:  cfg,
 			Search:  mcts.Search,
 		},
+		committedPhase: noCommit,
 	}, nil
 }
 
@@ -624,8 +635,13 @@ func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *
 //
 // The room socket is redialed whenever it closes (see roomLink); the game
 // goes on by polling until the new socket is up.
+//
+// In a simultaneous phase (the `phase` field of the session and of move
+// events) the bot commits once per phase while it is pending; owesMove
+// decides from the phase status and the last phase the bot committed in.
 func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, sessionID string, log *slog.Logger) error {
 	botID := engine.PlayerID(r.bot.ID.String())
+	r.committedPhase = noCommit
 	gameCtx, cancel := context.WithCancel(ctx)
 	link := r.newRoomLink(gameCtx, roomWS, roomID, log)
 	defer func() {
@@ -652,16 +668,18 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 
 	// Initial state — needed because game_ready payload omits state, and if
 	// the bot is on turn right now nothing else will nudge us to act.
-	state, result, err := r.fetchState(ctx, sessionID)
+	// A bot that joins or reconnects mid-phase sees its own_move here and
+	// does not commit again.
+	view, err := r.fetchState(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("fetch initial state: %w", err)
 	}
-	if result != nil {
-		log.Info("game already over on join", "outcome", outcomeFromResult(result, botID))
+	if view.Result != nil {
+		log.Info("game already over on join", "outcome", outcomeFromResult(view.Result, botID))
 		return nil
 	}
-	if state.CurrentPlayerID == botID {
-		if err := r.playTurn(ctx, sessionID, state, log); err != nil {
+	if r.owesMove(view.State, view.Phase) {
+		if err := r.playTurn(ctx, sessionID, view.State, log); err != nil {
 			return fmt.Errorf("take initial turn: %w", err)
 		}
 	}
@@ -688,17 +706,17 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 			link.reconnected(conn, ok)
 
 		case <-poll.C:
-			state, result, err := r.fetchState(ctx, sessionID)
+			view, err := r.fetchState(ctx, sessionID)
 			if err != nil {
 				log.Warn("state poll failed", "error", err)
 				continue
 			}
-			if result != nil {
-				log.Info("game over", "outcome", outcomeFromResult(result, botID))
+			if view.Result != nil {
+				log.Info("game over", "outcome", outcomeFromResult(view.Result, botID))
 				return nil
 			}
-			if state.CurrentPlayerID == botID {
-				if err := r.playTurn(ctx, sessionID, state, log); err != nil {
+			if r.owesMove(view.State, view.Phase) {
+				if err := r.playTurn(ctx, sessionID, view.State, log); err != nil {
 					return fmt.Errorf("take turn: %w", err)
 				}
 			}
@@ -710,10 +728,25 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 				if err := json.Unmarshal(evt.Payload, &mp); err != nil {
 					continue
 				}
-				if mp.State.CurrentPlayerID != botID {
+				if !r.owesMove(mp.State, mp.Phase) {
 					continue
 				}
 				if err := r.playTurn(ctx, sessionID, mp.State, log); err != nil {
+					return fmt.Errorf("take turn: %w", err)
+				}
+
+			case evtSimultaneousCommit:
+				// Someone else committed. The bot acts on it only if it is
+				// still pending, which covers a missed move_applied that
+				// opened the phase.
+				var ce commitEventPayload
+				if err := json.Unmarshal(evt.Payload, &ce); err != nil || ce.SessionID != sessionID {
+					continue
+				}
+				if !r.owesMove(engine.GameState{}, &ce.Phase) {
+					continue
+				}
+				if err := r.playTurn(ctx, sessionID, engine.GameState{}, log); err != nil {
 					return fmt.Errorf("take turn: %w", err)
 				}
 
@@ -778,20 +811,23 @@ func (r *Runner) awaitGameReady(ctx context.Context, link *roomLink, sessionID s
 	}
 }
 
-// fetchState returns the session's current state and result.
-func (r *Runner) fetchState(ctx context.Context, sessionID string) (engine.GameState, *engine.Result, error) {
+// fetchState returns the session's current state, result and phase status.
+func (r *Runner) fetchState(ctx context.Context, sessionID string) (sessionView, error) {
 	raw, err := r.client.GetSession(ctx, sessionID)
 	if err != nil {
-		return engine.GameState{}, nil, err
+		return sessionView{}, err
 	}
-	var s struct {
-		State  engine.GameState `json:"state"`
-		Result *engine.Result   `json:"result"`
-	}
+	var s sessionView
 	if err := json.Unmarshal(raw, &s); err != nil {
-		return engine.GameState{}, nil, fmt.Errorf("decode session: %w", err)
+		return sessionView{}, fmt.Errorf("decode session: %w", err)
 	}
-	return s.State, s.Result, nil
+	return s, nil
+}
+
+// owesMove reports whether the bot should act on state and phase in the
+// current game.
+func (r *Runner) owesMove(state engine.GameState, phase *phaseStatus) bool {
+	return owesMove(engine.PlayerID(r.bot.ID.String()), state, phase, r.committedPhase)
 }
 
 // pumpEvents reads conn on its own goroutine so callers can select on events,
@@ -853,6 +889,7 @@ func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engin
 }
 
 // takeTurn runs MCTS on the current state and submits the resulting move.
+// In a simultaneous phase the move is the bot's one commit for the phase.
 // Errors returned from DecideMove are logged but not fatal — a game should
 // continue even if a single turn fails to pick a move (shouldn't happen
 // under normal conditions, but do not kill the whole runner).
@@ -862,26 +899,23 @@ func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engin
 // move races our event read — using it to decide what move to send risks
 // a "not your turn" 400 because the server already advanced.
 func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engine.GameState, log *slog.Logger) error {
-	botID := engine.PlayerID(r.bot.ID.String())
-
-	raw, err := r.client.GetSession(ctx, sessionID)
+	fresh, err := r.fetchState(ctx, sessionID)
 	if err != nil {
 		return fmt.Errorf("refresh state: %w", err)
-	}
-	var fresh struct {
-		State  engine.GameState `json:"state"`
-		Result *engine.Result   `json:"result"`
-	}
-	if err := json.Unmarshal(raw, &fresh); err != nil {
-		return fmt.Errorf("decode fresh state: %w", err)
 	}
 	if fresh.Result != nil {
 		return nil
 	}
-	if fresh.State.CurrentPlayerID != botID {
-		log.Debug("skipped take turn — server says not our turn",
+	if fresh.Phase != nil && fresh.Phase.OwnMove != nil {
+		// Committed earlier: by this bot before a reconnect, or by a
+		// submission whose answer was lost.
+		r.committedPhase = fresh.Phase.PhaseID
+	}
+	if !r.owesMove(fresh.State, fresh.Phase) {
+		log.Debug("skipped take turn: server says not our turn",
 			"server_turn", fresh.State.CurrentPlayerID,
-			"hint_turn", hintState.CurrentPlayerID)
+			"hint_turn", hintState.CurrentPlayerID,
+			"in_phase", fresh.Phase != nil)
 		return nil
 	}
 
@@ -911,7 +945,24 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		}
 	}
 
-	if err := r.client.Move(ctx, sessionID, payload); err != nil {
+	err = r.client.Move(ctx, sessionID, payload)
+	if fresh.Phase != nil && err == nil {
+		r.committedPhase = fresh.Phase.PhaseID
+		return nil
+	}
+	if fresh.Phase != nil && client.IsConflict(err) {
+		// A 409 on a commit means the bot already committed in this phase
+		// (a retry after a lost answer), the phase was revealed first, or
+		// the game ended: the phase is done for the bot and retrying cannot
+		// help. A paused game also answers 409, but the phase is still open
+		// for the bot after the resume, so it is not marked done then.
+		log.Info("commit refused", "phase_id", fresh.Phase.PhaseID, "error", err)
+		if after, rerr := r.fetchState(ctx, sessionID); rerr != nil || after.Session.SuspendedAt == nil {
+			r.committedPhase = fresh.Phase.PhaseID
+		}
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("submit move: %w", err)
 	}
 	return nil

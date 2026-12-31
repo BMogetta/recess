@@ -9,6 +9,16 @@ export {
   type SessionSoundEvent,
 } from './gameSounds'
 export {
+  GAME_MUSIC,
+  LOBBY_MUSIC_OFF,
+  LOBBY_MUSIC_PROFILES,
+  type LobbyMusicProfile,
+  type LobbyMusicSetting,
+  type MusicPlace,
+} from './music/places'
+export { MUSIC_TRACKS, type MusicTrack, type MusicTrackId } from './music/tracks'
+export { useBackgroundMusic, useGameMusic } from './music/useMusic'
+export {
   type CueOptions,
   cueHasFile,
   cuesOf,

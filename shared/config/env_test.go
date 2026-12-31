@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 func TestEnv_ReturnsValue(t *testing.T) {
@@ -43,6 +44,31 @@ func TestEnvInt(t *testing.T) {
 	}
 	if got := EnvInt("TEST_ENV_INT_MISSING", 7); got != 7 {
 		t.Errorf("unset: expected default 7, got %d", got)
+	}
+}
+
+func TestEnvDuration(t *testing.T) {
+	const def = 24 * time.Hour
+	for _, tc := range []struct {
+		raw  string
+		want time.Duration
+	}{
+		{"90m", 90 * time.Minute},
+		{"2h30m", 150 * time.Minute},
+		{"", def},
+		{"24", def},
+		{"soon", def},
+		{"0s", def},
+		{"-1h", def},
+	} {
+		t.Setenv("TEST_ENV_DURATION", tc.raw)
+		if got := EnvDuration("TEST_ENV_DURATION", def); got != tc.want {
+			t.Errorf("EnvDuration(%q) = %v, want %v", tc.raw, got, tc.want)
+		}
+	}
+	unsetEnv(t, "TEST_ENV_DURATION")
+	if got := EnvDuration("TEST_ENV_DURATION", def); got != def {
+		t.Errorf("unset: got %v, want default %v", got, def)
 	}
 }
 

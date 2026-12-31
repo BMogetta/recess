@@ -81,6 +81,11 @@
     "uiSoundProfileMinimal": "Minimal",
     "uiSoundProfileRetro": "Retro",
     "uiSoundProfileOff": "Off",
+    "lobbyMusic": "Lobby music",
+    "lobbyMusicDescription": "Plays outside a game. Each game has its own music.",
+    "lobbyMusicTavern": "Tavern",
+    "lobbyMusicLounge": "Lounge",
+    "lobbyMusicOff": "No music",
     "muteAll": "Mute All",
     "muteAllDescription": "Silence all audio",
     "notifySound": "Notification Sound",
@@ -199,6 +204,7 @@
       "output": "Output",
       "channels": "Channels",
       "interface": "Interface",
+      "music": "Music",
       "notifyAbout": "Notify me about",
       "alerts": "Alerts",
       "visibility": "Visibility",
@@ -475,6 +481,14 @@
       "soloWaiting": "Waiting for the game..."
     },
     "noRenderer": "No renderer available for game: {{game}}",
+    "loadError": {
+      "forbiddenTitle": "You can't watch this game",
+      "forbiddenDesc": "This game is not open to spectators, or you are not allowed to watch it.",
+      "notFoundTitle": "Game not found",
+      "notFoundDesc": "This game does not exist. The link may be wrong or out of date.",
+      "unavailableTitle": "Could not load the game",
+      "unavailableDesc": "The game is not available right now. Check your connection and try again."
+    },
     "loadingScreen": {
       "loading": "Loading...",
       "loadingPct": "Loading {{pct}}%",

@@ -16,12 +16,18 @@
 //  6. The shuffle seed is replaced, so rollouts that cross into the next
 //     round deal a random one instead of the real one.
 //
+// A forgetful bot (bot.PersonalityProfile.Forgetting above zero) leaves each
+// discarded card out of step 1 with that probability, per world: the card
+// stays in its discard pile but is sampled as if it could still be in a hand
+// or the deck, so a world may hold more copies of it than the deck has.
+//
 // Running multiple MCTS searches over independently sampled worlds (IS-MCTS)
 // averages out the uncertainty.
 package rootaccess
 
 import (
 	"math/rand"
+	"sort"
 	"sync"
 	"sync/atomic"
 
@@ -112,8 +118,16 @@ func (a *Adapter) CurrentPlayer(s bot.BotGameState) engine.PlayerID {
 func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) bot.BotGameState {
 	s := state.EngineState()
 
-	visible := collectVisible(s, playerID)
-	pool := buildUnknownPool(visible)
+	pool := buildUnknownPool(collectVisible(s, playerID, nil))
+	// hidden is how many cards the hands, deck and set-aside slot hold.
+	// A forgetful bot samples them from a larger pool: the discards it
+	// forgot in this world count as still unseen.
+	hidden := len(pool)
+	if a.personality.Forgetting > 0 {
+		pool = buildUnknownPool(collectVisible(s, playerID, func() bool {
+			return a.personality.Forgets(a.float())
+		}))
+	}
 	if a.rng != nil {
 		a.rngMu.Lock()
 		a.rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
@@ -121,6 +135,7 @@ func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) 
 	} else if shuffled, err := randutil.Shuffle(pool); err == nil {
 		pool = shuffled
 	}
+	pool = pool[:hidden]
 
 	// Work on a copy of the engine state: EngineState() returns by value
 	// so we can mutate freely and wrap in a new BotGameState at the end.
@@ -200,7 +215,11 @@ func publicHandCounts(s engine.GameState) map[string]int {
 
 // collectVisible returns all cards observable by playerID:
 // own hand + all discard piles + face-up set-aside + debugger choices if active.
-func collectVisible(s engine.GameState, playerID engine.PlayerID) []string {
+// A non-nil forget is asked once per discarded card, piles in player ID
+// order and each pile oldest first so a seeded source replays the same
+// choices, and drops the cards it returns true for (the memory axis, see
+// bot.PersonalityProfile.Forgetting).
+func collectVisible(s engine.GameState, playerID engine.PlayerID, forget func() bool) []string {
 	var visible []string
 
 	hands := getHands(s.Data)
@@ -209,8 +228,17 @@ func collectVisible(s engine.GameState, playerID engine.PlayerID) []string {
 	}
 
 	discards := getDiscardPiles(s.Data)
-	for _, pile := range discards {
-		visible = append(visible, pile...)
+	ids := make([]string, 0, len(discards))
+	for id := range discards {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		for _, c := range discards[id] {
+			if forget == nil || !forget() {
+				visible = append(visible, c)
+			}
+		}
 	}
 
 	faceUp := getStringSlice(s.Data, "set_aside_visible")

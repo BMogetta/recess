@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -142,4 +143,81 @@ func TestListWaitingRooms_ExcludesSoloRooms(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("CountWaitingRooms = %d, %v, want 1", n, err)
 	}
+}
+
+// Idle solo sessions: listed by last move, and finished only while still
+// idle and unfinished.
+func TestIdleSoloSessions(t *testing.T) {
+	s, pool := newSoloTestStore(t)
+	ctx := context.Background()
+	_, _, room := setupRoom(t, s)
+	age := func(id uuid.UUID, d time.Duration) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `UPDATE game_sessions SET last_move_at = NOW() - $2::interval WHERE id = $1`, id, d.String()); err != nil {
+			t.Fatalf("age session: %v", err)
+		}
+	}
+	newSolo := func() store.GameSession {
+		t.Helper()
+		gs, err := s.CreateSoloGameSession(ctx, room.ID, "sologame", []byte(`{"data":{}}`))
+		if err != nil {
+			t.Fatalf("CreateSoloGameSession: %v", err)
+		}
+		return gs
+	}
+
+	idle := newSolo()
+	age(idle.ID, 3*time.Hour)
+	older := newSolo()
+	age(older.ID, 5*time.Hour)
+	recent := newSolo()
+	table, err := s.CreateGameSession(ctx, room.ID, "tictactoe", []byte(`{"data":{}}`), nil, store.SessionModeCasual)
+	if err != nil {
+		t.Fatalf("CreateGameSession: %v", err)
+	}
+	age(table.ID, 5*time.Hour)
+
+	cutoff := time.Now().Add(-time.Hour)
+	got, err := s.ListIdleSoloSessions(ctx, cutoff, 10)
+	if err != nil {
+		t.Fatalf("ListIdleSoloSessions: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != older.ID || got[1].ID != idle.ID {
+		t.Fatalf("ListIdleSoloSessions = %v, want [older idle]", sessionIDs(got))
+	}
+	if got, _ := s.ListIdleSoloSessions(ctx, cutoff, 1); len(got) != 1 || got[0].ID != older.ID {
+		t.Errorf("limit 1 = %v, want [older]", sessionIDs(got))
+	}
+
+	// Neither a recent solo session nor an idle table session is finished.
+	for _, id := range []uuid.UUID{recent.ID, table.ID} {
+		if ok, err := s.FinishIdleSoloSession(ctx, id, cutoff); err != nil || ok {
+			t.Errorf("FinishIdleSoloSession(%s) = %v, %v; want false", id, ok, err)
+		}
+	}
+	// A move since the listing makes the run no longer idle.
+	if err := s.TouchLastMoveAt(ctx, idle.ID); err != nil {
+		t.Fatalf("TouchLastMoveAt: %v", err)
+	}
+	if ok, err := s.FinishIdleSoloSession(ctx, idle.ID, cutoff); err != nil || ok {
+		t.Errorf("after a move = %v, %v; want false", ok, err)
+	}
+	// An idle run is finished once.
+	if ok, err := s.FinishIdleSoloSession(ctx, older.ID, cutoff); err != nil || !ok {
+		t.Fatalf("FinishIdleSoloSession(older) = %v, %v; want true", ok, err)
+	}
+	if ok, err := s.FinishIdleSoloSession(ctx, older.ID, cutoff); err != nil || ok {
+		t.Errorf("second finish = %v, %v; want false", ok, err)
+	}
+	if got, _ := s.ListIdleSoloSessions(ctx, cutoff, 10); len(got) != 0 {
+		t.Errorf("after finishing, listed %v, want none", sessionIDs(got))
+	}
+}
+
+func sessionIDs(ss []store.GameSession) []uuid.UUID {
+	ids := make([]uuid.UUID, len(ss))
+	for i, s := range ss {
+		ids[i] = s.ID
+	}
+	return ids
 }

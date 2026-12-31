@@ -678,6 +678,39 @@ func (f *FakeStore) ListSessionsWithBots(_ context.Context) ([]store.GameSession
 	return result, nil
 }
 
+// ListIdleSoloSessions returns unfinished solo sessions idle since before
+// idleBefore, oldest first.
+func (f *FakeStore) ListIdleSoloSessions(_ context.Context, idleBefore time.Time, limit int) ([]store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var result []store.GameSession
+	for _, gs := range f.Sessions {
+		if gs.Solo && gs.FinishedAt == nil && gs.DeletedAt == nil && gs.LastMoveAt.Before(idleBefore) {
+			result = append(result, gs)
+		}
+	}
+	slices.SortFunc(result, func(a, b store.GameSession) int { return a.LastMoveAt.Compare(b.LastMoveAt) })
+	if len(result) > limit {
+		result = result[:limit]
+	}
+	return result, nil
+}
+
+// FinishIdleSoloSession finishes the session if it is an unfinished solo
+// session idle since before idleBefore.
+func (f *FakeStore) FinishIdleSoloSession(_ context.Context, id uuid.UUID, idleBefore time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	gs, ok := f.Sessions[id]
+	if !ok || !gs.Solo || gs.FinishedAt != nil || gs.DeletedAt != nil || !gs.LastMoveAt.Before(idleBefore) {
+		return false, nil
+	}
+	now := time.Now()
+	gs.FinishedAt = &now
+	f.Sessions[id] = gs
+	return true, nil
+}
+
 // --- Moves -------------------------------------------------------------------
 
 func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams) (store.Move, error) {

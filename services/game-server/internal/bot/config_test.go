@@ -161,3 +161,45 @@ func TestConfigFromProfile_EnvOverridesEveryThinkCap(t *testing.T) {
 		}
 	}
 }
+
+// The built-in profiles keep the final choice the search always made (the
+// most visited move, no root-level style) until the new axes are calibrated.
+func TestProfiles_KeepBestMoveChoice(t *testing.T) {
+	for name, p := range bot.Profiles {
+		if p.Temperature != 0 || p.StyleMargin != 0 {
+			t.Errorf("%s: temperature %v, style margin %v; want 0 and 0", name, p.Temperature, p.StyleMargin)
+		}
+		cfg, err := bot.ConfigFromProfile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MoveTemperature() != 0 {
+			t.Errorf("%s: move temperature %v, want 0", name, cfg.MoveTemperature())
+		}
+	}
+	cfg := bot.BotConfig{Personality: bot.PersonalityProfile{Temperature: 0.2}}
+	if cfg.MoveTemperature() != 0.2 {
+		t.Errorf("MoveTemperature = %v, want the profile's 0.2", cfg.MoveTemperature())
+	}
+}
+
+func TestForgets_ZeroValueRemembersEverything(t *testing.T) {
+	for _, u := range []float64{0, 0.25, 0.999} {
+		if (bot.PersonalityProfile{}).Forgets(u) {
+			t.Errorf("zero profile forgot at u=%v", u)
+		}
+		if !(bot.PersonalityProfile{Forgetting: 1}).Forgets(u) {
+			t.Errorf("Forgetting 1 remembered at u=%v", u)
+		}
+	}
+	half := bot.PersonalityProfile{Forgetting: 0.5}
+	if !half.Forgets(0.49) || half.Forgets(0.5) {
+		t.Error("Forgetting 0.5 must forget exactly the draws below 0.5")
+	}
+	// Choosing profile values for the axis is a separate calibration step.
+	for name, p := range bot.Profiles {
+		if p.Forgetting != 0 {
+			t.Errorf("profile %s forgets", name)
+		}
+	}
+}

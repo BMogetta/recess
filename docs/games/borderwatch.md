@@ -222,10 +222,14 @@ The original text left no questions open, but the implementation needed the read
 ## 12. Bots
 Bots search with information-set MCTS. The `easy`, `medium`, `hard` and `aggressive` profiles differ in iterations, determinizations and exploration constant, which is what sets their strength (a tournament test checks harder profiles win), and in two personality weights.
 
+**Memory.** A profile's `Forgetting` (0 in every built-in profile; the benchmark's `memory` is 1 - Forgetting) is the chance, drawn afresh per sampled world, that the bot forgets each card on the board or in the discard pile when it works out what is still unseen (the card stays where it is but may also be dealt to the opponent's hand or a deck), and each deck's Scout Report tops as a whole (that deck is then shuffled in full). Hand sizes, the opponent's Order card count and deck sizes stay exact.
+
 **Personality weights.** Aggressiveness and RiskAversion feed the move heuristic, which does two jobs: at the start of a turn it keeps only the best 12 plays, at most 3 per card in hand (and the best 6 Scout Report returns) for the search, and rollouts take its best move, or a random one 12% of the time. The weights therefore change which moves the search looks at, not only how rollouts play. The evaluation of a position ignores them. The heuristic scores every seat with the bot's own weights.
 
 - **Aggressiveness** favours ambitious and Order play: placing a card that keeps a side on course for a Royal Phalanx (+0.4 at 1.0), spending Wild Troops (their penalty drops from 1.0 to 0.6), Blizzard and Trench, Scout Report, Ambush and Defector (+0.3 each), drawing from the Order Deck and keeping Order cards in hand when returning cards (+0.3 each). Placement, terrain and Ambush scores, personality terms included, are then scaled by how much the post matters (1.0 to 1.8, higher next to secured posts and in the centre).
 - **RiskAversion** favours securing posts: completing a side that beats the opponent's full side (+1 at 1.0) or that no opponent completion can beat (+1.5), and it plays Scout Report less (-0.3).
+
+**Final move choice.** A profile's Temperature and StyleMargin apply after the search (docs/architecture.md, "Room bots"); the built-in profiles leave both at 0. For style the adapter rates each root move from the posts and the move alone: attack is 1 for Ambush and Defector and 0.5 for Blizzard and Trench; risk is the room left on the side after a placed card (0 when it completes the side, 0.67 when it opens an empty three-card side), 1 for a draw from the Order Deck and 0 from the Troop Deck, 0.5 for terrain, Scout Report and Maneuvers, and 0 for claims, returns and passes.
 
 ---
 

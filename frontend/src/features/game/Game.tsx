@@ -21,6 +21,7 @@ import { testAttr, testId } from '@/utils/testId'
 import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
+import { SessionLoadError } from './components/SessionLoadError'
 import { SurrenderModal } from './components/SurrenderModal'
 import { SuspendedScreen } from './components/SuspendedScreen'
 import styles from './Game.module.css'
@@ -99,7 +100,7 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   // --- Hooks -----------------------------------------------------------------
 
-  const { session, gameData, roomPlayers, loadError } = useGameSession({
+  const { session, gameData, roomPlayers, loadError, retryLoad, isFetching } = useGameSession({
     sessionId,
     onGameOver: handleGameOver,
   })
@@ -214,15 +215,24 @@ export function Game({ sessionId }: { sessionId: string }) {
   // --- Loading state ---------------------------------------------------------
 
   if (!session || !gameData) {
+    if (loadError) {
+      return (
+        <SessionLoadError
+          error={loadError}
+          retrying={isFetching}
+          onRetry={retryLoad}
+          onBackToLobby={() => {
+            leaveRoom()
+            navigate({ to: '/', replace: true, ignoreBlocker: true })
+          }}
+        />
+      )
+    }
     return (
       <div className={styles.centered}>
-        {loadError ? (
-          <ErrorMessage error={catchToAppError(loadError)} />
-        ) : (
-          <p className='pulse' style={{ color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
-            {t('game.loading')}
-          </p>
-        )}
+        <p className='pulse' style={{ color: 'var(--text-muted)', letterSpacing: '0.1em' }}>
+          {t('game.loading')}
+        </p>
       </div>
     )
   }

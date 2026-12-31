@@ -22,6 +22,7 @@ import {
   sfx,
   uiSoundForNotification,
   uiSoundMap,
+  useBackgroundMusic,
 } from '@/lib/sfx'
 import { emitErrorLog } from '@/lib/telemetry'
 import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
@@ -95,6 +96,9 @@ function RootComponent() {
   useEffect(() => {
     if (player) sfx.preload(...cuesOf(uiSoundMap(uiSoundProfile)))
   }, [player?.id, player, uiSoundProfile])
+
+  // Lobby music outside a game, the game's music on a game page.
+  useBackgroundMusic(Boolean(player))
 
   // App buttons click with the profile's button sound.
   useEffect(() => listenForButtonSounds(), [])

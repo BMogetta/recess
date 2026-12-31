@@ -65,7 +65,8 @@ type BotAdapter interface {
 	// moves is guaranteed non-empty when called.
 	// The default (random) implementation is sufficient for most games;
 	// adapters may override this for guided (heuristic) playouts.
-	// The Personality field in BotConfig can inform heuristic weight.
+	// The Personality field in BotConfig can inform heuristic weight; the
+	// final move choice applies style separately (see Styler).
 	RolloutPolicy(s BotGameState, moves []BotMove) BotMove
 }
 
@@ -76,4 +77,37 @@ type BotAdapter interface {
 // use what playerID can see in s.
 type Decider interface {
 	Decide(s BotGameState, playerID engine.PlayerID) (BotMove, error)
+}
+
+// MoveStyle describes how a move plays, for root-level style. Both signals
+// are in [0, 1].
+type MoveStyle struct {
+	// Attack is how much the move acts against an opponent (targets,
+	// removes or denies something of theirs) rather than building one's own
+	// position.
+	Attack float64
+	// Risk is how much the move gambles: commits to an uncertain outcome or
+	// postpones a sure gain for a larger one. 0 is the safe choice.
+	Risk float64
+}
+
+// Styler is an optional BotAdapter extension that rates the style of root
+// moves. When the bot's StyleMargin is above zero, the final move choice
+// uses it to let Aggressiveness and RiskAversion pick among near-best moves
+// (see mcts.Search). Adapters without it play no root-level style.
+type Styler interface {
+	// MoveStyles returns one MoveStyle per move, for the player to move in
+	// s. s is the root state the search started from: the full server state
+	// for room bots, so MoveStyles must only read what that player may see.
+	MoveStyles(s BotGameState, moves []BotMove) []MoveStyle
+}
+
+// RandomSource is an optional BotAdapter extension for adapters that own a
+// random source (seeded for the benchmark). The final move choice draws
+// from it when it samples, so a seeded bot replays identically; without it
+// the choice uses the process-wide source.
+type RandomSource interface {
+	// Float64 returns a uniform value in [0, 1). It must be safe for
+	// concurrent use.
+	Float64() float64
 }

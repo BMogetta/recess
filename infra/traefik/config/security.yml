@@ -7,7 +7,6 @@
 #   - ws:/wss: WebSocket connections to ws-gateway
 #   - /otlp: browser-side OpenTelemetry trace export
 #   - blob: used by audio/SFX playback
-#   - unleash.localhost: feature flag SDK fetches (/api/frontend)
 #   - media*.giphy.com, i.giphy.com: GIPHY's media CDN for chat GIFs (images
 #     only). chat-service drops any GIF on another host, so this list and
 #     mediaHost in services/chat-service/internal/gif/giphy.go stay in step.
@@ -35,6 +34,6 @@ http:
           style-src 'self' 'unsafe-inline';
           font-src 'self';
           img-src 'self' data: https://avatars.githubusercontent.com https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com https://i.giphy.com;
-          connect-src 'self' ws: wss: http://unleash.localhost https://l4kdz58q3w.ufs.sh;
+          connect-src 'self' ws: wss: https://l4kdz58q3w.ufs.sh;
           media-src 'self' blob: https://l4kdz58q3w.ufs.sh;
           frame-ancestors 'none'

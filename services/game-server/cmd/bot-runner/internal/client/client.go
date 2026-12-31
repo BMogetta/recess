@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -178,8 +179,30 @@ func (c *Client) AcceptMatch(ctx context.Context, matchID string) error {
 	return c.postJSON(ctx, "/api/v1/queue/accept", body, http.StatusNoContent)
 }
 
+// StatusError is an unexpected HTTP status from the API.
+type StatusError struct {
+	Path   string
+	Status int
+	Want   int
+	Body   string
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("%s: got status %d, want %d: %s", e.Path, e.Status, e.Want, e.Body)
+}
+
+// IsConflict reports whether err is a 409 answer. For a move in a
+// simultaneous phase it means the bot already committed in this phase, the
+// phase was revealed first, the game ended or the game is paused.
+func IsConflict(err error) bool {
+	var se *StatusError
+	return errors.As(err, &se) && se.Status == http.StatusConflict
+}
+
 // Move submits a move to an active session. payload is the game-specific
-// move payload that went through bot.DecideMove.
+// move payload that went through bot.DecideMove. In a simultaneous phase the
+// move is a commit; a second commit in the same phase fails with a 409
+// (IsConflict).
 func (c *Client) Move(ctx context.Context, sessionID string, payload map[string]any) error {
 	body, err := json.Marshal(map[string]any{"payload": payload})
 	if err != nil {
@@ -303,7 +326,7 @@ func (c *Client) postJSON(ctx context.Context, path string, body []byte, wantSta
 	if resp.StatusCode != wantStatus {
 		buf := new(bytes.Buffer)
 		_, _ = buf.ReadFrom(resp.Body)
-		return fmt.Errorf("%s: got status %d, want %d: %s", path, resp.StatusCode, wantStatus, strings.TrimSpace(buf.String()))
+		return &StatusError{Path: path, Status: resp.StatusCode, Want: wantStatus, Body: strings.TrimSpace(buf.String())}
 	}
 	return nil
 }

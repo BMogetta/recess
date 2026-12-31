@@ -11,6 +11,7 @@ Routes are evaluated by priority (highest wins). When multiple routes match, the
 | 200 | `/otlp/*` | otel-collector | 4318 |
 | 150 | `/ws/*` | ws-gateway | 8084 |
 | 100 | `/auth/*` except `/auth/bot-login` | auth-service | 8081 |
+| 100 | `/flags`, `/flags/*`, rewritten to `/api/frontend/*` (read-only frontend API, file provider) | Unleash | 4242 |
 | 50 | `/api/v1/players/search`, `/api/v1/players/{id}/{profile,friends,block,blocks,mute,mutes,achievements,report,feedback,settings}` (prefix match, so `profile/avatar` too), `/api/v1/admin/{players,allowed-emails,bans,reports,feedback,broadcast,audit-logs}` | user-service | 8082 |
 | 50 | `/api/v1/rooms/{id}/messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm/*` | chat-service | 8083 |
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service | 8085 |
@@ -45,6 +46,7 @@ All HTTP routes go through:
 | match-service | 20 / 30 |
 | ws-gateway (`/ws`) | 30 / 50 |
 | ws-gateway (`/api/v1/presence`) | 30 / 30 |
+| Unleash (`/flags`) | 20 / 30 |
 
 Limits are per client IP, overridable with `RATE_LIMIT_AVG` / `RATE_LIMIT_BURST`.
 
