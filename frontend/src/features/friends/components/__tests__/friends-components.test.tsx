@@ -1,9 +1,45 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { MouseEvent, ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultAvatarSpec } from '@/ui/avatar'
 import { avatarDataUri } from '@/ui/avatar/renderAvatar'
+import { Popover } from '@/ui/popover'
 import { FriendItem } from '../FriendItem'
 import { PendingRequestItem } from '../PendingRequestItem'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({
+    children,
+    to,
+    params,
+    onClick,
+    ...rest
+  }: {
+    children: ReactNode
+    to: string
+    params?: { playerId: string }
+    onClick?: (e: MouseEvent<HTMLAnchorElement>) => void
+  }) => (
+    // jsdom cannot navigate; the router would handle the click instead.
+    <a
+      href={to.replace('$playerId', params?.playerId ?? '')}
+      {...rest}
+      onClick={e => {
+        e.preventDefault()
+        onClick?.(e)
+      }}
+    >
+      {children}
+    </a>
+  ),
+}))
+
+async function nextFrame() {
+  await act(async () => {
+    await new Promise(r => requestAnimationFrame(() => r(null)))
+  })
+}
 
 // ---------------------------------------------------------------------------
 // FriendItem
@@ -22,43 +58,133 @@ describe('FriendItem', () => {
     blockPending: false,
   }
 
+  async function openMenu() {
+    await userEvent.click(screen.getByRole('button', { name: 'Options for alice' }))
+    await nextFrame()
+  }
+
   it('renders username and presence', () => {
     render(<FriendItem {...defaults} />)
     expect(screen.getByTestId('friend-f1')).toBeInTheDocument()
     expect(screen.getByText('alice')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Online' })).toBeInTheDocument()
   })
 
-  it('calls onDM when DM button clicked', () => {
+  it('messages the friend from the chat icon button', async () => {
     const onDM = vi.fn()
     render(<FriendItem {...defaults} onDM={onDM} />)
-    fireEvent.click(screen.getByTestId('dm-btn'))
+    await userEvent.click(screen.getByRole('button', { name: 'Message alice' }))
     expect(onDM).toHaveBeenCalledWith('f1')
   })
 
-  it('calls onRemove when remove button clicked', () => {
-    const onRemove = vi.fn()
-    render(<FriendItem {...defaults} onRemove={onRemove} />)
-    fireEvent.click(screen.getByTestId('remove-btn'))
-    expect(onRemove).toHaveBeenCalledWith('f1')
+  it('links the avatar and name to the profile', async () => {
+    const onOpenProfile = vi.fn()
+    render(<FriendItem {...defaults} onOpenProfile={onOpenProfile} />)
+    const link = screen.getByTestId('friend-profile-link')
+    expect(link).toHaveAttribute('href', '/profile/f1')
+    expect(link).toContainElement(screen.getByTestId('avatar-f1'))
+    expect(link).toHaveTextContent('alice')
+    await userEvent.click(link)
+    expect(onOpenProfile).toHaveBeenCalledTimes(1)
   })
 
-  it('calls onBlock with username and avatar', () => {
+  it('keeps remove and block out of the row until the menu opens', async () => {
+    render(<FriendItem {...defaults} />)
+    expect(screen.queryByTestId('remove-btn')).toBeNull()
+    expect(screen.queryByTestId('block-btn')).toBeNull()
+    await openMenu()
+    expect(screen.getByRole('menuitem', { name: 'Remove friend' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Block' })).toBeInTheDocument()
+  })
+
+  it('removes only after the confirmation', async () => {
+    const onRemove = vi.fn()
+    render(<FriendItem {...defaults} onRemove={onRemove} />)
+    await openMenu()
+    await userEvent.click(screen.getByTestId('remove-btn'))
+    expect(screen.getByRole('alertdialog', { name: 'Remove alice?' })).toBeInTheDocument()
+    expect(onRemove).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('remove-friend-dialog-confirm'))
+    expect(onRemove).toHaveBeenCalledWith('f1')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('does not remove when the confirmation is cancelled', async () => {
+    const onRemove = vi.fn()
+    render(<FriendItem {...defaults} onRemove={onRemove} />)
+    await openMenu()
+    await userEvent.click(screen.getByTestId('remove-btn'))
+    await userEvent.click(screen.getByTestId('remove-friend-dialog-cancel'))
+    expect(onRemove).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('blocks with username and avatar after the confirmation', async () => {
     const onBlock = vi.fn()
     render(<FriendItem {...defaults} onBlock={onBlock} />)
-    fireEvent.click(screen.getByTestId('block-btn'))
+    await openMenu()
+    await userEvent.click(screen.getByTestId('block-btn'))
+    expect(screen.getByRole('alertdialog', { name: 'Block alice?' })).toBeInTheDocument()
+    expect(onBlock).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByTestId('block-friend-dialog-confirm'))
     expect(onBlock).toHaveBeenCalledWith('f1', 'alice', defaults.avatar)
   })
 
-  it('disables remove button when removePending', () => {
-    render(<FriendItem {...defaults} removePending={true} />)
-    expect(screen.getByTestId('remove-btn')).toBeDisabled()
-    expect(screen.getByTestId('remove-btn')).toHaveTextContent('...')
+  it('reaches block and its confirmation with the keyboard only', async () => {
+    const onBlock = vi.fn()
+    render(<FriendItem {...defaults} onBlock={onBlock} />)
+    const trigger = screen.getByRole('button', { name: 'Options for alice' })
+    act(() => trigger.focus())
+    await userEvent.keyboard('{ArrowUp}')
+    await nextFrame()
+    expect(screen.getByRole('menuitem', { name: 'Block' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    const dialog = screen.getByRole('alertdialog', { name: 'Block alice?' })
+    // Cancel takes the initial focus, so Enter right away is harmless.
+    expect(screen.getByTestId('block-friend-dialog-cancel')).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(dialog).not.toBeInTheDocument()
+    expect(onBlock).not.toHaveBeenCalled()
   })
 
-  it('disables block button when blockPending', () => {
+  it('keeps the surrounding panel open while the confirmation is shown and cancelled', async () => {
+    const anchor = document.createElement('button')
+    document.body.appendChild(anchor)
+    const onClose = vi.fn()
+    render(
+      <Popover open={true} onClose={onClose} anchor={() => anchor} aria-label='Friends'>
+        <FriendItem {...defaults} />
+      </Popover>,
+    )
+    await nextFrame()
+    await openMenu()
+    await userEvent.click(screen.getByTestId('block-btn'))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Friends' })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+    anchor.remove()
+  })
+
+  it('does not close the panel on a modified click of the profile link', () => {
+    const onOpenProfile = vi.fn()
+    render(<FriendItem {...defaults} onOpenProfile={onOpenProfile} />)
+    fireEvent.click(screen.getByTestId('friend-profile-link'), { ctrlKey: true })
+    expect(onOpenProfile).not.toHaveBeenCalled()
+  })
+
+  it('disables the remove item while the removal runs', async () => {
+    render(<FriendItem {...defaults} removePending={true} />)
+    expect(screen.getByTestId('friend-f1')).toHaveAttribute('aria-busy', 'true')
+    await openMenu()
+    expect(screen.getByTestId('remove-btn')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('disables the block item while a block runs', async () => {
     render(<FriendItem {...defaults} blockPending={true} />)
-    expect(screen.getByTestId('block-btn')).toBeDisabled()
-    expect(screen.getByTestId('block-btn')).toHaveTextContent('...')
+    await openMenu()
+    expect(screen.getByTestId('block-btn')).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('renders the avatar the friends list carries', () => {

@@ -482,7 +482,14 @@
     "cantAddSelf": "No podés agregarte a vos mismo.",
     "requestSent": "¡Solicitud enviada a {{username}}!",
     "playerNotFound": "No se encontró el jugador \"{{username}}\".",
-    "friendsCount": "Amigos ({{count}})"
+    "friendsCount": "Amigos ({{count}})",
+    "message": "Enviar mensaje a {{username}}",
+    "options": "Opciones para {{username}}",
+    "viewProfile": "Ver el perfil de {{username}}",
+    "removeTitle": "¿Eliminar a {{username}}?",
+    "removeBody": "{{username}} va a salir de tu lista de amigos. Más adelante podés enviarle una nueva solicitud.",
+    "blockTitle": "¿Bloquear a {{username}}?",
+    "blockBody": "Bloquear también elimina a {{username}} de tus amigos y frena sus mensajes e invitaciones."
   },
   "header": {
     "gameRules": "Reglas del juego",

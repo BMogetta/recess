@@ -152,6 +152,13 @@ at once and closes an open panel, since its anchor is gone. At 640px and
 below, header placement tightens the header icon gaps and visually hides the
 RECESS wordmark so the row still fits a 320px phone.
 
+Each friend row (`FriendItem`) shows one visible action, a chat icon button
+that opens the DM conversation. The avatar and name are a single link to the
+friend's profile, and following it closes the panel. Remove (trash icon) and
+block (blocked icon) live in the row's options menu (`more` icon, a `Menu`),
+and each opens a `ConfirmDialog` before anything is sent; the dialog renders
+inside the panel's React tree, so the panel stays open behind it.
+
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 
 ### WebSocket

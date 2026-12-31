@@ -1,6 +1,7 @@
 import type { LucideProps } from 'lucide-react'
 import {
   Accessibility,
+  Ban,
   Bell,
   Book,
   Bot,
@@ -12,6 +13,7 @@ import {
   Clock,
   Copy,
   Dices,
+  Ellipsis,
   Eye,
   Flag,
   Info,
@@ -26,6 +28,7 @@ import {
   Settings,
   ShieldCheck,
   Smile,
+  Trash2,
   Users,
   Volume2,
   X,
@@ -42,6 +45,7 @@ import { GithubMark } from './GithubMark'
 export const ICONS = {
   accessibility: Accessibility,
   bell: Bell,
+  block: Ban,
   book: Book,
   bot: Bot,
   check: Check,
@@ -62,12 +66,14 @@ export const ICONS = {
   mail: Mail,
   message: MessageSquare,
   minus: Minus,
+  more: Ellipsis,
   palette: Palette,
   plus: Plus,
   send: Send,
   settings: Settings,
   'shield-check': ShieldCheck,
   smile: Smile,
+  trash: Trash2,
   users: Users,
   volume: Volume2,
 } satisfies Record<string, ComponentType<LucideProps>>

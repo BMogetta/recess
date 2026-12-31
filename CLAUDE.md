@@ -270,6 +270,11 @@ Components never read these settings.
   portaled at `--z-popover`, flip/shift inside the viewport, Escape,
   outside-click and focus-out to close, `aria-expanded` / `aria-controls` on
   the trigger. Full dialogs stay on `ModalOverlay`.
+- Destructive row and panel actions (remove a friend, block a player) sit
+  behind an options menu and ask first with `ConfirmDialog`
+  (`src/ui/confirm`), never `window.confirm`. Render it inside the
+  component that opens it, so a confirmation opened from a popover keeps
+  that popover open behind it.
 
 ##### Icons
 
