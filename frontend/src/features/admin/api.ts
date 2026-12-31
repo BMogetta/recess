@@ -3,6 +3,7 @@ import { request, validatedRequest } from '@/lib/api'
 import type {
   AllowedEmail,
   Ban,
+  DeadLetterActionRequest,
   GameSession,
   Player,
   PlayerReport,
@@ -11,9 +12,16 @@ import type {
 import {
   getAdminStatsResponseSchema,
   listAuditLogsResponseSchema,
+  listDeadLettersResponseSchema,
 } from '@/lib/schema-generated.zod'
 
-export type { AuditLog, SystemStats } from '@/lib/schema-generated.zod'
+export type {
+  AuditLog,
+  DeadLetter,
+  DeadLetterActionRequest,
+  DeadLetterService,
+  SystemStats,
+} from '@/lib/schema-generated.zod'
 
 export interface AuditLogFilter {
   /** Player ID of the admin who acted. */
@@ -97,6 +105,14 @@ export const admin = {
     const qs = params.toString()
     return validatedRequest(listAuditLogsResponseSchema, `/admin/audit-logs${qs ? `?${qs}` : ''}`)
   },
+
+  // Dead letters: failed Streams events and archived Asynq tasks of every
+  // service. Replays and discards are audited.
+  listDeadLetters: () => validatedRequest(listDeadLettersResponseSchema, '/admin/dead-letters'),
+  replayDeadLetter: (ref: DeadLetterActionRequest) =>
+    request<void>('/admin/dead-letters/replay', { method: 'POST', body: JSON.stringify(ref) }),
+  discardDeadLetter: (ref: DeadLetterActionRequest) =>
+    request<void>('/admin/dead-letters/discard', { method: 'POST', body: JSON.stringify(ref) }),
 
   // Broadcast
   sendBroadcast: (message: string, type: 'info' | 'warning' = 'info') =>

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/dead_letter.json",
+  "title": "DeadLetter",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "stream",
+        "task"
+      ],
+      "description": "stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."
+    },
+    "source": {
+      "type": "string",
+      "description": "Stream name (not the .dlq one) or Asynq queue."
+    },
+    "id": {
+      "type": "string",
+      "description": "DLQ stream entry ID or Asynq task ID."
+    },
+    "type": {
+      "type": "string",
+      "description": "Event (stream name) or task type."
+    },
+    "error": {
+      "type": "string"
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Deliveries or retries before it died; 0 when unknown."
+    },
+    "failed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "string",
+      "description": "JSON payload, cut to a few KB."
+    }
+  },
+  "required": [
+    "kind",
+    "source",
+    "id",
+    "type",
+    "error",
+    "attempts",
+    "payload"
+  ]
+}

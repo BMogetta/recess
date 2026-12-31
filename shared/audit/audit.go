@@ -33,6 +33,10 @@ const (
 	// ActionFeedbackStatusChanged moves a feedback entry between new, seen
 	// and closed.
 	ActionFeedbackStatusChanged = "feedback_status_changed"
+	// ActionDeadLetterReplayed and ActionDeadLetterDiscarded act on a
+	// dead-lettered Streams entry or archived Asynq task of any service.
+	ActionDeadLetterReplayed  = "dead_letter_replayed"
+	ActionDeadLetterDiscarded = "dead_letter_discarded"
 )
 
 // DMReadWindow is how long one owner access to a DM conversation lasts:

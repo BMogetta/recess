@@ -18,6 +18,7 @@ import (
 	"github.com/recess/notification-service/internal/publisher"
 	"github.com/recess/notification-service/internal/store"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -132,6 +133,15 @@ func main() {
 			panic(err)
 		}
 	}()
+
+	// ── Dead letters (gRPC, called by user-service for the admin view) ───────
+	dlSrv, closeDL := cons.DeadLetters()
+	defer func() { _ = closeDL() }()
+	if err := deadletter.Serve(ctx, config.Env("GRPC_ADDR", ":9086"), dlSrv,
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
 
 	// ── Consumer ──────────────────────────────────────────────────────────────
 	consErr := make(chan error, 1)

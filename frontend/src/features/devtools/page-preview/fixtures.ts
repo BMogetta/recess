@@ -12,6 +12,7 @@ import type {
   GetRoomResponse,
   LeaderboardEntry,
   ListAchievementDefinitionsResponse,
+  ListDeadLettersResponse,
   ListNotificationsResponse,
   ListPlayerGameStatsResponse,
   ListPlayerMatchesResponse,
@@ -667,3 +668,50 @@ export const AUDIT_LOGS: AuditLog[] = (
   details,
   created_at: at(60 * (i * 5 + 1)),
 }))
+
+export const DEAD_LETTERS: ListDeadLettersResponse = {
+  services: [
+    {
+      service: 'user-service',
+      available: true,
+      sources: [
+        { kind: 'stream', name: 'game.session.finished' },
+        { kind: 'task', name: 'user' },
+      ],
+      dead_letters: [
+        {
+          kind: 'stream',
+          source: 'game.session.finished',
+          id: '1767091200000-0',
+          type: 'game.session.finished',
+          error: 'record achievements: context deadline exceeded',
+          attempts: 5,
+          failed_at: ago(12),
+          payload:
+            '{"event_id":"7f1c2e9a-3b4d-4c5e-8f60-1a2b3c4d5e6f","session_id":"s-41","game_id":"tictactoe","winner_id":"p-ada"}',
+        },
+        {
+          kind: 'task',
+          source: 'user',
+          id: 'b6d1f0a4-2c3e-4a5b-9c8d-7e6f5a4b3c2d',
+          type: 'audit:record',
+          error: 'insert audit log: connection refused',
+          attempts: 25,
+          failed_at: ago(180),
+          payload: '{"event_id":"e-2","action":"message_hidden","service":"chat-service"}',
+        },
+      ],
+    },
+    {
+      service: 'match-service',
+      available: true,
+      sources: [
+        { kind: 'stream', name: 'player.banned' },
+        { kind: 'stream', name: 'game.session.finished' },
+        { kind: 'task', name: 'match' },
+      ],
+      dead_letters: [],
+    },
+    { service: 'notification-service', available: false, sources: [], dead_letters: [] },
+  ],
+}

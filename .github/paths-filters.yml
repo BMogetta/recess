@@ -14,6 +14,8 @@
 
 game-server:
   - 'services/game-server/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
@@ -44,6 +46,8 @@ game-server:
 
 auth-service:
   - 'services/auth-service/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/health/**'
@@ -63,6 +67,8 @@ auth-service:
 
 user-service:
   - 'services/user-service/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
@@ -112,6 +118,8 @@ chat-service:
 
 rating-service:
   - 'services/rating-service/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
@@ -136,6 +144,8 @@ rating-service:
 
 match-service:
   - 'services/match-service/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/health/**'
@@ -162,6 +172,8 @@ match-service:
 
 notification-service:
   - 'services/notification-service/**'
+  - 'shared/deadletter/**'
+  - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/health/**'

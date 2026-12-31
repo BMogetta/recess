@@ -118,16 +118,18 @@ Recess is a **microservices monorepo**. All services live under `services/` and 
 
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
-| `services/game-server` | Game engine, lobby, sessions, bots | 8080 | 9080 |
-| `services/auth-service` | GitHub OAuth, JWT issuance/validation | 8081 | — |
+| `services/game-server` | Game engine, lobby, sessions, bots | 8080 | 9080, 9180 (dead letters) |
+| `services/auth-service` | GitHub OAuth, JWT issuance/validation | 8081 | 9081 (dead letters only) |
 | `services/user-service` | Profiles, friends, bans, mutes, reports, admin, settings | 8082 | 9082 |
 | `services/chat-service` | Room messages, DMs | 8083 | — |
 | `services/ws-gateway` | WebSocket hub, real-time fan-out | 8084 | — |
-| `services/rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
-| `services/notification-service` | In-app notifications, Redis consumer | 8086 | — |
-| `services/match-service` | Ranked matchmaking queue | 8087 | — |
+| `services/rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085, 9185 (dead letters) |
+| `services/notification-service` | In-app notifications, Redis consumer | 8086 | 9086 (dead letters only) |
+| `services/match-service` | Ranked matchmaking queue | 8087 | 9087 (dead letters only) |
 
 game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers.
+
+Dead letters: every service with a Streams consumer group or an Asynq server serves `deadletter.v1.DeadLetterService` (`shared/deadletter`) for its own DLQ entries and archived tasks, with its own Redis ACL user. user-service is the only caller: its admin endpoints (`/api/v1/admin/dead-letters`) list, replay and discard them and audit every action.
 
 bot-runner (`services/game-server/cmd/bot-runner`) is not a service: it is a separate command, built from the game-server module but not into its image, that plays ranked matches as an external API client with game-server's bot engine. Bots sign in on auth-service's internal `/auth/bot-login` and play over the public HTTP and WebSocket routes. In backfill mode each bot serves its own Asynq queue and waits for match-service to activate it.
 

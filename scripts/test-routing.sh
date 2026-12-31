@@ -104,6 +104,9 @@ check     "GET /api/v1/admin/reports"               401 GET  "/api/v1/admin/repo
 check     "GET /api/v1/admin/feedback"              401 GET  "/api/v1/admin/feedback"
 check     "GET /api/v1/admin/audit-logs"            401 GET  "/api/v1/admin/audit-logs"
 check     "POST /api/v1/admin/broadcast"            401 POST "/api/v1/admin/broadcast"
+check     "GET /api/v1/admin/dead-letters"          401 GET  "/api/v1/admin/dead-letters"
+check     "POST /api/v1/admin/dead-letters/replay"  401 POST "/api/v1/admin/dead-letters/replay"
+check     "POST /api/v1/admin/dead-letters/discard" 401 POST "/api/v1/admin/dead-letters/discard"
 echo ""
 
 # -- chat-service (priority 50) -----------------------------------------------

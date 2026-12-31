@@ -23,6 +23,8 @@ import (
 	"github.com/recess/match-service/internal/queue"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -142,6 +144,18 @@ func main() {
 	go func() {
 		consErr <- sessionCons.Run(ctx)
 	}()
+
+	// Dead letters of both consumer groups and the match queue, for the admin
+	// tools in user-service (deadletter.v1 over gRPC).
+	dlSrv := deadletter.NewServer(
+		[]deadletter.StreamSource{cons.Worker(), sessionCons.Worker()},
+		[]deadletter.TaskQueue{asynqarchive.New(asynqInspector, "match")},
+	)
+	if err := deadletter.Serve(ctx, config.Env("GRPC_ADDR", ":9087"), dlSrv,
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
 
 	go func() {
 		ticker := time.NewTicker(tickInterval)

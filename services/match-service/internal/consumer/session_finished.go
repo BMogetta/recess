@@ -51,6 +51,10 @@ func NewSessionFinished(rdb *redis.Client, clearer SessionClearer, log *slog.Log
 	return c
 }
 
+// Worker returns the stream worker, whose dead letters the admin tools
+// list, replay and discard (shared/deadletter).
+func (c *SessionFinishedConsumer) Worker() *streams.Worker { return c.worker }
+
 // Run blocks until ctx is cancelled.
 func (c *SessionFinishedConsumer) Run(ctx context.Context) error {
 	c.log.Info("match session consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)

@@ -381,6 +381,19 @@ func exerciseStreamConsumer(t *testing.T, consumer, producer *redis.Client, stre
 		n, err := consumer.XLen(ctx, stream+".dlq").Result()
 		return err == nil && n >= 1 && handled.Load() >= 1
 	})
+
+	// The admin dead-letter tools (shared/deadletter) list, replay and
+	// discard the group's DLQ entries with the consumer's own user.
+	dls, err := w.DeadLetters(ctx, 10)
+	if err != nil || len(dls) == 0 {
+		t.Fatalf("%s/%s: list dead letters: %v, %d", stream, group, err, len(dls))
+	}
+	if err := w.ReplayDeadLetter(ctx, dls[0].ID); err == nil || errors.Is(err, streams.ErrDeadLetterNotFound) {
+		t.Fatalf("%s/%s: replay of a failing entry: %v", stream, group, err)
+	}
+	if err := w.DiscardDeadLetter(ctx, dls[0].ID); err != nil {
+		t.Fatalf("%s/%s: discard dead letter: %v", stream, group, err)
+	}
 	// Let the metrics loop run at least once more.
 	time.Sleep(250 * time.Millisecond)
 	cancel()

@@ -25,6 +25,8 @@ const ACTIONS = [
   'session_force_closed',
   'message_hidden',
   'dm_read',
+  'dead_letter_replayed',
+  'dead_letter_discarded',
 ] as const
 // Must match the target_type values written to admin.audit_logs.
 const TARGET_TYPES = [
@@ -37,6 +39,7 @@ const TARGET_TYPES = [
   'session',
   'room_message',
   'dm_conversation',
+  'dead_letter',
 ] as const
 
 const label = (s: string) => s.split('_').join(' ')

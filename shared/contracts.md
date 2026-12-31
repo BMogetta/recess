@@ -17,6 +17,9 @@ gRPC (caller -> server)
   ws-gateway, chat-service, notification-service,
   game-server, rating-service
                         -> user-service   :9082   (UserService)
+  user-service          -> auth-service :9081, game-server :9180,
+                           match-service :9087, notification-service :9086,
+                           rating-service :9185   (DeadLetterService)
 
 Async (Redis)
   Streams  game-server, user-service   -> rating, user, match, auth, notification
@@ -300,6 +303,47 @@ directly. Synchronous because the upgrade decision depends on it.
 of a room on connect. Returns the seated player IDs ordered by seat.
 
 **Proto file:** `shared/proto/game/v1/game.proto`
+
+---
+
+### `deadletter.v1.DeadLetterService`
+**Owners:** every service with a Streams consumer group or an Asynq server,
+each for its own dead letters only: auth-service (`player.banned`),
+game-server (queue `game`), match-service (`player.banned`,
+`game.session.finished`, queue `match`), notification-service
+(`player.banned`, queue `notification`), rating-service
+(`game.session.finished`), user-service (`game.session.finished`, queue
+`user`; served in process, no gRPC call).
+**Callers:** user-service (admin dead-letter endpoints).
+**Ports:** a listener of its own in every owner, never shared with another
+gRPC service, so a network policy can admit only user-service: auth-service
+:9081, game-server :9180, match-service :9087, notification-service :9086,
+rating-service :9185 (`GRPC_ADDR` or `DEADLETTER_GRPC_ADDR`).
+
+```protobuf
+rpc ListDeadLetters(ListDeadLettersRequest)     returns (ListDeadLettersResponse)
+rpc ReplayDeadLetter(ReplayDeadLetterRequest)   returns (ReplayDeadLetterResponse)
+rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse)
+```
+
+Each owner acts with its own Redis ACL user, so no service reads or changes
+another's queues (`shared/deadletter`). A stream dead letter is replayed by
+running the owner's own handler on the payload and deleted from
+`{stream}.dlq` when it succeeds: the other groups of the stream never see the
+replay. An archived task goes back to its queue's pending list. Only entries
+written by the owner's group, and only archived tasks, are reachable: other
+IDs answer `NOT_FOUND`. A replay whose handler fails again answers
+`FAILED_PRECONDITION` and the entry stays; one whose handler succeeded but
+whose entry could not be deleted answers `DATA_LOSS` (discard it rather
+than replaying it again); Redis failures answer `UNAVAILABLE`. Archived
+tasks are listed newest first, also past the first page. Two admins
+replaying the same stream entry at once run the handler twice: replay
+relies on consumers being idempotent on `event_id`, like redelivery does. user-service records every replay
+and discard in the audit log (`dead_letter_replayed`,
+`dead_letter_discarded`) with its outcome. bot-runner's per-bot
+`bot-activate:<botID>` queues are not covered.
+
+**Proto file:** `shared/proto/deadletter/v1/deadletter.proto`
 
 ---
 
@@ -673,13 +717,16 @@ XRANGE game.session.finished.dlq - + COUNT 10
 ```
 
 A DLQ entry has fields `payload`, `original_id`, `group` (the consumer
-group that gave up), `error`, `failed_at`, and the original `traceparent`
-when the event was traced, so the failed trace can be opened in Tempo.
-To replay one, XADD its `payload` back to the source stream and XDEL it
-from the DLQ. Replay reaches every consumer group on that stream, not only
-the one named in `group` (which only records who gave up); it relies on
-each consumer being idempotent on `event_id`. Asynq archived tasks are listed with the `asynq` CLI
-(`asynq task ls --queue=<queue> --state=archived`) or Asynqmon.
+group that gave up), `error`, `attempts` (deliveries before it was moved;
+missing on entries written before it was recorded), `failed_at`, and the
+original `traceparent` when the event was traced, so the failed trace can
+be opened in Tempo. Replay and discard them from the admin panel (Dead
+letters tab, `deadletter.v1.DeadLetterService` above): a replay there runs
+only the group that gave up and is audited. Replaying by hand (XADD the
+`payload` back to the source stream) reaches every consumer group on that
+stream and relies on each consumer being idempotent on `event_id`. Asynq
+archived tasks are in the same admin tab, or the `asynq` CLI
+(`asynq task ls --queue=<queue> --state=archived`) and Asynqmon.
 
 ---
 
@@ -724,14 +771,14 @@ recess/
       rating/            ← ELO engine
       matchmaking/       ← matchmaker algorithm
   services/
-    game-server/         :8080  gRPC :9080
-    auth-service/        :8081
+    game-server/         :8080  gRPC :9080, :9180 (DeadLetterService)
+    auth-service/        :8081  gRPC :9081 (DeadLetterService only)
     user-service/        :8082  gRPC :9082
     chat-service/        :8083
     ws-gateway/          :8084
-    rating-service/      :8085  gRPC :9085
-    notification-service/:8086
-    match-service/       :8087
+    rating-service/      :8085  gRPC :9085, :9185 (DeadLetterService)
+    notification-service/:8086  gRPC :9086 (DeadLetterService only)
+    match-service/       :8087  gRPC :9087 (DeadLetterService only)
 ```
 
 Stubs are committed alongside `.proto` files. Regenerate with:

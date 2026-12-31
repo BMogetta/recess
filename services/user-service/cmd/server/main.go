@@ -139,10 +139,23 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
+	// --- Achievement consumer (started below) --------------------------------
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = "user-service"
+	}
+	taskRelay := outbox.NewRelay(st, asynqClient, slog.Default())
+	achievementConsumer := consumer.New(rdb, st, pub, taskRelay, slog.Default(), flags, hostname)
+
+	// --- Dead-letter owners (admin dead-letter endpoints) --------------------
+	dlOwners, closeDL := deadLetterOwners(achievementConsumer, asynqInspector)
+	defer closeDL()
+
 	// --- HTTP server ---------------------------------------------------------
 	denylist := sharedmw.NewRedisDenylist(rdb)
 	authMW := sharedmw.Require(verifier, denylist)
-	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName))
+	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName),
+		api.WithDeadLetterOwners(dlOwners...))
 	handler := sharedmw.Maintenance(flags,
 		sharedmw.WithAdminExemption(verifier, denylist, api.IsAdminRoute))(router)
 
@@ -165,13 +178,7 @@ func main() {
 	}()
 
 	// --- Achievement consumer ------------------------------------------------
-	hostname, _ := os.Hostname()
-	if hostname == "" {
-		hostname = "user-service"
-	}
-	taskRelay := outbox.NewRelay(st, asynqClient, slog.Default())
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
-	achievementConsumer := consumer.New(rdb, st, pub, taskRelay, slog.Default(), flags, hostname)
 	go func() {
 		if err := achievementConsumer.Run(ctx); err != nil {
 			slog.Error("achievement consumer error", "error", err)

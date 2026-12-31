@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "list_dead_letters.response.json",
+  "title": "ListDeadLettersResponse",
+  "type": "object",
+  "properties": {
+    "services": {
+      "type": "array",
+      "items": {
+        "$ref": "defs/dead_letter_service.json"
+      }
+    }
+  },
+  "required": [
+    "services"
+  ]
+}

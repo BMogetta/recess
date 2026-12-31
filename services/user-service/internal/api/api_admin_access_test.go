@@ -36,6 +36,9 @@ func adminRoutes(target uuid.UUID) []adminRoute {
 		{http.MethodDelete, "/api/v1/admin/allowed-emails/a@example.com", nil, false},
 		{http.MethodGet, "/api/v1/admin/players", nil, false},
 		{http.MethodGet, "/api/v1/admin/audit-logs", nil, false},
+		{http.MethodGet, "/api/v1/admin/dead-letters", nil, false},
+		{http.MethodPost, "/api/v1/admin/dead-letters/replay", map[string]any{"service": "user-service", "kind": "task", "source": "user", "id": "t1"}, false},
+		{http.MethodPost, "/api/v1/admin/dead-letters/discard", map[string]any{"service": "user-service", "kind": "task", "source": "user", "id": "t1"}, false},
 		{http.MethodPut, "/api/v1/admin/players/" + id + "/role", map[string]any{"role": "player"}, true},
 	}
 }

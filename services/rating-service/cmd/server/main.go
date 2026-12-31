@@ -25,6 +25,7 @@ import (
 	"github.com/recess/rating-service/internal/store"
 	"github.com/recess/rating-service/internal/userclient"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	"github.com/recess/shared/domain/rating"
@@ -97,6 +98,15 @@ func main() {
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 	)
 	ratingv1.RegisterRatingServiceServer(grpcServer, grpcH)
+	// Dead letters of the game.session.finished group, for the admin tools
+	// in user-service. Own port, apart from RatingService, so a network
+	// policy can let only user-service reach it.
+	if err := deadletter.Serve(ctx, config.Env("DEADLETTER_GRPC_ADDR", ":9185"),
+		deadletter.NewServer([]deadletter.StreamSource{cons.Worker()}, nil),
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
 	if config.Env("ENV", "development") != "production" {
 		reflection.Register(grpcServer)
 	}

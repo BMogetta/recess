@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -263,6 +264,9 @@ func TestWorker_DLQAfterMaxRetries(t *testing.T) {
 	}
 	if _, ok := values["payload"].(string); !ok {
 		t.Fatal("dlq entry missing payload")
+	}
+	if got, _ := strconv.Atoi(fmt.Sprint(values["attempts"])); got < maxRetries {
+		t.Fatalf("expected attempts >= %d in DLQ, got %v", maxRetries, values["attempts"])
 	}
 }
 

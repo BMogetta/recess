@@ -72,6 +72,12 @@ export const containmentprotocolStateSchema = z.object({ "players": z.array(z.st
   }) }).describe("Filtered view of Containment Protocol engine state sent to clients. The viewer's own cards (every card, for a viewer who is not seated) keep their id and clue knowledge but have an empty color and value 0; the deck order is server-filtered and only deck_count stays. Once the game is over every hand is revealed.")
 export type ContainmentprotocolState = z.infer<typeof containmentprotocolStateSchema>
 
+export const deadLetterSchema = z.object({ "kind": z.enum(["stream","task"]).describe("stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."), "source": z.string().describe("Stream name (not the .dlq one) or Asynq queue."), "id": z.string().describe("DLQ stream entry ID or Asynq task ID."), "type": z.string().describe("Event (stream name) or task type."), "error": z.string(), "attempts": z.number().int().gte(0).describe("Deliveries or retries before it died; 0 when unknown."), "failed_at": z.string().datetime({ offset: true }).optional(), "payload": z.string().describe("JSON payload, cut to a few KB.") })
+export type DeadLetter = z.infer<typeof deadLetterSchema>
+
+export const deadLetterSourceSchema = z.object({ "kind": z.enum(["stream","task"]).describe("stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."), "name": z.string() })
+export type DeadLetterSource = z.infer<typeof deadLetterSourceSchema>
+
 export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
 export type DirectMessage = z.infer<typeof directMessageSchema>
 
@@ -160,6 +166,14 @@ export const blockedPlayerSchema = z.object({
   "blocked_at": z.string().datetime({ offset: true })
 })
 export type BlockedPlayer = z.infer<typeof blockedPlayerSchema>
+
+export const deadLetterServiceSchema = z.object({
+  "service": z.string(),
+  "available": z.boolean(),
+  "sources": z.array(deadLetterSourceSchema),
+  "dead_letters": z.array(deadLetterSchema)
+})
+export type DeadLetterService = z.infer<typeof deadLetterServiceSchema>
 
 export const dmConversationSchema = z.object({
   "other_player_id": z.string(),
@@ -338,6 +352,9 @@ export const createRoomResponseSchema = z.object({
 })
 export type CreateRoomResponse = z.infer<typeof createRoomResponseSchema>
 
+export const deadLetterActionRequestSchema = z.object({ "service": z.string().min(1).max(64), "kind": z.enum(["stream","task"]).describe("stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."), "source": z.string().min(1).max(200), "id": z.string().min(1).max(200) }).strict()
+export type DeadLetterActionRequest = z.infer<typeof deadLetterActionRequestSchema>
+
 export const declineMatchRequestSchema = z.object({ "match_id": z.string().min(1) })
 export type DeclineMatchRequest = z.infer<typeof declineMatchRequestSchema>
 
@@ -441,6 +458,11 @@ export type ListAuditLogsResponse = z.infer<typeof listAuditLogsResponseSchema>
 
 export const listBlockedPlayersResponseSchema = z.array(blockedPlayerSchema)
 export type ListBlockedPlayersResponse = z.infer<typeof listBlockedPlayersResponseSchema>
+
+export const listDeadLettersResponseSchema = z.object({
+  "services": z.array(deadLetterServiceSchema)
+})
+export type ListDeadLettersResponse = z.infer<typeof listDeadLettersResponseSchema>
 
 export const listFeedbackResponseSchema = z.array(feedbackSchema)
 export type ListFeedbackResponse = z.infer<typeof listFeedbackResponseSchema>

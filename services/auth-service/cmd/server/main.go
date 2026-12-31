@@ -21,6 +21,7 @@ import (
 	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/store"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -82,6 +83,14 @@ func main() {
 	go func() {
 		consErr <- cons.Run(ctx)
 	}()
+
+	// Dead letters of the player.banned group, for the admin tools in
+	// user-service (deadletter.v1 over gRPC).
+	dlSrv := deadletter.NewServer([]deadletter.StreamSource{cons.Worker()}, nil)
+	if err := deadletter.Serve(ctx, config.Env("GRPC_ADDR", ":9081"), dlSrv); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
 
 	// Delete dead families and long-rotated refresh tokens hourly.
 	go cleanup.Run(ctx, st, time.Hour, sharedmw.RefreshTTL, slog.Default())

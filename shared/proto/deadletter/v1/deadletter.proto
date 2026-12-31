@@ -1,0 +1,72 @@
+// shared/proto/deadletter/v1/deadletter.proto
+//
+// DeadLetterService: served by every service that consumes a Redis Stream
+// or runs an Asynq server, for its own dead letters only: the entries its
+// consumer group moved to {stream}.dlq and the archived tasks of its Asynq
+// queue. Each service acts with its own Redis ACL user, so no service reads
+// or changes another's queues.
+// Servers: auth-service, game-server, match-service, notification-service,
+//   rating-service, user-service (in process).
+// Consumers:
+//   user-service → all RPCs (admin dead-letter endpoints, which audit
+//   every replay and discard)
+
+syntax = "proto3";
+package deadletter.v1;
+option go_package = "github.com/recess/shared/proto/deadletter/v1;deadletterv1";
+
+service DeadLetterService {
+  // ListDeadLetters returns the newest dead letters of every source the
+  // service owns, up to a fixed number per source.
+  rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse);
+  // ReplayDeadLetter processes a dead letter again. A stream entry runs
+  // through the service's own handler and is removed when it succeeds; an
+  // archived task goes back to its queue's pending list.
+  rpc ReplayDeadLetter(ReplayDeadLetterRequest) returns (ReplayDeadLetterResponse);
+  // DiscardDeadLetter deletes a dead letter without processing it.
+  rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse);
+}
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  // A Redis Streams entry in {stream}.dlq written by this service's group.
+  KIND_STREAM = 1;
+  // An archived Asynq task of this service's queue.
+  KIND_TASK = 2;
+}
+
+message Source {
+  Kind   kind = 1;
+  string name = 2; // stream name (not the .dlq one) or Asynq queue
+}
+
+message DeadLetter {
+  Source source   = 1;
+  string id       = 2; // DLQ stream entry ID or Asynq task ID
+  string type     = 3; // event (stream name) or task type
+  string error    = 4; // last handler error
+  int32  attempts = 5; // deliveries or retries before it died; 0 when unknown
+  int64  failed_at_unix_ms = 6; // when it died; 0 when unknown
+  string payload  = 7; // JSON payload, cut to a few KB
+}
+
+message ListDeadLettersRequest {}
+
+message ListDeadLettersResponse {
+  repeated Source     sources      = 1; // every source, also the empty ones
+  repeated DeadLetter dead_letters = 2; // newest first within a source
+}
+
+message ReplayDeadLetterRequest {
+  Source source = 1;
+  string id     = 2;
+}
+
+message ReplayDeadLetterResponse {}
+
+message DiscardDeadLetterRequest {
+  Source source = 1;
+  string id     = 2;
+}
+
+message DiscardDeadLetterResponse {}

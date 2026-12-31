@@ -29,6 +29,8 @@ import (
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -131,6 +133,15 @@ func main() {
 	)
 	lobbyv1.RegisterLobbyServiceServer(grpcServer, grpchandler.NewLobbyHandler(lobbyService, st))
 	gamev1.RegisterGameServiceServer(grpcServer, grpchandler.NewGameHandler(lobbyService, runtimeService, st, hub))
+	// Archived timer tasks of the game queue, for the admin tools in
+	// user-service. Own port, apart from LobbyService and GameService, so a
+	// network policy can let only user-service reach it.
+	if err := deadletter.Serve(ctx, config.Env("DEADLETTER_GRPC_ADDR", ":9180"),
+		deadletter.NewServer(nil, []deadletter.TaskQueue{asynqarchive.New(asynqInspector, "game")}),
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		os.Exit(1)
+	}
 	if config.Env("ENV", "development") != "production" {
 		reflection.Register(grpcServer)
 	}

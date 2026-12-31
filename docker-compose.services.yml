@@ -123,7 +123,8 @@ services:
       #   /api/v1/admin/bans/*
       #   /api/v1/admin/reports (+ /reports/*)
       #   /api/v1/admin/feedback (+ /feedback/*)
-      - "traefik.http.routers.user-service.rule=PathRegexp(`^/api/v1/players/search`) || PathRegexp(`^/api/v1/players/[^/]+/(profile|friends|block|mute|mutes|achievements|report|feedback|settings)`) || Path(`/api/v1/achievements/definitions`) || PathRegexp(`^/api/v1/admin/(players|allowed-emails|bans|reports|feedback|broadcast|audit-logs)`)"
+      #   /api/v1/admin/dead-letters (+ /replay, /discard)
+      - "traefik.http.routers.user-service.rule=PathRegexp(`^/api/v1/players/search`) || PathRegexp(`^/api/v1/players/[^/]+/(profile|friends|block|mute|mutes|achievements|report|feedback|settings)`) || Path(`/api/v1/achievements/definitions`) || PathRegexp(`^/api/v1/admin/(players|allowed-emails|bans|reports|feedback|broadcast|audit-logs|dead-letters)`)"
       - "traefik.http.routers.user-service.entrypoints=web"
       - "traefik.http.routers.user-service.priority=50"
       - "traefik.http.routers.user-service.middlewares=security-headers@file,user-service-ratelimit"
