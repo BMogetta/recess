@@ -39,6 +39,10 @@ Where the roles come from in each environment:
 | cluster | the database owner the migrations Job logs in as; it needs `CREATEROLE` unless the group roles already exist | issued per service by the secrets manager, each `GRANT svc_<name> TO <login>` |
 | tests | the testcontainers superuser | `testutil.NewServiceDSN`, one per test |
 
+Credentials can rotate while a service runs: point `DATABASE_URL_FILE` at
+the mounted Secret and each new connection reads the current one
+(`docs/architecture.md`, "Database").
+
 ### Adding a table or a query
 
 A migration that creates a table grants it in the same file to the group

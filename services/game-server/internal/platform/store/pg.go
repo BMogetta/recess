@@ -36,14 +36,17 @@ func (s *PGStore) db() querier {
 	return s.pool
 }
 
-// New creates a new PGStore and verifies the connection.
-func New(ctx context.Context, databaseURL string) (*PGStore, error) {
+// New creates a new PGStore and verifies the connection; opts tune the
+// pool (pgpool.WithDSNFile).
+func New(ctx context.Context, databaseURL string, opts ...pgpool.Option) (*PGStore, error) {
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("failed to parse database URL: %w", err)
+		// Not wrapped: pgconn redacts the password from a malformed
+		// string only on a best-effort basis.
+		return nil, errors.New("failed to parse database URL: invalid connection string")
 	}
 
-	pool, err := pgpool.NewWithConfig(ctx, config)
+	pool, err := pgpool.NewWithConfig(ctx, config, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create pgx pool: %w", err)
 	}

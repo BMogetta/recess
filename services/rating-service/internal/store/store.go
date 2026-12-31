@@ -117,8 +117,9 @@ type pgStore struct {
 	db *pgxpool.Pool
 }
 
-func New(ctx context.Context, connStr string) (Store, error) {
-	pool, err := pgpool.New(ctx, connStr)
+// New connects to Postgres; opts tune the pool (pgpool.WithDSNFile).
+func New(ctx context.Context, connStr string, opts ...pgpool.Option) (Store, error) {
+	pool, err := pgpool.New(ctx, connStr, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("pgpool.New: %w", err)
 	}
