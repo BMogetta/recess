@@ -180,17 +180,14 @@ func handleMove(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFu
 		if result.IsOver {
 			activeSessions.Dec()
 		} else {
-			// If the next player is a registered bot, fire its move
-			// asynchronously. This is a no-op if no bot is registered
-			// for the next player.
-			nextPlayerUUID, parseErr := uuid.Parse(string(result.State.CurrentPlayerID))
-			if parseErr == nil {
-				rt.MaybeFireBot(r.Context(), hub, sessionID, nextPlayerUUID)
-			}
+			// If the next player (or a player of a simultaneous phase) is
+			// a bot, fire its move asynchronously. A no-op for humans.
+			rt.FireBots(r.Context(), hub, result)
 		}
 		writeJSON(w, http.StatusOK, MoveAckResponse{
 			MoveNumber: result.Session.MoveCount,
 			IsOver:     result.IsOver,
+			Committed:  result.CommittedBy != nil,
 		})
 	}
 }
@@ -210,10 +207,19 @@ func handleGetSession(rt *runtime.Service) http.HandlerFunc {
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
 		filteredState := rt.FilterState(session.GameID, state, callerID)
+		// Who still owes a move in a simultaneous phase, plus the caller's
+		// own committed move so a reconnecting player sees their choice.
+		phase, err := rt.PhaseFor(r.Context(), session, state, callerID)
+		if err != nil {
+			slog.ErrorContext(r.Context(), "get session: phase status", "session_id", sessionID, "error", err)
+			writeError(w, http.StatusInternalServerError, "internal error")
+			return
+		}
 		writeJSON(w, http.StatusOK, SessionResponse{
 			Session: sessionToDTO(session),
 			State:   filteredState,
 			Result:  result,
+			Phase:   phase,
 		})
 	}
 }
@@ -325,8 +331,8 @@ func handleSurrender(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 			rt.BroadcastMove(r.Context(), hub, result, ws.EventMoveApplied, players)
 			// Before the ready check completes no bot may move; the last
 			// ready vote fires it through OnAllReady.
-			if next, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil && !result.BeforeStart {
-				rt.MaybeFireBot(r.Context(), hub, sessionID, next)
+			if !result.BeforeStart {
+				rt.FireBots(r.Context(), hub, result)
 			}
 		}
 		writeJSON(w, http.StatusOK, MoveAckResponse{

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/simultaneous_phase.json",
+  "title": "SimultaneousPhase",
+  "description": "A simultaneous phase: who owes a move and who committed one, never what they committed. phase_id is the session's move_count while the phase collects moves. players is in the order the moves are applied at reveal; committed and pending split it and keep that order.",
+  "type": "object",
+  "properties": {
+    "phase_id": { "type": "integer" },
+    "players": { "type": "array", "items": { "type": "string" } },
+    "committed": { "type": "array", "items": { "type": "string" } },
+    "pending": { "type": "array", "items": { "type": "string" } },
+    "own_move": {
+      "type": "object",
+      "description": "The caller's own committed move. Only in GET /sessions/{id}, only for a player who committed; nobody else's move is ever sent before the reveal."
+    }
+  },
+  "required": ["phase_id", "players", "committed", "pending"]
+}

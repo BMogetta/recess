@@ -1,7 +1,13 @@
 import type { Notification, RoomView } from './api'
 import { refreshSession } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
-import type { GameSession, Gif, QuickReaction } from './schema-generated.zod'
+import type {
+  GameSession,
+  Gif,
+  QuickReaction,
+  SimultaneousCommitEvent,
+  SimultaneousPhase,
+} from './schema-generated.zod'
 import { emitErrorLog } from './telemetry'
 
 export type WsEventType =
@@ -13,6 +19,8 @@ export type WsEventType =
   | 'game_started'
   | 'game_over'
   | 'move_applied'
+  // A player committed a move in a simultaneous phase (no move content)
+  | 'simultaneous_commit'
   | 'player_ready'
   | 'game_ready'
   | 'rematch_vote'
@@ -69,6 +77,8 @@ export interface WsPayloadMoveResult {
     /** Set only for cooperative games: the result every player shares. */
     team?: { outcome: 'victory' | 'defeat' | 'completed'; score: number; max_score: number }
   }
+  /** Set when the new state is a simultaneous phase: who owes a move. */
+  phase?: SimultaneousPhase
 }
 
 export interface WsPayloadPlayerReady {
@@ -240,6 +250,7 @@ export type WsEvent =
   | { type: 'player_ready'; payload: WsPayloadPlayerReady }
   | { type: 'game_ready'; payload: WsPayloadGameReady }
   | { type: 'move_applied'; payload: WsPayloadMoveResult }
+  | { type: 'simultaneous_commit'; payload: SimultaneousCommitEvent }
   | { type: 'rematch_vote'; payload: WsPayloadRematchVote }
   | { type: 'rematch_ready'; payload: WsPayloadRematchReady }
   | { type: 'owner_changed'; payload: WsPayloadOwnerChanged }

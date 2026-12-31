@@ -42,7 +42,7 @@ type Game interface {
 
 - `ApplyMove` must be pure: same state + same move → same new state, no internal `rand`, no `time.Now()`, no map iteration where order affects output. Deep-copy `state.Data` at entry (use `engine.DeepCopyData` — see `rootaccess.go` and `tictactoe.go`).
 - Any randomness must be seeded once in `Init` and stored in state (see RootAccess's `game_seed`).
-- Move validation lives in `ValidateMove`; `ApplyMove` is only called after it passes. The runtime enforces the current player's turn before either.
+- Move validation lives in `ValidateMove`; `ApplyMove` is only called after it passes. The runtime enforces the current player's turn before either (in a simultaneous phase, membership in the phase instead; see `SimultaneousGame` below).
 
 ### 2. Optional Interfaces
 
@@ -97,6 +97,25 @@ type Withdrawer interface {
 ```
 
 On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+
+**SimultaneousGame**: let several players choose at the same time (for example everyone picking from one shared dice roll), with the choices revealed together.
+
+```go
+type SimultaneousGame interface {
+    SimultaneousPlayers(state GameState) []PlayerID
+    SimultaneousTimeoutMove(state GameState, player PlayerID, penalty string) map[string]any
+}
+```
+
+While `SimultaneousPlayers` returns players, the state is in a phase: each listed player commits one move, validated with `ValidateMove` against the phase state and held by the server without being applied or shown to anyone. A commit is final. When the last player commits, the runtime applies every move with `ApplyMove` in the listed order, records one move each, and only then calls `IsOver`. Empty means a normal turn for `CurrentPlayerID`, so a game can alternate turns and phases; set `CurrentPlayerID` to `""` during a phase. Rules for the game:
+
+- `ApplyMove` must accept every move that passed `ValidateMove` against the phase state, in any position of the order. Record each choice and resolve the phase when the last one is in.
+- Validate each player's move on its own: other players' choices are not visible until the reveal.
+- `SimultaneousTimeoutMove` is committed for every player still pending at the phase deadline (the turn timer); it must pass `ValidateMove` with `FromTurnTimer` set.
+- With `Withdrawer`, `Withdraw` must remove the leaver from `SimultaneousPlayers`; the others' commits carry over.
+- A bot adapter decides for its own player (`bot.Decider`), not for `CurrentPlayer`. Ranked play (bot-runner) does not support phases yet.
+
+The full design, including what clients receive (`simultaneous_commit` events, `phase` in move payloads and `GET /sessions/{id}`), is in [engine/simultaneous-turns.md](engine/simultaneous-turns.md). `internal/testutil/simgame` is a minimal example.
 
 ### 3. Register the Game
 
@@ -360,6 +379,7 @@ Backend:
 - [ ] Bot benchmark (if botted): `games/mygame/bench.go` with `bench.Register`, a config in `benchmarks/bots/configs/`, the blank import in `cmd/botbench/main.go` and a first committed run
 - [ ] Achievements (if any) in `shared/achievements/games/mygame/mygame.go` + blank import in `services/user-service/cmd/server/main.go`
 - [ ] Routing entries in `scripts/test-routing.sh` if you added new HTTP endpoints
+- [ ] Simultaneous phases (if any): `engine.SimultaneousGame`, with `ApplyMove` accepting each validated phase move in any apply order and `Withdraw` removing the leaver from the phase
 
 Frontend:
 

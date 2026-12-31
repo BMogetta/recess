@@ -63,6 +63,7 @@ func newPGRuntime(t *testing.T) pgRuntime {
 		sharedtestutil.MigrationCoopResults,
 		sharedtestutil.MigrationEventOutbox,
 		sharedtestutil.MigrationWithdrawals,
+		sharedtestutil.MigrationSimultaneousCommits,
 		// Without UNIQUE (session_id) on game_results, so the test proves the
 		// code-level guard in FinishSession on its own.
 	)

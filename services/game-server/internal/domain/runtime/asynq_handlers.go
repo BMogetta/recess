@@ -97,6 +97,13 @@ func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, move
 
 	penalty := string(cfg.TimeoutPenalty)
 
+	// In a simultaneous phase the turn timer is the phase deadline: every
+	// player who has not committed gets the game's default move.
+	if len(engine.SimultaneousPlayers(game, state)) > 0 {
+		h.applyPhaseDeadline(ctx, session, penalty)
+		return
+	}
+
 	// All timeouts go through the engine. Games that implement
 	// TurnTimeoutHandler provide a game-specific payload; the penalty string
 	// lets them vary behaviour (e.g. skip turn vs. forfeit).
@@ -155,15 +162,33 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	players, _ := h.st.ListRoomPlayers(ctx, session.RoomID)
 	h.svc.BroadcastMove(ctx, h.hub, result, eventType, players)
 
-	// applyMove already armed the timer for the next turn.
-	if !result.IsOver {
-		// If the post-timeout state hands the turn to a bot, wake it.
-		if nextUUID, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil {
-			h.svc.MaybeFireBot(ctx, h.hub, session.ID, nextUUID)
-		}
-	}
+	// applyMove already armed the timer for the next turn. If the
+	// post-timeout state hands the turn to a bot, wake it.
+	h.svc.FireBots(ctx, h.hub, result)
 
 	slog.Info("turn timer: engine timeout applied", "session_id", session.ID, "timed_out_player", timedOutPlayer, "is_over", result.IsOver)
+}
+
+// applyPhaseDeadline applies the phase deadline of a session in a
+// simultaneous phase and broadcasts the reveal.
+func (h *TimerHandlers) applyPhaseDeadline(ctx context.Context, session store.GameSession, penalty string) {
+	result, err := h.svc.applyPhaseDeadline(ctx, session.ID, session.MoveCount, penalty)
+	if errors.Is(err, errStaleTurn) || errors.Is(err, ErrGameOver) {
+		slog.Debug("turn timer: phase ended before its deadline applied", "session_id", session.ID)
+		return
+	}
+	if err != nil {
+		slog.Error("turn timer: phase deadline failed", "session_id", session.ID, "error", err)
+		return
+	}
+	eventType := ws.EventMoveApplied
+	if result.IsOver {
+		eventType = ws.EventGameOver
+	}
+	players, _ := h.st.ListRoomPlayers(ctx, session.RoomID)
+	h.svc.BroadcastMove(ctx, h.hub, result, eventType, players)
+	h.svc.FireBots(ctx, h.hub, result)
+	slog.Info("turn timer: phase deadline applied", "session_id", session.ID, "phase_id", session.MoveCount, "is_over", result.IsOver)
 }
 
 // onReadyTimeout drops ctx's cancellation for the same reason as onTimeout.

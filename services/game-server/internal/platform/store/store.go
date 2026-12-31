@@ -139,6 +139,21 @@ type Move struct {
 	AppliedAt  time.Time `json:"applied_at"`
 }
 
+// SimultaneousCommit is a move committed in a simultaneous phase
+// (engine.SimultaneousGame) and not revealed yet. It is server-only: no
+// client sees its payload before the phase reveals, so it has no JSON form.
+type SimultaneousCommit struct {
+	SessionID uuid.UUID
+	// PhaseID is the session's move_count while the phase collects moves.
+	PhaseID  int
+	PlayerID uuid.UUID
+	Payload  []byte
+	// FromTimer marks the default move committed when the phase deadline
+	// passed (engine.SimultaneousGame.SimultaneousTimeoutMove).
+	FromTimer   bool
+	CommittedAt time.Time
+}
+
 // TimeoutPenalty defines what happens when a player's turn expires.
 type TimeoutPenalty string
 
@@ -338,6 +353,24 @@ type Store interface {
 	// session's withdrawn players, earliest first.
 	RecordWithdrawal(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int) error
 	ListWithdrawals(ctx context.Context, sessionID uuid.UUID) ([]uuid.UUID, error)
+
+	// Simultaneous phases (engine.SimultaneousGame): committed moves wait in
+	// simultaneous_commits, never sent to clients, until the phase reveals.
+	// LockSessionTurn takes the session row lock for the rest of the
+	// transaction when the session is active and at expectedMoveCount, so
+	// every commit, reveal, timeout and withdrawal of a phase is serialized.
+	// Returns ErrSessionFinished or ErrStaleMoveCount otherwise. Call it
+	// inside WithTx.
+	LockSessionTurn(ctx context.Context, id uuid.UUID, expectedMoveCount int) error
+	// InsertSimultaneousCommit stores c and reports true, or reports false
+	// when c.PlayerID already committed in c.PhaseID (the earlier commit
+	// stays).
+	InsertSimultaneousCommit(ctx context.Context, c SimultaneousCommit) (bool, error)
+	// ListSimultaneousCommits returns the moves committed in phaseID, oldest
+	// first.
+	ListSimultaneousCommits(ctx context.Context, sessionID uuid.UUID, phaseID int) ([]SimultaneousCommit, error)
+	// DeleteSimultaneousCommits removes every commit of the session.
+	DeleteSimultaneousCommits(ctx context.Context, sessionID uuid.UUID) error
 
 	// Session events
 	BulkCreateSessionEvents(ctx context.Context, params []CreateSessionEventParams) error
