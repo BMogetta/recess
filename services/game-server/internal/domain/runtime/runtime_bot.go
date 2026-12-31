@@ -41,10 +41,34 @@ const botTurnTimeout = time.Minute
 type botRegistry struct {
 	mu   sync.RWMutex
 	bots map[uuid.UUID]*bot.BotPlayer
+	// humans caches players whose row says they are not bots, so a human
+	// move does not query the store to rule out a bot. is_bot is set when
+	// the row is created (only the e2e seed tool flips it afterwards, before
+	// the stack uses those accounts), so an entry does not go stale.
+	humans map[uuid.UUID]struct{}
 }
 
+// maxCachedHumans bounds the humans cache; it is cleared when full.
+const maxCachedHumans = 100_000
+
 func newBotRegistry() *botRegistry {
-	return &botRegistry{bots: make(map[uuid.UUID]*bot.BotPlayer)}
+	return &botRegistry{bots: make(map[uuid.UUID]*bot.BotPlayer), humans: make(map[uuid.UUID]struct{})}
+}
+
+func (r *botRegistry) markHuman(id uuid.UUID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.humans) >= maxCachedHumans {
+		clear(r.humans)
+	}
+	r.humans[id] = struct{}{}
+}
+
+func (r *botRegistry) knownHuman(id uuid.UUID) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	_, ok := r.humans[id]
+	return ok
 }
 
 func (r *botRegistry) register(bp *bot.BotPlayer) {
@@ -111,11 +135,25 @@ func (svc *Service) isBot(ctx context.Context, playerID uuid.UUID) bool {
 	if _, ok := svc.bots.get(playerID); ok {
 		return true
 	}
+	_, ok := svc.botRow(ctx, playerID)
+	return ok
+}
+
+// botRow loads playerID's row and reports whether it is a bot. A human is
+// remembered so the next lookup skips the store; a failed lookup is not.
+func (svc *Service) botRow(ctx context.Context, playerID uuid.UUID) (store.Player, bool) {
+	if svc.bots.knownHuman(playerID) {
+		return store.Player{}, false
+	}
 	p, err := svc.store.GetPlayer(ctx, playerID)
 	if err != nil {
-		return false
+		return store.Player{}, false
 	}
-	return p.IsBot
+	if !p.IsBot {
+		svc.bots.markHuman(playerID)
+		return store.Player{}, false
+	}
+	return p, true
 }
 
 // RegisterBot adds a BotPlayer to the runtime registry.
@@ -163,11 +201,9 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 	bp, ok := svc.bots.get(currentPlayerID)
 	var botRow store.Player
 	if !ok {
-		p, err := svc.store.GetPlayer(ctx, currentPlayerID)
-		if err != nil || !p.IsBot {
+		if botRow, ok = svc.botRow(ctx, currentPlayerID); !ok {
 			return
 		}
-		botRow = p
 	}
 
 	if !svc.botTurns.claim(sessionID) {
