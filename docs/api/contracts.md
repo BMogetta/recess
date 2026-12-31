@@ -35,17 +35,17 @@ shared/schemas/*.json  -->  Go: embedded + validated at runtime (middleware)
 
 ## Protobuf (gRPC)
 
-Proto definitions live in `shared/proto/`. Regenerate stubs with `make gen-proto`.
+Proto definitions live in [`shared/proto/`](../../shared/proto/). Regenerate stubs with `make gen-proto`. The proto files are the source of truth; this table lists their RPCs, and [`shared/contracts.md`](../../shared/contracts.md) covers callers and versioning.
 
-| Proto Package | Service | Methods |
-|--------------|---------|---------|
-| `rating.v1` | RatingService | GetRating, GetRatings, GetLeaderboard |
-| `user.v1` | UserService | GetProfile, CheckBan |
-| `lobby.v1` | LobbyService | CreateRankedRoom |
-| `game.v1` | GameService | StartSession, IsParticipant |
+| Proto package | Service | Served by | RPCs |
+|--------------|---------|-----------|------|
+| [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating, GetRatings, GetLeaderboard |
+| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, GetFriendship, GetMutes, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
+| [`lobby.v1`](../../shared/proto/lobby/v1/lobby.proto) | LobbyService | game-server (`:9080`) | CreateRankedRoom |
+| [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, GetMoveLog, IsParticipant, GetRoomPlayers |
 
-## Redis Pub/Sub Events
+## Async events (Streams, Asynq, Pub/Sub)
 
-Event structs live in `shared/events/`. Channel naming: `{domain}.{entity}.{verb}`.
+Services exchange async messages over three Redis-backed transports: Redis Streams for fan-out to consumer groups, Asynq for point-to-point tasks, and Redis Pub/Sub where every replica must see each message. Payload structs live in [`shared/events/`](../../shared/events/). Stream and channel names follow `{domain}.{entity}.{verb}`.
 
-All events must include an `event_id` (UUID) for idempotency. See [architecture.md](../architecture.md) for the full event table.
+Every payload carries an `event_id` (UUID) for idempotency. [`shared/contracts.md`](../../shared/contracts.md) is the full map of streams, tasks, queues and channels with their producers and consumers; [architecture.md](../architecture.md) has the summary table.
