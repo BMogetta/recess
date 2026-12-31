@@ -12,8 +12,10 @@
 # TARGETOS/TARGETARCH automatically based on --platform.
 
 # ─── Frontend ────────────────────────────────────────────────────────────────
-# Node 18 LTS — known to build the asynqmon ui/ tree without the
-# openssl-legacy-provider hack that older Node versions need.
+# Node 18 LTS. The ui/ tree is built by webpack 4, whose MD4 hashing
+# OpenSSL 3 (Node 17+) rejects with ERR_OSSL_EVP_UNSUPPORTED, so the
+# build enables the legacy provider. Only this throwaway stage runs Node;
+# the final image is the Go binary alone.
 FROM --platform=$BUILDPLATFORM node:18-alpine AS frontend
 
 WORKDIR /static
@@ -31,7 +33,7 @@ COPY ui/package.json ui/yarn.lock ./
 RUN yarn install --network-timeout 600000
 
 COPY ui/ ./
-RUN yarn build
+RUN NODE_OPTIONS=--openssl-legacy-provider yarn build
 
 # ─── Backend ─────────────────────────────────────────────────────────────────
 FROM --platform=$BUILDPLATFORM golang:1.21-alpine AS backend
