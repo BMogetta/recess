@@ -1,0 +1,392 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/bureaucracy_state.json",
+  "title": "BureaucracyState",
+  "description": "Filtered view of Bureaucracy engine state sent to clients. Every hand but the viewer's is empty (hand_counts keeps the sizes), removed is always empty (removed_count keeps the size), and round.card is null unless the viewer chose the card or looked at it.",
+  "type": "object",
+  "properties": {
+    "players": {
+      "type": "array",
+      "description": "Players still in the game, in seat order.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "withdrawn": {
+      "type": "array",
+      "description": "Players who left, in the order they left.",
+      "items": {
+        "type": "string"
+      }
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "offer",
+        "respond",
+        "pass_on",
+        "over"
+      ]
+    },
+    "hands": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "tax_audit",
+                "zoning_citation",
+                "noise_complaint",
+                "health_violation",
+                "subpoena",
+                "permit_freeze",
+                "bribery_probe",
+                "asset_seizure"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ]
+        }
+      }
+    },
+    "hand_counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "trays": {
+      "type": "object",
+      "description": "Each player's Liability Tray, face up, oldest first.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "tax_audit",
+                "zoning_citation",
+                "noise_complaint",
+                "health_violation",
+                "subpoena",
+                "permit_freeze",
+                "bribery_probe",
+                "asset_seizure"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ]
+        }
+      }
+    },
+    "removed": {
+      "type": "array",
+      "description": "Always empty for clients.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "tax_audit",
+              "zoning_citation",
+              "noise_complaint",
+              "health_violation",
+              "subpoena",
+              "permit_freeze",
+              "bribery_probe",
+              "asset_seizure"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      }
+    },
+    "removed_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cards out of play unseen: the 2-player removal and the hands of players who left."
+    },
+    "round": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "The round in progress.",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "starter": {
+              "type": "string"
+            },
+            "sender": {
+              "type": "string",
+              "description": "Who passed the card to the receiver; takes it on a correct verdict."
+            },
+            "receiver": {
+              "type": "string"
+            },
+            "declared": {
+              "type": "string"
+            },
+            "card": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 63
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tax_audit",
+                        "zoning_citation",
+                        "noise_complaint",
+                        "health_violation",
+                        "subpoena",
+                        "permit_freeze",
+                        "bribery_probe",
+                        "asset_seizure"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ]
+                }
+              ],
+              "description": "The card in play, only for the players in seen_by."
+            },
+            "involved": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "seen_by": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "chain": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "declared": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "declared"
+                ]
+              }
+            }
+          },
+          "required": [
+            "number",
+            "starter",
+            "sender",
+            "receiver",
+            "declared",
+            "card",
+            "involved",
+            "seen_by",
+            "chain"
+          ]
+        }
+      ]
+    },
+    "last_round": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "description": "How the last round ended; its card was revealed.",
+          "properties": {
+            "number": {
+              "type": "integer"
+            },
+            "card": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 63
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "tax_audit",
+                    "zoning_citation",
+                    "noise_complaint",
+                    "health_violation",
+                    "subpoena",
+                    "permit_freeze",
+                    "bribery_probe",
+                    "asset_seizure"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ]
+            },
+            "declared": {
+              "type": "string"
+            },
+            "sender": {
+              "type": "string"
+            },
+            "judge": {
+              "type": "string"
+            },
+            "verdict": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "correct": {
+              "type": "boolean"
+            },
+            "taker": {
+              "type": "string"
+            },
+            "chain": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "declared": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to",
+                  "declared"
+                ]
+              }
+            }
+          },
+          "required": [
+            "number",
+            "card",
+            "declared",
+            "sender",
+            "judge",
+            "verdict",
+            "correct",
+            "taker",
+            "chain"
+          ]
+        }
+      ]
+    },
+    "rounds_played": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "loser_id": {
+      "type": "string",
+      "description": "The one loser; empty until the game ends, and when it ends with one player left."
+    },
+    "winner_id": {
+      "type": "string",
+      "description": "Set only when a single player is left besides the loser, or alone."
+    },
+    "end_reason": {
+      "type": "string",
+      "enum": [
+        "",
+        "sanction",
+        "empty_hand",
+        "last_player"
+      ]
+    },
+    "sanction_type": {
+      "type": "string",
+      "description": "The type of the four cards that ended the game; empty otherwise."
+    }
+  },
+  "required": [
+    "players",
+    "withdrawn",
+    "phase",
+    "hands",
+    "hand_counts",
+    "trays",
+    "removed",
+    "removed_count",
+    "round",
+    "last_round",
+    "rounds_played",
+    "loser_id",
+    "winner_id",
+    "end_reason",
+    "sanction_type"
+  ]
+}

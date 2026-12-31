@@ -50,6 +50,11 @@
     "enabled": true
   },
   {
+    "feature": "game-bureaucracy-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
     "feature": "devtools-for-admins",
     "environment": "development",
     "enabled": false

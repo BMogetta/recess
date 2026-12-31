@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	_ "github.com/recess/game-server/games/borderwatch"
+	_ "github.com/recess/game-server/games/bureaucracy"
 	_ "github.com/recess/game-server/games/centralyard"
 	_ "github.com/recess/game-server/games/containmentprotocol"
 	_ "github.com/recess/game-server/games/rootaccess"
@@ -201,6 +202,8 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 			"mistakes": {"profile": "medium", "iterations": 20, "determinizations": 2, "every": 3}}`},
 		{"containmentprotocol", `{"deals": 2, "seed": 5, "table_size": 2, "configurations": [
 			{"name": "policy", "profile": "medium"}]}`},
+		{"bureaucracy", `{"deals": 2, "seed": 5, "configurations": [
+			{"name": "policy", "profile": "medium", "params": {"aggressiveness": 0.8}}]}`},
 	}
 	for _, c := range cases {
 		t.Run(c.game, func(t *testing.T) {
@@ -217,7 +220,7 @@ func TestRun_IdenticalForAnyWorkerCount(t *testing.T) {
 					counted++
 				}
 			}
-			if c.game != "containmentprotocol" && samples == 0 {
+			if c.game != "containmentprotocol" && c.game != "bureaucracy" && samples == 0 {
 				t.Error("no decision was evaluated")
 			}
 			if c.game != "tictactoe" && counted != len(one) {
