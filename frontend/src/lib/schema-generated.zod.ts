@@ -78,9 +78,6 @@ export type DeadLetter = z.infer<typeof deadLetterSchema>
 export const deadLetterSourceSchema = z.object({ "kind": z.enum(["stream","task"]).describe("stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."), "name": z.string() })
 export type DeadLetterSource = z.infer<typeof deadLetterSourceSchema>
 
-export const directMessageSchema = z.object({ "message_id": z.string(), "sender_id": z.string(), "receiver_id": z.string(), "content": z.string(), "read_at": z.string().datetime({ offset: true }).optional(), "reported": z.boolean(), "hidden": z.boolean(), "timestamp": z.string().datetime({ offset: true }) })
-export type DirectMessage = z.infer<typeof directMessageSchema>
-
 export const feedbackCategorySchema = z.enum(["bug","suggestion","other"])
 export type FeedbackCategory = z.infer<typeof feedbackCategorySchema>
 
@@ -107,6 +104,9 @@ export type GameResultRecord = z.infer<typeof gameResultRecordSchema>
 
 export const gameSessionSchema = z.object({ "id": z.string(), "room_id": z.string(), "game_id": z.string(), "name": z.string().optional(), "mode": z.string(), "move_count": z.number().int(), "suspend_count": z.number().int(), "suspended_at": z.string().datetime({ offset: true }).optional(), "suspended_reason": z.string().optional(), "ready_players": z.array(z.string()), "turn_timeout_secs": z.number().int().optional(), "last_move_at": z.string().datetime({ offset: true }), "started_at": z.string().datetime({ offset: true }), "finished_at": z.string().datetime({ offset: true }).optional() })
 export type GameSession = z.infer<typeof gameSessionSchema>
+
+export const gifSchema = z.object({ "id": z.string().regex(new RegExp("^[A-Za-z0-9]{1,64}$")), "title": z.string().describe("GIPHY's title, used as alt text."), "url": z.string().describe("Animated rendition (WebP when GIPHY has one), 200px wide."), "still_url": z.string().describe("Still first frame of the same rendition, shown under reduce motion."), "width": z.number().int().gte(1), "height": z.number().int().gte(1) }).describe("A GIPHY GIF. The URLs point at GIPHY's media CDN, exactly as GIPHY returned them; the file is never rehosted.")
+export type Gif = z.infer<typeof gifSchema>
 
 export const lobbySettingSchema = z.object({ "key": z.string(), "label": z.string(), "description": z.string().optional(), "type": z.enum(["select","int"]), "default": z.string(), "options": z.array(z.object({ "value": z.string(), "label": z.string() })).optional(), "min": z.number().int().optional(), "max": z.number().int().optional() })
 export type LobbySetting = z.infer<typeof lobbySettingSchema>
@@ -181,12 +181,26 @@ export const deadLetterServiceSchema = z.object({
 })
 export type DeadLetterService = z.infer<typeof deadLetterServiceSchema>
 
+export const directMessageSchema = z.object({
+  "message_id": z.string(),
+  "sender_id": z.string(),
+  "receiver_id": z.string(),
+  "content": z.string(),
+  "gif": gifSchema.nullish(),
+  "read_at": z.string().datetime({ offset: true }).optional(),
+  "reported": z.boolean(),
+  "hidden": z.boolean(),
+  "timestamp": z.string().datetime({ offset: true })
+})
+export type DirectMessage = z.infer<typeof directMessageSchema>
+
 export const dmConversationSchema = z.object({
   "other_player_id": z.string(),
   "other_username": z.string(),
   "other_avatar_url": z.string().optional(),
   "other_avatar": avatarSpecSchema.nullish(),
   "last_message": z.string(),
+  "last_message_gif": z.boolean(),
   "last_message_at": z.string().datetime({ offset: true }),
   "unread_count": z.number().int()
 })
@@ -294,6 +308,7 @@ export const roomMessageSchema = z.object({
   "player_id": z.string(),
   "avatar": avatarSpecSchema.nullish(),
   "content": z.string(),
+  "gif": gifSchema.nullish(),
   "reported": z.boolean(),
   "hidden": z.boolean(),
   "timestamp": z.string().datetime({ offset: true })
@@ -384,6 +399,9 @@ export type GetDmHistoryResponse = z.infer<typeof getDmHistoryResponseSchema>
 
 export const getDmUnreadCountResponseSchema = z.object({ "count": z.number().int() })
 export type GetDmUnreadCountResponse = z.infer<typeof getDmUnreadCountResponseSchema>
+
+export const getGifConfigResponseSchema = z.object({ "enabled": z.boolean().describe("GIF search is available: a GIPHY key is configured and the chat-gifs-enabled flag is on. When false the client hides the GIF button.") })
+export type GetGifConfigResponse = z.infer<typeof getGifConfigResponseSchema>
 
 export const getLeaderboardResponseSchema = z.object({
   "game_id": z.string(),
@@ -531,7 +549,13 @@ export type ReportDmRequest = z.infer<typeof reportDmRequestSchema>
 export const reviewReportRequestSchema = z.object({ "resolution": z.string().max(500).optional(), "ban_id": z.string().optional() })
 export type ReviewReportRequest = z.infer<typeof reviewReportRequestSchema>
 
-export const sendDmRequestSchema = z.object({ "content": z.string().min(1) })
+export const searchGifsResponseSchema = z.object({
+  "items": z.array(gifSchema),
+  "next_offset": z.number().int().optional()
+})
+export type SearchGifsResponse = z.infer<typeof searchGifsResponseSchema>
+
+export const sendDmRequestSchema = z.object({ "content": z.string().min(1).optional(), "gif_id": z.string().regex(new RegExp("^[A-Za-z0-9]{1,64}$")).describe("Id of a GIF the GIF search returned recently. The server stores its own copy of the GIF's URLs, never URLs from the client.").optional() }).describe("Text in content or a GIF in gif_id, exactly one of the two. The handler enforces the one-of rule (400): the generated Zod cannot express it.")
 export type SendDmRequest = z.infer<typeof sendDmRequestSchema>
 
 export const sendDmResponseSchema = directMessageSchema
@@ -545,7 +569,7 @@ export type SendReactionRequest = z.infer<typeof sendReactionRequestSchema>
 export const sendReactionResponseSchema = quickReactionSchema
 export type SendReactionResponse = z.infer<typeof sendReactionResponseSchema>
 
-export const sendRoomMessageRequestSchema = z.object({ "content": z.string().min(1) })
+export const sendRoomMessageRequestSchema = z.object({ "content": z.string().min(1).optional(), "gif_id": z.string().regex(new RegExp("^[A-Za-z0-9]{1,64}$")).describe("Id of a GIF the GIF search returned recently. The server stores its own copy of the GIF's URLs, never URLs from the client.").optional() }).describe("Text in content or a GIF in gif_id, exactly one of the two. The handler enforces the one-of rule (400): the generated Zod cannot express it.")
 export type SendRoomMessageRequest = z.infer<typeof sendRoomMessageRequestSchema>
 
 export const sendRoomMessageResponseSchema = roomMessageSchema

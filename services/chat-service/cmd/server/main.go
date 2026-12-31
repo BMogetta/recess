@@ -11,6 +11,7 @@ import (
 	"github.com/hibiken/asynq"
 
 	"github.com/recess/services/chat-service/internal/api"
+	"github.com/recess/services/chat-service/internal/gif"
 	"github.com/recess/services/chat-service/internal/store"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
@@ -82,6 +83,16 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
+	// --- GIF search (GIPHY) ---------------------------------------------------
+	// An empty GIPHY_API_KEY turns GIFs off. The key never leaves this
+	// process: it is not logged, and GIPHY errors drop the request URL.
+	gifs := gif.New(gif.Config{
+		APIKey:       config.Env("GIPHY_API_KEY", ""),
+		HourlyBudget: config.EnvInt("GIPHY_HOURLY_BUDGET", 90),
+		CacheTTL:     time.Duration(config.EnvInt("GIPHY_CACHE_TTL_SECONDS", 3600)) * time.Second,
+	}, rdb)
+	slog.Info("gif search", "enabled", gifs.Enabled())
+
 	// --- HTTP server ---------------------------------------------------------
 	// --- Audit task outbox (audit:record → user-service) --------------------
 	asynqClient := asynq.NewClient(asynq.RedisClientOpt{
@@ -97,7 +108,7 @@ func main() {
 	authMW := sharedmw.Require(verifier, denylist)
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
-	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName), userChecker)
+	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName), userChecker, gifs)
 	handler := newHandler(router, flags, verifier, denylist,
 		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 

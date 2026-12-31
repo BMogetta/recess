@@ -167,6 +167,10 @@ services:
       - PLAYER_RATE_LIMITS=${PLAYER_RATE_LIMITS:-on}
       - JWT_PUBLIC_KEYS=${JWT_PUBLIC_KEYS}
       - HTTP_ADDR=:8083
+      # Empty turns GIF search off. Never logged.
+      - GIPHY_API_KEY=${GIPHY_API_KEY:-}
+      - GIPHY_HOURLY_BUDGET=${GIPHY_HOURLY_BUDGET:-90}
+      - GIPHY_CACHE_TTL_SECONDS=${GIPHY_CACHE_TTL_SECONDS:-3600}
     depends_on:
       postgres:
         condition: service_healthy

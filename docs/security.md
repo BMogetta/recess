@@ -486,7 +486,9 @@ checks that guard this: [architecture.md](architecture.md), "Profiling
 
 Defined in `infra/traefik/config/security.yml`:
 
-- Content-Security-Policy (CSP)
+- Content-Security-Policy (CSP). `img-src` allows GIPHY's media CDN
+  (`media.giphy.com`, `media0` to `media4.giphy.com`, `i.giphy.com`) for chat
+  GIFs and nothing else of GIPHY's.
 - HSTS with preload
 - X-Frame-Options: DENY
 - X-Content-Type-Options: nosniff
@@ -572,6 +574,7 @@ Layers:
    | `queue` | match-service join and leave queue | 30 per minute |
    | `match_response` | match-service accept and decline match | 30 per minute |
    | `notification` | notification-service mark read, accept and decline | 120 per minute |
+   | `gif_search` | chat-service `GET /api/v1/dm/gifs` (a read, limited because uncached pages spend the app-wide GIPHY budget, see "GIF search (GIPHY)") | 15 per hour |
 
    Every service with an HTTP write API (all but ws-gateway) has a
    `TestWriteRoutesAreRateLimited` test that walks its
@@ -596,3 +599,60 @@ Layers:
    it feeds no admin metric or alert. A Redis error lets the request through.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.
+
+## GIF search (GIPHY)
+
+Room chat and DMs can send GIFs found through GIPHY. chat-service calls
+GIPHY's REST API (`/v1/gifs/search`, `/v1/gifs/trending`) with
+`GIPHY_API_KEY`; the browser only calls `GET /api/v1/dm/gifs` and loads the
+media from GIPHY's CDN.
+
+- **Key.** Only in chat-service's configuration (`.env` locally, a cluster
+  secret in k8s). It is never sent to the browser and never logged: errors
+  from the HTTP client drop the request URL (which carries the key), and
+  upstream response bodies are neither logged nor returned. An empty key
+  turns the feature off (503 `gif_search_disabled`, and
+  `GET /api/v1/dm/gifs/config` answers `enabled: false` so the client hides
+  the GIF button). The `chat-gifs-enabled` Unleash flag turns it off too.
+- **Rating.** Every request asks for `rating=pg` (G and PG content only).
+  A message can only carry a GIF that a search served (`gif:item:{id}` in
+  Redis): the server stores its own copy of that GIF's URLs, never URLs from
+  the client, and keeps only GIFs whose media sit on the CSP's GIPHY hosts.
+- **Budget.** A beta key allows 100 calls per hour for the whole app. A
+  Redis sliding window (`gif:budget`) lets at most `GIPHY_HOURLY_BUDGET`
+  (90) calls into any hour across every replica; past it the search answers
+  429 `gif_search_busy` with `Retry-After`, shown as "GIF search is busy".
+  The per-player `gif_search` budget (above) keeps one player from spending
+  it for everyone. Results pages are cached for `GIPHY_CACHE_TTL_SECONDS`
+  (1h), so repeated searches cost nothing.
+- **No rehosting.** Messages store the GIF's id, title and GIPHY URLs
+  (`gif` JSONB on `room_messages` and `direct_messages`), never the file.
+  Reports and hiding cover GIF messages like text ones.
+
+Privacy:
+
+- **Search terms reach GIPHY.** chat-service forwards the normalized query
+  (lowercased, at most 50 characters) and the app language to GIPHY. GIPHY
+  sees chat-service's address, not the player's, and no player id: the
+  requests carry no `customer_id` or `random_id`. chat-service does not log
+  queries, and cache keys hold a hash of the query, not the text; the
+  cached results page itself is kept for the cache TTL. The search is a
+  `GET` with the query in `q`, so the proxy's access log (Traefik, JSON)
+  and HTTP traces record it with the request URL for their retention.
+- **Image loads reach GIPHY.** Showing a GIF, in the picker or in a
+  message, makes the player's browser fetch it from GIPHY's CDN, so GIPHY
+  sees that player's IP address and user agent. GIF images are loaded with
+  `referrerPolicy="no-referrer"`, so no referrer is sent. Every player who sees a GIF message makes that request, not only
+  the sender. Under reduce motion the still frame loads first and the
+  animation only on hover or tap.
+- **Analytics.** GIPHY's API returns per-GIF pingback URLs (`onload`,
+  `onclick`, `onsent`) that it recommends calling. Recess does not call
+  them, so GIPHY gets no per-player interaction events from us.
+
+Terms (checked on the GIPHY developer docs when the feature shipped): the
+"Powered by GIPHY" attribution must be shown wherever GIPHY content is
+searched (the picker shows it), returned URLs must not be modified, and
+content must not be rehosted. The docs also ask integrators not to cache
+API responses and to call search from the client; this integration keeps
+the key server-side and caches results pages to fit the beta key's hourly
+cap. Review both points with GIPHY when applying for a production key.

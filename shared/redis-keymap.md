@@ -52,6 +52,10 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 | `rl:admin:`       | HASH          | 1h           | shared/middleware (user, game, chat) |
 | `rl:player:`      | HASH          | action window | shared/middleware (user, chat, game, match, notification) |
 | `idem:`           | STRING (JSON) | 60s pending, 24h stored | shared/middleware (user, game, chat) |
+| `gif:budget`      | ZSET          | 1h (sliding) | chat-service GIF search |
+| `gif:search:`     | STRING (JSON) | `GIPHY_CACHE_TTL_SECONDS` (1h) | chat-service GIF search |
+| `gif:trending:`   | STRING (JSON) | `GIPHY_CACHE_TTL_SECONDS` (1h) | chat-service GIF search |
+| `gif:item:`       | STRING (JSON) | cache TTL + 24h | chat-service GIF search |
 
 ---
 
@@ -598,7 +602,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   limit (`sharedmw.PlayerRateLimit`), keyed by the authenticated caller:
   user-service (`friend_request`, `friendship`, `block`, `mute`, `profile`,
   `settings`, `report`), chat-service (`room_message`, `dm`, `dm_read`,
-  `report`), game-server (`room_create`, `room`, `room_settings`,
+  `report`, `gif_search`), game-server (`room_create`, `room`, `room_settings`,
   `session`, `reaction`), match-service (`queue`, `match_response`),
   notification-service (`notification`). `report` is shared by user-service
   and chat-service, so one budget covers every report.
@@ -638,6 +642,54 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
   without the check.
 - **Example:** `idem:game-server:8026de9e-1a40-4396-ab00-0a8dca6e130d:3f1c...`
   → `{"state":"done","hash":"9b2e...","status":201,"content_type":"application/json","body":"eyJpZCI6..."}`
+
+---
+
+### `gif:budget`
+- **Type:** ZSET, one member per GIPHY call (`{unix_ms}-{uuid}`), score =
+  call time (Unix ms)
+- **TTL:** 1h, reset on every call
+- **Written and read by:** chat-service `gif.Service` (one Lua script:
+  `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`, `ZRANGE`, `PEXPIRE`) before each
+  uncached GIF search or trending call
+- **Purpose:** App-wide budget for the GIPHY key, shared by every player and
+  replica: a sliding window that lets at most `GIPHY_HOURLY_BUDGET` (90)
+  calls into any hour, under GIPHY's beta cap of 100 per hour. A refused
+  call answers 429 `gif_search_busy` with `Retry-After` (when the oldest
+  call leaves the window). Without Redis the search refuses (503): the
+  budget cannot be proven.
+- **Example:** `gif:budget` → `{"1767100000000-4f6e...": 1767100000000}`
+
+---
+
+### `gif:search:{rating}:{lang}:{offset}:{query_hash}` and `gif:trending:{rating}:{offset}`
+- **Type:** STRING, JSON results page (`items`, `next_offset`), the body of
+  `GET /api/v1/dm/gifs`
+- **TTL:** `GIPHY_CACHE_TTL_SECONDS` (default 3600); 0 turns the cache off
+- **Key:** `{rating}` is always `pg`; `{lang}` is `en`, `es` or `any`;
+  `{offset}` a multiple of 24 up to 96; `{query_hash}` the first 16 bytes
+  (hex) of the SHA-256 of the normalized query (lowercased, trimmed,
+  whitespace collapsed, at most 50 characters), so player input never
+  becomes part of a key.
+- **Written and read by:** chat-service `gif.Service.Search` (`GET`, then
+  `SET` with TTL after a GIPHY call)
+- **Purpose:** Equal searches by any player reuse one GIPHY call, so the
+  hourly budget lasts. GIPHY's guidelines discourage caching API responses:
+  see "GIF search" in `docs/security.md`.
+- **Example:** `gif:search:pg:en:0:3f1c...` → `{"items":[{"id":"abc123",...}],"next_offset":24}`
+
+---
+
+### `gif:item:{gif_id}`
+- **Type:** STRING, JSON GIF (`id`, `title`, `url`, `still_url`, `width`,
+  `height`)
+- **TTL:** cache TTL + 24h
+- **Written and read by:** chat-service `gif.Service`: `SET` for each GIF in
+  a page fetched from GIPHY, `GET` when a message is sent with `gif_id`
+- **Purpose:** A message can only carry a GIF the search served (rated PG
+  at most, media on GIPHY's CDN), and stores the server's copy of its URLs,
+  never URLs from the client. An unknown or expired id answers 400.
+- **Example:** `gif:item:abc123` → `{"id":"abc123","title":"Dance","url":"https://media1.giphy.com/media/.../200w.webp?...",...}`
 
 ---
 
@@ -696,7 +748,7 @@ operations each user must be refused. Change a line and its test together.
 
 ```text
 ACL SETUSER auth-service reset on >$PASSWORD +ping +client|setinfo &player.session.revoked +publish (~session:revoked:* +exists +set) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen +xrange +xrevrange +xdel)
-ACL SETUSER chat-service reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish (%R~session:revoked:* +exists) (~rl:admin:message_hide:* ~rl:player:room_message:* ~rl:player:dm:* ~rl:player:dm_read:* ~rl:player:report:* +evalsha +eval +hmget +hget +hset +pexpire) (~idem:chat-service:* +set +get +del +evalsha +eval) (~asynq:queues ~asynq:{user}:t:* ~asynq:{user}:pending +sadd +evalsha +eval +exists +hset +lpush)
+ACL SETUSER chat-service reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish (%R~session:revoked:* +exists) (~rl:admin:message_hide:* ~rl:player:room_message:* ~rl:player:dm:* ~rl:player:dm_read:* ~rl:player:report:* ~rl:player:gif_search:* +evalsha +eval +hmget +hget +hset +pexpire) (~idem:chat-service:* +set +get +del +evalsha +eval) (~gif:* +get +set +evalsha +eval +zremrangebyscore +zcard +zadd +zrange +pexpire) (~asynq:queues ~asynq:{user}:t:* ~asynq:{user}:pending +sadd +evalsha +eval +exists +hset +lpush)
 ACL SETUSER game-server reset on >$PASSWORD +ping +client|setinfo +scan &ws:room:* &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~rl:* +evalsha +eval +zremrangebyscore +zcard +zadd +pexpire +hmget +hget +hset) (~idem:game-server:* +set +get +del +evalsha +eval) (~events:session:* +xadd +xrange +del +exists) (~game.session.finished +xadd) (~asynq:queues ~asynq:{user}:t:* ~asynq:{user}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{game}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
 ACL SETUSER bot-runner reset on >$PASSWORD +ping +client|setinfo +unsubscribe (&asynq:cancel +subscribe) (~bot:known ~bot:available +sadd +srem +sismember) (%R~queue:ranked +zscore) (%R~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{bot-activate:*}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
 ACL SETUSER match-service reset on >$PASSWORD +ping +client|setinfo +multi +exec &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~queue:* +evalsha +eval +exists +get +set +del +ttl +expire +mget +hget +hgetall +hset +lpush +rpush +ltrim +lrange +zadd +zrem +zscore +zrange) (~bot:known ~bot:available +sadd +srem +sismember +smembers) (~dedup:match-service:* +exists +set) (~rl:player:queue:* ~rl:player:match_response:* +evalsha +eval +hmget +hget +hset +pexpire) (~player.banned ~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq ~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel) (~asynq:queues ~asynq:{bot-activate:*}:t:* ~asynq:{bot-activate:*}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{match}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
@@ -734,7 +786,7 @@ Per service:
 | User | Keys and channels | Why |
 |---|---|---|
 | auth-service | `player.banned` (group `auth-service`); publish `player.session.revoked` | Revokes every family of a banned player, then tells ws-gateway to close their sockets |
-| chat-service | `rl:admin:message_hide:*`, `rl:player:{room_message,dm,dm_read,report}:*`, `idem:chat-service:*`; publish `ws:room:*`, `ws:player:*`; add tasks to queue `user` | Admin and player rate limits (Lua token bucket: `HMGET`, `HSET`, `PEXPIRE`, `HGET`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), chat events to rooms and players, `audit:record` from the task outbox |
+| chat-service | `rl:admin:message_hide:*`, `rl:player:{room_message,dm,dm_read,report,gif_search}:*`, `idem:chat-service:*`, `gif:*`; publish `ws:room:*`, `ws:player:*`; add tasks to queue `user` | Admin and player rate limits (Lua token bucket: `HMGET`, `HSET`, `PEXPIRE`, `HGET`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), the GIF search budget (a Lua script: `ZREMRANGEBYSCORE`, `ZCARD`, `ZADD`, `ZRANGE`, `PEXPIRE`) and cache (`GET`, `SET` with TTL), chat events to rooms and players, `audit:record` from the task outbox |
 | game-server | `rl:*`, `idem:game-server:*`, `events:session:*`, `game.session.finished` (produce); publish `ws:room:*`, `ws:player:*`; queue `game`; add tasks to queue `user`; `SCAN` | Per-IP sliding windows (`rl:{ip}`, `rl:move:{ip}`) its admin bucket (`rl:admin:force_close:*`) and player buckets (`rl:player:{room_create,room,room_settings,session,reaction}:*`), idempotency records (`SET`, `GET`, `DEL`, a Lua script), the live session event log (`XADD`, `XRANGE`, `EXISTS`, `DEL`), game events, turn and ready timers, `audit:record`, the admin online count |
 | bot-runner | `bot:known`, `bot:available`; read `queue:ranked`; queues `bot-activate:*` | Registration and availability (`SADD`, `SREM`, `SISMEMBER`), the stale-activation check (`ZSCORE`), its activation server and the reconciler's queue inspection |
 | match-service | `queue:*`, `bot:known`, `bot:available`, `dedup:match-service:*`, `rl:player:{queue,match_response}:*`; `player.banned` and `game.session.finished` (group `match-service`); publish `ws:player:*`; queue `match`; add tasks to queues `bot-activate:*`; `MULTI`/`EXEC` | Matchmaking state and its Lua scripts, backfill bot selection, the `player.banned` dedupe, queue events to players, the expiry task, bot activations, the player queue and match response rate limits; `MULTI`/`EXEC` for the time-to-match samples (`TxPipeline`) |

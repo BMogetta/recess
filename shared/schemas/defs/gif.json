@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/gif.json",
+  "title": "Gif",
+  "description": "A GIPHY GIF. The URLs point at GIPHY's media CDN, exactly as GIPHY returned them; the file is never rehosted.",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9]{1,64}$" },
+    "title": { "type": "string", "description": "GIPHY's title, used as alt text." },
+    "url": { "type": "string", "description": "Animated rendition (WebP when GIPHY has one), 200px wide." },
+    "still_url": { "type": "string", "description": "Still first frame of the same rendition, shown under reduce motion." },
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 }
+  },
+  "required": ["id", "title", "url", "still_url", "width", "height"]
+}

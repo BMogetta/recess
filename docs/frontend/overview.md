@@ -26,7 +26,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, reactions)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, gif, reactions)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -136,6 +136,23 @@ licence) into `dist` on build. nginx caches that path as immutable and
 gzips it, since a new package version gets a new path. frimousse also keeps
 the parsed data in localStorage and checks it against the server with a HEAD
 request (ETag) at most once per browser session.
+
+### GIF picker
+
+Next to the emoji button, room chat and direct messages have a GIF button
+(`GifPickerButton`, `src/ui/gif/`). It only renders when
+`GET /api/v1/dm/gifs/config` says `enabled` (chat-service has a GIPHY key)
+and the `chat-gifs-enabled` flag is on. The popover searches GIPHY through
+chat-service (`gifs.search`, trending until the player types, a 500 ms
+pause in typing before each search, no retries since every uncached search
+spends the app-wide GIPHY budget), shows results in two columns with
+"Powered by GIPHY" under them, and sends the chosen GIF as a message
+(`{ gif_id }`). A 429 or a 503 from GIPHY shows "GIF search is busy, try
+again later" inline. GIF messages render with `GifImage`: the 200px
+rendition from GIPHY's CDN, `referrerPolicy="no-referrer"`, inside a
+play/pause toggle button (a looping animation needs a way to stop it). It
+starts playing, or under reduce motion shows the still frame until hovered,
+focused or tapped. Privacy and terms: "GIF search (GIPHY)" in `docs/security.md`.
 
 ### Quick reactions
 

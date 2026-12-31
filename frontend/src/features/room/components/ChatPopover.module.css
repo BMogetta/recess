@@ -101,6 +101,11 @@
   border-color: var(--color-interactive-dim);
 }
 
+/* A GIF shows on its own, at most the 200px rendition, no text bubble. */
+.gifBubble {
+  width: min(200px, 100%);
+}
+
 /* Input row */
 .inputRow {
   display: flex;

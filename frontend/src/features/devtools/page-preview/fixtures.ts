@@ -12,6 +12,7 @@ import type {
   GetRatingHistoryResponse,
   GetRoomMessagesResponse,
   GetRoomResponse,
+  Gif,
   LeaderboardEntry,
   ListAchievementDefinitionsResponse,
   ListDeadLettersResponse,
@@ -23,6 +24,7 @@ import type {
   PlayerProfile,
   PlayerReport,
   PlayerStats,
+  SearchGifsResponse,
   SystemStats,
 } from '@/lib/schema-generated.zod'
 import { defaultAvatarSpec } from '@/ui/avatar'
@@ -260,6 +262,46 @@ export const ROOM_MESSAGES: GetRoomMessagesResponse = {
   total: 64,
   has_more: true,
 }
+ROOM_MESSAGES.items.push({
+  message_id: 'msg-gif',
+  room_id: ROOM_ID,
+  player_id: 'p-ada',
+  content: '',
+  gif: previewGif('pv1', 'High five', 200, 150),
+  reported: false,
+  hidden: false,
+  timestamp: ago(3),
+})
+
+/**
+ * Stand-in GIFs drawn as inline SVG, so the preview never loads GIPHY's
+ * CDN. The animated one pulses; the still one is its first frame.
+ */
+function previewGif(id: string, title: string, hue: number, height: number): Gif {
+  const svg = (animated: boolean) =>
+    `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='${height}'>` +
+        `<rect width='200' height='${height}' fill='hsl(${hue} 45% 32%)'/>` +
+        `<circle cx='100' cy='${height / 2}' r='${height / 4}' fill='hsl(${hue} 70% 70%)'>` +
+        (animated
+          ? `<animate attributeName='r' values='${height / 6};${height / 3};${height / 6}' dur='1.2s' repeatCount='indefinite'/>`
+          : '') +
+        '</circle></svg>',
+    )}`
+  return { id, title, url: svg(true), still_url: svg(false), width: 200, height }
+}
+
+export const GIF_RESULTS: SearchGifsResponse = {
+  items: [
+    previewGif('pv1', 'High five', 200, 150),
+    previewGif('pv2', 'Happy dance', 330, 112),
+    previewGif('pv3', 'Mind blown', 30, 200),
+    previewGif('pv4', 'Good game', 140, 150),
+    previewGif('pv5', 'Thinking', 260, 120),
+    previewGif('pv6', 'Victory', 50, 160),
+  ],
+  next_offset: 24,
+}
 
 export const LEADERBOARD: LeaderboardEntry[] = [
   ['p-ada', 'ada', 1842, 212],
@@ -379,7 +421,8 @@ export const DM_CONVERSATIONS: DmConversation[] = [
   {
     other_player_id: 'p-ada',
     other_username: 'ada',
-    last_message: 'rematch tonight?',
+    last_message: '',
+    last_message_gif: true,
     last_message_at: ago(4),
     unread_count: 2,
   },
@@ -387,6 +430,7 @@ export const DM_CONVERSATIONS: DmConversation[] = [
     other_player_id: 'p-lin',
     other_username: 'lin',
     last_message: 'nice swap play',
+    last_message_gif: false,
     last_message_at: ago(60 * 5),
     unread_count: 0,
   },
@@ -394,6 +438,7 @@ export const DM_CONVERSATIONS: DmConversation[] = [
     other_player_id: 'p-kofi',
     other_username: 'kofi',
     last_message: 'see you in the lobby',
+    last_message_gif: false,
     last_message_at: ago(60 * 30),
     unread_count: 0,
   },
@@ -414,6 +459,16 @@ export const DM_HISTORY: DirectMessage[] = [
   ...(sender === ME.id || i < 2 ? { read_at: ago(10) } : {}),
   timestamp: ago(12 - i * 2),
 }))
+DM_HISTORY.push({
+  message_id: 'dm-gif',
+  sender_id: 'p-ada',
+  receiver_id: ME.id,
+  content: '',
+  gif: previewGif('pv2', 'Happy dance', 330, 112),
+  reported: false,
+  hidden: false,
+  timestamp: ago(3),
+})
 
 export const GAME_STATS: ListPlayerGameStatsResponse = {
   player_id: ME.id,

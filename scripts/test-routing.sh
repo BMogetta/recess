@@ -116,6 +116,8 @@ echo "chat-service (messages, DMs):"
 check_not "GET /api/v1/players/{id}/dm"        404 GET  "/api/v1/players/$FAKE_UUID/dm"
 check_not "GET /api/v1/rooms/{id}/messages"    404 GET  "/api/v1/rooms/$FAKE_UUID/messages"
 check_not "GET /api/v1/players/{id}/dm/conversations" 404 GET "/api/v1/players/$FAKE_UUID/dm/conversations"
+check_not "GET /api/v1/dm/gifs (GIF search)"    404 GET  "/api/v1/dm/gifs?q=cat"
+check_not "GET /api/v1/dm/gifs/config"         404 GET  "/api/v1/dm/gifs/config"
 echo ""
 
 # -- rating-service (priority 50) ---------------------------------------------

@@ -1,0 +1,28 @@
+/* A GIF from GIPHY's CDN. width/height attributes give the aspect ratio
+   before it loads; the box never grows past the 200px rendition. */
+
+.img {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  border-radius: var(--radius);
+  background: var(--color-bg-hover);
+  object-fit: cover;
+}
+
+.toggle {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}

@@ -148,6 +148,10 @@
   word-break: break-word;
 }
 
+.gif {
+  width: min(200px, 100%);
+}
+
 .time {
   display: block;
   font-size: var(--text-2xs);

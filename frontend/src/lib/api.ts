@@ -412,14 +412,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
         // Redirect to the dedicated page on the proxy's per-IP rate limit so
         // the user gets clear feedback. A per-action budget (rate_limited)
         // only refuses that action: toast it and stay. match-service also
-        // answers 429 for a queue ban (repeated declines) and user-service
-        // for the feedback budget; those are shown inline by their UI.
+        // answers 429 for a queue ban (repeated declines), user-service for
+        // the feedback budget and chat-service when the app-wide GIF search
+        // budget is spent; those are shown inline by their UI.
         if (res.status === 429 && body?.error === 'rate_limited') {
           notifyRateLimited(res.headers.get('Retry-After'))
         } else if (
           res.status === 429 &&
           body?.error !== 'queue ban active' &&
-          body?.error !== 'feedback_rate_limited'
+          body?.error !== 'feedback_rate_limited' &&
+          body?.error !== 'gif_search_busy'
         ) {
           window.location.href = '/rate-limited'
         }

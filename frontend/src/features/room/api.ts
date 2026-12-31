@@ -81,8 +81,10 @@ export const rooms = {
     if (before) params.set('before', before)
     return validatedRequest(getRoomMessagesResponseSchema, `/rooms/${roomId}/messages?${params}`)
   },
-  sendMessage: (roomId: string, playerId: string, content: string) => {
-    const body: SendRoomMessageRequest = { content }
+  /** Sends text, or a GIF the GIF search served (`{ gif_id }`). */
+  sendMessage: (roomId: string, playerId: string, message: string | { gif_id: string }) => {
+    const body: SendRoomMessageRequest =
+      typeof message === 'string' ? { content: message } : { gif_id: message.gif_id }
     return validatedRequest(sendRoomMessageResponseSchema, `/rooms/${roomId}/messages`, {
       method: 'POST',
       body: JSON.stringify({ player_id: playerId, ...body }),
@@ -129,8 +131,10 @@ export const mutes = {
 // --- Direct messages ---------------------------------------------------------
 
 export const dm = {
-  send: (playerId: string, receiverId: string, content: string) => {
-    const body: SendDmRequest = { content }
+  /** Sends text, or a GIF the GIF search served (`{ gif_id }`). */
+  send: (playerId: string, receiverId: string, message: string | { gif_id: string }) => {
+    const body: SendDmRequest =
+      typeof message === 'string' ? { content: message } : { gif_id: message.gif_id }
     return validatedRequest(
       sendDmResponseSchema,
       `/players/${receiverId}/dm`,

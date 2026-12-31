@@ -15,6 +15,11 @@
     "enabled": true
   },
   {
+    "feature": "chat-gifs-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
     "feature": "achievements-enabled",
     "environment": "development",
     "enabled": true

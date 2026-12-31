@@ -42,7 +42,8 @@ const FlagChatEnabled = "chat-enabled"
 // nil disables it (tests).
 // avatars puts avatars in room message and DM conversation lists; nil
 // serves them without (tests).
-func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource) http.Handler {
+// gifs serves GIF search and resolves GIF sends; nil turns GIFs off.
+func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource, gifs GifSource) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
 	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
@@ -81,19 +82,23 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		r.Use(authMW)
 
 		// --- Room chat -----------------------------------------------------------
-		r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
+		r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub, gifs, flags))
 		r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
 		r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
 		r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide)), sharedmw.Audited(audit.ActionMessageHidden)).
 			Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 		// --- Direct messages -----------------------------------------------------
-		r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
+		r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc, gifs, flags))
 		r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
 		r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
 		r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
 		r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
 		r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
+
+		// --- GIF search (room chat and DMs) ---------------------------------------
+		r.Get("/api/v1/dm/gifs/config", handleGifConfig(gifs, flags))
+		r.With(sendGate, prl(sharedmw.PlayerActionGifSearch)).Get("/api/v1/dm/gifs", handleSearchGifs(gifs, flags))
 	}) // end auth group
 
 	return r

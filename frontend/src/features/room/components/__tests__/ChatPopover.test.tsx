@@ -21,6 +21,27 @@ vi.mock('@/features/room/api', () => ({
   mutes: { list: vi.fn().mockResolvedValue([]), mute: vi.fn(), unmute: vi.fn() },
 }))
 
+const GIF = vi.hoisted(() => ({
+  id: 'g1',
+  title: 'Dance',
+  url: 'https://media1.giphy.com/media/g1/200w.webp',
+  still_url: 'https://media1.giphy.com/media/g1/200w_s.gif',
+  width: 200,
+  height: 150,
+}))
+
+// GIF search never reaches a server (or GIPHY) in tests.
+vi.mock('@/ui/gif/api', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/ui/gif/api')>()
+  return {
+    ...actual,
+    gifs: {
+      config: vi.fn().mockResolvedValue({ enabled: true }),
+      search: vi.fn().mockResolvedValue({ items: [GIF] }),
+    },
+  }
+})
+
 vi.mock('@unleash/proxy-client-react', () => ({
   useFlag: () => true,
   useFlagsStatus: () => ({ flagsReady: true }),
@@ -341,5 +362,40 @@ describe('ChatPopover load earlier', () => {
 
     await screen.findByText('only one')
     expect(screen.queryByRole('button', { name: 'Load earlier messages' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPopover GIFs', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+    sendMessage.mockReset()
+    useAppStore.setState({
+      player: { id: 'p1', username: 'alice', role: 'user' } as never,
+    })
+  })
+
+  it('sends the chosen GIF by id and keeps the draft', async () => {
+    sendMessage.mockResolvedValue(message({ message_id: 'm-gif', content: '', gif: GIF }))
+    renderChat()
+    const input = screen.getByLabelText('Chat message')
+    fireEvent.change(input, { target: { value: 'half typed' } })
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Search GIFs' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Dance' }))
+
+    expect(await screen.findByTestId('chat-gif-m-gif')).toBeInTheDocument()
+    expect(sendMessage).toHaveBeenCalledWith('room-1', 'p1', { gif_id: 'g1' })
+    expect(input).toHaveValue('half typed')
+  })
+
+  it('renders a GIF message from the GIPHY CDN instead of text', async () => {
+    vi.mocked(rooms.messages).mockResolvedValueOnce({
+      items: [message({ message_id: 'm-gif', player_id: 'p2', content: '', gif: GIF })],
+      total: 1,
+      has_more: false,
+    })
+    renderChat()
+    const img = await screen.findByRole('img', { name: 'Dance' })
+    expect(img).toHaveAttribute('src', GIF.url)
   })
 })

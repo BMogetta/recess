@@ -19,28 +19,43 @@ var ErrNotFound = errors.New("not found")
 
 // --- Models ------------------------------------------------------------------
 
+// MessageGif is the GIF a message carries: GIPHY's id, title and media URLs
+// on GIPHY's CDN, never the file (the provider forbids rehosting).
+type MessageGif struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	URL      string `json:"url"`
+	StillURL string `json:"still_url"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+}
+
 // RoomMessage is a single chat message in a room.
 // Messages are auditable and never deleted; managers may hide them.
 type RoomMessage struct {
-	ID        uuid.UUID `json:"message_id"`
-	RoomID    uuid.UUID `json:"room_id"`
-	PlayerID  uuid.UUID `json:"player_id"`
-	Content   string    `json:"content"`
-	Reported  bool      `json:"reported"`
-	Hidden    bool      `json:"hidden"`
-	CreatedAt time.Time `json:"timestamp"`
+	ID       uuid.UUID `json:"message_id"`
+	RoomID   uuid.UUID `json:"room_id"`
+	PlayerID uuid.UUID `json:"player_id"`
+	Content  string    `json:"content"`
+	// Gif is set on a GIF message, whose Content is empty.
+	Gif       *MessageGif `json:"gif,omitempty"`
+	Reported  bool        `json:"reported"`
+	Hidden    bool        `json:"hidden"`
+	CreatedAt time.Time   `json:"timestamp"`
 }
 
 // DirectMessage is a private message between two players.
 type DirectMessage struct {
-	ID         uuid.UUID  `json:"message_id"`
-	SenderID   uuid.UUID  `json:"sender_id"`
-	ReceiverID uuid.UUID  `json:"receiver_id"`
-	Content    string     `json:"content"`
-	ReadAt     *time.Time `json:"read_at,omitempty"`
-	Reported   bool       `json:"reported"`
-	Hidden     bool       `json:"hidden"`
-	CreatedAt  time.Time  `json:"timestamp"`
+	ID         uuid.UUID `json:"message_id"`
+	SenderID   uuid.UUID `json:"sender_id"`
+	ReceiverID uuid.UUID `json:"receiver_id"`
+	Content    string    `json:"content"`
+	// Gif is set on a GIF message, whose Content is empty.
+	Gif       *MessageGif `json:"gif,omitempty"`
+	ReadAt    *time.Time  `json:"read_at,omitempty"`
+	Reported  bool        `json:"reported"`
+	Hidden    bool        `json:"hidden"`
+	CreatedAt time.Time   `json:"timestamp"`
 }
 
 // DMConversation represents a unique DM conversation partner with summary info.
@@ -49,6 +64,8 @@ type DMConversation struct {
 	OtherUsername  string    `json:"other_username"`
 	OtherAvatarURL *string   `json:"other_avatar_url,omitempty"`
 	LastMessage    string    `json:"last_message"`
+	// LastMessageGif marks a last message that is a GIF (LastMessage empty).
+	LastMessageGif bool      `json:"last_message_gif"`
 	LastMessageAt  time.Time `json:"last_message_at"`
 	UnreadCount    int       `json:"unread_count"`
 }
@@ -57,7 +74,7 @@ type DMConversation struct {
 
 type Store interface {
 	// Room chat
-	SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string) (RoomMessage, error)
+	SaveRoomMessage(ctx context.Context, roomID, playerID uuid.UUID, content string, gif *MessageGif) (RoomMessage, error)
 	// GetRoomMessages returns the newest page older than before (nil for the
 	// newest), oldest first, and whether older messages remain.
 	GetRoomMessages(ctx context.Context, roomID uuid.UUID, before *uuid.UUID, limit int) ([]RoomMessage, bool, error)
@@ -68,7 +85,7 @@ type Store interface {
 	ReportRoomMessage(ctx context.Context, messageID uuid.UUID) error
 
 	// Direct messages
-	SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string) (DirectMessage, error)
+	SaveDM(ctx context.Context, senderID, receiverID uuid.UUID, content string, gif *MessageGif) (DirectMessage, error)
 	// GetDMHistory returns the newest page of the conversation older than
 	// before (nil for the newest), oldest first.
 	GetDMHistory(ctx context.Context, playerA, playerB uuid.UUID, before *uuid.UUID, limit int) ([]DirectMessage, error)

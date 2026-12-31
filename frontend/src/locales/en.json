@@ -1676,5 +1676,24 @@
       "mediumDark": "Medium dark",
       "dark": "Dark"
     }
+  },
+  "gif": {
+    "button": "GIF",
+    "open": "Search GIFs",
+    "picker": "GIF picker",
+    "search": "Search GIPHY",
+    "results": "GIF results",
+    "trending": "Trending GIFs",
+    "loading": "Loading GIFs...",
+    "empty": "No GIFs found",
+    "more": "Show more",
+    "busy": "GIF search is busy, try again later",
+    "off": "GIF search is turned off",
+    "error": "Could not load GIFs",
+    "poweredBy": "Powered by GIPHY",
+    "untitled": "GIF",
+    "play": "Play GIF: {{title}}",
+    "pause": "Pause GIF: {{title}}",
+    "preview": "GIF"
   }
 }

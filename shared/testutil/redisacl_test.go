@@ -86,7 +86,7 @@ func TestACL_ChatService(t *testing.T) {
 
 	exerciseDenylistReader(t, rdb, chat)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionMessageHide)
-	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomMessage, sharedmw.PlayerActionDM, sharedmw.PlayerActionDMRead, sharedmw.PlayerActionReport)
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomMessage, sharedmw.PlayerActionDM, sharedmw.PlayerActionDMRead, sharedmw.PlayerActionReport, sharedmw.PlayerActionGifSearch)
 	exerciseIdempotency(t, rdb, "chat-service")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
