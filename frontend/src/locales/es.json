@@ -620,13 +620,47 @@
     "closeInbox": "Cerrar mensajes",
     "noConversations": "Todavía no tenés conversaciones."
   },
+  "feedback": {
+    "title": "Enviar comentarios",
+    "intro": "¿Encontraste un error o tenés una idea? Contanos qué pasó y qué esperabas.",
+    "category": "Categoría",
+    "categories": {
+      "bug": "Error",
+      "suggestion": "Sugerencia",
+      "other": "Otro"
+    },
+    "description": "Descripción",
+    "placeholders": {
+      "bug": "¿Qué hiciste, qué pasó y qué esperabas?",
+      "suggestion": "¿Qué te gustaría ver?",
+      "other": "Contanos lo que quieras"
+    },
+    "charsLeft_one": "Queda {{count}} carácter",
+    "charsLeft_other": "Quedan {{count}} caracteres",
+    "screenshot": "Captura de pantalla (opcional)",
+    "screenshotHint": "PNG, JPEG o WebP, hasta 1 MB.",
+    "screenshotPreview": "Captura adjunta",
+    "removeScreenshot": "Quitar",
+    "screenshotProblems": {
+      "type": "Usá una imagen PNG, JPEG o WebP.",
+      "size": "La imagen pesa más de 1 MB. Recortala o elegí una más chica.",
+      "empty": "El archivo está vacío."
+    },
+    "attached": "Se envía con: versión {{version}} y página {{route}}. Nada más sobre vos aparte de tu id de jugador.",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "thanks": "¡Gracias! Tus comentarios le llegaron al equipo.",
+    "rateLimited": "Enviaste varios reportes en poco tiempo. Probá de nuevo en un rato.",
+    "sendFailed": "No pudimos enviar tus comentarios. Probá de nuevo."
+  },
   "header": {
     "gameRules": "Reglas del juego",
     "notifications": "Notificaciones",
     "messages": "Mensajes",
     "settings": "Configuración",
     "admin": "Admin",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "feedback": "Enviar comentarios"
   },
   "rules": {
     "title": "Reglas del juego",

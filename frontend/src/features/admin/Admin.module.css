@@ -240,6 +240,21 @@
   color: var(--color-text-muted);
 }
 
+/* Feedback triage */
+.statusBadge[data-status="new"] {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+.statusBadge[data-status="seen"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-bright);
+}
+
+.statusBadge[data-status="closed"] {
+  color: var(--color-text-muted);
+}
+
 .statusBadge[data-status="waiting"] {
   color: var(--color-warning);
   border-color: var(--color-warning);

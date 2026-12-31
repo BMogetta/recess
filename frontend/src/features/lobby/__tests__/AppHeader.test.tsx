@@ -90,6 +90,17 @@ describe('AppHeader overlays', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
+  it('opens the feedback form from the user menu', async () => {
+    renderHeader()
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    const menu = screen.getByRole('menu', { name: 'mogwai' })
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Send feedback' }))
+    const dialog = screen.getByRole('dialog', { name: 'Send feedback' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('toggles the notifications popover from the bell', async () => {
     const { container } = renderHeader()
     const bell = screen.getByTestId('notifications-btn')

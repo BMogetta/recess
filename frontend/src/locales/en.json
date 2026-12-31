@@ -620,13 +620,47 @@
     "closeInbox": "Close messages",
     "noConversations": "No conversations yet."
   },
+  "feedback": {
+    "title": "Send feedback",
+    "intro": "Found a bug or have an idea? Tell us what happened and what you expected.",
+    "category": "Category",
+    "categories": {
+      "bug": "Bug",
+      "suggestion": "Suggestion",
+      "other": "Other"
+    },
+    "description": "Description",
+    "placeholders": {
+      "bug": "What did you do, what happened and what did you expect?",
+      "suggestion": "What would you like to see?",
+      "other": "Tell us anything"
+    },
+    "charsLeft_one": "{{count}} character left",
+    "charsLeft_other": "{{count}} characters left",
+    "screenshot": "Screenshot (optional)",
+    "screenshotHint": "PNG, JPEG or WebP, up to 1 MB.",
+    "screenshotPreview": "Attached screenshot",
+    "removeScreenshot": "Remove",
+    "screenshotProblems": {
+      "type": "Use a PNG, JPEG or WebP image.",
+      "size": "The image is over 1 MB. Crop it or pick a smaller one.",
+      "empty": "The file is empty."
+    },
+    "attached": "Sent with it: app version {{version}} and page {{route}}. Nothing else about you beyond your player id.",
+    "send": "Send",
+    "sending": "Sending...",
+    "thanks": "Thanks! Your feedback reached the team.",
+    "rateLimited": "You sent several reports in a short time. Try again in a while.",
+    "sendFailed": "Could not send your feedback. Try again."
+  },
   "header": {
     "gameRules": "Game Rules",
     "notifications": "Notifications",
     "messages": "Messages",
     "settings": "Settings",
     "admin": "Admin",
-    "profile": "Profile"
+    "profile": "Profile",
+    "feedback": "Send feedback"
   },
   "rules": {
     "title": "Game Rules",

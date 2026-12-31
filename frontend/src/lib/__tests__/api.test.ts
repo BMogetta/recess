@@ -181,6 +181,16 @@ describe('request()', () => {
     expect(window.location.href).toBe('')
   })
 
+  it('does not redirect on the feedback budget 429', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'feedback_rate_limited' }, 429))
+
+    await expect(request('/players/p/feedback', { method: 'POST' })).rejects.toMatchObject({
+      status: 429,
+      message: 'feedback_rate_limited',
+    })
+    expect(window.location.href).toBe('')
+  })
+
   // --- 401 token refresh flow ---
 
   it('retries after successful token refresh on 401 token_expired', async () => {
