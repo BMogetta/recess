@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/logsafe"
 )
 
 // MaintenancePaths is the set of URL paths that always pass through, even
@@ -114,7 +115,7 @@ func (c maintenanceConfig) exempt(r *http.Request) bool {
 	}
 	revoked, err := c.denylist.IsRevoked(r.Context(), claims.SessionID)
 	if err != nil {
-		slog.ErrorContext(r.Context(), "maintenance: session denylist unavailable, no admin exemption", "path", r.URL.Path, "error", err)
+		slog.ErrorContext(r.Context(), "maintenance: session denylist unavailable, no admin exemption", "path", logsafe.Value(r.URL.Path), "error", err)
 		return false
 	}
 	return !revoked

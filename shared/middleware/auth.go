@@ -10,6 +10,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+
+	"github.com/recess/shared/logsafe"
 )
 
 // Role constants — used across all services for role comparisons.
@@ -99,7 +101,7 @@ func Require(verifier *TokenVerifier, denylist SessionDenylist) func(http.Handle
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			cookie, err := r.Cookie(CookieName)
 			if err != nil {
-				slog.Warn("auth: unauthorized", "method", r.Method, "path", r.URL.Path, "reason", "missing cookie")
+				slog.Warn("auth: unauthorized", "method", r.Method, "path", logsafe.Value(r.URL.Path), "reason", "missing cookie")
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
@@ -113,28 +115,28 @@ func Require(verifier *TokenVerifier, denylist SessionDenylist) func(http.Handle
 				if errors.Is(err, ErrUnknownKey) {
 					// A key retired by a rotation: refreshing gets a token
 					// signed with the current key.
-					slog.Info("auth: token signed with an unknown key", "method", r.Method, "path", r.URL.Path)
+					slog.Info("auth: token signed with an unknown key", "method", r.Method, "path", logsafe.Value(r.URL.Path))
 					writeAuthError(w, http.StatusUnauthorized, "token_expired")
 					return
 				}
-				slog.Warn("auth: unauthorized", "method", r.Method, "path", r.URL.Path, "reason", "invalid token")
+				slog.Warn("auth: unauthorized", "method", r.Method, "path", logsafe.Value(r.URL.Path), "reason", "invalid token")
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			if c.SessionID == "" {
-				slog.Warn("auth: unauthorized", "method", r.Method, "path", r.URL.Path, "reason", "token without sid")
+				slog.Warn("auth: unauthorized", "method", r.Method, "path", logsafe.Value(r.URL.Path), "reason", "token without sid")
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
 			if denylist != nil {
 				revoked, err := denylist.IsRevoked(r.Context(), c.SessionID)
 				if err != nil {
-					slog.ErrorContext(r.Context(), "auth: session denylist unavailable", "path", r.URL.Path, "error", err)
+					slog.ErrorContext(r.Context(), "auth: session denylist unavailable", "path", logsafe.Value(r.URL.Path), "error", err)
 					writeAuthError(w, http.StatusServiceUnavailable, "session_check_unavailable")
 					return
 				}
 				if revoked {
-					slog.Warn("auth: unauthorized", "method", r.Method, "path", r.URL.Path, "reason", "session revoked")
+					slog.Warn("auth: unauthorized", "method", r.Method, "path", logsafe.Value(r.URL.Path), "reason", "session revoked")
 					writeAuthError(w, http.StatusUnauthorized, "session_revoked")
 					return
 				}
@@ -170,7 +172,7 @@ func RequireRole(minimum string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			role, ok := RoleFromContext(r.Context())
 			if !ok || rank[role] < rank[minimum] {
-				slog.Warn("auth: insufficient role", "method", r.Method, "path", r.URL.Path, "role", role, "required", minimum)
+				slog.Warn("auth: insufficient role", "method", r.Method, "path", logsafe.Value(r.URL.Path), "role", role, "required", minimum)
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
