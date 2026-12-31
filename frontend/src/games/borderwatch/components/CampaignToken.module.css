@@ -1,0 +1,218 @@
+/* Campaign pieces in their 24x24 drawing grid. Secured flags, sealed letters
+   and the crown are solid; open slots are dashed outlines and played orders
+   are open letters with a split seal, so each state reads without colour.
+   The bottom seat's posts use the accent and the top seat's the danger hue,
+   matching the flags on the board's watchtowers. */
+
+.row {
+  --campaign-token-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+/* Narrow tables squeeze the seat plates: pieces step down so a row of five
+   still fits beside its count. Below 16px the drawings blur. */
+@container game-table (max-width: 640px) {
+  .row {
+    --campaign-token-size: 16px;
+  }
+}
+
+.pieces {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.count {
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.token {
+  display: block;
+  flex-shrink: 0;
+  width: var(--campaign-token-size);
+  height: var(--campaign-token-size);
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.row[data-empty] .token {
+  opacity: 0.45;
+}
+
+.row[data-empty] .count {
+  color: var(--color-text-muted);
+}
+
+/* Posts. */
+
+.pole {
+  stroke: var(--color-text-secondary);
+}
+
+.token[data-kind="post-self"] {
+  --campaign-acc: var(--color-interactive);
+}
+
+.token[data-kind="post-opp"] {
+  --campaign-acc: var(--color-danger);
+}
+
+.token:is([data-kind="post-self"], [data-kind="post-opp"]) .flag {
+  fill: color-mix(in srgb, var(--campaign-acc) 70%, transparent);
+  stroke: var(--campaign-acc);
+}
+
+.token[data-kind="post-self"] {
+  filter: drop-shadow(0 0 2px var(--color-interactive-glow));
+}
+
+.hatch {
+  stroke: var(--color-bg-base);
+  stroke-width: 1;
+}
+
+.token:is([data-kind="post-open-self"], [data-kind="post-open-opp"]) .flag {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 2.4 1.8;
+}
+
+.token:is([data-kind="post-open-self"], [data-kind="post-open-opp"]) .pole {
+  stroke: var(--color-text-muted);
+}
+
+/* Orders. */
+
+.paper {
+  stroke: var(--color-text-secondary);
+}
+
+.fold {
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.25;
+}
+
+.token[data-kind="order-sealed"] .paper {
+  fill: color-mix(in srgb, var(--color-text-secondary) 18%, transparent);
+}
+
+.token[data-kind="order-sealed"] .seal {
+  fill: var(--color-interactive);
+  stroke: var(--color-bg-base);
+  stroke-width: 1;
+}
+
+.token[data-kind="order-broken"] .paper,
+.token[data-kind="order-broken"] .fold {
+  stroke-dasharray: 2.4 1.8;
+}
+
+.token[data-kind="order-broken"] .seal {
+  fill: color-mix(in srgb, var(--color-interactive) 55%, transparent);
+  stroke: var(--color-interactive);
+  stroke-width: 1;
+}
+
+/* Champion. */
+
+.crown {
+  fill: color-mix(in srgb, var(--color-interactive) 30%, transparent);
+  stroke: var(--color-interactive);
+}
+
+/* Flourishes, only set when motion is allowed; the duration still follows
+   the animation speed preference. A post just secured runs its flag up; a
+   tally that rose bumps once. */
+.token[data-fresh]:is([data-kind="post-self"], [data-kind="post-opp"]) {
+  animation: raise calc(600ms * var(--motion-scale)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.token[data-fresh]:not([data-kind="post-self"], [data-kind="post-opp"]) {
+  animation: bump calc(450ms * var(--motion-scale)) ease-out both;
+}
+
+@keyframes raise {
+  0% {
+    opacity: 0.3;
+    transform: translateY(40%) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-8%) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Pile captions: a swallow-tailed ribbon under each pile. No vertical
+   padding: the caption stays one text line tall, so three piles still fit
+   the felt on short tables (1280x600). */
+
+.ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-3);
+  font-size: var(--text-2xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.ribbonShape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ribbonShape path {
+  fill: color-mix(in srgb, var(--color-interactive) 12%, var(--color-bg-elevated));
+  stroke: color-mix(in srgb, var(--color-interactive) 45%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.ribbonGlyph {
+  position: relative;
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  fill: none;
+  stroke: var(--color-interactive);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.ribbonName,
+.ribbonCount {
+  position: relative;
+}
+
+.ribbonCount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}

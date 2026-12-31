@@ -1,0 +1,180 @@
+/* Yard pieces in their 24x24 drawing grid. Goods chits take their good's
+   suit hue (--yard-acc) and a shape per good; bonus tickets are notched and
+   dashed; won seals are solid stamps with a star, open ones dashed rings. */
+
+.row {
+  --yard-token-size: 22px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Narrow tables squeeze the seat plates. Below 18px the values blur. */
+@container game-table (max-width: 640px) {
+  .row {
+    --yard-token-size: 18px;
+  }
+}
+
+.token {
+  display: block;
+  flex-shrink: 0;
+  width: var(--yard-token-size);
+  height: var(--yard-token-size);
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.value {
+  fill: var(--color-text-primary);
+  stroke: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.value[data-long] {
+  font-size: 9px;
+}
+
+/* Goods chit. */
+
+.chit {
+  fill: color-mix(in srgb, var(--yard-acc) 24%, var(--color-bg-elevated));
+  stroke: var(--yard-acc);
+}
+
+/* Bonus ticket. */
+
+.ticket {
+  fill: color-mix(in srgb, var(--color-card-back) 22%, var(--color-bg-elevated));
+  stroke: var(--color-text-secondary);
+  stroke-dasharray: 2.4 1.6;
+}
+
+/* Respect Seal. */
+
+.token[data-kind="seal-won"] .sealRim {
+  fill: var(--color-interactive);
+  stroke: var(--color-interactive);
+}
+
+.token[data-kind="seal-won"] .sealRing {
+  stroke: var(--color-bg-base);
+  stroke-width: 1;
+}
+
+.token[data-kind="seal-won"] .sealStar {
+  fill: var(--color-bg-base);
+  stroke: none;
+}
+
+.token[data-kind="seal-won"] {
+  transform: rotate(-12deg);
+}
+
+.token[data-kind="seal-open"] .sealRim {
+  stroke: var(--color-text-muted);
+  stroke-dasharray: 3 2.4;
+}
+
+.token[data-kind="seal-open"] .sealRing {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+/* Flourishes, only set when motion is allowed; the duration still follows
+   the animation speed preference. A seal just won is stamped down; a token
+   just earned drops in. */
+.token[data-fresh][data-kind="seal-won"] {
+  animation: stamp calc(500ms * var(--motion-scale)) cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+
+.token[data-fresh]:not([data-kind="seal-won"]) {
+  animation: drop calc(450ms * var(--motion-scale)) cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.8) rotate(-30deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-12deg);
+  }
+  100% {
+    transform: rotate(-12deg);
+  }
+}
+
+@keyframes drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-60%) scale(0.8);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* Pile captions: a manila hang tag, pointed end left with its hole. */
+
+.tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.tagShape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tagShape path {
+  fill: color-mix(in srgb, var(--color-card-back) 18%, var(--color-bg-elevated));
+  stroke: var(--color-border-bright);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.tagHole {
+  position: absolute;
+  left: var(--space-2);
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--color-bg-base);
+  box-shadow: 0 0 0 1px var(--color-border-bright);
+}
+
+.tagName,
+.tagCount {
+  position: relative;
+}
+
+.tagCount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--color-text-primary);
+}

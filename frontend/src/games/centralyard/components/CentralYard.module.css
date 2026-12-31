@@ -11,7 +11,6 @@
   padding: var(--space-1) var(--space-2);
 }
 
-.slotLabel,
 .zoneTitle {
   font-size: var(--text-2xs);
   letter-spacing: 0.14em;
@@ -37,7 +36,7 @@
 }
 
 /* Keep pile captions clear of the kit's count badges. */
-.pileSlot > .slotLabel {
+.pileTag {
   margin-top: var(--space-1);
 }
 
@@ -105,18 +104,6 @@
   gap: var(--space-1);
 }
 
-.seal {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--color-border-bright);
-}
-
-.seal[data-won] {
-  background: var(--color-interactive);
-  border-color: var(--color-interactive);
-}
-
 /* Earned tokens and counters under the name. */
 .earned {
   display: flex;
@@ -131,11 +118,6 @@
   flex-direction: column;
   align-items: center;
   gap: var(--space-1);
-}
-
-/* Keep the caption clear of the kit's count badge. */
-.favors > .slotLabel {
-  margin-top: var(--space-1);
 }
 
 /* Across the table: plate, hidden fan dipping over the rail, favors. The
@@ -162,7 +144,7 @@
   margin-bottom: calc(var(--gt-top-in) + var(--space-1));
 }
 
-.seat[data-position="top"] .favors > .slotLabel {
+.seat[data-position="top"] .favors > .pileTag {
   display: none;
 }
 
@@ -219,40 +201,6 @@
   display: flex;
   justify-content: flex-start;
   padding-bottom: var(--space-2);
-}
-
-.tokenList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tokenList:empty {
-  display: none;
-}
-
-.token,
-.bonusToken {
-  --cy-accent: var(--color-interactive);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--cy-accent) 22%, var(--color-bg-elevated));
-  border: 2px solid var(--cy-accent);
-}
-
-.bonusToken {
-  border-style: dashed;
-  border-radius: var(--radius-md);
 }
 
 .stepper {
@@ -321,52 +269,23 @@
   opacity: 0.45;
 }
 
-.stack[data-card="phone"],
-.token[data-card="phone"] {
+.stack[data-card="phone"] {
   --cy-accent: var(--color-sheet-tint-blue);
 }
-.stack[data-card="pills"],
-.token[data-card="pills"] {
+.stack[data-card="pills"] {
   --cy-accent: var(--color-success);
 }
-.stack[data-card="shiv"],
-.token[data-card="shiv"] {
+.stack[data-card="shiv"] {
   --cy-accent: var(--color-danger);
 }
-.stack[data-card="clothes"],
-.token[data-card="clothes"] {
+.stack[data-card="clothes"] {
   --cy-accent: var(--color-text-secondary);
 }
-.stack[data-card="tea"],
-.token[data-card="tea"] {
+.stack[data-card="tea"] {
   --cy-accent: var(--color-sheet-tint-green);
 }
-.stack[data-card="cigs"],
-.token[data-card="cigs"] {
+.stack[data-card="cigs"] {
   --cy-accent: var(--color-warning);
-}
-
-/* Earned tokens show only a value, so the tint alone would tell the goods
-   apart: each good also gets its own outline (shape plus border style), which
-   reads in every colour vision palette. */
-.token[data-card="phone"] {
-  border-radius: var(--radius-md);
-}
-.token[data-card="shiv"] {
-  border-width: 3px;
-  border-style: double;
-}
-.token[data-card="clothes"] {
-  border-radius: var(--radius-md);
-  border-style: dashed;
-}
-.token[data-card="tea"] {
-  border-style: dotted;
-}
-.token[data-card="cigs"] {
-  border-radius: var(--radius-md);
-  border-width: 3px;
-  border-style: double;
 }
 
 .stackTop {
@@ -571,7 +490,7 @@
   .handArea {
     grid-column: 2;
   }
-  .seatSide .slotLabel {
+  .seatSide .pileTag {
     display: none;
   }
   .piles {
@@ -579,7 +498,7 @@
     align-items: flex-start;
     gap: var(--space-5);
   }
-  .piles .slotLabel {
+  .piles .pileTag {
     display: none;
   }
   .status {

@@ -46,6 +46,7 @@ import {
   GOODS,
   type GoodName,
   GUARD,
+  isGood,
   noProgressTurnsLeft,
   YARD_CONTROL_POINTS,
 } from './types'
@@ -57,6 +58,7 @@ import {
   MARKET_ANCHOR,
   useCardIds,
 } from './useCardIds'
+import { EarnedTokens, PileTag, SealTrack } from './YardToken'
 
 interface PlayerInfo {
   id: string
@@ -269,9 +271,7 @@ export function CentralYard({
           label={t('centralyard.deckLabel', { count: state.deck_count })}
           size='sm'
         />
-        <span className={styles.slotLabel}>
-          {t('centralyard.deck')} · {state.deck_count}
-        </span>
+        <PileTag className={styles.pileTag} name={t('centralyard.deck')} count={state.deck_count} />
       </div>
       <div className={styles.pileSlot} {...testId('cy-discard')}>
         <CardZone
@@ -284,7 +284,7 @@ export function CentralYard({
           emptyLabel={t('centralyard.discardEmpty')}
           showCount={true}
         />
-        <span className={styles.slotLabel}>{t('centralyard.discard')}</span>
+        <PileTag className={styles.pileTag} name={t('centralyard.discard')} />
       </div>
     </div>
   )
@@ -716,6 +716,23 @@ function PlayerPanel({
   const goodsPoints = earned.goods.reduce((a, g) => a + g.value, 0)
   const seals = state.seals[playerId] ?? 0
   const known = isLocal ? [] : (state.known_cards[playerId] ?? [])
+  const earnedGoods = earned.goods.flatMap(g =>
+    isGood(g.good) ? [{ good: g.good, value: g.value, name: cardName(g.good) }] : [],
+  )
+  const goodsList = earnedGoods.map(g => `${g.name} ${g.value}`).join(', ')
+  const earnedLabel = [
+    earnedGoods.length > 0
+      ? `${t('centralyard.goodsEarned', { points: goodsPoints })} (${goodsList})`
+      : null,
+    ...earned.bonus.map(b =>
+      t('centralyard.bonusEarned', {
+        tier: t(`centralyard.tiers.${b.tier}`),
+        value: b.value ?? '?',
+      }),
+    ),
+  ]
+    .filter(Boolean)
+    .join('. ')
 
   const plate = (
     <header className={styles.plate}>
@@ -726,20 +743,13 @@ function PlayerPanel({
         </SeatReaction>
         <span className={styles.playerName}>{username}</span>
         {isTurn && <span className={styles.turnChip}>{t('centralyard.turn')}</span>}
-        <span
-          className={styles.seals}
-          role='img'
-          aria-label={t('centralyard.sealsLabel', { count: seals, total: state.seals_to_win })}
-          {...testId(`cy-seals-${playerId}`)}
-        >
-          {Array.from({ length: state.seals_to_win }, (_, i) => (
-            <span
-              // biome-ignore lint/suspicious/noArrayIndexKey: seals are positional slots
-              key={i}
-              className={styles.seal}
-              data-won={i < seals || undefined}
-            />
-          ))}
+        <span className={styles.seals}>
+          <SealTrack
+            count={seals}
+            total={state.seals_to_win}
+            label={t('centralyard.sealsLabel', { count: seals, total: state.seals_to_win })}
+            tid={`cy-seals-${playerId}`}
+          />
         </span>
       </span>
       <div className={styles.earned} {...testId(`cy-earned-${playerId}`)}>
@@ -748,35 +758,11 @@ function PlayerPanel({
             {t('centralyard.bot', { profile: info.bot_profile ?? '' })}
           </span>
         )}
-        <ul
-          className={styles.tokenList}
-          aria-label={t('centralyard.goodsEarned', { points: goodsPoints })}
-        >
-          {earned.goods.map((g, i) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
-              key={i}
-              className={styles.token}
-              data-card={cardKey(g.good)}
-              title={cardName(g.good)}
-            >
-              {g.value}
-            </li>
-          ))}
-          {earned.bonus.map((b, i) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
-              key={`b${i}`}
-              className={styles.bonusToken}
-              aria-label={t('centralyard.bonusEarned', {
-                tier: t(`centralyard.tiers.${b.tier}`),
-                value: b.value ?? '?',
-              })}
-            >
-              {b.value ?? '?'}
-            </li>
-          ))}
-        </ul>
+        <EarnedTokens
+          goods={earnedGoods}
+          bonus={earned.bonus.map(b => String(b.value ?? '?'))}
+          label={earnedLabel}
+        />
         <span className={styles.chip}>
           {t('centralyard.visiblePoints', { points: goodsPoints, bonus: earned.bonus.length })}
         </span>
@@ -804,9 +790,11 @@ function PlayerPanel({
         emptyLabel={t('centralyard.favorsEmpty')}
         showCount={true}
       />
-      <span className={styles.slotLabel}>
-        {t('centralyard.favors')} · {state.favors[playerId] ?? 0}
-      </span>
+      <PileTag
+        className={styles.pileTag}
+        name={t('centralyard.favors')}
+        count={state.favors[playerId] ?? 0}
+      />
     </div>
   )
 

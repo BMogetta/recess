@@ -54,6 +54,9 @@ export const TERRAIN_CARDS: readonly string[] = ['ORD_BLIZZARD', 'ORD_TRENCH']
 /** @package */
 export const POST_COUNT = 9
 
+/** Posts that win by majority (any 5; 3 adjacent also win). @package */
+export const MAJORITY_POSTS = 5
+
 /** Formation tiers strongest first, as the engine names them. @package */
 export const TIERS = ['color_run', 'same_value', 'color', 'run', 'sum'] as const
 

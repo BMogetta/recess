@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
+import { useSettledCount } from '@/hooks/useSettledCount'
 import styles from './AccessToken.module.css'
 
 /** @package */
@@ -76,15 +77,7 @@ interface TrackProps {
  */
 export function AccessTokenTrack({ count, total, label, size = 'md' }: TrackProps) {
   const reduced = useReducedMotionPreference()
-  const [settled, setSettled] = useState(count)
-  useEffect(() => {
-    if (count <= settled) {
-      if (count !== settled) setSettled(count)
-      return
-    }
-    const id = window.setTimeout(() => setSettled(count), FRESH_MS)
-    return () => window.clearTimeout(id)
-  }, [count, settled])
+  const settled = useSettledCount(count, FRESH_MS)
 
   const a11y = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true as const }
   return (
