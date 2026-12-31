@@ -1,9 +1,9 @@
 # Design: single-player rooms
 
-Status: steps 1 (#779, backend core) and 4 (#782, lobby and room page) of
-the [rollout](#rollout) implemented; the other steps are design. Tracking issue: #762. Notes marked
-"Implemented:" record where the code settled a detail this design left
-open.
+Status: steps 1 (#779, backend core), 2 (#780, idle solo sessions) and 4
+(#782, lobby and room page) of the [rollout](#rollout) implemented; the
+other steps are design. Tracking issue: #762. Notes marked "Implemented:"
+record where the code settled a detail this design left open.
 Implementation issues: see [Rollout](#rollout).
 
 Every game today needs at least two seats, and the lobby, room and session
@@ -277,6 +277,11 @@ player chose to play alone.
   `SoloAbandonedResult` with `ended_by = timeout` and the `cooperative`
   outcome, publishes `game.session.finished` through the outbox and
   broadcasts `game_over`, like every other finish path.
+  Implemented: `Service.RunSoloIdleExpiry`, every 5 minutes on every
+  replica. The finish is `store.FinishIdleSoloSession`, one compare-and-set
+  that also re-checks the last move against the cutoff, so a move that
+  lands between the listing and the finish keeps the run open.
+  `SOLO_IDLE_EXPIRY` is a Go duration (`config.EnvDuration`).
 - The ready handshake stays. A ready timeout in a solo session records
   `SoloAbandonedResult` (as `cooperativeReadyTimeout` does for cooperative
   games), so the result shape stays a team result; it is `ready_timeout`, an
