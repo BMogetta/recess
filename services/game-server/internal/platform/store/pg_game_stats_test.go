@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/recess/game-server/internal/platform/store"
 )
 
@@ -118,6 +120,14 @@ func TestPlayerStats_SoloRunsApart(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	owner, guest, room := setupRoom(t, s)
+	// Every session ends before the next starts: a room holds at most one
+	// active session.
+	finish := func(id uuid.UUID) {
+		t.Helper()
+		if err := s.FinishSession(ctx, id); err != nil {
+			t.Fatalf("FinishSession: %v", err)
+		}
+	}
 
 	table := func(ownerOutcome, guestOutcome store.Outcome) {
 		t.Helper()
@@ -137,6 +147,7 @@ func TestPlayerStats_SoloRunsApart(t *testing.T) {
 		if _, err := s.CreateGameResult(ctx, params); err != nil {
 			t.Fatalf("CreateGameResult table: %v", err)
 		}
+		finish(session.ID)
 	}
 	solo := func(outcome store.Outcome, endedBy store.EndedBy, team store.TeamResult) {
 		t.Helper()
@@ -151,6 +162,7 @@ func TestPlayerStats_SoloRunsApart(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("CreateGameResult solo: %v", err)
 		}
+		finish(session.ID)
 	}
 
 	// Oldest first: W, solo completed 7, solo surrender 9, W, L, W,
