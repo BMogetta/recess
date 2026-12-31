@@ -45,6 +45,7 @@ planner units, lower is better):
 | `CountRoomMessages` (chat-service) | `idx_room_messages_room_created` | 340 | 747 |
 | `GetDMHistory` (chat-service) | either `idx_direct_messages_*` | 13 | 1040 |
 | `GetUnreadDMCount` (chat-service) | `idx_direct_messages_receiver_sender` | 40 | 783 |
+| `MarkDMConversationRead` (chat-service) | either `idx_direct_messages_*` | 8 | 858 |
 | `ListDMConversations` (chat-service) | both `idx_direct_messages_*` | 76 | 859 |
 | `List` inbox (notification-service) | `idx_notifications_player_created` | 40 | 835 |
 | `CountNotifications` (notification-service) | `idx_notifications_player_created` | 40 | 835 |

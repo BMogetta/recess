@@ -7,7 +7,7 @@ import * as F from './fixtures'
 // so real pages render without a server and without any code changes.
 // ---------------------------------------------------------------------------
 
-type Route = [method: string, pattern: RegExp, body: () => unknown]
+type Route = [method: string, pattern: RegExp, body: (path: string) => unknown]
 
 const id = '[^/?]+'
 
@@ -32,7 +32,7 @@ export const ROUTES: Route[] = [
   ['GET', new RegExp(`^/api/v1/players/${id}/notifications`), () => F.NOTIFICATIONS],
   ['GET', new RegExp(`^/api/v1/players/${id}/dm/unread$`), () => ({ count: 2 })],
   ['GET', new RegExp(`^/api/v1/players/${id}/dm/conversations$`), () => F.DM_CONVERSATIONS],
-  ['GET', new RegExp(`^/api/v1/players/${id}/dm/${id}$`), () => F.DM_HISTORY],
+  ['GET', new RegExp(`^/api/v1/players/${id}/dm/${id}(\\?|$)`), path => F.dmHistoryPage(path)],
   ['GET', new RegExp(`^/api/v1/players/${id}/friends/pending$`), () => F.FRIENDS_PENDING],
   ['GET', new RegExp(`^/api/v1/players/${id}/friends$`), () => F.FRIENDS],
   ['GET', new RegExp(`^/api/v1/players/${id}/friend-games$`), () => F.FRIEND_GAMES],
@@ -71,7 +71,7 @@ export function resolveMock(method: string, url: string): { status: number; body
   const path = url.replace(/^https?:\/\/[^/]+/, '')
   const m = method.toUpperCase()
   for (const [routeMethod, pattern, body] of ROUTES) {
-    if (routeMethod === m && pattern.test(path)) return { status: 200, body: body() }
+    if (routeMethod === m && pattern.test(path)) return { status: 200, body: body(path) }
   }
   if (m !== 'GET') return { status: 200, body: {} }
   return { status: 404, body: { error: 'not_found' } }

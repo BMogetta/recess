@@ -144,15 +144,23 @@ export const dm = {
       }),
     )
   },
-  history: (playerA: string, playerB: string) =>
-    validatedRequest(getDmHistoryResponseSchema, `/players/${playerA}/dm/${playerB}`),
+  history: (
+    playerA: string,
+    playerB: string,
+    { before, limit = 50 }: { before?: string; limit?: number } = {},
+  ) => {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (before) params.set('before', before)
+    return validatedRequest(
+      getDmHistoryResponseSchema,
+      `/players/${playerA}/dm/${playerB}?${params}`,
+    )
+  },
   unreadCount: (playerId: string) =>
     validatedRequest(getDmUnreadCountResponseSchema, `/players/${playerId}/dm/unread`),
-  markRead: (callerId: string, messageId: string) =>
-    request<void>(`/dm/${messageId}/read`, {
-      method: 'POST',
-      body: JSON.stringify({ player_id: callerId }),
-    }),
+  /** Marks every unread message from otherId to playerId read, past any history page. */
+  markConversationRead: (playerId: string, otherId: string) =>
+    request<void>(`/players/${playerId}/dm/${otherId}/read`, { method: 'POST' }),
   report: (callerId: string, playerA: string, playerB: string, messageId: string) => {
     const body: ReportDmRequest = { message_id: messageId }
     return request<void>(`/players/${playerA}/dm/${playerB}/report`, {
