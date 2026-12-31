@@ -319,7 +319,7 @@ for achievements; `cooperative` is not a win, a loss or a draw, so win
 counts and win streaks are left alone.
 
 Published exactly once for every session that ends with a `game_results`
-row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
+row (at most one per session: `UNIQUE (session_id)`): normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
 (`timeout`), ready-handshake timeout (`ready_timeout`) and admin
 force-close (`admin`), in every mode. Both `ready_timeout` and `admin` are
 aborted sessions (`GameSessionFinished.Aborted()`): rating-service and

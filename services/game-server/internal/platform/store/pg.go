@@ -807,6 +807,14 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 		in.outcome, in.score, in.maxScore,
 	)
 	if err := row.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
+		if isResultExists(err) {
+			// The session already has its result: another finish path won.
+			// The statement failed, so the caller's transaction is aborted;
+			// every finish path rolls back on this error. Matching the
+			// constraint error, not ON CONFLICT, keeps the insert working on a
+			// database the migration has not reached yet.
+			return GameResult{}, fmt.Errorf("CreateGameResult: %w", ErrSessionFinished)
+		}
 		return GameResult{}, fmt.Errorf("CreateGameResult insert result: %w", err)
 	}
 	gr.Team = in.result()
@@ -830,6 +838,13 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	return gr, nil
 }
 
+
+// isResultExists reports whether err is the unique violation of
+// game_results_session_id_key: the session already has a result.
+func isResultExists(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "game_results_session_id_key"
+}
 
 // teamColumns maps the nullable team_* columns of game_results. They are all
 // NULL for competitive games and all set for cooperative ones.
