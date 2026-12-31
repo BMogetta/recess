@@ -6,9 +6,19 @@ import { useSocketStore } from '@/stores/socketStore'
 import { useQueueEvents } from '../useQueueEvents'
 
 const navigate = vi.fn()
+const status = vi.fn()
+const playUiSound = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
+}))
+
+vi.mock('../../api', () => ({
+  queue: { status: () => status() },
+}))
+
+vi.mock('@/lib/sfx', () => ({
+  playUiSound: (name: string) => playUiSound(name),
 }))
 
 type Listener = (event: WsEvent) => void
@@ -36,6 +46,13 @@ function setup() {
   return emit
 }
 
+/** Mounts the hook and lets its initial status read (idle) settle. */
+async function setupSettled() {
+  const emit = setup()
+  await act(async () => {})
+  return emit
+}
+
 const matchFound: WsEvent = {
   type: 'match_found',
   payload: { match_id: 'm1', quality: 1, timeout: 30 },
@@ -44,6 +61,9 @@ const matchFound: WsEvent = {
 describe('useQueueEvents', () => {
   beforeEach(() => {
     navigate.mockReset()
+    playUiSound.mockReset()
+    status.mockReset()
+    status.mockResolvedValue({ status: 'idle' })
     useQueueStore.getState().clearQueue()
   })
 
@@ -87,5 +107,72 @@ describe('useQueueEvents', () => {
     act(() => emit(matchFound))
     act(() => emit(event))
     expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.Idle)
+  })
+
+  it('reads the status once on mount, in case the socket opened first', async () => {
+    status.mockResolvedValue({ status: 'match_found', match_id: 'm9' })
+    await setupSettled()
+    expect(status).toHaveBeenCalledTimes(1)
+    expect(useQueueStore.getState().matchId).toBe('m9')
+  })
+
+  it('shows a proposal made while the socket was down on reconnect', async () => {
+    const emit = await setupSettled()
+    act(() =>
+      emit({ type: 'queue_joined', payload: { match_id: 'm0', reason: 'opponent_declined' } }),
+    )
+    status.mockResolvedValue({
+      status: 'match_found',
+      match_id: 'm1',
+      accepted: false,
+      expires_in_secs: 12,
+    })
+    await act(async () => emit({ type: 'ws_connected', payload: null }))
+
+    expect(status).toHaveBeenCalledTimes(2)
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+    expect(useQueueStore.getState().matchId).toBe('m1')
+    expect(playUiSound).toHaveBeenCalledWith('match_found')
+  })
+
+  it('does not replay the sound for a proposal already shown', async () => {
+    const emit = await setupSettled()
+    act(() => emit(matchFound))
+    playUiSound.mockReset()
+    status.mockResolvedValue({ status: 'match_found', match_id: 'm1' })
+    await act(async () => emit({ type: 'ws_connected', payload: null }))
+    expect(useQueueStore.getState().matchId).toBe('m1')
+    expect(playUiSound).not.toHaveBeenCalled()
+  })
+
+  it('plays the sound once when the status read beats the match_found event', async () => {
+    const emit = await setupSettled()
+    status.mockResolvedValue({ status: 'match_found', match_id: 'm1' })
+    await act(async () => emit({ type: 'ws_connected', payload: null }))
+    act(() => emit(matchFound))
+    expect(playUiSound).toHaveBeenCalledTimes(1)
+    expect(useQueueStore.getState().matchId).toBe('m1')
+  })
+
+  it('keeps an event that arrived while the status was in flight', async () => {
+    const emit = await setupSettled()
+    let resolve: (v: unknown) => void = () => {}
+    status.mockReturnValue(
+      new Promise(r => {
+        resolve = r
+      }),
+    )
+    act(() => emit({ type: 'ws_connected', payload: null }))
+    act(() => emit(matchFound))
+    await act(async () => resolve({ status: 'idle' }))
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+  })
+
+  it('ignores a failed status read', async () => {
+    const emit = await setupSettled()
+    act(() => emit(matchFound))
+    status.mockRejectedValue(new Error('offline'))
+    await act(async () => emit({ type: 'ws_connected', payload: null }))
+    expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
   })
 })

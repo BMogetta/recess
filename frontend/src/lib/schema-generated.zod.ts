@@ -407,6 +407,9 @@ export type GetPlayerStatsResponse = z.infer<typeof getPlayerStatsResponseSchema
 export const getQueueCooldownResponseSchema = z.object({ "retry_after_secs": z.number().int().gte(0).describe("Seconds left; 0 when the player may queue now."), "reason": z.enum(["no_show","declines"]).describe("no_show: missed the ready check of a ranked game. declines: declined or let expire too many match proposals. Absent with no cooldown.").optional() }).strict().describe("How long the player must wait before joining the ranked queue again: the longer of a no-show cooldown and a decline ban.")
 export type GetQueueCooldownResponse = z.infer<typeof getQueueCooldownResponseSchema>
 
+export const getQueueStatusResponseSchema = z.object({ "status": z.enum(["idle","queued","match_found","resolving"]).describe("idle: not queued and no proposal to confirm. queued: waiting for an opponent. match_found: a proposal waits for the caller's answer. resolving: the caller's proposal is over but its outcome (match_ready, queue_joined or match_cancelled) has not been sent yet; keep the current state."), "joined_at": z.string().datetime({ offset: true }).describe("When the caller joined the queue (kept across a re-queue after a failed proposal). Only with queued.").optional(), "match_id": z.string().uuid().describe("The proposal to accept or decline. Only with match_found.").optional(), "accepted": z.boolean().describe("Whether the caller already accepted the proposal. Only with match_found.").optional(), "expires_in_secs": z.number().int().gte(1).describe("Seconds left to answer the proposal. Only with match_found.").optional() }).strict().describe("The caller's own ranked queue state. Clients read it on load and after a reconnect to recover a match proposal they missed.")
+export type GetQueueStatusResponse = z.infer<typeof getQueueStatusResponseSchema>
+
 export const getRatingHistoryResponseSchema = z.object({
   "player_id": z.string(),
   "game_id": z.string(),

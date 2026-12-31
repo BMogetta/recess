@@ -14,10 +14,11 @@ import (
 )
 
 // The queue's Redis traffic, run as the match-service ACL user documented in
-// shared/redis-keymap.md: enqueue, proposal, accept, decline strikes and the
-// ban they lead to, the expiry task, platform bans, session clearing,
-// backfill reservations (including the bot activation it enqueues on the
-// bot's queue) and their release. The server must refuse nothing.
+// shared/redis-keymap.md: enqueue, proposal, the status read, accept,
+// decline strikes and the ban they lead to, the expiry task, platform bans,
+// session clearing, backfill reservations (including the bot activation it
+// enqueues on the bot's queue) and their release. The server must refuse
+// nothing.
 func TestQueue_RunsAsMatchServiceACLUser(t *testing.T) {
 	if testing.Short() {
 		t.Skip("requires docker")
@@ -58,6 +59,9 @@ func TestQueue_RunsAsMatchServiceACLUser(t *testing.T) {
 	// session finishes and the guard is cleared.
 	a, b := uuid.New(), uuid.New()
 	m := propose(a, b)
+	if info, err := svc.Status(ctx, a); err != nil || info.Status != StateMatchFound {
+		t.Fatalf("Status = %+v, %v; want match_found", info, err)
+	}
 	for _, p := range []uuid.UUID{a, b} {
 		if err := svc.Accept(ctx, p, m); err != nil {
 			t.Fatalf("accept %s: %v", p, err)
@@ -113,6 +117,9 @@ func TestQueue_RunsAsMatchServiceACLUser(t *testing.T) {
 	h := uuid.New()
 	if _, err := svc.Enqueue(ctx, h); err != nil {
 		t.Fatalf("enqueue human: %v", err)
+	}
+	if info, err := svc.Status(ctx, h); err != nil || info.Status != StateQueued {
+		t.Fatalf("Status = %+v, %v; want queued", info, err)
 	}
 	svc.BackfillScan(ctx)
 	if n, err := admin.Exists(ctx, keyBackfillPair+bot.String()).Result(); err != nil || n != 1 {

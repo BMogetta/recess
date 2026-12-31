@@ -216,6 +216,14 @@ ranked game that was played (not aborted). During the cooldown
 and `GET /api/v1/queue/cooldown` returns the longer of the two waits, which
 the ranked panel shows as a countdown instead of the Find Match button.
 
+Reconnects: queue events go out once over the player channel, so a client
+whose socket was down when `match_found` was published would never see the
+prompt and the proposal would expire as a timeout. On every `ws_connected`
+the frontend reads `GET /api/v1/queue/status`, the caller's own state read
+in one Lua script from `queue:player_match:`, the pending record and its TTL,
+and `queue:ranked` with `queue:meta:`, and applies it to the queue store
+(`syncStatus`, dropped if a queue event arrived meanwhile).
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `MATCHMAKER_TICK_INTERVAL` | `5s` | How often each instance runs a tick (Go duration, must be positive) |

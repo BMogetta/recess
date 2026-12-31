@@ -133,6 +133,7 @@ echo ""
 # -- match-service (priority 50) ----------------------------------------------
 echo "match-service (queue):"
 check     "POST /api/v1/queue"            401 POST "/api/v1/queue"
+check     "GET /api/v1/queue/status"      401 GET "/api/v1/queue/status"
 check     "DELETE /api/v1/queue/players/{id}/state" 401 DELETE "/api/v1/queue/players/$FAKE_UUID/state"
 echo ""
 

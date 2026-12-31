@@ -154,7 +154,7 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 - **Read by:** `Enqueue()` (`ZSCORE`, already queued); `proposeMatches()` →
   `ZRANGE ... WITHSCORES` snapshot fed to the in-memory matchmaker;
   `BackfillScan()`; bot-runner (`ZSCORE`, drops an activation whose human
-  left the queue)
+  left the queue); the status script (`ZSCORE`, `GET /api/v1/queue/status`)
 - **Purpose:** Matchmaking pool ordered by MMR.
 - **Note:** A player's position can be checked with `ZRANK queue:ranked {player_id}`.
 
@@ -176,6 +176,9 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 - **Set by:** `Enqueue()` and re-queues, in the same script as the `ZADD`.
   A re-queue keeps the original `joined_at`.
 - **Deleted by:** `Dequeue()` and the proposal script
+- **Read by:** the matchmaking tick, `BackfillScan`, and the status script
+  (`joined_at` of a `queued` answer; a queue entry without metadata reads as
+  `idle`)
 - **Purpose:** `joined_at` drives wait-time MMR expansion and the backfill
   threshold.
 
@@ -202,6 +205,10 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
   claims the match atomically (reads and deletes the pending and shadow
   records in one step), so exactly one path resolves it. Accept writes only
   while the record exists, so it never recreates a resolved record.
+- **Read by:** the status script (`HGET` of the player fields and the
+  caller's accept flag, `TTL` for `expires_in_secs`). Its key comes from
+  `queue:player_match:`, read in the same script, so it is not passed in
+  `KEYS` (match-service uses one Redis node).
 - **Purpose:** Match confirmation handshake. Both players must accept within
   the window. On a decline or expiry, an opponent who had accepted goes back
   to the queue with `mmr_*` and `joined_*` (a backfill bot is not re-queued);
@@ -238,7 +245,9 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 - **Set by:** the proposal script, atomically with the pending record
 - **Read by:** `Enqueue()`: a player with this key gets 409 instead of being
   queued a second time; the `player.banned` consumer, to find the proposal
-  to cancel
+  to cancel; the status script (`GET /api/v1/queue/status`), which reports
+  `match_found` while the pending record it points at is live and names the
+  caller, and `resolving` otherwise
 - **Deleted by:** accept (after the match starts or fails), decline, the
   expiry task, or a platform ban. Deleted only if it still holds the
   resolved match ID.
