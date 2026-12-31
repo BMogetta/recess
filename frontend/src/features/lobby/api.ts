@@ -4,6 +4,7 @@ import type { AcceptMatchRequest, DeclineMatchRequest } from '@/lib/schema-gener
 import {
   gameInfoSchema,
   getLeaderboardResponseSchema,
+  getQueueCooldownResponseSchema,
   joinQueueResponseSchema,
 } from '@/lib/schema-generated.zod'
 
@@ -35,6 +36,8 @@ export const queue = {
       method: 'POST',
       body: JSON.stringify({ player_id: playerId }),
     }),
+  /** How long the player must wait before queueing again (0 when they may queue now). */
+  cooldown: () => validatedRequest(getQueueCooldownResponseSchema, '/queue/cooldown'),
   leave: (playerId: string) =>
     request<void>('/queue', {
       method: 'DELETE',

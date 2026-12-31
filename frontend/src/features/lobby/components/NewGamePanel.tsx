@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useFlag, useFlagsStatus } from '@unleash/proxy-client-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
 import { rooms } from '@/features/room/api'
@@ -15,6 +15,7 @@ import { testId } from '@/utils/testId'
 import { RANKED_GAME_ID } from '../gameShowcase'
 import { GameShowcase } from './GameShowcase'
 import styles from './NewGamePanel.module.css'
+import { QueueCooldown } from './QueueCooldown'
 
 type Tab = 'casual' | 'ranked'
 
@@ -90,6 +91,36 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
       }),
   })
 
+  // Ranked play exists for one game only. While a search or a match proposal
+  // is live the ranked panel is forced open on any game, so the player can
+  // always cancel, accept or decline.
+  const queueLive = queueStatus !== 'idle'
+  const showModes = effectiveGame === RANKED_GAME_ID || queueLive
+  const mode: Tab = queueLive ? 'ranked' : showModes ? tab : 'casual'
+
+  // A no-show or decline cooldown keeps the player out of the queue; it is
+  // shown with a countdown instead of the Find Match button.
+  const cooldownKey = keys.queueCooldown(player.id)
+  const cooldown = useQuery({
+    queryKey: cooldownKey,
+    queryFn: () => queue.cooldown(),
+    enabled: mode === 'ranked' && !queueLive,
+    staleTime: 0,
+  })
+  const [cooldownOver, setCooldownOver] = useState(false)
+  const cooldownSecs = cooldown.data?.retry_after_secs ?? 0
+  const cooldownEndsAt = cooldown.dataUpdatedAt + cooldownSecs * 1000
+  const cooldownReason = cooldown.data?.reason
+  const coolingDown = cooldownSecs > 0 && !!cooldownReason && !cooldownOver
+  const refetchCooldown = cooldown.refetch
+  useEffect(() => {
+    if (cooldown.dataUpdatedAt) setCooldownOver(false)
+  }, [cooldown.dataUpdatedAt])
+  const onCooldownExpired = useCallback(() => {
+    setCooldownOver(true)
+    refetchCooldown()
+  }, [refetchCooldown])
+
   const joinQueue = useMutation({
     mutationFn: () => queue.join(player.id),
     onSuccess: res => setQueued(Date.now(), res.estimated_wait_secs),
@@ -97,6 +128,10 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
       // The server still has us queued (e.g. after a page reload wiped the
       // store): show the search so the player can see it and cancel.
       if (isAlreadyQueued(err)) setQueued(Date.now(), null)
+      // A cooldown started since the panel last asked: show it.
+      if (err instanceof ApiError && err.status === 429) {
+        qc.invalidateQueries({ queryKey: cooldownKey })
+      }
     },
   })
 
@@ -131,10 +166,10 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     onError: dropGoneMatch,
   })
 
+  // The countdown explains a 429 itself; the text is the fallback when the
+  // cooldown could not be loaded.
   const queueBanned =
-    joinQueue.error instanceof ApiError &&
-    joinQueue.error.status === 429 &&
-    joinQueue.error.message === 'queue ban active'
+    joinQueue.error instanceof ApiError && joinQueue.error.status === 429 && !coolingDown
 
   const error =
     createRoom.error?.message ||
@@ -156,13 +191,6 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
     const s = (secs % 60).toString().padStart(2, '0')
     return `${m}:${s}`
   }
-
-  // Ranked play exists for one game only. While a search or a match proposal
-  // is live the ranked panel is forced open on any game, so the player can
-  // always cancel, accept or decline.
-  const queueLive = queueStatus !== 'idle'
-  const showModes = effectiveGame === RANKED_GAME_ID || queueLive
-  const mode: Tab = queueLive ? 'ranked' : showModes ? tab : 'casual'
 
   return (
     <section className={styles.section} aria-labelledby={titleId}>
@@ -237,7 +265,15 @@ export function NewGamePanel({ gameList, effectiveGame, onGameChange, disabled }
 
           {mode === 'ranked' && (
             <div className={styles.rankedBody}>
-              {queueStatus === 'idle' && (
+              {queueStatus === 'idle' && coolingDown && cooldownReason && (
+                <QueueCooldown
+                  reason={cooldownReason}
+                  endsAt={cooldownEndsAt}
+                  onExpired={onCooldownExpired}
+                />
+              )}
+
+              {queueStatus === 'idle' && !coolingDown && (
                 <button
                   type='button'
                   {...testId('find-match-btn')}
