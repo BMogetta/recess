@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -806,6 +807,10 @@ func resolveFirstMover(policy, fixedSeatStr string, players []engine.Player) (in
 // resolveRematchFirstMover returns the seat index for a rematch game.
 // Handles all rematch policies: random, fixed, game_default, winner_first, loser_first.
 // winner_chooses and loser_chooses are not yet implemented and fall back to random.
+//
+// winner_first and loser_first read the single winner when the last result has
+// one. A result with one loser and no single winner (engine.Result.LoserID)
+// goes through oneLoserFirstMover. A draw falls back to random.
 func resolveRematchFirstMover(
 	policy string,
 	fixedSeatStr string,
@@ -816,6 +821,11 @@ func resolveRematchFirstMover(
 	switch policy {
 	case "winner_first", "loser_first":
 		if lastResult.WinnerID == nil {
+			if lastResult.LoserID != nil {
+				if seat, ok := oneLoserFirstMover(policy, roomPlayers, *lastResult.LoserID); ok {
+					return seat, nil
+				}
+			}
 			return randutil.Intn(len(enginePlayers))
 		}
 		for _, rp := range roomPlayers {
@@ -832,6 +842,25 @@ func resolveRematchFirstMover(
 	default:
 		return resolveFirstMover(policy, fixedSeatStr, enginePlayers)
 	}
+}
+
+// oneLoserFirstMover picks the first seat after a game with one loser and no
+// single winner. loser_first starts with the loser. winner_first starts with
+// the seat after the loser (wrapping past the last seat): every other player
+// won, and the next seat is deterministic, so the same result always gives the
+// same rematch order. ok is false when the loser is no longer seated, and the
+// caller falls back to random.
+func oneLoserFirstMover(policy string, roomPlayers []store.RoomPlayer, loserID uuid.UUID) (seat int, ok bool) {
+	seated := slices.Clone(roomPlayers)
+	slices.SortFunc(seated, func(a, b store.RoomPlayer) int { return a.Seat - b.Seat })
+	idx := slices.IndexFunc(seated, func(rp store.RoomPlayer) bool { return rp.PlayerID == loserID })
+	if idx < 0 {
+		return 0, false
+	}
+	if policy == "loser_first" {
+		return seated[idx].Seat, true
+	}
+	return seated[(idx+1)%len(seated)].Seat, true
 }
 
 // rotatePlayers returns a new slice with players rotated so that the player

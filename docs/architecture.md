@@ -373,6 +373,18 @@ session row lock, and only the request that removed rows resets the room and
 starts the rematch, owner or not. Only votes of players still seated count,
 so a vote left by someone who has since left never completes the set.
 
+The room setting `rematch_first_mover_policy` picks who starts the next game
+(`resolveRematchFirstMover` in the lobby package), from the stored result of
+the last finished session. `winner_first` starts with the winner and
+`loser_first` with the first other seat. After a game with one loser and no
+single winner (`game_results.loser_id`, for example Bureaucracy with three or
+more players), `loser_first` starts with the loser and `winner_first` with the
+seat after the loser, wrapping past the last seat: every other player won, and
+the next seat keeps the order deterministic (first-mover randomness is
+unseeded, so there is no room seed to draw from). A draw, or a loser who is no
+longer seated, falls back to a random seat. `winner_chooses` and
+`loser_chooses` are not implemented yet and also pick at random.
+
 A room has at most one active session (not finished, not deleted): a partial
 unique index on `game_sessions (room_id)` backs it
 (`033_one_active_session_per_room.up.sql`). Both starts, the owner's Start

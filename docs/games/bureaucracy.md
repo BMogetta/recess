@@ -119,7 +119,7 @@ The sanction is checked first, on the player who just took the card. Everyone el
 ---
 
 ## 9. Game modes and variants/settings
-One mode. The room's platform settings apply (first-mover policy, turn timer).
+One mode. The room's platform settings apply (first-mover policy, turn timer). With more than two players, the rematch policy `loser_first` starts the next game with the loser and `winner_first` with the seat after the loser (see "Rematch votes" in `docs/architecture.md`).
 
 ---
 
