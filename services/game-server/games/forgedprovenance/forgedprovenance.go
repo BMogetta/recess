@@ -605,6 +605,8 @@ func (g *ForgedProvenance) Withdraw(state engine.GameState, playerID engine.Play
 	}
 	seats := slices.Clone(w.Players)
 	current := string(state.CurrentPlayerID)
+	// An eliminated dealer has no crates: no round depends on them.
+	wasLive := w.live(p)
 
 	// The leaver's revealed tiles leave with them.
 	w.Reveals = slices.DeleteFunc(w.Reveals, func(r wireReveal) bool { return r.Owner == p })
@@ -629,36 +631,47 @@ func (g *ForgedProvenance) Withdraw(state engine.GameState, playerID engine.Play
 		w.returnTiles()
 		return w.newRound(starter)
 	}
-	switch w.Phase {
-	case phasePlacement:
+	// nextBidderFrom finds the bidder after the leaver in the seat order
+	// they were part of.
+	nextBidderFrom := func() string {
+		start := slices.Index(seats, p)
+		for k := 1; k < len(seats); k++ {
+			q := seats[(start+k)%len(seats)]
+			if w.live(q) && !slices.Contains(w.Passed, q) {
+				return q
+			}
+		}
+		return next
+	}
+	switch {
+	case !wasLive && w.Phase != phaseChooseStarter:
+		// Nothing changes for the others.
+	case w.Phase == phasePlacement:
 		if current == p {
 			current = next
 		}
-	case phaseBidding:
+	case w.Phase == phaseBidding:
 		switch {
 		case w.Bidder == p:
 			current = callOff(next)
 		case w.Bid > w.tableTotal():
 			current = callOff(w.Bidder)
-		case len(w.inBidding()) == 1:
+		case w.Bid == w.tableTotal(), len(w.inBidding()) == 1:
 			current = w.startAppraisal(w.Bidder)
 		case current == p:
-			current = w.nextBidder(p)
-			if current == p {
-				current = nextLive(&w, seats, p)
-			}
+			current = nextBidderFrom()
 		}
-	case phaseAppraisal:
+	case w.Phase == phaseAppraisal:
 		starter := w.Appraiser
 		if starter == p {
 			starter = next
 		}
 		current = callOff(starter)
-	case phaseDiscard:
+	case w.Phase == phaseDiscard:
 		if w.Appraiser == p {
 			current = w.newRound(next)
 		}
-	case phaseChooseStarter:
+	case w.Phase == phaseChooseStarter:
 		if w.Appraiser == p {
 			current = w.newRound(next)
 		}

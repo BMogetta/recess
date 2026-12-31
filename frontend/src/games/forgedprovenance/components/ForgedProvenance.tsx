@@ -519,6 +519,15 @@ function stackLabel(t: TFunction, state: ForgedProvenanceState, p: string, name:
   const parts = [
     t('forgedprovenance.stackOf', { name: name(p), count: state.stack_counts[p] ?? 0 }),
   ]
+  // The owner's own face-down crates, which only the owner's view carries.
+  const own = state.stacks[p] ?? []
+  if (own.length > 0) {
+    parts.push(
+      t('forgedprovenance.ownStack', {
+        list: own.map(tile => t(`forgedprovenance.tiles.${tile}`)).join(', '),
+      }),
+    )
+  }
   if (revealed.length > 0) {
     parts.push(
       t('forgedprovenance.revealedList', {

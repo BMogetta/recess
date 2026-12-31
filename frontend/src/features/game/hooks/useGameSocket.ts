@@ -8,7 +8,12 @@ import { notifyTurn } from '@/lib/turn-notifier'
 import type { GatewaySocket, WsPayloadMoveResult } from '@/lib/ws'
 import { useAppStore } from '@/stores/store'
 import type { SessionCache } from '../api/session-cache'
-import { asSimultaneousCommit, asSimultaneousPhase, mergeCommit } from '../simultaneous-phase'
+import {
+  asSimultaneousCommit,
+  asSimultaneousPhase,
+  keepOwnMove,
+  mergeCommit,
+} from '../simultaneous-phase'
 import { asTeamResult, type TeamResult } from '../team-result'
 import type { PauseResumeState } from './usePauseResume'
 import type { RematchState } from './useRematch'
@@ -83,7 +88,8 @@ export function useGameSocket({
       }
 
       if (type === 'move_applied') {
-        const phase = asSimultaneousPhase(payload.phase)
+        const localId = useAppStore.getState().player?.id
+        const phase = keepOwnMove(current?.phase, asSimultaneousPhase(payload.phase), localId)
         qc.setQueryData(keys.session(sessionId), {
           session: payload.session,
           state: payload.state,
@@ -92,7 +98,6 @@ export function useGameSocket({
         })
         // Notify if it's now the local player's turn (or they owe a move in
         // a simultaneous phase) and the tab is hidden.
-        const localId = useAppStore.getState().player?.id
         if (
           localId &&
           (payload.state.current_player_id === localId || phase?.pending.includes(localId))

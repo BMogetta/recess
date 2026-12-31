@@ -1464,6 +1464,7 @@
     "revealFrom_other": "Revelar la caja de arriba de la pila de {{name}} ({{count}} boca abajo)",
     "stackOf_one": "Pila de {{name}}: {{count}} caja boca abajo",
     "stackOf_other": "Pila de {{name}}: {{count}} cajas boca abajo",
+    "ownStack": "Tus cajas, de abajo hacia arriba: {{list}}",
     "revealedList": "Reveladas: {{list}}",
     "youAreOut": "Te quedaste sin cajas y fuera del juego.",
     "handEmpty": "Todas tus cajas están en la sala.",

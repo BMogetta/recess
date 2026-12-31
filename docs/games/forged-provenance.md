@@ -11,7 +11,7 @@
   - Everyone sees, for every dealer: **crates owned**, **face-down crates in the stack**, **crates in hand** and **Authentication Seals**.
   - Every **bid and pass** is public, and so is every crate **revealed** during an appraisal.
   - **Which crate a dealer lost** is known only to that dealer, including when it was the Cursed Forgery.
-- **Randomness:** the random crate loss is drawn on the server from a per-game seed that clients never see, so replaying the same moves reproduces the same game.
+- **Randomness:** the random crate loss is drawn on the server from a per-game seed stored in the game state, so the stored seed and the move log reproduce the game. Clients never see the seed while the game runs.
 
 ---
 
@@ -138,7 +138,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 3. **Can I place my Cursed Forgery and bid?** Yes, but you reveal your own stack first; if the forgery is within the bid you fail on it.
 4. **What does an eliminated dealer do?** Nothing, except choose the next starting dealer when their own Cursed Forgery put them out.
 5. **Turn timer:** whatever the room's timeout penalty, the timer plays a default for the phase: a crate at random from the hand in the opening and in a discard (a fixed choice would tell rivals what the dealer holds), the lowest bid (1) in placement, a pass in the bidding, the next rival stack clockwise with crates in an appraisal, and the next seat as the starter. There is no turn to skip, and a forfeit would end the game for every dealer.
-6. **Leaving the table (surrender):** the dealer is out for good and their crates leave unseen. A round whose auction depended on them is called off and a new round starts: when they lead the bidding (the next seat starts), when the bid no longer fits on the table without their stack (the highest bidder starts), or during an appraisal (the appraiser starts, or the next seat if they were the appraiser). If they were the appraiser choosing a lost crate or a starter, the next seat starts the next round. If they were due to place or bid, the next seat goes on. When one dealer is left, that dealer wins.
+6. **Leaving the table (surrender):** the dealer is out for good and their crates leave unseen. A dealer already eliminated changes nothing for the others. A round whose auction depended on them is called off and a new round starts: when they lead the bidding (the next seat starts), when the bid no longer fits on the table without their stack (the highest bidder starts), or during an appraisal (the appraiser starts, or the next seat if they were the appraiser). If they were the appraiser choosing a lost crate or a starter, the next seat starts the next round. If they were due to place or bid, the next seat goes on. If the bid now equals the crates on the table, the bidding ends and the appraisal starts. When one dealer is left, that dealer wins.
 
 ---
 
@@ -148,7 +148,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 1. **Simultaneous opening:** the opening is the platform's simultaneous phase. `SimultaneousPlayers` lists the live dealers who have not placed, in seat order; the state records each placement as it is applied at the reveal, so `ApplyMove` accepts the moves in any order the runtime sends them. A placement is final (the platform's commit rule); the UI asks for a crate and then a separate Place button.
 2. **Own stack revealed by the server:** revealing the own stack involves no choice, so the move that makes a dealer the appraiser also reveals their stack, top first, stopping on a forgery or at the bid. Only rival reveals are moves.
 3. **No choice, no dialog:** after the own Cursed Forgery, a dealer holding a single kind of crate (only the forgery, so one crate) loses it at once. This reveals nothing: their crates owned count is public.
-4. **Random loss:** drawn from the hidden game seed and the round, so replays reproduce it; clients never receive the seed.
+4. **Random loss:** drawn from the hidden game seed and the round, so the stored seed and the move log reproduce it; clients never receive the seed while the game runs.
 5. **Starter choice by an eliminated dealer:** the eliminated appraiser stays seated (`players` keeps eliminated dealers) and is the current player of the `choose_starter` phase.
 6. **Identities:** seat order assigns them. Orange has no theme suit token, so the Patron's ink is a mix of the red and amber suit tokens; every identity also has its own emblem, so hue is never the only cue.
 
@@ -156,7 +156,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 7. **What each dealer sees:** their own hand and stack, every public count (crates owned, face-down stack sizes, hand sizes, seals), every bid and pass, every revealed crate, and which crate they lost themselves. Rival hands and stacks are empty in their view; `last_appraisal.lost_tile` is empty for everyone but that appraiser; the seed is dropped.
 8. **Spectators** see only public information.
 9. **Move payloads:** the `tile` of placements, adds and discards is removed for every viewer but the mover while the game runs. Validation errors never name a crate kind, and the game writes nothing to the server log.
-10. **After the game:** finished sessions are public replays on the platform, which show every move and state in full, as for every game's hidden hands. That includes which crate each dealer lost.
+10. **After the game:** finished sessions are public replays on the platform, which show every move and state in full, as for every game's hidden hands. That includes which crate each dealer lost and the seed.
 
 ### Bots
 11. **Policy, not search:** bots play a heuristic policy through `bot.Decider` on their own filtered view, so they never read a rival's crates.

@@ -39,6 +39,21 @@ export function mergeCommit(
 }
 
 /**
+ * The phase of a move_applied, keeping the player's own committed move from
+ * the cache while the new phase still lists them as committed: a withdrawal
+ * moves the phase on and carries the other commits over, but the event never
+ * carries a move.
+ */
+export function keepOwnMove(
+  cached: SimultaneousPhase | null | undefined,
+  next: SimultaneousPhase | null,
+  playerId: string | undefined,
+): SimultaneousPhase | null {
+  if (!next || !playerId || !cached?.own_move || !next.committed.includes(playerId)) return next
+  return { ...next, own_move: cached.own_move }
+}
+
+/**
  * The phase after the local player's own commit was accepted: they move
  * from pending to committed and their move is kept, as GET /sessions/{id}
  * would return it.

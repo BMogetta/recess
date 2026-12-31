@@ -492,6 +492,41 @@ func TestWithdraw(t *testing.T) {
 			t.Fatalf("the appraisal did not run: %s", w.Phase)
 		}
 	})
+	t.Run("the dealer on the move in the bidding leaves", func(t *testing.T) {
+		st := table(t, [][]string{{R}, {R}, {R}, {R}}, [][]string{{R}, {R}, {R}, {R}}, 0)
+		st = mustApply(t, st, pid(0), bid(1))
+		st = mustApply(t, st, pid(1), bid(2))
+		st, err := game.Withdraw(st, pid(2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.CurrentPlayerID != pid(3) {
+			t.Fatalf("the turn went to %s, want p3", st.CurrentPlayerID)
+		}
+	})
+	t.Run("the bid becomes the maximum", func(t *testing.T) {
+		st := table(t, [][]string{{R}, {R}, {R}, {R}}, [][]string{{R}, {R}, {R}, {R}}, 0)
+		st = mustApply(t, st, pid(0), bid(3))
+		st, err := game.Withdraw(st, pid(2))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := wireOf(t, st); w.Phase == phaseBidding {
+			t.Fatal("the bidding went on at the maximum")
+		}
+	})
+	t.Run("an eliminated dealer leaves during an appraisal", func(t *testing.T) {
+		st := appraise(t, [][]string{{R}, {R}, {R}, {}}, [][]string{{R}, {R}, {R}, {}}, 0, 3)
+		st = edit(t, st, pid(0), func(w *wireState) { w.Eliminated = []string{sid(3)} })
+		before := wireOf(t, st)
+		st, err := game.Withdraw(st, pid(3))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := wireOf(t, st); w.Phase != phaseAppraisal || len(w.Reveals) != len(before.Reveals) {
+			t.Fatalf("the appraisal was called off: %s", w.Phase)
+		}
+	})
 	t.Run("appraisal", func(t *testing.T) {
 		st := appraise(t, [][]string{{R}, {R}, {R}, {R}}, [][]string{{R}, {R}, {R}, {R}}, 0, 3)
 		st, err := game.Withdraw(st, pid(2))

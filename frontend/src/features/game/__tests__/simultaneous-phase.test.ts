@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   asSimultaneousCommit,
   asSimultaneousPhase,
+  keepOwnMove,
   mergeCommit,
   withOwnCommit,
 } from '../simultaneous-phase'
@@ -63,6 +64,18 @@ describe('mergeCommit', () => {
   it('drops an own move of another phase', () => {
     expect(mergeCommit({ ...phase, phase_id: 2, own_move: { pick: 1 } }, next)).toEqual(next)
     expect(mergeCommit(null, next)).toEqual(next)
+  })
+})
+
+describe('keepOwnMove', () => {
+  it('keeps the own move while the player is still committed', () => {
+    const next = { ...phase, phase_id: 5, committed: ['a'], pending: ['c'] }
+    expect(keepOwnMove({ ...phase, own_move: { pick: 2 } }, next, 'a')).toEqual({
+      ...next,
+      own_move: { pick: 2 },
+    })
+    expect(keepOwnMove({ ...phase, own_move: { pick: 2 } }, next, 'c')).toEqual(next)
+    expect(keepOwnMove({ ...phase, own_move: { pick: 2 } }, null, 'a')).toBeNull()
   })
 })
 

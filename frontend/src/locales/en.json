@@ -1464,6 +1464,7 @@
     "revealFrom_other": "Reveal the top crate of {{name}}'s stack ({{count}} face down)",
     "stackOf_one": "Stack of {{name}}: {{count}} crate face down",
     "stackOf_other": "Stack of {{name}}: {{count}} crates face down",
+    "ownStack": "Your crates, bottom to top: {{list}}",
     "revealedList": "Revealed: {{list}}",
     "youAreOut": "You are out of crates and out of the game.",
     "handEmpty": "Every crate you own is on the floor.",
