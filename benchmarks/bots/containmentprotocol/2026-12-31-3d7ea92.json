@@ -1,0 +1,1429 @@
+{
+ "schema_version": 1,
+ "game": "containmentprotocol",
+ "started_at": "2026-12-31T00:54:20Z",
+ "commit": "3d7ea920f1c9549d3c1b67097ec3f0583e43737e",
+ "go_version": "go1.26.12",
+ "seed": 1,
+ "deals": 20,
+ "table_size": 3,
+ "settings": {
+  "variant": "base"
+ },
+ "workers": 4,
+ "duration_seconds": 36,
+ "model": {
+  "name": "cooperative",
+  "scale": "success_rate",
+  "anchor": "",
+  "prior_games": 0,
+  "bootstrap": 1000,
+  "ci_level": 0.95
+ },
+ "configurations": [
+  {
+   "name": "random",
+   "kind": "random"
+  },
+  {
+   "name": "greedy",
+   "kind": "greedy"
+  },
+  {
+   "name": "policy",
+   "kind": "bot",
+   "group": "policy",
+   "profile": "medium",
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  }
+ ],
+ "games": [
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 23,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2.4090000000000003,
+    2.1639999999999997,
+    1.972
+   ],
+   "decisions": [
+    8,
+    8,
+    7
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.325,
+    0.31,
+    0.8999999999999999
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 39,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3.6590000000000003,
+    4.465,
+    3.7140000000000004
+   ],
+   "decisions": [
+    13,
+    13,
+    13
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.3439999999999999,
+    0.7550000000000001,
+    0.64
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.819,
+    1.613,
+    2.537
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 12,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.667,
+    1.177,
+    1.238
+   ],
+   "decisions": [
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.345,
+    1.2309999999999999,
+    1.5499999999999998
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.014,
+    1.385,
+    0.826
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 11,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.644,
+    0.996,
+    1.101
+   ],
+   "decisions": [
+    4,
+    4,
+    3
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 19,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.613,
+    1.6560000000000001,
+    2.6
+   ],
+   "decisions": [
+    7,
+    6,
+    6
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.616,
+    1.575,
+    0.871
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 16,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.093,
+    1.432,
+    1.039
+   ],
+   "decisions": [
+    6,
+    5,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.293,
+    0.357,
+    0.869
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.192,
+    0.947,
+    1.616
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 31,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3.1819999999999995,
+    3.1060000000000003,
+    2.5089999999999995
+   ],
+   "decisions": [
+    11,
+    10,
+    10
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 17,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.423,
+    1.646,
+    1.356
+   ],
+   "decisions": [
+    6,
+    6,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 10,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.119,
+    0.689,
+    0.884
+   ],
+   "decisions": [
+    4,
+    3,
+    3
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 12,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    0.617,
+    1.0290000000000001,
+    1.648
+   ],
+   "decisions": [
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 15,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1.47,
+    1.079,
+    1.298
+   ],
+   "decisions": [
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "random",
+    "random"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 16,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2.472,
+    1.291,
+    1.124
+   ],
+   "decisions": [
+    6,
+    5,
+    5
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 7,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    5368.691000000001,
+    3720.478,
+    1509.036
+   ],
+   "decisions": [
+    3,
+    2,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    5314.867,
+    4624.097,
+    1440.791
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    5473.575,
+    4895.389,
+    3038.713
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3921.432,
+    2467.492,
+    1364.04
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2426.252,
+    1531.382,
+    867.438
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2901.113,
+    2432.591,
+    1067.453
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3166.8869999999997,
+    1918.1380000000001,
+    1377.029
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2565.077,
+    1160.671,
+    1637.509
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2338.26,
+    1895.07,
+    1051.82
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2854.063,
+    1389.886,
+    682.334
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 6,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    4207.849,
+    2259.126,
+    1928.3939999999998
+   ],
+   "decisions": [
+    2,
+    2,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3284.773,
+    1474.394,
+    740.948
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 8,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    4952.395,
+    4826.289000000001,
+    3965.2819999999997
+   ],
+   "decisions": [
+    3,
+    3,
+    2
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2270.334,
+    1363.369,
+    630.65
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    3030.429,
+    1978.2649999999999,
+    914.767
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 5,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2324.127,
+    2458.582,
+    1086.249
+   ],
+   "decisions": [
+    2,
+    2,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2627.125,
+    1476.903,
+    1396.511
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 4,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2466.883,
+    1263.005,
+    1261.981
+   ],
+   "decisions": [
+    2,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    1756.907,
+    1328.832,
+    524.622
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "greedy",
+    "greedy"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 3,
+   "outcome": "defeat",
+   "max_score": 25,
+   "think_ms": [
+    2424.835,
+    970.623,
+    463.889
+   ],
+   "decisions": [
+    1,
+    1,
+    1
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 0,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 24,
+   "max_score": 25,
+   "think_ms": [
+    17.766,
+    13.318,
+    16.444
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 1,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    22.231,
+    22.939000000000007,
+    22.319000000000003
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 2,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    14.853000000000002,
+    14.838999999999999,
+    15.291
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 3,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    14.029999999999998,
+    13.123000000000001,
+    12.872000000000002
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 4,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    14.907000000000002,
+    13.881999999999998,
+    13.554
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 5,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    16.301000000000002,
+    13.830000000000002,
+    10.91
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 6,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    16.216,
+    19.145,
+    15.058
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 7,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    19.421,
+    16.652,
+    20.246
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 8,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    21.601999999999997,
+    19.116,
+    20.660999999999998
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 9,
+   "winner": -1,
+   "moves": 60,
+   "outcome": "completed",
+   "team_score": 16,
+   "max_score": 25,
+   "think_ms": [
+    24.135,
+    28.298,
+    23.564
+   ],
+   "decisions": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 10,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    21.032000000000004,
+    18.059,
+    18.304000000000002
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 11,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    18.171,
+    23.095,
+    17.593
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 12,
+   "winner": -1,
+   "moves": 56,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    16.71,
+    18.926,
+    16.535
+   ],
+   "decisions": [
+    19,
+    19,
+    18
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 13,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    18.233999999999998,
+    17.377999999999997,
+    18.067
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 14,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 17,
+   "max_score": 25,
+   "think_ms": [
+    17.707,
+    19.697,
+    19.020999999999997
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 15,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    21.788,
+    21.418999999999997,
+    19.801000000000002
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 16,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 21,
+   "max_score": 25,
+   "think_ms": [
+    30.565999999999995,
+    25.651999999999997,
+    28.609999999999996
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 17,
+   "winner": -1,
+   "moves": 58,
+   "outcome": "completed",
+   "team_score": 18,
+   "max_score": 25,
+   "think_ms": [
+    27.426,
+    24.825999999999997,
+    28.824999999999996
+   ],
+   "decisions": [
+    20,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 18,
+   "winner": -1,
+   "moves": 57,
+   "outcome": "completed",
+   "team_score": 19,
+   "max_score": 25,
+   "think_ms": [
+    23.850999999999996,
+    20.580000000000002,
+    31.928000000000004
+   ],
+   "decisions": [
+    19,
+    19,
+    19
+   ]
+  },
+  {
+   "seats": [
+    "policy",
+    "policy",
+    "policy"
+   ],
+   "deal": 19,
+   "winner": -1,
+   "moves": 59,
+   "outcome": "completed",
+   "team_score": 22,
+   "max_score": 25,
+   "think_ms": [
+    19.288,
+    18.471999999999998,
+    15.496
+   ],
+   "decisions": [
+    20,
+    20,
+    19
+   ]
+  }
+ ],
+ "cooperative": [
+  {
+   "name": "random",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 0,
+   "score_low": 0,
+   "score_high": 0,
+   "max_score": 25,
+   "avg_think_ms": 0.274
+  },
+  {
+   "name": "greedy",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 0,
+   "score_low": 0,
+   "score_high": 0,
+   "max_score": 25,
+   "avg_think_ms": 1517.142
+  },
+  {
+   "name": "policy",
+   "games": 20,
+   "successes": 0,
+   "success_rate": 0,
+   "success_low": 0,
+   "success_high": 0.161,
+   "mean_score": 19.7,
+   "score_low": 18.65,
+   "score_high": 20.65,
+   "max_score": 25,
+   "avg_think_ms": 0.998
+  }
+ ]
+}
