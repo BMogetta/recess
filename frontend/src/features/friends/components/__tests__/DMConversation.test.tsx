@@ -57,6 +57,9 @@ vi.mock('@/features/friends/api', () => ({
   blocks: { block: vi.fn().mockResolvedValue(undefined), unblock: vi.fn() },
 }))
 
+const chat = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@/hooks/useChatEnabled', () => ({ useChatEnabled: () => chat.enabled }))
+
 async function nextFrame() {
   await act(async () => {
     await new Promise(r => requestAnimationFrame(() => r(null)))
@@ -257,5 +260,38 @@ describe('DMConversation history', () => {
     renderConversation()
     expect(await screen.findByText('message a')).toBeInTheDocument()
     expect(dm.markConversationRead).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('DMConversation while chat is paused', () => {
+  afterEach(() => {
+    anchor?.remove()
+    chat.enabled = true
+  })
+
+  beforeEach(() => {
+    vi.mocked(dm.send).mockClear()
+    useAppStore.setState({
+      player: { id: 'p-me', username: 'me', role: 'player', is_bot: false, created_at: '' },
+    })
+  })
+
+  it('replaces the input with the paused notice', () => {
+    chat.enabled = false
+    renderConversation()
+    expect(screen.getByTestId('dm-paused')).toHaveTextContent(
+      'Direct messages are temporarily disabled.',
+    )
+    expect(screen.getByRole('status')).toBe(screen.getByTestId('dm-paused'))
+    expect(screen.queryByTestId('dm-input')).toBeNull()
+    expect(screen.queryByTestId('dm-send-btn')).toBeNull()
+    expect(screen.queryByTestId('dm-gif-btn')).toBeNull()
+    expect(dm.send).not.toHaveBeenCalled()
+  })
+
+  it('shows the input and no notice while chat is on', () => {
+    renderConversation()
+    expect(screen.getByTestId('dm-input')).toBeInTheDocument()
+    expect(screen.queryByTestId('dm-paused')).toBeNull()
   })
 })

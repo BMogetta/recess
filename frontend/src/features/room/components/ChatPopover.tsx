@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useFlag, useFlagsStatus } from '@unleash/proxy-client-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mutes, rooms } from '@/features/room/api'
@@ -8,7 +7,7 @@ import {
   mergeRoomMessages,
   prependEarlierPage,
 } from '@/features/room/roomMessages'
-import { Flags } from '@/lib/flags'
+import { useChatEnabled } from '@/hooks/useChatEnabled'
 import { keys } from '@/lib/queryClient'
 import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
 import { playUiSound } from '@/lib/sfx'
@@ -64,15 +63,7 @@ export function ChatPopover({
   const gateway = useSocketStore(s => s.gateway)
   const qc = useQueryClient()
   const toast = useToast()
-  // Default-on flag: treat cold-start (flags not ready) as enabled to avoid
-  // a "paused" flash during the first Unleash fetch.
-  const { flagsReady } = useFlagsStatus()
-  const chatFlag = useFlag(Flags.ChatEnabled)
-  const maintenanceOn = useFlag(Flags.MaintenanceMode)
-  // Under maintenance, the global banner already covers the "why" — collapse
-  // the feature-specific paused state into a regular input-disabled look so
-  // we don't stack redundant notices.
-  const chatEnabled = !flagsReady || chatFlag || maintenanceOn
+  const chatEnabled = useChatEnabled()
 
   const [draft, setDraft] = useState('')
   const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([])
