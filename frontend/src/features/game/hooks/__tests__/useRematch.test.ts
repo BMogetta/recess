@@ -139,4 +139,15 @@ describe('useRematch', () => {
     expect(mockRematch).toHaveBeenCalledTimes(1)
     expect(result.current.votedRematch).toBe(false)
   })
+
+  it('shows no error when the last vote lost the start to the owner', async () => {
+    mockRematch.mockRejectedValue(new ApiError(409, 'game already started'))
+    const { result } = render()
+
+    act(() => result.current.voteRematch())
+
+    await waitFor(() => expect(result.current.isPending).toBe(false))
+    expect(mockRematch).toHaveBeenCalledTimes(1)
+    expect(mockShowError).not.toHaveBeenCalled()
+  })
 })
