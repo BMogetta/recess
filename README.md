@@ -65,8 +65,10 @@ Details: [Architecture](docs/architecture.md),
 
 ## Development workflow
 
-- Every change starts from a GitHub issue, tracked on the Recess Project
-  board. Branches are named `<type>/<issue>-<slug>`.
+- Every change starts from a GitHub issue, tracked on the
+  [Recess Project](https://github.com/users/BMogetta/projects/1) board. The
+  backlog and plans live there as issues; there is no roadmap file.
+  Branches are named `<type>/<issue>-<slug>`.
 - Pull requests are squash-merged, start with `Closes #N` and carry one
   `type:*` label and one or more `area:*` labels.
 - Commits and PR titles follow
