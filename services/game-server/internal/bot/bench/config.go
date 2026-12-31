@@ -111,6 +111,19 @@ func Resolve(g Game, c Config) ([]Configuration, error) {
 	if c.Deals <= 0 {
 		return nil, errors.New("bench: deals must be positive")
 	}
+	if c.Bootstrap < 0 {
+		return nil, errors.New("bench: bootstrap must not be negative")
+	}
+	if c.TableSize != 0 && !g.Cooperative {
+		return nil, fmt.Errorf("bench: table_size applies only to cooperative games, not %s", g.Game.ID())
+	}
+	// A setting the game does not read would be recorded as if it had
+	// been played.
+	for k := range c.Settings {
+		if _, ok := g.Settings[k]; !ok {
+			return nil, fmt.Errorf("bench: game %s reads no setting %q", g.Game.ID(), k)
+		}
+	}
 	out := []Configuration{
 		{Name: AnchorRandom, Kind: KindRandom},
 		{Name: AnchorGreedy, Kind: KindGreedy},

@@ -183,11 +183,16 @@ The config file lists configurations as a base profile plus parameters:
   its heuristics, so ratings stay comparable across engine changes. Changing a
   game's rules or move generation moves them too; the history chart shows it.
 - Ratings are a Bradley-Terry fit with draws (Davidson) on an Elo-like scale,
-  with 95% percentile bootstrap intervals resampling mirrored deals within each
-  pairing. Every pair that met gets one virtual game split evenly, so a side
-  that wins every game still gets a finite rating; that rating partly reflects
-  the prior. Cooperative games report success rate (Wilson interval) and mean
-  team score (bootstrap interval) instead.
+  with 95% parametric bootstrap intervals (the same schedule replayed with
+  outcomes drawn from the fit, then refitted). Every pair that met gets one
+  virtual game split evenly, so a side that wins every game still gets a
+  finite rating, but that rating then mostly reflects the number of games:
+  compare runs with the same `deals`. Cooperative games report success rate
+  (Wilson interval) and mean team score (bootstrap interval) instead.
+- `settings` keys must be ones the game declares (they are recorded in the
+  results), and `table_size` applies only to cooperative games.
+- A second run on the same day and commit is saved as `<date>-<sha>-2.json`
+  rather than replacing the first.
 - Bots search to their full iteration budget: `MaxThinkTime` is lifted, so a
   slow machine measures the same strength as a fast one.
 

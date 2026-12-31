@@ -120,10 +120,13 @@ configuration, the seed and every game, so any statistic can be recomputed.
   ` + "`greedy`" + ` (one move of lookahead over uniform random playouts). Neither uses
   the search or the adapter heuristics, so an engine change does not move
   them; a change to a game's rules or move generation does.
-- **Interval**: 95% percentile bootstrap, resampling mirrored deals within each
-  pairing. Every pair that met also gets one virtual game split evenly, which
-  keeps ratings finite when one side wins every game; such a rating rests
-  partly on that prior, and its interval is wide.
+- **Interval**: 95% parametric bootstrap: the same schedule replayed with
+  outcomes drawn from the fitted model, then refitted. Every pair that met
+  also gets one virtual game split evenly, which keeps ratings finite when one
+  side wins every game. Such a rating mostly reflects how many games were
+  played: a 6-0 sweep and a 20-0 sweep give different ratings for the same
+  100% record. Compare runs with the same deal count (shown under each run in
+  the history chart).
 - **Games**: every pair of configurations plays every deal twice with the
   seats swapped, so deal luck and the first-move advantage cancel out.
 - **Cooperative games** report success rate (Wilson interval) and mean team
@@ -144,7 +147,10 @@ func historyChart(game string, runs []Run) Chart {
 	latest := runs[len(runs)-1].Result
 	c := Chart{XLabel: "run (date, commit)"}
 	for i, r := range runs {
-		c.XTicks = append(c.XTicks, Tick{At: float64(i), Label: r.Result.StartedAt.UTC().Format("01-02") + "\n" + short(r.Result.Commit)})
+		// The deal count is on the label: with fewer games the prior weighs
+		// more, so runs with different counts are not directly comparable.
+		c.XTicks = append(c.XTicks, Tick{At: float64(i), Label: fmt.Sprintf("%s\n%s\n%d deals",
+			r.Result.StartedAt.UTC().Format("01-02"), short(r.Result.Commit), r.Result.Deals)})
 	}
 	if len(c.XTicks) > 12 {
 		// Keep labels legible: label about a dozen runs, always the last.

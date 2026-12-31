@@ -114,6 +114,9 @@ func TestResolve_ExpandsSweepsAndValidates(t *testing.T) {
 		{"centralyard", `{"deals":0,"configurations":[{"name":"a","profile":"easy"}]}`, "deals"},
 		{"centralyard", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":{"from":1,"to":5}}}]}`, "step"},
 		{"containmentprotocol", `{"deals":1,"configurations":[{"name":"a","profile":"easy","params":{"iterations":10}}]}`, "declared: none"},
+		{"borderwatch", `{"deals":1,"settings":{"gamemode":"orders"},"configurations":[{"name":"a","profile":"easy"}]}`, "reads no setting"},
+		{"borderwatch", `{"deals":1,"table_size":3,"configurations":[{"name":"a","profile":"easy"}]}`, "cooperative"},
+		{"borderwatch", `{"deals":1,"bootstrap":-1,"configurations":[{"name":"a","profile":"easy"}]}`, "bootstrap"},
 	} {
 		c, err := bench.ParseConfig([]byte(bad.config))
 		if err == nil {

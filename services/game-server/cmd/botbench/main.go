@@ -149,7 +149,12 @@ func runCmd(args []string) error {
 	if dirty {
 		name += "-dirty"
 	}
+	// A second run on the same day and commit gets a numbered name instead
+	// of replacing the first.
 	path := filepath.Join(dir, *game, name+".json")
+	for k := 2; fileExists(path); k++ {
+		path = filepath.Join(dir, *game, fmt.Sprintf("%s-%d.json", name, k))
+	}
 	if err := writeJSON(path, res); err != nil {
 		return err
 	}
@@ -260,6 +265,11 @@ func gitState() (string, bool) {
 	status, _ := exec.Command("git", "status", "--porcelain", "--untracked-files=no", "--",
 		":/", ":(exclude,top)go.work.sum", ":(exclude,glob,top)**/go.sum").Output()
 	return strings.TrimSpace(string(sha)), len(strings.TrimSpace(string(status))) > 0
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func shortSHA(sha string) string {

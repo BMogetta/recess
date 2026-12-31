@@ -61,11 +61,11 @@ type Tick struct {
 
 const (
 	width   = 760.0
-	height  = 380.0
+	height  = 400.0
 	left    = 64.0
 	right   = 190.0 // room for the legend
 	top     = 44.0
-	bottom  = 64.0
+	bottom  = 84.0
 	plotW   = width - left - right
 	plotH   = height - top - bottom
 	legendX = width - right + 20

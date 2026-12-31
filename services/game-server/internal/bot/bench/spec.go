@@ -70,7 +70,7 @@ type Game struct {
 	TableSize int
 
 	// Settings are the default room settings handed to Deal; a run's
-	// configuration file can override them.
+	// configuration file can override them, and only them.
 	Settings map[string]string
 
 	// Deal builds the starting state from seed, deterministically. players

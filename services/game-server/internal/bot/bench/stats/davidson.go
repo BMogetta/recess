@@ -20,8 +20,11 @@ type FitOptions struct {
 	// PriorGames adds this many virtual games to every pair that played,
 	// split evenly as wins for each side. It keeps strengths finite when a
 	// player wins or loses every game (the maximum likelihood estimate is
-	// then infinite) and shrinks small samples toward equality. Zero
-	// disables it.
+	// then infinite) and shrinks small samples toward equality. The virtual
+	// games are decisive, so they also shrink the draw parameter toward 0
+	// by about PriorGames/(games+PriorGames) per pair; a split that added
+	// virtual draws would invent draws in games that cannot end drawn.
+	// Zero disables it.
 	PriorGames float64
 	// Tolerance on the change of every log-strength between iterations;
 	// zero means 1e-10.
@@ -38,6 +41,10 @@ type Fit struct {
 	Nu         float64
 	Iterations int
 }
+
+// ErrNotConverged is returned when the iteration cap is reached before the
+// tolerance: the strengths would not be the maximum likelihood estimate.
+var ErrNotConverged = errors.New("stats: the fit did not converge")
 
 // ErrNotConnected is returned when some player cannot be compared with the
 // others through played games: their relative strength is not identified.
@@ -132,6 +139,7 @@ func FitDavidson(n int, games []Game, opts FitOptions) (Fit, error) {
 		nu = 1
 	}
 	fit := Fit{}
+	converged := false
 	for it := 1; it <= maxIter; it++ {
 		fit.Iterations = it
 		next := make([]float64, n)
@@ -172,8 +180,12 @@ func FitDavidson(n int, games []Game, opts FitOptions) (Fit, error) {
 		}
 		pi, nu = next, nextNu
 		if delta < tol {
+			converged = true
 			break
 		}
+	}
+	if !converged {
+		return Fit{}, ErrNotConverged
 	}
 	fit.Theta = make([]float64, n)
 	for i, p := range pi {

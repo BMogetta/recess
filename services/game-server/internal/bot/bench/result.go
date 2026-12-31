@@ -4,9 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"math"
-	"slices"
 	"time"
 
 	"github.com/recess/game-server/internal/bot/bench/stats"
@@ -160,10 +158,7 @@ func analyzeHeadToHead(res *Result, index map[string]int, avgThink func(int) flo
 		h2h[i] = make([]Tally, n)
 	}
 	stalls := make([]int, n)
-	// One stratum per pairing, one unit per deal: a mirrored pair.
-	type pairKey struct{ a, b int }
-	units := map[pairKey]map[int]stats.Unit{}
-	var order []pairKey
+	games := make([]stats.Game, 0, len(res.Games))
 	for _, g := range res.Games {
 		if len(g.Seats) != 2 {
 			return errors.New("bench: head-to-head game without two seats")
@@ -187,23 +182,9 @@ func analyzeHeadToHead(res *Result, index map[string]int, avgThink func(int) flo
 			stalls[a]++
 			stalls[b]++
 		}
-		k := pairKey{min(a, b), max(a, b)}
-		if units[k] == nil {
-			units[k] = map[int]stats.Unit{}
-			order = append(order, k)
-		}
-		units[k][g.Deal] = append(units[k][g.Deal], stats.Game{A: a, B: b, Score: score})
+		games = append(games, stats.Game{A: a, B: b, Score: score})
 	}
-	strata := make([][]stats.Unit, 0, len(order))
-	for _, k := range order {
-		deals := slices.Sorted(maps.Keys(units[k]))
-		s := make([]stats.Unit, 0, len(deals))
-		for _, d := range deals {
-			s = append(s, units[k][d])
-		}
-		strata = append(strata, s)
-	}
-	r, err := stats.Rate(n, strata, stats.RatingOptions{
+	r, err := stats.Rate(n, games, stats.RatingOptions{
 		Fit:       stats.FitOptions{PriorGames: PriorGames},
 		Anchor:    anchor,
 		Resamples: res.Model.Bootstrap,

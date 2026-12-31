@@ -8,16 +8,14 @@ import (
 )
 
 // simulate plays a balanced round robin from known log-strengths and draw
-// parameter, in mirrored units of two games.
-func simulate(theta []float64, nu float64, perPair int, seed int64) [][]Unit {
+// parameter, each pair meeting perPair times in each seat order.
+func simulate(theta []float64, nu float64, perPair int, seed int64) []Game {
 	rng := rand.New(rand.NewSource(seed))
 	truth := Fit{Theta: theta, Nu: nu}
-	var strata [][]Unit
+	var games []Game
 	for i := range theta {
 		for j := i + 1; j < len(theta); j++ {
-			var units []Unit
 			for k := 0; k < perPair; k++ {
-				var u Unit
 				for _, g := range [2]Game{{A: i, B: j}, {A: j, B: i}} {
 					w, d, _ := truth.Probabilities(g.A, g.B)
 					switch r := rng.Float64(); {
@@ -26,14 +24,12 @@ func simulate(theta []float64, nu float64, perPair int, seed int64) [][]Unit {
 					case r < w+d:
 						g.Score = 0.5
 					}
-					u = append(u, g)
+					games = append(games, g)
 				}
-				units = append(units, u)
 			}
-			strata = append(strata, units)
 		}
 	}
-	return strata
+	return games
 }
 
 func TestFitDavidson_RecoversKnownStrengths(t *testing.T) {
@@ -44,8 +40,8 @@ func TestFitDavidson_RecoversKnownStrengths(t *testing.T) {
 	for i, e := range elo {
 		theta[i] = e / EloScale
 	}
-	strata := simulate(theta, 0.7, 2000, 1)
-	fit, err := FitDavidson(len(theta), flatten(strata, nil), FitOptions{})
+	games := simulate(theta, 0.7, 2000, 1)
+	fit, err := FitDavidson(len(theta), games, FitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +135,8 @@ func TestRate_AnchorsAndCoversTheTruth(t *testing.T) {
 	for i, e := range elo {
 		theta[i] = e / EloScale
 	}
-	strata := simulate(theta, 0.5, 150, 7)
-	r, err := Rate(len(elo), strata, RatingOptions{Fit: FitOptions{PriorGames: 1}, Resamples: 300, Seed: 3})
+	games := simulate(theta, 0.5, 150, 7)
+	r, err := Rate(len(elo), games, RatingOptions{Fit: FitOptions{PriorGames: 1}, Resamples: 300, Seed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,12 +158,35 @@ func TestRate_AnchorsAndCoversTheTruth(t *testing.T) {
 		t.Errorf("%d resamples succeeded, want 300", r.Resamples)
 	}
 
-	again, err := Rate(len(elo), strata, RatingOptions{Fit: FitOptions{PriorGames: 1}, Resamples: 300, Seed: 3})
+	again, err := Rate(len(elo), games, RatingOptions{Fit: FitOptions{PriorGames: 1}, Resamples: 300, Seed: 3})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(r, again) {
 		t.Error("Rate is not deterministic for a fixed seed")
+	}
+}
+
+// A pairing that ended in a sweep still gets an interval of positive width:
+// the parametric bootstrap draws from the fit, not from the 100% record.
+func TestRate_SweepGetsAWidth(t *testing.T) {
+	var games []Game
+	for k := 0; k < 6; k++ {
+		games = append(games, Game{A: 1, B: 0, Score: 1}, Game{A: 0, B: 1, Score: 0})
+	}
+	r, err := Rate(2, games, RatingOptions{Fit: FitOptions{PriorGames: 1}, Resamples: 400, Seed: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.High[1]-r.Low[1] < 50 {
+		t.Errorf("sweep interval [%.1f, %.1f] is too narrow", r.Low[1], r.High[1])
+	}
+}
+
+func TestFitDavidson_ReportsNonConvergence(t *testing.T) {
+	games := []Game{{0, 1, 1}, {1, 0, 1}, {0, 1, 0.5}, {1, 0, 1}}
+	if _, err := FitDavidson(2, games, FitOptions{MaxIter: 1}); err != ErrNotConverged {
+		t.Fatalf("got %v, want ErrNotConverged", err)
 	}
 }
 

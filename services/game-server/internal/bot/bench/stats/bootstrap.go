@@ -8,11 +8,6 @@ import (
 	"sort"
 )
 
-// Unit is a group of games resampled together: a mirrored pair (the same
-// deal with seats swapped) is one unit, so the bootstrap keeps the deal
-// luck cancellation the pair was played for.
-type Unit []Game
-
 // Ratings are anchored strengths with percentile bootstrap intervals.
 type Ratings struct {
 	Elo, Low, High []float64
@@ -34,11 +29,16 @@ type RatingOptions struct {
 	Seed int64
 }
 
-// Rate fits the Davidson model to every game in strata and bootstraps the
-// interval of each anchored strength. Strata are resampled independently
-// (each stratum is one pairing of the round robin), with replacement and at
-// their own size, so every resample keeps the schedule's balance.
-func Rate(n int, strata [][]Unit, opts RatingOptions) (Ratings, error) {
+// Rate fits the Davidson model to games and bootstraps the interval of each
+// anchored strength.
+//
+// The bootstrap is parametric: each resample replays the same schedule
+// (every game between the same two players) with outcomes drawn from the
+// fitted model, then refits. Resampling the observed games instead would
+// give a pairing that ended 6-0 a zero-width interval, since every resample
+// of it is 6-0 again; drawing from the fit, whose win probability stays
+// below 1, shows how much such a sweep could vary.
+func Rate(n int, games []Game, opts RatingOptions) (Ratings, error) {
 	resamples := opts.Resamples
 	if resamples == 0 {
 		resamples = 1000
@@ -50,26 +50,36 @@ func Rate(n int, strata [][]Unit, opts RatingOptions) (Ratings, error) {
 	if opts.Anchor < 0 || opts.Anchor >= n {
 		return Ratings{}, errors.New("stats: anchor out of range")
 	}
-	full, err := FitDavidson(n, flatten(strata, nil), opts.Fit)
+	full, err := FitDavidson(n, games, opts.Fit)
 	if err != nil {
 		return Ratings{}, err
 	}
 	out := Ratings{Elo: full.Anchored(opts.Anchor), Nu: full.Nu}
 
+	type probs struct{ win, draw float64 }
+	model := make([]probs, len(games))
+	for k, g := range games {
+		w, d, _ := full.Probabilities(g.A, g.B)
+		model[k] = probs{w, d}
+	}
 	rng := rand.New(rand.NewSource(opts.Seed))
 	samples := make([][]float64, n)
+	sim := make([]Game, len(games))
 	for b := 0; b < resamples; b++ {
-		pick := make([][]int, len(strata))
-		for s, units := range strata {
-			pick[s] = make([]int, len(units))
-			for k := range units {
-				pick[s][k] = rng.Intn(len(units))
+		for k, g := range games {
+			sim[k] = Game{A: g.A, B: g.B}
+			switch r := rng.Float64(); {
+			case r < model[k].win:
+				sim[k].Score = 1
+			case r < model[k].win+model[k].draw:
+				sim[k].Score = 0.5
 			}
 		}
-		fit, err := FitDavidson(n, flatten(strata, pick), opts.Fit)
+		fit, err := FitDavidson(n, sim, opts.Fit)
 		if err != nil {
-			// Only possible without a prior (a resample where some player
-			// scored nothing); the interval then rests on fewer resamples.
+			// A resample where some player scored nothing (possible only
+			// without a prior) or a fit that did not converge: the interval
+			// rests on fewer resamples.
 			continue
 		}
 		for i, e := range fit.Anchored(opts.Anchor) {
@@ -87,23 +97,6 @@ func Rate(n int, strata [][]Unit, opts RatingOptions) (Ratings, error) {
 		out.High[i] = Quantile(samples[i], 1-alpha)
 	}
 	return out, nil
-}
-
-// flatten returns the games of strata; with pick, the units it names.
-func flatten(strata [][]Unit, pick [][]int) []Game {
-	var games []Game
-	for s, units := range strata {
-		if pick == nil {
-			for _, u := range units {
-				games = append(games, u...)
-			}
-			continue
-		}
-		for _, k := range pick[s] {
-			games = append(games, units[k]...)
-		}
-	}
-	return games
 }
 
 // Quantile returns the q-quantile of xs by linear interpolation between
