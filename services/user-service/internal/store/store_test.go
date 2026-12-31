@@ -1554,7 +1554,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		*d.AllowGameInvites != store.AllowGameInvitesAnyone || *d.FriendsEntry != "floating" ||
 		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" || *d.TablePerspective != "flat" || !*d.SingleKeyShortcuts ||
 		d.Hotkeys != nil || *d.UISoundProfile != "classic" || *d.TableStyle != "material" ||
-		*d.CursorStyle != "system" {
+		*d.CursorStyle != "system" || *d.LobbyMusic != "tavern" {
 		t.Fatalf("unexpected preference defaults: %+v", d)
 	}
 
@@ -1564,6 +1564,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	sounds := "tabletop"
 	tilted := "tilted"
 	cursor := "tabletop"
+	music := "lounge"
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
 		FontFamily:         &font,
 		Accent:             &accent,
@@ -1581,6 +1582,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		Hotkeys:            map[string]*string{"global.chat": &chatKey, "borderwatch.pass": nil},
 		SingleKeyShortcuts: &off,
 		UISoundProfile:     &sounds,
+		LobbyMusic:         &music,
 		HandSort:           map[string]string{"borderwatch": "suit"},
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
@@ -1594,7 +1596,8 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
 		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.TablePerspective != tilted || *s.UISoundProfile != sounds ||
-		s.HandSort["borderwatch"] != "suit" || *s.TableStyle != table || *s.CursorStyle != cursor {
+		s.HandSort["borderwatch"] != "suit" || *s.TableStyle != table || *s.CursorStyle != cursor ||
+		*s.LobbyMusic != music {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}
 	// An unbound action round-trips as an explicit null, not a dropped key.
@@ -1644,6 +1647,27 @@ func TestSettingsQuietSoundProfileReadsAsMinimal(t *testing.T) {
 		if *got.Settings.UISoundProfile != profile {
 			t.Errorf("ui_sound_profile: got %q, want %q", *got.Settings.UISoundProfile, profile)
 		}
+	}
+}
+
+// A lobby music profile this build no longer has reads as the default.
+func TestSettingsUnknownLobbyMusicReadsAsDefault(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "removed-music")
+
+	removed := "disco"
+	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
+		LobbyMusic: &removed,
+	}); err != nil {
+		t.Fatalf("UpsertPlayerSettings: %v", err)
+	}
+	got, err := env.store.GetPlayerSettings(ctx, player)
+	if err != nil {
+		t.Fatalf("GetPlayerSettings: %v", err)
+	}
+	if *got.Settings.LobbyMusic != "tavern" {
+		t.Fatalf("lobby_music: got %q, want tavern", *got.Settings.LobbyMusic)
 	}
 }
 

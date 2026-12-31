@@ -42,7 +42,12 @@ var ErrNoMoves = bot.ErrNoMoves
 //  5. Backpropagate : propagate result up the tree from playerID's perspective.
 //
 // Final move: the root's most visited child among root's legal moves (robust
-// child criterion).
+// child criterion) when cfg.MoveTemperature() and the profile's StyleMargin
+// are 0. Otherwise temperature samples among the root moves by value and
+// style lets Aggressiveness and RiskAversion pick among near-best moves,
+// through the adapter's bot.Styler signals; chooseFinal documents the rule.
+// Sampling draws from the adapter's bot.RandomSource when it has one, so a
+// seeded bot replays identically.
 //
 // ctx is checked at the top of every iteration.
 func Search(
@@ -57,14 +62,14 @@ func Search(
 		return "", bot.ErrNoMoves
 	}
 	rootNode := grow(ctx, root, playerID, adapter, cfg, nil)
-	best := rootNode.mostVisited(adapter.CurrentPlayer(root), rootMoves)
-	if best == nil {
+	move := finalMove(rootNode, root, adapter.CurrentPlayer(root), rootMoves, adapter, cfg)
+	if move == "" {
 		// Every iteration was cancelled before a single expansion. Fall back
 		// to the first legal move rather than returning an error, so the bot
 		// never deadlocks a live game.
 		return rootMoves[0], nil
 	}
-	return best.move, nil
+	return move, nil
 }
 
 // MoveStat is what a search learned about one root move.

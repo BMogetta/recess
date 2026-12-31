@@ -106,6 +106,31 @@ game-server is split into three shards (`games`, `containers`, `rest`) that
 upload coverage under the same Codecov flag. `CI Success` is the required
 check and aggregates all of them.
 
+CI runs only the jobs a change needs, from the groups in
+`.github/paths-filters.yml`; a skipped job counts as passing in `CI Success`:
+
+- `Lint:`, `Tidy:` and `Test:` run for each module whose group matched. A
+  service's group lists its own directory and every `shared/` package it
+  imports (tests included), so a change in `shared/` runs the modules that
+  depend on it; `go.work`, `go.work.sum`, `.golangci.yml` and the CI files
+  (group `go-workspace`) run every module.
+- `Vuln:` runs on pull requests for a module whose own `go.mod` or `go.sum`
+  changed, and for every module when `shared/go.mod`, `shared/go.sum`, the
+  workspace files, the vuln script or `ci.yml` changed. A PR that changes no
+  `go.mod` or `go.sum` is not scanned: `govulncheck.yml` scans `main` on
+  each Go push and daily, and reports after merge what PRs no longer block
+  (a new call into an already vulnerable dependency, new advisories against
+  unchanged ones).
+- `Frontend`, `Schema Drift`, `Proto check`, `DB migration chain`,
+  `Validate Compose` and `Paths filter coverage` each have their own group.
+  Besides `Detect changes` and `CI Success`, only `Gitleaks` and
+  `Workflow lint` run on every change (plus `Codecov empty upload` on a PR
+  without Go tests).
+
+`scripts/check-paths-filters.py` (the `Paths filter coverage` job) fails when
+a service group misses a `shared/` package the service imports, or when a
+CI-only group loses a pattern its job depends on.
+
 Patch coverage gates merges; nothing gates a deploy. Each `Test:` job
 saves its profile as a `coverage-*` artifact (7-day retention), with the
 module name as its Codecov flag (`shared` included). Uploads to Codecov:
@@ -225,8 +250,22 @@ The config file lists configurations as a base profile plus parameters:
 - A parameter given as a list or a range is a sweep: one configuration per
   value (`budget@iterations=30`, ...), the cartesian product when several
   sweep. Each game declares which parameters it accepts in its `bench.go`
-  (search parameters, personality weights, or none for Containment
-  Protocol), and the run refuses an undeclared or out-of-range value.
+  (search parameters, personality weights, `memory` for the games whose
+  determinization reads it, or none for Containment Protocol), and the run
+  refuses an undeclared or out-of-range value. `memory` (0 to 1, default 1)
+  is the share of the public history about hidden cards the bot uses when
+  it samples worlds; the run records it as `forgetting` (1 - memory) in
+  each configuration's effective settings, omitted at full memory.
+- The search parameters are `iterations`, `determinizations`,
+  `exploration_c` and `temperature` (0 to 1, in expected-result points; 0
+  plays the most visited move). The personality parameters are
+  `aggressiveness`, `risk_aversion` and `style_margin` (0 to 0.5; 0 turns
+  root-level style off), declared by the games whose adapter implements
+  `bot.Styler` (Borderwatch, Central Yard, Root Access). TicTacToe takes
+  `temperature` but no style. How the bot applies them: docs/architecture.md,
+  "Room bots". A style-only
+  configuration sets `style_margin` with the two weights, for example
+  `{"aggressiveness": 1, "risk_aversion": 0, "style_margin": 0.04}`.
 - `deals` is per pairing. Head-to-head games play every pair of
   configurations on every deal twice, seats swapped, so deal luck and the
   first-move advantage cancel. Containment Protocol plays each deal once per
@@ -590,11 +629,16 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 `.github/workflows/e2e.yml` boots the stack the same way (`make up-test`,
 `make seed-test`, `make smoke-test`) and runs Playwright:
 
-1. One job per image (the 8 services, the frontend and `seed-test`) builds
-   in parallel with its own GitHub Actions cache scope and hands the image to
-   the test jobs as a `docker save` artifact. An image whose inputs did not
-   change is a cache hit, so only changed images compile. Only `main` writes
-   the cache; pull requests read it.
+1. Each image the change touches (the 8 services, the frontend and
+   `seed-test`, by their `.github/paths-filters.yml` groups and
+   `tools/seed-test/`) builds in its own job, and one more job builds every
+   other image together. Any match of the `shared` group (`shared/`, compose
+   files, `infra/redis/users.acl`) counts as touching every Go service, since
+   their Dockerfiles copy all of `shared/`. Each image has its
+   own GitHub Actions cache scope, so an unchanged image is a cache hit, and
+   an image the filters miss still rebuilds from its real inputs. The images
+   reach the test jobs as `docker save` artifacts. Only `main` writes the
+   cache; pull requests read it.
 2. Two shards each load the images, boot their own stack with
    `make up-test PREBUILT=1` (no builds) and run
    `npx playwright test --shard=N/2`.
@@ -604,8 +648,12 @@ so the spec fails only on new ones. Treat the baseline as a to-do list:
 It runs
 on pull requests that touch `services/`, `shared/`, `frontend/`, compose
 files, `.env.example`, `infra/`, the seed tool, the smoke test, the
-readiness script or the Makefile, and on pushes to `main` (draft PRs only
-with the label). On failure it uploads the merged HTML report
+readiness script or the Makefile, Markdown files under them excepted, and on
+pushes to `main` that touch the same paths, Markdown included, since it
+changes image layers and the main run refreshes the cache (draft PRs only
+with the label). Otherwise every job after `Detect changes` is skipped,
+`Playwright E2E` included, and GitHub counts the skipped required check as
+passing. On failure it uploads the merged HTML report
 (`playwright-report`) and each shard's traces (`playwright-test-results-N`).
 `Playwright E2E` is a required check of its own in the `main protection`
 ruleset, separate from `CI Success`, so a failed run blocks the merge until

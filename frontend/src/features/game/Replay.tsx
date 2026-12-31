@@ -354,7 +354,7 @@ export function Replay({ sessionId }: { sessionId: string }) {
             >
               {t('game.team.score', { score: team.score, max: team.max_score })}
               {' · '}
-              {teamOutcomeLabel(t, team)}
+              {teamOutcomeLabel(t, team, session.solo === true)}
             </div>
           )}
           {session?.finished_at && !team && (

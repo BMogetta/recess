@@ -95,6 +95,17 @@ Details: [GitHub setup and work flow](docs/github-setup.md),
   [Lorelei](https://www.figma.com/community/file/1198749693280469639) style by
   Lisa Wischofsky, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/),
   rendered with [DiceBear](https://www.dicebear.com) (MIT).
+- Background music: tracks by RandomMind, Tsorthan Grove, MintoDog,
+  vitalezzz, iamoneabe and cinameng from [OpenGameArt](https://opengameart.org),
+  under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), and by
+  Kevin MacLeod, under CC BY 4.0 (full list in
+  [docs/credits.md](docs/credits.md#background-music)):
+  - "Dances and Dames" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  - "Deadly Roulette" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  - "Lobby Time" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  - "Midnight Tale" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  - "Suonatore di Liuto" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+  - "Teller of the Tales" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 
 ## License
 

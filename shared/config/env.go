@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"strconv"
+	"time"
 )
 
 // MustEnv returns the value of the environment variable or fatals.
@@ -53,4 +54,20 @@ func EnvBool(key string, defaultValue bool) bool {
 		return defaultValue
 	}
 	return b
+}
+
+// EnvDuration returns the value of the environment variable as a Go
+// duration ("24h", "90m"), or the default when it is unset, not a duration
+// or not positive (logged).
+func EnvDuration(key string, defaultValue time.Duration) time.Duration {
+	v := os.Getenv(key)
+	if v == "" {
+		return defaultValue
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		slog.Warn("env var is not a positive duration, using default", "key", key, "default", defaultValue)
+		return defaultValue
+	}
+	return d
 }

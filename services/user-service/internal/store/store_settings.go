@@ -95,6 +95,9 @@ type PlayerSettingMap struct {
 	// "minimal".
 	// Game sounds are fixed per game and not affected.
 	UISoundProfile *string `json:"ui_sound_profile,omitempty"`
+	// LobbyMusic picks the background music outside a game: a lobby music
+	// profile ("tavern", "lounge") or "off". Game music is fixed per game.
+	LobbyMusic *string `json:"lobby_music,omitempty"`
 
 	// Gameplay
 	ShowMoveHints    *bool `json:"show_move_hints,omitempty"`
@@ -126,6 +129,13 @@ const (
 	minimalSounds     = "minimal"
 )
 
+// Lobby music values the settings schema accepts. A stored value outside
+// this set (a profile removed after the player chose it) reads as the
+// default, so clients that validate responses against the schema keep
+// working. Keep in step with the lobby_music enum in
+// shared/schemas/defs/player_setting_map.json.
+var lobbyMusicValues = map[string]bool{"tavern": true, "lounge": true, "off": true}
+
 // Allowed values for AllowGameInvites.
 const (
 	AllowGameInvitesAnyone      = "anyone"
@@ -151,6 +161,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	flat := "flat"
 	defaultSkinTone := "default"
 	classicSounds := "classic"
+	tavernMusic := "tavern"
 	dndStart := "22:00"
 	dndEnd := "08:00"
 	deviceZone := ""
@@ -189,6 +200,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		VolumeNotifications: &vol1,
 		VolumeMusic:         &vol1,
 		UISoundProfile:      &classicSounds,
+		LobbyMusic:          &tavernMusic,
 		ShowMoveHints:       &t,
 		ConfirmMove:         &f,
 		ShowTimerWarning:    &t,
@@ -326,6 +338,9 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	if m.UISoundProfile != nil && *m.UISoundProfile == legacyQuietSounds {
 		minimal := minimalSounds
 		m.UISoundProfile = &minimal
+	}
+	if stored.LobbyMusic != nil && lobbyMusicValues[*stored.LobbyMusic] {
+		m.LobbyMusic = stored.LobbyMusic
 	}
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM

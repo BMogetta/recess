@@ -11,6 +11,22 @@
   text-align: center;
 }
 
+/* Inside the app shell (below the header): fill the remaining space
+   instead of a full viewport, so the page does not scroll. */
+.page.inShell {
+  height: auto;
+  flex: 1;
+}
+
+/* Groups a heading and its description in one live region, keeping the
+   page's spacing between them. */
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+}
+
 .logo {
   font-family: var(--font-display);
   font-size: var(--text-xl);
@@ -26,6 +42,7 @@
 }
 
 .heading {
+  margin: 0;
   color: var(--color-danger);
   font-size: var(--text-sm);
   font-weight: var(--font-weight-bold);

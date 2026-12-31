@@ -15,6 +15,33 @@ http:
         - web
       service: unleash-svc
 
+    # The browser's feature flag client (frontend/src/lib/flags.ts) reads the
+    # read-only Unleash frontend API on the app's own origin: /flags/* maps to
+    # /api/frontend/*, on every host. Only that API: the rewrite always lands
+    # under /api/frontend, so the admin UI and admin API stay off this path.
+    # The cluster needs the same route (BMogetta/recess-deploy#30).
+    unleash-frontend-api:
+      rule: "Path(`/flags`) || PathPrefix(`/flags/`)"
+      entrypoints:
+        - web
+      priority: 100
+      middlewares:
+        - unleash-frontend-api-ratelimit
+        - unleash-frontend-api-path
+      service: unleash-svc
+
+  middlewares:
+    # Per client IP, like the service routers. A client polls every 15 s and
+    # posts metrics, so this leaves room for many tabs behind one address.
+    unleash-frontend-api-ratelimit:
+      rateLimit:
+        average: 20
+        burst: 30
+    unleash-frontend-api-path:
+      replacePathRegex:
+        regex: "^/flags(/.*)?$"
+        replacement: "/api/frontend$1"
+
   services:
     unleash-svc:
       loadBalancer:

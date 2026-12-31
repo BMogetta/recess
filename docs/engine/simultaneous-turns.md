@@ -157,6 +157,19 @@ commit again and the others commit their own pick instead of waiting for the
 deadline default. A session without a turn timeout therefore does not stall.
 The restart test `restart_phase_pg_test.go` covers it.
 
+Ranked bots are bot-runner clients and play through the public API. A bot
+acts when it is pending in the `phase` of `GET /sessions/{id}`, of a
+`move_applied` that opens a phase, or of a `simultaneous_commit` event (which
+also covers a missed `move_applied`), and its periodic poll covers lost
+events. It commits once per phase: it remembers the last phase id it
+committed in, a reconnecting bot reads `own_move` from the session instead,
+and a 409 on a commit (already committed, revealed first, or the game over)
+ends its attempts for that phase instead of being retried; a 409 because
+the game is paused does not, since the phase is still open after the
+resume. The commit request carries no phase id, so a commit sent just as the
+deadline reveals the phase lands in the next phase, validated against that
+state (#818).
+
 A bot adapter for a simultaneous game decides for `bp.ID`, not for
 `CurrentPlayer`: implement `bot.Decider`, or make the search treat the bot as
 the acting player.
@@ -222,8 +235,9 @@ phase never spans sessions.
 
 ## Known limits (follow-ups)
 
-- bot-runner (ranked bots, an API client) does not know about phases yet (#768):
-  a simultaneous game must not be offered in ranked until it does.
+- A commit names no phase (#818): one sent just as the deadline reveals the
+  phase is taken for the next phase if the player is pending there and the
+  move is valid against the new state.
 - No frontend UI yet: the first simultaneous game adds it, reading `phase`
   with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`).
   The session cache written from `move_applied` (`useGameSocket`) does not

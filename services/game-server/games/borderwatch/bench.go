@@ -1,6 +1,7 @@
 package borderwatch
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/recess/game-server/internal/bot"
@@ -20,7 +21,7 @@ func init() {
 		NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return newSeededAdapter(cfg.Personality, seed)
 		},
-		Params:   append(bench.SearchParams(), bench.PersonalityParams()...),
+		Params:   slices.Concat(bench.SearchParams(), bench.PersonalityParams(), bench.MemoryParams()),
 		Filtered: true,
 		Metrics: []bench.Metric{
 			{Name: "order_share", Label: "Order cards among plays", Num: "orders", Den: "plays", Percent: true},

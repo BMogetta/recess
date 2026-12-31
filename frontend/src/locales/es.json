@@ -81,6 +81,11 @@
     "uiSoundProfileMinimal": "Minimalista",
     "uiSoundProfileRetro": "Retro",
     "uiSoundProfileOff": "Apagados",
+    "lobbyMusic": "Música del lobby",
+    "lobbyMusicDescription": "Suena fuera de las partidas. Cada juego tiene su propia música.",
+    "lobbyMusicTavern": "Taberna",
+    "lobbyMusicLounge": "Salón",
+    "lobbyMusicOff": "Sin música",
     "muteAll": "Silenciar todo",
     "muteAllDescription": "Desactivar todo el audio",
     "notifySound": "Sonido de notificación",
@@ -199,6 +204,7 @@
       "output": "Salida",
       "channels": "Canales",
       "interface": "Interfaz",
+      "music": "Música",
       "notifyAbout": "Notificarme sobre",
       "alerts": "Avisos",
       "visibility": "Visibilidad",
@@ -475,6 +481,14 @@
       "soloWaiting": "Esperando al juego..."
     },
     "noRenderer": "No hay vista disponible para el juego: {{game}}",
+    "loadError": {
+      "forbiddenTitle": "No puedes ver esta partida",
+      "forbiddenDesc": "Esta partida no admite espectadores, o no tienes permiso para verla.",
+      "notFoundTitle": "Partida no encontrada",
+      "notFoundDesc": "Esta partida no existe. El enlace puede ser incorrecto o estar desactualizado.",
+      "unavailableTitle": "No se pudo cargar la partida",
+      "unavailableDesc": "La partida no está disponible ahora. Revisa tu conexión y vuelve a intentarlo."
+    },
     "loadingScreen": {
       "loading": "Cargando...",
       "loadingPct": "Cargando {{pct}}%",

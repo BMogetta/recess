@@ -60,5 +60,7 @@ func current(c bench.Configuration) bool {
 	}
 	e := c.Effective
 	return e.Iterations == p.Iterations && e.Determinizations == p.Determinizations &&
-		e.ExplorationC == p.ExplorationC && e.Aggressiveness == p.Aggressiveness && e.RiskAversion == p.RiskAversion
+		e.ExplorationC == p.ExplorationC && e.Aggressiveness == p.Aggressiveness && e.RiskAversion == p.RiskAversion &&
+		e.Temperature == p.Temperature && e.StyleMargin == p.StyleMargin &&
+		e.Forgetting == p.Forgetting
 }

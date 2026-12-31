@@ -16,6 +16,8 @@ Rules:
   - shared/testutil reads shared/db/migrations and shared/redis-keymap.md
     from disk, so a service that depends on testutil must also cover both.
   - The CI-only `go-workspace` group lists the workspace-wide build inputs.
+  - The CI-only groups that gate the Paths filter coverage, Vuln and Schema
+    Drift jobs keep the patterns those jobs depend on.
 
 Usage: python3 scripts/check-paths-filters.py  (from anywhere in the repo)
 """
@@ -48,6 +50,23 @@ WORKSPACE_INPUTS = [
     "scripts/check-paths-filters.py",
     "scripts/govulncheck-new.sh",
 ]
+
+# CI-only groups that gate a job on their own inputs. Each must keep at least
+# these patterns, or the job they gate could skip a change it has to check.
+CI_ONLY_GROUPS = {
+    # Any Go file or go.mod can add a shared import this check must see.
+    "paths-filters-check": ["**/*.go", "**/go.mod", ".github/paths-filters.yml", "scripts/check-paths-filters.py"],
+    # The vuln matrix in ci.yml matches these exact names in the file list.
+    "go-deps": [
+        "**/go.mod", "**/go.sum", "go.work", "go.work.sum",
+        "scripts/govulncheck-new.sh", ".github/workflows/ci.yml",
+    ],
+    "schema-drift": [
+        "shared/schemas/**", "shared/proto/**", "frontend/src/lib/schema-generated.zod.ts",
+        "frontend/package.json", "frontend/package-lock.json", "scripts/gen-schema-zod.mjs",
+        "Makefile", ".github/workflows/ci.yml",
+    ],
+}
 
 GROUP_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s*$")
 ENTRY_RE = re.compile(r"""^\s+-\s+(['"]?)(.+?)\1\s*$""")
@@ -143,6 +162,15 @@ def main() -> int:
         for required in WORKSPACE_INPUTS:
             if required not in ws:
                 errors.append(f"{WORKSPACE_GROUP}: missing '{required}'")
+
+    for group, required_patterns in CI_ONLY_GROUPS.items():
+        patterns = groups.get(group)
+        if patterns is None:
+            errors.append(f"group '{group}' is missing")
+            continue
+        for required in required_patterns:
+            if required not in patterns:
+                errors.append(f"{group}: missing '{required}'")
 
     if errors:
         print(f"{FILTERS.relative_to(ROOT)} is out of date:", file=sys.stderr)

@@ -28,6 +28,8 @@ services:
       - VITE_TEST_MODE=${TEST_MODE:-false}
       # The bind mount has no .git, so the dev server cannot derive it.
       - VITE_APP_VERSION=${VITE_APP_VERSION:-}
+      # The dev server serves /config.js from it (vite-plugins/runtimeConfig.ts).
+      - UNLEASH_FRONTEND_TOKEN=${UNLEASH_FRONTEND_TOKEN:-default:development.unleash-insecure-frontend-api-token}
 
   grafana:
     environment:

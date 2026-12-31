@@ -248,14 +248,58 @@ waiting room left with only bots closes.
 Profiles differ in search budget, which is what sets their strength: easy
 runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
 over 30 and aggressive 1000 over 20. Profiles also carry two personality
-weights, Aggressiveness and RiskAversion, that the search engine ignores;
-each game adapter decides what they mean, and each game's page under
+weights, Aggressiveness and RiskAversion. The search engine reads them only
+at the final move choice, and only with a style margin (below); in their
+heuristics each game adapter decides what they mean, and each game's page under
 `docs/games/` says so. Root Access, Central Yard and Borderwatch bias their
 rollout heuristics with them (Borderwatch also its move pruning); TicTacToe
 and Containment Protocol ignore them, so there the aggressive profile
 differs from the others only in search budget and exploration constant
 (TicTacToe) or not in how it plays at all (Containment Protocol, whose
-rule-based bot does not search). Each
+rule-based bot does not search).
+
+Two more profile fields act on the final move choice, after the search
+(`internal/bot/mcts/choose.go`). Every built-in profile leaves both at 0,
+which plays the most visited root move as before, until the bot benchmark
+calibrates them:
+
+- `Temperature` samples the move instead of always playing the best one:
+  a root move whose value is d below the best is picked exp(-d / T) times as
+  often. The softmax runs over root values (in expected-result points), not
+  visit counts, so a temperature means the same mistake size at every search
+  budget; a move's value is capped at the most visited move's, and moves
+  with under a tenth of its visits (values that are mostly rollout noise)
+  never take part. The draw comes from the adapter's own random source
+  (`bot.RandomSource`), so a seeded benchmark bot replays identically.
+  `BotConfig.MoveTemperature` is the single place the search reads it, so
+  state that changes during a game (tilt) can add to it there.
+- `StyleMargin` lets Aggressiveness and RiskAversion choose among near-best
+  moves. Adapters that implement `bot.Styler` rate each root move's attack
+  and risk in [0, 1]; the personality turns them into a preference in
+  [-1, 1] (0.5 is neutral on both axes: above it favours attacking or safe
+  moves, below it building or risky ones), and a move gains margin times its
+  preference. A move can therefore beat a better one only by less than the
+  margin, and only on style. `bot.DefaultStyleMargin` (0.04) is the
+  suggested value. With a temperature, the sampling runs over these
+  style-adjusted values.
+
+The personality weights still bias the adapters' rollout and pruning
+heuristics as described per game. That bias is kept: in Borderwatch and
+Central Yard the same heuristic that reads the weights also decides which
+moves the search sees and how well rollouts play, so dropping it is a
+strength change for every profile, which belongs with their recalibration.
+
+Profiles also carry `Forgetting`, the memory and inference axis (0, full
+memory, in every built-in profile): each world a card game's Determinize
+samples drops each fact the public history gives about hidden cards (played
+and discarded cards, cards an opponent is known to hold, deck tops the bot
+put back itself) with that probability, and samples the hidden cards as if
+those facts were unknown. Root Access, Central Yard and Borderwatch read it,
+each game's page says what it forgets; TicTacToe has no hidden information
+and Containment Protocol does not search. The bot benchmark sets it as
+`memory` (1 - Forgetting).
+
+Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
 aggressive 2 s). It is a UX limit, not a strength knob: every game's
 think-budget test checks the budget fits the cap (1/20 of it by default,
@@ -331,6 +375,17 @@ a table (every game returns 2 or more, which a `cmd/server` test checks).
   surrender (`forfeit` outcome, never through `Withdrawer`) and on a ready
   timeout. A solo game whose `IsOver` returns no team result is recorded as
   abandoned and the error is logged.
+- An idle run is ended by the platform. Every game-server replica runs a
+  loop (`RunSoloIdleExpiry`, every 5 minutes) that ends each unfinished solo
+  session whose last move is older than `SOLO_IDLE_EXPIRY` (Go duration,
+  default `24h`): `SoloAbandonedResult` (a defeat), `ended_by` `timeout`,
+  the player's `cooperative` outcome, `game.session.finished` through the
+  outbox, the room finished and `game_over` broadcast, like the other finish
+  paths. The finish is one compare-and-set on the session row (unfinished,
+  solo, last move still older than the cutoff) in the same transaction as
+  the result, so two replicas end a run once, and a move that lands first
+  keeps it open. A suspended solo session is ended too (solo sessions cannot
+  be paused).
 - A pause vote is refused (`409`): there is no turn timer to stop.
 - Rematch works as for any casual room: the one vote is every vote, and
   `StartRematch` starts the next solo session at once.
@@ -395,6 +450,10 @@ How bot-runner plays an activation:
   timeout) leaves the queue and returns the bot to `bot:available`.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
+- In a simultaneous phase it commits once while it is pending (the `phase`
+  field of the session and of move events, or a `simultaneous_commit`
+  event), and a 409 on a commit ends its attempts for that phase unless the
+  game is paused (see `docs/engine/simultaneous-turns.md`).
 - It does not rely on room events alone. game-server auto-confirms bots, so a
   human who readies before the bot's room socket is subscribed starts the
   game unseen: the bot treats a ready vote that lists every player as the

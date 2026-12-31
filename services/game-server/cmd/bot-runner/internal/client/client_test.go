@@ -180,3 +180,29 @@ func TestClient_BotLoginOnSeparateAuthOrigin(t *testing.T) {
 		t.Errorf("logins = %d after the dial, want 2 (one fresh login per dial)", ts.logins)
 	}
 }
+
+// A 409 on a move is reported as a conflict, so a bot can tell "already
+// committed in this phase" from a failure worth retrying.
+func TestMove_ConflictIsReported(t *testing.T) {
+	status := http.StatusConflict
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/bot-login" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		http.Error(w, "already committed", status)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, uuid.New(), Options{BotSecret: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = c.Move(context.Background(), "s1", map[string]any{"pick": 1})
+	if !IsConflict(err) {
+		t.Fatalf("Move error %v, want a conflict", err)
+	}
+	status = http.StatusInternalServerError
+	if err := c.Move(context.Background(), "s1", map[string]any{"pick": 1}); err == nil || IsConflict(err) {
+		t.Fatalf("Move error %v, want a non-conflict failure", err)
+	}
+}

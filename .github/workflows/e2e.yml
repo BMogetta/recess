@@ -5,13 +5,17 @@ name: E2E Tests
 # make smoke-test, then Playwright.
 #
 # Layout:
-#   changes   decides whether the suite runs at all.
-#   images    one job per image (9 compose services + seed-test), in
-#             parallel. Each reads its own GitHub Actions cache scope, so an
-#             image whose inputs did not change is a cache hit and only
-#             exported; only the changed images compile. The image is handed
-#             to the test jobs as a `docker save` tarball artifact. Nothing is
-#             pushed to a registry, so pull requests need no write token.
+#   changes   decides whether the suite runs at all, and which images the
+#             change touches (the service and frontend groups of
+#             .github/paths-filters.yml, plus tools/seed-test).
+#   images    one job per changed image, plus one job that builds every
+#             other image together. Each image reads its own GitHub Actions
+#             cache scope, so an unchanged image is a cache hit and only
+#             exported; the grouping only decides what runs in parallel, and
+#             an image the filters miss still rebuilds from its real inputs.
+#             The images are handed to the test jobs as `docker save` tarball
+#             artifacts. Nothing is pushed to a registry, so pull requests
+#             need no write token.
 #   e2e       two shards, each loading the images and booting its own stack
 #             (make up-test PREBUILT=1), then `playwright test --shard=N/2`.
 #   report    merges the shard blob reports into one HTML report on failure.
@@ -24,8 +28,9 @@ name: E2E Tests
 #
 # When it runs:
 #   - pull_request to main that touches anything the stack is built from
-#     (see the `e2e` filter in the changes job);
-#   - push to main with the same filter, which also refreshes the image
+#     (see the `e2e` filter in the changes job; Markdown files do not count);
+#   - push to main with the same paths, Markdown included (the `stack`
+#     filter), which also refreshes the image
 #     build cache that pull requests read;
 #   - a pull request that carries the `run-e2e` label runs it on its next
 #     opened/synchronize/reopened/ready_for_review event, path filter and
@@ -79,18 +84,39 @@ jobs:
         github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'pull_request' &&
          contains(github.event.pull_request.labels.*.name, 'run-e2e')) ||
-        (steps.filter.outputs.e2e == 'true' &&
-         (github.event_name != 'pull_request' || !github.event.pull_request.draft))
+        (github.event_name == 'pull_request' && steps.filter.outputs.e2e == 'true' &&
+         !github.event.pull_request.draft) ||
+        (github.event_name != 'pull_request' && steps.filter.outputs.stack == 'true')
         }}
+      images: ${{ steps.images.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # `e2e` decides pull requests: no image or spec reads a Markdown file,
+      # so docs (READMEs, release CHANGELOGs) under these paths do not start
+      # the suite. `stack` (same paths, Markdown included) decides pushes to
+      # main: the Dockerfiles copy whole directories, so a Markdown change
+      # still changes image layers, and the main run must refresh the build
+      # cache pull requests read. Keep the two lists in step.
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          predicate-quantifier: some-with-excludes
           filters: |
+            stack:
+              - 'services/**'
+              - 'shared/**'
+              - 'frontend/**'
+              - 'docker-compose*.yml'
+              - 'infra/**'
+              - 'tools/seed-test/**'
+              - 'scripts/smoke-test.sh'
+              - 'scripts/wait-for-stack.sh'
+              - '.env.example'
+              - 'Makefile'
+              - '.github/workflows/e2e.yml'
             e2e:
               - 'services/**'
               - 'shared/**'
@@ -103,28 +129,56 @@ jobs:
               - '.env.example'
               - 'Makefile'
               - '.github/workflows/e2e.yml'
+              - '!**/*.md'
+            seed-test:
+              - 'tools/seed-test/**'
+
+      # The same per-service and frontend groups CI and CD use.
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: deployables
+        with:
+          filters: .github/paths-filters.yml
+
+      # One entry per changed image, plus one entry with every other image
+      # (left out when all changed). paths-filters.yml also has CI-only
+      # groups (compose, ...), which are not images. Every Go service
+      # Dockerfile copies all of shared/, so any match of the `shared` group
+      # marks every Go image changed: the unchanged entry would otherwise
+      # compile them all in one job.
+      - name: Build image matrix
+        id: images
+        env:
+          CHANGES: ${{ steps.deployables.outputs.changes }}
+          SEED_TEST: ${{ steps.filter.outputs.seed-test }}
+        run: |
+          set -euo pipefail
+          go='["auth-service","chat-service","game-server","match-service","notification-service","rating-service","user-service","ws-gateway"]'
+          all=$(jq -c '. + ["frontend", "seed-test"]' <<<"$go")
+          matrix=$(jq -c --argjson all "$all" --argjson go "$go" --arg seed "$SEED_TEST" '
+            ((if any(.[]; . == "shared") then . + $go else . end) as $groups
+             | [$all[] | select(. as $n | $groups | any(.[]; . == $n))]
+             | map(select(. != "seed-test"))
+             + (if $seed == "true" then ["seed-test"] else [] end)) as $changed
+            | [$all[] | select(. as $n | $changed | any(.[]; . == $n) | not)] as $rest
+            | [$changed[] | {label: ., slug: ., images: .}]
+              + (if ($rest | length) > 0
+                 then [{label: "unchanged", slug: "unchanged", images: ($rest | join(" "))}]
+                 else [] end)' <<<"$CHANGES")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   images:
-    name: "Build image: ${{ matrix.image }}"
+    name: "Build image: ${{ matrix.build.label }}"
     needs: changes
     if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The unchanged entry is cache hits, but builds several images at once
+    # when the cache is cold (evicted, or an input the filters miss).
+    timeout-minutes: ${{ matrix.build.slug == 'unchanged' && 25 || 15 }}
     strategy:
       # The suite needs every image; one failed build makes the others moot.
       fail-fast: true
       matrix:
-        image:
-          - auth-service
-          - chat-service
-          - frontend
-          - game-server
-          - match-service
-          - notification-service
-          - rating-service
-          - user-service
-          - ws-gateway
-          - seed-test
+        build: ${{ fromJson(needs.changes.outputs.images) }}
     env:
       # Read by docker-compose.yml: the frontend build arg VITE_TEST_MODE
       # follows it, which keeps the test IDs in the bundle.
@@ -137,63 +191,87 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         id: buildx
 
-      # One cache scope per image, and the tarball path. Only runs on main
-      # write the image build cache; pull requests and dispatches on other
-      # branches only read it: branch-scoped entries would evict main's within the 10 GB
-      # repo limit, and another branch can never write what main reads.
-      - name: Build cache settings
-        id: cache
+      # One cache scope per image, and one tarball per image in a shared
+      # directory. Only runs on main write the image build cache; pull
+      # requests and dispatches on other branches only read it:
+      # branch-scoped entries would evict main's within the 10 GB repo
+      # limit, and another branch can never write what main reads. A failed
+      # cache export (rate limit, timeout) only costs the next run time; it
+      # must not fail the build.
+      - name: Build settings
+        id: settings
         env:
-          IMAGE: ${{ matrix.image }}
+          IMAGES: ${{ matrix.build.images }}
         run: |
-          from="type=gha,scope=e2e-$IMAGE"
-          to=""
+          set -euo pipefail
+          dir="$RUNNER_TEMP/e2e-images"
+          mkdir -p "$dir"
+          write_cache=false
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            # A failed cache export (rate limit, timeout) only costs the next
-            # run time; it must not fail the build.
-            to="type=gha,mode=max,scope=e2e-$IMAGE,ignore-error=true"
+            write_cache=true
+          fi
+          compose=()
+          seed=false
+          for image in $IMAGES; do
+            if [ "$image" = "seed-test" ]; then
+              seed=true
+            else
+              compose+=("$image")
+            fi
+          done
+          seed_cache_to=""
+          if [ "$write_cache" = true ]; then
+            seed_cache_to="type=gha,mode=max,scope=e2e-seed-test,ignore-error=true"
           fi
           {
-            echo "from=$from"
-            echo "to=$to"
+            echo "dir=$dir"
+            echo "seed=$seed"
+            echo "seed-tar=$dir/recess-seed-test.tar"
+            echo "seed-cache-to=$seed_cache_to"
+            echo "targets=$(IFS=,; echo "${compose[*]}")"
+            echo "set<<EOF_BAKE_SET"
+            for image in "${compose[@]}"; do
+              echo "$image.tags=recess-$image:latest"
+              echo "$image.output=type=docker,dest=$dir/recess-$image.tar"
+              echo "$image.cache-from=type=gha,scope=e2e-$image"
+              if [ "$write_cache" = true ]; then
+                echo "$image.cache-to=type=gha,mode=max,scope=e2e-$image,ignore-error=true"
+              fi
+            done
+            echo "EOF_BAKE_SET"
           } >> "$GITHUB_OUTPUT"
-          echo "IMAGE_TAR=$RUNNER_TEMP/recess-$IMAGE.tar" >> "$GITHUB_ENV"
 
       # Compose services build from docker-compose.yml so the context,
       # Dockerfile and build args have one source of truth. The tag is the
       # name compose gives the image, so `up --no-build` finds it.
-      - name: Build compose service image
-        if: matrix.image != 'seed-test'
+      - name: Build compose service images
+        if: steps.settings.outputs.targets != ''
         uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
           source: .
           files: docker-compose.yml
-          targets: ${{ matrix.image }}
+          targets: ${{ steps.settings.outputs.targets }}
           builder: ${{ steps.buildx.outputs.name }}
-          set: |
-            ${{ matrix.image }}.tags=recess-${{ matrix.image }}:latest
-            ${{ matrix.image }}.output=type=docker,dest=${{ env.IMAGE_TAR }}
-            ${{ matrix.image }}.cache-from=${{ steps.cache.outputs.from }}
-            ${{ steps.cache.outputs.to && format('{0}.cache-to={1}', matrix.image, steps.cache.outputs.to) || '' }}
+          set: ${{ steps.settings.outputs.set }}
 
       # seed-test is not a compose service; make seed-test builds it from
       # tools/seed-test with this tag.
       - name: Build seed-test image
-        if: matrix.image == 'seed-test'
+        if: steps.settings.outputs.seed == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: tools/seed-test
           builder: ${{ steps.buildx.outputs.name }}
           tags: recess-seed-test:latest
-          outputs: type=docker,dest=${{ env.IMAGE_TAR }}
-          cache-from: ${{ steps.cache.outputs.from }}
-          cache-to: ${{ steps.cache.outputs.to }}
+          outputs: type=docker,dest=${{ steps.settings.outputs.seed-tar }}
+          cache-from: type=gha,scope=e2e-seed-test
+          cache-to: ${{ steps.settings.outputs.seed-cache-to }}
 
       # Layers are already gzip-compressed, so the artifact is stored as is.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-image-${{ matrix.image }}
-          path: ${{ env.IMAGE_TAR }}
+          name: e2e-image-${{ matrix.build.slug }}
+          path: ${{ steps.settings.outputs.dir }}
           retention-days: 1
           compression-level: 0
           if-no-files-found: error

@@ -227,6 +227,45 @@ for port in 6080 6081 6082 6083 6084 6085 6086 6087; do
 done
 echo ""
 
+# -- unleash frontend API (same-origin /flags, file provider) -----------------
+# /flags/* is rewritten to Unleash's read-only /api/frontend/*. The token is
+# the one the frontend serves in /config.js, so this also checks that the
+# frontend and Unleash agree on it.
+echo "unleash frontend API (/flags):"
+check     "GET /config.js (runtime config)" 200 GET "/config.js"
+flags_token=$(curl -s "$BASE/config.js" 2>/dev/null | sed -n 's/.*"unleashFrontendToken":"\([^"]*\)".*/\1/p')
+if [ -z "$flags_token" ]; then
+  echo -e "  ${RED}✗${NC} /config.js carries no unleashFrontendToken"
+  FAIL=$((FAIL + 1))
+else
+  echo -e "  ${GREEN}✓${NC} /config.js carries an unleashFrontendToken"
+  PASS=$((PASS + 1))
+fi
+# The exact refusal depends on Unleash's auth mode; it must not serve flags.
+check_not "GET /flags (no token)"         200 GET  "/flags"
+flags_body=$(curl -s -w '\n%{http_code}' -H "Authorization: $flags_token" "$BASE/flags" 2>/dev/null || true)
+if [ "$(printf '%s' "$flags_body" | tail -n 1)" = "200" ] && printf '%s' "$flags_body" | grep -q '"toggles"'; then
+  echo -e "  ${GREEN}✓${NC} GET /flags with the frontend token returns toggles"
+  PASS=$((PASS + 1))
+else
+  echo -e "  ${RED}✗${NC} GET /flags with the frontend token (got $(printf '%s' "$flags_body" | tail -n 1))"
+  FAIL=$((FAIL + 1))
+fi
+# The rewrite always lands under /api/frontend, so the admin API stays off
+# this path even with a token. Traefik cleans plain `..` segments before
+# routing, so probe paths that still match /flags afterwards.
+for path in /flags/api/admin/projects "/flags/%2e%2e/%2e%2e/api/admin/projects" /flags/admin; do
+  admin_body=$(curl -s --path-as-is -H "Authorization: $flags_token" "$BASE$path" 2>/dev/null || true)
+  if grep -qE '"projects"|<title>Unleash' <<<"$admin_body"; then
+    echo -e "  ${RED}✗${NC} GET $path reaches the Unleash admin API or UI"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET $path does not reach the Unleash admin API or UI"
+    PASS=$((PASS + 1))
+  fi
+done
+echo ""
+
 # -- frontend (priority 1) ----------------------------------------------------
 echo "frontend (catchall /):"
 check     "GET / (serves index.html)"     200 GET  "/"

@@ -201,7 +201,7 @@ describe('category sidebar', () => {
     ['Appearance', ['Theme', 'Layout and language', 'Chat']],
     ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
     ['Gameplay', ['During a match']],
-    ['Sound', ['Output', 'Channels', 'Interface']],
+    ['Sound', ['Output', 'Channels', 'Interface', 'Music']],
     ['Notifications', ['Notify me about', 'Alerts', 'Quiet hours']],
     ['Privacy and safety', ['Visibility', 'Who can reach you', 'Blocked Players']],
   ])('groups %s under its labels', (category, groups) => {
@@ -591,6 +591,30 @@ describe('preferences', () => {
     expect(playerSettings.update).toHaveBeenLastCalledWith(
       'player-1',
       expect.objectContaining({ ui_sound_profile: 'tabletop' }),
+    )
+  })
+
+  it('offers the lobby music profiles and no music, and persists the choice', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    renderAt('Sound')
+    const select = screen.getByRole('combobox', { name: 'Lobby music' })
+    expect(select).toHaveValue('tavern')
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map(o => [o.getAttribute('value'), o.textContent]),
+    ).toEqual([
+      ['tavern', 'Tavern'],
+      ['lounge', 'Lounge'],
+      ['off', 'No music'],
+    ])
+    await act(async () => {
+      fireEvent.change(select, { target: { value: 'off' } })
+    })
+    expect(useSettingsStore.getState().settings.lobby_music).toBe('off')
+    expect(playerSettings.update).toHaveBeenLastCalledWith(
+      'player-1',
+      expect.objectContaining({ lobby_music: 'off' }),
     )
   })
 

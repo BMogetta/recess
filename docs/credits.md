@@ -95,3 +95,50 @@ its origin turns out to carry terms the project cannot meet.
 The card, chip and dice files the games play (served from the sound CDN, see
 `frontend/src/lib/sfx/catalog.ts`) are byte-identical to the files of Kenney's
 [Casino Audio](https://kenney.nl/assets/casino-audio), CC0 1.0.
+
+## Background music
+
+The lobby music profiles (Settings > Sound > Lobby music) and each game's
+music play files self-hosted in `frontend/public/sfx/music/`. Its
+`LICENSE.txt` lists every file with its source and licence; which tracks
+play where is in [sound.md](frontend/sound.md#background-music). Every file
+was re-encoded from the source MP3 to Ogg Opus for gapless loops, and the
+tracks that are not loops had their leading and trailing silence trimmed.
+Nothing else was changed. Some tracks are not played anywhere yet; they are
+kept so they can be assigned later.
+
+| Track | Artist | Licence | File |
+|-------|--------|---------|------|
+| [Dances and Dames](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100595) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-dances-and-dames.ogg` |
+| [Deadly Roulette](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600033) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-deadly-roulette.ogg` |
+| [Lobby Time](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-lobby-time.ogg` |
+| [Midnight Tale](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900004) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-midnight-tale.ogg` |
+| [Suonatore di Liuto](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-suonatore-di-liuto.ogg` |
+| [Teller of the Tales](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-teller-of-the-tales.ogg` |
+| [Dark City](https://opengameart.org/content/dark-city-0) | cinameng | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `cinameng-dark-city.ogg` |
+| [Dimly lit](https://opengameart.org/content/dimly-lit) | iamoneabe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `iamoneabe-dimly-lit.ogg` |
+| [Cozy Puzzle In-Game 2](https://opengameart.org/content/cozy-puzzle-in-game-2) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-cozy-puzzle-in-game-2.ogg` |
+| [Cozy Puzzle In-Game 3](https://opengameart.org/content/cozy-puzzle-in-game-3) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-cozy-puzzle-in-game-3.ogg` |
+| [Magic Puzzle In-Game 1](https://opengameart.org/content/magic-puzzle-in-game-1) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-magic-puzzle-in-game-1.ogg` |
+| [Sci-fi Puzzle In-Game 2](https://opengameart.org/content/sci-fi-puzzle-in-game-2) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-sci-fi-puzzle-in-game-2.ogg` |
+| [King's Feast](https://opengameart.org/content/medieval-kings-feast) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-kings-feast.ogg` |
+| [Minstrel Dance](https://opengameart.org/content/medieval-minstrel-dance) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-minstrel-dance.ogg` |
+| [The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-the-bards-tale.ogg` |
+| [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-the-old-tower-inn.ogg` |
+| [Corrupt Data Stream](https://opengameart.org/content/corrupt-data-stream) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-corrupt-data-stream.ogg` |
+| [Electric City (Part 1 loop)](https://opengameart.org/content/electric-city) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-electric-city-part-1-loop.ogg` |
+| [Laboratory X11](https://opengameart.org/content/laboratory-x11) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-laboratory-x11.ogg` |
+| [Morbid Technology](https://opengameart.org/content/morbid-technology) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-morbid-technology.ogg` |
+| [Brute Force](https://opengameart.org/content/brute-force) | vitalezzz | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `vitalezzz-brute-force.ogg` |
+| [Net Infiltration](https://opengameart.org/content/net-infiltration) | vitalezzz | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `vitalezzz-net-infiltration.ogg` |
+
+The CC BY 4.0 tracks are credited with these exact lines:
+
+- "Dances and Dames" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- "Deadly Roulette" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- "Lobby Time" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- "Midnight Tale" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- "Suonatore di Liuto" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- "Teller of the Tales" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+CC0 needs no attribution; it is given here.

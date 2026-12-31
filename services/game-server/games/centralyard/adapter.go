@@ -29,6 +29,12 @@ package centralyard
 //  4. Bonus Tokens: per tier, the full value list is shuffled and dealt first
 //     to every earned token of that tier, then to the remaining stack.
 //
+// A forgetful bot (bot.PersonalityProfile.Forgetting above zero) leaves out
+// of step 1, per world and with that probability, each discarded card (it
+// may then sit in the opponent's hand or the deck as well) and each of the
+// opponent's known cards (that slot of the hand is sampled like the rest).
+// The deck keeps its real size.
+//
 // # Move pruning
 //
 // Take, take-all-Guards and every sell size are enumerated in full. A
@@ -274,17 +280,40 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	sub := func(c Card, n int) { pool[c] = max(pool[c]-n, 0) }
 	for g := Card(0); g < numGoods; g++ {
 		sub(g, int(t.Hands[o][g]))
-		sub(g, int(t.Known[opp][g]))
 	}
 	for _, c := range t.Market {
 		if c != cardNone {
 			sub(c, 1)
 		}
 	}
-	for _, c := range t.Discard {
-		sub(c, 1)
-	}
 	sub(Guard, int(t.Favors[0])+int(t.Favors[1]))
+
+	// The discard pile and the opponent's known cards come from the
+	// history. A forgetful bot drops each of them with probability
+	// Forgetting in this world: a forgotten discard counts as unseen, a
+	// forgotten known card as an unknown card of the opponent's hand. The
+	// deck keeps its real size, so it is cut after the shuffle.
+	forgetting := a.personality.Forgetting > 0
+	deckSize := 0
+	if forgetting {
+		perfect := pool
+		for g := Card(0); g < numGoods; g++ {
+			perfect[g] = max(perfect[g]-int(t.Known[opp][g]), 0)
+		}
+		for _, c := range t.Discard {
+			perfect[c] = max(perfect[c]-1, 0)
+		}
+		deckSize = sumPool(perfect) - max(v.handCounts[opp]-sumCounts(t.Known[opp]), 0)
+		t.Known[opp] = a.recallKnown(t.Known[opp])
+	}
+	for g := Card(0); g < numGoods; g++ {
+		sub(g, int(t.Known[opp][g]))
+	}
+	for _, c := range t.Discard {
+		if !forgetting || !a.personality.Forgets(a.float()) {
+			sub(c, 1)
+		}
+	}
 
 	// Opponent hand: known cards plus a uniform sample of unseen goods.
 	t.Hands[opp] = t.Known[opp]
@@ -308,6 +337,9 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 		}
 	}
 	a.shuffleCards(deck)
+	if forgetting {
+		deck = deck[:min(max(deckSize, 0), len(deck))]
+	}
 	t.Deck = deck
 
 	// Bonus values: earned tokens first, then the face-down stack.
@@ -341,6 +373,28 @@ func viewOfSim(ss *simState) view {
 		v.bonusCounts[i] = len(ss.t.Bonus[i])
 	}
 	return v
+}
+
+// recallKnown returns the known cards a forgetful bot still remembers in
+// one world, deciding card by card in goods order.
+func (a *Adapter) recallKnown(known [numGoods]int8) [numGoods]int8 {
+	var out [numGoods]int8
+	for g := range known {
+		for i := int8(0); i < known[g]; i++ {
+			if !a.personality.Forgets(a.float()) {
+				out[g]++
+			}
+		}
+	}
+	return out
+}
+
+func sumPool(p [numGoods + 1]int) int {
+	n := 0
+	for _, v := range p {
+		n += v
+	}
+	return n
 }
 
 func sumCounts(c [numGoods]int8) int {

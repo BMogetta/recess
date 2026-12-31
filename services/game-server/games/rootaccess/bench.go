@@ -1,6 +1,8 @@
 package rootaccess
 
 import (
+	"slices"
+
 	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/bench"
@@ -22,7 +24,7 @@ func init() {
 		NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return newSeeded(cfg.Personality, seed)
 		},
-		Params:   append(bench.SearchParams(), bench.PersonalityParams()...),
+		Params:   slices.Concat(bench.SearchParams(), bench.PersonalityParams(), bench.MemoryParams()),
 		Filtered: true,
 		Metrics: []bench.Metric{
 			{Name: "targeted_share", Label: "Plays that target an opponent", Num: "targeted", Den: "plays", Percent: true},

@@ -18,6 +18,12 @@ package borderwatch
 //  3. Each deck is the observer's known top cards followed by the rest of
 //     its unseen cards, shuffled.
 //
+// A forgetful bot (bot.PersonalityProfile.Forgetting above zero) leaves out
+// of step 1, per world and with that probability, each card on the board or
+// in the discard pile (the card stays where it is but may then also sit in
+// the opponent's hand or a deck) and each deck's known tops as a whole (that
+// deck is then shuffled in full).
+//
 // # Move pruning
 //
 // Draw choices are enumerated in full. At the start of a turn:
@@ -360,27 +366,41 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 			unseen[c]--
 		}
 	}
+	// Played cards (the board), the discard pile and the deck tops the
+	// observer put back come from the history. A forgetful bot drops each
+	// played or discarded card, and each deck's known tops as a whole, with
+	// probability Forgetting in this world: what it forgets counts as
+	// unseen, so it may also sit in the opponent's hand or a deck.
+	forgetting := a.personality.Forgetting > 0
+	recall := func(c Card) {
+		if !forgetting || !a.personality.Forgets(a.float()) {
+			seen(c)
+		}
+	}
 	for i := range t.posts {
 		po := &t.posts[i]
 		for side := 0; side < 2; side++ {
 			for _, c := range po.sides[side].list() {
-				seen(c)
+				recall(c)
 			}
 		}
 		if po.blizzard {
-			seen(OrdBlizzard)
+			recall(OrdBlizzard)
 		}
 		if po.trench {
-			seen(OrdTrench)
+			recall(OrdTrench)
 		}
 	}
 	for _, c := range t.discard {
-		seen(c)
+		recall(c)
 	}
 	for _, c := range t.hands[o].list() {
 		seen(c)
 	}
 	for d := 0; d < 2; d++ {
+		if forgetting && len(t.known[o][d]) > 0 && a.personality.Forgets(a.float()) {
+			t.known[o][d] = nil
+		}
 		for _, c := range t.known[o][d] {
 			seen(c)
 		}
