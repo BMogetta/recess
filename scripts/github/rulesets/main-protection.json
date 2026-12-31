@@ -59,6 +59,9 @@
           },
           {
             "context": "PR title"
+          },
+          {
+            "context": "PR attribution"
           }
         ]
       }

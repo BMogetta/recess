@@ -41,8 +41,8 @@ Order matters for two settings on a new repo:
   (must print nothing; local reusable workflows are exempt).
 - **Required checks**: the `main protection` ruleset requires `CI Success`,
   `CodeQL: go`, `CodeQL: javascript-typescript`, `Playwright E2E`,
-  `Dependency review` and `PR title`. Push the workflows first, or the first
-  PR waits on checks that never report.
+  `Dependency review`, `PR title` and `PR attribution`. Push the workflows
+  first, or the first PR waits on checks that never report.
 - **Release tag bypass**: `rulesets/release-tags.json` names the release bot
   App by its App ID. With a new App, put its App ID in `actor_id` before
   applying, or release-please cannot create tags.
@@ -102,7 +102,7 @@ trigger, which could post a skipped run over a failed one
 A flaky E2E run now blocks a merge until it is re-run, which is the safe way
 to fail; auto-merge waits for it.
 
-The other two checks gate what a PR brings in and what it writes to `main`:
+The other checks gate what a PR brings in and what it writes to `main`:
 
 - `Dependency review` (`dependency-review.yml`) runs on every PR and fails
   when the PR adds or upgrades a dependency with a known vulnerability of
@@ -114,6 +114,18 @@ The other two checks gate what a PR brings in and what it writes to `main`:
   Commit with a type from the `pr-labels.yml` list. With squash merges the
   title is the commit release-please reads. It re-runs on `edited`, so
   fixing the title passes without a new push.
+- `PR attribution` (same workflow) fails when the PR title, body or any
+  commit message has a line of AI attribution (a `Co-authored-by` trailer
+  naming an AI tool, a trailer with an Anthropic address, a session trailer,
+  or a tool footer), or when a commit's author or committer is an AI tool
+  account: GitHub turns every extra commit author into a co-author trailer
+  on the squash commit. Only whitespace, or one emoji for footers, may come
+  before the match, so prose, list items and quotes that cite the rule pass.
+  The squash commit takes the commit messages as its body, so a flagged
+  commit has to be reworded and force-pushed; a flagged title or body is
+  fixed by editing the PR, which re-runs the check (`edited`). It reads the
+  PR through the API on every run, so a re-run sees the current text, not
+  the event's. Not covered: a squash message edited by hand at merge time.
 
 `go mod tidy` is checked inside CI (`Tidy: <module>` jobs, part of
 `CI Success`), so it needs no ruleset entry.
