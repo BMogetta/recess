@@ -77,3 +77,30 @@ func TestListAchievementDefinitions_ReturnsRegistry(t *testing.T) {
 		}
 	}
 }
+
+// TestAchievementDefinitions_PublicRoute verifies the catalog is served
+// without auth while per-player achievements stay behind the auth middleware.
+func TestAchievementDefinitions_PublicRoute(t *testing.T) {
+	denyAll := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+		})
+	}
+	router := NewRouter(newMockStore(), stubPublisher(), denyAll, nil, nil)
+
+	cases := []struct {
+		path string
+		want int
+	}{
+		{"/api/v1/achievements/definitions", http.StatusOK},
+		{"/api/v1/players/00000000-0000-0000-0000-000000000001/achievements", http.StatusUnauthorized},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("GET %s: got %d, want %d", tc.path, w.Code, tc.want)
+		}
+	}
+}
