@@ -117,3 +117,17 @@ func TestListFriendGames_FriendsUnavailable(t *testing.T) {
 		t.Fatalf("no lookup: got %v, want ErrFriendsUnavailable", err)
 	}
 }
+
+func TestMaySpectate_FailsClosed(t *testing.T) {
+	seated := []uuid.UUID{uuid.New()}
+
+	noLookup, _ := newTestService()
+	if ok, err := noLookup.MaySpectate(context.Background(), uuid.New(), seated, false); ok || !errors.Is(err, lobby.ErrFriendsUnavailable) {
+		t.Errorf("no lookup: got (%v, %v), want (false, ErrFriendsUnavailable)", ok, err)
+	}
+
+	svc, _, _ := friendService(lobby.ActivityFriends{}, errors.New("user-service down"))
+	if ok, err := svc.MaySpectate(context.Background(), uuid.New(), seated, false); ok || !errors.Is(err, lobby.ErrFriendsUnavailable) {
+		t.Errorf("lookup error: got (%v, %v), want (false, ErrFriendsUnavailable)", ok, err)
+	}
+}

@@ -290,7 +290,7 @@ func TestListPlayerSessions_Empty(t *testing.T) {
 	router, s := newTestRouter(t)
 	player, _ := s.CreatePlayer(context.Background(), "alice")
 
-	w := getJSON(t, router, "/api/v1/players/"+player.ID.String()+"/sessions")
+	w := getJSON(t, router, "/api/v1/players/"+player.ID.String()+"/sessions", player.ID)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
@@ -334,6 +334,84 @@ func TestListPlayerSessions_WithActive(t *testing.T) {
 	_ = json.NewDecoder(w.Body).Decode(&sessions)
 	if len(sessions) != 1 {
 		t.Errorf("expected 1 session, got %d", len(sessions))
+	}
+}
+
+// startSessionFor creates a chess room owned by owner, seats guest and starts
+// the game, so owner and guest each have one active session.
+func startSessionFor(t *testing.T, router http.Handler, owner, guest uuid.UUID) {
+	t.Helper()
+	createResp := postJSONAs(t, router, "/api/v1/rooms", owner, "player", map[string]string{
+		"game_id": "chess",
+	})
+	var view lobby.RoomView
+	_ = json.NewDecoder(createResp.Body).Decode(&view)
+	postJSONAs(t, router, "/api/v1/rooms/join", guest, "player", map[string]string{
+		"code": view.Room.Code,
+	})
+	w := postJSONAs(t, router, "/api/v1/rooms/"+view.Room.ID.String()+"/start", owner, "player", map[string]string{})
+	if w.Code != http.StatusOK {
+		t.Fatalf("start game: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func getJSONWithRole(t *testing.T, router http.Handler, path string, playerID uuid.UUID, role string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), playerID, "testuser", role))
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
+}
+
+func TestListPlayerSessions_Access(t *testing.T) {
+	router, s := newTestRouter(t)
+	owner, _ := s.CreatePlayer(context.Background(), "alice")
+	guest, _ := s.CreatePlayer(context.Background(), "bob")
+	other, _ := s.CreatePlayer(context.Background(), "carol")
+	staff, _ := s.CreatePlayer(context.Background(), "dave")
+	startSessionFor(t, router, owner.ID, guest.ID)
+	path := "/api/v1/players/" + owner.ID.String() + "/sessions"
+
+	cases := []struct {
+		name   string
+		caller uuid.UUID
+		role   string
+		want   int
+	}{
+		{"self", owner.ID, sharedmw.RolePlayer, http.StatusOK},
+		{"manager", staff.ID, sharedmw.RoleManager, http.StatusOK},
+		{"owner role", staff.ID, sharedmw.RoleOwner, http.StatusOK},
+		{"other player", other.ID, sharedmw.RolePlayer, http.StatusForbidden},
+		{"opponent", guest.ID, sharedmw.RolePlayer, http.StatusForbidden},
+		{"empty role", other.ID, "", http.StatusForbidden},
+		{"unknown role", other.ID, "admin", http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := getJSONWithRole(t, router, path, tc.caller, tc.role)
+			if w.Code != tc.want {
+				t.Fatalf("expected %d, got %d: %s", tc.want, w.Code, w.Body.String())
+			}
+			if tc.want != http.StatusOK {
+				return
+			}
+			var sessions []map[string]json.RawMessage
+			if err := json.Unmarshal(w.Body.Bytes(), &sessions); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if len(sessions) != 1 {
+				t.Fatalf("expected 1 session, got %d", len(sessions))
+			}
+			for _, field := range []string{"state", "deleted_at"} {
+				if _, present := sessions[0][field]; present {
+					t.Errorf("response carries %q: %s", field, w.Body.String())
+				}
+			}
+			if _, present := sessions[0]["id"]; !present {
+				t.Errorf("response lacks id: %s", w.Body.String())
+			}
+		})
 	}
 }
 

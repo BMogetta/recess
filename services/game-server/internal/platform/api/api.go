@@ -174,14 +174,26 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// roleRank orders the roles: player < manager < owner.
+var roleRank = map[string]int{
+	sharedmw.RolePlayer:  0,
+	sharedmw.RoleManager: 1,
+	sharedmw.RoleOwner:   2,
+}
+
+// hasMinimumRole reports whether the caller's role is at least minimum.
+// A missing role never passes.
+func hasMinimumRole(r *http.Request, minimum string) bool {
+	role, ok := sharedmw.RoleFromContext(r.Context())
+	if !ok {
+		return false
+	}
+	return roleRank[role] >= roleRank[minimum]
+}
+
 // requireRole returns a middleware that allows access only to players whose
 // role is >= the required role in the hierarchy: player < manager < owner.
 func requireRole(minimum string) func(http.Handler) http.Handler {
-	hierarchy := map[string]int{
-		sharedmw.RolePlayer:  0,
-		sharedmw.RoleManager: 1,
-		sharedmw.RoleOwner:   2,
-	}
 	return func(next http.Handler) http.Handler {
 		return roleGate(func(w http.ResponseWriter, r *http.Request) {
 			_, ok := sharedmw.PlayerIDFromContext(r.Context())
@@ -189,12 +201,7 @@ func requireRole(minimum string) func(http.Handler) http.Handler {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			role, ok := sharedmw.RoleFromContext(r.Context())
-			if !ok {
-				writeError(w, http.StatusForbidden, "forbidden")
-				return
-			}
-			if hierarchy[role] < hierarchy[minimum] {
+			if !hasMinimumRole(r, minimum) {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}

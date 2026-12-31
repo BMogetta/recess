@@ -433,10 +433,10 @@ type revalidationTarget struct {
 }
 
 // revalidationTargets picks the local clients whose access to roomID may
-// have changed with this event. Access is checked once, at subscribe time;
-// without this, a player who left a room (or a spectator after spectators
-// were switched off) kept receiving its events and chat until they closed
-// the socket themselves.
+// have changed with this event, on top of the check made at subscribe time.
+// The spectator verdict depends on the room settings and on who is seated
+// (blocks, and friends for a private room), so spectators are re-checked
+// whenever either changes.
 func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload json.RawMessage) []revalidationTarget {
 	if h.authorize == nil {
 		return nil
@@ -450,16 +450,20 @@ func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload
 		if json.Unmarshal(payload, &p) != nil {
 			return nil
 		}
-		match = func(c *Client) bool { return c.PlayerID == p.PlayerID && !c.IsSpectator() }
+		match = func(c *Client) bool { return c.IsSpectator() || c.PlayerID == p.PlayerID }
 	case sharedws.EventOwnerChanged:
 		// Published instead of player_left when the owner leaves, without
-		// saying who left: re-check every participant.
-		match = func(c *Client) bool { return !c.IsSpectator() }
+		// saying who left: re-check every client.
+		match = func(*Client) bool { return true }
+	case sharedws.EventPlayerJoined:
+		match = (*Client).IsSpectator
 	case sharedws.EventSettingUpdated:
 		var p struct {
 			Key string `json:"key"`
 		}
-		if json.Unmarshal(payload, &p) != nil || p.Key != "allow_spectators" {
+		// Both settings feed the spectator verdict (a private room admits
+		// only friends of a seated player).
+		if json.Unmarshal(payload, &p) != nil || (p.Key != "allow_spectators" && p.Key != "room_visibility") {
 			return nil
 		}
 		match = (*Client).IsSpectator
@@ -482,8 +486,9 @@ func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload
 
 // revalidate re-checks room access and drops the clients that lost it: a
 // participant that is no longer one (it may subscribe again as a spectator,
-// which re-runs the subscribe-time checks), or a spectator once spectators
-// are switched off. On a failed check the client is left as is.
+// which re-runs the subscribe-time checks), or a spectator that no longer
+// passes the spectator check. A failed check drops a spectator, as a failed
+// subscribe check refuses one, and leaves a participant as is.
 func (h *Hub) revalidate(ctx context.Context, roomID uuid.UUID, targets []revalidationTarget) {
 	// Finish the checks even if the room listener stops meanwhile.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -496,6 +501,9 @@ func (h *Hub) revalidate(ctx context.Context, roomID uuid.UUID, targets []revali
 			participant, allowed, err := h.authorize(ctx, roomID, t.c.PlayerID)
 			if err != nil {
 				slog.WarnContext(ctx, "hub: revalidate room access", "room_id", roomID, "player_id", t.c.PlayerID, "error", err)
+				if !t.participant {
+					t.c.leaveRoom(roomID, t.gen)
+				}
 				continue
 			}
 			v = verdict{participant, allowed}

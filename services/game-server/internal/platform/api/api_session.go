@@ -23,8 +23,9 @@ import (
 )
 
 // GET /api/v1/players/{playerID}/sessions
-// No ownership check — player sessions are visible to all authenticated users
-// (opponents can view each other's history).
+// Only the player themselves or a manager or owner may list a player's
+// active sessions; anyone else gets 403. The response is GameSessionDTO, which
+// carries no game state.
 func handleListPlayerSessions(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
@@ -32,12 +33,25 @@ func handleListPlayerSessions(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid player_id")
 			return
 		}
+		callerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, error_message.Unauthorized)
+			return
+		}
+		if callerID != playerID && !hasMinimumRole(r, sharedmw.RoleManager) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 		sessions, err := st.ListActiveSessions(r.Context(), playerID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list sessions")
 			return
 		}
-		writeJSON(w, http.StatusOK, sessions)
+		out := make([]GameSessionDTO, 0, len(sessions))
+		for _, s := range sessions {
+			out = append(out, sessionToDTO(s))
+		}
+		writeJSON(w, http.StatusOK, out)
 	}
 }
 

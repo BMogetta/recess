@@ -309,11 +309,12 @@ handshakes (Origin host equal to the request Host), so a page on another site
 cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
 every deployed environment.
 
-Room access (participant, or spectator when the room allows it) is checked
-when a socket subscribes to a room, and again when the room publishes
-`player_left`, `owner_changed` or a change of `allow_spectators`. A
-participant socket whose player left the room, or a spectator socket once
-spectators are switched off, is dropped from the room: a player socket gets a
+Room access (participant, or spectator when the spectator rules below allow
+it) is checked when a socket subscribes to a room, and again when the room
+publishes `player_joined`, `player_left`, `owner_changed` or a change of
+`allow_spectators` or `room_visibility`. A participant socket whose player
+left the room, or a spectator socket that no longer passes the spectator
+rules, is dropped from the room: a player socket gets a
 `room_unsubscribed` event and stays open for its player channel (watching
 again means a new `subscribe_room`), a dedicated room socket is closed.
 
@@ -393,10 +394,33 @@ is not meant to watch.
 Watch opens the room as an ordinary spectator, so what a spectator receives
 is unchanged: ws-gateway still checks the room on subscribe, and game state
 is filtered per caller as for any spectator. The public, block and
-viewer-seated rules above apply to this list. Ranked games are never
-watched while they run: `IsParticipant` reports spectators not allowed for
-a ranked room whatever its `allow_spectators` setting, and fails (so ws-gateway refuses the socket) when it cannot read the room's
-session.
+viewer-seated rules above apply to this list.
+
+### Spectator rules
+
+`game.v1.GameService/IsParticipant` answers `spectators_allowed` for the
+caller, and ws-gateway admits a non-participant only when it is true. It is
+true only when all of these hold:
+
+- the room's `allow_spectators` setting is `yes`;
+- the room is not ranked (`session_mode` setting or active session mode):
+  ranked games are never watched while they run;
+- no seated player is in a block with the caller, in either direction;
+- the room is public, or the caller is a friend of a seated player.
+  Invitations are not consulted: a friendship is the only relation that
+  opens a private room. A friend who hides their online status does not
+  count. The friends panel still offers Watch only for public rooms, so a
+  friend reaches a private room only through a link shared with them.
+
+The block and friend checks come from user-service (`ListActivityFriends`)
+and are made only for non-participants, so a participant's own socket never
+depends on them. `IsParticipant` fails with `Unavailable` (ws-gateway then
+refuses the socket with 503) when it cannot reach user-service, and fails
+when it cannot read the room's session. ws-gateway re-checks spectator
+sockets when `allow_spectators` or `room_visibility` changes and when a
+player joins or leaves the room (`player_joined`, `player_left`,
+`owner_changed`); a spectator whose re-check fails is dropped like one that
+no longer passes.
 
 ## Ownership Checks (Broken Access Control prevention)
 
@@ -414,6 +438,7 @@ Rules:
 - Apply on every handler where `playerID` identifies a private resource (settings, friends, DMs, unread counts)
 - For room-scoped endpoints (`{roomID}`), verify participation via `store.IsRoomParticipant`
 - If a resource is intentionally public (profiles, achievements), document it with a comment
+- Where managers also need access, allow the caller or `hasMinimumRole(r, sharedmw.RoleManager)` (game-server). `GET /api/v1/players/{id}/sessions` (active sessions) is served only to the player and to managers and owners, and returns sessions without their game state
 - Never trust `player_id` from the request body -- always derive from `sharedmw.PlayerIDFromContext` (JWT context)
 
 ## Store-Level Authorization

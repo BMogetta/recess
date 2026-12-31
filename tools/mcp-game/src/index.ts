@@ -224,9 +224,12 @@ server.tool(
 
 server.tool(
   'list_player_sessions',
-  'Lists active sessions for a player. Defaults to the authenticated player.',
+  'Lists active sessions for a player. Defaults to the authenticated player. Another player\'s sessions need a manager or owner account (403 otherwise).',
   {
-    player_id: z.string().optional().describe('Defaults to the authenticated player'),
+    player_id: z
+      .string()
+      .optional()
+      .describe('Defaults to the authenticated player; another player needs a manager or owner account'),
   },
   async ({ player_id }) =>
     callApi(`/api/v1/players/${encodeURIComponent(player_id ?? PLAYER_ID)}/sessions`),
