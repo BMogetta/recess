@@ -304,7 +304,7 @@ setup:
 
 # Run the same linters as CI and fail on any error: golangci-lint in every
 # go.work module, then Biome check on the frontend.
-GOLANGCI_LINT_VERSION := 2.11.4
+GOLANGCI_LINT_VERSION := 2.14.0
 
 lint:
 	@command -v golangci-lint >/dev/null 2>&1 || { \

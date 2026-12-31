@@ -1,6 +1,6 @@
 module github.com/recess/tools/seed-test
 
-go 1.26.1
+go 1.27.0
 
 require github.com/jackc/pgx/v5 v5.14.1
 

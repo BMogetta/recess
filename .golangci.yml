@@ -63,6 +63,14 @@ linters:
         linters:
           - gosec
         text: G30[146]|G703
+      # Insecure cookie attributes (G124) flag every cookie whose Secure is
+      # not the literal true. auth-service sets Secure from config (off only
+      # for local plain HTTP) and its deletion cookies carry no value;
+      # bot-runner only copies cookies into its own client jar.
+      - path: (auth-service/internal/(handler/handler|jwt/jwt)|game-server/cmd/bot-runner/internal/client/client)\.go$
+        linters:
+          - gosec
+        text: G124
 
 formatters:
   # golangci-lint run reports drift from these formatters as issues, so CI's

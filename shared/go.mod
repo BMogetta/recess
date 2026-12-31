@@ -1,6 +1,6 @@
 module github.com/recess/shared
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/Unleash/unleash-client-go/v4 v4.5.0
