@@ -20,8 +20,13 @@ type fakeLobbyClient struct {
 	lobbyv1.LobbyServiceClient
 	err       error
 	cancelErr error
-	created   []string // room IDs returned by CreateRankedRoom
-	cancelled []string // room IDs passed to CancelRankedRoom
+	// cancelFailures makes the first N CancelRankedRoom calls fail.
+	cancelFailures int
+	// cancelAnswer, when set, is what CancelRankedRoom answers instead of
+	// cancelled=true (a room already gone, or whose session started).
+	cancelAnswer *lobbyv1.CancelRankedRoomResponse
+	created      []string // room IDs returned by CreateRankedRoom
+	cancelled    []string // room IDs passed to CancelRankedRoom
 }
 
 func (f *fakeLobbyClient) CreateRankedRoom(_ context.Context, _ *lobbyv1.CreateRankedRoomRequest, _ ...grpc.CallOption) (*lobbyv1.CreateRankedRoomResponse, error) {
@@ -43,6 +48,13 @@ func (f *fakeLobbyClient) CancelRankedRoom(ctx context.Context, req *lobbyv1.Can
 	f.cancelled = append(f.cancelled, req.RoomId)
 	if f.cancelErr != nil {
 		return nil, f.cancelErr
+	}
+	if f.cancelFailures > 0 {
+		f.cancelFailures--
+		return nil, context.DeadlineExceeded
+	}
+	if f.cancelAnswer != nil {
+		return f.cancelAnswer, nil
 	}
 	return &lobbyv1.CancelRankedRoomResponse{Cancelled: true}, nil
 }
@@ -116,6 +128,16 @@ func TestAccept_StartFailure_RequeuesBothWithOriginalWait(t *testing.T) {
 	}{
 		{"create room fails", &fakeLobbyClient{err: errors.New("unavailable")}, &fakeGameClient{}},
 		{"start session fails", &fakeLobbyClient{}, &fakeGameClient{err: errors.New("unavailable")}},
+		{
+			"start session fails, room already gone",
+			&fakeLobbyClient{cancelAnswer: &lobbyv1.CancelRankedRoomResponse{}},
+			&fakeGameClient{err: errors.New("unavailable")},
+		},
+		{
+			"start session fails, cancel fails",
+			&fakeLobbyClient{cancelErr: errors.New("unavailable")},
+			&fakeGameClient{err: context.DeadlineExceeded},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,7 +188,7 @@ func TestAccept_StartFailure_RequeuesBothWithOriginalWait(t *testing.T) {
 			}
 			// The room of a failed StartSession is cancelled; when no room
 			// was created there is nothing to cancel.
-			if !slices.Equal(tc.lobby.cancelled, tc.lobby.created) {
+			if !slices.Equal(slices.Compact(tc.lobby.cancelled), tc.lobby.created) {
 				t.Errorf("cancelled rooms %v, want the created rooms %v", tc.lobby.cancelled, tc.lobby.created)
 			}
 		})
@@ -189,10 +211,122 @@ func TestStartMatch_StartSessionTimeout_CancelsRoomOnFreshContext(t *testing.T) 
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("cancelErr %v: want the StartSession error, got %v", cancelErr, err)
 		}
-		if len(lobby.created) != 1 || !slices.Equal(lobby.cancelled, lobby.created) {
+		if len(lobby.created) != 1 || !slices.Equal(slices.Compact(lobby.cancelled), lobby.created) {
 			t.Errorf("cancelErr %v: cancelled %v, want %v", cancelErr, lobby.cancelled, lobby.created)
 		}
 	}
+}
+
+// A StartSession that timed out on our side but whose session game-server
+// did create: the players get that session instead of the queue, so they
+// are not matched again while it waits for them.
+func TestAccept_StartTimedOutButSessionStarted_HandsSessionToPlayers(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	sessionID := uuid.NewString()
+	lobby := &fakeLobbyClient{cancelAnswer: &lobbyv1.CancelRankedRoomResponse{SessionId: sessionID}}
+	svc.lobbyClient = lobby
+	svc.gameClient = &fakeGameClient{err: context.DeadlineExceeded}
+	ctx := context.Background()
+
+	p1, p2 := uuid.New(), uuid.New()
+	matchID := proposePair(t, svc, p1, p2)
+	drain := collectEvents(t, svc, p1, p2)
+	if err := svc.Accept(ctx, p1, matchID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Accept(ctx, p2, matchID); err != nil {
+		t.Fatalf("second Accept: want success, got %v", err)
+	}
+
+	events := drain()
+	for _, p := range []uuid.UUID{p1, p2} {
+		if _, err := svc.rdb.ZScore(ctx, keyQueueSortedSet, p.String()).Result(); err == nil {
+			t.Errorf("player %s re-queued although the session started", p)
+		}
+		if got, _ := svc.rdb.Get(ctx, inSessionKey(p)).Result(); got != sessionID {
+			t.Errorf("player %s in-session marker = %q, want %s", p, got, sessionID)
+		}
+		if n, _ := svc.rdb.Exists(ctx, playerMatchKey(p)).Result(); n != 0 {
+			t.Errorf("player %s still marked as confirming", p)
+		}
+		if _, err := svc.Enqueue(ctx, p); !errors.Is(err, ErrInSession) {
+			t.Errorf("player %s: Enqueue = %v, want ErrInSession", p, err)
+		}
+		ready := false
+		for _, e := range events[p] {
+			payload, _ := e.Payload.(map[string]any)
+			if e.Type == sharedws.EventMatchReady && payload["session_id"] == sessionID &&
+				payload["room_id"] == lobby.created[0] {
+				ready = true
+			}
+			if e.Type == sharedws.EventQueueJoined {
+				t.Errorf("player %s told they are back in the queue: %+v", p, e)
+			}
+		}
+		if !ready {
+			t.Errorf("player %s got no match_ready for the session: %+v", p, events[p])
+		}
+	}
+}
+
+// The start context is usually done by the time the late session is found
+// (StartSession ran out its deadline): the players are still marked and told.
+func TestStartMatch_SessionStartedAfterDeadline_AnnouncesOnFreshContext(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	sessionID := uuid.NewString()
+	svc.lobbyClient = &fakeLobbyClient{cancelAnswer: &lobbyv1.CancelRankedRoomResponse{SessionId: sessionID}}
+	svc.gameClient = &fakeGameClient{err: context.DeadlineExceeded}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	p1, p2 := uuid.New(), uuid.New()
+	drain := collectEvents(t, svc, p1, p2)
+	if err := svc.startMatch(ctx, p1, p2, 1000, 1000); err != nil {
+		t.Fatalf("startMatch: %v", err)
+	}
+	events := drain()
+	for _, p := range []uuid.UUID{p1, p2} {
+		if got, _ := svc.rdb.Get(context.Background(), inSessionKey(p)).Result(); got != sessionID {
+			t.Errorf("player %s in-session marker = %q, want %s", p, got, sessionID)
+		}
+		if !hasMatchReady(events[p], sessionID) {
+			t.Errorf("player %s got no match_ready for %s: %+v", p, sessionID, events[p])
+		}
+	}
+}
+
+// The first cancel can time out under the same load that made StartSession
+// time out; the retry still finds the started session.
+func TestStartMatch_CancelRetried_FindsStartedSession(t *testing.T) {
+	svc, _ := newQueueTestService(t, &stubRatingClient{})
+	sessionID := uuid.NewString()
+	lobby := &fakeLobbyClient{
+		cancelFailures: 1,
+		cancelAnswer:   &lobbyv1.CancelRankedRoomResponse{SessionId: sessionID},
+	}
+	svc.lobbyClient = lobby
+	svc.gameClient = &fakeGameClient{err: context.DeadlineExceeded}
+
+	p1, p2 := uuid.New(), uuid.New()
+	if err := svc.startMatch(context.Background(), p1, p2, 1000, 1000); err != nil {
+		t.Fatalf("startMatch: %v", err)
+	}
+	if len(lobby.cancelled) != cancelRoomAttempts {
+		t.Errorf("cancel calls = %d, want %d", len(lobby.cancelled), cancelRoomAttempts)
+	}
+	if got, _ := svc.rdb.Get(context.Background(), inSessionKey(p1)).Result(); got != sessionID {
+		t.Errorf("in-session marker = %q, want %s", got, sessionID)
+	}
+}
+
+func hasMatchReady(events []sharedws.Event, sessionID string) bool {
+	for _, e := range events {
+		payload, _ := e.Payload.(map[string]any)
+		if e.Type == sharedws.EventMatchReady && payload["session_id"] == sessionID {
+			return true
+		}
+	}
+	return false
 }
 
 func TestAccept_Success_ReleasesPlayers(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,6 +17,16 @@ import (
 	"github.com/recess/game-server/internal/platform/ws"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 )
+
+// startGameTimeout bounds StartGame in StartSession, which runs detached
+// from the caller's cancellation.
+const startGameTimeout = 10 * time.Second
+
+// detachedStartContext keeps ctx's values (trace) but not its cancellation or
+// deadline, bounded by startGameTimeout instead.
+func detachedStartContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), startGameTimeout)
+}
 
 // GameHandler implements gamev1.GameServiceServer.
 // StartSession is called by match-service after CreateRankedRoom.
@@ -53,7 +64,13 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 		mode = store.SessionModeRanked
 	}
 
-	session, err := h.lobbySvc.StartGame(ctx, roomID, room.OwnerID, mode)
+	// The caller giving up (its deadline) must not stop the start halfway:
+	// cut after the session insert, it would leave a session row whose
+	// runtime never starts. CancelRankedRoom reports a session that finished
+	// starting this way, so match-service can still hand it to the players.
+	startCtx, cancel := detachedStartContext(ctx)
+	defer cancel()
+	session, err := h.lobbySvc.StartGame(startCtx, roomID, room.OwnerID, mode)
 	if err != nil {
 		if errors.Is(err, lobby.ErrCooperativeRanked) {
 			return nil, status.Errorf(codes.FailedPrecondition, "start game: %v", err)

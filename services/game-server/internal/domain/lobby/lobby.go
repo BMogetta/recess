@@ -384,13 +384,24 @@ func (svc *Service) StartGame(ctx context.Context, roomID, requesterID uuid.UUID
 		return store.GameSession{}, fmt.Errorf("StartGame: marshal state: %w", err)
 	}
 
-	session, err := svc.store.CreateGameSession(ctx, roomID, room.GameID, stateJSON, effectiveTimeout, mode)
+	// One transaction: a session row never exists for a room still marked
+	// waiting, so a failed start leaves no orphan session behind. A ranked
+	// start that failed on match-service's side relies on this when
+	// CancelRankedRoom reports the session as started.
+	var session store.GameSession
+	err = svc.store.WithTx(ctx, func(tx store.Store) error {
+		var err error
+		session, err = tx.CreateGameSession(ctx, roomID, room.GameID, stateJSON, effectiveTimeout, mode)
+		if err != nil {
+			return fmt.Errorf("create session: %w", err)
+		}
+		if err := tx.UpdateRoomStatus(ctx, roomID, store.RoomStatusInProgress); err != nil {
+			return fmt.Errorf("update room status: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return store.GameSession{}, fmt.Errorf("StartGame: create session: %w", err)
-	}
-
-	if err := svc.store.UpdateRoomStatus(ctx, roomID, store.RoomStatusInProgress); err != nil {
-		return store.GameSession{}, fmt.Errorf("StartGame: update room status: %w", err)
+		return store.GameSession{}, fmt.Errorf("StartGame: %w", err)
 	}
 
 	return session, nil

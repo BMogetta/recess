@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/engine"
@@ -186,7 +187,8 @@ func TestCancelRankedRoom_LeavesStartedRoom(t *testing.T) {
 	h, st := newLobbyTestHandler()
 	ctx := context.Background()
 	roomID := createRankedRoom(t, h, st)
-	if _, err := st.CreateGameSession(ctx, roomID, "tictactoe", nil, nil, store.SessionModeRanked); err != nil {
+	session, err := st.CreateGameSession(ctx, roomID, "tictactoe", nil, nil, store.SessionModeRanked)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -197,8 +199,46 @@ func TestCancelRankedRoom_LeavesStartedRoom(t *testing.T) {
 	if resp.Cancelled {
 		t.Error("cancelled = true for a room whose session started")
 	}
+	// match-service hands this session to the players instead of
+	// re-queueing them.
+	if resp.SessionId != session.ID.String() {
+		t.Errorf("session_id = %q, want the started session %s", resp.SessionId, session.ID)
+	}
 	if _, err := st.GetRoom(ctx, roomID); err != nil {
 		t.Errorf("started room was deleted: %v", err)
+	}
+}
+
+// A session that already finished is not one to hand to the players.
+func TestCancelRankedRoom_FinishedSessionHasNoSessionID(t *testing.T) {
+	h, st := newLobbyTestHandler()
+	ctx := context.Background()
+	roomID := createRankedRoom(t, h, st)
+	session, err := st.CreateGameSession(ctx, roomID, "tictactoe", nil, nil, store.SessionModeRanked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	session.FinishedAt = &now
+	st.Sessions[session.ID] = session
+
+	resp, err := h.CancelRankedRoom(ctx, &lobbyv1.CancelRankedRoomRequest{RoomId: roomID.String()})
+	if err != nil {
+		t.Fatalf("CancelRankedRoom: %v", err)
+	}
+	if resp.Cancelled || resp.SessionId != "" {
+		t.Errorf("response = %+v, want neither cancelled nor a session", resp)
+	}
+}
+
+func TestCancelRankedRoom_GoneRoomHasNoSessionID(t *testing.T) {
+	h, _ := newLobbyTestHandler()
+	resp, err := h.CancelRankedRoom(context.Background(), &lobbyv1.CancelRankedRoomRequest{RoomId: uuid.NewString()})
+	if err != nil {
+		t.Fatalf("CancelRankedRoom: %v", err)
+	}
+	if resp.Cancelled || resp.SessionId != "" {
+		t.Errorf("response = %+v, want neither cancelled nor a session", resp)
 	}
 }
 
@@ -217,6 +257,9 @@ func TestCancelRankedRoom_LeavesCasualRoom(t *testing.T) {
 	}
 	if resp.Cancelled {
 		t.Error("cancelled = true for a casual room")
+	}
+	if resp.SessionId != "" {
+		t.Errorf("session_id = %q for a casual room", resp.SessionId)
 	}
 	if _, err := st.GetRoom(ctx, view.Room.ID); err != nil {
 		t.Errorf("casual room was deleted: %v", err)

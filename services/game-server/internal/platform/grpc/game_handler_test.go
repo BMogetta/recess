@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -329,5 +330,23 @@ func TestIsParticipant_InvalidPlayerID(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error for invalid player_id")
+	}
+}
+
+// match-service gives up on StartSession at its own deadline; the start must
+// still run to the end, or it could stop halfway. A done caller context must
+// not reach StartGame, which gets its own bound instead.
+func TestDetachedStartContext_IgnoresCallerCancellation(t *testing.T) {
+	parent, cancelParent := context.WithTimeout(context.Background(), time.Millisecond)
+	cancelParent()
+
+	ctx, cancel := detachedStartContext(parent)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("start context done with the caller: %v", err)
+	}
+	dl, ok := ctx.Deadline()
+	if !ok || time.Until(dl) > startGameTimeout {
+		t.Errorf("deadline = %v (set %v), want within %v", dl, ok, startGameTimeout)
 	}
 }
