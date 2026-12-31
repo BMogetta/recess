@@ -91,6 +91,13 @@ function GameRecord({ stats }: { stats: PlayerGameStats }) {
     ['current', t('profile.stats.currentStreak'), stats.current_streak],
     ['best', t('profile.stats.bestStreak'), stats.best_streak],
   ]
+  // Solo runs are counted apart from table play: only games with one show them.
+  if (stats.solo > 0) {
+    tiles.push(
+      ['solo', t('profile.stats.solo'), stats.solo],
+      ['best-solo', t('profile.stats.bestSoloScore'), stats.best_solo_score ?? 0],
+    )
+  }
   return (
     // Announces the new record when the player picks another game.
     <div aria-live='polite' {...testId(`player-stats-record-${stats.game_id}`)}>

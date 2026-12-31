@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/player_game_stats.json",
   "title": "PlayerGameStats",
-  "description": "One player's record in one game. games_played counts every finished result (aborted ones excluded, cooperative ones included). win_rate (0 to 1) and the streaks only count competitive results (win, loss, draw, forfeit); win_rate is absent when there are none. A streak is consecutive wins.",
+  "description": "One player's record in one game. games_played counts every finished result (aborted ones excluded, cooperative ones and solo runs included). win_rate (0 to 1) and the streaks only count competitive table results (win, loss, draw, forfeit); win_rate is absent when there are none. A streak is consecutive wins. Solo runs count only in games_played, solo and best_solo_score, never in wins, losses, draws, forfeits or cooperative.",
   "type": "object",
   "properties": {
     "game_id": { "type": "string" },
@@ -12,9 +12,11 @@
     "draws": { "type": "integer", "minimum": 0 },
     "forfeits": { "type": "integer", "minimum": 0 },
     "cooperative": { "type": "integer", "minimum": 0 },
+    "solo": { "type": "integer", "minimum": 0, "description": "Solo runs finished in this game." },
+    "best_solo_score": { "type": "integer", "minimum": 0, "description": "Highest team score of a solo run in this game. Absent without a solo run." },
     "win_rate": { "type": "number", "minimum": 0, "maximum": 1 },
     "current_streak": { "type": "integer", "minimum": 0 },
     "best_streak": { "type": "integer", "minimum": 0 }
   },
-  "required": ["game_id", "games_played", "wins", "losses", "draws", "forfeits", "cooperative", "current_streak", "best_streak"]
+  "required": ["game_id", "games_played", "wins", "losses", "draws", "forfeits", "cooperative", "solo", "current_streak", "best_streak"]
 }

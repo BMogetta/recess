@@ -72,7 +72,12 @@ export function MatchHistory({
                 data-outcome={TEAM_OUTCOME_STYLE[match.team.outcome]}
                 {...testId(`match-team-${i}`)}
               >
-                {t(`game.team.${match.team.outcome}`)} {match.team.score}/{match.team.max_score}
+                {t(
+                  match.solo
+                    ? `profile.soloOutcome.${match.team.outcome}`
+                    : `game.team.${match.team.outcome}`,
+                )}{' '}
+                {match.team.score}/{match.team.max_score}
               </span>
             ) : (
               <span className={styles.matchOutcome} data-outcome={match.outcome}>
@@ -80,27 +85,34 @@ export function MatchHistory({
               </span>
             )}
             <span className={styles.matchGame}>{match.game_id}</span>
-            <span className={styles.matchOpponent} {...testId(`match-opponent-${i}`)}>
-              <span className={styles.matchVs}>
-                {match.team ? t('profile.with') : t('profile.vs')}
+            {match.solo ? (
+              // A solo run has no opponent or teammate to name.
+              <span className={styles.matchOpponent} {...testId(`match-solo-${i}`)}>
+                <span className={styles.matchOpponentName}>{t('profile.solo')}</span>
               </span>
-              <span className={styles.matchOpponentName}>
-                {match.opponent_username ?? t('profile.unknownOpponent')}
-              </span>
-              {match.opponent_is_bot && (
-                <span className={styles.botBadge} {...testId(`match-opponent-bot-${i}`)}>
-                  {t('room.bot')}
-                  {match.opponent_bot_profile && (
-                    <>
-                      <span className={styles.botBadgeSep} aria-hidden='true'>
-                        ·
-                      </span>
-                      <span className={styles.botBadgeProfile}>{match.opponent_bot_profile}</span>
-                    </>
-                  )}
+            ) : (
+              <span className={styles.matchOpponent} {...testId(`match-opponent-${i}`)}>
+                <span className={styles.matchVs}>
+                  {match.team ? t('profile.with') : t('profile.vs')}
                 </span>
-              )}
-            </span>
+                <span className={styles.matchOpponentName}>
+                  {match.opponent_username ?? t('profile.unknownOpponent')}
+                </span>
+                {match.opponent_is_bot && (
+                  <span className={styles.botBadge} {...testId(`match-opponent-bot-${i}`)}>
+                    {t('room.bot')}
+                    {match.opponent_bot_profile && (
+                      <>
+                        <span className={styles.botBadgeSep} aria-hidden='true'>
+                          ·
+                        </span>
+                        <span className={styles.botBadgeProfile}>{match.opponent_bot_profile}</span>
+                      </>
+                    )}
+                  </span>
+                )}
+              </span>
+            )}
             <span className={styles.matchMeta}>
               <span>{formatDuration(match.duration_secs)}</span>
               <span>{formatDate(match.created_at)}</span>

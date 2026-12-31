@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "defs/player_stats.json",
   "title": "PlayerStats",
+  "description": "One player's totals across games. total_games counts every finished result (aborted ones excluded), solo runs included; wins, losses, draws and forfeits leave solo runs out.",
   "type": "object",
   "properties": {
     "player_id": { "type": "string" },

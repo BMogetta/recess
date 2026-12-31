@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/lib/i18n'
 import type { MatchHistoryEntry } from '@/lib/schema-generated.zod'
 import { MatchHistory } from '../components/MatchHistory'
 
@@ -72,6 +73,48 @@ describe('MatchHistory', () => {
     expect(screen.getByTestId('match-team-0')).toHaveAttribute('data-outcome', 'win')
     expect(screen.getByTestId('match-opponent-0')).toHaveTextContent('with')
     expect(screen.queryByText('cooperative')).not.toBeInTheDocument()
+  })
+
+  describe('a solo run', () => {
+    const solo = makeMatch({
+      game_id: 'rootaccess',
+      outcome: 'forfeit',
+      ended_by: 'forfeit',
+      solo: true,
+      team: { outcome: 'defeat', score: 31, max_score: 60 },
+    })
+    const renderSolo = () =>
+      render(
+        <MatchHistory
+          matches={[solo]}
+          total={1}
+          page={0}
+          pageSize={20}
+          isLoading={false}
+          onPageChange={vi.fn()}
+          onViewReplay={vi.fn()}
+        />,
+      )
+
+    afterEach(async () => {
+      await i18n.changeLanguage('en')
+    })
+
+    it('reads "Solo" with its outcome and score, with no opponent', () => {
+      renderSolo()
+      expect(screen.getByTestId('match-solo-0')).toHaveTextContent(/^Solo$/)
+      expect(screen.getByTestId('match-team-0')).toHaveTextContent('Defeat 31/60')
+      expect(screen.queryByTestId('match-opponent-0')).not.toBeInTheDocument()
+      expect(screen.queryByText('Unknown')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Team/)).not.toBeInTheDocument()
+    })
+
+    it('reads "En solitario" in Spanish', async () => {
+      await i18n.changeLanguage('es')
+      renderSolo()
+      expect(screen.getByTestId('match-solo-0')).toHaveTextContent(/^En solitario$/)
+      expect(screen.getByTestId('match-team-0')).toHaveTextContent('Derrota 31/60')
+    })
   })
 
   it('shows loading state', () => {

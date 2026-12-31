@@ -609,6 +609,8 @@
       "currentStreak": "Racha actual",
       "bestStreak": "Mejor racha",
       "noWinRate": "Sin datos",
+      "solo": "Partidas en solitario",
+      "bestSoloScore": "Mejor puntaje en solitario",
       "record": "Victorias: {{wins}}, derrotas: {{losses}}, empates: {{draws}}",
       "recordCoop": "Victorias: {{wins}}, derrotas: {{losses}}, empates: {{draws}}, partidas cooperativas: {{coop}}",
       "ratingHistory": "Historial de rating",
@@ -642,6 +644,12 @@
     "vs": "vs",
     "with": "con",
     "unknownOpponent": "Desconocido",
+    "solo": "En solitario",
+    "soloOutcome": {
+      "victory": "Victoria",
+      "defeat": "Derrota",
+      "completed": "Completada"
+    },
     "favoriteGame": "Juego favorito: {{game}}",
     "edit": {
       "open": "Editar perfil",

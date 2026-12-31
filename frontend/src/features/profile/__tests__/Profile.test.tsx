@@ -153,3 +153,21 @@ describe('Profile block action', () => {
     expect(screen.getByTestId('profile-block-dialog-cancel')).toHaveTextContent('Cancelar')
   })
 })
+
+describe('Profile header stats', () => {
+  it('computes the win rate from decided games, not from every game played', async () => {
+    const { players } = await import('@/lib/api')
+    // 149 games: 143 decided plus 6 solo runs, which count as played only.
+    vi.mocked(players.stats).mockResolvedValueOnce({
+      player_id: 'p-ada',
+      total_games: 149,
+      wins: 81,
+      losses: 52,
+      draws: 7,
+      forfeits: 3,
+    })
+    renderProfile()
+    expect(await screen.findByTestId('stats-win-rate')).toHaveTextContent('57%')
+    expect(screen.getByTestId('stats-losses')).toHaveTextContent('55')
+  })
+})

@@ -609,6 +609,8 @@
       "currentStreak": "Current streak",
       "bestStreak": "Best streak",
       "noWinRate": "None",
+      "solo": "Solo runs",
+      "bestSoloScore": "Best solo score",
       "record": "Wins: {{wins}}, losses: {{losses}}, draws: {{draws}}",
       "recordCoop": "Wins: {{wins}}, losses: {{losses}}, draws: {{draws}}, cooperative games: {{coop}}",
       "ratingHistory": "Rating history",
@@ -642,6 +644,12 @@
     "vs": "vs",
     "with": "with",
     "unknownOpponent": "Unknown",
+    "solo": "Solo",
+    "soloOutcome": {
+      "victory": "Victory",
+      "defeat": "Defeat",
+      "completed": "Completed"
+    },
     "favoriteGame": "Favorite game: {{game}}",
     "edit": {
       "open": "Edit profile",

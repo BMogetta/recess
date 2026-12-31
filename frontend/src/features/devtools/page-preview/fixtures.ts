@@ -593,12 +593,14 @@ export const GAME_STATS: ListPlayerGameStatsResponse = {
   games: [
     {
       game_id: 'rootaccess',
-      games_played: 96,
+      games_played: 102,
       wins: 58,
       losses: 31,
       draws: 5,
       forfeits: 2,
       cooperative: 0,
+      solo: 6,
+      best_solo_score: 48,
       win_rate: 58 / 96,
       current_streak: 4,
       best_streak: 9,
@@ -611,6 +613,7 @@ export const GAME_STATS: ListPlayerGameStatsResponse = {
       draws: 2,
       forfeits: 2,
       cooperative: 0,
+      solo: 0,
       win_rate: 20 / 41,
       current_streak: 0,
       best_streak: 5,
@@ -623,6 +626,7 @@ export const GAME_STATS: ListPlayerGameStatsResponse = {
       draws: 0,
       forfeits: 0,
       cooperative: 6,
+      solo: 0,
       current_streak: 0,
       best_streak: 0,
     },
@@ -648,7 +652,7 @@ export const RATING_HISTORY: GetRatingHistoryResponse = (() => {
 
 export const STATS: PlayerStats = {
   player_id: ME.id,
-  total_games: 143,
+  total_games: 149,
   wins: 81,
   losses: 52,
   draws: 7,
@@ -669,31 +673,47 @@ export const PROFILE: PlayerProfile = {
   updated_at: at(60 * 24 * 3),
 }
 
+/** A solo run the player surrendered: no opponent, a team defeat. */
+const SOLO_MATCH: ListPlayerMatchesResponse['matches'][number] = {
+  id: 'match-solo',
+  session_id: 'session-solo',
+  game_id: 'rootaccess',
+  outcome: 'forfeit',
+  ended_by: 'forfeit',
+  duration_secs: 540,
+  created_at: at(1),
+  solo: true,
+  team: { outcome: 'defeat', score: 31, max_score: 60 },
+}
+
 export const MATCHES: ListPlayerMatchesResponse = {
-  matches: (
-    [
-      ['win', 'win', 'p-ada', 'ada', 640],
-      ['loss', 'win', 'p-bot', 'sentinel', 410],
-      ['win', 'forfeit', 'p-lin', 'lin', 220],
-      ['draw', 'draw', 'p-kofi', 'kofi', 95],
-      ['win', 'timeout', 'p-iris', 'iris', 300],
-      ['loss', 'win', 'p-ada', 'ada', 720],
-    ] as const
-  ).map(([outcome, ended_by, opponent_id, opponent_username, duration], i) => ({
-    id: `match-${i}`,
-    session_id: `session-${i}`,
-    game_id: i % 3 === 2 ? 'tictactoe' : 'rootaccess',
-    outcome,
-    ended_by,
-    duration_secs: duration,
-    created_at: at(60 * (i * 7 + 2)),
-    opponent_id,
-    opponent_username,
-    ...(opponent_id === 'p-bot'
-      ? { opponent_is_bot: true, opponent_bot_profile: 'hard' as const }
-      : {}),
-  })),
-  total: 6,
+  matches: [
+    SOLO_MATCH,
+    ...(
+      [
+        ['win', 'win', 'p-ada', 'ada', 640],
+        ['loss', 'win', 'p-bot', 'sentinel', 410],
+        ['win', 'forfeit', 'p-lin', 'lin', 220],
+        ['draw', 'draw', 'p-kofi', 'kofi', 95],
+        ['win', 'timeout', 'p-iris', 'iris', 300],
+        ['loss', 'win', 'p-ada', 'ada', 720],
+      ] as const
+    ).map(([outcome, ended_by, opponent_id, opponent_username, duration], i) => ({
+      id: `match-${i}`,
+      session_id: `session-${i}`,
+      game_id: i % 3 === 2 ? 'tictactoe' : 'rootaccess',
+      outcome,
+      ended_by,
+      duration_secs: duration,
+      created_at: at(60 * (i * 7 + 2)),
+      opponent_id,
+      opponent_username,
+      ...(opponent_id === 'p-bot'
+        ? { opponent_is_bot: true, opponent_bot_profile: 'hard' as const }
+        : {}),
+    })),
+  ],
+  total: 7,
 }
 
 export const ACHIEVEMENT_DEFINITIONS: ListAchievementDefinitionsResponse = {

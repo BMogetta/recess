@@ -17,6 +17,7 @@ import { ProfileHeader } from './components/ProfileHeader'
 import styles from './Profile.module.css'
 import { PlayerStats } from './stats/PlayerStats'
 import { useProfileMutations } from './useProfileMutations'
+import { formatWinRate } from './winRate'
 
 const PAGE_SIZE = 20
 
@@ -191,7 +192,11 @@ export function Profile({ playerId }: { playerId: string }) {
             <div className={styles.statDivider} />
             <div className={styles.stat}>
               <span className={styles.statLabel}>{t('profile.losses')}</span>
-              <span className={styles.statValue}>{stats.losses}</span>
+              {/* A forfeit is a loss here, as in the per game record, so the
+                  shown counts add up to the win rate. */}
+              <span className={styles.statValue} {...testId('stats-losses')}>
+                {stats.losses + stats.forfeits}
+              </span>
             </div>
             <div className={styles.statDivider} />
             <div className={styles.stat}>
@@ -201,10 +206,8 @@ export function Profile({ playerId }: { playerId: string }) {
             <div className={styles.statDivider} />
             <div className={styles.stat}>
               <span className={styles.statLabel}>{t('profile.winRate')}</span>
-              <span className={styles.statValue}>
-                {stats.total_games > 0
-                  ? `${Math.round((stats.wins / stats.total_games) * 100)}%`
-                  : '—'}
+              <span className={styles.statValue} {...testId('stats-win-rate')}>
+                {formatWinRate(stats)}
               </span>
             </div>
           </div>
