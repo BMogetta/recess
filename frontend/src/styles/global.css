@@ -205,6 +205,20 @@
   --color-table: rgba(212, 168, 83, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
 
+  /* Game table (GameTable): the room around it and its vignette, the
+     felt and its shaded edge, the rail (lit top, dark front), the pool
+     of light over the felt and the shadow the table drops onto the
+     room. High contrast turns the vignette, edge shade and light off. */
+  --color-room: #060607;
+  --color-room-edge: rgba(0, 0, 0, 0.7);
+  --color-felt: #1b1812;
+  --color-felt-edge: rgba(0, 0, 0, 0.27);
+  --color-rail: #2b1d11;
+  --color-rail-hi: rgba(232, 188, 106, 0.32);
+  --color-rail-lo: #0f0905;
+  --color-table-light: rgba(255, 226, 170, 0.05);
+  --color-table-drop: rgba(0, 0, 0, 0.85);
+
   /* Noise overlay */
   --noise-opacity: 0.4;
 
@@ -306,6 +320,17 @@
   --color-table: rgba(123, 79, 46, 0.06);
   --color-shadow: rgba(44, 24, 16, 0.24);
 
+  /* Game table: room, felt, rail, light and drop shadow. */
+  --color-room: #e0d6c5;
+  --color-room-edge: rgba(60, 38, 18, 0.08);
+  --color-felt: #f7f1e5;
+  --color-felt-edge: rgba(44, 24, 16, 0.11);
+  --color-rail: #6b4527;
+  --color-rail-hi: rgba(255, 238, 210, 0.55);
+  --color-rail-lo: #3c2412;
+  --color-table-light: rgba(255, 251, 238, 0.75);
+  --color-table-drop: rgba(44, 24, 16, 0.42);
+
   /* Noise overlay — subtle on light */
   --noise-opacity: 0.15;
 
@@ -406,6 +431,17 @@
   --color-table: rgba(123, 140, 222, 0.05);
   --color-shadow: rgba(0, 0, 0, 0.6);
 
+  /* Game table: room, felt, rail, light and drop shadow. */
+  --color-room: #06070b;
+  --color-room-edge: rgba(0, 0, 0, 0.7);
+  --color-felt: #181d2b;
+  --color-felt-edge: rgba(0, 0, 0, 0.27);
+  --color-rail: #222840;
+  --color-rail-hi: rgba(154, 170, 232, 0.3);
+  --color-rail-lo: #0a0c14;
+  --color-table-light: rgba(190, 205, 255, 0.05);
+  --color-table-drop: rgba(0, 0, 0, 0.85);
+
   /* Noise overlay */
   --noise-opacity: 0.3;
 
@@ -505,6 +541,17 @@
   --color-card-border: rgba(74, 103, 65, 0.22);
   --color-table: rgba(74, 103, 65, 0.05);
   --color-shadow: rgba(30, 30, 30, 0.18);
+
+  /* Game table: room, felt, rail, light and drop shadow. */
+  --color-room: #e8e8df;
+  --color-room-edge: rgba(30, 30, 30, 0.06);
+  --color-felt: #fcfcf8;
+  --color-felt-edge: rgba(30, 30, 30, 0.08);
+  --color-rail: #4f5a47;
+  --color-rail-hi: rgba(255, 255, 255, 0.5);
+  --color-rail-lo: #2b3127;
+  --color-table-light: rgba(255, 255, 255, 0.8);
+  --color-table-drop: rgba(30, 30, 30, 0.32);
 
   /* Noise overlay — barely visible on near-white */
   --noise-opacity: 0.08;

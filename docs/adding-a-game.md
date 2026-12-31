@@ -335,6 +335,8 @@ Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put 
 - `overlay`: anything that floats over the board cell without taking layout space.
 - `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Its zoom controls sit in the top-left corner and the fit view keeps them clear. Give it `insets` for other overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
 
+The table draws its own look from theme tokens: on the live game page the space around it becomes a quiet room (`--color-room`, vignette `--color-room-edge`), the felt (`--color-felt`) sits in a rail (`--color-rail*`) that drops a shadow onto the room (`--color-table-drop`), a pool of light (`--color-table-light`) falls on the centre and cards on the felt cast short shadows. Do not paint a background on the game root or the felt; text on them must use the text tokens, which the preferences contrast test checks on the room and felt. Keep bare text out of the band right under the felt, where the drop shadow falls (seat plates sit below it).
+
 Lay the board out in fixed pixels (the stage scales it), not in viewport or container units. Cards on the board should reuse the same face component as the hand, and show stacks as overlapping cascades rather than full cards side by side. Older games still render into `GameViewport`; both layouts keep the `gv-board` and `gv-hand` test ids, so `npm run test:fit` checks either.
 
 ## Checklist

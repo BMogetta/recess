@@ -253,12 +253,16 @@
 /* -----------------------------------------------------------------------------
    High contrast: secondary and muted text reach 7:1 on every surface,
    borders become opaque and reach 3:1, and the translucent layers (modal
-   backdrop, grain overlay) turn opaque or off.
+   backdrop, grain overlay, the game table's vignette, edge shade and pool of
+   light) turn opaque or off.
    ----------------------------------------------------------------------------- */
 
 [data-contrast="high"] {
   --color-bg-overlay: var(--color-bg-base);
   --noise-opacity: 0;
+  --color-room-edge: rgba(0, 0, 0, 0);
+  --color-felt-edge: rgba(0, 0, 0, 0);
+  --color-table-light: rgba(0, 0, 0, 0);
 }
 
 [data-theme="dark"][data-contrast="high"] {

@@ -37,6 +37,8 @@
   --gt-bottom-in: calc(var(--gt-card-h) * 0.4 + var(--space-4));
   --gt-felt-pad: var(--space-3);
   --gt-radius: calc(var(--radius-lg) * 3);
+  /* Width of the wooden rail around the felt. */
+  --gt-rail-w: 9px;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -89,29 +91,63 @@
   grid-template-rows: minmax(0, 1fr);
   gap: var(--gt-felt-pad);
   padding: var(--gt-felt-pad);
+  /* The rail is the border: it takes inner space, which the seat overlaps
+     and the felt padding below already account for. */
+  border: var(--gt-rail-w) solid transparent;
   border-radius: var(--gt-radius);
-  /* Felt: the table tint pooled in the middle, darker toward the rail. */
+  /* Lit from above, back to front: a pool of light on the centre, the felt
+     shading toward the rail, the felt itself, and under the border the rail,
+     its top catching the light and its front falling dark, over an opaque
+     rail base because the highlight is translucent. High contrast makes the
+     light and the edge shades transparent (preferences.css). */
   background:
-    radial-gradient(ellipse 70% 60% at 50% 48%, var(--color-table) 0%, transparent 100%),
     radial-gradient(
-      ellipse 120% 100% at 50% 50%,
-      transparent 55%,
-      color-mix(in srgb, var(--color-shadow) 18%, transparent) 100%
-    ),
-    var(--color-bg-surface);
-  border: 1px solid var(--color-border);
+      ellipse 60% 55% at 50% 45%,
+      var(--color-table-light) 0%,
+      color-mix(in srgb, var(--color-table-light) 40%, transparent) 45%,
+      transparent 75%
+    )
+    padding-box,
+    radial-gradient(ellipse 110% 95% at 50% 45%, transparent 45%, var(--color-felt-edge) 100%)
+    padding-box,
+    linear-gradient(var(--color-felt), var(--color-felt)) padding-box,
+    linear-gradient(
+      178deg,
+      color-mix(in oklab, var(--color-rail), var(--color-rail-hi) 45%) 0%,
+      var(--color-rail) 30%,
+      var(--color-rail) 70%,
+      color-mix(in oklab, var(--color-rail), var(--color-rail-lo) 60%) 100%
+    )
+    border-box,
+    linear-gradient(var(--color-rail), var(--color-rail)) border-box;
+  /* In order: the rail's inner lip shading the felt edge, a lit top edge on
+     the rail, its front face (thickness), and the table lifting off the
+     room. */
   box-shadow:
-    inset 0 0 0 4px color-mix(in srgb, var(--color-bg-base) 55%, transparent),
-    inset 0 0 0 5px color-mix(in srgb, var(--color-border-bright) 60%, transparent),
-    inset 0 2px 32px color-mix(in srgb, var(--color-shadow) 30%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--color-rail-lo) 70%, transparent),
+    inset 0 4px 14px var(--color-felt-edge),
+    0 -1px 0 0 var(--color-rail-hi),
+    0 5px 0 0 var(--color-rail-lo),
+    0 14px 22px -6px var(--color-table-drop),
+    0 34px 60px -18px var(--color-table-drop);
+  /* Cards lying on the felt cast a short shadow away from the light. */
+  --shadow-card:
+    0 1px 1px color-mix(in srgb, var(--color-shadow) 60%, transparent),
+    0 5px 6px -3px color-mix(in srgb, var(--color-shadow) 85%, transparent),
+    0 12px 16px -10px var(--color-table-drop);
+  --shadow-card-raised:
+    0 2px 3px color-mix(in srgb, var(--color-shadow) 60%, transparent),
+    0 22px 30px -12px var(--color-table-drop);
 }
 
+/* The seats reach over the rail too, so the rail counts toward the clearance
+   and the board keeps the height it had on a flat felt. */
 .grid[data-top] .felt {
-  padding-top: calc(var(--gt-top-in) + var(--space-2));
+  padding-top: max(0px, calc(var(--gt-top-in) + var(--space-2) - var(--gt-rail-w)));
 }
 
 .grid[data-bottom] .felt {
-  padding-bottom: calc(var(--gt-bottom-in) + var(--space-1));
+  padding-bottom: max(0px, calc(var(--gt-bottom-in) + var(--space-1) - var(--gt-rail-w)));
 }
 
 .felt[data-objects] {
@@ -120,7 +156,7 @@
 
 .board {
   position: relative;
-  border-radius: calc(var(--gt-radius) - var(--gt-felt-pad));
+  border-radius: max(0px, calc(var(--gt-radius) - var(--gt-rail-w) - var(--gt-felt-pad)));
   /* A stage clips itself; this keeps any other board inside the felt. */
   overflow: clip;
 }
@@ -221,5 +257,7 @@
 @container game-table (max-width: 640px) {
   .grid {
     --gt-felt-pad: var(--space-1);
+    /* Phones: a slimmer rail leaves the board more width. */
+    --gt-rail-w: 6px;
   }
 }
