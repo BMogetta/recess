@@ -123,7 +123,7 @@ While `SimultaneousPlayers` returns players, the state is in a phase: each liste
 - Validate each player's move on its own: other players' choices are not visible until the reveal.
 - `SimultaneousTimeoutMove` is committed for every player still pending at the phase deadline (the turn timer); it must pass `ValidateMove` with `FromTurnTimer` set.
 - With `Withdrawer`, `Withdraw` must remove the leaver from `SimultaneousPlayers`; the others' commits carry over.
-- A bot adapter decides for its own player (`bot.Decider`), not for `CurrentPlayer`. Ranked play (bot-runner) does not support phases yet.
+- A bot adapter decides for its own player (`bot.Decider`), not for `CurrentPlayer`. Ranked bots (bot-runner) commit once per phase through the public API, from the `phase` field of the session and of move events.
 
 The full design, including what clients receive (`simultaneous_commit` events, `phase` in move payloads and `GET /sessions/{id}`), is in [engine/simultaneous-turns.md](engine/simultaneous-turns.md). `internal/testutil/simgame` is a minimal example.
 

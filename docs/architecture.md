@@ -395,6 +395,10 @@ How bot-runner plays an activation:
   timeout) leaves the queue and returns the bot to `bot:available`.
 - A failed turn is retried three times, then left to the turn timer; the bot
   keeps playing the next turns instead of abandoning the game.
+- In a simultaneous phase it commits once while it is pending (the `phase`
+  field of the session and of move events, or a `simultaneous_commit`
+  event), and a 409 on a commit ends its attempts for that phase unless the
+  game is paused (see `docs/engine/simultaneous-turns.md`).
 - It does not rely on room events alone. game-server auto-confirms bots, so a
   human who readies before the bot's room socket is subscribed starts the
   game unseen: the bot treats a ready vote that lists every player as the
