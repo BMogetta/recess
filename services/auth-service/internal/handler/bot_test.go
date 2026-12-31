@@ -11,15 +11,54 @@ import (
 	"github.com/recess/shared/middleware"
 )
 
+// postBotLogin sends the request through the mounted routes, so the secret
+// check and the body schema run as in production.
 func postBotLogin(t *testing.T, h *Handler, secret, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	r := chi.NewRouter()
+	h.Mount(r, func(next http.Handler) http.Handler { return next }, testSchemas(t))
 	req := httptest.NewRequest(http.MethodPost, "/auth/bot-login", bytes.NewReader([]byte(body)))
 	if secret != "" {
 		req.Header.Set("X-Bot-Secret", secret)
 	}
 	w := httptest.NewRecorder()
-	h.HandleBotLogin(w, req)
+	r.ServeHTTP(w, req)
 	return w
+}
+
+func TestHandleBotLogin_SchemaRejectsMalformedBodies(t *testing.T) {
+	t.Setenv("BOT_SERVICE_SECRET", "correct-horse")
+	st := newMockStore()
+	botID := uuid.New()
+	st.players[botID] = Player{ID: botID, Username: "bot_easy_1", Role: "player", IsBot: true}
+
+	for name, body := range map[string]string{
+		"unknown field":      `{"player_id":"` + botID.String() + `","role":"owner"}`,
+		"missing player_id":  `{}`,
+		"player_id not uuid": `{"player_id":"bot_easy_1"}`,
+		"player_id a number": `{"player_id":42}`,
+		"array body":         `["` + botID.String() + `"]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := postBotLogin(t, newHandler(st), "correct-horse", body)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", w.Code)
+			}
+			if ct := w.Header().Get("Content-Type"); ct != "application/json" {
+				t.Errorf("Content-Type = %q, want the validator's JSON error", ct)
+			}
+		})
+	}
+}
+
+// The secret is checked before the body, so a caller without it gets 401
+// for a malformed body too.
+func TestHandleBotLogin_SecretCheckedBeforeSchema(t *testing.T) {
+	t.Setenv("BOT_SERVICE_SECRET", "correct-horse")
+	w := postBotLogin(t, newHandler(newMockStore()), "wrong-secret", `not json`)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", w.Code)
+	}
 }
 
 func TestHandleBotLogin_SecretUnset_Rejects(t *testing.T) {
@@ -167,7 +206,7 @@ func TestBotLogin_RefusesProxiedRequests(t *testing.T) {
 	st.players[botID] = Player{ID: botID, Username: "bot_easy_1", Role: "player", IsBot: true}
 	h := newHandler(st)
 	r := chi.NewRouter()
-	h.Mount(r, func(next http.Handler) http.Handler { return next })
+	h.Mount(r, func(next http.Handler) http.Handler { return next }, testSchemas(t))
 
 	for _, hdr := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Real-Ip", "Forwarded"} {
 		req := httptest.NewRequest(http.MethodPost, "/auth/bot-login",

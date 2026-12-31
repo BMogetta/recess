@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
@@ -89,37 +90,110 @@ func (sr *SchemaRegistry) ValidateBody(name string) func(http.Handler) http.Hand
 		panic("validate: unknown schema " + name)
 	}
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			body, err := io.ReadAll(r.Body)
-			r.Body.Close()
-			if err != nil {
-				writeValidationError(w, http.StatusBadRequest, "failed to read request body", nil)
-				return
-			}
-
-			// Restore body for the handler.
-			r.Body = io.NopCloser(bytes.NewReader(body))
-
-			var v any
-			if err := json.Unmarshal(body, &v); err != nil {
-				writeValidationError(w, http.StatusBadRequest, "invalid JSON", nil)
-				return
-			}
-
-			if err := schema.Validate(v); err != nil {
-				ve, ok := err.(*jsonschema.ValidationError)
-				if !ok {
-					writeValidationError(w, http.StatusBadRequest, err.Error(), nil)
-					return
-				}
-				details := flattenErrors(ve)
-				writeValidationError(w, http.StatusBadRequest, "validation failed", details)
-				return
-			}
-
-			next.ServeHTTP(w, r)
-		})
+		return &validatingHandler{schema: schema, next: next}
 	}
+}
+
+// validatingHandler is what ValidateBody wraps around a handler. It is a
+// named type so IsBodyValidator can recognize the middleware in a route's
+// chain.
+type validatingHandler struct {
+	schema *jsonschema.Schema
+	next   http.Handler
+}
+
+func (h *validatingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	r.Body.Close()
+	if err != nil {
+		writeValidationError(w, http.StatusBadRequest, "failed to read request body", nil)
+		return
+	}
+
+	// Restore body for the handler.
+	r.Body = io.NopCloser(bytes.NewReader(body))
+
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		writeValidationError(w, http.StatusBadRequest, "invalid JSON", nil)
+		return
+	}
+
+	if err := h.schema.Validate(v); err != nil {
+		ve, ok := err.(*jsonschema.ValidationError)
+		if !ok {
+			writeValidationError(w, http.StatusBadRequest, err.Error(), nil)
+			return
+		}
+		details := flattenErrors(ve)
+		writeValidationError(w, http.StatusBadRequest, "validation failed", details)
+		return
+	}
+
+	h.next.ServeHTTP(w, r)
+}
+
+// IsBodyValidator reports whether mw is a ValidateBody middleware.
+func IsBodyValidator(mw func(http.Handler) http.Handler) bool {
+	_, ok := mw(http.NotFoundHandler()).(*validatingHandler)
+	return ok
+}
+
+// Route is one registered route with its middleware chain, as a router walk
+// (chi.Walk) reports it.
+type Route struct {
+	Method      string
+	Pattern     string
+	Middlewares []func(http.Handler) http.Handler
+}
+
+// RouteList collects routes from a router walk: pass its Add method as the
+// walk function, as in chi.Walk(r, routes.Add).
+type RouteList []Route
+
+// Add records one route. Its signature matches chi.WalkFunc.
+func (l *RouteList) Add(method, pattern string, _ http.Handler, mws ...func(http.Handler) http.Handler) error {
+	*l = append(*l, Route{Method: method, Pattern: pattern, Middlewares: mws})
+	return nil
+}
+
+// RouteKey is how RoutesWithoutBodyValidation names a route: "POST /path".
+func RouteKey(method, pattern string) string { return method + " " + pattern }
+
+// RoutesWithoutBodyValidation returns, sorted, the POST, PUT, PATCH and
+// DELETE routes that have no ValidateBody middleware and are not listed in
+// bodiless (keys as RouteKey builds them, for routes that read no body).
+// stale lists the bodiless entries that match no such unvalidated route, so
+// the allowlist cannot outlive the routes it excuses.
+func RoutesWithoutBodyValidation(routes []Route, bodiless []string) (missing, stale []string) {
+	allowed := make(map[string]bool, len(bodiless))
+	for _, k := range bodiless {
+		allowed[k] = false
+	}
+	for _, rt := range routes {
+		switch rt.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		default:
+			continue
+		}
+		if slices.ContainsFunc(rt.Middlewares, IsBodyValidator) {
+			continue
+		}
+		key := RouteKey(rt.Method, rt.Pattern)
+		if _, ok := allowed[key]; ok {
+			allowed[key] = true
+			continue
+		}
+		missing = append(missing, key)
+	}
+	for k, used := range allowed {
+		if !used {
+			stale = append(stale, k)
+		}
+	}
+	slices.Sort(missing)
+	slices.Sort(stale)
+	return missing, stale
 }
 
 type validationErrorResponse struct {

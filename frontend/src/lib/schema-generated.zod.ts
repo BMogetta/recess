@@ -272,6 +272,9 @@ export type ApplyMoveRequest = z.infer<typeof applyMoveRequestSchema>
 export const applyMoveResponseSchema = z.object({ "move_number": z.number().int(), "is_over": z.boolean() })
 export type ApplyMoveResponse = z.infer<typeof applyMoveResponseSchema>
 
+export const botLoginRequestSchema = z.object({ "player_id": z.string().uuid().regex(new RegExp("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")) }).strict()
+export type BotLoginRequest = z.infer<typeof botLoginRequestSchema>
+
 export const createReportRequestSchema = z.object({ "reported_id": z.string().min(1), "reason": z.string().min(1).max(500), "context": z.any().optional() })
 export type CreateReportRequest = z.infer<typeof createReportRequestSchema>
 
@@ -389,6 +392,12 @@ export const listRoomsResponseSchema = z.object({
   "total": z.number().int()
 })
 export type ListRoomsResponse = z.infer<typeof listRoomsResponseSchema>
+
+export const loadScenarioRequestSchema = z.object({ "scenario_id": z.string().min(1) })
+export type LoadScenarioRequest = z.infer<typeof loadScenarioRequestSchema>
+
+export const loadStateRequestSchema = z.object({ "state": z.record(z.string(), z.any()) })
+export type LoadStateRequest = z.infer<typeof loadStateRequestSchema>
 
 export const mutePlayerRequestSchema = z.object({ "muted_id": z.string().min(1) })
 export type MutePlayerRequest = z.infer<typeof mutePlayerRequestSchema>

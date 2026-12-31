@@ -108,7 +108,12 @@ func main() {
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
 
-	h.Mount(r, authMW)
+	schemaReg, err := sharedmw.NewSchemaRegistry()
+	if err != nil {
+		slog.Error("failed to compile JSON schemas", "error", err)
+		panic(err)
+	}
+	h.Mount(r, authMW, schemaReg)
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{

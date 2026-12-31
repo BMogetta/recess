@@ -5,11 +5,12 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/recess/shared/middleware"
 )
 
 // Mount registers the /auth routes on r. authMW guards the routes that need
-// a live access token.
-func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler) {
+// a live access token; schemas validates the request bodies.
+func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler, schemas *middleware.SchemaRegistry) {
 	r.Route("/auth", func(r chi.Router) {
 		r.Get("/github", h.HandleGitHubLogin)
 		r.Get("/github/callback", h.HandleGitHubCallback)
@@ -21,12 +22,13 @@ func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler) {
 		if TestModeEnabled() {
 			r.Get("/test-login", h.HandleTestLogin)
 		}
-		// Bot login is always mounted. The handler itself returns 401 when
+		// Bot login is always mounted. botSecretOnly returns 401 when
 		// BOT_SERVICE_SECRET is unset, so forgetting to configure the secret
 		// is a safe default (endpoint refuses everything). It is internal:
 		// Traefik does not route it and internalOnly refuses anything that
-		// went through a proxy anyway.
-		r.With(internalOnly).Post("/bot-login", h.HandleBotLogin)
+		// went through a proxy anyway. The body is validated only after the
+		// secret, so an unauthenticated caller learns nothing from a 400.
+		r.With(internalOnly, botSecretOnly, schemas.ValidateBody("bot_login.request")).Post("/bot-login", h.HandleBotLogin)
 	})
 
 	// The public keys that verify access tokens, as a JWK Set, for tooling.

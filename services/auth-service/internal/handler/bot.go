@@ -21,12 +21,28 @@ type botLoginRequest struct {
 	PlayerID string `json:"player_id"`
 }
 
+// botSecretOnly answers 401 unless the caller sends X-Bot-Secret matching
+// BOT_SERVICE_SECRET.
+func botSecretOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		want := BotServiceSecret()
+		got := r.Header.Get("X-Bot-Secret")
+		// Constant-time compare on equal-length slices. An unset server-side
+		// secret makes every request fail: production-safe default.
+		if want == "" || len(want) != len(got) || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // HandleBotLogin issues a session cookie for a bot player. Bot-runner uses
 // it instead of the GitHub OAuth flow (which would require a real human).
 //
-// Auth: the caller must send X-Bot-Secret matching BOT_SERVICE_SECRET.
-// The endpoint additionally refuses to log in any player with is_bot=false,
-// so a leaked secret cannot be used to impersonate a human.
+// Auth: the route checks X-Bot-Secret (botSecretOnly) and the body schema
+// before this runs. The endpoint additionally refuses to log in any player
+// with is_bot=false, so a leaked secret cannot be used to impersonate a human.
 //
 // Usage:
 //
@@ -34,15 +50,6 @@ type botLoginRequest struct {
 //	X-Bot-Secret: <shared secret>
 //	{"player_id": "<uuid>"}
 func (h *Handler) HandleBotLogin(w http.ResponseWriter, r *http.Request) {
-	want := BotServiceSecret()
-	got := r.Header.Get("X-Bot-Secret")
-	// Constant-time compare on equal-length slices. An unset server-side
-	// secret makes every request fail — production-safe default.
-	if want == "" || len(want) != len(got) || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-
 	var req botLoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid body", http.StatusBadRequest)

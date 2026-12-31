@@ -36,7 +36,7 @@ func newAuthServerWithDenylist(t *testing.T, st *mockStore) (*httptest.Server, *
 	h := newHandler(st)
 	h.revoker = revocation.New(rdb)
 	r := chi.NewRouter()
-	h.Mount(r, middleware.Require(h.keys.Verifier, middleware.NewRedisDenylist(rdb)))
+	h.Mount(r, middleware.Require(h.keys.Verifier, middleware.NewRedisDenylist(rdb)), testSchemas(t))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	jar, err := cookiejar.New(nil)

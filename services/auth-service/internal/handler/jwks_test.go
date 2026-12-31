@@ -13,7 +13,7 @@ import (
 func TestJWKS_ServesPublicKeysOnly(t *testing.T) {
 	h := newHandler(newMockStore())
 	r := chi.NewRouter()
-	h.Mount(r, func(next http.Handler) http.Handler { return next })
+	h.Mount(r, func(next http.Handler) http.Handler { return next }, testSchemas(t))
 
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, JWKSPath, nil))
@@ -45,7 +45,7 @@ func TestJWKS_ServesPublicKeysOnly(t *testing.T) {
 func TestJWKS_InternalOnly(t *testing.T) {
 	h := newHandler(newMockStore())
 	r := chi.NewRouter()
-	h.Mount(r, func(next http.Handler) http.Handler { return next })
+	h.Mount(r, func(next http.Handler) http.Handler { return next }, testSchemas(t))
 
 	req := httptest.NewRequest(http.MethodGet, JWKSPath, nil)
 	req.Header.Set("X-Forwarded-For", "203.0.113.7")
