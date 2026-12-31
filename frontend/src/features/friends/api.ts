@@ -72,7 +72,7 @@ export const dmConversations = {
   list: (playerId: string) => request<DmConversation[]>(`/players/${playerId}/dm/conversations`),
 }
 
-// Re-export dm from room/api for convenience — DM send/history/markRead stay there.
+// Re-export dm from room/api for convenience: DM send, history and read marking stay there.
 export { dm } from '@/features/room/api'
 
 // --- Blocks ------------------------------------------------------------------

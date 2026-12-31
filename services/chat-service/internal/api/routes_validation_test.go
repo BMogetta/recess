@@ -15,6 +15,7 @@ var bodilessRoutes = []string{
 	"POST /api/v1/rooms/{roomID}/messages/{messageID}/report",
 	"DELETE /api/v1/rooms/{roomID}/messages/{messageID}",
 	"POST /api/v1/dm/{messageID}/read",
+	"POST /api/v1/players/{playerID}/dm/{otherPlayerID}/read",
 }
 
 func TestBodyRoutesAreValidated(t *testing.T) {

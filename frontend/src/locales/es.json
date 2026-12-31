@@ -686,6 +686,8 @@
     "back": "Volver a las conversaciones",
     "options": "Opciones para {{username}}",
     "conversationWith": "Conversación con {{username}}",
+    "loadEarlier": "Cargar mensajes anteriores",
+    "loadingEarlier": "Cargando...",
     "empty": "Todavía no hay mensajes. ¡Saludá!",
     "inputLabel": "Mensaje directo",
     "placeholder": "Escribí un mensaje...",

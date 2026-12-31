@@ -196,6 +196,21 @@ func (m *mockStore) MarkDMRead(_ context.Context, messageID, receiverID uuid.UUI
 	return uuid.Nil, false, nil
 }
 
+func (m *mockStore) MarkDMConversationRead(_ context.Context, receiverID, senderID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for i := range m.directMsgs {
+		msg := &m.directMsgs[i]
+		if msg.ReceiverID != receiverID || msg.SenderID != senderID || msg.ReadAt != nil {
+			continue
+		}
+		now := time.Now()
+		msg.ReadAt = &now
+		m.readMessages[msg.ID] = true
+		ids = append(ids, msg.ID)
+	}
+	return ids, nil
+}
+
 func (m *mockStore) GetUnreadDMCount(_ context.Context, playerID uuid.UUID) (int, error) {
 	return m.unreadCounts[playerID], nil
 }
@@ -892,6 +907,121 @@ func TestMarkDMRead_NotifiesSenderChannel(t *testing.T) {
 		}
 	case <-time.After(500 * time.Millisecond):
 		t.Fatal("sender channel did not receive dm_read within 500ms")
+	}
+}
+
+// --- mark DM conversation read ------------------------------------------------
+
+func TestMarkDMConversationRead_MarksEveryUnreadMessage(t *testing.T) {
+	st := newMockStore()
+	reader := uuid.New()
+	sender := uuid.New()
+	third := uuid.New()
+	// More unread messages than a history page, plus one the reader sent and
+	// one from another conversation, which must stay as they are.
+	for i := range 60 {
+		st.directMsgs = append(st.directMsgs, store.DirectMessage{
+			ID: uuid.New(), SenderID: sender, ReceiverID: reader,
+			Content: "m" + strconv.Itoa(i), CreatedAt: time.Now(),
+		})
+	}
+	own := store.DirectMessage{ID: uuid.New(), SenderID: reader, ReceiverID: sender, CreatedAt: time.Now()}
+	other := store.DirectMessage{ID: uuid.New(), SenderID: third, ReceiverID: reader, CreatedAt: time.Now()}
+	st.directMsgs = append(st.directMsgs, own, other)
+
+	router := newTestRouter(st)
+	path := "/api/v1/players/" + reader.String() + "/dm/" + sender.String() + "/read"
+	rec := postJSONAs(t, router, path, reader, sharedmw.RolePlayer, nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+	for _, msg := range st.directMsgs {
+		want := msg.SenderID == sender && msg.ReceiverID == reader
+		if (msg.ReadAt != nil) != want {
+			t.Errorf("message from %s to %s: read=%v, want %v", msg.SenderID, msg.ReceiverID, msg.ReadAt != nil, want)
+		}
+	}
+}
+
+func TestMarkDMConversationRead_ForbiddenForOthers(t *testing.T) {
+	st := newMockStore()
+	reader := uuid.New()
+	sender := uuid.New()
+	st.directMsgs = append(st.directMsgs, store.DirectMessage{
+		ID: uuid.New(), SenderID: sender, ReceiverID: reader, CreatedAt: time.Now(),
+	})
+
+	router := newTestRouter(st)
+	path := "/api/v1/players/" + reader.String() + "/dm/" + sender.String() + "/read"
+	// The sender, and an owner, cannot clear the reader's unread messages.
+	for _, tc := range []struct {
+		caller uuid.UUID
+		role   string
+	}{{sender, sharedmw.RolePlayer}, {uuid.New(), sharedmw.RoleOwner}} {
+		rec := postJSONAs(t, router, path, tc.caller, tc.role, nil)
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("caller %s (%s): expected 403, got %d", tc.caller, tc.role, rec.Code)
+		}
+	}
+	if st.directMsgs[0].ReadAt != nil {
+		t.Error("message marked read by a forbidden caller")
+	}
+}
+
+func TestMarkDMConversationRead_NotifiesSender(t *testing.T) {
+	st := newMockStore()
+	sender := uuid.New()
+	reader := uuid.New()
+	ids := []uuid.UUID{uuid.New(), uuid.New()}
+	for _, id := range ids {
+		st.directMsgs = append(st.directMsgs, store.DirectMessage{
+			ID: id, SenderID: sender, ReceiverID: reader, CreatedAt: time.Now(),
+		})
+	}
+
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	router := NewRouter(st, NewPublisher(rdb), noopAuth, nil, "chat-service-test", nil, nil, nil, nil, nil)
+
+	ctx := context.Background()
+	senderSub := rdb.Subscribe(ctx, "ws:player:"+sender.String())
+	defer senderSub.Close()
+	if _, err := senderSub.Receive(ctx); err != nil {
+		t.Fatalf("senderSub ready: %v", err)
+	}
+
+	path := "/api/v1/players/" + reader.String() + "/dm/" + sender.String() + "/read"
+	if rec := postJSONAs(t, router, path, reader, sharedmw.RolePlayer, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	got := map[string]bool{}
+	for range ids {
+		select {
+		case msg := <-senderSub.Channel():
+			var evt struct {
+				Type    eventType `json:"type"`
+				Payload struct {
+					MessageID string `json:"message_id"`
+				} `json:"payload"`
+			}
+			if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
+				t.Fatalf("unmarshal event: %v", err)
+			}
+			if evt.Type != eventDMRead {
+				t.Errorf("event type: got %q, want %q", evt.Type, eventDMRead)
+			}
+			got[evt.Payload.MessageID] = true
+		case <-time.After(500 * time.Millisecond):
+			t.Fatal("sender channel did not receive dm_read within 500ms")
+		}
+	}
+	for _, id := range ids {
+		if !got[id.String()] {
+			t.Errorf("no dm_read for %s", id)
+		}
 	}
 }
 

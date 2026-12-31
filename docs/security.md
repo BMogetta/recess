@@ -565,7 +565,7 @@ Layers:
    | `report` | user-service `POST /api/v1/players/{id}/report`; chat-service room message and DM reports | 10 per hour |
    | `room_message` | chat-service `POST /api/v1/rooms/{roomID}/messages` | 30 per minute |
    | `dm` | chat-service `POST /api/v1/players/{id}/dm` | 20 per minute |
-   | `dm_read` | chat-service `POST /api/v1/dm/{messageID}/read` | 300 per minute |
+   | `dm_read` | chat-service `POST /api/v1/dm/{messageID}/read` and `POST /api/v1/players/{id}/dm/{otherId}/read` | 300 per minute |
    | `room_create` | game-server `POST /api/v1/rooms` | 10 per 10 minutes |
    | `room` | game-server join, leave, start, add and remove bot | 60 per minute |
    | `room_settings` | game-server `PUT /api/v1/rooms/{roomID}/settings/{key}` | 120 per minute |

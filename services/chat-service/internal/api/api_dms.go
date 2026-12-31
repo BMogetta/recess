@@ -262,6 +262,51 @@ func handleMarkDMRead(st store.Store, pub *Publisher) http.HandlerFunc {
 	}
 }
 
+// POST /api/v1/players/{playerID}/dm/{otherPlayerID}/read
+// Marks every unread message from otherPlayerID to playerID read, however
+// many there are, so opening a conversation clears its unread count even
+// past the first history page. Broadcasts one dm_read per marked message to
+// the other player, as the per-message route does.
+func handleMarkDMConversationRead(st store.Store, pub *Publisher) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid player id")
+			return
+		}
+		otherID, err := uuid.Parse(chi.URLParam(r, "otherPlayerID"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid other player id")
+			return
+		}
+
+		callerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		// Only the receiver marks their own messages read; an owner reading
+		// a conversation must not clear someone else's unread count.
+		if callerID != playerID {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+
+		ids, err := st.MarkDMConversationRead(r.Context(), playerID, otherID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to mark messages as read")
+			return
+		}
+		for _, id := range ids {
+			pub.PublishPlayerEvent(r.Context(), otherID, eventDMRead, map[string]any{
+				"message_id": id,
+			})
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
 // POST /api/v1/players/{playerID}/dm/{otherPlayerID}/report
 func handleReportDM(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
