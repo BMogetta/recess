@@ -338,7 +338,7 @@ PostgreSQL with schema separation. All schemas live in the same `recess` databas
 | `ratings` | rating-service | ratings, rating_history |
 | `admin` | user-service | audit_logs |
 
-Migrations are in `shared/db/migrations/` and run automatically on first Postgres startup via `docker-entrypoint-initdb.d`.
+Migrations are in `shared/db/migrations/`. In docker-compose the directory is mounted as the postgres `docker-entrypoint-initdb.d`, which runs only when the data volume is empty (first boot): a migration added later is not applied to an existing volume, so run `make reset` (wipes volumes) and start the stack again to apply it locally. In k8s the `db-migrations` Job applies pending migrations with golang-migrate (`migrate up`) from the `recess-db-migrate` image.
 
 A separate `unleash` database exists for the feature flag service (Unleash), with its own user and credentials.
 
@@ -355,7 +355,7 @@ The `shared/` directory contains code used by multiple services:
 | Path | Purpose |
 |------|---------|
 | `shared/proto/` | Protobuf definitions + generated Go stubs |
-| `shared/events/` | Redis Pub/Sub event structs |
+| `shared/events/` | Async event structs: Redis Streams payloads, Asynq task payloads and Pub/Sub messages |
 | `shared/domain/rating/` | ELO/MMR engine |
 | `shared/domain/matchmaking/` | Matchmaker algorithm |
 | `shared/middleware/` | JWT auth, OpenTelemetry, JSON Schema validation, body limits, panic recovery |
