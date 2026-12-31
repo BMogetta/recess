@@ -78,3 +78,6 @@ ignore:
   # through every service's main (a new shared option) fails the patch gate
   # even when the shared code it calls is tested.
   - "services/*/cmd/server/main.go"
+  # Fakes and fixtures only tests import: a change there (a fake realigned
+  # after a store method is removed) is not production code.
+  - "**/testutil/"
