@@ -47,7 +47,7 @@ func loadDatabase() (DatabaseConfig, error) {
 // surrounding whitespace a mounted Secret or an editor may add. The error
 // names the file, never its content.
 func ReadDSNFile(path string) (string, error) {
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the path is the operator's DATABASE_URL_FILE, never request input
 	if err != nil {
 		return "", fmt.Errorf("read database url file: %w", err)
 	}
