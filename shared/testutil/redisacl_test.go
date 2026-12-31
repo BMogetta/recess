@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -85,6 +87,7 @@ func TestACL_ChatService(t *testing.T) {
 	exerciseDenylistReader(t, rdb, chat)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionMessageHide)
 	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomMessage, sharedmw.PlayerActionDM, sharedmw.PlayerActionDMRead, sharedmw.PlayerActionReport)
+	exerciseIdempotency(t, rdb, "chat-service")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
 	// audit:record goes from chat-service's task outbox to user-service's
@@ -96,6 +99,7 @@ func TestACL_ChatService(t *testing.T) {
 	assertDenied(t, rdb,
 		[]any{"hset", "rl:admin:ban:" + uuid.NewString(), "t", "1"},
 		[]any{"hset", "rl:player:friend_request:" + uuid.NewString(), "t", "1"},
+		[]any{"set", "idem:user-service:x", "1"},
 		[]any{"set", "session:revoked:x", "1"},
 		[]any{"del", "asynq:{user}:active"},
 		[]any{"lpush", "asynq:{notification}:pending", "x"},
@@ -114,6 +118,7 @@ func TestACL_GameServer(t *testing.T) {
 	exerciseDenylistReader(t, rdb, game)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionForceClose)
 	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomCreate, sharedmw.PlayerActionRoom, sharedmw.PlayerActionRoomSettings, sharedmw.PlayerActionSession)
+	exerciseIdempotency(t, rdb, "game-server")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
 	// game.session.finished: game-server produces, rating-service consumes.
@@ -240,6 +245,7 @@ func TestACL_UserService(t *testing.T) {
 		exerciseActorLimiter(t, rdb, a)
 	}
 	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionFriendRequest, sharedmw.PlayerActionFriendship, sharedmw.PlayerActionBlock, sharedmw.PlayerActionMute, sharedmw.PlayerActionProfile, sharedmw.PlayerActionSettings, sharedmw.PlayerActionReport)
+	exerciseIdempotency(t, rdb, "user-service")
 	exerciseStreamConsumer(t, rdb, game.Client(t), "game.session.finished", "user-service")
 	exercisePubSub(t, rdb, gw.Client(t), "player.session.revoked")
 	exercisePubSub(t, rdb, gw.Client(t), "admin.broadcast.sent")
@@ -443,6 +449,32 @@ func exerciseLimit(t *testing.T, rdb *redis.Client, limit sharedmw.ActorRateLimi
 	}
 	if err := l.Refund(ctx, actor, limit); err != nil {
 		t.Fatalf("Refund(%s): %v", action, err)
+	}
+}
+
+// exerciseIdempotency runs one request with an Idempotency-Key through the
+// middleware twice: claim, store and replay a response, then a failed
+// request that frees its key.
+func exerciseIdempotency(t *testing.T, rdb *redis.Client, service string) {
+	t.Helper()
+	runs := 0
+	h := sharedmw.NewIdempotency(rdb, service).Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		runs++
+		if r.URL.Path == "/fail" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}))
+	caller := uuid.New()
+	for _, path := range []string{"/ok", "/ok", "/fail"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set(sharedmw.IdempotencyHeader, path)
+		req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), caller, "u", sharedmw.RolePlayer))
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if runs != 2 {
+		t.Fatalf("%s idempotency: handler ran %d times, want 2 (the repeat is replayed)", service, runs)
 	}
 }
 

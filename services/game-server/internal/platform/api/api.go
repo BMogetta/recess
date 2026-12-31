@@ -101,6 +101,11 @@ func NewRouter(
 	roomSettingsLimit := prl(sharedmw.PlayerActionRoomSettings)
 	sessionLimit := prl(sharedmw.PlayerActionSession)
 
+	// Idempotency-Key on the writes a client retries after a timeout; nil
+	// without Redis (tests), which passes requests through. It runs last in
+	// each chain, after rate limiting and validation.
+	idem := sharedmw.NewIdempotency(rdb, "game-server").Middleware
+
 	// API routes: protected in production, open when verifier is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMW)
@@ -112,10 +117,10 @@ func NewRouter(
 		r.Get("/players/{playerID}/stats", handleGetPlayerStats(st))
 		r.Get("/players/{playerID}/stats/games", handleListPlayerGameStats(st))
 		r.Get("/players/{playerID}/matches", handleListPlayerMatches(st))
-		r.With(roomCreateLimit, validate("create_room.request")).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
+		r.With(roomCreateLimit, validate("create_room.request"), idem).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
 		r.Get("/rooms", handleListRooms(lobbyService))
 		r.Get("/rooms/{roomID}", handleGetRoom(lobbyService))
-		r.With(roomLimit, validate("join_room.request")).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
+		r.With(roomLimit, validate("join_room.request"), idem).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
 		r.With(roomLimit, validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
 		r.With(roomLimit, validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
 		r.With(roomSettingsLimit, validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
@@ -132,7 +137,7 @@ func NewRouter(
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
-		r.With(moveLimiter, validate("apply_move.request")).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
+		r.With(moveLimiter, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
 		// Debug-only routes (TEST_MODE or ALLOW_DEBUG_SCENARIOS=true).
 		// Used to load specific game states for QA without playing through
