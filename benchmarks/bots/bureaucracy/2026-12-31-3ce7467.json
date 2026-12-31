@@ -1,0 +1,3154 @@
+{
+ "schema_version": 2,
+ "game": "bureaucracy",
+ "started_at": "2026-12-31T21:59:59Z",
+ "commit": "3ce746758999813e3aa8f8b984a594770a38af37",
+ "go_version": "go1.27.5",
+ "seed": 1,
+ "deals": 4,
+ "table_size": 2,
+ "workers": 2,
+ "duration_seconds": 427,
+ "model": {
+  "name": "davidson",
+  "scale": "elo",
+  "anchor": "random",
+  "prior_games": 1,
+  "bootstrap": 1000,
+  "ci_level": 0.95
+ },
+ "configurations": [
+  {
+   "name": "random",
+   "kind": "random"
+  },
+  {
+   "name": "greedy",
+   "kind": "greedy"
+  },
+  {
+   "name": "easy",
+   "kind": "bot",
+   "group": "easy",
+   "profile": "easy",
+   "effective": {
+    "iterations": 100,
+    "determinizations": 5,
+    "exploration_c": 2,
+    "aggressiveness": 0.3,
+    "risk_aversion": 0.7
+   }
+  },
+  {
+   "name": "medium",
+   "kind": "bot",
+   "group": "medium",
+   "profile": "medium",
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "hard",
+   "kind": "bot",
+   "group": "hard",
+   "profile": "hard",
+   "effective": {
+    "iterations": 2000,
+    "determinizations": 30,
+    "exploration_c": 1,
+    "aggressiveness": 0.7,
+    "risk_aversion": 0.3
+   }
+  }
+ ],
+ "games": [
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 36,
+   "think_ms": [
+    1.9140000000000001,
+    19627.568
+   ],
+   "decisions": [
+    18,
+    18
+   ],
+   "counters": [
+    {
+     "bluffs": 11,
+     "correct": 1,
+     "declarations": 13,
+     "judgements": 5,
+     "offers": 13,
+     "responses": 5
+    },
+    {
+     "bluffs": 4,
+     "correct": 9,
+     "declarations": 5,
+     "judgements": 13,
+     "offers": 5,
+     "responses": 13
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 36,
+   "think_ms": [
+    46676.212999999996,
+    1.498
+   ],
+   "decisions": [
+    18,
+    18
+   ],
+   "counters": [
+    {
+     "bluffs": 10,
+     "declarations": 12,
+     "judgements": 6,
+     "offers": 12,
+     "responses": 6
+    },
+    {
+     "bluffs": 5,
+     "correct": 5,
+     "declarations": 6,
+     "judgements": 12,
+     "offers": 6,
+     "responses": 12
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 42,
+   "think_ms": [
+    2.3709999999999996,
+    34957.852000000006
+   ],
+   "decisions": [
+    21,
+    21
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 6,
+     "declarations": 9,
+     "judgements": 12,
+     "offers": 9,
+     "responses": 12
+    },
+    {
+     "bluffs": 11,
+     "correct": 3,
+     "declarations": 12,
+     "judgements": 9,
+     "offers": 12,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 40,
+   "think_ms": [
+    29147.627999999993,
+    2.9000000000000004
+   ],
+   "decisions": [
+    20,
+    20
+   ],
+   "counters": [
+    {
+     "bluffs": 6,
+     "correct": 10,
+     "declarations": 7,
+     "judgements": 13,
+     "offers": 7,
+     "responses": 13
+    },
+    {
+     "bluffs": 8,
+     "correct": 3,
+     "declarations": 13,
+     "judgements": 7,
+     "offers": 13,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 20,
+   "think_ms": [
+    0.965,
+    18257.02
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 6,
+     "judgements": 4,
+     "offers": 6,
+     "responses": 4
+    },
+    {
+     "bluffs": 2,
+     "correct": 3,
+     "declarations": 4,
+     "judgements": 6,
+     "offers": 4,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 38,
+   "think_ms": [
+    39122.100999999995,
+    1.3610000000000004
+   ],
+   "decisions": [
+    19,
+    19
+   ],
+   "counters": [
+    {
+     "bluffs": 11,
+     "correct": 6,
+     "declarations": 11,
+     "judgements": 8,
+     "offers": 11,
+     "responses": 8
+    },
+    {
+     "bluffs": 8,
+     "correct": 8,
+     "declarations": 8,
+     "judgements": 11,
+     "offers": 8,
+     "responses": 11
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 52,
+   "think_ms": [
+    2.5600000000000005,
+    52570.24499999999
+   ],
+   "decisions": [
+    26,
+    26
+   ],
+   "counters": [
+    {
+     "bluffs": 8,
+     "correct": 8,
+     "declarations": 11,
+     "judgements": 15,
+     "offers": 11,
+     "responses": 15
+    },
+    {
+     "bluffs": 12,
+     "correct": 3,
+     "declarations": 15,
+     "judgements": 11,
+     "offers": 15,
+     "responses": 11
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 36,
+   "think_ms": [
+    31092.960000000003,
+    1.5999999999999999
+   ],
+   "decisions": [
+    18,
+    18
+   ],
+   "counters": [
+    {
+     "bluffs": 8,
+     "correct": 6,
+     "declarations": 8,
+     "judgements": 10,
+     "offers": 8,
+     "responses": 10
+    },
+    {
+     "bluffs": 9,
+     "correct": 3,
+     "declarations": 10,
+     "judgements": 8,
+     "offers": 10,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 46,
+   "think_ms": [
+    2.1149999999999998,
+    3.413
+   ],
+   "decisions": [
+    23,
+    23
+   ],
+   "counters": [
+    {
+     "bluffs": 10,
+     "correct": 6,
+     "declarations": 12,
+     "judgements": 11,
+     "offers": 12,
+     "responses": 11
+    },
+    {
+     "bluffs": 3,
+     "correct": 7,
+     "declarations": 11,
+     "judgements": 12,
+     "offers": 11,
+     "responses": 12
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 30,
+   "think_ms": [
+    1.8920000000000001,
+    1.1360000000000001
+   ],
+   "decisions": [
+    15,
+    15
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 1,
+     "declarations": 9,
+     "judgements": 6,
+     "offers": 9,
+     "responses": 6
+    },
+    {
+     "bluffs": 6,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 9,
+     "offers": 6,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 22,
+   "think_ms": [
+    1.1300000000000001,
+    1.272
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 7,
+     "correct": 1,
+     "declarations": 7,
+     "judgements": 4,
+     "offers": 7,
+     "responses": 4
+    },
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 4,
+     "judgements": 7,
+     "offers": 4,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 12,
+   "think_ms": [
+    0.705,
+    0.344
+   ],
+   "decisions": [
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "declarations": 5,
+     "judgements": 1,
+     "offers": 5,
+     "responses": 1
+    },
+    {
+     "bluffs": 1,
+     "correct": 4,
+     "declarations": 1,
+     "judgements": 5,
+     "offers": 1,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 46,
+   "think_ms": [
+    2.7639999999999993,
+    3.1159999999999997
+   ],
+   "decisions": [
+    23,
+    23
+   ],
+   "counters": [
+    {
+     "bluffs": 12,
+     "correct": 4,
+     "declarations": 13,
+     "judgements": 10,
+     "offers": 13,
+     "responses": 10
+    },
+    {
+     "bluffs": 7,
+     "correct": 7,
+     "declarations": 10,
+     "judgements": 13,
+     "offers": 10,
+     "responses": 13
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 44,
+   "think_ms": [
+    2.4980000000000007,
+    1.7240000000000004
+   ],
+   "decisions": [
+    22,
+    22
+   ],
+   "counters": [
+    {
+     "bluffs": 8,
+     "correct": 3,
+     "declarations": 14,
+     "judgements": 8,
+     "offers": 14,
+     "responses": 8
+    },
+    {
+     "bluffs": 4,
+     "correct": 9,
+     "declarations": 8,
+     "judgements": 14,
+     "offers": 8,
+     "responses": 14
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 28,
+   "think_ms": [
+    1.187,
+    1.6480000000000001
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 8,
+     "correct": 1,
+     "declarations": 9,
+     "judgements": 5,
+     "offers": 9,
+     "responses": 5
+    },
+    {
+     "bluffs": 2,
+     "correct": 5,
+     "declarations": 5,
+     "judgements": 9,
+     "offers": 5,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 12,
+   "think_ms": [
+    0.596,
+    0.45299999999999996
+   ],
+   "decisions": [
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "declarations": 5,
+     "judgements": 1,
+     "offers": 5,
+     "responses": 1
+    },
+    {
+     "bluffs": 1,
+     "correct": 4,
+     "declarations": 1,
+     "judgements": 5,
+     "offers": 1,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 24,
+   "think_ms": [
+    0.963,
+    1.784
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 7,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 5,
+     "offers": 7,
+     "responses": 5
+    },
+    {
+     "bluffs": 3,
+     "correct": 4,
+     "declarations": 5,
+     "judgements": 7,
+     "offers": 5,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 22,
+   "think_ms": [
+    1.238,
+    0.6210000000000001
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 1,
+     "declarations": 8,
+     "judgements": 3,
+     "offers": 8,
+     "responses": 3
+    },
+    {
+     "bluffs": 2,
+     "correct": 6,
+     "declarations": 3,
+     "judgements": 8,
+     "offers": 3,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 30,
+   "think_ms": [
+    1.2349999999999999,
+    1.8420000000000003
+   ],
+   "decisions": [
+    15,
+    15
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 2,
+     "declarations": 10,
+     "judgements": 5,
+     "offers": 10,
+     "responses": 5
+    },
+    {
+     "bluffs": 4,
+     "correct": 7,
+     "declarations": 5,
+     "judgements": 10,
+     "offers": 5,
+     "responses": 10
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 30,
+   "think_ms": [
+    1.7019999999999995,
+    1.595
+   ],
+   "decisions": [
+    15,
+    15
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 9,
+     "declarations": 4,
+     "judgements": 11,
+     "offers": 4,
+     "responses": 11
+    },
+    {
+     "bluffs": 9,
+     "correct": 1,
+     "declarations": 11,
+     "judgements": 4,
+     "offers": 11,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 26,
+   "think_ms": [
+    1.173,
+    1.7280000000000002
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 6,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 7,
+     "offers": 6,
+     "responses": 7
+    },
+    {
+     "bluffs": 1,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 6,
+     "offers": 7,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 40,
+   "think_ms": [
+    2.503,
+    1.9959999999999998
+   ],
+   "decisions": [
+    20,
+    20
+   ],
+   "counters": [
+    {
+     "bluffs": 6,
+     "correct": 1,
+     "declarations": 14,
+     "judgements": 6,
+     "offers": 14,
+     "responses": 6
+    },
+    {
+     "bluffs": 2,
+     "correct": 9,
+     "declarations": 6,
+     "judgements": 14,
+     "offers": 6,
+     "responses": 14
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 36,
+   "think_ms": [
+    1.5500000000000003,
+    2.5810000000000004
+   ],
+   "decisions": [
+    18,
+    18
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 5,
+     "declarations": 9,
+     "judgements": 9,
+     "offers": 9,
+     "responses": 9
+    },
+    {
+     "bluffs": 6,
+     "correct": 5,
+     "declarations": 9,
+     "judgements": 9,
+     "offers": 9,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 24,
+   "think_ms": [
+    1.327,
+    0.8840000000000001
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    },
+    {
+     "bluffs": 5,
+     "correct": 2,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 32,
+   "think_ms": [
+    1.564,
+    1.876
+   ],
+   "decisions": [
+    16,
+    16
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 3,
+     "declarations": 10,
+     "judgements": 6,
+     "offers": 10,
+     "responses": 6
+    },
+    {
+     "bluffs": 2,
+     "correct": 7,
+     "declarations": 6,
+     "judgements": 10,
+     "offers": 6,
+     "responses": 10
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 24,
+   "think_ms": [
+    1.306,
+    1.336
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    },
+    {
+     "bluffs": 5,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 24,
+   "think_ms": [
+    0.9170000000000001,
+    1.643
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    },
+    {
+     "bluffs": 4,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 24,
+   "think_ms": [
+    1.303,
+    0.8970000000000001
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    },
+    {
+     "bluffs": 5,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 20,
+   "think_ms": [
+    0.9490000000000001,
+    1.0979999999999999
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 2,
+     "declarations": 6,
+     "judgements": 4,
+     "offers": 6,
+     "responses": 4
+    },
+    {
+     "correct": 4,
+     "declarations": 4,
+     "judgements": 6,
+     "offers": 4,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 16,
+   "think_ms": [
+    0.884,
+    0.5860000000000001
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 4,
+     "judgements": 4,
+     "offers": 4,
+     "responses": 4
+    },
+    {
+     "bluffs": 4,
+     "correct": 2,
+     "declarations": 4,
+     "judgements": 4,
+     "offers": 4,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 28,
+   "think_ms": [
+    0.9670000000000001,
+    1.8760000000000001
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 6,
+     "declarations": 6,
+     "judgements": 8,
+     "offers": 6,
+     "responses": 8
+    },
+    {
+     "bluffs": 4,
+     "correct": 3,
+     "declarations": 8,
+     "judgements": 6,
+     "offers": 8,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 18,
+   "think_ms": [
+    0.9349999999999999,
+    0.6200000000000001
+   ],
+   "decisions": [
+    9,
+    9
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 2,
+     "declarations": 5,
+     "judgements": 4,
+     "offers": 5,
+     "responses": 4
+    },
+    {
+     "bluffs": 4,
+     "correct": 2,
+     "declarations": 4,
+     "judgements": 5,
+     "offers": 4,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 18,
+   "think_ms": [
+    23073.065,
+    1.2719999999999998
+   ],
+   "decisions": [
+    9,
+    9
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 5,
+     "judgements": 4,
+     "offers": 5,
+     "responses": 4
+    },
+    {
+     "bluffs": 1,
+     "correct": 2,
+     "declarations": 4,
+     "judgements": 5,
+     "offers": 4,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 26,
+   "think_ms": [
+    1.533,
+    25760.324
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 7,
+     "offers": 6,
+     "responses": 7
+    },
+    {
+     "bluffs": 7,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 6,
+     "offers": 7,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 20,
+   "think_ms": [
+    28906.344,
+    1.4620000000000002
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 6,
+     "declarations": 8,
+     "judgements": 2,
+     "offers": 8,
+     "responses": 2
+    },
+    {
+     "correct": 6,
+     "declarations": 2,
+     "judgements": 8,
+     "offers": 2,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 46,
+   "think_ms": [
+    3.174000000000001,
+    36166.747
+   ],
+   "decisions": [
+    23,
+    23
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 8,
+     "declarations": 11,
+     "judgements": 12,
+     "offers": 11,
+     "responses": 12
+    },
+    {
+     "bluffs": 9,
+     "correct": 6,
+     "declarations": 12,
+     "judgements": 11,
+     "offers": 12,
+     "responses": 11
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 36,
+   "think_ms": [
+    33609.379,
+    2.069
+   ],
+   "decisions": [
+    18,
+    18
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 4,
+     "declarations": 9,
+     "judgements": 9,
+     "offers": 9,
+     "responses": 9
+    },
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 9,
+     "judgements": 9,
+     "offers": 9,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 14,
+   "think_ms": [
+    0.8280000000000001,
+    13613.418999999998
+   ],
+   "decisions": [
+    7,
+    7
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "declarations": 4,
+     "judgements": 3,
+     "offers": 4,
+     "responses": 3
+    },
+    {
+     "bluffs": 3,
+     "declarations": 3,
+     "judgements": 4,
+     "offers": 3,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 26,
+   "think_ms": [
+    45050.842,
+    1.6300000000000003
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 1,
+     "declarations": 11,
+     "judgements": 2,
+     "offers": 11,
+     "responses": 2
+    },
+    {
+     "correct": 10,
+     "declarations": 2,
+     "judgements": 11,
+     "offers": 2,
+     "responses": 11
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 24,
+   "think_ms": [
+    1.884,
+    17074.677999999996
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 2,
+     "declarations": 8,
+     "judgements": 4,
+     "offers": 8,
+     "responses": 4
+    },
+    {
+     "bluffs": 3,
+     "correct": 6,
+     "declarations": 4,
+     "judgements": 8,
+     "offers": 4,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 32,
+   "think_ms": [
+    13500.018000000002,
+    2.065
+   ],
+   "decisions": [
+    16,
+    16
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 11,
+     "declarations": 4,
+     "judgements": 12,
+     "offers": 4,
+     "responses": 12
+    },
+    {
+     "bluffs": 6,
+     "correct": 2,
+     "declarations": 12,
+     "judgements": 4,
+     "offers": 12,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 58,
+   "think_ms": [
+    3.487,
+    35680.447
+   ],
+   "decisions": [
+    29,
+    29
+   ],
+   "counters": [
+    {
+     "bluffs": 12,
+     "correct": 6,
+     "declarations": 17,
+     "judgements": 12,
+     "offers": 17,
+     "responses": 12
+    },
+    {
+     "bluffs": 11,
+     "correct": 10,
+     "declarations": 12,
+     "judgements": 17,
+     "offers": 12,
+     "responses": 17
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 42,
+   "think_ms": [
+    27068.163,
+    2.691
+   ],
+   "decisions": [
+    21,
+    21
+   ],
+   "counters": [
+    {
+     "bluffs": 9,
+     "correct": 8,
+     "declarations": 10,
+     "judgements": 11,
+     "offers": 10,
+     "responses": 11
+    },
+    {
+     "bluffs": 4,
+     "correct": 6,
+     "declarations": 11,
+     "judgements": 10,
+     "offers": 11,
+     "responses": 10
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 20,
+   "think_ms": [
+    1.1520000000000001,
+    7433.474
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 6,
+     "declarations": 8,
+     "judgements": 2,
+     "offers": 8,
+     "responses": 2
+    },
+    {
+     "bluffs": 2,
+     "correct": 6,
+     "declarations": 2,
+     "judgements": 8,
+     "offers": 2,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 34,
+   "think_ms": [
+    27957.017000000003,
+    2.531
+   ],
+   "decisions": [
+    17,
+    17
+   ],
+   "counters": [
+    {
+     "bluffs": 8,
+     "correct": 4,
+     "declarations": 9,
+     "judgements": 8,
+     "offers": 9,
+     "responses": 8
+    },
+    {
+     "bluffs": 1,
+     "correct": 4,
+     "declarations": 8,
+     "judgements": 9,
+     "offers": 8,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 20,
+   "think_ms": [
+    1.051,
+    11909.753999999999
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "declarations": 7,
+     "judgements": 3,
+     "offers": 7,
+     "responses": 3
+    },
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 3,
+     "judgements": 7,
+     "offers": 3,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 34,
+   "think_ms": [
+    37550.547,
+    1.9870000000000003
+   ],
+   "decisions": [
+    17,
+    17
+   ],
+   "counters": [
+    {
+     "bluffs": 11,
+     "correct": 3,
+     "declarations": 11,
+     "judgements": 6,
+     "offers": 11,
+     "responses": 6
+    },
+    {
+     "bluffs": 3,
+     "correct": 8,
+     "declarations": 6,
+     "judgements": 11,
+     "offers": 6,
+     "responses": 11
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 28,
+   "think_ms": [
+    1.6840000000000002,
+    24152.272
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 3,
+     "declarations": 7,
+     "judgements": 7,
+     "offers": 7,
+     "responses": 7
+    },
+    {
+     "bluffs": 6,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 7,
+     "offers": 7,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 26,
+   "think_ms": [
+    24252.289000000004,
+    1.327
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 7,
+     "correct": 4,
+     "declarations": 7,
+     "judgements": 6,
+     "offers": 7,
+     "responses": 6
+    },
+    {
+     "bluffs": 4,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 7,
+     "offers": 6,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 22,
+   "think_ms": [
+    1.256,
+    13212.603000000003
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 5,
+     "correct": 1,
+     "declarations": 8,
+     "judgements": 3,
+     "offers": 8,
+     "responses": 3
+    },
+    {
+     "bluffs": 3,
+     "correct": 6,
+     "declarations": 3,
+     "judgements": 8,
+     "offers": 3,
+     "responses": 8
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 24,
+   "think_ms": [
+    21272.471000000005,
+    1.165
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 7,
+     "correct": 3,
+     "declarations": 7,
+     "judgements": 5,
+     "offers": 7,
+     "responses": 5
+    },
+    {
+     "bluffs": 4,
+     "correct": 4,
+     "declarations": 5,
+     "judgements": 7,
+     "offers": 5,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 26,
+   "think_ms": [
+    1.293,
+    27435.535
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 6,
+     "judgements": 7,
+     "offers": 6,
+     "responses": 7
+    },
+    {
+     "bluffs": 4,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 6,
+     "offers": 7,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 58,
+   "think_ms": [
+    30995.823999999982,
+    3.311000000000001
+   ],
+   "decisions": [
+    29,
+    29
+   ],
+   "counters": [
+    {
+     "bluffs": 11,
+     "correct": 9,
+     "declarations": 14,
+     "judgements": 15,
+     "offers": 14,
+     "responses": 15
+    },
+    {
+     "bluffs": 9,
+     "correct": 7,
+     "declarations": 15,
+     "judgements": 14,
+     "offers": 15,
+     "responses": 14
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 14,
+   "think_ms": [
+    0.6239999999999999,
+    9288.453
+   ],
+   "decisions": [
+    7,
+    7
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "declarations": 5,
+     "judgements": 2,
+     "offers": 5,
+     "responses": 2
+    },
+    {
+     "bluffs": 1,
+     "correct": 3,
+     "declarations": 2,
+     "judgements": 5,
+     "offers": 2,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 26,
+   "think_ms": [
+    12293.199,
+    1.206
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 7,
+     "declarations": 4,
+     "judgements": 9,
+     "offers": 4,
+     "responses": 9
+    },
+    {
+     "bluffs": 6,
+     "correct": 1,
+     "declarations": 9,
+     "judgements": 4,
+     "offers": 9,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 24,
+   "think_ms": [
+    1.0019999999999998,
+    19055.528999999995
+   ],
+   "decisions": [
+    12,
+    12
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    },
+    {
+     "bluffs": 5,
+     "correct": 2,
+     "declarations": 6,
+     "judgements": 6,
+     "offers": 6,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 14,
+   "think_ms": [
+    0.6019999999999999,
+    0.6699999999999999
+   ],
+   "decisions": [
+    7,
+    7
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "declarations": 5,
+     "judgements": 2,
+     "offers": 5,
+     "responses": 2
+    },
+    {
+     "bluffs": 1,
+     "correct": 3,
+     "declarations": 2,
+     "judgements": 5,
+     "offers": 2,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 22,
+   "think_ms": [
+    0.9299999999999998,
+    1.0979999999999999
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "declarations": 10,
+     "judgements": 1,
+     "offers": 10,
+     "responses": 1
+    },
+    {
+     "bluffs": 1,
+     "correct": 9,
+     "declarations": 1,
+     "judgements": 10,
+     "offers": 1,
+     "responses": 10
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 22,
+   "think_ms": [
+    0.9869999999999999,
+    1.303
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 7,
+     "judgements": 4,
+     "offers": 7,
+     "responses": 4
+    },
+    {
+     "bluffs": 3,
+     "correct": 4,
+     "declarations": 4,
+     "judgements": 7,
+     "offers": 4,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 22,
+   "think_ms": [
+    0.9839999999999999,
+    1.252
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 5,
+     "offers": 6,
+     "responses": 5
+    },
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 5,
+     "judgements": 6,
+     "offers": 5,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 26,
+   "think_ms": [
+    1.21,
+    1.417
+   ],
+   "decisions": [
+    13,
+    13
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 7,
+     "judgements": 6,
+     "offers": 7,
+     "responses": 6
+    },
+    {
+     "bluffs": 3,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 7,
+     "offers": 6,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 22,
+   "think_ms": [
+    1.0139999999999998,
+    0.9919999999999998
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 3,
+     "declarations": 5,
+     "judgements": 6,
+     "offers": 5,
+     "responses": 6
+    },
+    {
+     "bluffs": 3,
+     "correct": 1,
+     "declarations": 6,
+     "judgements": 5,
+     "offers": 6,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 20,
+   "think_ms": [
+    0.8899999999999999,
+    1.271
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "correct": 3,
+     "declarations": 6,
+     "judgements": 4,
+     "offers": 6,
+     "responses": 4
+    },
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 4,
+     "judgements": 6,
+     "offers": 4,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "easy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 12,
+   "think_ms": [
+    0.5790000000000001,
+    0.681
+   ],
+   "decisions": [
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "declarations": 4,
+     "judgements": 2,
+     "offers": 4,
+     "responses": 2
+    },
+    {
+     "bluffs": 1,
+     "correct": 2,
+     "declarations": 2,
+     "judgements": 4,
+     "offers": 2,
+     "responses": 4
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 12,
+   "think_ms": [
+    0.5670000000000001,
+    0.584
+   ],
+   "decisions": [
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "declarations": 5,
+     "judgements": 1,
+     "offers": 5,
+     "responses": 1
+    },
+    {
+     "bluffs": 1,
+     "correct": 4,
+     "declarations": 1,
+     "judgements": 5,
+     "offers": 1,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 28,
+   "think_ms": [
+    1.3379999999999999,
+    1.6440000000000001
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "declarations": 9,
+     "judgements": 5,
+     "offers": 9,
+     "responses": 5
+    },
+    {
+     "bluffs": 3,
+     "correct": 4,
+     "declarations": 5,
+     "judgements": 9,
+     "offers": 5,
+     "responses": 9
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 22,
+   "think_ms": [
+    1.005,
+    1.363
+   ],
+   "decisions": [
+    11,
+    11
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 3,
+     "declarations": 5,
+     "judgements": 6,
+     "offers": 5,
+     "responses": 6
+    },
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 6,
+     "judgements": 5,
+     "offers": 6,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 16,
+   "think_ms": [
+    0.7699999999999999,
+    0.7039999999999998
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 5,
+     "declarations": 2,
+     "judgements": 6,
+     "offers": 2,
+     "responses": 6
+    },
+    {
+     "bluffs": 2,
+     "declarations": 6,
+     "judgements": 2,
+     "offers": 6,
+     "responses": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 12,
+   "think_ms": [
+    0.504,
+    0.564
+   ],
+   "decisions": [
+    6,
+    6
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "declarations": 5,
+     "judgements": 1,
+     "offers": 5,
+     "responses": 1
+    },
+    {
+     "correct": 4,
+     "declarations": 1,
+     "judgements": 5,
+     "offers": 1,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 14,
+   "think_ms": [
+    0.6029999999999999,
+    0.6549999999999999
+   ],
+   "decisions": [
+    7,
+    7
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "declarations": 5,
+     "judgements": 2,
+     "offers": 5,
+     "responses": 2
+    },
+    {
+     "correct": 3,
+     "declarations": 2,
+     "judgements": 5,
+     "offers": 2,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 20,
+   "think_ms": [
+    1.2670000000000001,
+    0.9339999999999999
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 6,
+     "judgements": 4,
+     "offers": 6,
+     "responses": 4
+    },
+    {
+     "bluffs": 2,
+     "correct": 2,
+     "declarations": 4,
+     "judgements": 6,
+     "offers": 4,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "easy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 18,
+   "think_ms": [
+    0.9959999999999999,
+    0.8739999999999999
+   ],
+   "decisions": [
+    9,
+    9
+   ],
+   "counters": [
+    {
+     "bluffs": 4,
+     "declarations": 6,
+     "judgements": 3,
+     "offers": 6,
+     "responses": 3
+    },
+    {
+     "correct": 2,
+     "declarations": 3,
+     "judgements": 6,
+     "offers": 3,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 28,
+   "think_ms": [
+    1.5250000000000001,
+    1.2839999999999998
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 6,
+     "declarations": 5,
+     "judgements": 9,
+     "offers": 5,
+     "responses": 9
+    },
+    {
+     "bluffs": 6,
+     "correct": 1,
+     "declarations": 9,
+     "judgements": 5,
+     "offers": 9,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 16,
+   "think_ms": [
+    0.688,
+    0.7389999999999999
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 1,
+     "declarations": 5,
+     "judgements": 3,
+     "offers": 5,
+     "responses": 3
+    },
+    {
+     "bluffs": 2,
+     "correct": 2,
+     "declarations": 3,
+     "judgements": 5,
+     "offers": 3,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 16,
+   "think_ms": [
+    0.688,
+    1.049
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "declarations": 6,
+     "judgements": 2,
+     "offers": 6,
+     "responses": 2
+    },
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 2,
+     "judgements": 6,
+     "offers": 2,
+     "responses": 6
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 28,
+   "think_ms": [
+    1.3199999999999998,
+    1.5520000000000003
+   ],
+   "decisions": [
+    14,
+    14
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 7,
+     "offers": 7,
+     "responses": 7
+    },
+    {
+     "bluffs": 2,
+     "correct": 2,
+     "declarations": 7,
+     "judgements": 7,
+     "offers": 7,
+     "responses": 7
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 20,
+   "think_ms": [
+    1.1059999999999999,
+    0.9399999999999998
+   ],
+   "decisions": [
+    10,
+    10
+   ],
+   "counters": [
+    {
+     "bluffs": 3,
+     "correct": 2,
+     "declarations": 5,
+     "judgements": 5,
+     "offers": 5,
+     "responses": 5
+    },
+    {
+     "bluffs": 2,
+     "correct": 2,
+     "declarations": 5,
+     "judgements": 5,
+     "offers": 5,
+     "responses": 5
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 16,
+   "think_ms": [
+    0.7469999999999999,
+    0.7199999999999999
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 4,
+     "declarations": 3,
+     "judgements": 5,
+     "offers": 3,
+     "responses": 5
+    },
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 5,
+     "judgements": 3,
+     "offers": 5,
+     "responses": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 18,
+   "think_ms": [
+    1.46,
+    0.7899999999999999
+   ],
+   "decisions": [
+    9,
+    9
+   ],
+   "counters": [
+    {
+     "bluffs": 2,
+     "correct": 5,
+     "declarations": 3,
+     "judgements": 6,
+     "offers": 3,
+     "responses": 6
+    },
+    {
+     "bluffs": 4,
+     "correct": 1,
+     "declarations": 6,
+     "judgements": 3,
+     "offers": 6,
+     "responses": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "medium"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 16,
+   "think_ms": [
+    0.7399999999999999,
+    0.7159999999999999
+   ],
+   "decisions": [
+    8,
+    8
+   ],
+   "counters": [
+    {
+     "bluffs": 1,
+     "correct": 3,
+     "declarations": 3,
+     "judgements": 5,
+     "offers": 3,
+     "responses": 5
+    },
+    {
+     "bluffs": 2,
+     "declarations": 5,
+     "judgements": 3,
+     "offers": 5,
+     "responses": 3
+    }
+   ]
+  }
+ ],
+ "ratings": [
+  {
+   "name": "random",
+   "rating": 0,
+   "low": 0,
+   "high": 0,
+   "w": 10,
+   "d": 0,
+   "l": 22,
+   "avg_think_ms": 0.092
+  },
+  {
+   "name": "greedy",
+   "rating": 128.6,
+   "low": -15.5,
+   "high": 292.2,
+   "w": 18,
+   "d": 0,
+   "l": 14,
+   "avg_think_ms": 1678.886
+  },
+  {
+   "name": "easy",
+   "rating": 144.5,
+   "low": 0.3,
+   "high": 313.3,
+   "w": 19,
+   "d": 0,
+   "l": 13,
+   "avg_think_ms": 0.117
+  },
+  {
+   "name": "medium",
+   "rating": 112.8,
+   "low": -16.1,
+   "high": 272.9,
+   "w": 17,
+   "d": 0,
+   "l": 15,
+   "avg_think_ms": 0.117
+  },
+  {
+   "name": "hard",
+   "rating": 97,
+   "low": -52.2,
+   "high": 253.3,
+   "w": 16,
+   "d": 0,
+   "l": 16,
+   "avg_think_ms": 0.104
+  }
+ ],
+ "head_to_head": [
+  [
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 7
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   }
+  ],
+  [
+   {
+    "w": 7,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 7
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 2
+   }
+  ],
+  [
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 7,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   }
+  ],
+  [
+   {
+    "w": 6,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   }
+  ],
+  [
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ]
+ ],
+ "metrics": [
+  {
+   "name": "bluff_share",
+   "label": "Bluffs among declarations",
+   "num": "bluffs",
+   "den": "declarations",
+   "percent": true
+  },
+  {
+   "name": "pass_share",
+   "label": "Pass-ons among responses",
+   "num": "looks",
+   "den": "responses",
+   "percent": true
+  },
+  {
+   "name": "judge_accuracy",
+   "label": "Correct verdicts",
+   "num": "correct",
+   "den": "judgements",
+   "percent": true
+  },
+  {
+   "name": "rounds",
+   "label": "Rounds started per seat per game",
+   "num": "offers"
+  }
+ ],
+ "behaviour": [
+  {
+   "name": "random",
+   "games": 32,
+   "values": {
+    "bluff_share": 0.8285,
+    "judge_accuracy": 0.5125,
+    "pass_share": 0,
+    "rounds": 7.4688
+   }
+  },
+  {
+   "name": "greedy",
+   "games": 32,
+   "values": {
+    "bluff_share": 0.8631,
+    "judge_accuracy": 0.5543,
+    "pass_share": 0,
+    "rounds": 7.5313
+   }
+  },
+  {
+   "name": "easy",
+   "games": 32,
+   "values": {
+    "bluff_share": 0.4432,
+    "judge_accuracy": 0.5131,
+    "pass_share": 0,
+    "rounds": 5.7813
+   }
+  },
+  {
+   "name": "medium",
+   "games": 32,
+   "values": {
+    "bluff_share": 0.5093,
+    "judge_accuracy": 0.5077,
+    "pass_share": 0,
+    "rounds": 6.6875
+   }
+  },
+  {
+   "name": "hard",
+   "games": 32,
+   "values": {
+    "bluff_share": 0.5698,
+    "judge_accuracy": 0.5,
+    "pass_share": 0,
+    "rounds": 5.5938
+   }
+  }
+ ]
+}
