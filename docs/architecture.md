@@ -373,7 +373,7 @@ and a few combinations, plus the old easy and hard profiles. Root Access
 was not swept (time budget); its profiles rest on the other games.
 
 **What the sweep showed** (ratings with random = 0; 95% intervals are
-about 150 points wide at 24 games per configuration):
+about 150 points either side at 24 games per configuration):
 
 - Temperature is the strongest lever. Central Yard: 500 iterations rate 713
   at T 0, 572 at 0.03, 481 at 0.05, 394 at 0.1 and 178 at 0.2; Borderwatch
