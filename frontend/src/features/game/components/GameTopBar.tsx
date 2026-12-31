@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
 import styles from './GameTopBar.module.css'
+import { ShortcutsButton } from './ShortcutsButton'
 import { TurnTimer } from './TurnTimer'
 
 interface Props {
@@ -24,7 +25,8 @@ interface Props {
  *
  * Turn indication lives on the per-player board (▶ + glow) and opponent
  * presence lives next to the opponent name, so the bar only carries meta
- * (game id, move count, turn timer) and chrome actions (lobby, pause).
+ * (game id, move count, turn timer) and chrome actions (lobby, keyboard
+ * shortcuts, pause).
  *
  * `statusText` is still rendered in a visually-hidden `game-status` element
  * so screen readers announce transitions ("Your turn", "You won!") and e2e
@@ -80,6 +82,7 @@ export function GameTopBar({
       </span>
 
       <div className={styles.actions}>
+        <ShortcutsButton gameId={gameId} />
         {canPause && (
           <button
             type='button'

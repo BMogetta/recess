@@ -269,6 +269,26 @@ describe('Borderwatch', () => {
     expect(screen.queryByTestId('bw-cancel')).not.toBeInTheDocument()
   })
 
+  it('keeps the targeting flow when Escape closes a dialog over the game', async () => {
+    const user = userEvent.setup()
+    renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Ambush' }))
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    const close = document.createElement('button')
+    dialog.append(close)
+    document.body.append(dialog)
+    // Focus sits in the dialog, as it does in a real one.
+    close.focus()
+    try {
+      await user.keyboard('{Escape}')
+      expect(screen.getByTestId('bw-cancel')).toBeInTheDocument()
+    } finally {
+      dialog.remove()
+    }
+  })
+
   it('plays a Scout Report after confirming', async () => {
     const user = userEvent.setup()
     const { onMove } = renderState('ordersTargeting')

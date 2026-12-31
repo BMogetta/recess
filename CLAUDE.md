@@ -193,7 +193,7 @@ rules component, card types, and assets.
   Aliased `@/` imports are not yet resolved by Biome (known limitation).
 - When adding a new game: create `src/games/{game}/index.ts`, annotate all
   internal exports with `/** @package */`, and register in `registry.tsx`
-  importing from the barrel.
+  importing from the barrel (renderer, rules, shortcuts and the rest).
 
 Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hover lift, fan layout, fly animations, and AnimatePresence transitions.
 
@@ -210,6 +210,8 @@ Game table (new direction, Borderwatch first; other games move once it is approv
 Emoji picker: message inputs get emoji through `EmojiPickerButton` plus `useInsertAtCaret` (`src/ui/emoji/`), never a new picker. It is frimousse in a `Popover`, with the sender's `emoji_skin_tone` applied on insert (only to emoji that take a modifier; received emoji are never re-toned). Emojibase data is served from our own origin by `vite-plugins/emojibase.ts` (`/emojibase/<version>/`); never point frimousse at a CDN.
 
 Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scrolling box. The content keeps a fixed natural layout size and is scaled to fit (`maxFitScale` lets big screens enlarge it); players zoom with pinch, Ctrl/Cmd + wheel, `+` / `-` or the controls, pan by dragging or with the arrow keys when zoomed, and `0` fits again. A press becomes a pan only after a few pixels, so board buttons keep working; elements with their own drag opt out with `data-stage-nopan`. The zoom controls sit in the top-left corner of the stage in every game (away from the hand, actions and status at the bottom), and the fit view keeps them clear on its own. `insets` keeps other floating overlays clear at fit, `controls={false}` plus `BoardStageControls` is only for a game that must place the zoom buttons elsewhere, and the `ref` handle (`zoomIn`, `zoomOut`, `fit`, `zoomTo`, `panBy`, `reveal`, `getView`) drives it from game code. The view math is pure (`stageMath.ts`) and unit tested. Card kit flights compensate for the stage scale, so cards fly into a zoomed board correctly.
+
+Keyboard shortcuts: `?` (outside text inputs) or the keyboard button in the game top bar opens an overlay on `ModalOverlay` that lists the overlay's own keys, the board stage keys (`BOARD_STAGE_SHORTCUTS` in `src/ui/stage/`) and the current game's keys. Each game declares a `GameShortcuts` record in `src/games/{game}/shortcuts.ts` (`boardStage` plus its own keys, hand navigation from `CARD_HAND_NAV_SHORTCUTS`), exports it through its barrel and registers it in `GAME_SHORTCUTS`; key names and actions are i18n keys. A game that adds a key handler updates its list, and a change to the stage or hand keys updates the shared lists; `Shortcuts.test.tsx` fails when a game's `boardStage` or hand keys disagree with whether it renders `BoardStage` or `CardHand`.
 
 #### Styling Guidelines
 
