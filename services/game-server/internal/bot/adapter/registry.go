@@ -13,8 +13,8 @@ import (
 )
 
 // Factory is how an adapter package exposes itself to the registry.
-// NewWithProfile is optional: adapters whose rollout policy does not depend
-// on personality may leave it nil, in which case NewWithProfile falls back
+// NewWithProfile is optional: adapters whose heuristics (rollout policy,
+// move pruning) do not depend on personality may leave it nil, in which case NewWithProfile falls back
 // to New and ignores the profile.
 type Factory struct {
 	New            func() bot.BotAdapter

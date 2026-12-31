@@ -135,7 +135,7 @@ import (
 func init() {
     botadapter.Register("mygame", botadapter.Factory{
         New: func() bot.BotAdapter { return NewAdapter() },
-        // Optional — implement if RolloutPolicy should depend on personality:
+        // Optional: implement if the adapter's heuristics should depend on personality:
         NewWithProfile: func(p bot.PersonalityProfile) bot.BotAdapter {
             return NewAdapterWithProfile(p)
         },
@@ -157,6 +157,7 @@ See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tic
 - `ApplyMove` and `Determinize` must not mutate their input, and `Clone` must share nothing: concurrent searches share one adapter and one root state.
 - `Clone` runs thousands of times per decision, so never JSON round-trip in it. An engine-backed state gets `engine.DeepCopyData` (a hand-written copy that returns exactly what the JSON round-trip would) through `bot.NewBotState`; a simulation state copies its own fields. Prove it with `arena.CheckEngineClone` / `arena.CheckSimClone` on random reachable states.
 - Add a `TestTournament_HarderProfilesWin` (see `docs/testing.md`), an `arena.CheckParallelSearch` test run under `-race`, and a `TestAdapter_SearchFitsThinkCap` built on `arena.CheckThinkBudget`.
+- The engine ignores the profile's `Aggressiveness` and `RiskAversion`; the adapter decides what they mean (through `NewWithProfile`). State what they change in the game's `docs/games/` page, or that they do nothing.
 
 A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:
 

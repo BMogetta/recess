@@ -133,7 +133,8 @@ cd services/game-server
 BOT_FULL_TESTS=1 go test ./games/...
 ```
 
-Bot strength ladder: each game with a bot adapter has a
+Bot strength ladder: each game with a search bot (all but Containment
+Protocol, whose rule-based bot plays the same for every profile) has a
 `TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
 and easy vs hard at full search budget (fixed deals, seats swapped) and fails
 when the stronger profile does not win most decisive games. It plays dozens
