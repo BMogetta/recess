@@ -19,6 +19,19 @@ import (
 type mockStore struct {
 	ratings     map[string]*store.PlayerRating // key: "playerID:gameID"
 	leaderboard []*store.LeaderboardRow
+	// history is what ListMMRHistory returns, keyed like ratings.
+	history    map[string][]store.MMRPoint
+	historyErr error
+}
+
+func (m *mockStore) ListMMRHistory(_ context.Context, playerID uuid.UUID, gameID string) ([]store.MMRPoint, error) {
+	if m.historyErr != nil {
+		return nil, m.historyErr
+	}
+	if h, ok := m.history[m.key(playerID, gameID)]; ok {
+		return h, nil
+	}
+	return []store.MMRPoint{}, nil
 }
 
 func (m *mockStore) Ping(context.Context) error { return nil }

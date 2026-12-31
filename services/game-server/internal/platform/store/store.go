@@ -327,6 +327,9 @@ type Store interface {
 	// if the session already has one (one result per session).
 	CreateGameResult(ctx context.Context, params CreateGameResultParams) (GameResult, error)
 	GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error)
+	// ListPlayerGameStats returns the player's stats per game they finished,
+	// most played first. Aborted results are left out.
+	ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) ([]PlayerGameStats, error)
 	ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error)
 	ListPlayerMatches(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]MatchHistoryEntry, error)
 	CountPlayerMatches(ctx context.Context, playerID uuid.UUID) (int, error)
@@ -438,6 +441,25 @@ type CreateGameResultParams struct {
 }
 
 // --- Query results -----------------------------------------------------------
+
+// PlayerGameStats is one player's record in one game. GamesPlayed counts
+// every finished result (cooperative ones too); WinRate and the streaks only
+// look at competitive results (win, loss, draw, forfeit), so WinRate is nil
+// when the player has none in that game. A streak is consecutive wins;
+// a loss, draw or forfeit ends it, aborted and cooperative results are
+// skipped.
+type PlayerGameStats struct {
+	GameID        string   `json:"game_id"`
+	GamesPlayed   int      `json:"games_played"`
+	Wins          int      `json:"wins"`
+	Losses        int      `json:"losses"`
+	Draws         int      `json:"draws"`
+	Forfeits      int      `json:"forfeits"`
+	Cooperative   int      `json:"cooperative"`
+	WinRate       *float64 `json:"win_rate,omitempty"`
+	CurrentStreak int      `json:"current_streak"`
+	BestStreak    int      `json:"best_streak"`
+}
 
 type PlayerStats struct {
 	PlayerID   uuid.UUID `json:"player_id"`

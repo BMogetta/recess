@@ -350,6 +350,27 @@ How a session becomes an update:
   leaderboard and `GET /api/v1/players/{id}/ratings/{game_id}` return the
   three counts; the frontend leaderboard shows games, W, L, D and win rate
   (wins over W + L + D).
+- `GET /api/v1/players/{id}/ratings/{game_id}/history` (public, like the
+  current rating) returns the display rating after each of the latest rated
+  games (`limit`, default 50, max 200) plus the rating before the first of
+  them. `rating_history` stores MMR only, so the service replays the display
+  rule from 1500 over the player's whole history and serves the display
+  values rounded to whole points; MMR is never returned. Consecutive display
+  values bound the MMR behind them (the rule is invertible), so the rounding
+  keeps that estimate to about 7 points; the current `display_rating` is
+  already public at full precision, so a client polling after every game
+  could already do the same. The replay matches what the engine stored as
+  long as the convergence rate has not changed since those games. Point
+  times are when rating-service processed the game, not when it ended.
+
+Per game player stats come from game-server, which owns the results:
+`GET /api/v1/players/{id}/stats/games` (public, like the profile) returns,
+for every game the player finished, games played (aborted results excluded,
+cooperative ones included), wins, losses, draws, forfeits, the win rate
+(wins over competitive results, so a forfeit counts as a loss; absent with
+none) and the current and best win streaks (a loss, draw or forfeit ends
+a streak; aborted and cooperative results are skipped). These cover casual and ranked sessions;
+the rating counts above cover ranked ones only.
 
 Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
 as a ranked session for it finishes, starting from 1500. Leaderboards are per

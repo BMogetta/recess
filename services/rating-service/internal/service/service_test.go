@@ -66,6 +66,10 @@ func (m *mockStore) GetLeaderboard(_ context.Context, _ string, _, _, _ int, _ b
 	return nil, nil
 }
 
+func (m *mockStore) ListMMRHistory(context.Context, uuid.UUID, string) ([]store.MMRPoint, error) {
+	return []store.MMRPoint{}, nil
+}
+
 func (m *mockStore) CountLeaderboard(_ context.Context, _ string, _ int, _ bool) (int, error) {
 	return 0, nil
 }

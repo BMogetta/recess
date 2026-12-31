@@ -924,6 +924,76 @@ func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (Playe
 	return ps, nil
 }
 
+// ListPlayerGameStats computes each game's totals and win streaks in one
+// query. Streaks use gaps and islands: within a game, the row number over all
+// competitive results minus the row number among wins is constant across a
+// run of consecutive wins, so grouping wins by it yields each run. The
+// current streak is the run that holds the newest competitive result.
+func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) ([]PlayerGameStats, error) {
+	rows, err := s.pool.Query(ctx, `
+		WITH results AS (
+		    SELECT gr.game_id, grp.outcome, gr.created_at, gr.id
+		    FROM game_result_players grp
+		    JOIN game_results gr ON gr.id = grp.result_id
+		    WHERE grp.player_id = $1 AND grp.outcome <> 'aborted'
+		),
+		competitive AS (
+		    SELECT game_id, outcome,
+		           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY created_at DESC, id DESC) AS recency,
+		           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY created_at, id)
+		             - ROW_NUMBER() OVER (PARTITION BY game_id, outcome = 'win' ORDER BY created_at, id) AS island
+		    FROM results
+		    WHERE outcome <> 'cooperative'
+		),
+		streaks AS (
+		    SELECT game_id, COUNT(*) AS len, MIN(recency) AS newest
+		    FROM competitive
+		    WHERE outcome = 'win'
+		    GROUP BY game_id, island
+		),
+		totals AS (
+		    SELECT game_id,
+		           COUNT(*)                                       AS played,
+		           COUNT(*) FILTER (WHERE outcome = 'win')         AS wins,
+		           COUNT(*) FILTER (WHERE outcome = 'loss')        AS losses,
+		           COUNT(*) FILTER (WHERE outcome = 'draw')        AS draws,
+		           COUNT(*) FILTER (WHERE outcome = 'forfeit')     AS forfeits,
+		           COUNT(*) FILTER (WHERE outcome = 'cooperative') AS cooperative
+		    FROM results
+		    GROUP BY game_id
+		)
+		SELECT t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative,
+		       COALESCE(MAX(st.len) FILTER (WHERE st.newest = 1), 0) AS current_streak,
+		       COALESCE(MAX(st.len), 0)                               AS best_streak
+		FROM totals t
+		LEFT JOIN streaks st ON st.game_id = t.game_id
+		GROUP BY t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative
+		ORDER BY t.played DESC, t.game_id`,
+		playerID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListPlayerGameStats: %w", err)
+	}
+	defer rows.Close()
+	out := []PlayerGameStats{}
+	for rows.Next() {
+		var g PlayerGameStats
+		if err := rows.Scan(&g.GameID, &g.GamesPlayed, &g.Wins, &g.Losses, &g.Draws, &g.Forfeits,
+			&g.Cooperative, &g.CurrentStreak, &g.BestStreak); err != nil {
+			return nil, fmt.Errorf("ListPlayerGameStats: scan: %w", err)
+		}
+		if decided := g.Wins + g.Losses + g.Draws + g.Forfeits; decided > 0 {
+			rate := float64(g.Wins) / float64(decided)
+			g.WinRate = &rate
+		}
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ListPlayerGameStats: %w", err)
+	}
+	return out, nil
+}
+
 func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT gr.id, gr.session_id, gr.game_id, gr.winner_id, gr.is_draw,

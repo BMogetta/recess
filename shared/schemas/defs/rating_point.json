@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/rating_point.json",
+  "title": "RatingPoint",
+  "description": "The public (display) rating right after one rated game, rounded to a whole point. created_at is when rating-service processed the game.",
+  "type": "object",
+  "properties": {
+    "created_at": { "type": "string", "format": "date-time" },
+    "rating": { "type": "number" }
+  },
+  "required": ["created_at", "rating"]
+}

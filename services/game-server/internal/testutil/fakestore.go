@@ -49,6 +49,9 @@ type FakeStore struct {
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
 	OnListSessionEvents       func(ctx context.Context, sessionID uuid.UUID) ([]store.SessionEvent, error)
+	// GameStats is what ListPlayerGameStats returns per player (the real
+	// aggregation is covered by the Postgres store tests).
+	GameStats map[uuid.UUID][]store.PlayerGameStats
 }
 
 func NewFakeStore() *FakeStore {
@@ -663,6 +666,15 @@ func (f *FakeStore) GetPlayerStats(_ context.Context, playerID uuid.UUID) (store
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return store.PlayerStats{PlayerID: playerID}, nil
+}
+
+func (f *FakeStore) ListPlayerGameStats(_ context.Context, playerID uuid.UUID) ([]store.PlayerGameStats, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if stats, ok := f.GameStats[playerID]; ok {
+		return stats, nil
+	}
+	return []store.PlayerGameStats{}, nil
 }
 
 func (f *FakeStore) ListPlayerHistory(_ context.Context, _ uuid.UUID, _, _ int) ([]store.GameResult, error) {
