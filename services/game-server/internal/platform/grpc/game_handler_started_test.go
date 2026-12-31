@@ -73,6 +73,20 @@ func TestStartSession_LostStartRace(t *testing.T) {
 	}
 }
 
+// A ranked room starts only ranked: a casual StartSession for it can never
+// succeed, so it is FailedPrecondition and creates nothing.
+func TestStartSession_CasualStartOfRankedRoom(t *testing.T) {
+	h, st, _, roomID := newRankedRoom(t)
+
+	_, err := h.StartSession(context.Background(), &gamev1.StartSessionRequest{RoomId: roomID.String(), Mode: "casual"})
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("code = %s (%v), want FailedPrecondition", status.Code(err), err)
+	}
+	if len(st.Sessions) != 0 {
+		t.Errorf("%d sessions created, want none", len(st.Sessions))
+	}
+}
+
 // A room that is neither waiting nor running (its game finished) is still a
 // failure: only a running game is "already started".
 func TestStartSession_FinishedRoomIsInternal(t *testing.T) {

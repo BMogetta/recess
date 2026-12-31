@@ -48,6 +48,11 @@ var (
 	// allows one per room). It wraps ErrRoomNotWaiting, since the room is no
 	// longer waiting either way.
 	ErrGameAlreadyStarted = fmt.Errorf("game already started: %w", ErrRoomNotWaiting)
+	// ErrRankedRoom is returned when a ranked room is asked to start
+	// anything but a ranked session. Only match-service starts a ranked
+	// room (gRPC StartSession); an owner or rematch start would turn the
+	// match into an unrated casual game.
+	ErrRankedRoom = errors.New("ranked rooms are started by matchmaking")
 )
 
 // RoomViewPlayer combines full player data with room-specific metadata.
@@ -106,7 +111,7 @@ func New(s store.Store, registry GameRegistry, opts ...Option) *Service {
 // CreateRoom creates a new room and adds the owner as the first player.
 // Rejects players who are already in an active room or game session.
 func (svc *Service) CreateRoom(ctx context.Context, gameID string, ownerID uuid.UUID, turnTimeoutSecs *int) (RoomView, error) {
-	return svc.createRoom(ctx, gameID, ownerID, turnTimeoutSecs, false)
+	return svc.createRoom(ctx, gameID, ownerID, turnTimeoutSecs, roomKindCasual)
 }
 
 // CreateSoloRoom creates a solo room for the owner: one seat
@@ -116,10 +121,29 @@ func (svc *Service) CreateRoom(ctx context.Context, gameID string, ownerID uuid.
 // that does not implement engine.SoloGame. A solo session has no turn
 // timer, so the room takes no turn timeout.
 func (svc *Service) CreateSoloRoom(ctx context.Context, gameID string, ownerID uuid.UUID) (RoomView, error) {
-	return svc.createRoom(ctx, gameID, ownerID, nil, true)
+	return svc.createRoom(ctx, gameID, ownerID, nil, roomKindSolo)
 }
 
-func (svc *Service) createRoom(ctx context.Context, gameID string, ownerID uuid.UUID, turnTimeoutSecs *int, solo bool) (RoomView, error) {
+// CreateRankedRoom creates the room of a ranked match for ownerID, with the
+// session_mode ranked setting stored in the same transaction as the room, so
+// the room is marked from its first moment: it never shows in the open rooms
+// list and starts only ranked (StartGame with SessionModeRanked, which
+// match-service calls through gRPC StartSession).
+func (svc *Service) CreateRankedRoom(ctx context.Context, gameID string, ownerID uuid.UUID) (RoomView, error) {
+	return svc.createRoom(ctx, gameID, ownerID, nil, roomKindRanked)
+}
+
+// roomKind selects the defaults createRoom applies on top of the game's.
+type roomKind int
+
+const (
+	roomKindCasual roomKind = iota
+	roomKindSolo
+	roomKindRanked
+)
+
+func (svc *Service) createRoom(ctx context.Context, gameID string, ownerID uuid.UUID, turnTimeoutSecs *int, kind roomKind) (RoomView, error) {
+	solo := kind == roomKindSolo
 	busy, err := svc.store.IsPlayerInActiveRoom(ctx, ownerID)
 	if err != nil {
 		return RoomView{}, fmt.Errorf("CreateRoom: check busy: %w", err)
@@ -147,6 +171,9 @@ func (svc *Service) createRoom(ctx context.Context, gameID string, ownerID uuid.
 		maxPlayers = 1
 		settings["room_visibility"] = "private"
 		settings["allow_spectators"] = "no"
+	}
+	if kind == roomKindRanked {
+		settings[store.RankedRoomSetting] = string(store.SessionModeRanked)
 	}
 
 	room, err := svc.store.CreateRoom(ctx, store.CreateRoomParams{
@@ -367,6 +394,16 @@ func checkStartable(room store.Room) error {
 // authorized. rematchOnly refuses a room with no finished session.
 func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.SessionMode, rematchOnly bool) (store.GameSession, error) {
 	roomID := room.ID
+	settings, err := svc.store.GetRoomSettings(ctx, roomID)
+	if err != nil {
+		return store.GameSession{}, fmt.Errorf("StartGame: get settings: %w", err)
+	}
+	// First, so an owner Start of a ranked room is refused as such and not
+	// for some other reason (players missing, rematch rules).
+	if settings[store.RankedRoomSetting] == string(store.SessionModeRanked) && mode != store.SessionModeRanked {
+		return store.GameSession{}, ErrRankedRoom
+	}
+
 	roomPlayers, err := svc.store.ListRoomPlayers(ctx, roomID)
 	if err != nil {
 		return store.GameSession{}, fmt.Errorf("StartGame: list players: %w", err)
@@ -392,11 +429,6 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 	}
 	if mode == store.SessionModeRanked && engine.IsCooperative(game) {
 		return store.GameSession{}, fmt.Errorf("%w: %s", ErrCooperativeRanked, room.GameID)
-	}
-
-	settings, err := svc.store.GetRoomSettings(ctx, roomID)
-	if err != nil {
-		return store.GameSession{}, fmt.Errorf("StartGame: get settings: %w", err)
 	}
 
 	// A solo session has no turn timer: nobody waits on the player.

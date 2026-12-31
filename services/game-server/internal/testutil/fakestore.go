@@ -190,7 +190,7 @@ func (f *FakeStore) ListWaitingRooms(_ context.Context, limit, offset int) ([]st
 	defer f.mu.Unlock()
 	var rooms []store.Room
 	for _, r := range f.Rooms {
-		if r.Status == store.RoomStatusWaiting && r.MaxPlayers != 1 {
+		if f.isOpenRoom(r) {
 			rooms = append(rooms, r)
 		}
 	}
@@ -209,11 +209,18 @@ func (f *FakeStore) CountWaitingRooms(_ context.Context) (int, error) {
 	defer f.mu.Unlock()
 	count := 0
 	for _, r := range f.Rooms {
-		if r.Status == store.RoomStatusWaiting && r.MaxPlayers != 1 {
+		if f.isOpenRoom(r) {
 			count++
 		}
 	}
 	return count, nil
+}
+
+// isOpenRoom mirrors the PGStore open rooms filter: waiting, not solo and
+// not ranked. Callers hold f.mu.
+func (f *FakeStore) isOpenRoom(r store.Room) bool {
+	return r.Status == store.RoomStatusWaiting && r.MaxPlayers != 1 &&
+		f.RoomSettings[r.ID][store.RankedRoomSetting] != string(store.SessionModeRanked)
 }
 
 func (f *FakeStore) SoftDeleteRoom(_ context.Context, _ uuid.UUID) error { return nil }
