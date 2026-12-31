@@ -2,6 +2,23 @@ import type { ReactNode } from 'react'
 import { testId } from '@/utils/testId'
 import styles from './GameTable.module.css'
 
+/**
+ * A game's own table surface, defined in the game's folder. The class sets
+ * `--gt-material-base` (opaque paper or cloth colour), `--gt-material-layers`
+ * (background layers drawn over it, each ending in `padding-box` so it stays
+ * off the rail) and optionally `--gt-material-light` and `--gt-material-edge`
+ * (the pool of light on it and its shaded edge). Keep it quieter than the cards: styles/__tests__/
+ * preferences-contrast.test.ts caps its line contrast and checks the card
+ * faces against it. The table style preference "felt" and high contrast
+ * drop it for the theme's plain felt.
+ */
+export interface TableMaterial {
+  /** Stable name, mirrored as `data-material` on the felt. */
+  id: string
+  /** Class from the game's CSS module that sets the material variables. */
+  className: string
+}
+
 export interface GameTableProps {
   /** The play area on the felt, usually a BoardStage. Gets every pixel left. */
   board: ReactNode
@@ -23,6 +40,8 @@ export interface GameTableProps {
    * matching `insets` so the fit view keeps them clear.
    */
   overlay?: ReactNode
+  /** The game's table surface; plain felt when absent. */
+  material?: TableMaterial
   /** Extra class on the root, for game-specific size variables. */
   className?: string
   /** Test id of the root element. */
@@ -35,7 +54,9 @@ export interface GameTableProps {
  * objects beside the board and a floating overlay. It fits its parent
  * exactly, so the page never scrolls. The felt sits in a rail
  * (its border) that drops a shadow onto the room around the table, under a
- * pool of light; the game page paints the room.
+ * pool of light; the game page paints the room. A game can lay its own
+ * `material` on the felt; every card on the table gets a rim (`--card-rim`)
+ * so it separates from whatever surface is under it.
  *
  * The root is a size container (`game-table`). Sizes it exposes:
  * - `--gt-card-w`: base card width for the current height.
@@ -51,6 +72,7 @@ export function GameTable({
   bottom,
   objects,
   overlay,
+  material,
   className,
   tid = 'game-table',
 }: GameTableProps) {
@@ -70,7 +92,12 @@ export function GameTable({
             {top}
           </div>
         )}
-        <div className={styles.felt} data-objects={objects !== undefined || undefined}>
+        <div
+          className={material ? `${styles.felt} ${material.className}` : styles.felt}
+          data-objects={objects !== undefined || undefined}
+          data-material={material?.id}
+          {...testId('gt-felt')}
+        >
           <div className={styles.board} data-gt-board='' {...testId('gv-board')}>
             {board}
             {overlay !== undefined && <div className={styles.overlay}>{overlay}</div>}

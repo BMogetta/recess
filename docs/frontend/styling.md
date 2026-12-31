@@ -74,7 +74,8 @@ and in every component that follows these rules.
 | Accent colour | `data-accent` | `--color-interactive*`, glow, borders; the focus ring is mixed from the accent |
 | Density | `data-density` | `--density`, the multiplier inside every `--space-N` |
 | Hand card size | `data-hand-size` | `--hand-card-scale` (0.85 / 1 / 1.2), the multiplier the game layouts apply to the own hand's card width (`GameTable` bottom seat, Containment Protocol's own hand) |
-| High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain, no game table vignette, felt edge shade or pool of light (`--color-room-edge`, `--color-felt-edge`, `--color-table-light`) |
+| Table style | `data-table-style` | none: `GameTable.module.css` drops the game's table material for the plain felt (`felt`); the default `material` sets no attribute |
+| High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain, no game table vignette, felt edge shade or pool of light (`--color-room-edge`, `--color-felt-edge`, `--color-table-light`), the opaque card border as table card rim (`--color-card-rim`), and always plain felt instead of a game material |
 | Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
 | Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |
 
@@ -83,7 +84,13 @@ checks, for every theme: accent text and fills at 4.5:1 and the focus ring at
 3:1 for each accent; high contrast text and borders; colour vision palettes
 at 4.5:1 that stay apart when the deficiency is simulated; every text token
 (and each accent) at 4.5:1 on the game table's room and felt, including
-under the full vignette, the shaded felt edge and the pool of light. A new token that
+under the full vignette, the shaded felt edge and the pool of light; and for
+each game table material, a cap on its line contrast against its own paper
+(1.15:1, crossing lines 1.3:1), card faces at least 1.1:1 from the open paper
+and its pool of light, text at 4.5:1 on the paper, its lines, light and shaded
+edge, and the table card rim at 2:1 on every felt and material surface and on
+board wells (3:1 and opaque in high contrast); the rim alone separates cards
+where face and ground sit near 1:1 (plain felt, dark shaded edges, wells). A new token that
 one of these preferences should move goes into `preferences.css` for all four
 themes, and the test keeps it honest.
 

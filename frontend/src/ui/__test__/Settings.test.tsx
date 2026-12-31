@@ -612,6 +612,7 @@ describe('preferences', () => {
     ['Font', 'opendyslexic', 'font_family', 'data-font', 'Accessibility'],
     ['Density', 'compact', 'density', 'data-density', 'Appearance'],
     ['Hand card size', 'large', 'hand_card_size', 'data-hand-size', 'Appearance'],
+    ['Table style', 'felt', 'table_style', 'data-table-style', 'Appearance'],
     ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd', 'Accessibility'],
     ['Animation Speed', 'fast', 'animation_speed', 'data-motion', 'Accessibility'],
   ] as const)(

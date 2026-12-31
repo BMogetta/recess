@@ -51,6 +51,7 @@ import {
   terrainPosts,
 } from './legality'
 import { borderwatchSoundEvents, borderwatchSounds } from './sounds'
+import { FRONTIER_MAP } from './tableMaterial'
 import {
   type BorderwatchState,
   type CardKind,
@@ -649,6 +650,7 @@ export function Borderwatch({
       <GameTable
         tid='bw-root'
         className={styles.table}
+        material={FRONTIER_MAP}
         top={
           <section
             className={styles.seat}

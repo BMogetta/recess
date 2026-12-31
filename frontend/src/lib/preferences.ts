@@ -52,6 +52,16 @@ export const HandCardSize = {
 } as const
 export type HandCardSize = (typeof HandCardSize)[keyof typeof HandCardSize]
 
+/**
+ * Surface of the game table: the game's own material (a Borderwatch map) or
+ * the theme's plain felt. High contrast always shows plain felt.
+ */
+export const TableStyle = {
+  Material: 'material',
+  Felt: 'felt',
+} as const
+export type TableStyle = (typeof TableStyle)[keyof typeof TableStyle]
+
 /** Where the friends entry lives: the floating button or an app header item. */
 export const FriendsEntry = {
   Floating: 'floating',
@@ -131,6 +141,7 @@ export function applyPreferences(s: PlayerSettingMap): void {
       ? s.hand_card_size
       : null,
   )
+  setAttr(el, 'data-table-style', s.table_style === TableStyle.Felt ? TableStyle.Felt : null)
   setAttr(el, 'data-contrast', s.high_contrast ? 'high' : null)
   setAttr(
     el,

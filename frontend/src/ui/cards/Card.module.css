@@ -36,7 +36,11 @@
   text-align: left;
   transform-style: preserve-3d;
   border-radius: var(--card-radius);
-  box-shadow: var(--shadow-card);
+  /* --card-rim: a 1px edge a surface asks for (GameTable sets it) so the
+     card separates from what lies under it; none elsewhere. */
+  box-shadow:
+    0 0 0 1px var(--card-rim, transparent),
+    var(--shadow-card);
   transition: box-shadow calc(220ms * var(--motion-scale)) ease;
 }
 
@@ -46,7 +50,9 @@ button.card {
 
 button.card:hover:not([data-disabled="true"]),
 .card[data-selected="true"] {
-  box-shadow: var(--shadow-card-raised);
+  box-shadow:
+    0 0 0 1px var(--card-rim, transparent),
+    var(--shadow-card-raised);
 }
 
 button.card[data-disabled="true"] {
@@ -66,6 +72,7 @@ button.card[data-disabled="true"] {
 .card:focus-visible {
   outline: none;
   box-shadow:
+    0 0 0 1px var(--card-rim, transparent),
     0 0 0 3px var(--color-focus-ring),
     var(--shadow-card-raised);
 }

@@ -218,6 +218,17 @@
   --color-rail-lo: #0f0905;
   --color-table-light: rgba(255, 226, 170, 0.05);
   --color-table-drop: rgba(0, 0, 0, 0.85);
+  /* Table materials (GameTable `material`): the Borderwatch frontier
+     map paper, the ink of its drawn lines, its pool of light and its
+     shaded edge, kept
+     quieter than the cards; and the rim every card on a table gets so
+     it separates from the felt or material under it. Checked in
+     styles/__tests__/preferences-contrast.test.ts. */
+  --color-map-paper: #28231b;
+  --color-map-ink: rgba(10, 7, 3, 0.22);
+  --color-map-light: rgba(0, 0, 0, 0);
+  --color-map-edge: rgba(0, 0, 0, 0.27);
+  --color-card-rim: rgba(232, 214, 170, 0.34);
 
   /* Noise overlay */
   --noise-opacity: 0.4;
@@ -330,6 +341,11 @@
   --color-rail-lo: #3c2412;
   --color-table-light: rgba(255, 251, 238, 0.75);
   --color-table-drop: rgba(44, 24, 16, 0.42);
+  --color-map-paper: #e3d5b8;
+  --color-map-ink: rgba(60, 38, 20, 0.06);
+  --color-map-light: rgba(255, 248, 230, 0.12);
+  --color-map-edge: rgba(0, 0, 0, 0);
+  --color-card-rim: rgba(60, 36, 18, 0.42);
 
   /* Noise overlay — subtle on light */
   --noise-opacity: 0.15;
@@ -441,6 +457,11 @@
   --color-rail-lo: #0a0c14;
   --color-table-light: rgba(190, 205, 255, 0.05);
   --color-table-drop: rgba(0, 0, 0, 0.85);
+  --color-map-paper: #252a39;
+  --color-map-ink: rgba(4, 6, 14, 0.22);
+  --color-map-light: rgba(0, 0, 0, 0);
+  --color-map-edge: rgba(0, 0, 0, 0.27);
+  --color-card-rim: rgba(190, 200, 235, 0.34);
 
   /* Noise overlay */
   --noise-opacity: 0.3;
@@ -552,6 +573,11 @@
   --color-rail-lo: #2b3127;
   --color-table-light: rgba(255, 255, 255, 0.8);
   --color-table-drop: rgba(30, 30, 30, 0.32);
+  --color-map-paper: #eae3d1;
+  --color-map-ink: rgba(40, 40, 30, 0.05);
+  --color-map-light: rgba(255, 255, 250, 0.12);
+  --color-map-edge: rgba(0, 0, 0, 0);
+  --color-card-rim: rgba(30, 30, 30, 0.4);
 
   /* Noise overlay — barely visible on near-white */
   --noise-opacity: 0.08;

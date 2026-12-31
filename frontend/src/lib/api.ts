@@ -15,6 +15,7 @@ import {
   FriendsEntry,
   HandCardSize,
   UiSoundProfile,
+  TableStyle,
 } from './preferences'
 import type {
   AvatarSpec,
@@ -168,6 +169,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   hand_card_size: HandCardSize.Medium,
   // Per card game id; a missing game keeps draw order.
   hand_sort: {},
+  table_style: TableStyle.Material,
   emoji_skin_tone: EmojiSkinTone.Default,
   // Only the bindings that differ from the defaults, keyed by action id.
   hotkeys: {},
