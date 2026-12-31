@@ -350,6 +350,16 @@ session row lock, and only the request that removed rows resets the room and
 starts the rematch, owner or not. Only votes of players still seated count,
 so a vote left by someone who has since left never completes the set.
 
+A room has at most one active session (not finished, not deleted): a partial
+unique index on `game_sessions (room_id)` backs it
+(`033_one_active_session_per_room.up.sql`). Both starts, the owner's Start
+and the rematch auto-start, check that the room is waiting before inserting
+the session, so the owner pressing Start while the last vote starts the
+rematch can pass both checks; the index makes the second insert fail. The
+losing request gets `409 game already started`, as does any start of a room
+already in progress. A last vote that loses this way gets the same 409 and
+no `rematch_ready`, because the players are already on the winner's session.
+
 ## Solo rooms
 
 A game that implements `engine.SoloGame` can be played alone against the

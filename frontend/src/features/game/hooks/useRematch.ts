@@ -19,6 +19,17 @@ function isRematchNotReady(e: unknown): boolean {
   return e instanceof ApiError && e.status === 409 && e.message === REMATCH_NOT_READY
 }
 
+/**
+ * game-server answers the last vote with this 409 when the owner's Start won
+ * the race to start the next game. The players get game_started from that
+ * start, so it is not shown as an error.
+ */
+const GAME_ALREADY_STARTED = 'game already started'
+
+function isGameAlreadyStarted(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 409 && e.message === GAME_ALREADY_STARTED
+}
+
 interface UseRematchOptions {
   sessionId: string
 }
@@ -67,7 +78,10 @@ export function useRematch({ sessionId }: UseRematchOptions): RematchState {
       setRematchVotes(res.votes)
       setTotalPlayers(res.total_players)
     },
-    onError: e => toast.showError(catchToAppError(e)),
+    onError: e => {
+      if (isGameAlreadyStarted(e)) return
+      toast.showError(catchToAppError(e))
+    },
   })
 
   return {

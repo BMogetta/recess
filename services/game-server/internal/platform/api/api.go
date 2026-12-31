@@ -232,6 +232,10 @@ func decodeJSON(r *http.Request, v any) error {
 	return json.NewDecoder(r.Body).Decode(v)
 }
 
+// gameAlreadyStartedMsg is the 409 body of a start that lost to another
+// start of the same room.
+const gameAlreadyStartedMsg = "game already started"
+
 func writeLobbyError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, lobby.ErrRoomNotFound):
@@ -244,6 +248,10 @@ func writeLobbyError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, lobby.ErrPlayerBusy):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, lobby.ErrGameAlreadyStarted):
+		// Before ErrRoomNotWaiting, which it wraps: the client gets the
+		// short "game already started" message.
+		writeError(w, http.StatusConflict, gameAlreadyStartedMsg)
 	case errors.Is(err, lobby.ErrRoomNotWaiting):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, lobby.ErrNotOwner):
