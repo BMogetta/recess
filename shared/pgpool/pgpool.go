@@ -5,6 +5,7 @@ package pgpool
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -24,9 +25,13 @@ type Option func(*pgxpool.Config)
 // credential rotated into that file (a mounted Secret) takes effect without
 // a restart. Open connections keep the credential they logged in with until
 // the pool retires them (MaxConnLifetime, one hour by default), so a
-// credential must stay valid that long after it is replaced. Host, port and
-// database come from the connection string the pool was created with. An
-// empty path does nothing, so callers can pass DatabaseConfig.URLFile as is.
+// credential must stay valid that long after it is replaced. Only the user
+// and password are taken from later reads; every other setting (host, port,
+// database, TLS, pool settings) stays that of the connection string the pool
+// was created with. A file that cannot be read or parsed fails the new
+// connection instead of falling back to an older credential, which may have
+// been revoked. An empty path does nothing, so callers can pass
+// DatabaseConfig.URLFile as is.
 func WithDSNFile(path string) Option {
 	return func(cfg *pgxpool.Config) {
 		if path == "" {
@@ -63,7 +68,9 @@ func WithDSNFile(path string) Option {
 func New(ctx context.Context, connStr string, opts ...Option) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(connStr)
 	if err != nil {
-		return nil, fmt.Errorf("parse database url: %w", err)
+		// Not wrapped: pgconn redacts the password from a malformed string
+		// only on a best-effort basis.
+		return nil, errors.New("parse database url: invalid connection string")
 	}
 	return NewWithConfig(ctx, cfg, opts...)
 }

@@ -94,6 +94,10 @@ func TestWithDSNFile_RotatedCredentialUsedByNewConnections(t *testing.T) {
 	}
 	u.User = url.UserPassword(u.User.Username(), "rotated-password")
 	adminExec(t, admin, `ALTER ROLE `+pgx.Identifier{u.User.Username()}.Sanitize()+` PASSWORD 'rotated-password'`)
+	pool.Reset()
+	if err := pool.Ping(ctx); err == nil {
+		t.Fatal("new connection with the old password in the file succeeded")
+	}
 	writeDSN(t, path, u.String())
 	pool.Reset()
 	if got := currentUser(t, pool); got != userOf(t, second) {
