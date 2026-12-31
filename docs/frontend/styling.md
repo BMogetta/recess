@@ -181,11 +181,9 @@ What the primitive handles:
   leaving the panel. Tab past the last control (any Tab in a menu) closes it
   and continues from the trigger; Shift+Tab before the first control lands
   on the trigger. Presses and focus inside nested portals rendered by its
-  children count as inside. Only the innermost open popover answers Escape,
-  and it does so before a `ModalOverlay` underneath (one that holds the
-  popover's anchor). Escape pressed inside any other `ModalOverlay`, such as
-  a confirmation opened from the panel, belongs to that dialog: it closes the
-  dialog and leaves the popover open.
+  children count as inside. Escape follows the shared overlay stack (see
+  below): a popover opened inside a dialog closes before the dialog, and a
+  confirmation opened from the panel closes before the panel.
 - Known limit: a plain `ModalOverlay` (`--z-modal`) opened by something else
   while a page-level popover (friends, messages) is open renders under that
   popover. Close the popover before opening a modal from outside it.
@@ -218,6 +216,16 @@ Full dialogs (settings, the rulebook, confirmations) stay modal on
   the trigger.
 - With stacked dialogs (a confirmation opened from a dialog), only the
   newest one traps focus.
+
+Escape closes one overlay per press, the newest open one. `ModalOverlay`,
+`Popover` and the room's `RoomPanel` register with `useEscapeLayer` from
+`src/ui/escapeStack.ts`, a single stack ordered by when each layer opened:
+a confirmation over Settings closes and leaves Settings open, a popover
+inside a dialog closes before the dialog. A widget inside a layer that
+handles Escape itself calls `preventDefault` and keeps the key, and Escape
+during IME composition is ignored. A new overlay that closes on Escape uses
+`useEscapeLayer` (mounted only while open) instead of its own document
+listener.
 
 Confirm a destructive action (remove a friend, block a player) with
 `ConfirmDialog` from `src/ui/confirm`, not `window.confirm` or a one-off
