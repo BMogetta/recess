@@ -8,6 +8,8 @@ import { FriendsLayer } from '@/features/friends/components/FriendsLayer'
 import { AppHeader } from '@/features/lobby/components/AppHeader'
 import { useQueueEvents } from '@/features/lobby/hooks/useQueueEvents'
 import { useNotificationEvents } from '@/features/notifications/hooks/useNotificationEvents'
+import { GlobalHotkeys } from '@/features/shortcuts/GlobalHotkeys'
+import { HotkeysRoot } from '@/features/shortcuts/HotkeysRoot'
 import { BroadcastBanners } from '@/features/system-status/BroadcastBanners'
 import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
@@ -117,35 +119,38 @@ function RootComponent() {
 
   return (
     <ToastProvider>
-      <GatewayNotices />
-      <ErrorBoundary>
-        <div className='app-shell'>
-          <div className={alertsStyles.topAlerts}>
-            <SystemBanner />
-            <BroadcastBanners />
+      <HotkeysRoot>
+        <GatewayNotices />
+        <ErrorBoundary>
+          <div className='app-shell'>
+            <div className={alertsStyles.topAlerts}>
+              <SystemBanner />
+              <BroadcastBanners />
+            </div>
+            {player && <AppHeader onLogout={handleLogout} />}
+            <div className='app-main'>
+              <Outlet />
+            </div>
           </div>
-          {player && <AppHeader onLogout={handleLogout} />}
-          <div className='app-main'>
-            <Outlet />
-          </div>
-        </div>
 
-        {player && (
-          <>
-            <FriendsLayer />
+          {player && (
+            <>
+              <FriendsLayer />
 
-            {dmInboxOpen && (
-              <DMInboxPanel
-                key={dmTarget}
-                onClose={() => setDmTarget(null)}
-                initialTarget={dmTarget === '__inbox__' ? null : dmTarget}
-              />
-            )}
-          </>
-        )}
+              {dmInboxOpen && (
+                <DMInboxPanel
+                  key={dmTarget}
+                  onClose={() => setDmTarget(null)}
+                  initialTarget={dmTarget === '__inbox__' ? null : dmTarget}
+                />
+              )}
+            </>
+          )}
 
-        <VersionBadge />
-      </ErrorBoundary>
+          <GlobalHotkeys />
+          <VersionBadge />
+        </ErrorBoundary>
+      </HotkeysRoot>
     </ToastProvider>
   )
 }

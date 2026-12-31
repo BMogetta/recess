@@ -1,4 +1,6 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '@/lib/api'
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -97,5 +99,43 @@ describe('TicTacToeBoard', () => {
       )
       expect(document.querySelector('[data-hint]')).toBeNull()
     })
+  })
+})
+
+describe('TicTacToe keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('marks a free square with its number key, never a taken one', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn()
+    render(
+      <TicTacToeBoard
+        state={state(['X', e, e, e, e, e, e, e, e])}
+        currentPlayerId='me'
+        localPlayerId='me'
+        onMove={onMove}
+        disabled={false}
+      />,
+    )
+    await user.keyboard('1')
+    expect(onMove).not.toHaveBeenCalled()
+    await user.keyboard('5')
+    expect(onMove).toHaveBeenCalledWith(4)
+  })
+
+  it('ignores number keys on the opponent turn', async () => {
+    const user = userEvent.setup()
+    const onMove = vi.fn()
+    render(
+      <TicTacToeBoard
+        state={state([e, e, e, e, e, e, e, e, e])}
+        currentPlayerId='you'
+        localPlayerId='me'
+        onMove={onMove}
+        disabled={false}
+      />,
+    )
+    await user.keyboard('5')
+    expect(onMove).not.toHaveBeenCalled()
   })
 })

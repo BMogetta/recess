@@ -18,8 +18,10 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from '@/ui/icons'
+import { STAGE_SCOPE, useActionHotkeys, useHotkeyScope } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import styles from './BoardStage.module.css'
+import { STAGE_HOTKEYS } from './shortcuts'
 import {
   canPan,
   clampView,
@@ -578,24 +580,27 @@ export function BoardStage({
 
   // ---- Keyboard -----------------------------------------------------------
 
+  // Zoom keys come from the player's bindings (`STAGE_HOTKEYS`) and fire
+  // while focus is anywhere inside the board; held keys keep zooming.
+  useHotkeyScope(STAGE_SCOPE)
+  useActionHotkeys([
+    {
+      hotkey: STAGE_HOTKEYS['stage.zoomIn'],
+      run: () => zoomIn(),
+      target: viewportRef,
+      repeat: true,
+    },
+    {
+      hotkey: STAGE_HOTKEYS['stage.zoomOut'],
+      run: () => zoomOut(),
+      target: viewportRef,
+      repeat: true,
+    },
+    { hotkey: STAGE_HOTKEYS['stage.fit'], run: showAll, target: viewportRef },
+  ])
+
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTextInput(e.target)) return
-    switch (e.key) {
-      case '+':
-      case '=':
-        e.preventDefault()
-        zoomIn()
-        return
-      case '-':
-      case '_':
-        e.preventDefault()
-        zoomOut()
-        return
-      case '0':
-        e.preventDefault()
-        showAll()
-        return
-    }
     // Arrows only when the stage itself has focus, so board widgets keep theirs.
     if (e.target !== e.currentTarget || !pannable) return
     const step = e.shiftKey ? KEY_PAN * 4 : KEY_PAN

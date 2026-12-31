@@ -3,10 +3,12 @@ import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Avatar, avatarFromList } from '@/ui/avatar'
-import { CardPile, CardTable, TableCard } from '@/ui/cards'
+import { CardPile, CardTable, TableCard, useHandHotkeys } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { CONTAINMENT_PROTOCOL_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
 import styles from './ContainmentProtocol.module.css'
 import {
@@ -556,6 +558,24 @@ function OwnHand({
   colorName: ColorName
 }) {
   const discardAllowed = canDiscard(state)
+  // Number keys pick a card by position; confirm and discard act on it.
+  useHandHotkeys(
+    hand.length,
+    index => onSelect(hand[index].id),
+    () => isMyTurn && !pending,
+  )
+  useGameHotkeys('containmentprotocol', [
+    {
+      hotkey: CONTAINMENT_PROTOCOL_HOTKEYS['containmentprotocol.confirm'],
+      run: () => selected !== null && onPlay(selected),
+      enabled: isMyTurn && selected !== null && !pending,
+    },
+    {
+      hotkey: CONTAINMENT_PROTOCOL_HOTKEYS['containmentprotocol.discard'],
+      run: () => selected !== null && onDiscard(selected),
+      enabled: isMyTurn && selected !== null && !pending && discardAllowed,
+    },
+  ])
   return (
     <section
       className={styles.ownHand}

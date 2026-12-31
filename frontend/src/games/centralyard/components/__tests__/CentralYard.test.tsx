@@ -1,3 +1,4 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -299,5 +300,39 @@ describe('CentralYard', () => {
       />,
     )
     expect(screen.getByTestId('cy-stall')).toHaveTextContent('1 turn left')
+  })
+})
+
+describe('CentralYard keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('makes the selected play with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.click(market().getAllByRole('button', { name: 'Shivs' })[0])
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_good', slot: 2 })
+  })
+
+  it('does nothing on Enter without a complete selection', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.keyboard('{Enter}')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('takes the guards with G', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('start')
+    await user.keyboard('g')
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_guards' })
+  })
+
+  it('selects hand cards by number', async () => {
+    const user = userEvent.setup()
+    renderScenario('sellBonus')
+    await user.keyboard('1')
+    expect(hand().getAllByRole('button', { name: /Selected/ })).toHaveLength(1)
   })
 })

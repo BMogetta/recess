@@ -165,7 +165,8 @@
       "gameplay": "Help and safety nets during a match.",
       "sound": "Overall volume and each audio channel.",
       "notifications": "What notifies you, and when to stay quiet.",
-      "privacy": "Who sees you, who can reach you, who you blocked."
+      "privacy": "Who sees you, who can reach you, who you blocked.",
+      "keyboard": "Keyboard shortcuts and the keys you use for them."
     },
     "groups": {
       "theme": "Theme",
@@ -181,7 +182,8 @@
       "visibility": "Visibility",
       "reach": "Who can reach you",
       "quietHours": "Quiet hours",
-      "chat": "Chat"
+      "chat": "Chat",
+      "keyboardGeneral": "Shortcuts"
     },
     "summary": {
       "on": "on",
@@ -194,9 +196,25 @@
       "master": "Master {{volume}}%",
       "quiet": "Quiet {{start}} to {{end}}",
       "notifications": "{{on}} of {{total}} on, sound {{sound}}",
-      "privacy": "DMs: {{dms}}, blocked: {{blocked}}"
+      "privacy": "DMs: {{dms}}, blocked: {{blocked}}",
+      "keyboard": "Changed keys: {{count}}, single keys {{single}}"
     },
-    "blockedPlayersError": "Couldn't load your blocked players."
+    "blockedPlayersError": "Couldn't load your blocked players.",
+    "keyboard": {
+      "title": "Keyboard",
+      "help": "Press Change, then the new key or combination. Escape cancels; Backspace leaves the action without a key.",
+      "recording": "Press the new key or combination. Escape cancels, Backspace removes the key.",
+      "pressKeys": "Press a key...",
+      "change": "Change the key for {{action}}",
+      "changeShort": "Change",
+      "reset": "Reset {{action}} to its default key",
+      "resetShort": "Reset",
+      "resetAll": "Reset all keys to defaults",
+      "conflict": "Already used by \"{{action}}\" ({{group}}). Press another key, or Escape to cancel.",
+      "invalid": "That key cannot be used for a shortcut. Press another one."
+    },
+    "singleKeyShortcuts": "Single-key shortcuts",
+    "singleKeyShortcutsDescription": "Shortcuts that are one letter, number or symbol, like C for messages. Turn them off if they get in the way of a screen reader or voice control; keys with Ctrl or Cmd keep working."
   },
   "lobby": {
     "openRooms": "Open Rooms",
@@ -622,7 +640,11 @@
     "winThree": "Three in a row: first player to align three marks wins.",
     "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw.",
     "cell": "Cell {{n}}",
-    "cellMark": "Cell {{n}}: {{mark}}"
+    "cellMark": "Cell {{n}}: {{mark}}",
+    "shortcuts": {
+      "square": "Mark square {{n}}",
+      "squares": "Mark a square: 1 is top left, 9 bottom right, in reading order"
+    }
   },
   "rootaccess": {
     "round": "Round {{n}}",
@@ -713,7 +735,8 @@
     },
     "shortcuts": {
       "select": "Select the focused card; press again to play it. A card that needs a target plays once you pick one",
-      "clear": "Unselect the card"
+      "clear": "Unselect the card",
+      "confirm": "Play the selected card, once its target is picked"
     }
   },
   "centralyard": {
@@ -869,7 +892,9 @@
     "offTheBooks": "Off the books",
     "shortcuts": {
       "select": "Select or unselect the focused card",
-      "clear": "Clear your whole selection (while a selected hand card is focused)"
+      "clear": "Clear your whole selection (while a selected hand card is focused)",
+      "confirm": "Make the play you selected",
+      "guards": "Take the guards from the market"
     }
   },
   "containmentprotocol": {
@@ -982,7 +1007,11 @@
     "unread": "Unread",
     "facesAway": "Faces away",
     "sealed": "Sealed",
-    "clues": "Clues"
+    "clues": "Clues",
+    "shortcuts": {
+      "confirm": "Play the selected card",
+      "discard": "Discard the selected card"
+    }
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -1236,7 +1265,12 @@
     "sealedOrder": "Sealed order",
     "shortcuts": {
       "select": "Pick the focused card to play, or put it back. When returning scouted cards, mark or unmark it",
-      "cancel": "Cancel the play you started, or clear the cards marked to return"
+      "cancel": "Cancel the play you started, or clear the cards marked to return",
+      "confirm": "Confirm the current step: play the selected Scout Report, or return the marked cards",
+      "claim": "Claim the lowest numbered post you can claim",
+      "pass": "Pass, when you have no legal play",
+      "drawTroop": "Draw from the troop deck",
+      "drawOrder": "Draw from the order deck"
     }
   },
   "boardStage": {
@@ -1251,12 +1285,11 @@
   "shortcuts": {
     "title": "Keyboard shortcuts",
     "open": "Keyboard shortcuts",
-    "openTitle": "Keyboard shortcuts (?)",
+    "openTitle": "Keyboard shortcuts ({{keys}})",
     "or": "or",
     "noGameKeys": "This game has no keys of its own. Use Tab to reach its buttons and Enter or Space to press them.",
     "general": {
       "title": "General",
-      "open": "Show this list",
       "close": "Close this list or any other dialog"
     },
     "stage": {
@@ -1272,7 +1305,10 @@
     },
     "hand": {
       "move": "Move to the previous or next card in your hand",
-      "ends": "Jump to the first or last card in your hand"
+      "ends": "Jump to the first or last card in your hand",
+      "title": "Hand",
+      "card": "Pick card {{n}} of your hand",
+      "cards": "Pick a card of your hand by its position, 1 is the leftmost (press again to play it where the game allows)"
     },
     "keys": {
       "arrows": "Arrow keys",
@@ -1287,6 +1323,14 @@
       "shift": "Shift",
       "space": "Space",
       "wheel": "Wheel"
+    },
+    "rebindHint": "You can change any key marked here in Settings, Keyboard.",
+    "unset": "Not set",
+    "global": {
+      "help": "Show or hide this list of shortcuts",
+      "chat": "Open or close your messages",
+      "friends": "Open or close the friends list",
+      "settings": "Open settings"
     }
   },
   "errors": {

@@ -1,6 +1,7 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RootAccess, type RootAccessState } from '../RootAccess'
 
 vi.mock('@/lib/sfx', () => ({
@@ -249,5 +250,22 @@ describe('RootAccess opponent hand size', () => {
   it('falls back to one card between turns when hand_counts is absent', () => {
     renderGame(baseState(LOCAL, OPP))
     expect(opponentCards()).toHaveLength(1)
+  })
+})
+
+describe('RootAccess keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('picks a card by number, then plays it with Enter once a target is chosen', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.keyboard('1')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'them' }))
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
   })
 })

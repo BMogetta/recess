@@ -7,7 +7,9 @@ import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { CENTRAL_YARD_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import styles from './CentralYard.module.css'
@@ -176,6 +178,19 @@ export function CentralYard({
   }
 
   const canSubmit = isMyTurn && !pending && evaluation.intent !== null && !evaluation.problem
+
+  useGameHotkeys('centralyard', [
+    {
+      hotkey: CENTRAL_YARD_HOTKEYS['centralyard.confirm'],
+      run: () => evaluation.intent && submit(intentPayload(evaluation.intent)),
+      enabled: canSubmit,
+    },
+    {
+      hotkey: CENTRAL_YARD_HOTKEYS['centralyard.guards'],
+      run: () => submit({ action: 'take_guards' }),
+      enabled: isMyTurn && !pending && guardSlots.length > 0,
+    },
+  ])
 
   // Round summary: shown once per finished round, at the start of the next
   // round (nothing played yet) or when the match is over.

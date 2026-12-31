@@ -1,7 +1,8 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CardHand } from '../CardHand'
 import type { CardEntry } from '../types'
 
@@ -200,5 +201,58 @@ describe('CardHand', () => {
       const baron = document.querySelector('[data-card-id="b"]')
       expect(Number((baron as HTMLElement).style.zIndex)).toBe(2)
     })
+  })
+})
+
+describe('CardHand number keys', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('selects the card at that position, then plays it on a second press', async () => {
+    const user = userEvent.setup()
+    const onSelect = vi.fn()
+    const onPlay = vi.fn()
+    render(<SelectableHand onSelect={onSelect} onPlay={onPlay} />)
+    await user.keyboard('2')
+    expect(onSelect).toHaveBeenLastCalledWith(cards[1])
+    await user.keyboard('2')
+    expect(onPlay).toHaveBeenCalledWith(cards[1])
+  })
+
+  it('ignores a number past the end of the hand, and an inactive hand', async () => {
+    const user = userEvent.setup()
+    const onPlay = vi.fn()
+    const { unmount } = render(<CardHand cards={cards} renderCard={renderCard} onPlay={onPlay} />)
+    await user.keyboard('4')
+    expect(onPlay).not.toHaveBeenCalled()
+    unmount()
+    render(<CardHand cards={cards} renderCard={renderCard} onPlay={onPlay} inactive={true} />)
+    await user.keyboard('1')
+    expect(onPlay).not.toHaveBeenCalled()
+  })
+
+  it('skips a disabled card', async () => {
+    const user = userEvent.setup()
+    const onPlay = vi.fn()
+    const withDisabled = cards.map((c, i) => (i === 0 ? { ...c, disabled: true } : c))
+    render(<CardHand cards={withDisabled} renderCard={renderCard} onPlay={onPlay} />)
+    await user.keyboard('1')
+    expect(onPlay).not.toHaveBeenCalled()
+    await user.keyboard('3')
+    expect(onPlay).toHaveBeenCalledWith(withDisabled[2])
+  })
+
+  it('leaves number keys to a text input', async () => {
+    const user = userEvent.setup()
+    const onPlay = vi.fn()
+    render(
+      <>
+        <input aria-label='Message' />
+        <CardHand cards={cards} renderCard={renderCard} onPlay={onPlay} />
+      </>,
+    )
+    await user.click(screen.getByRole('textbox', { name: 'Message' }))
+    await user.keyboard('1')
+    expect(onPlay).not.toHaveBeenCalled()
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('1')
   })
 })

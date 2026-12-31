@@ -165,7 +165,8 @@
       "gameplay": "Ayudas y redes de seguridad durante una partida.",
       "sound": "Volumen general y cada canal de audio.",
       "notifications": "Qué te notifica y cuándo guardar silencio.",
-      "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste."
+      "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste.",
+      "keyboard": "Los atajos de teclado y las teclas que usás para cada uno."
     },
     "groups": {
       "theme": "Tema",
@@ -181,7 +182,8 @@
       "visibility": "Visibilidad",
       "reach": "Quién puede contactarte",
       "quietHours": "Horario de silencio",
-      "chat": "Chat"
+      "chat": "Chat",
+      "keyboardGeneral": "Atajos"
     },
     "summary": {
       "on": "sí",
@@ -194,9 +196,25 @@
       "master": "General {{volume}}%",
       "quiet": "Silencio de {{start}} a {{end}}",
       "notifications": "{{on}} de {{total}} activas, sonido {{sound}}",
-      "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}"
+      "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}",
+      "keyboard": "Teclas cambiadas: {{count}}, teclas sueltas {{single}}"
     },
-    "blockedPlayersError": "No pudimos cargar tus jugadores bloqueados."
+    "blockedPlayersError": "No pudimos cargar tus jugadores bloqueados.",
+    "keyboard": {
+      "title": "Teclado",
+      "help": "Pulsá Cambiar y después la tecla o combinación nueva. Escape cancela; Retroceso deja la acción sin tecla.",
+      "recording": "Pulsá la tecla o combinación nueva. Escape cancela, Retroceso quita la tecla.",
+      "pressKeys": "Pulsá una tecla...",
+      "change": "Cambiar la tecla de {{action}}",
+      "changeShort": "Cambiar",
+      "reset": "Volver {{action}} a su tecla de siempre",
+      "resetShort": "Restablecer",
+      "resetAll": "Volver todas las teclas a las de siempre",
+      "conflict": "Ya la usa \"{{action}}\" ({{group}}). Pulsá otra tecla, o Escape para cancelar.",
+      "invalid": "Esa tecla no sirve para un atajo. Pulsá otra."
+    },
+    "singleKeyShortcuts": "Atajos de una sola tecla",
+    "singleKeyShortcutsDescription": "Atajos de una letra, número o símbolo, como C para los mensajes. Desactivalos si molestan a tu lector de pantalla o al control por voz; las teclas con Ctrl o Cmd siguen funcionando."
   },
   "lobby": {
     "openRooms": "Salas abiertas",
@@ -622,7 +640,11 @@
     "winThree": "Tres en línea: el primer jugador en alinear tres marcas gana.",
     "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate.",
     "cell": "Celda {{n}}",
-    "cellMark": "Celda {{n}}: {{mark}}"
+    "cellMark": "Celda {{n}}: {{mark}}",
+    "shortcuts": {
+      "square": "Marcar la casilla {{n}}",
+      "squares": "Marcar una casilla: la 1 es la de arriba a la izquierda y la 9 la de abajo a la derecha, en orden de lectura"
+    }
   },
   "rootaccess": {
     "round": "Ronda {{n}}",
@@ -713,7 +735,8 @@
     },
     "shortcuts": {
       "select": "Seleccionar la carta enfocada; pulsá de nuevo para jugarla. Una carta que necesita objetivo se juega cuando elegís uno",
-      "clear": "Quitar la selección de la carta"
+      "clear": "Quitar la selección de la carta",
+      "confirm": "Jugar la carta elegida, una vez elegido su objetivo"
     }
   },
   "centralyard": {
@@ -869,7 +892,9 @@
     "offTheBooks": "Por izquierda",
     "shortcuts": {
       "select": "Seleccionar o quitar la carta enfocada",
-      "clear": "Quitar toda tu selección (con una carta seleccionada de tu mano enfocada)"
+      "clear": "Quitar toda tu selección (con una carta seleccionada de tu mano enfocada)",
+      "confirm": "Hacer la jugada que elegiste",
+      "guards": "Tomar los guardias del mercado"
     }
   },
   "containmentprotocol": {
@@ -982,7 +1007,11 @@
     "unread": "Sin leer",
     "facesAway": "De espaldas",
     "sealed": "Sellado",
-    "clues": "Pistas"
+    "clues": "Pistas",
+    "shortcuts": {
+      "confirm": "Instalar la carta elegida",
+      "discard": "Descartar la carta elegida"
+    }
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -1236,7 +1265,12 @@
     "sealedOrder": "Orden sellada",
     "shortcuts": {
       "select": "Elegir la carta enfocada para jugarla, o devolverla. Al devolver cartas exploradas, marcarla o desmarcarla",
-      "cancel": "Cancelar la jugada que empezaste, o quitar las cartas marcadas para devolver"
+      "cancel": "Cancelar la jugada que empezaste, o quitar las cartas marcadas para devolver",
+      "confirm": "Confirmar el paso actual: jugar el Informe de explorador elegido o devolver las cartas marcadas",
+      "claim": "Reclamar el puesto de número más bajo que puedas reclamar",
+      "pass": "Pasar, cuando no tenés ninguna jugada válida",
+      "drawTroop": "Robar del mazo de tropas",
+      "drawOrder": "Robar del mazo de órdenes"
     }
   },
   "boardStage": {
@@ -1251,12 +1285,11 @@
   "shortcuts": {
     "title": "Atajos de teclado",
     "open": "Atajos de teclado",
-    "openTitle": "Atajos de teclado (?)",
+    "openTitle": "Atajos de teclado ({{keys}})",
     "or": "o",
     "noGameKeys": "Este juego no tiene teclas propias. Usá Tab para llegar a sus botones y Enter o Espacio para pulsarlos.",
     "general": {
       "title": "General",
-      "open": "Mostrar esta lista",
       "close": "Cerrar esta lista o cualquier otro diálogo"
     },
     "stage": {
@@ -1272,7 +1305,10 @@
     },
     "hand": {
       "move": "Ir a la carta anterior o siguiente de tu mano",
-      "ends": "Saltar a la primera o la última carta de tu mano"
+      "ends": "Saltar a la primera o la última carta de tu mano",
+      "title": "Mano",
+      "card": "Elegir la carta {{n}} de tu mano",
+      "cards": "Elegir una carta de tu mano por su posición, la 1 es la de más a la izquierda (pulsá de nuevo para jugarla si el juego lo permite)"
     },
     "keys": {
       "arrows": "Flechas",
@@ -1287,6 +1323,14 @@
       "shift": "Mayús",
       "space": "Espacio",
       "wheel": "Rueda"
+    },
+    "rebindHint": "Podés cambiar cualquier tecla de esta lista en Configuración, Teclado.",
+    "unset": "Sin asignar",
+    "global": {
+      "help": "Mostrar u ocultar esta lista de atajos",
+      "chat": "Abrir o cerrar tus mensajes",
+      "friends": "Abrir o cerrar la lista de amigos",
+      "settings": "Abrir la configuración"
     }
   },
   "errors": {

@@ -10,6 +10,7 @@ import {
 import { testId } from '@/utils/testId'
 import { fanPose, fanStep, inspectPose, neighbourNudge } from './animations'
 import styles from './CardHand.module.css'
+import { useHandHotkeys } from './shortcuts'
 import { TableCard } from './TableCard'
 import { useAnchor } from './table'
 import type { CardEntry, CardHandProps, CardSize } from './types'
@@ -61,7 +62,9 @@ function useHandMetrics(size: CardSize) {
  * (the selected card keeps its selected pose instead).
  *
  * Keyboard: Left / Right / Home / End move between cards, Enter or Space
- * selects (or plays the selected card), Escape clears the selection.
+ * selects (or plays the selected card), Escape clears the selection, and
+ * the hand keys (1 to 9 by default, `HAND_HOTKEYS`) pick a card by position
+ * from anywhere on the page.
  */
 export function CardHand<T>({
   cards,
@@ -162,6 +165,15 @@ export function CardHand<T>({
   }
 
   const canInteract = !inactive && Boolean(onSelect || onPlay)
+  // Number keys pick a card by position, as a click on it would.
+  useHandHotkeys(
+    count,
+    index => {
+      const entry = cards[index]
+      if (entry) activate(entry)
+    },
+    index => canInteract && !cards[index]?.disabled,
+  )
   const captions = renderCaption
     ? cards.map(entry => ({ id: entry.id, node: renderCaption(entry) })).filter(c => c.node)
     : []

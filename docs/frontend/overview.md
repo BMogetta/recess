@@ -166,6 +166,57 @@ modified click opens a new tab and keeps it), and an
 options menu whose block item asks through `ConfirmDialog`. The menu is gone
 once the player is blocked, and focus moves to the back button.
 
+### Keyboard shortcuts
+
+Every rebindable action is declared once with `defineAppHotkeys` from
+`@tanstack/react-hotkeys` (pinned to an exact version) and combined into
+`APP_HOTKEYS` (`src/features/shortcuts/catalog.ts`): global actions
+(`GLOBAL_HOTKEYS` in `src/ui/shortcuts/`), the hand keys (`HAND_HOTKEYS` in
+`src/ui/cards/`), the board stage zoom keys (`STAGE_HOTKEYS` in
+`src/ui/stage/`) and each game's own (`src/games/{game}/shortcuts.ts`). An
+action has a stable id (saved bindings are keyed by it), a default binding, a
+scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta`.
+
+| Scope | Action | Default |
+|---|---|---|
+| global | Show or hide the shortcuts list | `?` |
+| global | Open or close messages | `C` |
+| global | Open or close the friends list | `F` |
+| global | Open settings | `,` |
+| global (fixed) | Close the open dialog or panel | Escape |
+| hand | Pick the card at that position | `1` to `9` |
+| stage | Zoom in, zoom out, show the whole board | `+` or `=`, `-` or `_`, `0` |
+| borderwatch | Confirm the step, claim, pass, draw troop, draw order | Enter or Space, `K`, `P`, `D`, `O` |
+| centralyard | Make the selected play, take the guards | Enter or Space, `G` |
+| rootaccess | Play the selected card | Enter or Space |
+| containmentprotocol | Play, discard the selected card | Enter or Space, `X` |
+| tictactoe | Mark square 1 to 9 (reading order) | `1` to `9` |
+
+Actions register where they live: `useGameHotkeys(scope, bindings)` in each
+game renderer (it activates the game's scope while mounted),
+`useHandHotkeys` in `CardHand` and Containment Protocol's own hand, the
+stage keys in `BoardStage` (targeted at the board, so they fire only with
+focus inside it), help, messages and friends in `GlobalHotkeys` (root
+layout, which also renders the one `ShortcutsOverlay`), settings in
+`AppHeader`. `useActionHotkeys` keeps the library default
+`ignoreInputs: 'auto'` (typing keys stay in text fields, Enter and Space on
+a focused button press it) and disables every action while a modal dialog is
+open, except `?` closing the help it opened. Keys without a rebindable action
+(arrows and Home or End in a hand, the wheel and arrows on the board, Escape)
+are listed from each game's `fixed` shortcuts.
+
+`HotkeysRoot` (root layout) is the `HotkeysProvider`: it passes the player's
+`hotkeys` setting (only the bindings that differ from the defaults, `null`
+for an unbound action) as TanStack's custom hotkeys and saves every change
+back through `usePlayerSettingChange`, so bindings follow the account.
+Settings > Keyboard (`KeyboardBindings`) records the next key combination
+for an action (`useHotkeyRecorder`; Escape cancels, Backspace unbinds),
+refuses one that another action in an overlapping scope uses (TanStack's
+`findConflicts` plus `scopesOverlap`, which adds the shared hand and stage
+scopes to the games that show them; two games never overlap), and resets one
+action or all. Its `single_key_shortcuts` switch suspends every single
+character shortcut (WCAG 2.1.4) while chords with Ctrl or Cmd keep working.
+
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 
 ### WebSocket

@@ -1,3 +1,4 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -593,5 +594,92 @@ describe('Borderwatch', () => {
         `Post ${a + 1} secured by marshal.`,
       )
     })
+  })
+})
+
+describe('Borderwatch keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('claims the claimable post with K', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('claimable')
+    await user.keyboard('k')
+    expect(onMove).toHaveBeenCalledWith({ action: 'claim', post: 2 })
+  })
+
+  it('does not claim with K when nothing can be claimed', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('mid')
+    await user.keyboard('k')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('draws with D and O in the draw phase', async () => {
+    const user = userEvent.setup()
+    const first = renderState('drawPhase')
+    await user.keyboard('o')
+    expect(first.onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'order' })
+    first.unmount()
+    const next = renderState('drawPhase')
+    await user.keyboard('d')
+    expect(next.onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'troop' })
+  })
+
+  it('passes with P only when no card can be played', async () => {
+    const user = userEvent.setup()
+    const playable = renderState('mid')
+    await user.keyboard('p')
+    expect(playable.onMove).not.toHaveBeenCalled()
+    playable.unmount()
+    const stuck = renderState('mid', s =>
+      fillMySides({ ...s, hands: { [ME]: ['CRIMSON_6', 'ORD_DEFECTOR'], [BOT]: [] } }),
+    )
+    await user.keyboard('p')
+    expect(stuck.onMove).toHaveBeenCalledWith({ action: 'pass' })
+  })
+
+  it('picks a hand card by number and confirms a Scout Report with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove, fixture } = renderState('ordersTargeting')
+    const position = (fixture.state.hands[ME] ?? []).indexOf('ORD_SCOUT') + 1
+    expect(position).toBeGreaterThan(0)
+    await user.keyboard(String(position))
+    expect(screen.getByTestId('bw-play-scout')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card: 'ORD_SCOUT' })
+  })
+
+  it('does not act on the opponent turn', async () => {
+    const user = userEvent.setup()
+    const f = borderwatchFixture('claimable')
+    const onMove = vi.fn(() => Promise.resolve(true))
+    render(
+      <Borderwatch
+        state={f.state}
+        currentPlayerId={BOT}
+        localPlayerId={ME}
+        onMove={onMove}
+        disabled={false}
+        isOver={false}
+        players={f.players}
+      />,
+    )
+    await user.keyboard('k1')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('does not act while a dialog is open over the game', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('claimable')
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    try {
+      await user.keyboard('k')
+      expect(onMove).not.toHaveBeenCalled()
+    } finally {
+      dialog.remove()
+    }
   })
 })
