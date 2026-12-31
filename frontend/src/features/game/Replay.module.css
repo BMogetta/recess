@@ -370,6 +370,22 @@
   border: 2px solid var(--color-bg-base);
 }
 
+/* The track is 2px tall, so its ring alone is a faint line: the thumb, the
+   part the arrow keys move, carries the ring too. */
+.replaySlider:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.replaySlider:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 1px var(--color-interactive),
+    0 0 0 4px var(--color-focus-ring);
+}
+
+.replaySlider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
 /* Filled portion of the slider track — overlaid behind the thumb */
 .replaySliderFill {
   position: absolute;

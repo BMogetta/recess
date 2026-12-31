@@ -99,13 +99,13 @@
 
 .menuItem:hover,
 .menuItem:focus-visible {
-  outline: none;
   background: var(--color-bg-hover);
   color: var(--color-text-primary);
 }
 
 .menuItem:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--color-focus-ring);
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring);
 }
 
 .menuItem[aria-disabled="true"] {
