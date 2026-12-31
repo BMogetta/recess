@@ -60,6 +60,28 @@ func handleGetPlayerStats(st store.Store) http.HandlerFunc {
 	}
 }
 
+// GET /api/v1/players/{playerID}/stats/games
+// No ownership check: per game stats are public like the totals above and
+// the profile they appear on (any authenticated user may view any profile).
+func handleListPlayerGameStats(st store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid player_id")
+			return
+		}
+		games, err := st.ListPlayerGameStats(r.Context(), playerID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get stats")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"player_id": playerID,
+			"games":     games,
+		})
+	}
+}
+
 // GET /api/v1/players/{playerID}/matches?limit=20&offset=0
 // No ownership check — player matches are visible to all authenticated users
 // (opponents can view each other's history).
