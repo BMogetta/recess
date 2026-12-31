@@ -413,10 +413,6 @@
   --cp-card-size: var(--gt-card-h);
 }
 
-.seat[data-current="true"] .plate {
-  color: var(--color-interactive);
-}
-
 /* Absolute inside its grid column, so a long status grows up over the rail
    instead of making the seat (and so the table) change height. */
 .seatInfo {
@@ -446,6 +442,10 @@
 
 .plate {
   display: flex;
+}
+
+.seat[data-current="true"] .plate {
+  color: var(--color-interactive);
 }
 
 .handArea {

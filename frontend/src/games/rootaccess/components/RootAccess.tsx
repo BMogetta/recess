@@ -24,12 +24,7 @@ import { RoundSummary } from './RoundSummary'
 import { rootAccessSounds } from './sounds'
 import { TargetPicker } from './TargetPicker'
 import { tokensToWinFor } from './tokens'
-import {
-  DECK_ANCHOR,
-  type DiscardItem,
-  handAnchor,
-  useRootAccessCardIds,
-} from './useCardIds'
+import { DECK_ANCHOR, type DiscardItem, handAnchor, useRootAccessCardIds } from './useCardIds'
 
 // ---------------------------------------------------------------------------
 // State shape mirroring the backend Root Access engine (filtered view).

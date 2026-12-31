@@ -306,11 +306,7 @@ export function ContainmentProtocol({
         }
         bottom={
           isSpectator ? (
-            <section
-              className={styles.seat}
-              data-spectator=''
-              aria-label={t('game.spectating')}
-            >
+            <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
               <div className={styles.seatInfo}>{statusBar()}</div>
             </section>
           ) : (
