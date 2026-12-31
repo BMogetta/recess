@@ -69,9 +69,9 @@ describe('DeadLettersTab', () => {
   it('shows the payload on demand', async () => {
     render(<DeadLettersTab />)
     await waitFor(() => expect(screen.getByTestId('deadletter-t1')).toBeInTheDocument())
-    expect(screen.queryByText('{"match_id":"m1"}')).not.toBeInTheDocument()
+    expect(screen.getByText('{"match_id":"m1"}')).not.toBeVisible()
     fireEvent.click(screen.getByTestId('deadletter-payload-toggle-t1'))
-    expect(screen.getByText('{"match_id":"m1"}')).toBeInTheDocument()
+    expect(screen.getByText('{"match_id":"m1"}')).toBeVisible()
   })
 
   it('replays after confirmation and refreshes the list', async () => {

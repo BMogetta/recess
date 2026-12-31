@@ -198,11 +198,10 @@ export function DeadLettersTab() {
                       Discard
                     </button>
                   </div>
-                  {expanded && (
-                    <pre id={`payload-${key}`} className={dl.payload}>
-                      {d.payload}
-                    </pre>
-                  )}
+                  {/* Always rendered so aria-controls never points at nothing. */}
+                  <pre id={`payload-${key}`} className={dl.payload} hidden={!expanded}>
+                    {d.payload}
+                  </pre>
                 </li>
               )
             })}
