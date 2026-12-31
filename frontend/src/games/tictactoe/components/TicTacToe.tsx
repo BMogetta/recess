@@ -6,6 +6,7 @@ import { useRoomStore } from '@/stores/roomStore'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import { TIC_TAC_TOE_HOTKEYS } from '../shortcuts'
@@ -185,7 +186,9 @@ export function TicTacToeBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
-            <Avatar playerId={opponent.id} spec={avatarFromList(opponent)} size='sm' />
+            <SeatReaction playerId={opponent.id}>
+              <Avatar playerId={opponent.id} spec={avatarFromList(opponent)} size='sm' />
+            </SeatReaction>
             <span className={styles.opponentName}>{opponent.username}</span>
             {opponentIsBot && (
               <span className={styles.botBadge}>

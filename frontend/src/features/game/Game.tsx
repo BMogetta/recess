@@ -14,9 +14,10 @@ import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { ErrorMessage } from '@/ui/ErrorMessage'
 import { HintsAllowed } from '@/ui/hints'
+import { ReactionPicker, SeatReactionsProvider } from '@/ui/reactions'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
-import { testAttr } from '@/utils/testId'
+import { testAttr, testId } from '@/utils/testId'
 import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
@@ -26,6 +27,7 @@ import styles from './Game.module.css'
 import { useGameSession } from './hooks/useGameSession'
 import { useGameSocket } from './hooks/useGameSocket'
 import { usePauseResume } from './hooks/usePauseResume'
+import { useQuickReactions } from './hooks/useQuickReactions'
 import { useRatingChange } from './hooks/useRatingChange'
 import { useRematch } from './hooks/useRematch'
 import { type TeamResult, teamSummary } from './team-result'
@@ -112,6 +114,12 @@ export function Game({ sessionId }: { sessionId: string }) {
   }, [gameId, isSpectator])
 
   const pauseResume = usePauseResume({ sessionId })
+  const reactions = useQuickReactions({
+    sessionId,
+    gateway,
+    localPlayerId: player.id,
+    players: roomPlayers,
+  })
   const rematch = useRematch({ sessionId })
   const ratingChange = useRatingChange({
     playerId: player.id,
@@ -276,6 +284,16 @@ export function Game({ sessionId }: { sessionId: string }) {
           canPause={canPause}
           isPausePending={pauseResume.isPausePending}
           slotRef={setTopBarSlot}
+          reactions={
+            !isSpectator && !pauseResume.isSuspended ? (
+              <ReactionPicker
+                onPick={reactions.send}
+                disabled={reactions.sendDisabled}
+                current={reactions.shown.get(player.id)}
+                triggerClassName='btn btn-ghost btn-sm'
+              />
+            ) : undefined
+          }
           onLobby={() =>
             gameOver.isOver || isSpectator ? handleBackToLobby() : setShowSurrenderModal(true)
           }
@@ -312,25 +330,27 @@ export function Game({ sessionId }: { sessionId: string }) {
           <div className={styles.boardWrapper}>
             {Renderer ? (
               <GameTopBarSlotContext.Provider value={topBarSlot}>
-                {/* Move hints never show in ranked sessions. */}
-                <HintsAllowed allowed={session.mode !== 'ranked'}>
-                  <Renderer
-                    gameId={session.game_id}
-                    gameData={gameData}
-                    localPlayerId={player.id}
-                    onMove={payload =>
-                      // onError above still surfaces the error; this only tells
-                      // the renderer whether the move went through.
-                      move.mutateAsync(payload).then(
-                        () => true,
-                        () => false,
-                      )
-                    }
-                    disabled={isSpectator || !isMyTurn || move.isPending}
-                    isOver={gameOver.isOver}
-                    players={roomPlayers}
-                  />
-                </HintsAllowed>
+                <SeatReactionsProvider value={reactions.shown}>
+                  {/* Move hints never show in ranked sessions. */}
+                  <HintsAllowed allowed={session.mode !== 'ranked'}>
+                    <Renderer
+                      gameId={session.game_id}
+                      gameData={gameData}
+                      localPlayerId={player.id}
+                      onMove={payload =>
+                        // onError above still surfaces the error; this only tells
+                        // the renderer whether the move went through.
+                        move.mutateAsync(payload).then(
+                          () => true,
+                          () => false,
+                        )
+                      }
+                      disabled={isSpectator || !isMyTurn || move.isPending}
+                      isOver={gameOver.isOver}
+                      players={roomPlayers}
+                    />
+                  </HintsAllowed>
+                </SeatReactionsProvider>
               </GameTopBarSlotContext.Provider>
             ) : (
               <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
@@ -341,6 +361,13 @@ export function Game({ sessionId }: { sessionId: string }) {
         )}
 
         {moveError && <ErrorMessage error={moveError} />}
+
+        {/* Quick reactions for screen readers; the bubbles are aria-hidden. */}
+        <div className={styles.srOnly} aria-live='polite' {...testId('reaction-announcer')}>
+          {reactions.announcement && (
+            <span key={reactions.announcement.id}>{reactions.announcement.text}</span>
+          )}
+        </div>
 
         {gameOver.isOver && (
           <GameOverPanel

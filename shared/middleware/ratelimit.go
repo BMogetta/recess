@@ -118,6 +118,7 @@ const (
 	PlayerActionRoom          = "room"
 	PlayerActionRoomSettings  = "room_settings"
 	PlayerActionSession       = "session"
+	PlayerActionReaction      = "reaction"
 	PlayerActionQueue         = "queue"
 	PlayerActionMatchResponse = "match_response"
 	PlayerActionNotification  = "notification"
@@ -153,7 +154,11 @@ var DefaultPlayerRateLimits = map[string]PlayerBudget{
 	// budget a host needs to start the game.
 	PlayerActionRoomSettings: {Limit: 120, Per: time.Minute},
 	PlayerActionSession:      {Limit: 60, Per: time.Minute},
-	PlayerActionQueue:        {Limit: 30, Per: time.Minute},
+	// Quick reactions reach every seat at the table: one every three seconds
+	// once a burst is spent. The client's cooldown is a little longer, so
+	// the picker alone never reaches this limit.
+	PlayerActionReaction: {Limit: 20, Per: time.Minute},
+	PlayerActionQueue:    {Limit: 30, Per: time.Minute},
 	// Accept and decline have their own budget, so toggling the queue can
 	// never make a match accept fail (a missed accept counts as a no-show).
 	PlayerActionMatchResponse: {Limit: 30, Per: time.Minute},

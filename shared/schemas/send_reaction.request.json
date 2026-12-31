@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "send_reaction.request.json",
+  "title": "SendReactionRequest",
+  "type": "object",
+  "properties": {
+    "reaction": { "$ref": "defs/quick_reaction_kind.json" }
+  },
+  "required": ["reaction"]
+}

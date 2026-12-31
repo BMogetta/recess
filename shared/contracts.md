@@ -617,7 +617,7 @@ accepted the message, not that any client received it.
 **Publisher:** user-service. **Consumer:** none currently. Reserved for future.
 
 #### Per-connection channels (`ws:room:{roomID}`, `ws:player:{playerID}`)
-**Publishers:** game-server hub, ws-gateway hub, match-service queue
+**Publishers:** game-server hub (game events, quick reactions), ws-gateway hub, match-service queue
 (see below), chat-service publisher (room messages, DMs),
 notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
@@ -645,6 +645,26 @@ bot-runner. Every event about a proposal carries its `match_id`.
 Accept answers 404 once the proposal is resolved and 503 when both accepted
 but the room or session could not be created (both players are then back in
 the queue, `queue_joined` with `match_start_failed`).
+
+##### Quick reactions (game-server → `ws:room:{roomID}`)
+
+`POST /api/v1/sessions/{sessionID}/reactions` (body
+`send_reaction.request.json`, player budget `reaction`) lets a player seated
+in the session, and not withdrawn from it, send one of the preset reactions
+in `defs/quick_reaction_kind.json`. Finished sessions still take reactions
+(the result screen). game-server stores nothing: it answers 201 with the
+reaction and publishes it to the room as `quick_reaction`, to players and
+spectators alike.
+
+| Event | Payload | When |
+|---|---|---|
+| `quick_reaction` | `defs/quick_reaction.json`: reaction_id, session_id, player_id, reaction, sent_at | A seated player sent a reaction |
+
+The server does not filter by mutes or blocks (one room fan-out for
+everyone): each client drops reactions from players it muted or blocked
+(user-service lists) and shows nothing from others until those lists have
+loaded. The sender shows its own reaction from the 201 and drops the WS echo
+by `reaction_id`.
 
 ### Trace context on async hops
 

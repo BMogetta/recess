@@ -7,6 +7,7 @@ import { Avatar, avatarFromList } from '@/ui/avatar'
 import { CardPile, CardTable, TableCard, useHandHotkeys } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import { CONTAINMENT_PROTOCOL_HOTKEYS } from '../shortcuts'
@@ -127,11 +128,13 @@ export function ContainmentProtocol({
                   {...testId(`cp-hand-${pid}`)}
                 >
                   <header className={styles.playerHeader}>
-                    <Avatar
-                      playerId={pid}
-                      spec={avatarFromList(players.find(p => p.id === pid))}
-                      size='xs'
-                    />
+                    <SeatReaction playerId={pid}>
+                      <Avatar
+                        playerId={pid}
+                        spec={avatarFromList(players.find(p => p.id === pid))}
+                        size='xs'
+                      />
+                    </SeatReaction>
                     <span className={styles.playerName}>
                       {pid === currentPlayerId && (
                         <span className={styles.turnMarker} aria-hidden='true'>

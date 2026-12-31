@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
 import styles from './GameTopBar.module.css'
@@ -20,6 +21,8 @@ interface Props {
   onTimerWarning?: () => void
   /** Ref callback for the game-specific extras slot (round, set-aside, …). */
   slotRef?: (el: HTMLElement | null) => void
+  /** The quick reaction picker; absent for spectators and while paused. */
+  reactions?: ReactNode
 }
 
 /**
@@ -48,6 +51,7 @@ export function GameTopBar({
   onPause,
   onTimerWarning,
   slotRef,
+  reactions,
 }: Props) {
   const { t } = useTranslation()
 
@@ -86,6 +90,7 @@ export function GameTopBar({
       </span>
 
       <div className={styles.actions}>
+        {reactions}
         <ShortcutsButton gameId={gameId} />
         {canPause && (
           <button

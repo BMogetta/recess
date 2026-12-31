@@ -141,6 +141,9 @@ export type PlayerSettingMap = z.infer<typeof playerSettingMapSchema>
 export const playerStatsSchema = z.object({ "player_id": z.string(), "total_games": z.number().int(), "wins": z.number().int(), "losses": z.number().int(), "draws": z.number().int(), "forfeits": z.number().int() })
 export type PlayerStats = z.infer<typeof playerStatsSchema>
 
+export const quickReactionKindSchema = z.enum(["hello","good_game","nice_move","wow","oops","thanks"]).describe("A preset reaction a player can send during a game. The frontend maps each to its glyph and translated label.")
+export type QuickReactionKind = z.infer<typeof quickReactionKindSchema>
+
 export const ratingPointSchema = z.object({ "created_at": z.string().datetime({ offset: true }), "rating": z.number() }).describe("The public (display) rating right after one rated game, rounded to a whole point. created_at is when rating-service processed the game.")
 export type RatingPoint = z.infer<typeof ratingPointSchema>
 
@@ -272,6 +275,15 @@ export const playerSettingsSchema = z.object({
   "updated_at": z.string().datetime({ offset: true })
 })
 export type PlayerSettings = z.infer<typeof playerSettingsSchema>
+
+export const quickReactionSchema = z.object({
+  "reaction_id": z.string(),
+  "session_id": z.string(),
+  "player_id": z.string(),
+  "reaction": quickReactionKindSchema,
+  "sent_at": z.string().datetime({ offset: true })
+})
+export type QuickReaction = z.infer<typeof quickReactionSchema>
 
 export const roomMessageSchema = z.object({
   "message_id": z.string(),
@@ -514,6 +526,14 @@ export type SendDmRequest = z.infer<typeof sendDmRequestSchema>
 
 export const sendDmResponseSchema = directMessageSchema
 export type SendDmResponse = z.infer<typeof sendDmResponseSchema>
+
+export const sendReactionRequestSchema = z.object({
+  "reaction": quickReactionKindSchema
+})
+export type SendReactionRequest = z.infer<typeof sendReactionRequestSchema>
+
+export const sendReactionResponseSchema = quickReactionSchema
+export type SendReactionResponse = z.infer<typeof sendReactionResponseSchema>
 
 export const sendRoomMessageRequestSchema = z.object({ "content": z.string().min(1) })
 export type SendRoomMessageRequest = z.infer<typeof sendRoomMessageRequestSchema>

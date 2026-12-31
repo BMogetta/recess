@@ -26,7 +26,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, reactions)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -136,6 +136,28 @@ licence) into `dist` on build. nginx caches that path as immutable and
 gzips it, since a new package version gets a new path. frimousse also keeps
 the parsed data in localStorage and checks it against the server with a HEAD
 request (ETag) at most once per browser session.
+
+### Quick reactions
+
+During a game, seated players can send a preset reaction (hello, good game,
+nice move, wow, oops, thanks) from the smile button in the game top bar
+(`ReactionPicker`, a `Menu` from `src/ui/popover`). `useQuickReactions`
+(`src/features/game/hooks/`) posts it to game-server
+(`POST /api/v1/sessions/{id}/reactions`, rate limited per player), listens for
+`quick_reaction` WS events and keeps each sender's latest reaction on screen
+for four seconds; a cooldown after each send (3.5 s, just above the server's
+refill of one every 3 s) keeps the picker from running into the limit. While
+the local player's own reaction is on screen, the picker button shows its
+emoji, so the sender sees it even in games that draw no avatar for their own
+seat (TicTacToe, Containment Protocol). A seat a game does not draw (the
+second player when spectating TicTacToe) shows no bubble. `SeatReaction` (`src/ui/reactions/`) wraps each seat's avatar in
+every game and shows the bubble beside it, hidden from assistive tech; the game
+page announces each reaction in a polite live region instead ("Alice: Good
+game"). Reactions from players the viewer muted or blocked (the same
+user-service lists chat uses) are dropped, and other players' reactions wait
+until both lists have loaded (a failed list is refetched every 15 s). Spectators see reactions but have no picker.
+Reactions have no sound. The `/dev/games` stage has an "Opponents react"
+tool to preview the bubbles.
 
 The hand sort setting (`hand_sort`) maps a card game id to how the player's
 own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only

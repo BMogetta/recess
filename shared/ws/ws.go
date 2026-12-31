@@ -46,6 +46,11 @@ const (
 	EventMatchReady           EventType = "match_ready"
 	EventNotificationReceived EventType = "notification_received"
 	EventBroadcast            EventType = "broadcast"
+	// EventQuickReaction is a preset reaction a player sent during a game
+	// (game-server POST /api/v1/sessions/{id}/reactions). Spectators get it
+	// too; the frontend hides reactions from players the viewer muted or
+	// blocked.
+	EventQuickReaction EventType = "quick_reaction"
 
 	// EventRoomUnsubscribed is sent by ws-gateway when it drops a socket's
 	// room subscription because the player may no longer see the room

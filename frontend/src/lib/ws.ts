@@ -1,7 +1,7 @@
 import type { Notification, RoomView } from './api'
 import { refreshSession } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
-import type { GameSession } from './schema-generated.zod'
+import type { GameSession, QuickReaction } from './schema-generated.zod'
 import { emitErrorLog } from './telemetry'
 
 export type WsEventType =
@@ -29,6 +29,8 @@ export type WsEventType =
   // Chat
   | 'chat_message'
   | 'chat_message_hidden'
+  // Quick reactions during a game
+  | 'quick_reaction'
   // Direct messages
   | 'dm_received'
   | 'dm_read'
@@ -246,6 +248,7 @@ export type WsEvent =
   | { type: 'spectator_left'; payload: WsPayloadSpectatorCount }
   | { type: 'chat_message'; payload: WsPayloadChatMessage }
   | { type: 'chat_message_hidden'; payload: WsPayloadChatMessageHidden }
+  | { type: 'quick_reaction'; payload: QuickReaction }
   | { type: 'dm_received'; payload: WsPayloadDMReceived }
   | { type: 'dm_read'; payload: WsPayloadDMRead }
   | { type: 'pause_vote_update'; payload: WsPayloadPauseVoteUpdate }
