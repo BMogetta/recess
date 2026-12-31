@@ -104,11 +104,22 @@ music play files self-hosted in `frontend/public/sfx/music/`. Its
 play where is in [sound.md](frontend/sound.md#background-music). Every file
 was re-encoded from the source MP3 to Ogg Opus for gapless loops, and the
 tracks that are not loops had their leading and trailing silence trimmed.
-Nothing else was changed. Some tracks are not played anywhere yet; they are
-kept so they can be assigned later.
+The only other changes are these:
+
+- Ice Cave (8 bit lofi): a 160 s section (20 s to 180 s of the original,
+  whose music repeats every 32 s) closed into a loop with a 1 s crossfade,
+  leaving out the intro and the fade-out.
+- The four yorgen (AustralWaves) field recordings: a section of each long
+  recording (120 s, or 75 s for Campfire After Rain) closed into a loop with
+  a 3 s crossfade. Campfire After Rain was also raised in level, with a
+  limiter on the loudest crackles.
+
+Some tracks are not played anywhere yet; they are kept so they can be
+assigned later.
 
 | Track | Artist | Licence | File |
 |-------|--------|---------|------|
+| [Crystal Cave + Mysterious Ambience (seamless loop)](https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop) | cynicmusic | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | `cynicmusic-crystal-cave-mysterious-ambience.ogg` |
 | [Dances and Dames](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100595) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-dances-and-dames.ogg` |
 | [Deadly Roulette](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600033) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-deadly-roulette.ogg` |
 | [Lobby Time](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-lobby-time.ogg` |
@@ -116,7 +127,9 @@ kept so they can be assigned later.
 | [Suonatore di Liuto](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400023) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-suonatore-di-liuto.ogg` |
 | [Teller of the Tales](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400020) | Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kevin-macleod-teller-of-the-tales.ogg` |
 | [Dark City](https://opengameart.org/content/dark-city-0) | cinameng | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `cinameng-dark-city.ogg` |
+| [In The End](https://opengameart.org/content/chill-chiptunes-collection) (from Chill Chiptunes) | Holizna | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `holizna-in-the-end.ogg` |
 | [Dimly lit](https://opengameart.org/content/dimly-lit) | iamoneabe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `iamoneabe-dimly-lit.ogg` |
+| [8bit Bossa](https://opengameart.org/content/bossa-nova) | Joth | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `joth-8bit-bossa.ogg` |
 | [Cozy Puzzle In-Game 2](https://opengameart.org/content/cozy-puzzle-in-game-2) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-cozy-puzzle-in-game-2.ogg` |
 | [Cozy Puzzle In-Game 3](https://opengameart.org/content/cozy-puzzle-in-game-3) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-cozy-puzzle-in-game-3.ogg` |
 | [Magic Puzzle In-Game 1](https://opengameart.org/content/magic-puzzle-in-game-1) | MintoDog | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `mintodog-magic-puzzle-in-game-1.ogg` |
@@ -125,15 +138,22 @@ kept so they can be assigned later.
 | [Minstrel Dance](https://opengameart.org/content/medieval-minstrel-dance) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-minstrel-dance.ogg` |
 | [The Bard's Tale](https://opengameart.org/content/medieval-the-bards-tale) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-the-bards-tale.ogg` |
 | [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `randommind-the-old-tower-inn.ogg` |
+| [Ice Cave (8 bit lofi)](https://opengameart.org/content/8-bit-lofi-ice-cave) | TAD | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tad-ice-cave-8-bit-lofi.ogg` |
 | [Corrupt Data Stream](https://opengameart.org/content/corrupt-data-stream) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-corrupt-data-stream.ogg` |
 | [Electric City (Part 1 loop)](https://opengameart.org/content/electric-city) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-electric-city-part-1-loop.ogg` |
 | [Laboratory X11](https://opengameart.org/content/laboratory-x11) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-laboratory-x11.ogg` |
 | [Morbid Technology](https://opengameart.org/content/morbid-technology) | Tsorthan Grove | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `tsorthan-grove-morbid-technology.ogg` |
 | [Brute Force](https://opengameart.org/content/brute-force) | vitalezzz | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `vitalezzz-brute-force.ogg` |
 | [Net Infiltration](https://opengameart.org/content/net-infiltration) | vitalezzz | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `vitalezzz-net-infiltration.ogg` |
+| [Campfire After Rain](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) ("Fire After Rain Forest") | yorgen (AustralWaves) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `yorgen-campfire-after-rain.ogg` |
+| [Night River, Crickets and Frogs](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) ("Night River Crickets Frogs") | yorgen (AustralWaves) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `yorgen-night-river-crickets-and-frogs.ogg` |
+| [Ocean Surf](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) ("Ocean Surf Chuburna") | yorgen (AustralWaves) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `yorgen-ocean-surf.ogg` |
+| [Rainforest Night](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) ("Rainforest Night Guatemala") | yorgen (AustralWaves) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `yorgen-rainforest-night.ogg` |
+| [Flowerbed Fields (Loop)](https://opengameart.org/content/flowerbed-fields-loop) | Zane Little Music | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | `zane-little-music-flowerbed-fields-loop.ogg` |
 
-The CC BY 4.0 tracks are credited with these exact lines:
+The CC BY tracks are credited with these exact lines:
 
+- "Crystal Cave + Mysterious Ambience (seamless loop)" by cynicmusic, pixelsphere.org / The Cynic Project (https://opengameart.org/content/crystal-cave-mysterious-ambience-seamless-loop), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/)
 - "Dances and Dames" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 - "Deadly Roulette" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 - "Lobby Time" Kevin MacLeod (incompetech.com), licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

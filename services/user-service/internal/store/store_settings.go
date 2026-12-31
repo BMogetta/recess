@@ -96,7 +96,7 @@ type PlayerSettingMap struct {
 	// Game sounds are fixed per game and not affected.
 	UISoundProfile *string `json:"ui_sound_profile,omitempty"`
 	// LobbyMusic picks the background music outside a game: a lobby music
-	// profile ("tavern", "lounge") or "off". Game music is fixed per game.
+	// profile ("tavern", "lounge", "retro", "nature") or "off". Game music is fixed per game.
 	LobbyMusic *string `json:"lobby_music,omitempty"`
 
 	// Gameplay
@@ -134,7 +134,9 @@ const (
 // default, so clients that validate responses against the schema keep
 // working. Keep in step with the lobby_music enum in
 // shared/schemas/defs/player_setting_map.json.
-var lobbyMusicValues = map[string]bool{"tavern": true, "lounge": true, "off": true}
+var lobbyMusicValues = map[string]bool{
+	"tavern": true, "lounge": true, "retro": true, "nature": true, "off": true,
+}
 
 // Allowed values for AllowGameInvites.
 const (

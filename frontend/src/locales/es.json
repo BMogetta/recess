@@ -85,6 +85,8 @@
     "lobbyMusicDescription": "Suena fuera de las partidas. Cada juego tiene su propia música.",
     "lobbyMusicTavern": "Taberna",
     "lobbyMusicLounge": "Salón",
+    "lobbyMusicRetro": "Retro",
+    "lobbyMusicNature": "Naturaleza",
     "lobbyMusicOff": "Sin música",
     "muteAll": "Silenciar todo",
     "muteAllDescription": "Desactivar todo el audio",

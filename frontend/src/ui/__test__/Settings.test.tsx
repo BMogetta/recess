@@ -606,6 +606,8 @@ describe('preferences', () => {
     ).toEqual([
       ['tavern', 'Tavern'],
       ['lounge', 'Lounge'],
+      ['retro', 'Retro'],
+      ['nature', 'Nature'],
       ['off', 'No music'],
     ])
     await act(async () => {
