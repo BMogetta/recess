@@ -119,14 +119,6 @@ func (s *PGStore) GetPlayerByUsername(ctx context.Context, username string) (Pla
 	return scanPlayer(row)
 }
 
-func (s *PGStore) UpdatePlayerAvatar(ctx context.Context, id uuid.UUID, avatarURL string) error {
-	_, err := s.pool.Exec(ctx,
-		`UPDATE players SET avatar_url = $1 WHERE id = $2`,
-		avatarURL, id,
-	)
-	return fmt.Errorf("UpdatePlayerAvatar: %w", err)
-}
-
 func (s *PGStore) SoftDeletePlayer(ctx context.Context, id uuid.UUID) error {
 	_, err := s.pool.Exec(ctx,
 		`UPDATE players SET deleted_at = NOW() WHERE id = $1`,

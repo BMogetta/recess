@@ -122,8 +122,7 @@ func (f *FakeStore) GetPlayerByUsername(_ context.Context, username string) (sto
 	return store.Player{}, ErrNotFound
 }
 
-func (f *FakeStore) UpdatePlayerAvatar(_ context.Context, _ uuid.UUID, _ string) error { return nil }
-func (f *FakeStore) SoftDeletePlayer(_ context.Context, _ uuid.UUID) error             { return nil }
+func (f *FakeStore) SoftDeletePlayer(_ context.Context, _ uuid.UUID) error { return nil }
 
 // --- Rooms -------------------------------------------------------------------
 
