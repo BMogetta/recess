@@ -104,6 +104,3 @@ func RoomChannelKey(roomID uuid.UUID) string {
 func PlayerChannelKey(playerID uuid.UUID) string {
 	return fmt.Sprintf("ws:player:%s", playerID)
 }
-
-// BroadcastChannelKey is the Redis pub/sub channel for admin broadcast messages.
-const BroadcastChannelKey = "ws:broadcast"

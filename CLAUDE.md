@@ -134,7 +134,7 @@ All traffic from the frontend goes through **Traefik** (reverse proxy). There is
 
 - **gRPC + Protobuf** — synchronous calls where the caller needs a response (e.g., match-service → rating-service to fetch a player's MMR when they join the ranked queue). Proto definitions live in `shared/proto/`.
 
-- **Redis Streams** — async fan-out events: one publisher, multiple consuming services, each service consumes once across its replicas via a consumer group. Used for `game.session.finished` (rating + user) and `player.banned` (auth + match + notification). Stream name = event name; one consumer group per consuming service. Producer + consumer helpers in `shared/streams/`.
+- **Redis Streams** — async fan-out events: one publisher, multiple consuming services, each service consumes once across its replicas via a consumer group. Used for `game.session.finished` (rating + user + match) and `player.banned` (auth + match + notification). Stream name = event name; one consumer group per consuming service. Producer + consumer helpers in `shared/streams/`.
 
 - **Asynq** — async point-to-point tasks: one producer, one consuming service. Used for game-server timers (turn timeouts), match-service expiry, `bot:activate:{botID}` (match → bot-runner), `notification:friendship-*` / `notification:achievement-unlocked` (user → notification), `audit:record` (game-server and chat-service → user-service, enqueued from a transactional outbox in `shared/taskoutbox`). Built-in retry, scheduling, DLQ. Tasks live on per-service queues (`game`, `match`, `notification`, `user`), except bot activations, which use one queue per bot (`bot-activate:{botID}`) because an Asynq server consumes every task in the queues it serves.
 

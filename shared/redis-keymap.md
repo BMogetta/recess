@@ -16,13 +16,14 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 | `presence:`       | STRING        | 30s (sliding)| presence         |
 | `timer:session:`  | Asynq task ID | = turn limit | runtime (queue `game`) |
 | `timer:ready:`    | Asynq task ID | 60s          | runtime (queue `game`) |
+| `queue:expiry:`   | Asynq task ID | 30s          | queue (queue `match`) |
 | `events:session:` | STREAM        | none (manual)| events           |
 | `game.session.finished`, `player.banned` | STREAM | MAXLEN ~10000 | shared/streams (see "Streams and consumer groups") |
 | `{stream}.dlq`    | STREAM        | MAXLEN ~10000| shared/streams (see contracts.md, "Queue and DLQ visibility") |
 | `dedup:match-service:` | STRING   | 24h          | match-service `player.banned` consumer |
 | `asynq:`          | Asynq layout  | per task     | Asynq (see "Asynq keys") |
 | `queue:ranked`    | ZSET          | none         | queue            |
-| `queue:meta:`     | HASH          | 10m (max wait) | queue          |
+| `queue:meta:`     | HASH          | 10m since last (re)enqueue | queue |
 | `queue:pending:`  | HASH          | 30s          | queue            |
 | `queue:shadow:`   | HASH          | 10m          | queue            |
 | `queue:player_match:` | STRING    | 60s          | queue            |
@@ -31,19 +32,18 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 | `queue:ban:`      | STRING        | ban duration | queue            |
 | `queue:banned:`   | STRING        | min(ban, 15m)| queue            |
 | `queue:lock`      | STRING        | 4s           | queue            |
-| `queue:backfill:` | STRING       | 2m           | bot backfill     |
+| `queue:backfill:` | STRING        | 2m           | queue (backfill) |
 | `queue:ttm:`      | LIST          | 24h (sliding)| queue            |
-| `bot:known`       | SET           | none         | bot backfill     |
-| `bot:available`   | SET           | none         | bot backfill     |
+| `bot:known`       | SET           | none         | bot-runner (writer), match-service (reader) |
+| `bot:available`   | SET           | none         | bot-runner and match-service |
 | `ws:room:`        | PUB/SUB chan  | ephemeral    | ws hub           |
 | `ws:player:`      | PUB/SUB chan  | ephemeral    | ws hub           |
 | `player.session.revoked`, `admin.broadcast.sent`, `player.unbanned` | PUB/SUB chan | ephemeral | service events (see "Service Pub/Sub channels") |
 | `asynq:cancel`    | PUB/SUB chan  | ephemeral    | Asynq            |
-| `rl:`             | ZSET          | sliding      | ratelimit        |
-| `rl:auth:`        | ZSET          | sliding      | ratelimit        |
-| `rl:move:`        | ZSET          | sliding      | ratelimit        |
+| `rl:`             | ZSET          | sliding      | game-server ratelimit |
+| `rl:move:`        | ZSET          | sliding      | game-server ratelimit |
 | `session:revoked:` | STRING       | 17m (access token TTL + 2m) | auth, user (writers); shared/middleware (reader) |
-| `rl:admin:`       | HASH          | the action's window (1h) | shared/middleware (user, game, chat) |
+| `rl:admin:`       | HASH          | 1h           | shared/middleware (user, game, chat) |
 
 ---
 
@@ -52,10 +52,15 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 ### `presence:{player_id}`
 - **Type:** STRING
 - **Value:** `"1"`
-- **TTL:** 30s, refreshed on every WebSocket ping/pong cycle
-- **Set by:** `presence.Store.Set()` on WS connect and each pong
-- **Deleted by:** `presence.Store.Del()` on WS disconnect
-- **Read by:** `presence.Store.IsOnline()`, `presence.Store.ListOnline()`
+- **TTL:** 30s, refreshed every 15s by each participant connection's
+  heartbeat ticker (`heartbeatPeriod`), not by ping/pong
+- **Set by:** `presence.Store.Set()` when a participant (not a spectator)
+  joins a room socket, and on each heartbeat
+- **Deleted by:** `presence.Store.Del()` when a participant disconnects and
+  has no other participant connection in that room
+- **Read by:** ws-gateway `presence.Store.ListOnline()` (`MGET`, presence
+  snapshots and `GET /api/v1/presence`); game-server `SCAN presence:*` for
+  the admin online count
 - **Purpose:** Lightweight online indicator. Expires naturally if the server
   crashes mid-session without sending a disconnect event. The key is set
   whatever the player's "show online status" setting: ws-gateway applies the
@@ -66,7 +71,8 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 ---
 
 ### `timer:session:{session_id}:{move_count}`
-- **Type:** Asynq task ID (stored by Asynq under `asynq:{game}:t:<task_id>`)
+- **Type:** Asynq task ID (task type `timer:turn`, stored by Asynq under
+  `asynq:{game}:t:<task_id>`)
 - **Payload:** `{"session_id": "...", "move_count": N}`
 - **Delay:** Turn timeout (or the resume penalty after a pause)
 - **Set by:** `AsynqTimer.Schedule()` / `ScheduleIn()` when a turn starts
@@ -103,16 +109,19 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 
 ### `events:session:{session_id}`
 - **Type:** STREAM
-- **TTL:** None — deleted manually after bulk-flush to Postgres
+- **TTL:** None. Deleted once the events are persisted to Postgres
 - **Appended by:** `events.Store.Append()` → `XADD events:session:{id} * ...`
-- **Read by:** `events.Store.Flush()` → bulk-inserts to `session_events` table
-- **Deleted by:** `events.Store.Flush()` after successful Postgres insert
+- **Read by:** `events.Store.Persist()` (`XRANGE`, then bulk insert into
+  `session_events`); `events.Store.Read()` (`EXISTS`, then `XRANGE` while
+  the session is live, Postgres afterwards)
+- **Deleted by:** `events.Store.Persist()` after the Postgres insert
 - **Fields per entry:**
   ```
-  event_type   string    e.g. "move_made", "turn_timeout", "game_finished"
-  player_id    string    UUID or empty string for system events
+  session_id   string    UUID
+  type         string    e.g. "move_applied", "turn_timeout", "game_over"
+  player_id    string    UUID; omitted for system events
   payload      string    JSON-encoded event payload
-  occurred_at  string    RFC3339 timestamp
+  occurred_at  string    RFC3339Nano timestamp
   ```
 - **Purpose:** Low-latency event log while the session is live. Acts as a
   buffer between the hot write path and Postgres. The `stream_id` (Redis
@@ -131,9 +140,13 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
   match, in a ranked session or platform-banned) and the re-queue of a
   player whose proposal fell through
 - **Deleted by:** `Dequeue()` (Lua, together with the metadata), the proposal
-  script, the eviction of an expired entry, and the `player.banned` consumer
-- **Read by:** `proposeMatches()` → `ZRANGE ... WITHSCORES` snapshot fed to the
-  in-memory matchmaker; `BackfillScan()`
+  script, the eviction of an expired entry, the `player.banned` consumer,
+  `BackfillScan` when it releases a stale reservation whose bot is queued,
+  and `ResetPlayer()` (`TEST_MODE` only)
+- **Read by:** `Enqueue()` (`ZSCORE`, already queued); `proposeMatches()` →
+  `ZRANGE ... WITHSCORES` snapshot fed to the in-memory matchmaker;
+  `BackfillScan()`; bot-runner (`ZSCORE`, drops an activation whose human
+  left the queue)
 - **Purpose:** Matchmaking pool ordered by MMR.
 - **Note:** A player's position can be checked with `ZRANK queue:ranked {player_id}`.
 
@@ -141,9 +154,11 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 
 ### `queue:meta:{player_id}`
 - **Type:** HASH
-- **TTL:** 10 minutes (`QueueMetaTTL`), set at enqueue and not refreshed. It
-  is the maximum wait: the next tick after it expires removes the
-  `queue:ranked` entry and sends `queue_left` with reason `queue_timeout`.
+- **TTL:** 10 minutes (`QueueMetaTTL`), set by the enqueue script on every
+  enqueue and re-queue, so a re-queue keeps `joined_at` but restarts the TTL.
+  It is the maximum wait since the last (re)enqueue: the next tick after it
+  expires removes the `queue:ranked` entry and sends `queue_left` with
+  reason `queue_timeout`.
   This bounds entries left by players who closed the app without leaving.
 - **Fields:**
   ```
@@ -300,8 +315,11 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 - **Value:** member = `{player_id}` (UUID) for every bot-runner instance currently up
 - **TTL:** None — bot-runner removes itself via `SREM` on graceful shutdown
 - **Set by:** bot-runner at startup (`--mode=backfill`)
-- **Read by:** `queue.Service.BackfillScan` — anything in `queue:ranked` that
-  is NOT in `bot:known` is treated as a human.
+- **Read by:** match-service: `BackfillScan` and the matchmaking tick
+  (`SMEMBERS`; anything in `queue:ranked` that is NOT in `bot:known` is
+  treated as a human), and `SISMEMBER` in the re-queue path (a bot is not
+  re-queued), `markInSession` (no in-session guard for bots) and the
+  time-to-match sampler (bots are skipped).
 - **Purpose:** Lets match-service classify queued IDs without hitting Postgres
   on every tick. A stale entry (bot-runner killed ungracefully and never
   restarted) is never activated again, since the bot is not in
@@ -323,10 +341,14 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
   - bot-runner after a match ends, or after dropping a stale activation
   - bot-runner's reconciler, every 30s: an idle bot with no activation queued
     that has been missing from the set for over a minute re-adds itself
+  - match-service, putting a claimed bot back when its activation cannot be
+    recorded or enqueued
 - **Deleted by:**
   - `BackfillScan` (SREM when the bot is activated — doubles as an atomic claim)
   - bot-runner on graceful shutdown
-- **Read by:** `BackfillScan` — candidate pool for closest-MMR pick.
+- **Read by:** `BackfillScan` (`SMEMBERS`, candidate pool for the
+  closest-MMR pick, and `SISMEMBER` when releasing stale reservations);
+  bot-runner's reconciler (`SISMEMBER`).
 - **Invariant:** `bot:available ⊆ bot:known`. A bot is never in `available`
   without also being in `known`; the scan relies on this to count active bots
   as `SCARD(known) - SCARD(available)`.
@@ -379,6 +401,19 @@ ws-gateway `presence/`, `hub/` and `consumer/`, and in `shared/`:
 - **Read by:** the same consumer (`EXISTS`) before handling an event
 - **Purpose:** Skips a late redelivery of a ban that was already applied, so
   it cannot dequeue a player who was unbanned and queued again since.
+
+---
+
+### `queue:expiry:{match_id}`
+- **Type:** Asynq task ID (task type `queue:match_expiry`, queue `match`,
+  stored under `asynq:{match}:t:<task_id>`)
+- **Payload:** `{"match_id": "..."}`
+- **Delay:** 30s (`ConfirmationWindowSecs`). `MaxRetry` 3
+- **Set by:** the proposal path, once per proposal
+- **Deleted by:** accept and decline, which cancel it
+- **Read by:** `queue.Service.HandleMatchExpiry` when it fires
+- **Purpose:** Resolves a proposal whose confirmation window passed (see
+  `queue:shadow:`).
 
 ---
 
@@ -435,10 +470,6 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
 | `admin.broadcast.sent` | user-service | ws-gateway (every replica) |
 | `player.unbanned` | user-service | none today |
 
-`shared/ws.BroadcastChannelKey` (`ws:broadcast`) is declared but nothing
-publishes or subscribes to it; admin broadcasts go through
-`admin.broadcast.sent`.
-
 ---
 
 ### `ws:room:{room_id}` (Pub/Sub channel)
@@ -465,19 +496,23 @@ publishes or subscribes to it; admin broadcasts go through
 - **Subscribed by:** ws-gateway, one goroutine per player on WS connect
 - **Purpose:** Direct messages to a specific player's WebSocket connection
   (notifications, match found alerts, DM pings) across server instances.
+- **Format:** the raw client event JSON, with an optional leading `_trace`
+  key that ws-gateway strips before forwarding (`ws.NewPlayerMessage`,
+  `ws.DecodePlayerMessage`).
 
 ---
 
-### `rl:{ip}` / `rl:auth:{ip}` / `rl:move:{ip}`
+### `rl:{ip}` / `rl:move:{ip}`
 - **Type:** ZSET (sliding window log)
-- **TTL:** Window duration (`PEXPIRE` set on each request)
+- **TTL:** Window duration (1 min), `PEXPIRE` set on each admitted request;
+  a rejected request adds no entry and does not refresh it
 - **Script:** Lua atomic sliding window — removes old entries, counts current,
   rejects if over limit, adds new entry.
 - **Namespaces:**
-  - `rl:{ip}` — global per-IP rate limit
-  - `rl:auth:{ip}`: reserved for a stricter limit on auth endpoints; not
-    implemented (auth-service relies on the Traefik rate limit)
-  - `rl:move:{ip}` — per-IP limit on game move submissions
+  - `rl:{ip}`: game-server global per-IP limit, 100 requests per minute
+  - `rl:move:{ip}`: game-server per-IP limit on move submissions
+    (`POST /sessions/{id}/move`), 60 per minute
+- **IP:** taken from the request's `RemoteAddr`
 - **Headers set on response:** `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
   `X-RateLimit-Reset`
 
@@ -485,7 +520,8 @@ publishes or subscribes to it; admin broadcasts go through
 
 ### `rl:admin:{action}:{actor_id}`
 - **Type:** HASH, `t` = tokens left (float), `ts` = last refill (Unix ms)
-- **TTL:** the action's window (1h by default), reset on every use
+- **TTL:** 1h (the bucket window is fixed; only the per-action limit is
+  configurable, `ADMIN_RATE_LIMIT_<ACTION>_PER_HOUR`), reset on every use
 - **Refund:** a 5xx answer from a handler that called
   `sharedmw.MarkRefundable` (it failed before any side effect) adds the
   token back (`t + 1`, capped at the limit; `ts` unchanged). A missing hash
@@ -518,30 +554,6 @@ publishes or subscribes to it; admin broadcasts go through
 - **Purpose:** Immediate revocation. Without it an access token keeps working
   until it expires even after its family was revoked in `player_sessions`.
 - **Example:** `session:revoked:2f0c6c8e-5d0a-4a43-9e57-0b1f8f7f5b11`
-
----
-
-## Keys to add for new features
-
-These keys don't exist yet but will be needed as you implement the new
-schema domains.
-
-### `queue:tournament:{tournament_id}` — future
-- **Type:** ZSET or LIST depending on tournament format
-- **Purpose:** Tournament bracket queue, separate from ranked queue.
-
-### `leaderboard:{game_id}` — future
-- **Type:** ZSET
-- **Value:** member = `{player_id}`, score = `display_rating`
-- **TTL:** None, updated on each ranked game end
-- **Purpose:** `ZREVRANGE leaderboard:tictactoe 0 9` for instant top-10.
-  Currently the leaderboard reads from Postgres `ratings` table directly.
-  Fine for now, but a Redis mirror is the standard approach at scale.
-
-### `unread:dm:{player_id}` — future (optional)
-- **Type:** STRING (counter) or HASH (per-sender counts)
-- **Purpose:** Fast unread DM badge count without a Postgres COUNT query
-  on every page load. Currently served from DB.
 
 ---
 

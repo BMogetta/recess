@@ -8,23 +8,24 @@ and what stays internal to each service.
 ## Communication model
 
 ```
-Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
-                                         │
-          ┌──────────────────────────────┼──────────────────────────────┐
-          ▼              ▼               ▼              ▼               ▼
-    auth-service   game-server     user-service   rating-service  notification-service
-                    gRPC :9080      gRPC :9082     gRPC :9085
-                    ┌────┴─────┐
-                    ▼          ▼
-              match-service  ws-gateway
-                    │
-              rating-service (gRPC :9085)
-         ─────────────────────────────────────────────
-                       Async transports
-         ─────────────────────────────────────────────
-   Streams (fan-out)   Asynq (point-to-point)        Pub/Sub (replica fan-out + per-connection)
-        │                       │                                 │
-   rating, user      bot-runner, notification, user     ws-gateway (service + per-conn)
+Frontend  <---- REST/JSON ---->  Traefik  ---->  every service's HTTP port
+
+gRPC (caller -> server)
+  match-service         -> rating-service :9085   (RatingService)
+  match-service         -> game-server    :9080   (LobbyService, GameService)
+  ws-gateway            -> game-server    :9080   (GameService)
+  ws-gateway, chat-service, notification-service,
+  game-server, rating-service
+                        -> user-service   :9082   (UserService)
+
+Async (Redis)
+  Streams  game-server, user-service   -> rating, user, match, auth, notification
+  Asynq    game-server, match-service, user-service, chat-service
+                                       -> game-server, match-service, bot-runner,
+                                          notification-service, user-service
+  Pub/Sub  auth-service, user-service  -> ws-gateway (service consumer)
+           game-server, ws-gateway, match-service, chat-service,
+           notification-service        -> ws-gateway hub (ws:room:*, ws:player:*)
 ```
 
 **Communication layers:**
@@ -40,18 +41,26 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 
 ## Traefik routing
 
+Rules are the `traefik.http.routers.*` labels in `docker-compose*.yml`;
+`scripts/test-routing.sh` checks them.
+
 | Priority | Path pattern | Service |
 |----------|-------------|---------|
-| 150 | `/ws/*` | ws-gateway |
-| 100 | `/auth/*` (except `/auth/bot-login`, internal only), `/api/v1/me` | auth-service |
-| 50 | `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|settings)` | user-service |
-| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports)` | user-service |
-| 50 | `/api/v1/rooms/{id}/messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |
+| 200 | `/otlp` | otel-collector (browser telemetry) |
+| 150 | `/ws` | ws-gateway |
+| 100 | `/auth` (except `/auth/bot-login`, internal only) | auth-service |
+| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|settings)`, `/api/v1/achievements/definitions` | user-service |
+| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports\|broadcast\|audit-logs)` | user-service |
+| 50 | `/api/v1/rooms/...` paths containing `messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |
+| 50 | `/api/v1/presence` | ws-gateway |
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service |
 | 50 | `/api/v1/players/{id}/notifications`, `/api/v1/notifications/*` | notification-service |
-| 50 | `/api/v1/queue/*` | match-service |
-| 10 | `/api/*` (catchall) | game-server |
+| 50 | `/api/v1/queue` | match-service |
+| 10 | `/api` (catchall) | game-server |
 | 1 | `/` (catchall) | frontend |
+
+Grafana and Unleash are routed by host (`GRAFANA_HOST`, `UNLEASH_HOST`), not
+by path.
 
 ### Health probes (HTTP, every service)
 
@@ -131,7 +140,8 @@ the room's player list.
 
 ### `rating.v1.RatingService`
 **Owner:** rating-service
-**Callers:** match-service (queue, before enqueue to fetch MMR)
+**Callers:** match-service (`GetRating`). `GetRatings` and `GetLeaderboard`
+have no caller today.
 
 ```protobuf
 rpc GetRating(GetRatingRequest)           returns (GetRatingResponse)
@@ -141,7 +151,7 @@ rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse)
 
 A player with no rated games in that game gets the default rating (MMR
 1500, 0 games), not an error. Database failures return `Internal`.
-`GetLeaderboard` has no caller today and always excludes bots.
+`GetLeaderboard` always excludes bots.
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
@@ -160,7 +170,18 @@ proposal and make no call.
 
 ### `user.v1.UserService`
 **Owner:** user-service
-**Callers:** game-server, ws-gateway, chat-service, notification-service, rating-service
+**Callers:**
+
+| RPC | Callers |
+|---|---|
+| `CheckBan` | ws-gateway |
+| `GetFriendship` | none today |
+| `GetMutes` | none today |
+| `AcceptFriendRequest` | notification-service |
+| `GetPresenceVisibility` | ws-gateway |
+| `CanInviteToGame` | none today (see below) |
+| `CanSendDirectMessage` | chat-service |
+| `GetAvatars` | game-server, chat-service, rating-service (through `avatar.Lookup`) |
 
 ```protobuf
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
@@ -186,8 +207,8 @@ validates). Database failures return `Internal`. Callers use
 `avatar.Lookup` in `shared/avatar`, which deduplicates, applies a 1 s
 timeout, drops specs that fail validation and splits above 500 IDs.
 
-**CheckBan — when:** ws-gateway checks ban status before upgrading a
-WebSocket connection. Synchronous because an upgrade cannot proceed for
+**CheckBan, when:** ws-gateway checks ban status before upgrading a
+WebSocket connection (room and player sockets). Synchronous because an upgrade cannot proceed for
 a banned player.
 
 **GetPresenceVisibility.** Called when ws-gateway is about to show a player
@@ -251,24 +272,30 @@ WS event payload.
 
 ### `game.v1.GameService`
 **Owner:** game-server
-**Callers:** match-service, ws-gateway
+**Callers:** match-service (`StartSession`), ws-gateway (`IsParticipant`,
+`GetRoomPlayers`). `GetMoveLog` has no caller today.
 
 ```protobuf
 rpc StartSession(StartSessionRequest)         returns (StartSessionResponse)
 rpc GetMoveLog(GetMoveLogRequest)             returns (GetMoveLogResponse)
 rpc IsParticipant(IsParticipantRequest)       returns (IsParticipantResponse)
+rpc GetRoomPlayers(GetRoomPlayersRequest)     returns (GetRoomPlayersResponse)
 ```
 
 **StartSession — when:** Both players accept a match. match-service calls
 this after `CreateRankedRoom` to get the session_id for the `match_ready`
 WS event. Synchronous.
 
-**GetMoveLog — when:** replay-service fetches the ordered move list to
-serve a replay. Synchronous.
+**GetMoveLog:** returns the ordered move list of a session. Served, but no
+service calls it (the proto comment names a replay-service that does not
+exist).
 
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
 directly. Synchronous because the upgrade decision depends on it.
+
+**GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
+of a room on connect. Returns the seated player IDs ordered by seat.
 
 **Proto file:** `shared/proto/game/v1/game.proto`
 
@@ -295,7 +322,7 @@ Producer + Worker helpers live in `shared/streams/`.
 | Group | Action |
 |---|---|
 | `rating-service` | Update `ratings` + `rating_history` (ranked only) |
-| `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
+| `user-service` | Evaluate achievement progress, persist it and enqueue `notification:achievement-unlocked` through `users.task_outbox` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
 **Payload:** session_id, result_id, room_id, game_id, mode, ended_by
@@ -466,7 +493,12 @@ row's `created_at` is the payload's `occurred_at`.
   proposal whose 30s confirmation window passed. Payload `{"match_id"}`,
   task ID `queue:expiry:<match_id>`, MaxRetry 3; cancelled when the match is
   accepted or declined.
-- `runtime:turn-timeout`, `runtime:ready-timeout` — game-server internal: turn timers
+- `timer:turn` and `timer:ready` (queue `game`): game-server internal turn
+  and ready-handshake timers. Payload `{"session_id", "move_count"}`
+  (`move_count` only on turn timers). Task IDs
+  `timer:session:<session_id>:<move_count>` (one per turn, so the next
+  turn's timer can be enqueued from the expiring one's handler) and
+  `timer:ready:<session_id>`.
 
 ---
 
@@ -561,9 +593,8 @@ Known gaps (producers that do not inject yet, so their consumers start a new
 trace): game-server turn/ready timers and match-service match expiry (the
 enqueue sites and the timer handlers have no request context to pass),
 match-service `bot:activate:*` (enqueued from a background tick; bot-runner
-runs no tracing), chat-service player-channel events (their envelope is
-forwarded to clients as is), and the ws-gateway `ws.connection` span, which
-is not linked to the upgrade request.
+runs no tracing), and the ws-gateway `ws.connection` span, which is not
+linked to the upgrade request.
 
 ### Queue and DLQ visibility
 
@@ -691,7 +722,7 @@ protoc \
 4. **Never reuse a field name with a different type.**
 5. **Changing the transport** (Pub/Sub → Streams → Asynq) — coordinated
    migration, lockstep across publisher and all consumers in a single PR
-   per channel. See P3.6 in `ROADMAP.md` for the playbook.
+   per channel.
 
 For Protobuf: field numbers are the contract, not names. Never reuse a
 field number. Adding fields with new numbers is always safe.
