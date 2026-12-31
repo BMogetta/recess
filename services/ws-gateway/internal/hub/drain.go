@@ -13,10 +13,10 @@ import (
 // the last close was sent.
 const drainPoll = 20 * time.Millisecond
 
-// drainLinger bounds the wait for sockets to finish closing after the last
-// close frame: WritePump closes the connection right after the frame, so
-// this only covers a pump blocked on a slow write.
-const drainLinger = writeWait
+// drainLinger bounds the wait for sockets to finish closing after the
+// window: WritePump closes the connection right after the close frame, so
+// this only covers a slow write or a handshake that was mid-flight.
+const drainLinger = 3 * time.Second
 
 // Draining reports whether Drain has started. A draining replica fails
 // readiness and refuses new sockets so reconnects land on other replicas.
@@ -59,16 +59,19 @@ func (h *Hub) Drain(ctx context.Context, window time.Duration) {
 		c.closeWith(sharedws.CloseServiceRestart, "service_restart")
 	}
 
-	// Sockets accepted after the snapshot (before the handlers saw the
-	// draining flag) get the same close.
-	for _, c := range h.allClients() {
-		c.closeWith(sharedws.CloseServiceRestart, "service_restart")
-	}
-
 	deadline := start.Add(window + drainLinger)
 	ticker := time.NewTicker(drainPoll)
 	defer ticker.Stop()
-	for h.ConnCount() > 0 && time.Now().Before(deadline) {
+	for {
+		// Sockets whose handshake passed the draining check before the
+		// flag was set register late: close them too (closeWith is
+		// idempotent).
+		for _, c := range h.allClients() {
+			c.closeWith(sharedws.CloseServiceRestart, "service_restart")
+		}
+		if h.ConnCount() == 0 || !time.Now().Before(deadline) {
+			return
+		}
 		select {
 		case <-ticker.C:
 		case <-ctx.Done():

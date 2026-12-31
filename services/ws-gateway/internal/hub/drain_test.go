@@ -121,3 +121,36 @@ func TestDrain_CancelClosesTheRestAtOnce(t *testing.T) {
 		}
 	}
 }
+
+// A handshake that passed the draining check just before Drain started
+// registers after the closes went out; Drain must still close it.
+func TestDrain_ClosesSocketsThatRegisterLate(t *testing.T) {
+	h := New(nil)
+	playerID := uuid.New()
+	if !h.AcquireConn(playerID) {
+		t.Fatal("acquire")
+	}
+
+	done := make(chan struct{})
+	go func() {
+		h.Drain(context.Background(), 50*time.Millisecond)
+		close(done)
+	}()
+	for !h.Draining() {
+		time.Sleep(time.Millisecond)
+	}
+
+	c := newTestClient(h, uuid.Nil, playerID, false)
+	h.SubscribePlayer(playerID, c)
+	if code := closeCodeOf(t, c, 2*time.Second); code != sharedws.CloseServiceRestart {
+		t.Fatalf("late client closed with %d", code)
+	}
+	h.UnsubscribePlayer(playerID, c)
+	h.ReleaseConn(playerID)
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("drain did not return once the late socket left")
+	}
+}

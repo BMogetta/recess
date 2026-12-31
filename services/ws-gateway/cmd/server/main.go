@@ -166,7 +166,7 @@ func main() {
 	// Drain: fail readiness, refuse new sockets and close the open ones with
 	// CloseServiceRestart spread over the window, so clients reconnect to
 	// other replicas a few at a time. The pod's termination grace period
-	// must cover the window plus the HTTP shutdown below.
+	// must cover the window plus 20s (drain linger, HTTP and telemetry shutdown).
 	window := time.Duration(config.EnvInt("WS_DRAIN_WINDOW_SECONDS", 10)) * time.Second
 	slog.Info("draining ws-gateway", "connections", h.ConnCount(), "window", window)
 	h.Drain(context.Background(), window)
