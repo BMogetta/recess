@@ -287,7 +287,7 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (JoinResult, 
 	if err == nil {
 		return JoinResult{}, ErrAlreadyQueued
 	}
-	if err != redis.Nil {
+	if !errors.Is(err, redis.Nil) {
 		return JoinResult{}, fmt.Errorf("Enqueue: zscore: %w", err)
 	}
 	pending, err := s.rdb.Exists(ctx, playerMatchKey(playerID)).Result()
@@ -1106,7 +1106,7 @@ func isDeleteFailure(err error) bool {
 }
 
 // HandleMatchExpiry is the Asynq handler for match expiry tasks.
-func (s *Service) HandleMatchExpiry(_ context.Context, task *asynq.Task) error {
+func (s *Service) HandleMatchExpiry(ctx context.Context, task *asynq.Task) error {
 	var p struct {
 		MatchID string `json:"match_id"`
 	}
@@ -1118,8 +1118,9 @@ func (s *Service) HandleMatchExpiry(_ context.Context, task *asynq.Task) error {
 		return fmt.Errorf("invalid match_id: %w", err)
 	}
 	// A Redis error leaves the proposal unresolved; returning it lets Asynq
-	// retry. The claim is atomic, so a retry cannot act twice.
-	return s.handleMatchExpiry(context.Background(), matchID)
+	// retry. The claim is atomic, so a retry cannot act twice. The task's
+	// cancellation is dropped so a shutdown does not cut the penalties short.
+	return s.handleMatchExpiry(context.WithoutCancel(ctx), matchID)
 }
 
 // handleMatchExpiry resolves a proposal whose confirmation window passed.
@@ -1194,7 +1195,7 @@ type BanInfo struct {
 // BanStatus returns the current ban status for a player.
 func (s *Service) BanStatus(ctx context.Context, playerID uuid.UUID) (BanInfo, error) {
 	val, err := s.rdb.Get(ctx, banKey(playerID)).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return BanInfo{Banned: false}, nil
 	}
 	if err != nil {

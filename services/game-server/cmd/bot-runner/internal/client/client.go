@@ -351,11 +351,12 @@ func (c *Client) dialWSOnce(ctx context.Context, path string) (*websocket.Conn, 
 
 	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
 	conn, resp, err := dialer.DialContext(ctx, u.String(), header)
+	status := 0
+	if resp != nil {
+		status = resp.StatusCode
+		_ = resp.Body.Close()
+	}
 	if err != nil {
-		status := 0
-		if resp != nil {
-			status = resp.StatusCode
-		}
 		return nil, status, fmt.Errorf("dial %s (status %d): %w", path, status, err)
 	}
 	return conn, http.StatusSwitchingProtocols, nil

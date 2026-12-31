@@ -52,7 +52,7 @@ func (s *Store) ListOnline(ctx context.Context, playerIDs []uuid.UUID) (map[uuid
 
 	result := make(map[uuid.UUID]bool, len(playerIDs))
 	for i, v := range vals {
-		result[playerIDs[i]] = v != nil
+		result[playerIDs[i]] = v != nil //nolint:gosec // G602: MGET returns one value per key, and keys has len(playerIDs)
 	}
 	return result, nil
 }

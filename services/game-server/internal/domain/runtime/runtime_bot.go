@@ -212,20 +212,22 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		return
 	}
 
-	go func() {
-		// Use a fresh background context: the HTTP request context that
+	go func() { //nolint:gosec // G118: the turn drops only cancellation; the follow-up wake starts a fresh root on purpose
+		// Drop the caller's cancellation: the HTTP request context that
 		// triggered the human move may already be cancelled by the time
 		// the bot finishes thinking.
-		turnCtx, cancel := context.WithTimeout(context.Background(), botTurnTimeout)
+		turnCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), botTurnTimeout)
 		next, fireNext := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
 		cancel()
-		// The follow-up wake runs even when the turn timed out.
+		// The follow-up wake runs even when the turn timed out. It starts a
+		// fresh context so each bot turn gets its own trace instead of one
+		// trace (and one pinned request context) for the whole game.
 		botCtx := context.Background()
 
 		// A wake during the turn is replayed from the session's current
 		// state, which also covers the next player being a bot.
 		if svc.botTurns.release(sessionID) {
-			svc.WakeBot(botCtx, hub, sessionID)
+			svc.WakeBot(botCtx, hub, sessionID) //nolint:contextcheck // fresh root per bot turn, see botCtx
 			return
 		}
 		// Re-fire if the new current player is also a bot. In rootaccess,
@@ -241,7 +243,7 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		// api_lobby.go:287. Pull it into a shared helper so the rule lives
 		// in one place.
 		if fireNext {
-			svc.MaybeFireBot(botCtx, hub, sessionID, next)
+			svc.MaybeFireBot(botCtx, hub, sessionID, next) //nolint:contextcheck // fresh root per bot turn, see botCtx
 		}
 	}()
 }

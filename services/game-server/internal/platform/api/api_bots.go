@@ -144,7 +144,7 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 		// The seat insert takes the lowest free seat, checking capacity under
 		// a lock on the room so concurrent adds and joins cannot overfill it.
 		var botPlayer store.Player
-		err = st.WithTx(r.Context(), func(tx store.Store) error {
+		err = st.WithTx(r.Context(), func(tx store.Store) error { //nolint:contextcheck // the closure uses r.Context(), the same context WithTx runs on
 			p, err := tx.CreateBotPlayer(r.Context(), username, req.Profile)
 			if err != nil {
 				return fmt.Errorf("%w: %w", errCreateBotPlayer, err)

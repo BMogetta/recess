@@ -10,7 +10,7 @@ import (
 // Variables rather than constants so tests can point them at a fake GitHub.
 var (
 	githubAuthURL  = "https://github.com/login/oauth/authorize"
-	githubTokenURL = "https://github.com/login/oauth/access_token"
+	githubTokenURL = "https://github.com/login/oauth/access_token" //nolint:gosec // G101: a public endpoint URL, not a credential
 	githubUserURL  = "https://api.github.com/user"
 	githubEmailURL = "https://api.github.com/user/emails"
 )

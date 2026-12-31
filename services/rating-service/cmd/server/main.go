@@ -88,7 +88,7 @@ func main() {
 
 	// ── gRPC server ───────────────────────────────────────────────────────────
 	grpcAddr := config.Env("GRPC_ADDR", ":9085")
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		panic(err)
