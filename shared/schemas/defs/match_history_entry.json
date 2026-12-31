@@ -26,7 +26,7 @@
     },
     "team": {
       "type": "object",
-      "description": "Set only for cooperative games. victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.",
+      "description": "Set only for sessions against the game (cooperative games and solo sessions). victory: the team reached the full objective; defeat: the game beat the team or the session was abandoned; completed: the game reached its normal end and the score is the result.",
       "properties": {
         "outcome": { "type": "string", "enum": ["victory", "defeat", "completed"] },
         "score": { "type": "integer", "minimum": 0 },

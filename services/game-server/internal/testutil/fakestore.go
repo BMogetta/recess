@@ -186,7 +186,7 @@ func (f *FakeStore) ListWaitingRooms(_ context.Context, limit, offset int) ([]st
 	defer f.mu.Unlock()
 	var rooms []store.Room
 	for _, r := range f.Rooms {
-		if r.Status == store.RoomStatusWaiting {
+		if r.Status == store.RoomStatusWaiting && r.MaxPlayers != 1 {
 			rooms = append(rooms, r)
 		}
 	}
@@ -205,7 +205,7 @@ func (f *FakeStore) CountWaitingRooms(_ context.Context) (int, error) {
 	defer f.mu.Unlock()
 	count := 0
 	for _, r := range f.Rooms {
-		if r.Status == store.RoomStatusWaiting {
+		if r.Status == store.RoomStatusWaiting && r.MaxPlayers != 1 {
 			count++
 		}
 	}
@@ -418,6 +418,24 @@ func (f *FakeStore) CreateGameSession(
 	return gs, nil
 }
 
+func (f *FakeStore) CreateSoloGameSession(_ context.Context, roomID uuid.UUID, gameID string, initialState []byte) (store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	gs := store.GameSession{
+		ID:           uuid.New(),
+		RoomID:       roomID,
+		GameID:       gameID,
+		State:        initialState,
+		Mode:         store.SessionModeCasual,
+		ReadyPlayers: []string{},
+		StartedAt:    time.Now(),
+		LastMoveAt:   time.Now(),
+		Solo:         true,
+	}
+	f.Sessions[gs.ID] = gs
+	return gs, nil
+}
+
 func (f *FakeStore) GetGameSession(_ context.Context, id uuid.UUID) (store.GameSession, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -610,7 +628,7 @@ func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSes
 		if gs.FinishedAt != nil || gs.DeletedAt != nil || gs.SuspendedAt != nil {
 			continue
 		}
-		if gs.TurnTimeoutSecs == nil || *gs.TurnTimeoutSecs <= 0 {
+		if !gs.Solo && (gs.TurnTimeoutSecs == nil || *gs.TurnTimeoutSecs <= 0) {
 			continue
 		}
 		result = append(result, gs)

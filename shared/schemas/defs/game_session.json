@@ -20,7 +20,11 @@
     "turn_timeout_secs": { "type": "integer" },
     "last_move_at": { "type": "string", "format": "date-time" },
     "started_at": { "type": "string", "format": "date-time" },
-    "finished_at": { "type": "string", "format": "date-time" }
+    "finished_at": { "type": "string", "format": "date-time" },
+    "solo": {
+      "type": "boolean",
+      "description": "A session one player plays alone against the game. Omitted for table sessions."
+    }
   },
   "required": ["id", "room_id", "game_id", "mode", "move_count", "suspend_count", "ready_players", "last_move_at", "started_at"]
 }

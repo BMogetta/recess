@@ -58,14 +58,15 @@ func init() {
 		// Progress tracks the current streak. Wins advance it; any other
 		// outcome resets to 0 but keeps the achieved tier (checkTierUp
 		// never demotes). A reset on cur.Progress == 0 is a no-op. A
-		// cooperative session is neither a win nor a loss, so it leaves the
-		// streak alone.
-		ComputeProgress: func(cur achievements.Progress, _ events.GameSessionFinished, outcome string) (int, bool) {
+		// session against the game (cooperative or solo) is neither a win
+		// nor a loss, so every outcome of it leaves the streak alone, a
+		// surrender (forfeit) there included.
+		ComputeProgress: func(cur achievements.Progress, evt events.GameSessionFinished, outcome string) (int, bool) {
+			if evt.IsCooperative() || outcome == events.OutcomeCooperative {
+				return cur.Progress, false
+			}
 			if outcome == "win" {
 				return cur.Progress + 1, true
-			}
-			if outcome == events.OutcomeCooperative {
-				return cur.Progress, false
 			}
 			if cur.Progress > 0 {
 				return 0, true

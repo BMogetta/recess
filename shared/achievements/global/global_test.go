@@ -57,3 +57,44 @@ func TestCooperativeOutcome_CountsAsPlayedOnly(t *testing.T) {
 		}
 	}
 }
+
+// A surrender in a session against the game (a cooperative game or a solo
+// run) is a forfeit outcome, but the session is neither a win nor a loss, so
+// it must keep the win streak. A forfeit at a competitive table still resets
+// it.
+func TestWinStreak_SurrenderAgainstTheGameKeepsStreak(t *testing.T) {
+	def, ok := achievements.Get("win_streak")
+	if !ok {
+		t.Fatal("win_streak not registered")
+	}
+	cur := achievements.Progress{Tier: 1, Progress: 4}
+	team := &events.TeamResult{Outcome: "defeat", MaxScore: 25}
+	keep := map[string]events.GameSessionFinished{
+		"cooperative": {GameID: "containmentprotocol", Cooperative: true, Team: team},
+		"solo":        {GameID: "solo", Cooperative: true, Solo: true, Team: team},
+	}
+	for name, evt := range keep {
+		got, changed := achievements.ComputeNewProgress(def, cur, evt, events.OutcomeForfeit)
+		if got != 4 || changed {
+			t.Errorf("%s surrender: progress %d changed %v, want 4 false", name, got, changed)
+		}
+	}
+
+	table := events.GameSessionFinished{GameID: "tictactoe", EndedBy: "forfeit"}
+	if got, changed := achievements.ComputeNewProgress(def, cur, table, events.OutcomeForfeit); got != 0 || !changed {
+		t.Errorf("table surrender: progress %d changed %v, want 0 true", got, changed)
+	}
+}
+
+// A solo run counts as played and never as a win.
+func TestSoloOutcome_CountsAsPlayedOnly(t *testing.T) {
+	evt := events.GameSessionFinished{GameID: "solo", Cooperative: true, Solo: true,
+		Team: &events.TeamResult{Outcome: "victory", Score: 30, MaxScore: 30}}
+	cur := achievements.Progress{Tier: 1, Progress: 4}
+	for key, want := range map[string]int{"games_played": 5, "games_won": 4, "win_streak": 4} {
+		def, _ := achievements.Get(key)
+		if got, _ := achievements.ComputeNewProgress(def, cur, evt, events.OutcomeCooperative); got != want {
+			t.Errorf("%s: progress %d, want %d", key, got, want)
+		}
+	}
+}

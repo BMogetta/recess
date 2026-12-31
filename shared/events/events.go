@@ -71,14 +71,20 @@ type GameSessionFinished struct {
 	DurationSecs int             `json:"duration_secs"`
 	MoveCount    int             `json:"move_count"`
 	Players      []SessionPlayer `json:"players"`
-	// Cooperative marks a session of a cooperative game: every player was on
-	// one team against the game, WinnerID is empty, IsDraw is false, Team
-	// holds the shared result and each player's Outcome is
-	// OutcomeCooperative (OutcomeForfeit for one who surrendered). Omitted
-	// for competitive games, so consumers that predate it see an unknown
-	// outcome string and nothing else changes.
+	// Cooperative marks a session played against the game: a cooperative
+	// game (every player on one team) or a solo session (see Solo).
+	// WinnerID is empty, IsDraw is false, Team holds the shared result and
+	// each player's Outcome is OutcomeCooperative (OutcomeForfeit for one
+	// who surrendered). Omitted for competitive games, so consumers that
+	// predate it see an unknown outcome string and nothing else changes.
 	Cooperative bool        `json:"cooperative,omitempty"`
 	Team        *TeamResult `json:"team,omitempty"`
+	// Solo marks a session one player played alone against the game, under
+	// the game's solo rules. It comes with Cooperative and Team, so a
+	// consumer that only knows cooperative sessions handles it correctly,
+	// except after an admin force-close (EndedByAdmin: aborted, no team, as
+	// for a cooperative game). Omitted for every other session.
+	Solo bool `json:"solo,omitempty"`
 	// SurrenderedPlayerIDs lists the players who surrendered, earliest
 	// first; each one's Outcome is OutcomeForfeit. In a competitive game of
 	// three or more players a surrender removes the player and the others
@@ -87,7 +93,7 @@ type GameSessionFinished struct {
 	SurrenderedPlayerIDs []string `json:"surrendered_player_ids,omitempty"`
 }
 
-// TeamResult is the shared result of a cooperative session.
+// TeamResult is the shared result of a session against the game.
 type TeamResult struct {
 	Outcome  string `json:"outcome"` // "victory" | "defeat" | "completed"
 	Score    int    `json:"score"`
@@ -100,8 +106,9 @@ const (
 	OutcomeLoss    = "loss"
 	OutcomeDraw    = "draw"
 	OutcomeForfeit = "forfeit"
-	// OutcomeCooperative: the player was on the team of a cooperative
-	// session. They did not win or lose on their own; see Team.
+	// OutcomeCooperative: the player played against the game, on the team
+	// of a cooperative session or alone in a solo session. They did not
+	// win or lose; see Team.
 	OutcomeCooperative = "cooperative"
 	// OutcomeAborted: an admin force-closed the session (EndedByAdmin).
 	// Nobody won or lost.
@@ -126,11 +133,12 @@ func (e GameSessionFinished) Aborted() bool {
 	return e.EndedBy == EndedByReadyTimeout || e.EndedBy == EndedByAdmin
 }
 
-// IsCooperative reports whether the session was a cooperative game. It also
-// accepts an event that carries only cooperative outcomes, so a producer that
-// forgets the marker still cannot get a team session rated.
+// IsCooperative reports whether the session was played against the game: a
+// cooperative game or a solo session. It also accepts an event that carries
+// only cooperative outcomes, so a producer that forgets the marker still
+// cannot get a team session rated.
 func (e GameSessionFinished) IsCooperative() bool {
-	if e.Cooperative || e.Team != nil {
+	if e.Cooperative || e.Solo || e.Team != nil {
 		return true
 	}
 	for _, p := range e.Players {

@@ -127,6 +127,9 @@ type GameSession struct {
 	StartedAt       time.Time   `json:"started_at"`
 	FinishedAt      *time.Time  `json:"finished_at,omitempty"`
 	DeletedAt       *time.Time  `json:"deleted_at,omitempty"`
+	// Solo marks a session one player plays alone against the game
+	// (engine.SoloGame), started from a solo room. Never ranked.
+	Solo bool `json:"solo,omitempty"`
 }
 
 type Move struct {
@@ -273,6 +276,8 @@ type Store interface {
 	GetRoom(ctx context.Context, id uuid.UUID) (Room, error)
 	GetRoomByCode(ctx context.Context, code string) (Room, error)
 	UpdateRoomStatus(ctx context.Context, id uuid.UUID, status RoomStatus) error
+	// ListWaitingRooms and CountWaitingRooms cover the rooms open to join:
+	// waiting, and not solo (max_players 1).
 	ListWaitingRooms(ctx context.Context, limit, offset int) ([]Room, error)
 	CountWaitingRooms(ctx context.Context) (int, error)
 	SoftDeleteRoom(ctx context.Context, id uuid.UUID) error
@@ -310,6 +315,9 @@ type Store interface {
 
 	// Game sessions
 	CreateGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte, turnTimeoutSecs *int, mode SessionMode) (GameSession, error)
+	// CreateSoloGameSession creates a solo session: casual mode, no turn
+	// timeout, solo set.
+	CreateSoloGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte) (GameSession, error)
 	GetGameSession(ctx context.Context, id uuid.UUID) (GameSession, error)
 	GetGameResult(ctx context.Context, sessionID uuid.UUID) (GameResult, error)
 	CountPauseVotes(ctx context.Context, sessionID uuid.UUID) (int, error)
@@ -335,7 +343,8 @@ type Store interface {
 	// Returns an error if no finished session exists.
 	GetLastFinishedSession(ctx context.Context, roomID uuid.UUID) (GameSession, error)
 	// ListSessionsNeedingTimer returns active, non-suspended sessions with a
-	// turn timeout configured. Used by TurnTimer.ReschedulePending on startup.
+	// turn timeout configured, plus solo sessions (they have a ready timer
+	// until they start). Used by TurnTimer.ReschedulePending on startup.
 	ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, error)
 	// ListSessionsOnBotTurn returns active, non-suspended casual sessions
 	// whose player on the move is a bot. Used on startup to wake the bot

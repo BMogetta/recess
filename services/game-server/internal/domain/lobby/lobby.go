@@ -36,6 +36,12 @@ var (
 	// ranked game or the first game of a room: it only starts the next
 	// casual game of a room that has finished one.
 	ErrNotRematch = errors.New("not a casual rematch")
+	// ErrSoloNotSupported is returned when a solo room is asked for a game
+	// that does not implement engine.SoloGame.
+	ErrSoloNotSupported = errors.New("game cannot be played solo")
+	// ErrSoloRanked is returned when a solo room is asked to start in ranked
+	// mode. A solo run has no opponent and is never rated.
+	ErrSoloRanked = errors.New("solo sessions cannot be played ranked")
 )
 
 // RoomViewPlayer combines full player data with room-specific metadata.
@@ -94,6 +100,20 @@ func New(s store.Store, registry GameRegistry, opts ...Option) *Service {
 // CreateRoom creates a new room and adds the owner as the first player.
 // Rejects players who are already in an active room or game session.
 func (svc *Service) CreateRoom(ctx context.Context, gameID string, ownerID uuid.UUID, turnTimeoutSecs *int) (RoomView, error) {
+	return svc.createRoom(ctx, gameID, ownerID, turnTimeoutSecs, false)
+}
+
+// CreateSoloRoom creates a solo room for the owner: one seat
+// (max_players 1), so nobody can join it and no bot can take a seat, left
+// out of the open rooms list, private and without spectators by default
+// (the owner may still open both). Returns ErrSoloNotSupported for a game
+// that does not implement engine.SoloGame. A solo session has no turn
+// timer, so the room takes no turn timeout.
+func (svc *Service) CreateSoloRoom(ctx context.Context, gameID string, ownerID uuid.UUID) (RoomView, error) {
+	return svc.createRoom(ctx, gameID, ownerID, nil, true)
+}
+
+func (svc *Service) createRoom(ctx context.Context, gameID string, ownerID uuid.UUID, turnTimeoutSecs *int, solo bool) (RoomView, error) {
 	busy, err := svc.store.IsPlayerInActiveRoom(ctx, ownerID)
 	if err != nil {
 		return RoomView{}, fmt.Errorf("CreateRoom: check busy: %w", err)
@@ -106,19 +126,30 @@ func (svc *Service) CreateRoom(ctx context.Context, gameID string, ownerID uuid.
 	if err != nil {
 		return RoomView{}, ErrGameNotFound
 	}
+	if solo && !engine.SupportsSolo(game) {
+		return RoomView{}, fmt.Errorf("%w: %s", ErrSoloNotSupported, gameID)
+	}
 
 	code, err := generateRoomCode()
 	if err != nil {
 		return RoomView{}, fmt.Errorf("CreateRoom: generate code: %w", err)
 	}
 
+	maxPlayers := game.MaxPlayers()
+	settings := buildDefaultSettings(game)
+	if solo {
+		maxPlayers = 1
+		settings["room_visibility"] = "private"
+		settings["allow_spectators"] = "no"
+	}
+
 	room, err := svc.store.CreateRoom(ctx, store.CreateRoomParams{
 		Code:            code,
 		GameID:          gameID,
 		OwnerID:         ownerID,
-		MaxPlayers:      game.MaxPlayers(),
+		MaxPlayers:      maxPlayers,
 		TurnTimeoutSecs: turnTimeoutSecs,
-		DefaultSettings: buildDefaultSettings(game),
+		DefaultSettings: settings,
 	})
 	if err != nil {
 		return RoomView{}, fmt.Errorf("CreateRoom: %w", err)
@@ -327,10 +358,19 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 		return store.GameSession{}, ErrGameNotFound
 	}
 
-	if len(roomPlayers) < game.MinPlayers() {
+	// A solo room (one seat) of a game that plays solo starts a solo
+	// session with its one player. Any other room is a table and needs the
+	// game's minimum.
+	solo := isSoloRoom(room, game)
+	if mode == store.SessionModeRanked && solo {
+		return store.GameSession{}, fmt.Errorf("%w: %s", ErrSoloRanked, room.GameID)
+	}
+	switch {
+	case solo && len(roomPlayers) != 1:
+		return store.GameSession{}, ErrNotEnoughPlayer
+	case !solo && len(roomPlayers) < game.MinPlayers():
 		return store.GameSession{}, ErrNotEnoughPlayer
 	}
-
 	if mode == store.SessionModeRanked && engine.IsCooperative(game) {
 		return store.GameSession{}, fmt.Errorf("%w: %s", ErrCooperativeRanked, room.GameID)
 	}
@@ -340,9 +380,13 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 		return store.GameSession{}, fmt.Errorf("StartGame: get settings: %w", err)
 	}
 
-	effectiveTimeout, err := svc.resolveTimeout(ctx, room)
-	if err != nil {
-		return store.GameSession{}, fmt.Errorf("StartGame: resolve timeout: %w", err)
+	// A solo session has no turn timer: nobody waits on the player.
+	var effectiveTimeout *int
+	if !solo {
+		effectiveTimeout, err = svc.resolveTimeout(ctx, room)
+		if err != nil {
+			return store.GameSession{}, fmt.Errorf("StartGame: resolve timeout: %w", err)
+		}
 	}
 
 	// Build the engine player slice ordered by seat.
@@ -425,7 +469,11 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 	var session store.GameSession
 	err = svc.store.WithTx(ctx, func(tx store.Store) error {
 		var err error
-		session, err = tx.CreateGameSession(ctx, roomID, room.GameID, stateJSON, effectiveTimeout, mode)
+		if solo {
+			session, err = tx.CreateSoloGameSession(ctx, roomID, room.GameID, stateJSON)
+		} else {
+			session, err = tx.CreateGameSession(ctx, roomID, room.GameID, stateJSON, effectiveTimeout, mode)
+		}
 		if err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
@@ -439,6 +487,12 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 	}
 
 	return session, nil
+}
+
+// isSoloRoom reports whether room starts solo sessions: a room with one seat
+// (CreateSoloRoom) of a game that implements engine.SoloGame.
+func isSoloRoom(room store.Room, game engine.Game) bool {
+	return room.MaxPlayers == 1 && engine.SupportsSolo(game)
 }
 
 // resolveTimeout returns the effective turn timeout for a session.

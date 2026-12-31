@@ -6,20 +6,20 @@ import (
 )
 
 // ListSessionsNeedingTimer returns all active sessions that have a turn timeout
-// configured. Used by TurnTimer.ReschedulePending on server startup to re-arm
+// configured, plus solo sessions (no turn timeout, but a ready timer until
+// they start). Used by TurnTimer.ReschedulePending on server startup to re-arm
 // timers for sessions that were active when the server last shut down.
 func (s *PGStore) ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, room_id, game_id, name, state, mode, move_count,
 		        suspend_count, suspended_at, suspended_reason,
 		        ready_players,
-		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at
+		        turn_timeout_secs, last_move_at, started_at, finished_at, deleted_at, solo
 		 FROM game_sessions
 		 WHERE finished_at IS NULL
 		   AND deleted_at IS NULL
 		   AND suspended_at IS NULL
-		   AND turn_timeout_secs IS NOT NULL
-		   AND turn_timeout_secs > 0`,
+		   AND (solo OR (turn_timeout_secs IS NOT NULL AND turn_timeout_secs > 0))`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("ListSessionsNeedingTimer: %w", err)
@@ -45,7 +45,7 @@ func (s *PGStore) ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, err
 		`SELECT gs.id, gs.room_id, gs.game_id, gs.name, gs.state, gs.mode, gs.move_count,
 		        gs.suspend_count, gs.suspended_at, gs.suspended_reason,
 		        gs.ready_players,
-		        gs.turn_timeout_secs, gs.last_move_at, gs.started_at, gs.finished_at, gs.deleted_at
+		        gs.turn_timeout_secs, gs.last_move_at, gs.started_at, gs.finished_at, gs.deleted_at, gs.solo
 		 FROM game_sessions gs
 		 JOIN players p ON p.id = CASE
 		     WHEN gs.state->>'current_player_id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'

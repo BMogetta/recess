@@ -123,6 +123,36 @@ func TestCreateRoom_FlagDisabled_Refused(t *testing.T) {
 	}
 }
 
+// Every game in the list says whether it plays solo; no registered game does
+// yet, so a solo room is refused with 400.
+func TestCreateRoom_SoloForGameWithoutSoloRefused(t *testing.T) {
+	router, s := newTestRouter(t)
+	owner, _ := s.CreatePlayer(context.Background(), "alice")
+
+	w := getJSON(t, router, "/api/v1/games")
+	var games []map[string]any
+	_ = json.NewDecoder(w.Body).Decode(&games)
+	for _, g := range games {
+		if solo, ok := g["solo"].(bool); !ok || solo {
+			t.Errorf("game %v: solo = %v, want false", g["id"], g["solo"])
+		}
+	}
+
+	w = postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]any{"game_id": "tictactoe", "solo": true})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("solo tictactoe: expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	busy, _ := s.IsPlayerInActiveRoom(context.Background(), owner.ID)
+	if busy {
+		t.Error("a refused solo room left the owner in a room")
+	}
+
+	w = postJSONAs(t, router, "/api/v1/rooms", owner.ID, "player", map[string]any{"game_id": "tictactoe", "solo": false})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("table tictactoe: expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 // --- GET /api/v1/rooms/{roomID} ----------------------------------------------
 
 func TestGetRoom_Success(t *testing.T) {

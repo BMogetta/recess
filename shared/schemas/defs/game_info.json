@@ -12,7 +12,11 @@
       "type": "array",
       "items": { "$ref": "lobby_setting.json" }
     },
-    "cooperative": { "type": "boolean" }
+    "cooperative": { "type": "boolean" },
+    "solo": {
+      "type": "boolean",
+      "description": "The game can be played alone in a solo room (engine.SoloGame). min_players stays the minimum for a table."
+    }
   },
   "required": ["id", "name", "min_players", "max_players", "settings"]
 }

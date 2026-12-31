@@ -92,7 +92,9 @@ type Game interface {
 	// Name returns a human-readable name for the game.
 	Name() string
 
-	// MinPlayers returns the minimum number of players required.
+	// MinPlayers returns the minimum number of players a table needs. It is
+	// 2 or more for every game: one player alone plays only a game that
+	// implements SoloGame, in a solo room.
 	MinPlayers() int
 
 	// MaxPlayers returns the maximum number of players allowed.
@@ -169,9 +171,12 @@ type CooperativeGame interface {
 // (they never take another turn, score or win) and returns the new state.
 // If it was playerID's turn, the turn passes on. The game then ends by its
 // own rule through IsOver, which must report the end once a single player
-// is left. The platform records the surrender as a move, places a withdrawn
-// player last among those still playing, and lists them in the finished
-// event. Withdraw returns an error when playerID is not in the game.
+// is left (of a table: a solo session, see SoloGame, started with one
+// player and never withdraws, so a game that is also a SoloGame records at
+// Init that it runs solo and does not apply this rule then). The platform
+// records the surrender as a move, places a withdrawn player last among
+// those still playing, and lists them in the finished event. Withdraw
+// returns an error when playerID is not in the game.
 type Withdrawer interface {
 	Withdraw(state GameState, playerID PlayerID) (GameState, error)
 }
@@ -179,6 +184,31 @@ type Withdrawer interface {
 // IsCooperative reports whether g implements CooperativeGame.
 func IsCooperative(g Game) bool {
 	_, ok := g.(CooperativeGame)
+	return ok
+}
+
+// SoloGame is an optional interface for a game that one player can play
+// alone against the game, under its solo rules. The lobby then offers a solo
+// room for it. A solo session starts with exactly one player (Init gets a
+// one-element slice: that is how the game knows it runs solo), its IsOver
+// must return CooperativeResult, and it is never rated or ranked. It has no
+// turn timer and cannot be paused.
+//
+// SoloAbandonedResult returns the result the platform records when it ends
+// a solo session itself (a surrender, an idle expiry, a ready timeout) or
+// when IsOver ends a solo session without a team result. The outcome should
+// be TeamDefeat. Every team result needs a MaxScore: a game without a
+// natural maximum reports its theoretical one.
+//
+// A cooperative game that adds solo implements SoloAbandonedResult too,
+// usually delegating to AbandonedResult.
+type SoloGame interface {
+	SoloAbandonedResult(state GameState) TeamResult
+}
+
+// SupportsSolo reports whether g implements SoloGame.
+func SupportsSolo(g Game) bool {
+	_, ok := g.(SoloGame)
 	return ok
 }
 

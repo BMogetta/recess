@@ -219,7 +219,7 @@ func (svc *Service) withdrawInPhase(ctx context.Context, c phaseCall) (MoveResul
 	moveNumber := phaseID + 1
 	over, result := c.game.IsOver(newState)
 	if over {
-		result = normalizeCooperative(c.game, newState, result, svc.log)
+		result = normalizeTeamResult(c.game, c.session, newState, result, svc.log)
 		result.EndedBy = string(store.EndedByNormal)
 		if result.Status == engine.ResultDraw {
 			result.EndedBy = string(store.EndedByDraw)
@@ -381,7 +381,7 @@ func (svc *Service) revealInTx(ctx context.Context, tx store.Store, session stor
 	if !over {
 		return nil
 	}
-	result = normalizeCooperative(game, cur, result, svc.log)
+	result = normalizeTeamResult(game, session, cur, result, svc.log)
 	result.EndedBy = string(store.EndedByNormal)
 	if result.Status == engine.ResultDraw {
 		result.EndedBy = string(store.EndedByDraw)

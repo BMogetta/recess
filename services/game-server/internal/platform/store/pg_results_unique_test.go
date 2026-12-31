@@ -107,6 +107,7 @@ func TestMigrationResultsUnique_DedupesExistingResults(t *testing.T) {
 			before = append(before, testutil.MigrationRatingHistoryUnique)
 		}
 	}
+	before = append(before, testutil.MigrationSoloSessions)
 	dsn := testutil.NewTestDB(t, before...)
 	s, err := store.New(ctx, dsn)
 	if err != nil {

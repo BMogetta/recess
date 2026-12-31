@@ -35,6 +35,8 @@ type GameSessionDTO struct {
 	LastMoveAt      time.Time  `json:"last_move_at"`
 	StartedAt       time.Time  `json:"started_at"`
 	FinishedAt      *time.Time `json:"finished_at,omitempty"`
+	// Solo marks a session one player plays alone against the game.
+	Solo bool `json:"solo,omitempty"`
 }
 
 // sessionToDTO converts a store.GameSession to a GameSessionDTO.
@@ -55,6 +57,7 @@ func sessionToDTO(s store.GameSession) GameSessionDTO {
 		LastMoveAt:      s.LastMoveAt,
 		StartedAt:       s.StartedAt,
 		FinishedAt:      s.FinishedAt,
+		Solo:            s.Solo,
 	}
 }
 

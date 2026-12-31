@@ -250,6 +250,8 @@ func writeLobbyError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, lobby.ErrNotEnoughPlayer):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, lobby.ErrSoloNotSupported):
+		writeError(w, http.StatusBadRequest, lobby.ErrSoloNotSupported.Error())
 	case errors.Is(err, lobby.ErrUnknownSetting):
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, lobby.ErrInvalidSettingVal):
