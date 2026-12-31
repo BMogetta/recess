@@ -67,7 +67,9 @@ The commit scope only affects how the line reads in the changelog:
   `fix`, `perf`, `refactor`, `docs`, or any breaking change); `chore`, `ci`,
   `test`, `build` and `style` commits alone release nothing. `feat` bumps
   minor, the other changelog types bump patch, and `!` or a
-  `BREAKING CHANGE` footer bumps major, also for `0.x` versions.
+  `BREAKING CHANGE` footer bumps major, also for `0.x` versions
+  (`bump-minor-pre-major` is not set), so a breaking change takes
+  `0.6.0-alpha.1` to `1.0.0-alpha.1`.
 
 ## Architecture
 
@@ -167,22 +169,40 @@ If you ever need to ship only some components:
 
 ## Rolling back
 
-Manifest-mode release-please does **not** rewrite tags. To roll back:
+The cluster runs whatever `image.tag` says in
+`infra/k8s/charts/go-service/values/<component>.yaml` on `recess-deploy/main`
+(the frontend has a values file there too). Rolling back means pointing that
+tag at the previous version; nothing in this repository changes what runs.
 
-- **Option A — git revert:** `git revert <bump-commit>` and merge to main.
-  ArgoCD will sync the previous tag.
-- **Option B — Makefile helper (Fase 5.14):** `make rollback SVC=game-server VERSION=1.2.2`
-  rewrites the values.yaml and commits it.
-- Reverting a release PR **after** the tag was created leaves the tag behind
-  pointing at a commit whose changelog says the version was released. This is
-  OK — just make a new release that supersedes it.
+1. Find the previous version: the component's `CHANGELOG.md` or
+   `gh release list` (tags `<component>-v<X.Y.Z>`). Its image is still in
+   GHCR, already signed.
+2. In recess-deploy, revert the bump commit of the bad release (its message
+   is `chore(<component>): bump image.tag to v<X.Y.Z> [skip ci]`), or set
+   `image.tag` in the values file to the previous `v<X.Y.Z>` by hand, and
+   push it to `main`.
+3. ArgoCD picks up the change on its next poll (~3 min) and rolls the
+   Deployment back to the previous image. Check that the component's
+   Application in ArgoCD is Synced and Healthy on the previous tag.
+
+Things a rollback does not undo:
+
+- Database migrations. They are applied by the `db-migrations` Job, not by
+  the service image, so the previous image runs against the newer schema.
+  Check that it can before rolling back.
+- The release itself. The tag, the GitHub release and the changelog entry
+  stay. Reverting the release PR in this repository after the tag exists
+  changes none of that and deploys nothing. Ship the fix as a new release;
+  its bump moves `image.tag` forward again.
 
 ## Pre-releases
 
-Until a component hits v1, use `0.1.0-alpha.N` etc. in the manifest if you
-need an alpha track. Release-please's handling of prereleases is limited — for
-most homelab iterations the implicit bump (`feat` → minor, `fix` → patch) is
-enough.
+Every component is on an alpha track: the manifest versions carry an
+`-alpha.1` suffix. Release-please keeps the suffix as it is on every bump and
+never increments it, so `feat` takes `0.6.0-alpha.1` to `0.7.0-alpha.1` and
+`fix` takes it to `0.6.1-alpha.1`. To leave the alpha track, or to move to
+another pre-release, set the version with a `Release-As: <version>` footer
+in a commit that touches the component.
 
 ## Main builds (cd.yml)
 
@@ -287,13 +307,12 @@ GHCR shows the description and links the source repository on the package
 page. The frontend also shows the version in the app (VersionBadge, bottom
 corner).
 
-## Throwaway-history note
+## Moving to a new repository
 
-This repo is throwaway at the git level. When the clean repo is forked, the
-final files (this doc, the root `release-please-config.json` and
-`.release-please-manifest.json`, workflows) come along, but the intermediate
-commit history and release tags do not. Without prior releases,
-release-please would walk back through the new repo's history up to its
-commit search depth, so add a
-`bootstrap-sha` (the first commit of the clean repo) to the config before the
-first push, and it then seeds every component from the manifest.
+The config has no `bootstrap-sha` because history is resolved from each
+component's latest release (see "Versions"). If the code moves to a new
+repository without its tags and releases, release-please has no prior
+release to start from and walks back through the history up to its commit
+search depth. In that case add a `bootstrap-sha` (the first commit of the new
+repository) to `release-please-config.json` before the first push; every
+component is then seeded from the manifest.
