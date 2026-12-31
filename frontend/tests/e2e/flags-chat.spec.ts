@@ -31,14 +31,28 @@ async function sendsPaused(page: Page, roomId: string): Promise<boolean> {
   return res.status() === 503
 }
 
+/** Opens the DM conversation with `otherId` from the header inbox. */
+async function openDm(page: Page, otherId: string) {
+  await page.getByTestId('dm-envelope-btn').click()
+  await page.getByTestId(`dm-conversation-${otherId}`).click({ timeout: 10_000 })
+}
+
 test.describe('Feature flag chat-enabled', () => {
-  test('pauses room chat sends and the chat input while off', async ({ players }) => {
-    const { p1, p2 } = players
+  test('pauses room chat, DM sends and both chat inputs while off', async ({ players }) => {
+    const { p1, p2, p1Id, p2Id } = players
     await resetFlag(FLAG)
     const { roomId } = await setupRoom(p1, p2)
     await expectEventually(() => sendsPaused(p1, roomId), false)
     await showChat(p1)
     await expect(p1.getByTestId('chat-input')).toBeVisible({ timeout: FLAG_PROPAGATION_MS })
+
+    // A DM while chat is on gives P2 a conversation with P1 in the inbox.
+    const dm = await p1.request.post(`/api/v1/players/${p2Id}/dm`, {
+      data: { content: `before the pause ${Date.now()}` },
+    })
+    expect(dm.ok()).toBe(true)
+    await openDm(p2, p1Id)
+    await expect(p2.getByTestId('dm-input')).toBeVisible({ timeout: FLAG_PROPAGATION_MS })
 
     await withFlag(FLAG, false, async () => {
       await expectEventually(() => sendsPaused(p1, roomId), true)
@@ -57,12 +71,28 @@ test.describe('Feature flag chat-enabled', () => {
         await expect(p1.getByTestId('chat-paused')).toBeVisible({ timeout: 10_000 })
         await expect(p1.getByTestId('chat-input')).toHaveCount(0)
       })
+
+      // DM sends pass the same gate.
+      const dmRes = await p1.request.post(`/api/v1/players/${p2Id}/dm`, {
+        data: { content: 'while paused' },
+      })
+      expect(dmRes.status()).toBe(503)
+      expect(await dmRes.json()).toMatchObject({ error: 'chat_disabled' })
+
+      await expectAfterReload(p2, async () => {
+        await openDm(p2, p1Id)
+        await expect(p2.getByTestId('dm-paused')).toBeVisible({ timeout: 10_000 })
+        await expect(p2.getByTestId('dm-input')).toHaveCount(0)
+      })
     })
 
-    // On again: sends pass and the open page brings the input back on its
+    // On again: sends pass and the open pages bring the inputs back on their
     // next flag poll.
     await expectEventually(() => sendsPaused(p1, roomId), false)
     await expect(p1.getByTestId('chat-input')).toBeVisible({ timeout: FLAG_PROPAGATION_MS })
     await expect(p1.getByTestId('chat-paused')).toHaveCount(0)
+    // The DM conversation P2 left open brings its input back the same way.
+    await expect(p2.getByTestId('dm-input')).toBeVisible({ timeout: FLAG_PROPAGATION_MS })
+    await expect(p2.getByTestId('dm-paused')).toHaveCount(0)
   })
 })
