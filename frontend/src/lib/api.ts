@@ -14,6 +14,7 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
+  TablePerspective,
   TableStyle,
   UiSoundProfile,
 } from './preferences'
@@ -167,6 +168,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   animation_speed: AnimationSpeed.Normal,
   friends_entry: FriendsEntry.Floating,
   hand_card_size: HandCardSize.Medium,
+  table_perspective: TablePerspective.Flat,
   // Per card game id; a missing game keeps draw order.
   hand_sort: {},
   table_style: TableStyle.Material,

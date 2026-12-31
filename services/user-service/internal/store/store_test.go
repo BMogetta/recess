@@ -1536,7 +1536,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		*d.HighContrast || *d.ColorVision != "default" || *d.AnimationSpeed != "normal" ||
 		*d.DNDEnabled || *d.DNDStart != "22:00" || *d.DNDEnd != "08:00" || *d.TimeZone != "" ||
 		*d.AllowGameInvites != store.AllowGameInvitesAnyone || *d.FriendsEntry != "floating" ||
-		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" || !*d.SingleKeyShortcuts ||
+		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" || *d.TablePerspective != "flat" || !*d.SingleKeyShortcuts ||
 		d.Hotkeys != nil || *d.UISoundProfile != "classic" || *d.TableStyle != "material" {
 		t.Fatalf("unexpected preference defaults: %+v", d)
 	}
@@ -1545,6 +1545,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	on, off, friends, tone, hand, table := true, false, store.AllowGameInvitesFriendsOnly, "medium-light", "small", "felt"
 	chatKey := "Mod+M"
 	sounds := "tabletop"
+	tilted := "tilted"
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
 		FontFamily:         &font,
 		Accent:             &accent,
@@ -1557,6 +1558,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		EmojiSkinTone:      &tone,
 		HandCardSize:       &hand,
 		TableStyle:         &table,
+		TablePerspective:   &tilted,
 		Hotkeys:            map[string]*string{"global.chat": &chatKey, "borderwatch.pass": nil},
 		SingleKeyShortcuts: &off,
 		UISoundProfile:     &sounds,
@@ -1572,7 +1574,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	s := got.Settings
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
-		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.UISoundProfile != sounds ||
+		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.TablePerspective != tilted || *s.UISoundProfile != sounds ||
 		s.HandSort["borderwatch"] != "suit" || *s.TableStyle != table {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}

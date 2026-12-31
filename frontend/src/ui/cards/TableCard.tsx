@@ -17,7 +17,15 @@ import {
 } from 'react'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
 import { HintMarker, hintTargetClass } from '@/ui/hints/HintMarker'
-import { centerDelta, drawSpring, flightSpring, poseSpring, reflowSpring } from './animations'
+import { offsetToScreenPoint, readPlane } from '@/ui/plane'
+import {
+  centerDelta,
+  drawSpring,
+  flightSpring,
+  poseSpring,
+  rectCenter,
+  reflowSpring,
+} from './animations'
 import { Card } from './Card'
 import styles from './TableCard.module.css'
 import {
@@ -84,6 +92,27 @@ function screenScale(el: HTMLElement | null): number {
   if (!el || el.offsetWidth === 0) return 1
   const s = el.getBoundingClientRect().width / el.offsetWidth
   return s > 0 && Number.isFinite(s) ? s : 1
+}
+
+/**
+ * Offset, in the element's own transform space, that centres it on a screen
+ * rect, and the on-screen scale of its space once there. Flat, that is the
+ * screen delta over the ancestors' scale. On a tilted table the element lies
+ * on a plane in perspective: the target is mapped back onto that plane, so
+ * the flight starts exactly over it and at its size.
+ */
+function offsetTo(el: HTMLElement, target: Rect): { x: number; y: number; scale: number } {
+  const box = el.getBoundingClientRect()
+  const plane = readPlane(el)
+  if (plane) {
+    const o = offsetToScreenPoint(plane, box, el.offsetWidth, rectCenter(target))
+    // A target at or above the plane's horizon has no point on the plane in
+    // front of the viewer: fall back to the flat estimate.
+    if (Number.isFinite(o.x) && Number.isFinite(o.y) && o.scale > 0.05 && o.scale < 20) return o
+  }
+  const k = screenScale(el)
+  const d = centerDelta(box, target)
+  return { x: d.x / k, y: d.y / k, scale: k }
 }
 
 /** The element's own transform scale (a hand card grown on hover or focus). */
@@ -292,14 +321,16 @@ export function TableCard({
 
     if (source && !reduced) {
       const mine = flightEl.getBoundingClientRect()
-      // Deltas are in screen pixels; the flight transform is in this card's
-      // own space, which a zoomed ancestor scales.
-      const k = screenScale(flightEl)
+      // The flight transform is in this card's own space, which a zoomed
+      // ancestor scales and a tilted table puts in perspective.
+      const from = offsetTo(flightEl, source.rect)
       const d = centerDelta(mine, source.rect)
       const scale =
-        source.width > 0 && poseEl.offsetWidth > 0 ? source.width / (poseEl.offsetWidth * k) : 1
-      fx.set(d.x / k)
-      fy.set(d.y / k)
+        source.width > 0 && poseEl.offsetWidth > 0
+          ? source.width / (poseEl.offsetWidth * from.scale)
+          : 1
+      fx.set(from.x)
+      fy.set(from.y)
       fs.set(Math.min(3, Math.max(0.3, scale)))
       const travels = Math.abs(d.x) > 1 || Math.abs(d.y) > 1
       if (travels) setFlying(true)
@@ -353,13 +384,13 @@ export function TableCard({
       const anchor = anchorName ? registry.anchors.get(anchorName) : undefined
       const el = slotRef.current
       if (!reduced && anchor?.el.isConnected && el) {
-        const k = screenScale(el)
-        const d = centerDelta(el.getBoundingClientRect(), anchor.el.getBoundingClientRect())
+        const to = offsetTo(el, anchor.el.getBoundingClientRect())
         const w = anchorCardWidth(anchor.el)
-        const s = el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / (el.offsetWidth * k))) : 1
+        const s =
+          el.offsetWidth > 0 ? Math.min(2, Math.max(0.3, w / (el.offsetWidth * to.scale))) : 1
         return {
-          x: d.x / k,
-          y: d.y / k,
+          x: to.x,
+          y: to.y,
           scale: s,
           opacity: [1, 1, 0],
           transition: scaleTransition(

@@ -62,6 +62,16 @@ export const TableStyle = {
 } as const
 export type TableStyle = (typeof TableStyle)[keyof typeof TableStyle]
 
+/**
+ * How the game table is drawn: seen from straight above (flat) or leaning
+ * away in perspective (tilted). The own hand stays upright either way.
+ */
+export const TablePerspective = {
+  Flat: 'flat',
+  Tilted: 'tilted',
+} as const
+export type TablePerspective = (typeof TablePerspective)[keyof typeof TablePerspective]
+
 /** Where the friends entry lives: the floating button or an app header item. */
 export const FriendsEntry = {
   Floating: 'floating',
@@ -142,6 +152,11 @@ export function applyPreferences(s: PlayerSettingMap): void {
       : null,
   )
   setAttr(el, 'data-table-style', s.table_style === TableStyle.Felt ? TableStyle.Felt : null)
+  setAttr(
+    el,
+    'data-table-tilt',
+    s.table_perspective === TablePerspective.Tilted ? TablePerspective.Tilted : null,
+  )
   setAttr(el, 'data-contrast', s.high_contrast ? 'high' : null)
   setAttr(
     el,

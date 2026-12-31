@@ -37,6 +37,9 @@ type PlayerSettingMap struct {
 	// HandCardSize scales the cards of the player's own hand in every card
 	// game: "small", "medium" or "large".
 	HandCardSize *string `json:"hand_card_size,omitempty"`
+	// TablePerspective draws the game table "flat" (seen from above) or
+	// "tilted" (the felt and the far seat lean away in perspective).
+	TablePerspective *string `json:"table_perspective,omitempty"`
 	// HandSort sorts the player's own hand, per card game id: "drawn",
 	// "value", "suit" or "type". A missing game keeps draw order; the client
 	// offers only the orders that make sense for each game.
@@ -131,6 +134,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	normal := "normal"
 	floating := "floating"
 	material := "material"
+	flat := "flat"
 	defaultSkinTone := "default"
 	classicSounds := "classic"
 	dndStart := "22:00"
@@ -152,6 +156,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		FriendsEntry:        &floating,
 		HandCardSize:        &medium,
 		TableStyle:          &material,
+		TablePerspective:    &flat,
 		EmojiSkinTone:       &defaultSkinTone,
 		SingleKeyShortcuts:  &t,
 		NotifyDM:            &t,
@@ -286,6 +291,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
 	mergePtr(&m.HandCardSize, stored.HandCardSize)
+	mergePtr(&m.TablePerspective, stored.TablePerspective)
 	if stored.HandSort != nil {
 		m.HandSort = stored.HandSort
 	}

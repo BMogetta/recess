@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PlaneProbes } from '@/ui/plane'
 import { testId } from '@/utils/testId'
 import styles from './GameTable.module.css'
 
@@ -58,6 +59,12 @@ export interface GameTableProps {
  * `material` on the felt; every card on the table gets a rim (`--card-rim`)
  * so it separates from whatever surface is under it.
  *
+ * The far seat and the felt share one plane, which the table perspective
+ * preference (`--table-plane-transform`) can tilt away from the player
+ * around its near edge; the own seat stays upright in front of it. Pointer
+ * and card positions on the plane are mapped through its probes
+ * (`ui/plane`).
+ *
  * The root is a size container (`game-table`). Sizes it exposes:
  * - `--gt-card-w`: base card width for the current height.
  * - `--gt-hand-card-w`: own hand card width, the base times the player's
@@ -87,26 +94,29 @@ export function GameTable({
         data-top={top !== undefined || undefined}
         data-bottom={bottom !== undefined || undefined}
       >
-        {top !== undefined && (
-          <div className={styles.top} {...testId('gv-opponents')}>
-            {top}
-          </div>
-        )}
-        <div
-          className={material ? `${styles.felt} ${material.className}` : styles.felt}
-          data-objects={objects !== undefined || undefined}
-          data-material={material?.id}
-          {...testId('gt-felt')}
-        >
-          <div className={styles.board} data-gt-board='' {...testId('gv-board')}>
-            {board}
-            {overlay !== undefined && <div className={styles.overlay}>{overlay}</div>}
-          </div>
-          {objects !== undefined && (
-            <div className={styles.objects} {...testId('gt-objects')}>
-              {objects}
+        <div className={styles.plane} data-table-plane=''>
+          <PlaneProbes />
+          {top !== undefined && (
+            <div className={styles.top} {...testId('gv-opponents')}>
+              {top}
             </div>
           )}
+          <div
+            className={material ? `${styles.felt} ${material.className}` : styles.felt}
+            data-objects={objects !== undefined || undefined}
+            data-material={material?.id}
+            {...testId('gt-felt')}
+          >
+            <div className={styles.board} data-gt-board='' {...testId('gv-board')}>
+              {board}
+              {overlay !== undefined && <div className={styles.overlay}>{overlay}</div>}
+            </div>
+            {objects !== undefined && (
+              <div className={styles.objects} {...testId('gt-objects')}>
+                {objects}
+              </div>
+            )}
+          </div>
         </div>
         {bottom !== undefined && (
           <div className={styles.bottom} {...testId('gv-hand')}>
