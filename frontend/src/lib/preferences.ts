@@ -72,6 +72,15 @@ export const EmojiSkinTone = {
 } as const
 export type EmojiSkinTone = (typeof EmojiSkinTone)[keyof typeof EmojiSkinTone]
 
+/** Sound set of the global UI sounds (lib/sfx/uiSounds.ts). */
+export const UiSoundProfile = {
+  Classic: 'classic',
+  Tabletop: 'tabletop',
+  Quiet: 'quiet',
+  Off: 'off',
+} as const
+export type UiSoundProfile = (typeof UiSoundProfile)[keyof typeof UiSoundProfile]
+
 export const AllowGameInvites = {
   Anyone: 'anyone',
   FriendsOnly: 'friends_only',

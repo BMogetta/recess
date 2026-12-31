@@ -76,6 +76,10 @@ type PlayerSettingMap struct {
 	VolumeUI            *float64 `json:"volume_ui,omitempty"`
 	VolumeNotifications *float64 `json:"volume_notifications,omitempty"`
 	VolumeMusic         *float64 `json:"volume_music,omitempty"`
+	// UISoundProfile picks the sound set of the global UI sounds (buttons,
+	// chat, alerts, match found): "classic", "tabletop", "quiet" or "off".
+	// Game sounds are fixed per game and not affected.
+	UISoundProfile *string `json:"ui_sound_profile,omitempty"`
 
 	// Gameplay
 	ShowMoveHints    *bool `json:"show_move_hints,omitempty"`
@@ -120,6 +124,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	normal := "normal"
 	floating := "floating"
 	defaultSkinTone := "default"
+	classicSounds := "classic"
 	dndStart := "22:00"
 	dndEnd := "08:00"
 	deviceZone := ""
@@ -154,6 +159,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		VolumeUI:            &vol1,
 		VolumeNotifications: &vol1,
 		VolumeMusic:         &vol1,
+		UISoundProfile:      &classicSounds,
 		ShowMoveHints:       &t,
 		ConfirmMove:         &f,
 		ShowTimerWarning:    &t,
@@ -281,6 +287,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.DNDEnd, stored.DNDEnd)
 	mergePtr(&m.TimeZone, stored.TimeZone)
 	mergePtr(&m.AllowGameInvites, stored.AllowGameInvites)
+	mergePtr(&m.UISoundProfile, stored.UISoundProfile)
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM
 	}

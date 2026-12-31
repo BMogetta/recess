@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../sfx', () => ({
-  sfx: { play: vi.fn() },
-}))
-
-import { sfx } from '../sfx'
-
 let mockPermission: NotificationPermission = 'default'
 let mockRequestPermission: ReturnType<typeof vi.fn>
 let mockNotificationInstance: { body: string; tag: string } | null = null
@@ -92,26 +86,24 @@ describe('notifyTurn', () => {
     const { notifyTurn } = await import('../turn-notifier')
     notifyTurn()
     expect(mockNotificationInstance).toBeNull()
-    expect(sfx.play).not.toHaveBeenCalled()
   })
 
-  it('shows notification and plays sound when tab is hidden', async () => {
+  // The turn sound is the game's my_turn event, played once by the game socket.
+  it('shows notification when tab is hidden', async () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     mockPermission = 'granted'
     const { notifyTurn } = await import('../turn-notifier')
     notifyTurn()
     expect(mockNotificationInstance).not.toBeNull()
     expect(mockNotificationInstance!.tag).toBe('turn-notification')
-    expect(sfx.play).toHaveBeenCalledWith('game.my_turn')
   })
 
-  it('plays sound but skips notification when permission is denied', async () => {
+  it('skips notification when permission is denied', async () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     mockPermission = 'denied'
     const { notifyTurn } = await import('../turn-notifier')
     notifyTurn()
     expect(mockNotificationInstance).toBeNull()
-    expect(sfx.play).toHaveBeenCalledWith('game.my_turn')
   })
 
   it('uses tag to replace previous notification', async () => {

@@ -1,14 +1,15 @@
 import { useMutation } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
-import { GAME_RENDERERS } from '@/games/registry'
+import { GAME_RENDERERS, GAME_SOUNDS } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
-import { sfx } from '@/lib/sfx'
+import { cuesOf, type GameSounds, playSound, sfx } from '@/lib/sfx'
 import { acquireWakeLock, releaseWakeLock, requestPermission } from '@/lib/turn-notifier'
 import { useQueueStore } from '@/stores/queueStore'
 import { useRoomStore } from '@/stores/roomStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { ErrorMessage } from '@/ui/ErrorMessage'
@@ -70,23 +71,9 @@ export function Game({ sessionId }: { sessionId: string }) {
     setMoveError(null)
   }, [])
 
-  // Preload game sounds + request notification permission + WakeLock.
+  // Request notification permission + WakeLock.
   useEffect(() => {
-    sfx.preload(
-      'card.play',
-      'card.draw',
-      'card.deal',
-      'chip.place',
-      'game.my_turn',
-      'game.round_end',
-      'game.win',
-      'game.lose',
-      'game.draw',
-      'game.start',
-      'game.elimination',
-    )
     if (isSpectator) return
-    sfx.play('game.start')
     requestPermission()
     acquireWakeLock()
     return () => {
@@ -94,12 +81,17 @@ export function Game({ sessionId }: { sessionId: string }) {
     }
   }, [isSpectator])
 
+  // The game's sound map, known once the session loads. A ref, because the
+  // game over callback is created before the session is.
+  const gameSoundsRef = useRef<GameSounds | undefined>(undefined)
+
   function handleGameOver(winnerId: string | null, isDraw: boolean, team: TeamResult | null) {
     setGameOver({ isOver: true, winnerId, isDraw, team })
-    if (team) sfx.play(team.outcome === 'defeat' ? 'game.lose' : 'game.win')
-    else if (isDraw) sfx.play('game.draw')
-    else if (winnerId === player.id) sfx.play('game.win')
-    else sfx.play('game.lose')
+    const sounds = gameSoundsRef.current
+    if (team) playSound(sounds, team.outcome === 'defeat' ? 'lose' : 'win')
+    else if (isDraw) playSound(sounds, 'tie')
+    else if (winnerId === player.id) playSound(sounds, 'win')
+    else playSound(sounds, 'lose')
   }
 
   // --- Hooks -----------------------------------------------------------------
@@ -108,6 +100,16 @@ export function Game({ sessionId }: { sessionId: string }) {
     sessionId,
     onGameOver: handleGameOver,
   })
+
+  // Preload the game's sounds and play its start.
+  const gameId = session?.game_id
+  gameSoundsRef.current = gameId ? GAME_SOUNDS[gameId] : undefined
+  useEffect(() => {
+    if (!gameId) return
+    const sounds = GAME_SOUNDS[gameId]
+    sfx.preload(...cuesOf(sounds?.map))
+    if (!isSpectator) playSound(sounds, 'start')
+  }, [gameId, isSpectator])
 
   const pauseResume = usePauseResume({ sessionId })
   const rematch = useRematch({ sessionId })
@@ -272,6 +274,11 @@ export function Game({ sessionId }: { sessionId: string }) {
             gameOver.isOver || isSpectator ? handleBackToLobby() : setShowSurrenderModal(true)
           }
           onPause={pauseResume.votePause}
+          onTimerWarning={() => {
+            if (isMyTurn && useSettingsStore.getState().settings.show_timer_warning) {
+              playSound(GAME_SOUNDS[session.game_id], 'timer_warning')
+            }
+          }}
         />
 
         {!pauseResume.isSuspended && pauseResume.pauseVotes.length > 0 && (

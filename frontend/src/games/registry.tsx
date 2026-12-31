@@ -1,3 +1,4 @@
+import type { GameSounds } from '@/lib/sfx'
 import type { AvatarSpec } from '@/ui/avatar'
 import type { GameShortcuts } from '@/ui/shortcuts'
 import {
@@ -7,6 +8,7 @@ import {
   BorderwatchRules,
   type BorderwatchState,
   borderwatchShortcuts,
+  borderwatchSounds,
 } from './borderwatch'
 import {
   CentralYard,
@@ -15,6 +17,7 @@ import {
   CentralYardRules,
   type CentralYardState,
   centralYardShortcuts,
+  centralYardSounds,
 } from './centralyard'
 import {
   ContainmentProtocol,
@@ -23,6 +26,7 @@ import {
   ContainmentProtocolRules,
   type ContainmentProtocolState,
   containmentProtocolShortcuts,
+  containmentProtocolSounds,
   teamRatingKey,
 } from './containmentprotocol'
 import {
@@ -32,6 +36,7 @@ import {
   RootAccessRules,
   type RootAccessState,
   rootAccessShortcuts,
+  rootAccessSounds,
 } from './rootaccess'
 import {
   TicTacToeBoard,
@@ -39,6 +44,7 @@ import {
   TicTacToeRules,
   type TicTacToeState,
   ticTacToeShortcuts,
+  ticTacToeSounds,
 } from './tictactoe'
 
 // ---------------------------------------------------------------------------
@@ -238,6 +244,20 @@ export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {
   centralyard: centralYardShortcuts,
   borderwatch: borderwatchShortcuts,
   containmentprotocol: containmentProtocolShortcuts,
+}
+
+// ---------------------------------------------------------------------------
+// Sound maps: every event of each game with the sound we chose for it. The
+// game page plays the session events (start, turn, timer warning, results)
+// from here; each renderer plays its own events from its package.
+// ---------------------------------------------------------------------------
+
+export const GAME_SOUNDS: Partial<Record<string, GameSounds>> = {
+  tictactoe: ticTacToeSounds,
+  rootaccess: rootAccessSounds,
+  centralyard: centralYardSounds,
+  borderwatch: borderwatchSounds,
+  containmentprotocol: containmentProtocolSounds,
 }
 
 // ---------------------------------------------------------------------------

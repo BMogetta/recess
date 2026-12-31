@@ -93,8 +93,8 @@ blocks nothing.
 The Settings dialog (`src/ui/Settings.tsx`) groups the settings into six
 categories: Appearance (theme, accent, density, friends entry, language, emoji
 skin tone), Accessibility (font, font size, high contrast, color vision,
-animation speed, reduce motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
-and the volume channels), Notifications (notification toggles and sound, do
+animation speed, reduce motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all,
+the volume channels and the interface sound profile; see [sound.md](sound.md)), Notifications (notification toggles and sound, do
 not disturb with its window and time zone) and Privacy and safety (online
 status, allow DMs, game invites, blocked players). On desktop a sidebar lists
 the categories (arrow keys, Home and End move between them) and the selected

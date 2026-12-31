@@ -16,6 +16,8 @@ interface Props {
   isPausePending: boolean
   onLobby: () => void
   onPause: () => void
+  /** Called once per turn when the turn timer enters its last seconds. */
+  onTimerWarning?: () => void
   /** Ref callback for the game-specific extras slot (round, set-aside, …). */
   slotRef?: (el: HTMLElement | null) => void
 }
@@ -44,6 +46,7 @@ export function GameTopBar({
   isPausePending,
   onLobby,
   onPause,
+  onTimerWarning,
   slotRef,
 }: Props) {
   const { t } = useTranslation()
@@ -73,6 +76,7 @@ export function GameTopBar({
           lastMoveAt={lastMoveAt}
           isOver={isOver}
           isSuspended={isSuspended}
+          onWarning={onTimerWarning}
         />
       </div>
 

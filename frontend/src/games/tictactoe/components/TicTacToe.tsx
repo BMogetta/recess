@@ -1,6 +1,7 @@
 import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
+import { useGameSounds } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
@@ -8,6 +9,7 @@ import { GameViewport } from '@/ui/layout'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import { TIC_TAC_TOE_HOTKEYS } from '../shortcuts'
+import { ticTacToeSoundEvents, ticTacToeSounds } from './sounds'
 import styles from './TicTacToe.module.css'
 
 const SQUARE_KEYS = Object.values(TIC_TAC_TOE_HOTKEYS)
@@ -151,6 +153,7 @@ export function TicTacToeBoard({
     hintsOn && isMyTurn && localMark
       ? hintCells(board, localMark, opponentMark)
       : new Map<number, 'win' | 'block'>()
+  useGameSounds(ticTacToeSounds, state, ticTacToeSoundEvents)
 
   const opponent = players.find(p => p.id !== localPlayerId) ?? null
   const opponentIsBot = opponent?.is_bot ?? false

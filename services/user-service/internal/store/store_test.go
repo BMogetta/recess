@@ -1531,13 +1531,14 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		*d.DNDEnabled || *d.DNDStart != "22:00" || *d.DNDEnd != "08:00" || *d.TimeZone != "" ||
 		*d.AllowGameInvites != store.AllowGameInvitesAnyone || *d.FriendsEntry != "floating" ||
 		*d.EmojiSkinTone != "default" || *d.HandCardSize != "medium" || !*d.SingleKeyShortcuts ||
-		d.Hotkeys != nil {
+		d.Hotkeys != nil || *d.UISoundProfile != "classic" {
 		t.Fatalf("unexpected preference defaults: %+v", d)
 	}
 
 	font, accent, speed, zone, entry := "opendyslexic", "teal", "none", "Europe/Madrid", "header"
 	on, off, friends, tone, hand := true, false, store.AllowGameInvitesFriendsOnly, "medium-light", "small"
 	chatKey := "Mod+M"
+	sounds := "tabletop"
 	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
 		FontFamily:         &font,
 		Accent:             &accent,
@@ -1551,6 +1552,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		HandCardSize:       &hand,
 		Hotkeys:            map[string]*string{"global.chat": &chatKey, "borderwatch.pass": nil},
 		SingleKeyShortcuts: &off,
+		UISoundProfile:     &sounds,
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
@@ -1562,7 +1564,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	s := got.Settings
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
-		*s.EmojiSkinTone != tone || *s.HandCardSize != hand {
+		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.UISoundProfile != sounds {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}
 	// An unbound action round-trips as an explicit null, not a dropped key.

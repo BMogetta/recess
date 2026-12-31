@@ -14,6 +14,7 @@ import {
   FontFamily,
   FriendsEntry,
   HandCardSize,
+  UiSoundProfile,
 } from './preferences'
 import type {
   AvatarSpec,
@@ -184,6 +185,7 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   volume_ui: 1.0,
   volume_notifications: 1.0,
   volume_music: 1.0,
+  ui_sound_profile: UiSoundProfile.Classic,
   show_move_hints: true,
   confirm_move: false,
   show_timer_warning: true,

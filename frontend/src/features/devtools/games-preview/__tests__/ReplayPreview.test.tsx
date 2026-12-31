@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ReplayView } from '@/features/game/Replay'
 import { REPLAY_PLAYERS, rootAccessReplayMoves, ticTacToeReplayMoves } from '../replayFixtures'
 
-vi.mock('@/lib/sfx', () => ({
+vi.mock('@/lib/sfx/engine', () => ({
   sfx: { play: vi.fn(), preload: vi.fn() },
 }))
 
