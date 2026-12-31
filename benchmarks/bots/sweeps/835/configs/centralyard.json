@@ -1,0 +1,399 @@
+{
+  "deals": 4,
+  "seed": 835,
+  "panel": [
+    "random",
+    "greedy",
+    "M"
+  ],
+  "configurations": [
+    {
+      "name": "M",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5
+      }
+    },
+    {
+      "name": "L",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5
+      }
+    },
+    {
+      "name": "L-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "L-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "L-T0.2",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.2
+      }
+    },
+    {
+      "name": "M-T0.03",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.03
+      }
+    },
+    {
+      "name": "M-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "M-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "H",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5
+      }
+    },
+    {
+      "name": "H-T0.03",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.03
+      }
+    },
+    {
+      "name": "H-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "H-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "L-m0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0.5
+      }
+    },
+    {
+      "name": "L-m0",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0
+      }
+    },
+    {
+      "name": "M-m0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0.5
+      }
+    },
+    {
+      "name": "M-m0",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0
+      }
+    },
+    {
+      "name": "H-m0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0.5
+      }
+    },
+    {
+      "name": "H-m0",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "memory": 0
+      }
+    },
+    {
+      "name": "L-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "M-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "M-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "H-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "M-attack",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 1,
+        "risk_aversion": 0,
+        "style_margin": 0.04
+      }
+    },
+    {
+      "name": "M-safe",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0,
+        "risk_aversion": 1,
+        "style_margin": 0.04
+      }
+    },
+    {
+      "name": "A-attack",
+      "profile": "medium",
+      "params": {
+        "iterations": 1000,
+        "determinizations": 20,
+        "exploration_c": 1,
+        "aggressiveness": 1,
+        "risk_aversion": 0.2,
+        "style_margin": 0.04
+      }
+    },
+    {
+      "name": "L-T0.05-m0.5-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.05,
+        "memory": 0.5,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "L-T0.1-m0.5-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.1,
+        "memory": 0.5,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "M-T0.03-m0.5-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.03,
+        "memory": 0.5,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "H-T0.03-m0.5-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.03,
+        "memory": 0.5,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "H-T0.05-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0.05,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "old-easy",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "aggressiveness": 0.3,
+        "risk_aversion": 0.7
+      }
+    },
+    {
+      "name": "old-hard",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "aggressiveness": 0.7,
+        "risk_aversion": 0.3
+      }
+    }
+  ]
+}

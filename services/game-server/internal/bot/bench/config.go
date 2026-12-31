@@ -48,6 +48,12 @@ type Config struct {
 	// Mistakes, when set, runs the mistake analysis (head-to-head games
 	// only).
 	Mistakes *MistakeConfig `json:"mistakes,omitempty"`
+	// Panel, when set, names the configurations (anchors included) every
+	// other one plays: only pairs with at least one panel member meet,
+	// instead of every pair. A sweep of many configurations then costs
+	// games in proportion to its size, not its square, and each one is
+	// rated against the same fixed opponents. Head-to-head games only.
+	Panel []string `json:"panel,omitempty"`
 }
 
 // ConfigEntry is one configuration as written in the file: a base profile
@@ -164,7 +170,37 @@ func Resolve(g Game, c Config) ([]Configuration, error) {
 	if len(out) < 3 {
 		return nil, errors.New("bench: the config lists no configurations")
 	}
+	if len(c.Panel) > 0 {
+		if g.Cooperative {
+			return nil, fmt.Errorf("bench: panel applies only to head-to-head games, not %s", g.Game.ID())
+		}
+		inPanel := map[string]bool{}
+		for _, name := range c.Panel {
+			if !seen[name] {
+				return nil, fmt.Errorf("bench: panel names %q, which is not a configuration", name)
+			}
+			if inPanel[name] {
+				return nil, fmt.Errorf("bench: panel names %q twice", name)
+			}
+			inPanel[name] = true
+		}
+	}
 	return out, nil
+}
+
+// PanelIndices returns the positions in cfgs of the configurations panel
+// names, skipping names it does not hold (Resolve rejects those).
+func PanelIndices(cfgs []Configuration, panel []string) []int {
+	out := make([]int, 0, len(panel))
+	for _, name := range panel {
+		for i, c := range cfgs {
+			if c.Name == name {
+				out = append(out, i)
+				break
+			}
+		}
+	}
+	return out
 }
 
 func expand(g Game, e ConfigEntry) ([]Configuration, error) {

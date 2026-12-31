@@ -77,13 +77,14 @@ type Job struct {
 }
 
 // Schedule lists a run's games in a fixed order. Head-to-head: every pair of
-// configurations plays every deal twice, seats swapped. A game for more than
-// two players seats a pair at a table of tableSize, the two configurations
-// alternating from seat 0, and the mirror game swaps them, so over the two
-// games each configuration holds every seat equally often. Cooperative:
-// every configuration plays every deal at a table of tableSize copies of
-// itself.
-func Schedule(n, deals int, cooperative bool, tableSize int) []Job {
+// configurations plays every deal twice, seats swapped; with a panel (the
+// indices of the configurations every other one plays), only the pairs
+// with at least one panel member. A game for more than two players seats a
+// pair at a table of tableSize, the two configurations alternating from
+// seat 0, and the mirror game swaps them, so over the two games each
+// configuration holds every seat equally often. Cooperative: every
+// configuration plays every deal at a table of tableSize copies of itself.
+func Schedule(n, deals int, cooperative bool, tableSize int, panel ...int) []Job {
 	var jobs []Job
 	if cooperative {
 		for c := 0; c < n; c++ {
@@ -97,14 +98,27 @@ func Schedule(n, deals int, cooperative bool, tableSize int) []Job {
 		}
 		return jobs
 	}
+	inPanel := make(map[int]bool, len(panel))
+	for _, p := range panel {
+		inPanel[p] = true
+	}
 	for i := 0; i < n; i++ {
 		for j := i + 1; j < n; j++ {
+			if len(panel) > 0 && !inPanel[i] && !inPanel[j] {
+				continue
+			}
 			for d := 0; d < deals; d++ {
 				jobs = append(jobs, Job{Seats: alternate(i, j, tableSize), Deal: d}, Job{Seats: alternate(j, i, tableSize), Deal: d, Mirror: 1})
 			}
 		}
 	}
 	return jobs
+}
+
+// Jobs returns the run's schedule.
+func (r Runner) Jobs() []Job {
+	return Schedule(len(r.Configurations), r.Config.Deals, r.Game.Cooperative, r.TableSize(),
+		PanelIndices(r.Configurations, r.Config.Panel)...)
 }
 
 // alternate seats configurations a and b in turn over size seats (at least
@@ -154,7 +168,7 @@ func (r Runner) Run(ctx context.Context) ([]GameRecord, error) {
 		return nil, fmt.Errorf("bench: %s seats %d to %d players, not %d",
 			r.Game.Game.ID(), r.Game.Game.MinPlayers(), r.Game.Game.MaxPlayers(), table)
 	}
-	jobs := Schedule(len(r.Configurations), r.Config.Deals, r.Game.Cooperative, table)
+	jobs := r.Jobs()
 	records := make([]GameRecord, len(jobs))
 	settings := r.Settings()
 	var ref *reference

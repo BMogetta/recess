@@ -123,7 +123,7 @@ func runCmd(args []string) error {
 	}
 
 	runner := bench.Runner{Game: g, Config: cfg, Configurations: cfgs, Workers: *workers}
-	total := len(bench.Schedule(len(cfgs), cfg.Deals, g.Cooperative, runner.TableSize()))
+	total := len(runner.Jobs())
 	fmt.Printf("%s: %d configurations, %d games, %d workers\n", *game, len(cfgs), total, max(*workers, 1))
 	start := time.Now()
 	runner.Progress = func(done, total int) {
@@ -149,6 +149,7 @@ func runCmd(args []string) error {
 		Seed:            cfg.Seed,
 		Deals:           cfg.Deals,
 		TableSize:       runner.TableSize(),
+		Panel:           cfg.Panel,
 		Settings:        runner.Settings(),
 		Workers:         max(*workers, 1),
 		DurationSeconds: time.Since(start).Round(time.Second).Seconds(),

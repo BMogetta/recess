@@ -1,0 +1,218 @@
+{
+  "deals": 20,
+  "seed": 835,
+  "panel": [
+    "random",
+    "greedy",
+    "M"
+  ],
+  "configurations": [
+    {
+      "name": "M",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41
+      }
+    },
+    {
+      "name": "L",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2
+      }
+    },
+    {
+      "name": "L-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "L-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "L-T0.2",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "temperature": 0.2
+      }
+    },
+    {
+      "name": "M-T0.03",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.03
+      }
+    },
+    {
+      "name": "M-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "M-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "H",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1
+      }
+    },
+    {
+      "name": "H-T0.03",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "temperature": 0.03
+      }
+    },
+    {
+      "name": "H-T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "H-T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "L-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "M-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "M-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 500,
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "H-t1",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "L-T0.05-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "temperature": 0.05,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "L-T0.1-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2,
+        "temperature": 0.1,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "H-T0.03-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "temperature": 0.03,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "H-T0.05-t0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1,
+        "temperature": 0.05,
+        "tilt": 0.5
+      }
+    }
+  ],
+  "mistakes": {
+    "profile": "medium",
+    "iterations": 5000,
+    "every": 2,
+    "game_fraction": 0.5
+  }
+}
