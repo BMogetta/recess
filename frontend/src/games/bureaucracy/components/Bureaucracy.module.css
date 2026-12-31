@@ -1,0 +1,516 @@
+/* Bureaucracy on a GameTable: the other clerks sit across the table with
+   their hand piles and Liability Trays dipping over the rail, the desk in
+   the middle (a BoardStage) holds the dossier in play and its declarations,
+   and the own hand straddles the near rail with the own tray and a slim
+   status bar beside it. While the player passes a dossier, the composer
+   floats over the desk. */
+
+/* ---- Opponents (top seat) ------------------------------------------------- */
+
+.seats {
+  --bu-cols: 3;
+  display: grid;
+  grid-template-columns: repeat(var(--bu-cols), minmax(0, max-content));
+  justify-content: center;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  max-width: 100%;
+  color: var(--color-text-primary);
+}
+
+.seats[data-count="1"] {
+  --bu-cols: 1;
+}
+.seats[data-count="2"] {
+  --bu-cols: 2;
+}
+.seats[data-count="4"] {
+  --bu-cols: 4;
+}
+.seats[data-count="5"] {
+  --bu-cols: 5;
+}
+
+.opponent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-bg-elevated) 55%, transparent);
+}
+
+.opponent[data-current] {
+  border-color: var(--color-interactive);
+  box-shadow: 0 0 0 1px var(--color-interactive-glow);
+}
+
+.opponent[data-target] {
+  border-color: var(--color-focus-ring);
+}
+
+.opponentHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.opponentBody {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pile {
+  --card-w-sm: 26px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.pileCount {
+  font-size: var(--text-2xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.playerName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.turnMarker {
+  color: var(--color-interactive);
+}
+
+.badge,
+.role {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border-bright);
+  border-radius: 3px;
+  font-size: var(--text-2xs);
+  font-weight: var(--font-weight-normal);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.role {
+  border-style: dashed;
+  color: var(--color-text-primary);
+}
+
+/* ---- Table objects -------------------------------------------------------- */
+
+.removed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.removedLabel {
+  max-width: 7rem;
+  font-size: var(--text-2xs);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* ---- The desk (on the BoardStage) ----------------------------------------- */
+
+/* Fixed natural size: the stage scales it to the felt. */
+.desk {
+  --card-w-md: 124px;
+  --card-w-sm: 124px;
+  display: grid;
+  grid-template-columns: 140px 300px;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  color: var(--color-text-primary);
+}
+
+.deskCard {
+  display: flex;
+  justify-content: center;
+  min-height: 180px;
+  align-items: center;
+}
+
+.emptySlot {
+  display: block;
+  width: 124px;
+  height: 174px;
+  border: 2px dashed var(--color-border-bright);
+  border-radius: 8px;
+}
+
+.deskInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.deskTitle {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.deskLine,
+.deskNote,
+.deskIdle {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.deskNote,
+.deskIdle {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.deskLine[data-correct="true"],
+.deskLine[data-correct="false"] {
+  font-weight: var(--font-weight-bold);
+}
+
+.declared {
+  --bu-tint: var(--color-border-bright);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 2px solid var(--bu-tint);
+  border-radius: 4px;
+  font-weight: var(--font-weight-bold);
+}
+
+.declaredGlyph {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  color: var(--bu-tint);
+}
+
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.chainStep:last-child {
+  color: var(--color-text-primary);
+}
+
+/* ---- Composer (overlay over the desk) ------------------------------------- */
+
+.composer {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(34rem, calc(100% - var(--space-4)));
+  max-height: calc(100% - var(--space-4));
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card-raised);
+  transform: translateX(-50%);
+}
+
+.composerTitle {
+  padding: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.composerRow,
+.declareGrid {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.composerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.composerLabel {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.choice,
+.declareChoice {
+  --bu-tint: var(--color-border-bright);
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 2px solid var(--bu-tint);
+  border-radius: 6px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: var(--cursor-pointer);
+}
+
+.declareGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.declareChoice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: start;
+}
+
+.declareGlyph {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--bu-tint);
+}
+
+.choice[aria-pressed="true"],
+.declareChoice[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--bu-tint) 25%, var(--color-bg-elevated));
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.choice[aria-pressed="true"] {
+  --bu-tint: var(--color-interactive);
+}
+
+.choice:disabled,
+.declareChoice:disabled {
+  cursor: var(--cursor-not-allowed);
+  opacity: 0.4;
+}
+
+.choice:focus-visible,
+.declareChoice:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+/* A hinted control: the hint outline and its corner badge. */
+.hinted {
+  position: relative;
+  display: inline-flex;
+}
+
+/* ---- Own seat and status bar ---------------------------------------------- */
+
+/* The hand centered on the rail, the plate (own tray) and status bar to its
+   left. The side columns mirror each other so the hand stays centered. */
+.seat {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, calc(var(--gt-hand-card-w) * 7))
+    minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--space-3);
+}
+
+/* Absolute inside its grid column, so a long status grows up over the rail
+   instead of making the seat (and so the table) change height. */
+.seatInfo {
+  position: absolute;
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.seat[data-spectator] {
+  display: flex;
+  justify-content: center;
+}
+
+.seat[data-spectator] .seatInfo {
+  position: static;
+  align-items: center;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.seat[data-current] .plate .playerName {
+  color: var(--color-interactive);
+}
+
+.handArea {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+
+.statusBar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  background: color-mix(in srgb, var(--color-bg-elevated) 94%, transparent);
+  border: 1px solid var(--color-border-bright);
+  border-radius: calc(var(--radius-lg) * 2);
+  box-shadow: var(--shadow-card-raised);
+  backdrop-filter: blur(6px);
+}
+
+.statusBar[data-turn] {
+  border-color: color-mix(in srgb, var(--color-interactive) 70%, var(--color-border));
+}
+
+.statusBar[data-over] {
+  border-color: var(--color-interactive);
+}
+
+.statusText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--text-sm);
+}
+
+.turn {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  color: var(--color-interactive);
+}
+
+.lastAction {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* ---- Compact tables -------------------------------------------------------- */
+
+/* Tablets and phones: opponents wrap to fewer columns, the plate sits beside
+   the hand and the status bar floats over the desk. */
+@container game-table (max-width: 768px) {
+  .seats[data-count="4"],
+  .seats[data-count="5"] {
+    --bu-cols: 3;
+  }
+  .seat {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+  .seatInfo {
+    display: contents;
+  }
+  .plate {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 8rem;
+    padding-bottom: var(--space-2);
+  }
+  .handArea {
+    grid-column: 2;
+  }
+  .statusBar {
+    position: absolute;
+    grid-column: 1 / -1;
+    bottom: calc(100% + var(--space-2));
+    left: var(--space-2);
+    max-width: calc(100% - var(--space-4));
+    margin: 0;
+  }
+  .seat[data-spectator] .seatInfo {
+    display: flex;
+  }
+  .seat[data-spectator] .statusBar {
+    position: static;
+  }
+}
+
+/* Phones: the opponents take two columns and drop the bot badge's room. */
+@container game-table (max-width: 640px) {
+  .seats[data-count="3"],
+  .seats[data-count="4"],
+  .seats[data-count="5"] {
+    --bu-cols: 2;
+  }
+  .declareGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

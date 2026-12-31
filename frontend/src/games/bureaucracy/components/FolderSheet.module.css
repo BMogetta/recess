@@ -1,0 +1,52 @@
+/* Manila case folder, in card units (100cqw wide, about 140cqw tall). The
+   type tint arrives as --bu-tint. */
+
+.sheet {
+  --bu-paper: color-mix(in srgb, var(--color-suit-amber) 9%, var(--color-card-face));
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--color-card-face);
+}
+
+.tab {
+  position: absolute;
+  top: 2cqw;
+  width: 40cqw;
+  height: 12cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.8cqw solid var(--bu-tint);
+  border-bottom: none;
+  border-radius: 3cqw 3cqw 0 0;
+  background: color-mix(in srgb, var(--bu-tint) 30%, var(--bu-paper));
+}
+
+.tab[data-tab="0"] {
+  left: 5cqw;
+}
+
+.tab[data-tab="1"] {
+  left: 30cqw;
+}
+
+.tab[data-tab="2"] {
+  left: 55cqw;
+}
+
+.body {
+  position: absolute;
+  inset: 13cqw 2cqw 2cqw;
+  display: block;
+  border: 0.8cqw solid var(--bu-tint);
+  border-radius: 2cqw;
+  background:
+    linear-gradient(
+      transparent calc(100% - 22cqw),
+      color-mix(in srgb, var(--bu-tint) 12%, transparent) calc(100% - 22cqw)
+    ),
+    var(--bu-paper);
+}

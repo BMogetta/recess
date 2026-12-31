@@ -12,7 +12,12 @@ import { asTeamResult, type TeamResult } from '../team-result'
 
 interface UseGameSessionOptions {
   sessionId: string
-  onGameOver: (winnerId: string | null, isDraw: boolean, team: TeamResult | null) => void
+  onGameOver: (
+    winnerId: string | null,
+    isDraw: boolean,
+    team: TeamResult | null,
+    loserId?: string | null,
+  ) => void
 }
 
 interface UseGameSessionReturn {
@@ -67,6 +72,8 @@ export function useGameSession({
       data.result.winner_id ?? null,
       data.result.is_draw ?? false,
       asTeamResult(data.result.team),
+      // Only a result cached from the game_over event carries it.
+      (data.result as { loser_id?: string }).loser_id ?? null,
     )
   }, [data?.session?.finished_at, data?.result?.winner_id, data?.result, onGameOver])
 

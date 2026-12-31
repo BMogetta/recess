@@ -522,6 +522,9 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			if result.Team != nil {
 				gameOver["team"] = result.Team
 			}
+			if result.LoserID != nil {
+				gameOver["loser_id"] = result.LoserID
+			}
 			svc.events.Append(ctx, sessionID, events.TypeGameOver, nil, gameOver)
 			svc.events.Persist(ctx, sessionID)
 		}
@@ -1301,6 +1304,11 @@ func gameFinishedEvent(session store.GameSession, players []store.RoomPlayer, re
 	sessionPlayers := make([]sharedEvents.SessionPlayer, len(players))
 	for i, rp := range players {
 		outcome := outcomeFor(rp.PlayerID, result)
+		// A result with one loser and no single winner stores no winner id:
+		// the persisted outcome is the only record of who won.
+		if persisted[rp.PlayerID] == store.OutcomeWin {
+			outcome = string(store.OutcomeWin)
+		}
 		if slices.Contains(surrendered, rp.PlayerID) {
 			outcome = string(store.OutcomeForgeit)
 		}
@@ -1548,12 +1556,23 @@ func buildGameResultParams(session store.GameSession, result engine.Result, play
 		endedBy = store.EndedByDraw
 	}
 
+	// A game with one loser and no single winner: everyone else wins.
+	var loserID *uuid.UUID
+	if result.Status == engine.ResultWin && result.LoserID != nil {
+		if id, err := uuid.Parse(string(*result.LoserID)); err == nil {
+			loserID = &id
+		}
+	}
+
 	resultPlayers := make([]store.GameResultPlayer, len(players))
 	for i, p := range players {
 		outcome := store.OutcomeLoss
-		if result.Status == engine.ResultDraw {
+		switch {
+		case result.Status == engine.ResultDraw:
 			outcome = store.OutcomeDraw
-		} else if winnerID != nil && p.PlayerID == *winnerID {
+		case winnerID != nil && p.PlayerID == *winnerID:
+			outcome = store.OutcomeWin
+		case winnerID == nil && loserID != nil && p.PlayerID != *loserID:
 			outcome = store.OutcomeWin
 		}
 		resultPlayers[i] = store.GameResultPlayer{

@@ -1,0 +1,68 @@
+/* Dossier face layout, in card units (100cqw wide, about 140cqw tall). The
+   folder body starts 13cqw down; positions below are inside it. The type
+   tint arrives as --bu-tint. */
+
+.code {
+  width: 30cqw;
+  height: 9cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: calc(6 * var(--card-text-unit));
+  font-weight: 700;
+  line-height: var(--card-line-height);
+  letter-spacing: 0.12em;
+  color: var(--color-text-primary);
+}
+
+.title {
+  position: absolute;
+  top: 3cqw;
+  left: 4cqw;
+  width: 88cqw;
+  height: 17cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: calc(8 * var(--card-text-unit));
+  font-weight: 700;
+  line-height: var(--card-line-height);
+  color: var(--color-text-primary);
+}
+
+.stamp {
+  position: absolute;
+  top: 23cqw;
+  left: 16cqw;
+  width: 64cqw;
+  height: 64cqw;
+  color: var(--bu-tint);
+}
+
+.footStart,
+.footEnd {
+  position: absolute;
+  bottom: 3cqw;
+  height: 10cqw;
+  display: flex;
+  align-items: center;
+  font-size: calc(5 * var(--card-text-unit));
+  line-height: var(--card-line-height);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.footStart {
+  left: 4cqw;
+  width: 42cqw;
+  justify-content: flex-start;
+}
+
+.footEnd {
+  right: 4cqw;
+  width: 42cqw;
+  justify-content: flex-end;
+}

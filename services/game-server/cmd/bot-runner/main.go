@@ -80,6 +80,7 @@ import (
 
 	// Game plugins: engine + bot adapter register from each package's init().
 	_ "github.com/recess/game-server/games/borderwatch"
+	_ "github.com/recess/game-server/games/bureaucracy"
 	_ "github.com/recess/game-server/games/centralyard"
 	_ "github.com/recess/game-server/games/rootaccess"
 	_ "github.com/recess/game-server/games/tictactoe"
@@ -98,7 +99,7 @@ type botSpec struct {
 func main() {
 	var (
 		baseURL  = flag.String("base-url", "http://localhost", "HTTP origin for API + WS (through Traefik)")
-		gameID   = flag.String("game-id", "rootaccess", "game to queue for (rootaccess | tictactoe | centralyard | borderwatch)")
+		gameID   = flag.String("game-id", "rootaccess", "game to queue for (rootaccess | tictactoe | centralyard | borderwatch | bureaucracy)")
 		botsFlag = flag.String("bots", "", "comma-separated username:profile pairs, e.g. bot_easy_1:easy,bot_hard_1:hard")
 		numGames = flag.Int("games", 1, "games per bot (0 = unbounded until SIGINT); ignored in backfill mode")
 		mode     = flag.String("mode", "autonomous", "autonomous = self-queue Phase 1 behavior; backfill = wait for match-service activations on the bot's Asynq queue")

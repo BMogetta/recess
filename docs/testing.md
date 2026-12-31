@@ -196,7 +196,8 @@ BOT_FULL_TESTS=1 go test ./games/...
 ```
 
 Bot strength ladder: each game with a search bot (all but Containment
-Protocol, whose rule-based bot plays the same for every profile) has a
+Protocol, whose rule-based bot plays the same for every profile, and
+Bureaucracy, whose policy bot is checked against random play instead) has a
 `TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
 and easy vs hard at full search budget (fixed deals, seats swapped) and fails
 when the stronger profile does not win most decisive games. It plays dozens
@@ -365,8 +366,9 @@ every game and the README shows the ratios per configuration: Borderwatch
 (Order cards among plays, Maneuvers, Wild Troops, claims, Order deck draws),
 Root Access (targeted plays, Firewall and Encrypted Key shares), Central Yard
 (cards per sale, sales, exchanges and take-guards turns per round) and
-Containment Protocol (clues, plays and discards among turns). TicTacToe has
-none.
+Containment Protocol (clues, plays and discards among turns) and
+Bureaucracy (bluffs among declarations, pass-ons among responses, correct
+verdicts, rounds started). TicTacToe has none.
 
 The results file has a `schema_version` and keeps every game, so statistics
 can be recomputed (`botbench analyze`) or charted elsewhere later. Version 2

@@ -18,6 +18,7 @@ const GAMES: Record<string, string[]> = {
   rootaccess: ['mid', 'myTurn', 'gameOver', 'spectator'],
   centralyard: ['mid', 'fullHand', 'gameOver', 'spectator'],
   containmentprotocol: ['mid', 'finalRound', 'victory', 'spectator'],
+  bureaucracy: ['start', 'mid', 'myTurn', 'opponentTurn', 'gameOver', 'spectator'],
   tictactoe: ['mid', 'gameOver'],
 }
 
@@ -186,6 +187,7 @@ const SUMMARIES: [game: string, scenario: string, dialog: string][] = [
   ['rootaccess', 'gameOver', 'match-summary'],
   ['rootaccess', 'roundEnd', 'ra-round-summary'],
   ['containmentprotocol', 'victory', 'match-summary'],
+  ['bureaucracy', 'gameOver', 'match-summary'],
   ['tictactoe', 'gameOver', 'match-summary'],
 ]
 
@@ -241,6 +243,7 @@ const TABLE_OBJECTS: [game: string, scenario: string, piles: number][] = [
   ['centralyard', 'mid', 2],
   ['rootaccess', 'mid', 2],
   ['containmentprotocol', 'mid', 1],
+  ['bureaucracy', 'start', 1],
 ]
 
 for (const [game, scenario, piles] of TABLE_OBJECTS) {

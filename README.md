@@ -17,6 +17,7 @@ plus friends, chat and spectating. It runs at
 | Game | Players | In one line | Rules |
 |------|---------|-------------|-------|
 | Borderwatch | 2 | Build troop formations along nine border posts. Secure three in a row or any five. | [rules](docs/games/borderwatch.md) |
+| Bureaucracy | 2-6 | Slip dossiers across the desk and declare what they are, truthfully or not. Four of a kind in your tray and you take the blame. | [rules](docs/games/bureaucracy.md) |
 | Central Yard | 2 | Trade contraband in the prison yard, sell in sets and earn Respect Seals. | [rules](docs/games/central-yard.md) |
 | Containment Protocol | 2-5, co-op | Play as one team: clue each other about cards you cannot see and build every cable system from 1 to 5. | [rules](docs/games/containment-protocol.md) |
 | Root Access | 2-5 | Hold the highest process or be the last connection standing. Scan, bluff and swap your way to root. | [rules](docs/games/root-access.md) |

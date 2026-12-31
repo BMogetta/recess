@@ -1,0 +1,32 @@
+/* Bureaucracy table material: a city ledger blotter. Wide ruled rows, one
+   margin rule down the left and a faint received stamp ring in a corner.
+   It must stay clearly quieter than the cards: few, large shapes, thin
+   lines in one faint ink a little darker than the surface, no fine
+   texture. The tokens and those limits are checked per theme in
+   styles/__tests__/preferences-contrast.test.ts. Every layer ends in
+   padding-box so it stays off the rail (see TableMaterial in GameTable). */
+
+.cityLedger {
+  --material-ink: var(--color-ledger-ink);
+  --gt-material-base: var(--color-ledger-paper);
+  --gt-material-light: var(--color-material-light);
+  --gt-material-edge: var(--color-material-edge);
+  --gt-material-layers:
+    radial-gradient(
+      circle 18cqmin at 84% 76%,
+      transparent calc(80% - 2px),
+      var(--material-ink) calc(80% - 2px) 80%,
+      transparent 80%
+    )
+    padding-box,
+    linear-gradient(
+      90deg,
+      transparent calc(12% - 1px),
+      var(--material-ink) calc(12% - 1px) 12%,
+      transparent 12%
+    )
+    padding-box,
+    /* Ruled rows: eight across the table, whatever its size. */
+    linear-gradient(transparent calc(100% - 1px), var(--material-ink) calc(100% - 1px)) 0 0 / 100%
+    calc(100% / 8) padding-box;
+}

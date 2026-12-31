@@ -53,7 +53,9 @@ export function Game({ sessionId }: { sessionId: string }) {
     isDraw: boolean
     /** Set only for sessions against the game (cooperative games, solo runs). */
     team: TeamResult | null
-  }>({ isOver: false, winnerId: null, isDraw: false, team: null })
+    /** The one loser of a game with no single winner. */
+    loserId: string | null
+  }>({ isOver: false, winnerId: null, isDraw: false, team: null, loserId: null })
 
   const [showSurrenderModal, setShowSurrenderModal] = useState(false)
   const [moveError, setMoveError] = useState<AppError | null>(null)
@@ -70,7 +72,7 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   // Reset all local state when sessionId changes (rematch creates a new session).
   useEffect(() => {
-    setGameOver({ isOver: false, winnerId: null, isDraw: false, team: null })
+    setGameOver({ isOver: false, winnerId: null, isDraw: false, team: null, loserId: null })
     setShowSurrenderModal(false)
     setMoveError(null)
   }, [])
@@ -89,13 +91,20 @@ export function Game({ sessionId }: { sessionId: string }) {
   // game over callback is created before the session is.
   const gameSoundsRef = useRef<GameSounds | undefined>(undefined)
 
-  function handleGameOver(winnerId: string | null, isDraw: boolean, team: TeamResult | null) {
-    setGameOver({ isOver: true, winnerId, isDraw, team })
+  function handleGameOver(
+    winnerId: string | null,
+    isDraw: boolean,
+    team: TeamResult | null,
+    loserId: string | null = null,
+  ) {
+    setGameOver({ isOver: true, winnerId, isDraw, team, loserId })
     const sounds = gameSoundsRef.current
     if (team) playSound(sounds, team.outcome === 'defeat' ? 'lose' : 'win')
     else if (isDraw) playSound(sounds, 'tie')
     else if (winnerId === player.id) playSound(sounds, 'win')
-    else playSound(sounds, 'lose')
+    // One loser, no single winner: everyone else won.
+    else if (loserId) playSound(sounds, loserId === player.id ? 'lose' : 'win')
+    else if (winnerId) playSound(sounds, 'lose')
   }
 
   // --- Hooks -----------------------------------------------------------------

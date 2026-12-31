@@ -9,6 +9,7 @@ import { GameTopBarSlotContext } from '@/features/game/top-bar-slot'
 import headerStyles from '@/features/lobby/components/AppHeader.module.css'
 import type {
   BorderwatchState,
+  BureaucracyState,
   CentralYardState,
   ContainmentProtocolState,
   RootAccessState,
@@ -24,6 +25,7 @@ import {
 } from '@/ui/reactions'
 import { testId } from '@/utils/testId'
 import { applyBorderwatchMove, borderwatchOpponentMove } from './borderwatchFixtures'
+import { applyBureaucracyMove } from './bureaucracyFixtures'
 import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
 import { DicePreview } from './DicePreview'
 import {
@@ -80,6 +82,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   centralyard: 'Central Yard',
   borderwatch: 'Borderwatch',
   containmentprotocol: 'Containment Protocol',
+  bureaucracy: 'Bureaucracy',
 }
 
 export const PREVIEW_FRAMES = ['preview', 'app'] as const
@@ -469,6 +472,19 @@ function GameStage({
         ...f,
         state: applyProtocolMove(f.state as ContainmentProtocolState, f.localPlayerId, payload),
       }))
+      return
+    }
+
+    if (game === 'bureaucracy') {
+      setFixture(f => {
+        const res = applyBureaucracyMove(f.state as BureaucracyState, f.localPlayerId, payload)
+        return {
+          ...f,
+          state: res.state,
+          currentPlayerId: res.currentPlayerId,
+          disabled: res.currentPlayerId !== f.localPlayerId,
+        }
+      })
       return
     }
 

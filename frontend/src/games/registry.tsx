@@ -13,6 +13,16 @@ import {
   borderwatchSummary,
 } from './borderwatch'
 import {
+  Bureaucracy,
+  BureaucracyCardGallery,
+  BureaucracyLobbyPreview,
+  BureaucracyRules,
+  type BureaucracyState,
+  bureaucracyShortcuts,
+  bureaucracySounds,
+  bureaucracySummary,
+} from './bureaucracy'
+import {
   CentralYard,
   CentralYardCardGallery,
   CentralYardLobbyPreview,
@@ -89,6 +99,7 @@ type RendererComponent = React.FC<RendererProps>
 /** Game state shapes, re-exported for tooling outside src/games (dev preview fixtures). */
 export type {
   BorderwatchState,
+  BureaucracyState,
   CentralYardState,
   ContainmentProtocolState,
   RootAccessState,
@@ -188,12 +199,32 @@ const ContainmentProtocolRenderer: RendererComponent = ({
   />
 )
 
+const BureaucracyRenderer: RendererComponent = ({
+  gameData,
+  localPlayerId,
+  onMove,
+  disabled,
+  isOver,
+  players,
+}) => (
+  <Bureaucracy
+    state={gameData.data as BureaucracyState}
+    currentPlayerId={gameData.current_player_id}
+    localPlayerId={localPlayerId}
+    onMove={onMove}
+    disabled={disabled}
+    isOver={isOver}
+    players={players}
+  />
+)
+
 export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
   tictactoe: TicTacToeRenderer,
   rootaccess: RootAccessRenderer,
   centralyard: CentralYardRenderer,
   borderwatch: BorderwatchRenderer,
   containmentprotocol: ContainmentProtocolRenderer,
+  bureaucracy: BureaucracyRenderer,
 }
 
 // ---------------------------------------------------------------------------
@@ -207,6 +238,7 @@ export const GAME_SUMMARIES: Partial<Record<string, GameMatchSummary<unknown>>> 
   centralyard: centralYardSummary as GameMatchSummary<unknown>,
   borderwatch: borderwatchSummary as GameMatchSummary<unknown>,
   containmentprotocol: containmentProtocolSummary as GameMatchSummary<unknown>,
+  bureaucracy: bureaucracySummary as GameMatchSummary<unknown>,
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +261,7 @@ export const GAME_CARD_GALLERIES: Partial<Record<string, React.FC>> = {
   borderwatch: BorderwatchCardGallery,
   centralyard: CentralYardCardGallery,
   containmentprotocol: ContainmentProtocolCardGallery,
+  bureaucracy: BureaucracyCardGallery,
 }
 
 // ---------------------------------------------------------------------------
@@ -248,6 +281,7 @@ export const GAME_LOBBY_PREVIEWS: Partial<
   centralyard: CentralYardLobbyPreview,
   borderwatch: BorderwatchLobbyPreview,
   containmentprotocol: ContainmentProtocolLobbyPreview,
+  bureaucracy: BureaucracyLobbyPreview,
 }
 
 // ---------------------------------------------------------------------------
@@ -263,6 +297,7 @@ export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {
   centralyard: centralYardShortcuts,
   borderwatch: borderwatchShortcuts,
   containmentprotocol: containmentProtocolShortcuts,
+  bureaucracy: bureaucracyShortcuts,
 }
 
 // ---------------------------------------------------------------------------
@@ -277,6 +312,7 @@ export const GAME_SOUNDS: Partial<Record<string, GameSounds>> = {
   centralyard: centralYardSounds,
   borderwatch: borderwatchSounds,
   containmentprotocol: containmentProtocolSounds,
+  bureaucracy: bureaucracySounds,
 }
 
 // ---------------------------------------------------------------------------
@@ -301,4 +337,5 @@ export const GAME_RULES: RulesEntry[] = [
     label: 'Containment Protocol',
     component: ContainmentProtocolRules,
   },
+  { id: 'bureaucracy', label: 'Bureaucracy', component: BureaucracyRules },
 ]

@@ -20,7 +20,12 @@ interface UseGameSocketOptions {
     'setPauseVoteUpdate' | 'setResumeVoteUpdate' | 'onSessionSuspended' | 'onSessionResumed'
   >
   rematch: Pick<RematchState, 'onRematchVote' | 'onRematchReady' | 'onRematchGameStarted'>
-  onGameOver: (winnerId: string | null, isDraw: boolean, team: TeamResult | null) => void
+  onGameOver: (
+    winnerId: string | null,
+    isDraw: boolean,
+    team: TeamResult | null,
+    loserId?: string | null,
+  ) => void
   /** The room was closed under the session (admin force-close). */
   onRoomClosed?: (endedBy: string | null) => void
 }
@@ -95,6 +100,7 @@ export function useGameSocket({
           result: payload.result
             ? {
                 winner_id: payload.result.winner_id,
+                loser_id: payload.result.loser_id,
                 is_draw: payload.result.status === ResultStatus.Draw,
                 team: asTeamResult(payload.result.team),
               }
@@ -104,6 +110,7 @@ export function useGameSocket({
           payload.result?.winner_id ?? null,
           payload.result?.status === ResultStatus.Draw,
           asTeamResult(payload.result?.team),
+          payload.result?.loser_id ?? null,
         )
       }
     },

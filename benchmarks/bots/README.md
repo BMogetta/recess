@@ -110,6 +110,47 @@ Mean is the clipped mistake; Unclipped keeps the negative differences of near ti
 | `budget@iterations=300` | 13.9% | 1.38 | 1.45 | 3.76 | 37.0% |
 
 
+## bureaucracy
+
+Latest run: `bureaucracy/2026-12-31-3ce7467.json` (2026-12-31, commit `3ce7467`), 80 games, 4 deals per pairing, seed 1, 7 min. 1 run(s) on record.
+
+![Rating over commits](bureaucracy/history.svg)
+
+![Rating versus search budget](bureaucracy/budget.svg)
+
+| Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `easy` (easy: 100 it, 5 det, C 2) | 144 | 0 to 313 | 19 | 0 | 13 | 59.4% | 0.12 ms |
+| `greedy` (anchor) | 129 | -16 to 292 | 18 | 0 | 14 | 56.2% | 1.68 s |
+| `medium` (medium: 500 it, 10 det, C 1.4) | 113 | -16 to 273 | 17 | 0 | 15 | 53.1% | 0.12 ms |
+| `hard` (hard: 2000 it, 30 det, C 1) | 97 | -52 to 253 | 16 | 0 | 16 | 50.0% | 0.10 ms |
+| `random` (anchor) | 0 | 0 to 0 | 10 | 0 | 22 | 31.2% | 0.09 ms |
+
+Draw parameter (Davidson nu): 0.000.
+
+<details><summary>Head-to-head: row's score against column (wins-draws-losses)</summary>
+
+| | `random` | `greedy` | `easy` | `medium` | `hard` |
+|---|---:|---:|---:|---:|---:|
+| `random` | | 12% (1-0-7) | 50% (4-0-4) | 25% (2-0-6) | 38% (3-0-5) |
+| `greedy` | 88% (7-0-1) | | 12% (1-0-7) | 50% (4-0-4) | 75% (6-0-2) |
+| `easy` | 50% (4-0-4) | 88% (7-0-1) | | 50% (4-0-4) | 50% (4-0-4) |
+| `medium` | 75% (6-0-2) | 50% (4-0-4) | 50% (4-0-4) | | 38% (3-0-5) |
+| `hard` | 62% (5-0-3) | 25% (2-0-6) | 50% (4-0-4) | 62% (5-0-3) | |
+
+</details>
+
+### Behaviour
+
+| Configuration | Bluffs among declarations | Pass-ons among responses | Correct verdicts | Rounds started per seat per game |
+|---|---:|---:|---:|---:|
+| `random` | 82.8% | 0.0% | 51.2% | 7.47 |
+| `greedy` | 86.3% | 0.0% | 55.4% | 7.53 |
+| `easy` | 44.3% | 0.0% | 51.3% | 5.78 |
+| `medium` | 50.9% | 0.0% | 50.8% | 6.69 |
+| `hard` | 57.0% | 0.0% | 50.0% | 5.59 |
+
+
 ## centralyard
 
 Latest run: `centralyard/2026-12-31-27deeca.json` (2026-12-31, commit `27deeca`), 168 games, 3 deals per pairing, seed 1, 12 min. 2 run(s) on record.

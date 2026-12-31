@@ -26,6 +26,8 @@ describe('GamesPreview', () => {
           expect(screen.getByTestId('bw-board')).toBeInTheDocument()
         } else if (game === 'containmentprotocol') {
           expect(screen.getByTestId('cp-board')).toBeInTheDocument()
+        } else if (game === 'bureaucracy') {
+          expect(screen.getByTestId('bu-board')).toBeInTheDocument()
         } else {
           expect(screen.getByTestId('central-discard')).toBeInTheDocument()
         }
@@ -87,6 +89,8 @@ describe('GamesPreview card gallery', () => {
     expect(count('centralyard')).toBe(8 * 9)
     // Containment Protocol: 6 systems x 5 values, 3 hidden clue states, the back.
     expect(count('containmentprotocol')).toBe((30 + 3 + 1) * 10)
+    // Bureaucracy: 8 dossier types, the back.
+    expect(count('bureaucracy')).toBe(9 * 9)
     // Over a thousand cards: slow under a loaded parallel run.
   }, 30_000)
 })

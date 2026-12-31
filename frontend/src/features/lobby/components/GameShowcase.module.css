@@ -23,6 +23,10 @@
   --game-accent: var(--color-sheet-tint-blue);
 }
 
+[data-game="bureaucracy"] {
+  --game-accent: var(--color-suit-purple);
+}
+
 .showcase {
   display: flex;
   flex-direction: column;

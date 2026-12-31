@@ -62,7 +62,7 @@ describe('RulesModal', () => {
     render(<RulesModal initialGameId='borderwatch' onClose={vi.fn()} />)
     const tablist = screen.getByRole('tablist')
     expect(tablist).toHaveAttribute('aria-orientation', 'vertical')
-    expect(within(tablist).getAllByRole('tab')).toHaveLength(5)
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(6)
     const panel = screen.getByRole('tabpanel', { name: 'Borderwatch' })
     expect(within(panel).getByRole('heading', { name: 'Borderwatch' })).toBeInTheDocument()
   })
@@ -101,7 +101,7 @@ describe('RulesModal', () => {
       'true',
     )
     await user.keyboard('{End}')
-    expect(screen.getByRole('tab', { name: 'Containment Protocol' })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: 'Bureaucracy' })).toHaveFocus()
   })
 
   it('tags the game of the current page', () => {
@@ -130,7 +130,7 @@ describe('RulesModal', () => {
       expect(screen.queryByRole('tablist')).toBeNull()
       const picker = screen.getByTestId('rules-game-picker')
       expect(picker).toHaveTextContent('Central Yard')
-      expect(picker).toHaveTextContent('3 of 5')
+      expect(picker).toHaveTextContent('3 of 6')
       await user.click(picker)
       const listbox = screen.getByRole('listbox', { name: 'Games' })
       await user.click(within(listbox).getByRole('option', { name: 'Borderwatch' }))

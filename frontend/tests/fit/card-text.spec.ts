@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 // not checked: it scales with its drawing. FitText shrinks text to fit, so a failure
 // means a face needs a bigger box or a FitText.
 
-const GALLERIES = ['rootaccess', 'borderwatch', 'centralyard', 'containmentprotocol']
+const GALLERIES = ['rootaccess', 'borderwatch', 'centralyard', 'containmentprotocol', 'bureaucracy']
 const THEMES = ['dark', 'light', 'slate', 'ivory']
 const LANGS = ['en', 'es']
 

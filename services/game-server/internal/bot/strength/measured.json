@@ -23,6 +23,27 @@
         }
       }
     },
+    "bureaucracy": {
+      "run": "bureaucracy/2026-12-31-3ce7467.json",
+      "commit": "3ce746758999813e3aa8f8b984a594770a38af37",
+      "profiles": {
+        "easy": {
+          "rating": 145,
+          "low": 0,
+          "high": 313
+        },
+        "hard": {
+          "rating": 97,
+          "low": -52,
+          "high": 253
+        },
+        "medium": {
+          "rating": 113,
+          "low": -16,
+          "high": 273
+        }
+      }
+    },
     "centralyard": {
       "run": "centralyard/2026-12-31-27deeca.json",
       "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
