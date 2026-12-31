@@ -56,7 +56,9 @@ describe('DeadLettersTab', () => {
     expect(item).toHaveTextContent('redis down')
     expect(item).toHaveTextContent('3')
     expect(item).toHaveTextContent('5 min ago')
-    expect(screen.getByTestId('deadletters-service-match-service')).toHaveTextContent('player.banned')
+    expect(screen.getByTestId('deadletters-service-match-service')).toHaveTextContent(
+      'player.banned',
+    )
   })
 
   it('marks a service that did not answer as unavailable', async () => {
