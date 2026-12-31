@@ -132,8 +132,7 @@ func handleListAchievements(st store.Store) http.HandlerFunc {
 	}
 }
 
-// Public — the definitions are static metadata shared by all clients, with no
-// per-player secrets. Carries i18n keys only; the frontend resolves them.
+// Achievement definition DTOs.
 //
 // Shape is deliberately minimal and JSON-friendly: ComputeProgress closures
 // are server-only and never serialized.
@@ -152,6 +151,10 @@ type achievementDefinitionDTO struct {
 	Tiers          []achievementTierDTO `json:"tiers"`
 }
 
+// handleListAchievementDefinitions serves the achievement catalog. It is public
+// (no auth, no ownership check): the catalog holds only names and unlock
+// conditions as i18n keys, identical for every client, and no player data.
+// Per-player progress stays behind auth on /players/{playerID}/achievements.
 func handleListAchievementDefinitions() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		all := achievements.All()

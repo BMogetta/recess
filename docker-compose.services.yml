@@ -116,7 +116,7 @@ services:
       #   /api/v1/players/{id}/mute (+ /mute/*, /mutes)
       #   /api/v1/players/{id}/achievements
       #   /api/v1/players/{id}/report
-      #   /api/v1/achievements/definitions  (registry, not per-player)
+      #   /api/v1/achievements/definitions  (public catalog, no auth)
       #   /api/v1/admin/players/{id}/ban (+ /bans)
       #   /api/v1/admin/bans/*
       #   /api/v1/admin/reports (+ /reports/*)
