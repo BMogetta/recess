@@ -58,6 +58,10 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		return limiter.Middleware(sharedmw.PlayerRateLimit(action))
 	}
 
+	// Idempotency-Key on the friend request, stored in the publisher's Redis;
+	// nil without one (tests), which passes requests through.
+	idem := sharedmw.NewIdempotency(pub.redisClient(), "user-service").Middleware
+
 	// Public, outside the auth group: the achievement catalog is the same for
 	// every client and holds no player data (see handleListAchievementDefinitions).
 	r.Get("/api/v1/achievements/definitions", handleListAchievementDefinitions())
@@ -76,7 +80,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	// --- Friendships ---------------------------------------------------------
 	r.Get("/api/v1/players/{playerID}/friends", handleListFriends(st))
 	r.Get("/api/v1/players/{playerID}/friends/pending", handleListPendingRequests(st))
-	r.With(prl(sharedmw.PlayerActionFriendRequest)).Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
+	r.With(prl(sharedmw.PlayerActionFriendRequest), idem).Post("/api/v1/players/{playerID}/friends/{targetID}", handleSendFriendRequest(st, pub))
 	r.With(prl(sharedmw.PlayerActionFriendship)).Put("/api/v1/players/{playerID}/friends/{requesterID}/accept", handleAcceptFriendRequest(st, pub))
 	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{requesterID}/decline", handleDeclineFriendRequest(st))
 	r.With(prl(sharedmw.PlayerActionFriendship)).Delete("/api/v1/players/{playerID}/friends/{friendID}", handleRemoveFriend(st))

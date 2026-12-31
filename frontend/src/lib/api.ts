@@ -268,6 +268,60 @@ export function resetRateLimitNotifyForTests(): void {
   lastRateLimitNotifyAt = 0
 }
 
+/**
+ * Header the backend uses to apply a retried write once (docs/api/contracts.md,
+ * "Idempotency keys").
+ */
+export const IDEMPOTENCY_HEADER = 'Idempotency-Key'
+const IDEMPOTENT_RETRY_DELAY_MS = 500
+// A 409 in progress means the first attempt still runs: wait for it a few
+// times (Retry-After, capped) before reporting an error.
+const IDEMPOTENT_IN_PROGRESS_RETRIES = 4
+const IDEMPOTENT_MAX_WAIT_MS = 2000
+
+/** A random UUID v4. crypto.randomUUID needs a secure context, which a phone
+ * on the LAN reaching a dev server over plain http does not have. */
+function newIdempotencyKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const hex = Array.from(b, x => x.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+/**
+ * Returns init with a fresh Idempotency-Key. Call it once per user action
+ * (one click, one submit): request() reuses the same key on its own retries,
+ * so the server applies the write at most once.
+ */
+export function withIdempotencyKey(init: RequestInit): RequestInit {
+  return {
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      [IDEMPOTENCY_HEADER]: newIdempotencyKey(),
+    },
+  }
+}
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+
+async function isInProgress(res: Response): Promise<boolean> {
+  if (res.status !== 409) return false
+  const body = await res
+    .clone()
+    .json()
+    .catch(() => null)
+  return body?.error === 'idempotency_key_in_progress'
+}
+
+function retryAfterMs(res: Response): number {
+  const secs = Number(res.headers.get('Retry-After'))
+  const ms = Number.isFinite(secs) && secs > 0 ? secs * 1000 : IDEMPOTENT_RETRY_DELAY_MS
+  return Math.min(ms, IDEMPOTENT_MAX_WAIT_MS)
+}
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const url = BASE + path
@@ -279,12 +333,40 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     propagation.inject(context.active(), headers)
 
-    const doFetch = () =>
+    const fetchOnce = () =>
       fetch(url, {
         ...init,
         headers,
         credentials: 'include',
       })
+
+    // A write carrying an Idempotency-Key is safe to send twice: the server
+    // replays the first answer. Retry it once, with the same key, when the
+    // answer was lost.
+    const idempotent = method !== 'GET' && IDEMPOTENCY_HEADER in headers
+    // The gateway losing the answer (network error, 502, 504) gets one
+    // retry; the server still running the first attempt (409 in progress)
+    // gets a few, so the replayed result reaches the caller.
+    const doFetch = async (): Promise<Response> => {
+      if (!idempotent) return fetchOnce()
+      let res: Response
+      try {
+        res = await fetchOnce()
+      } catch (err) {
+        if (init?.signal?.aborted) throw err
+        await sleep(IDEMPOTENT_RETRY_DELAY_MS)
+        res = await fetchOnce()
+      }
+      if (res.status === 502 || res.status === 504) {
+        await sleep(IDEMPOTENT_RETRY_DELAY_MS)
+        res = await fetchOnce()
+      }
+      for (let i = 0; i < IDEMPOTENT_IN_PROGRESS_RETRIES && (await isInProgress(res)); i++) {
+        await sleep(retryAfterMs(res))
+        res = await fetchOnce()
+      }
+      return res
+    }
 
     try {
       let res = await doFetch()

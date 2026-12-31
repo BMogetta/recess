@@ -1,4 +1,4 @@
-import { request, validatedRequest } from '@/lib/api'
+import { request, validatedRequest, withIdempotencyKey } from '@/lib/api'
 import {
   type DmConversation,
   type FriendshipView,
@@ -29,10 +29,10 @@ export const friends = {
   pending: (playerId: string) => request<FriendshipView[]>(`/players/${playerId}/friends/pending`),
 
   sendRequest: (playerId: string, targetId: string) =>
-    request<unknown>(`/players/${playerId}/friends/${targetId}`, {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }),
+    request<unknown>(
+      `/players/${playerId}/friends/${targetId}`,
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify({}) }),
+    ),
 
   acceptRequest: (playerId: string, requesterId: string) =>
     request<unknown>(`/players/${playerId}/friends/${requesterId}/accept`, {

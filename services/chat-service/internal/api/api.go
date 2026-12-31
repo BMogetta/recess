@@ -72,6 +72,10 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		return limiter.Middleware(sharedmw.PlayerRateLimit(action))
 	}
 
+	// Idempotency-Key on sending a DM, stored in the publisher's Redis; nil
+	// without one (tests), which passes requests through.
+	idem := sharedmw.NewIdempotency(pub.redisClient(), "chat-service").Middleware
+
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 
@@ -83,7 +87,7 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
 	// --- Direct messages -----------------------------------------------------
-	r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
+	r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
 	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
 	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
 	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))

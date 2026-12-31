@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { request, validatedRequest } from '../api'
+import { request, validatedRequest, withIdempotencyKey } from '../api'
 import type { ApplyMoveRequest } from '../schema-generated.zod'
 import {
   applyMoveResponseSchema,
@@ -20,10 +20,11 @@ export const sessions = {
     }),
   move: (sessionId: string, payload: Record<string, unknown>) => {
     const body: ApplyMoveRequest = { payload }
-    return validatedRequest(applyMoveResponseSchema, `/sessions/${sessionId}/move`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    })
+    return validatedRequest(
+      applyMoveResponseSchema,
+      `/sessions/${sessionId}/move`,
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify(body) }),
+    )
   },
   surrender: (sessionId: string) => {
     return validatedRequest(applyMoveResponseSchema, `/sessions/${sessionId}/surrender`, {

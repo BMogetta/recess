@@ -56,6 +56,14 @@ type Publisher struct {
 	asynqClient *asynq.Client
 }
 
+// redisClient is the publisher's Redis client, nil for a nil publisher.
+func (p *Publisher) redisClient() *redis.Client {
+	if p == nil {
+		return nil
+	}
+	return p.rdb
+}
+
 func NewPublisher(rdb *redis.Client, asynqClient *asynq.Client) *Publisher {
 	var prod *streams.Producer
 	if rdb != nil {

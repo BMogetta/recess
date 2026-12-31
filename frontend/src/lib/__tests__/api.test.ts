@@ -26,11 +26,13 @@ vi.mock('@opentelemetry/api', () => ({
 
 import {
   ApiError,
+  IDEMPOTENCY_HEADER,
   request,
   resetRateLimitNotifyForTests,
   SchemaError,
   setRateLimitHandler,
   validatedRequest,
+  withIdempotencyKey,
 } from '../api'
 import { resetAuthRefreshForTests } from '../authRefresh'
 
@@ -343,5 +345,96 @@ describe('SchemaError', () => {
   it('details is undefined when not provided', () => {
     const e = new SchemaError('fail')
     expect(e.details).toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Idempotency keys
+// ---------------------------------------------------------------------------
+
+describe('withIdempotencyKey()', () => {
+  it('adds a fresh key per call and keeps other headers', () => {
+    const a = withIdempotencyKey({ method: 'POST', headers: { 'X-Test': '1' } })
+    const b = withIdempotencyKey({ method: 'POST' })
+    const ha = a.headers as Record<string, string>
+    const hb = b.headers as Record<string, string>
+    expect(ha['X-Test']).toBe('1')
+    expect(ha[IDEMPOTENCY_HEADER]).toMatch(/^[0-9a-f-]{36}$/)
+    expect(hb[IDEMPOTENCY_HEADER]).not.toBe(ha[IDEMPOTENCY_HEADER])
+  })
+})
+
+describe('request() with an Idempotency-Key', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const keyOf = (call: unknown[]) =>
+    ((call[1] as RequestInit).headers as Record<string, string>)[IDEMPOTENCY_HEADER]
+
+  it('retries once with the same key after a network error', async () => {
+    mockFetch
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse({ id: 'r1' }, 201))
+    const p = request('/rooms', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    await vi.runAllTimersAsync()
+    await expect(p).resolves.toEqual({ id: 'r1' })
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(keyOf(mockFetch.mock.calls[1])).toBe(keyOf(mockFetch.mock.calls[0]))
+  })
+
+  it('retries once on 504 and on a 409 in progress', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({}, 504))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }, 200))
+      .mockResolvedValueOnce(jsonResponse({ error: 'idempotency_key_in_progress' }, 409))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }, 200))
+    const first = request('/rooms/join', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    await vi.runAllTimersAsync()
+    await expect(first).resolves.toEqual({ ok: true })
+    const second = request('/rooms/join', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    await vi.runAllTimersAsync()
+    await expect(second).resolves.toEqual({ ok: true })
+    expect(mockFetch).toHaveBeenCalledTimes(4)
+  })
+
+  it('waits for a 409 in progress a few times, then reports it', async () => {
+    const inProgress = () =>
+      jsonResponse({ error: 'idempotency_key_in_progress' }, 409, { 'Retry-After': '1' })
+    mockFetch
+      .mockResolvedValueOnce(inProgress())
+      .mockResolvedValueOnce(inProgress())
+      .mockResolvedValueOnce(jsonResponse({ ok: true }, 200))
+    const ok = request('/move', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    await vi.runAllTimersAsync()
+    await expect(ok).resolves.toEqual({ ok: true })
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+
+    mockFetch.mockReset()
+    mockFetch.mockImplementation(async () => inProgress())
+    const stuck = request('/move', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    const settled = expect(stuck).rejects.toBeInstanceOf(ApiError)
+    await vi.runAllTimersAsync()
+    await settled
+    expect(mockFetch).toHaveBeenCalledTimes(5)
+  })
+
+  it('builds a UUID v4 without crypto.randomUUID', () => {
+    vi.stubGlobal('crypto', { getRandomValues: (a: Uint8Array) => a.fill(0xab) })
+    const key = (withIdempotencyKey({}).headers as Record<string, string>)[IDEMPOTENCY_HEADER]
+    expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+
+  it('does not retry other errors or requests without a key', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'already friends' }, 409))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const keyed = request('/x', withIdempotencyKey({ method: 'POST', body: '{}' }))
+    await expect(keyed).rejects.toBeInstanceOf(ApiError)
+    await expect(request('/y', { method: 'POST', body: '{}' })).rejects.toThrow('Failed to fetch')
+    expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 })
