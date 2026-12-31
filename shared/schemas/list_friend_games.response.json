@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "list_friend_games.response.json",
+  "title": "ListFriendGamesResponse",
+  "type": "array",
+  "items": { "$ref": "defs/friend_game.json" }
+}

@@ -56,13 +56,32 @@ describe('PlayersTab', () => {
     expect(screen.queryByTestId('role-select-p1')).not.toBeInTheDocument()
   })
 
-  it('calls setRole when role is changed', async () => {
+  it('asks for a reason before changing a role', async () => {
     mockAdmin.setRole.mockResolvedValue(undefined)
     render(<PlayersTab callerRole='owner' callerID='p3' />)
     await waitFor(() => expect(screen.getByTestId('role-select-p1')).toBeInTheDocument())
 
     fireEvent.change(screen.getByTestId('role-select-p1'), { target: { value: 'manager' } })
-    await waitFor(() => expect(mockAdmin.setRole).toHaveBeenCalledWith('p1', 'manager'))
+    expect(screen.getByTestId('reason-dialog')).toBeInTheDocument()
+    expect(mockAdmin.setRole).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByTestId('reason-input'), { target: { value: 'Runs tournaments' } })
+    fireEvent.click(screen.getByTestId('reason-confirm'))
+    await waitFor(() =>
+      expect(mockAdmin.setRole).toHaveBeenCalledWith('p1', 'manager', 'Runs tournaments'),
+    )
+    await waitFor(() => expect(screen.queryByTestId('reason-dialog')).not.toBeInTheDocument())
+  })
+
+  it('cancelling the reason dialog keeps the role', async () => {
+    render(<PlayersTab callerRole='owner' callerID='p3' />)
+    await waitFor(() => expect(screen.getByTestId('role-select-p1')).toBeInTheDocument())
+    const before = (screen.getByTestId('role-select-p1') as HTMLSelectElement).value
+
+    fireEvent.change(screen.getByTestId('role-select-p1'), { target: { value: 'manager' } })
+    fireEvent.click(screen.getByTestId('reason-cancel'))
+    expect(mockAdmin.setRole).not.toHaveBeenCalled()
+    expect((screen.getByTestId('role-select-p1') as HTMLSelectElement).value).toBe(before)
   })
 
   it('shows toast on error', async () => {

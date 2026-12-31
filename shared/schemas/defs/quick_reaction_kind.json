@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/quick_reaction_kind.json",
+  "title": "QuickReactionKind",
+  "description": "A preset reaction a player can send during a game. The frontend maps each to its glyph and translated label.",
+  "type": "string",
+  "enum": ["hello", "good_game", "nice_move", "wow", "oops", "thanks"]
+}

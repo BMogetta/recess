@@ -44,18 +44,38 @@ go test ./services/game-server/internal/domain/runtime/... # specific package
 go test -run TestName ./path/to/package/...            # single test
 ```
 
+#### Response schema tests
+
+The frontend validates responses with Zod schemas generated from
+`shared/schemas`, so a handler whose JSON drifts from its response schema
+fails in the browser with a `SchemaError`. Handler tests catch it first:
+serve the request through the router, then check the body with
+`ValidateJSON("<name>.response", body)` on a registry from
+`NewContractSchemaRegistry()` in `shared/middleware` (see
+`TestAchievementResponses_MatchSchema` in user-service). That registry
+asserts `format` (`date-time`, `uuid`) like Zod does; the request
+validation registry does not. Neither side rejects unknown extra fields.
+Cover the empty case: a nil Go slice encodes as `null`, not `[]`, so mock
+stores return nil where the real store does.
+
 #### Container-backed tests
 
 Store, queue and stream tests run against real Postgres and Redis through
 testcontainers (`shared/testutil`), so they need Docker. Each test package
 starts at most one Postgres and one Redis container, on first use, and every
-test in the package shares them:
+test in the package shares them. Both run the exact images of
+`docker-compose.yml` (Postgres 19 and Valkey 9, digest-pinned);
+`TestPGImageMatchesCompose` and `TestRedisImageMatchesCompose` in
+`shared/testutil` fail if they drift:
 
 - `testutil.NewTestDB(t, migrations...)` applies each distinct migration list
   once to a template database, then gives every call its own database cloned
   from that template (`CREATE DATABASE test_N TEMPLATE tmpl_...`, a few
   milliseconds). Tests never see each other's rows and are safe to run with
   `t.Parallel()`. The database is dropped (`WITH (FORCE)`) when the test ends.
+  `testutil.AllMigrations(t)` lists the whole chain, for tests that need the
+  complete schema (the EXPLAIN index test in `shared/db`, see
+  `docs/database-performance.md`).
 - `testutil.NewTestRedisContainer(t)` returns a client selected on a logical
   database no other test in the package uses, flushed when the test ends. A
   second client for the same test, such as asynq options or an inspector, must
@@ -119,7 +139,8 @@ cd services/game-server
 BOT_FULL_TESTS=1 go test ./games/...
 ```
 
-Bot strength ladder: each game with a bot adapter has a
+Bot strength ladder: each game with a search bot (all but Containment
+Protocol, whose rule-based bot plays the same for every profile) has a
 `TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
 and easy vs hard at full search budget (fixed deals, seats swapped) and fails
 when the stronger profile does not win most decisive games. It plays dozens
@@ -130,6 +151,157 @@ cd services/game-server
 BOT_TOURNAMENT=1 go test -run TestTournament -v ./games/centralyard/
 BOT_TOURNAMENT=1 BOT_TOURNAMENT_PAIRS=5 go test -run TestTournament -v -timeout 30m ./games/rootaccess/
 ```
+
+#### Bot benchmark
+
+The ladder only says who wins. `cmd/botbench` measures how far apart bot
+configurations are, and keeps that history in the repo. It is not run in CI
+(a run takes minutes):
+
+```bash
+make bench-bots GAME=borderwatch                          # benchmarks/bots/configs/borderwatch.json
+make bench-bots GAME=tictactoe CONFIG=my-config.json WORKERS=2
+cd services/game-server && go run ./cmd/botbench report   # regenerate charts and README only
+cd services/game-server && go run ./cmd/botbench analyze ../../benchmarks/bots/tictactoe/*.json
+```
+
+A run writes `benchmarks/bots/<game>/<date>-<sha>.json` (with `-dirty` when
+tracked files differ from the commit) and regenerates the SVG charts and
+`benchmarks/bots/README.md`. Commit the results file with the change it
+measures; run from a clean tree so the file names a real commit.
+
+`run` and `report` also regenerate
+`services/game-server/internal/bot/strength/measured.json`: for each rated
+game, the latest run's rating and 95% interval (relative to `random`) of
+every built-in profile that ran as itself (no parameter overrides) with the
+settings it has today. `GET /bots/profiles` serves it as each profile's
+`strength`, and the add-bot picker shows it next to the profile name.
+Commit it with the results file; a test fails when it no longer matches the
+committed results. Profiles the latest run did not measure (or whose
+definition changed since) show no rating.
+
+The config file lists configurations as a base profile plus parameters:
+
+```json
+{
+  "deals": 3,
+  "seed": 1,
+  "settings": {"game_mode": "orders"},
+  "configurations": [
+    {"name": "hard", "profile": "hard"},
+    {"name": "budget", "profile": "medium", "params": {"iterations": [30, 100, 300]}},
+    {"name": "explore", "profile": "medium", "params": {"exploration_c": {"from": 0.5, "to": 2, "step": 0.5}}},
+    {"name": "geo", "profile": "medium", "params": {"iterations": {"from": 50, "to": 1600, "factor": 2}}}
+  ]
+}
+```
+
+- A parameter given as a list or a range is a sweep: one configuration per
+  value (`budget@iterations=30`, ...), the cartesian product when several
+  sweep. Each game declares which parameters it accepts in its `bench.go`
+  (search parameters, personality weights, or none for Containment
+  Protocol), and the run refuses an undeclared or out-of-range value.
+- `deals` is per pairing. Head-to-head games play every pair of
+  configurations on every deal twice, seats swapped, so deal luck and the
+  first-move advantage cancel. Containment Protocol plays each deal once per
+  configuration at a table of `table_size` copies of it.
+- Every game's deal and bot seeds derive from `seed` and the game's identity,
+  so the games are identical for any `WORKERS` value; only think times vary.
+  `bootstrap` (default 1000) sets the resamples behind each interval.
+- Every run adds two code-stable anchors: `random` (uniform random legal
+  moves, pinned at rating 0) and `greedy` (one move of lookahead, eight uniform
+  random playouts per move). They use the adapter's rules but not the search or
+  its heuristics, so ratings stay comparable across engine changes. Changing a
+  game's rules or move generation moves them too; the history chart shows it.
+- Ratings are a Bradley-Terry fit with draws (Davidson) on an Elo-like scale,
+  with 95% parametric bootstrap intervals (the same schedule replayed with
+  outcomes drawn from the fit, then refitted; the percentiles are shifted so
+  their median is the estimate, which undoes the prior shrinking the refits a
+  second time). Every pair that met gets one
+  virtual game split evenly, so a side that wins every game still gets a
+  finite rating, but that rating then mostly reflects the number of games:
+  compare runs with the same `deals`. Cooperative games report success rate
+  (Wilson interval) and mean team score (bootstrap interval) instead.
+- `settings` keys must be ones the game declares (they are recorded in the
+  results), and `table_size` applies only to cooperative games. The history
+  charts show only runs with the latest run's settings: a rating in another
+  game mode is a different quantity.
+- A second run on the same day and commit is saved as `<date>-<sha>-2.json`
+  rather than replacing the first.
+- Bots search to their full iteration budget: `MaxThinkTime` is lifted, so a
+  slow machine measures the same strength as a fast one.
+
+##### Mistake size
+
+An optional `mistakes` block runs a reference evaluator over the bots'
+decisions (head-to-head games only):
+
+```json
+"mistakes": {"profile": "medium", "iterations": 4000, "determinizations": 40, "every": 8, "game_fraction": 0.5}
+```
+
+- The reference is an IS-MCTS search of the same game with that profile and
+  budget (keep it well above the strongest configuration). It starts from
+  the view the bot saw, so it judges each decision with the same
+  information, and its seed derives from the game and the ply.
+- A first search finds the reference's best move. If the bot played it, the
+  decision agrees and its mistake is 0. Otherwise the best and the chosen
+  move are each valued by a search whose root may play only that move, with
+  the full budget: the first search barely visits weak moves, and its value
+  for the move it picked is biased upwards by the pick. The mistake is the
+  best value minus the chosen value, clipped at 0 (a negative difference
+  means the reference could not tell the moves apart).
+- Clipping turns the noise of near ties into small positive mistakes, so the
+  clipped mean is biased upwards, more for configurations that disagree
+  more. The results also carry the unclipped mean (negative differences
+  kept, agreements at 0); the gap between the two is roughly the noise.
+- Values are the mover's expected result in [0, 1]: a win probability where
+  rollouts reach the end, the adapter's evaluation where it cuts them short
+  (Borderwatch, Root Access, Central Yard).
+- Decisions with a single candidate are skipped. Adapters prune weak moves
+  from their candidates, so a bot (or an anchor) can play a move outside the
+  reference's list; it is still valued and the sample is marked `outside`.
+- Biases to keep in mind: the reference's personality weights steer its
+  adapter's rollouts and pruning, so configurations that share them look a
+  little better (a neutral profile keeps that small), and a configuration
+  close to the reference's own budget agrees with it more by construction.
+  Each value carries noise of about 1 to 2 points at 4000 iterations, so
+  differences below the 5% threshold are mostly noise.
+- Cost: an agreeing decision costs one reference search, any other three.
+  `every` evaluates one decision in N of each seat (at a per-seat offset
+  drawn from the seed) and `game_fraction` that share of the games (both
+  games of a mirrored pair together). With the committed configs (4000
+  iterations, one decision in 8, half the games) the evaluator spends 1.2 to
+  1.5 times the bots' own thinking time on the card games, 14 to 24 CPU
+  minutes per game; the five committed baselines took about 50 minutes in
+  all with `WORKERS=2`. The README lists the reference time of each run.
+- The results record the reference's resolved determinizations and
+  exploration constant, even when the config leaves them to the profile.
+- Per configuration the results list the number of decisions, the share that
+  agree, the mean mistake with a 95% bootstrap interval that resamples deals
+  of a pairing (decisions of one game, and the two games of a mirrored pair,
+  are correlated), the unclipped mean, the median, p90 and the share of decisions at
+  or above 5%, 15% and 30%. The README charts them as one stacked bar per
+  configuration.
+
+##### Behaviour metrics
+
+Each game's `bench.go` declares `Metrics` (ratios of counters) and a `Count`
+function that reads the counters of each move from the arena's move hook, for
+the mover or for every seat. The run keeps the counters of every seat of
+every game and the README shows the ratios per configuration: Borderwatch
+(Order cards among plays, Maneuvers, Wild Troops, claims, Order deck draws),
+Root Access (targeted plays, Firewall and Encrypted Key shares), Central Yard
+(cards per sale, sales, exchanges and take-guards turns per round) and
+Containment Protocol (clues, plays and discards among turns). TicTacToe has
+none.
+
+The results file has a `schema_version` and keeps every game, so statistics
+can be recomputed (`botbench analyze`) or charted elsewhere later. Version 2
+added the mistake samples and behaviour counters; version 1 files still load
+and read as runs without them. The run also exposes an `Observer` hook
+(`bench.Runner.Observe`, fed by `arena.Options.OnMove`) that sees every move
+with the state before and after, for analyses beyond outcomes.
 
 ### TypeScript (frontend)
 

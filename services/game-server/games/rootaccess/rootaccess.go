@@ -566,9 +566,12 @@ func advanceTurn(state engine.GameState) (engine.GameState, error) {
 		return resolveRound(state)
 	}
 
-	// Determine next active player.
-	next := nextActivePlayer(state, currentPlayer)
+	return advanceTurnTo(state, nextActivePlayer(state, currentPlayer))
+}
 
+// advanceTurnTo hands the turn to next: it expires next's Firewall
+// protection and draws their turn card if needed.
+func advanceTurnTo(state engine.GameState, next string) (engine.GameState, error) {
 	// Firewall protection expires when the protected player's turn begins.
 	protected := getStringSlice(state.Data, "protected")
 	newProtected := []string{}
@@ -712,6 +715,53 @@ func highestHandWinner(state engine.GameState, active []string) string {
 // RootAccess always eliminates the timed-out player regardless of penalty config.
 func (g *RootAccess) TimeoutMove(_ string) map[string]any {
 	return map[string]any{"card": string(CardPenaltyLose)}
+}
+
+// Withdraw implements engine.Withdrawer. The player leaves the match: their
+// hand goes face-up to their discard pile as on an elimination, and they
+// leave the seat order, the token race and the Backdoor bonus. The round goes
+// on without them (it ends if one active player is left), and the last
+// player left in the match wins it.
+func (g *RootAccess) Withdraw(state engine.GameState, playerID engine.PlayerID) (engine.GameState, error) {
+	id := string(playerID)
+	if getString(state.Data, "phase") == phaseGameOver {
+		return engine.GameState{}, errors.New("the match is over")
+	}
+	players := getStringSlice(state.Data, "players")
+	if !slices.Contains(players, id) {
+		return engine.GameState{}, fmt.Errorf("player %s is not in the match", id)
+	}
+	state.Data = engine.DeepCopyData(state.Data)
+
+	wasCurrent := state.CurrentPlayerID == playerID
+	if wasCurrent && getString(state.Data, "phase") == phaseDebuggerPending {
+		state = abandonDebugger(state, id)
+	}
+	// The next seat is found while the player still holds one.
+	next := nextActivePlayer(state, id)
+	if slices.Contains(activePlayers(state), id) {
+		state = eliminatePlayer(state, id)
+	}
+
+	isLeaving := func(p string) bool { return p == id }
+	remaining := slices.DeleteFunc(slices.Clone(players), isLeaving)
+	state.Data["players"] = remaining
+	state.Data["eliminated"] = slices.DeleteFunc(getStringSlice(state.Data, "eliminated"), isLeaving)
+	state.Data["protected"] = slices.DeleteFunc(getStringSlice(state.Data, "protected"), isLeaving)
+	state.Data["backdoor_played_by"] = slices.DeleteFunc(getStringSlice(state.Data, "backdoor_played_by"), isLeaving)
+
+	switch {
+	case len(remaining) == 1:
+		state.Data["game_winner_id"] = remaining[0]
+		state.Data["phase"] = phaseGameOver
+		state.CurrentPlayerID = engine.PlayerID(remaining[0])
+		return state, nil
+	case len(activePlayers(state)) <= 1:
+		return resolveRound(state)
+	case wasCurrent:
+		return advanceTurnTo(state, next)
+	}
+	return state, nil
 }
 
 // ---------------------------------------------------------------------------

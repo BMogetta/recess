@@ -46,6 +46,11 @@ const (
 	EventMatchReady           EventType = "match_ready"
 	EventNotificationReceived EventType = "notification_received"
 	EventBroadcast            EventType = "broadcast"
+	// EventQuickReaction is a preset reaction a player sent during a game
+	// (game-server POST /api/v1/sessions/{id}/reactions). Spectators get it
+	// too; the frontend hides reactions from players the viewer muted or
+	// blocked.
+	EventQuickReaction EventType = "quick_reaction"
 
 	// EventRoomUnsubscribed is sent by ws-gateway when it drops a socket's
 	// room subscription because the player may no longer see the room
@@ -53,7 +58,8 @@ const (
 	EventRoomUnsubscribed EventType = "room_unsubscribed"
 )
 
-// Close codes ws-gateway sends when it ends a socket (RFC 6455 private range).
+// Close codes ws-gateway sends when it ends a socket: the private range
+// (4000-4999) plus the registered 1012.
 const (
 	// CloseTokenExpired: the access token the socket was opened with reached
 	// its exp. The client refreshes and reconnects.
@@ -62,6 +68,10 @@ const (
 	// (logout, refresh token reuse, role change) or the player was banned.
 	// The client must not reconnect with the same session.
 	CloseSessionRevoked = 4003
+	// CloseServiceRestart (RFC 6455 "Service Restart"): the replica is
+	// shutting down. The session is still valid: the client reconnects after
+	// a short random delay, lands on another replica and resubscribes.
+	CloseServiceRestart = 1012
 )
 
 // SpectatorBlocklist lists events that must never be delivered to spectators.
@@ -104,6 +114,3 @@ func RoomChannelKey(roomID uuid.UUID) string {
 func PlayerChannelKey(playerID uuid.UUID) string {
 	return fmt.Sprintf("ws:player:%s", playerID)
 }
-
-// BroadcastChannelKey is the Redis pub/sub channel for admin broadcast messages.
-const BroadcastChannelKey = "ws:broadcast"

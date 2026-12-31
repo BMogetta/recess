@@ -1,7 +1,10 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { HotkeyManager } from '@tanstack/react-hotkeys'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { borderwatchFixture } from '@/features/devtools/games-preview/borderwatchFixtures'
+import { DEFAULT_SETTINGS } from '@/lib/api'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { Borderwatch } from '../Borderwatch'
 import type { BorderwatchState } from '../types'
 
@@ -52,6 +55,11 @@ function fillMySides(s: BorderwatchState): BorderwatchState {
 }
 
 describe('Borderwatch', () => {
+  // Move hints default to on; these cases cover the plain table.
+  beforeEach(() =>
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: false } }),
+  )
+
   it('renders nine posts with both sides and per-post slots', () => {
     renderState('mid')
     for (let i = 0; i < 9; i++) {
@@ -79,6 +87,67 @@ describe('Borderwatch', () => {
     expect(marker).toHaveAttribute('tabindex', '0')
     expect(marker).toHaveAttribute('aria-label', expect.stringContaining('secured by marshal'))
     expect(marker).not.toHaveTextContent('marshal')
+  })
+
+  // postStates has one post per state: empty, fought over, claimable by me,
+  // claimable by the opponent, secured by me, secured by the opponent,
+  // Blizzard and Trench (secured by the opponent).
+  it.each([
+    [0, 'Post 1, contested.', undefined, 'contested'],
+    [1, 'Post 2, contested.', undefined, 'contested'],
+    [3, 'Post 4, contested. marshal can claim it.', undefined, 'contested'],
+    [4, 'Post 5, secured by you.', 'self', 'self'],
+    [5, 'Post 6, secured by marshal.', 'opp', 'opp'],
+    [6, 'Post 7, contested. · Blizzard', undefined, 'contested'],
+    [7, 'Post 8, secured by marshal. · Trench', 'opp', 'opp'],
+  ])('labels the post %i marker "%s"', (i, label, owner, control) => {
+    renderState('postStates')
+    const marker = screen.getByTestId(`bw-marker-${i}`)
+    expect(marker).toHaveAttribute('role', 'img')
+    expect(marker).toHaveAttribute('aria-label', label)
+    expect(screen.getByTestId(`bw-marker-tip-${i}`)).toHaveTextContent(label)
+    if (owner) expect(marker).toHaveAttribute('data-owner', owner)
+    else expect(marker).not.toHaveAttribute('data-owner')
+    expect(marker.querySelector('svg')).toHaveAttribute('data-control', control)
+  })
+
+  it('makes the marker of a post I can claim the claim button', () => {
+    renderState('postStates')
+    const claim = screen.getByTestId('bw-claim-2')
+    expect(claim.tagName).toBe('BUTTON')
+    expect(claim).toHaveAccessibleName('Claim post 3')
+    expect(claim).toHaveAccessibleDescription('Post 3, contested. You can claim it now.')
+    expect(claim.querySelector('svg')).toHaveAttribute('data-claim', 'self')
+    expect(screen.getByTestId('bw-post-2')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('Post 3, contested. You can claim it now.'),
+    )
+    expect(screen.getByTestId('bw-post-3')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('marshal can claim it.'),
+    )
+  })
+
+  it('drops "now" when my claimable post has no claim on offer', () => {
+    renderState('postStates', s => ({ ...s, phase: 'draw' }))
+    expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
+    expect(screen.getByTestId('bw-marker-2')).toHaveAttribute(
+      'aria-label',
+      'Post 3, contested. You can claim it.',
+    )
+  })
+
+  it('names the bottom player when a spectator sees a claimable post', () => {
+    const { fixture } = renderState('spectator', s => ({
+      ...s,
+      posts: s.posts.map((p, i) => (i === 0 ? { ...p, owner: '', claimable_by: s.players[1] } : p)),
+    }))
+    const bottom = fixture.players.find(p => p.id === fixture.state.players[1])
+    const marker = screen.getByTestId('bw-marker-0')
+    expect(marker.getAttribute('aria-label')).toMatch(
+      new RegExp(`^Post 1, contested\\. ${bottom?.username} can claim it\\.`),
+    )
+    expect(marker.querySelector('svg')).toHaveAttribute('data-claim', 'self')
   })
 
   it('cascades board cards with the hand card face, oldest first', () => {
@@ -206,6 +275,26 @@ describe('Borderwatch', () => {
     await user.click(hand().getByRole('button', { name: 'Ambush' }))
     await user.click(screen.getByTestId('bw-cancel'))
     expect(screen.queryByTestId('bw-cancel')).not.toBeInTheDocument()
+  })
+
+  it('keeps the targeting flow when Escape closes a dialog over the game', async () => {
+    const user = userEvent.setup()
+    renderState('ordersTargeting')
+    await user.click(hand().getByRole('button', { name: 'Ambush' }))
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    const close = document.createElement('button')
+    dialog.append(close)
+    document.body.append(dialog)
+    // Focus sits in the dialog, as it does in a real one.
+    close.focus()
+    try {
+      await user.keyboard('{Escape}')
+      expect(screen.getByTestId('bw-cancel')).toBeInTheDocument()
+    } finally {
+      dialog.remove()
+    }
   })
 
   it('plays a Scout Report after confirming', async () => {
@@ -348,7 +437,14 @@ describe('Borderwatch', () => {
   it('does not accept input on the opponent turn', () => {
     const { onMove } = renderState('opponentTurn')
     expect(screen.getByTestId('bw-hint')).toHaveTextContent('Waiting for marshal.')
-    expect(hand().queryAllByRole('button')).toHaveLength(0)
+    // Cards stay focusable for reordering, but say they cannot be played.
+    const cards = hand()
+      .getAllByRole('button')
+      .filter(b => b.getAttribute('data-testid') !== 'hand-sort-trigger')
+    expect(cards.length).toBeGreaterThan(0)
+    for (const c of cards) expect(c).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(cards[0])
+    expect(screen.queryByTestId('bw-cancel')).not.toBeInTheDocument()
     expect(screen.queryAllByTestId(/^bw-claim-/)).toHaveLength(0)
     expect(onMove).not.toHaveBeenCalled()
   })
@@ -371,5 +467,274 @@ describe('Borderwatch', () => {
       await user.click(screen.getByTestId('bw-draw-troop'))
     })
     expect(screen.getByTestId('bw-draw-troop')).not.toBeDisabled()
+  })
+
+  describe('move hints', () => {
+    afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+    function hintsOn() {
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: true } })
+    }
+
+    it('marks nothing while the setting is off', () => {
+      renderState('mid')
+      expect(document.querySelector('[data-hint]')).toBeNull()
+    })
+
+    it('marks playable hand cards and names them a legal play', () => {
+      hintsOn()
+      renderState('mid')
+      const slot = hand().getByRole('button', { name: /Crimson 6/ })
+      expect(slot).toHaveAccessibleName(expect.stringContaining('Legal play'))
+      expect(slot.closest('[data-card-pose]')).toHaveAttribute('data-hint')
+    })
+
+    it('outlines and badges every target of the selected card', async () => {
+      hintsOn()
+      const user = userEvent.setup()
+      renderState('mid')
+      await user.click(hand().getByRole('button', { name: /Crimson 6/ }))
+      const target = screen.getByRole('button', { name: /^Place Crimson 6 on post 5\./ })
+      expect(target.className).toMatch(/hintTarget/)
+      expect(target.querySelector('[data-kind="legal"]')).not.toBeNull()
+    })
+
+    it('badges a claimable post', () => {
+      hintsOn()
+      renderState('claimable')
+      expect(screen.getByTestId('bw-claim-2').querySelector('[data-kind="legal"]')).not.toBeNull()
+    })
+
+    it('marks nothing on the opponent turn', () => {
+      hintsOn()
+      const f = borderwatchFixture('mid')
+      render(
+        <Borderwatch
+          state={f.state}
+          currentPlayerId={BOT}
+          localPlayerId={ME}
+          onMove={vi.fn()}
+          disabled={true}
+          isOver={false}
+          players={f.players}
+        />,
+      )
+      expect(document.querySelector('[data-hint]')).toBeNull()
+    })
+  })
+
+  describe('sorting the hand', () => {
+    afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+    const cardNames = () =>
+      hand()
+        .getAllByRole('button')
+        .filter(b => !b.getAttribute('data-testid')?.startsWith('hand-sort'))
+        .map(
+          b =>
+            b.textContent?.match(/(Crimson|Sapphire|Emerald|Amber|Purple|Slate) \d|Defector/)?.[0],
+        )
+
+    it('sorts by value from the menu and remembers it for Borderwatch', async () => {
+      const user = userEvent.setup()
+      renderState('mid')
+      await user.click(screen.getByTestId('hand-sort-trigger'))
+      await user.click(screen.getByRole('menuitem', { name: 'By value' }))
+      expect(cardNames()).toEqual([
+        'Amber 3',
+        'Emerald 5',
+        'Slate 5',
+        'Crimson 6',
+        'Sapphire 6',
+        'Purple 8',
+        'Defector',
+      ])
+      expect(useSettingsStore.getState().settings.hand_sort).toEqual({ borderwatch: 'value' })
+    })
+
+    it('keeps the selection on the card when the hand is reordered', async () => {
+      const user = userEvent.setup()
+      renderState('mid')
+      const crimson = hand().getByRole('button', { name: 'Crimson 6' })
+      await user.click(crimson)
+      expect(screen.getByTestId('bw-hint')).toHaveTextContent('Crimson 6')
+      crimson.focus()
+      await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+      expect(cardNames().slice(0, 2)).toEqual(['Sapphire 6', 'Crimson 6'])
+      expect(hand().getByRole('button', { name: 'Crimson 6' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByTestId('bw-hint')).toHaveTextContent('Crimson 6')
+      // The player's own order is per table: the stored sort is untouched.
+      expect(useSettingsStore.getState().settings.hand_sort).toEqual({})
+    })
+  })
+
+  describe('capturing a post', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    })
+
+    function captureSetup() {
+      const f = borderwatchFixture('claimable')
+      const view = (state: BorderwatchState) => (
+        <Borderwatch
+          state={state}
+          currentPlayerId={f.currentPlayerId}
+          localPlayerId={f.localPlayerId}
+          onMove={vi.fn(() => Promise.resolve(true))}
+          disabled={f.disabled}
+          isOver={f.isOver}
+          players={f.players}
+        />
+      )
+      const utils = render(view(f.state))
+      const contested = f.state.posts.flatMap((p, i) => (p.owner === '' ? [i] : []))
+      const secure = (owners: Record<number, string>, la: BorderwatchState['last_action']) =>
+        utils.rerender(
+          view({
+            ...f.state,
+            posts: f.state.posts.map((p, i) =>
+              owners[i] ? { ...p, owner: owners[i], claimable_by: '' } : p,
+            ),
+            last_action: la,
+          }),
+        )
+      const drawing = (i: number) =>
+        screen.getByTestId(`bw-post-${i}`).querySelector('svg[data-control]')
+      return { contested, secure, drawing }
+    }
+
+    it('plays a claim on the watchtower and leaves its announcement to the action line', () => {
+      const { secure, drawing } = captureSetup()
+      expect(drawing(2)).not.toHaveAttribute('data-capture')
+      secure({ 2: ME }, { player_id: ME, action: 'claim', post: 2 })
+      expect(drawing(2)).toHaveAttribute('data-capture', 'playing')
+      // The action line names the claim once; nothing is added for it.
+      expect(screen.getByTestId('bw-announce')).toHaveTextContent(/^you secured post 3\.$/)
+    })
+
+    it('plays posts secured together in order and announces each politely', () => {
+      vi.useFakeTimers()
+      const { contested, secure, drawing } = captureSetup()
+      const [a, b] = contested.filter(i => i !== 2)
+      secure({ [a]: BOT, [b]: ME }, { player_id: BOT, action: 'pass' })
+      expect(drawing(a)).toHaveAttribute('data-capture', 'playing')
+      expect(drawing(b)).toHaveAttribute('data-capture', 'pending')
+      const live = screen.getByTestId('bw-announce')
+      expect(live).toHaveAttribute('aria-live', 'polite')
+      expect(live).toHaveTextContent(
+        `marshal passed. Post ${a + 1} secured by marshal. Post ${b + 1} secured by you.`,
+      )
+      act(() => vi.advanceTimersByTime(900))
+      expect(drawing(a)).not.toHaveAttribute('data-capture')
+      expect(drawing(b)).toHaveAttribute('data-capture', 'playing')
+      act(() => vi.advanceTimersByTime(900))
+      expect(drawing(b)).not.toHaveAttribute('data-capture')
+    })
+
+    it.each([
+      ['reduced motion', { reduce_motion: true }],
+      ['speed none', { animation_speed: 'none' as const }],
+    ])('shows the final state at once with %s, still announcing', (_, prefs) => {
+      useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, ...prefs } })
+      const { contested, secure, drawing } = captureSetup()
+      const [a] = contested.filter(i => i !== 2)
+      secure({ [a]: BOT }, { player_id: BOT, action: 'pass' })
+      expect(drawing(a)).not.toHaveAttribute('data-capture')
+      expect(drawing(a)).toHaveAttribute('data-control', 'opp')
+      expect(screen.getByTestId('bw-announce')).toHaveTextContent(
+        `Post ${a + 1} secured by marshal.`,
+      )
+    })
+  })
+})
+
+describe('Borderwatch keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('claims the claimable post with K', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('claimable')
+    await user.keyboard('k')
+    expect(onMove).toHaveBeenCalledWith({ action: 'claim', post: 2 })
+  })
+
+  it('does not claim with K when nothing can be claimed', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('mid')
+    await user.keyboard('k')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('draws with D and O in the draw phase', async () => {
+    const user = userEvent.setup()
+    const first = renderState('drawPhase')
+    await user.keyboard('o')
+    expect(first.onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'order' })
+    first.unmount()
+    const next = renderState('drawPhase')
+    await user.keyboard('d')
+    expect(next.onMove).toHaveBeenCalledWith({ action: 'draw', deck: 'troop' })
+  })
+
+  it('passes with P only when no card can be played', async () => {
+    const user = userEvent.setup()
+    const playable = renderState('mid')
+    await user.keyboard('p')
+    expect(playable.onMove).not.toHaveBeenCalled()
+    playable.unmount()
+    const stuck = renderState('mid', s =>
+      fillMySides({ ...s, hands: { [ME]: ['CRIMSON_6', 'ORD_DEFECTOR'], [BOT]: [] } }),
+    )
+    await user.keyboard('p')
+    expect(stuck.onMove).toHaveBeenCalledWith({ action: 'pass' })
+  })
+
+  it('picks a hand card by number and confirms a Scout Report with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove, fixture } = renderState('ordersTargeting')
+    const position = (fixture.state.hands[ME] ?? []).indexOf('ORD_SCOUT') + 1
+    expect(position).toBeGreaterThan(0)
+    await user.keyboard(String(position))
+    expect(screen.getByTestId('bw-play-scout')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card: 'ORD_SCOUT' })
+  })
+
+  it('does not act on the opponent turn', async () => {
+    const user = userEvent.setup()
+    const f = borderwatchFixture('claimable')
+    const onMove = vi.fn(() => Promise.resolve(true))
+    render(
+      <Borderwatch
+        state={f.state}
+        currentPlayerId={BOT}
+        localPlayerId={ME}
+        onMove={onMove}
+        disabled={false}
+        isOver={false}
+        players={f.players}
+      />,
+    )
+    await user.keyboard('k1')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('does not act while a dialog is open over the game', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderState('claimable')
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.appendChild(dialog)
+    try {
+      await user.keyboard('k')
+      expect(onMove).not.toHaveBeenCalled()
+    } finally {
+      dialog.remove()
+    }
   })
 })

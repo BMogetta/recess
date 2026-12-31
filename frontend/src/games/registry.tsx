@@ -1,10 +1,16 @@
+import type { GameSounds } from '@/lib/sfx'
 import type { AvatarSpec } from '@/ui/avatar'
+import type { GameShortcuts } from '@/ui/shortcuts'
+import type { GameMatchSummary } from '@/ui/summary'
 import {
   Borderwatch,
   BorderwatchCardGallery,
   BorderwatchLobbyPreview,
   BorderwatchRules,
   type BorderwatchState,
+  borderwatchShortcuts,
+  borderwatchSounds,
+  borderwatchSummary,
 } from './borderwatch'
 import {
   CentralYard,
@@ -12,6 +18,9 @@ import {
   CentralYardLobbyPreview,
   CentralYardRules,
   type CentralYardState,
+  centralYardShortcuts,
+  centralYardSounds,
+  centralYardSummary,
 } from './centralyard'
 import {
   ContainmentProtocol,
@@ -19,6 +28,9 @@ import {
   ContainmentProtocolLobbyPreview,
   ContainmentProtocolRules,
   type ContainmentProtocolState,
+  containmentProtocolShortcuts,
+  containmentProtocolSounds,
+  containmentProtocolSummary,
   teamRatingKey,
 } from './containmentprotocol'
 import {
@@ -27,12 +39,18 @@ import {
   RootAccessLobbyPreview,
   RootAccessRules,
   type RootAccessState,
+  rootAccessShortcuts,
+  rootAccessSounds,
+  rootAccessSummary,
 } from './rootaccess'
 import {
   TicTacToeBoard,
   TicTacToeLobbyPreview,
   TicTacToeRules,
   type TicTacToeState,
+  ticTacToeShortcuts,
+  ticTacToeSounds,
+  ticTacToeSummary,
 } from './tictactoe'
 
 // ---------------------------------------------------------------------------
@@ -179,6 +197,19 @@ export const GAME_RENDERERS: Partial<Record<string, RendererComponent>> = {
 }
 
 // ---------------------------------------------------------------------------
+// End of match summaries: each game's reason line and body for the shared
+// summary dialog (the platform adds the headline, rating and actions).
+// ---------------------------------------------------------------------------
+
+export const GAME_SUMMARIES: Partial<Record<string, GameMatchSummary<unknown>>> = {
+  tictactoe: ticTacToeSummary as GameMatchSummary<unknown>,
+  rootaccess: rootAccessSummary as GameMatchSummary<unknown>,
+  centralyard: centralYardSummary as GameMatchSummary<unknown>,
+  borderwatch: borderwatchSummary as GameMatchSummary<unknown>,
+  containmentprotocol: containmentProtocolSummary as GameMatchSummary<unknown>,
+}
+
+// ---------------------------------------------------------------------------
 // Cooperative games: rating label (an i18n key) for a final team score. The
 // game-over banner shows it next to the team result.
 // ---------------------------------------------------------------------------
@@ -217,6 +248,35 @@ export const GAME_LOBBY_PREVIEWS: Partial<
   centralyard: CentralYardLobbyPreview,
   borderwatch: BorderwatchLobbyPreview,
   containmentprotocol: ContainmentProtocolLobbyPreview,
+}
+
+// ---------------------------------------------------------------------------
+// Keyboard shortcuts: each game's rebindable actions (scoped to the game id),
+// its fixed keys, and whether it shows a BoardStage or a hand (whose shared
+// keys then apply too). Read by the shortcuts overlay, the keyboard settings
+// and the app hotkey catalog (features/shortcuts).
+// ---------------------------------------------------------------------------
+
+export const GAME_SHORTCUTS: Partial<Record<string, GameShortcuts>> = {
+  tictactoe: ticTacToeShortcuts,
+  rootaccess: rootAccessShortcuts,
+  centralyard: centralYardShortcuts,
+  borderwatch: borderwatchShortcuts,
+  containmentprotocol: containmentProtocolShortcuts,
+}
+
+// ---------------------------------------------------------------------------
+// Sound maps: every event of each game with the sound we chose for it. The
+// game page plays the session events (start, turn, timer warning, results)
+// from here; each renderer plays its own events from its package.
+// ---------------------------------------------------------------------------
+
+export const GAME_SOUNDS: Partial<Record<string, GameSounds>> = {
+  tictactoe: ticTacToeSounds,
+  rootaccess: rootAccessSounds,
+  centralyard: centralYardSounds,
+  borderwatch: borderwatchSounds,
+  containmentprotocol: containmentProtocolSounds,
 }
 
 // ---------------------------------------------------------------------------

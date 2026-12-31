@@ -3,6 +3,7 @@ import { request, validatedRequest } from '@/lib/api'
 import type {
   AllowedEmail,
   Ban,
+  DeadLetterActionRequest,
   GameSession,
   Player,
   PlayerReport,
@@ -11,11 +12,22 @@ import type {
 import {
   getAdminStatsResponseSchema,
   listAuditLogsResponseSchema,
+  listDeadLettersResponseSchema,
 } from '@/lib/schema-generated.zod'
 
-export type { AuditLog, SystemStats } from '@/lib/schema-generated.zod'
+export type {
+  AuditLog,
+  DeadLetter,
+  DeadLetterActionRequest,
+  DeadLetterService,
+  SystemStats,
+} from '@/lib/schema-generated.zod'
 
 export interface AuditLogFilter {
+  /** Player ID of the admin who acted. */
+  actor?: string
+  /** Exact target ID (player, ban, report, session, email...). */
+  target?: string
   service?: string
   action?: string
   target_type?: string
@@ -41,10 +53,11 @@ export const admin = {
 
   // Players
   listPlayers: () => request<Player[]>('/admin/players'),
-  setRole: (playerId: string, role: PlayerRole) =>
+  // The reason is required and recorded in the audit log.
+  setRole: (playerId: string, role: PlayerRole, reason: string) =>
     request<void>(`/admin/players/${playerId}/role`, {
       method: 'PUT',
-      body: JSON.stringify({ role }),
+      body: JSON.stringify({ role, reason }),
     }),
 
   // Reports
@@ -61,12 +74,17 @@ export const admin = {
     }),
 
   // Bans
-  banPlayer: (playerId: string, reason?: string, expiresAt?: string) =>
+  // Bans and unbans require a reason; it is recorded in the audit log.
+  banPlayer: (playerId: string, reason: string, expiresAt?: string) =>
     request<Ban>(`/admin/players/${playerId}/ban`, {
       method: 'POST',
       body: JSON.stringify({ reason, expires_at: expiresAt }),
     }),
-  liftBan: (banId: string) => request<void>(`/admin/bans/${banId}`, { method: 'DELETE' }),
+  liftBan: (banId: string, reason: string) =>
+    request<void>(`/admin/bans/${banId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    }),
   listPlayerBans: (playerId: string) => request<Ban[]>(`/admin/players/${playerId}/bans`),
 
   // Stats (served by game-server)
@@ -75,6 +93,8 @@ export const admin = {
   // Audit logs
   listAuditLogs: (filter?: AuditLogFilter) => {
     const params = new URLSearchParams()
+    if (filter?.actor) params.set('actor', filter.actor)
+    if (filter?.target) params.set('target', filter.target)
     if (filter?.service) params.set('service', filter.service)
     if (filter?.action) params.set('action', filter.action)
     if (filter?.target_type) params.set('target_type', filter.target_type)
@@ -85,6 +105,14 @@ export const admin = {
     const qs = params.toString()
     return validatedRequest(listAuditLogsResponseSchema, `/admin/audit-logs${qs ? `?${qs}` : ''}`)
   },
+
+  // Dead letters: failed Streams events and archived Asynq tasks of every
+  // service. Replays and discards are audited.
+  listDeadLetters: () => validatedRequest(listDeadLettersResponseSchema, '/admin/dead-letters'),
+  replayDeadLetter: (ref: DeadLetterActionRequest) =>
+    request<void>('/admin/dead-letters/replay', { method: 'POST', body: JSON.stringify(ref) }),
+  discardDeadLetter: (ref: DeadLetterActionRequest) =>
+    request<void>('/admin/dead-letters/discard', { method: 'POST', body: JSON.stringify(ref) }),
 
   // Broadcast
   sendBroadcast: (message: string, type: 'info' | 'warning' = 'info') =>

@@ -8,10 +8,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/ws-gateway/internal/consumer"
 	"github.com/recess/services/ws-gateway/internal/handler"
 	"github.com/recess/services/ws-gateway/internal/hub"
@@ -20,6 +16,7 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	userv1 "github.com/recess/shared/proto/user/v1"
 	sharedredis "github.com/recess/shared/redis"
@@ -30,6 +27,8 @@ import (
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8084"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -48,6 +47,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6084"))
 
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
@@ -90,10 +90,14 @@ func main() {
 	vis := presence.NewVisibilityCache(userClient, presence.DefaultVisibilityTTL, presence.DefaultVisibilityMaxEntries, slog.Default())
 
 	// --- Event consumer (player.session.revoked) ------------------------------
+	// The consumer outlives the signal: revocations must still close
+	// sockets while the drain runs.
+	consCtx, stopCons := context.WithCancel(context.Background())
+	defer stopCons()
 	cons := consumer.New(rdb, h, h, slog.Default())
 	consErr := make(chan error, 1)
 	go func() {
-		consErr <- cons.Run(ctx)
+		consErr <- cons.Run(consCtx)
 	}()
 
 	// --- Feature flags -------------------------------------------------------
@@ -106,24 +110,13 @@ func main() {
 	// --- Router --------------------------------------------------------------
 	authMW := sharedmw.Require(verifier, sharedmw.NewRedisDenylist(rdb))
 
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.Maintenance(flags))
-
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
-	})
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn)...))
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-
-	r.With(authMW).Get("/api/v1/presence", handler.PresenceHandler(ps, vis))
-
-	r.With(authMW).Get("/ws/rooms/{roomID}", handler.RoomHandler(h, ps, vis, userClient, gameClient))
-	r.With(authMW).Get("/ws/players/{playerID}", handler.PlayerHandler(h, ps, vis, userClient, gameClient))
+	r := newRouter(serviceName, flags,
+		health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn, h.Draining)...),
+		authMW, routeHandlers{
+			presence: handler.PresenceHandler(ps, vis),
+			room:     handler.RoomHandler(h, ps, vis, userClient, gameClient),
+			player:   handler.PlayerHandler(h, ps, vis, userClient, gameClient),
+		})
 
 	// --- HTTP server ---------------------------------------------------------
 	addr := config.Env("HTTP_ADDR", ":8084")
@@ -154,8 +147,21 @@ func main() {
 		}
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	// A second signal now kills the process instead of waiting for the drain.
+	cancel()
+
+	// Drain: fail readiness, refuse new sockets and close the open ones with
+	// CloseServiceRestart spread over the window, so clients reconnect to
+	// other replicas a few at a time. The pod's termination grace period
+	// must cover the window plus 20s (drain linger, HTTP and telemetry shutdown).
+	window := time.Duration(config.EnvInt("WS_DRAIN_WINDOW_SECONDS", 10)) * time.Second
+	slog.Info("draining ws-gateway", "connections", h.ConnCount(), "window", window)
+	h.Drain(context.Background(), window)
+	slog.Info("ws-gateway drained", "connections", h.ConnCount())
+	stopCons()
+
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancelShutdown()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.Error("HTTP shutdown error", "error", err)
 	}

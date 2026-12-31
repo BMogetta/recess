@@ -174,6 +174,21 @@
   box-shadow: 0 0 6px var(--color-success);
 }
 
+/* A friend in a game: the accent hue plus a ring, and the "Playing" line
+   next to the name, so colour is never the only cue. */
+.presenceDot[data-playing="true"] {
+  background: var(--color-interactive);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-interactive) 35%, transparent);
+}
+
+/* Name, and below it what the friend is playing. */
+.friendText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .friendName {
   flex: 1;
   font-size: var(--text-sm);
@@ -181,6 +196,42 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Wraps instead of truncating, so the game name always shows in full. */
+.friendStatus {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Watch a friend's game: labelled, so it reads as the row's main action. */
+.watchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding: 0 var(--space-2);
+  background: transparent;
+  border: 1px solid var(--color-interactive);
+  border-radius: var(--radius-md);
+  color: var(--color-interactive);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color var(--transition),
+    background var(--transition);
+}
+
+.watchBtn:hover {
+  background: var(--color-interactive-glow);
+}
+
+.watchBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
 .friendActions {

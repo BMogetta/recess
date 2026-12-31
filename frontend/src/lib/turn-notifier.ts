@@ -1,8 +1,9 @@
 /**
  * Turn notification system for hidden tabs.
  *
- * Sends a browser Notification + plays a sound when it becomes the player's
- * turn and the tab is not visible. Integrates with the existing SFX engine.
+ * Sends a browser Notification when it becomes the player's turn and the tab
+ * is not visible. The turn sound is the game's `my_turn` event, which the
+ * game socket plays whether the tab is visible or not.
  *
  * Usage:
  *   1. Call `requestPermission()` once on game start.
@@ -12,8 +13,6 @@
  * The WakeLock keeps the screen awake during the player's turn to prevent
  * the timer from ticking away while the screen is off (mobile).
  */
-
-import { sfx } from './sfx'
 
 // -- Permission ---------------------------------------------------------------
 
@@ -27,7 +26,7 @@ export async function requestPermission(): Promise<NotificationPermission> {
 // -- Turn notification --------------------------------------------------------
 
 /**
- * Show a system notification + play sound when the tab is hidden.
+ * Show a system notification when the tab is hidden.
  * When the tab is visible, this is a no-op (the UI itself is enough).
  */
 export function notifyTurn(): void {
@@ -40,8 +39,6 @@ export function notifyTurn(): void {
       tag: 'turn-notification',
     })
   }
-
-  sfx.play('game.my_turn' as Parameters<typeof sfx.play>[0])
 }
 
 // -- WakeLock -----------------------------------------------------------------

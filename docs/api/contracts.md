@@ -29,9 +29,20 @@ shared/schemas/*.json  -->  Go: embedded + validated at runtime (middleware)
 
 ### Validation Rules
 
-- **Backend requests**: all POST/PUT/DELETE with a body must have a JSON Schema + `validate()` middleware. Returns 400 with structured errors on failure.
+- **Backend requests**: all POST/PUT/DELETE with a body must have a JSON Schema + `validate()` middleware. Returns 400 with structured errors on failure. Each service's `TestBodyRoutesAreValidated` walks its router package and fails on a write route without it; routes that read no body are listed in that test's `bodilessRoutes`.
 - **Frontend responses**: use `validatedRequest()` with the Zod schema. Throws `SchemaError` on mismatch (loud in dev, generic in production).
 - **Frontend requests**: not validated at runtime. TypeScript enforces shape at compile time, backend validates at runtime.
+
+### Idempotency keys
+
+Writes a client may retry after a timeout accept an optional `Idempotency-Key` header (1 to 255 visible ASCII characters; the frontend sends a UUID): `POST /api/v1/rooms`, `POST /api/v1/rooms/join` and `POST /api/v1/sessions/{id}/move` (game-server), `POST /api/v1/players/{id}/friends/{targetId}` (user-service) and `POST /api/v1/players/{id}/dm` (chat-service).
+
+- The first request runs; a 2xx response is stored for 24 hours, scoped to the caller from the JWT.
+- A retry with the same key, method, path and body gets the stored status and body with `Idempotent-Replayed: true`, without running the write again.
+- The same key with another method, path or body answers 422 `{"error":"idempotency_key_reused"}`; a retry while the first request still runs answers 409 `{"error":"idempotency_key_in_progress"}` with `Retry-After: 1`; a malformed key answers 400 `{"error":"invalid_idempotency_key"}`.
+- A non-2xx answer is not stored, so a retry runs again. Without the header, or while Redis is unavailable, the write runs as before.
+
+`sharedmw.Idempotency` implements it; wrap a route with it last in the chain, after rate limiting and validation. Storage: `idem:` in `shared/redis-keymap.md`. The frontend adds the header with `withIdempotencyKey` (`src/lib/api.ts`), one key per user action, and `request()` sends such a write again with the same key once after a network error, a 502 or 504, and up to four times (honouring `Retry-After`, at most 2s each) while it answers 409 in progress.
 
 ## Protobuf (gRPC)
 
@@ -39,10 +50,10 @@ Proto definitions live in [`shared/proto/`](../../shared/proto/). Regenerate stu
 
 | Proto package | Service | Served by | RPCs |
 |--------------|---------|-----------|------|
-| [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating, GetRatings, GetLeaderboard |
-| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, GetFriendship, GetMutes, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
+| [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating |
+| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
 | [`lobby.v1`](../../shared/proto/lobby/v1/lobby.proto) | LobbyService | game-server (`:9080`) | CreateRankedRoom |
-| [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, GetMoveLog, IsParticipant, GetRoomPlayers |
+| [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, IsParticipant, GetRoomPlayers |
 
 ## Async events (Streams, Asynq, Pub/Sub)
 

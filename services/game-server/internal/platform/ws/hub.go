@@ -5,8 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 )
 
 // EventType and Event are re-exported from shared/ws so callers in this module
@@ -44,6 +44,7 @@ const (
 	EventMatchCancelled       = sharedws.EventMatchCancelled
 	EventMatchReady           = sharedws.EventMatchReady
 	EventNotificationReceived = sharedws.EventNotificationReceived
+	EventQuickReaction        = sharedws.EventQuickReaction
 )
 
 // Hub publishes events to Redis pub/sub channels.

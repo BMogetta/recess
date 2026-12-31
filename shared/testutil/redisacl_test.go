@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,9 +21,9 @@ import (
 )
 
 // These tests apply the ACL users documented in shared/redis-keymap.md to a
-// real Redis 7 server and run each service's Redis traffic through the
-// shared code the services use (streams.Worker and Producer, the session
-// denylist, the admin rate limiter, an Asynq server, client and inspector,
+// real server (the Valkey image docker-compose.yml runs) and run each
+// service's Redis traffic through the shared code the services use (streams.Worker and Producer, the session
+// denylist, the admin and player rate limiter, an Asynq server, client and inspector,
 // Pub/Sub). The server's ACL log must stay empty for every user, which also
 // catches refusals the caller ignores and commands run inside Lua scripts.
 // Each test then checks a few operations the user must NOT be allowed.
@@ -84,6 +86,8 @@ func TestACL_ChatService(t *testing.T) {
 
 	exerciseDenylistReader(t, rdb, chat)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionMessageHide)
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomMessage, sharedmw.PlayerActionDM, sharedmw.PlayerActionDMRead, sharedmw.PlayerActionReport)
+	exerciseIdempotency(t, rdb, "chat-service")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
 	// audit:record goes from chat-service's task outbox to user-service's
@@ -94,6 +98,8 @@ func TestACL_ChatService(t *testing.T) {
 	assertDenied(t, rdb, forbiddenEverywhere()...)
 	assertDenied(t, rdb,
 		[]any{"hset", "rl:admin:ban:" + uuid.NewString(), "t", "1"},
+		[]any{"hset", "rl:player:friend_request:" + uuid.NewString(), "t", "1"},
+		[]any{"set", "idem:user-service:x", "1"},
 		[]any{"set", "session:revoked:x", "1"},
 		[]any{"del", "asynq:{user}:active"},
 		[]any{"lpush", "asynq:{notification}:pending", "x"},
@@ -111,6 +117,8 @@ func TestACL_GameServer(t *testing.T) {
 
 	exerciseDenylistReader(t, rdb, game)
 	exerciseActorLimiter(t, rdb, sharedmw.AdminActionForceClose)
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionRoomCreate, sharedmw.PlayerActionRoom, sharedmw.PlayerActionRoomSettings, sharedmw.PlayerActionSession, sharedmw.PlayerActionReaction)
+	exerciseIdempotency(t, rdb, "game-server")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:room:"+uuid.NewString())
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
 	// game.session.finished: game-server produces, rating-service consumes.
@@ -165,6 +173,7 @@ func TestACL_MatchService(t *testing.T) {
 	exerciseStreamConsumer(t, rdb, game.Client(t), "game.session.finished", "match-service")
 	exercisePubSub(t, rdb, gw.Client(t), "ws:player:"+uuid.NewString())
 	exerciseAsynqOwnQueue(t, aclAsynqOpt(match), "match")
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionQueue, sharedmw.PlayerActionMatchResponse)
 
 	assertNoDenials(t, match, user, game, gw)
 	assertDenied(t, rdb, forbiddenEverywhere()...)
@@ -176,6 +185,7 @@ func TestACL_MatchService(t *testing.T) {
 		[]any{"del", "asynq:{bot-activate:x}:t:y"},
 		[]any{"publish", "ws:room:x", "x"},
 		[]any{"set", "session:revoked:x", "1"},
+		[]any{"hset", "rl:player:room:" + uuid.NewString(), "t", "1"},
 	)
 }
 
@@ -192,6 +202,7 @@ func TestACL_NotificationService(t *testing.T) {
 	// notification:* tasks go from user-service (client and outbox relay)
 	// to notification-service's queue.
 	exerciseAsynqFlow(t, aclAsynqOpt(user), aclAsynqOpt(notif), "notification", false)
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionNotification)
 
 	assertNoDenials(t, notif, user, gw)
 	assertDenied(t, rdb, forbiddenEverywhere()...)
@@ -200,6 +211,7 @@ func TestACL_NotificationService(t *testing.T) {
 		[]any{"sadd", "asynq:queues", "x"},
 		[]any{"lpush", "asynq:{user}:pending", "x"},
 		[]any{"publish", "ws:room:x", "x"},
+		[]any{"hset", "rl:player:dm:" + uuid.NewString(), "t", "1"},
 	)
 }
 
@@ -229,9 +241,11 @@ func TestACL_UserService(t *testing.T) {
 	rdb := user.Client(t)
 
 	exerciseDenylistWriter(t, rdb)
-	for _, a := range []string{sharedmw.AdminActionBan, sharedmw.AdminActionUnban, sharedmw.AdminActionRoleChange, sharedmw.AdminActionBroadcast} {
+	for _, a := range []string{sharedmw.AdminActionBan, sharedmw.AdminActionUnban, sharedmw.AdminActionRoleChange, sharedmw.AdminActionBroadcast, sharedmw.AdminActionReportReview, sharedmw.AdminActionAllowedEmail, sharedmw.AdminActionFeedbackReview, "feedback"} {
 		exerciseActorLimiter(t, rdb, a)
 	}
+	exercisePlayerLimiter(t, rdb, sharedmw.PlayerActionFriendRequest, sharedmw.PlayerActionFriendship, sharedmw.PlayerActionBlock, sharedmw.PlayerActionMute, sharedmw.PlayerActionProfile, sharedmw.PlayerActionSettings, sharedmw.PlayerActionReport)
+	exerciseIdempotency(t, rdb, "user-service")
 	exerciseStreamConsumer(t, rdb, game.Client(t), "game.session.finished", "user-service")
 	exercisePubSub(t, rdb, gw.Client(t), "player.session.revoked")
 	exercisePubSub(t, rdb, gw.Client(t), "admin.broadcast.sent")
@@ -246,6 +260,7 @@ func TestACL_UserService(t *testing.T) {
 	assertDenied(t, rdb,
 		[]any{"xadd", "game.session.finished", "*", "payload", "{}"},
 		[]any{"hset", "rl:admin:message_hide:" + uuid.NewString(), "t", "1"},
+		[]any{"hset", "rl:player:dm:" + uuid.NewString(), "t", "1"},
 		[]any{"publish", "ws:player:x", "x"},
 		[]any{"del", "asynq:{notification}:active"},
 		[]any{"lrem", "asynq:{notification}:pending", "0", "x"},
@@ -366,6 +381,19 @@ func exerciseStreamConsumer(t *testing.T, consumer, producer *redis.Client, stre
 		n, err := consumer.XLen(ctx, stream+".dlq").Result()
 		return err == nil && n >= 1 && handled.Load() >= 1
 	})
+
+	// The admin dead-letter tools (shared/deadletter) list, replay and
+	// discard the group's DLQ entries with the consumer's own user.
+	dls, err := w.DeadLetters(ctx, 10)
+	if err != nil || len(dls) == 0 {
+		t.Fatalf("%s/%s: list dead letters: %v, %d", stream, group, err, len(dls))
+	}
+	if err := w.ReplayDeadLetter(ctx, dls[0].ID); err == nil || errors.Is(err, streams.ErrDeadLetterNotFound) {
+		t.Fatalf("%s/%s: replay of a failing entry: %v", stream, group, err)
+	}
+	if err := w.DiscardDeadLetter(ctx, dls[0].ID); err != nil {
+		t.Fatalf("%s/%s: discard dead letter: %v", stream, group, err)
+	}
 	// Let the metrics loop run at least once more.
 	time.Sleep(250 * time.Millisecond)
 	cancel()
@@ -411,9 +439,22 @@ func exerciseDenylistReader(t *testing.T, rdb *redis.Client, a *testutil.ACLRedi
 // first by EVALSHA and then by EVAL after NOSCRIPT).
 func exerciseActorLimiter(t *testing.T, rdb *redis.Client, action string) {
 	t.Helper()
+	exerciseLimit(t, rdb, sharedmw.ActorRateLimit{Action: action, Limit: 5, Per: time.Hour})
+}
+
+// exercisePlayerLimiter runs one take and one refund of a player budget.
+func exercisePlayerLimiter(t *testing.T, rdb *redis.Client, actions ...string) {
+	t.Helper()
+	for _, action := range actions {
+		exerciseLimit(t, rdb, sharedmw.ActorRateLimit{Scope: sharedmw.ScopePlayer, Action: action, Limit: 5, Per: time.Hour})
+	}
+}
+
+func exerciseLimit(t *testing.T, rdb *redis.Client, limit sharedmw.ActorRateLimit) {
+	t.Helper()
 	ctx := context.Background()
+	action := limit.Action
 	l := sharedmw.NewActorLimiter(rdb, "acl-test")
-	limit := sharedmw.ActorRateLimit{Action: action, Limit: 5, Per: time.Hour}
 	actor := uuid.New()
 	ok, _, err := l.Allow(ctx, actor, limit)
 	if err != nil || !ok {
@@ -421,6 +462,32 @@ func exerciseActorLimiter(t *testing.T, rdb *redis.Client, action string) {
 	}
 	if err := l.Refund(ctx, actor, limit); err != nil {
 		t.Fatalf("Refund(%s): %v", action, err)
+	}
+}
+
+// exerciseIdempotency runs one request with an Idempotency-Key through the
+// middleware twice: claim, store and replay a response, then a failed
+// request that frees its key.
+func exerciseIdempotency(t *testing.T, rdb *redis.Client, service string) {
+	t.Helper()
+	runs := 0
+	h := sharedmw.NewIdempotency(rdb, service).Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		runs++
+		if r.URL.Path == "/fail" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+	}))
+	caller := uuid.New()
+	for _, path := range []string{"/ok", "/ok", "/fail"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set(sharedmw.IdempotencyHeader, path)
+		req = req.WithContext(sharedmw.ContextWithPlayer(req.Context(), caller, "u", sharedmw.RolePlayer))
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if runs != 2 {
+		t.Fatalf("%s idempotency: handler ran %d times, want 2 (the repeat is replayed)", service, runs)
 	}
 }
 

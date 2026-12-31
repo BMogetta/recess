@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/recess/shared/achievements"
-	"github.com/recess/shared/events"
 	_ "github.com/recess/shared/achievements/global"
+	"github.com/recess/shared/events"
 )
 
 // TestInit_RegistersAllGlobals locks in the set of game-agnostic achievements

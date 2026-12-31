@@ -24,7 +24,7 @@ func NewServer(st store.Store, pub social.AcceptedPublisher) *Server {
 	return &Server{store: st, pub: pub}
 }
 
-// CheckBan is called by game-server on login and WebSocket connect.
+// CheckBan is called by ws-gateway before it upgrades a WebSocket.
 func (s *Server) CheckBan(ctx context.Context, req *userv1.CheckBanRequest) (*userv1.CheckBanResponse, error) {
 	playerID, err := uuid.Parse(req.PlayerId)
 	if err != nil {
@@ -52,36 +52,6 @@ func (s *Server) CheckBan(ctx context.Context, req *userv1.CheckBanRequest) (*us
 	return resp, nil
 }
 
-// GetFriendship is called by game-server to gate DMs and room joins.
-func (s *Server) GetFriendship(ctx context.Context, req *userv1.GetFriendshipRequest) (*userv1.GetFriendshipResponse, error) {
-	playerA, err := uuid.Parse(req.PlayerAId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid player_a_id: %v", err)
-	}
-	playerB, err := uuid.Parse(req.PlayerBId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid player_b_id: %v", err)
-	}
-
-	friendship, err := s.store.GetFriendship(ctx, playerA, playerB)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to get friendship: %v", err)
-	}
-
-	// No row returned — no relationship exists.
-	if friendship.RequesterID == uuid.Nil {
-		return &userv1.GetFriendshipResponse{Status: "none"}, nil
-	}
-
-	resp := &userv1.GetFriendshipResponse{
-		Status: string(friendship.Status),
-	}
-	if friendship.Status == store.FriendshipStatusBlocked {
-		resp.BlockedBy = friendship.RequesterID.String()
-	}
-	return resp, nil
-}
-
 // AcceptFriendRequest is called by notification-service when a friend_request
 // notification action is accepted.
 func (s *Server) AcceptFriendRequest(ctx context.Context, req *userv1.AcceptFriendRequestRequest) (*userv1.AcceptFriendRequestResponse, error) {
@@ -102,25 +72,6 @@ func (s *Server) AcceptFriendRequest(ctx context.Context, req *userv1.AcceptFrie
 	}
 
 	return &userv1.AcceptFriendRequestResponse{}, nil
-}
-
-// GetMutes is called by game-server on WS connect to populate the mute set.
-func (s *Server) GetMutes(ctx context.Context, req *userv1.GetMutesRequest) (*userv1.GetMutesResponse, error) {
-	playerID, err := uuid.Parse(req.PlayerId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
-	}
-
-	mutes, err := s.store.GetMutedPlayers(ctx, playerID)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to get mutes: %v", err)
-	}
-
-	ids := make([]string, 0, len(mutes))
-	for _, m := range mutes {
-		ids = append(ids, m.MutedID.String())
-	}
-	return &userv1.GetMutesResponse{MutedPlayerIds: ids}, nil
 }
 
 // MaxPresenceVisibilityIDs caps one GetPresenceVisibility call.
@@ -275,4 +226,31 @@ func (s *Server) CanSendDirectMessage(ctx context.Context, req *userv1.CanSendDi
 		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedFriendsOnly}, nil
 	}
 	return &userv1.CanSendDirectMessageResponse{Allowed: true}, nil
+}
+
+// ListActivityFriends is called by game-server to list the games of a
+// player's friends. Friends who hide their online status, and friends in a
+// block with the player, are left out; blocked_ids lists every player in a
+// block with the player so game-server can withhold Watch from their rooms.
+func (s *Server) ListActivityFriends(ctx context.Context, req *userv1.ListActivityFriendsRequest) (*userv1.ListActivityFriendsResponse, error) {
+	playerID, err := uuid.Parse(req.PlayerId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid player_id: %v", err)
+	}
+	friends, blocked, err := s.store.ListActivityFriends(ctx, playerID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list activity friends: %v", err)
+	}
+	return &userv1.ListActivityFriendsResponse{
+		FriendIds:  uuidStrings(friends),
+		BlockedIds: uuidStrings(blocked),
+	}, nil
+}
+
+func uuidStrings(ids []uuid.UUID) []string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { request, validatedRequest } from '@/lib/api'
+import { request, validatedRequest, withIdempotencyKey } from '@/lib/api'
 import type {
   AddBotRequest,
   CreateRoomRequest,
@@ -42,17 +42,19 @@ export const rooms = {
       game_id: gameId,
       ...(turnTimeoutSecs != null && { turn_timeout_secs: turnTimeoutSecs }),
     }
-    return validatedRequest(createRoomResponseSchema, '/rooms', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    })
+    return validatedRequest(
+      createRoomResponseSchema,
+      '/rooms',
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify(body) }),
+    )
   },
   join: (code: string) => {
     const body: JoinRoomRequest = { code }
-    return validatedRequest(joinRoomResponseSchema, '/rooms/join', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    })
+    return validatedRequest(
+      joinRoomResponseSchema,
+      '/rooms/join',
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify(body) }),
+    )
   },
   leave: (roomId: string) => {
     return request<void>(`/rooms/${roomId}/leave`, {
@@ -128,10 +130,14 @@ export const mutes = {
 export const dm = {
   send: (playerId: string, receiverId: string, content: string) => {
     const body: SendDmRequest = { content }
-    return validatedRequest(sendDmResponseSchema, `/players/${receiverId}/dm`, {
-      method: 'POST',
-      body: JSON.stringify({ player_id: playerId, ...body }),
-    })
+    return validatedRequest(
+      sendDmResponseSchema,
+      `/players/${receiverId}/dm`,
+      withIdempotencyKey({
+        method: 'POST',
+        body: JSON.stringify({ player_id: playerId, ...body }),
+      }),
+    )
   },
   history: (playerA: string, playerB: string) =>
     validatedRequest(getDmHistoryResponseSchema, `/players/${playerA}/dm/${playerB}`),

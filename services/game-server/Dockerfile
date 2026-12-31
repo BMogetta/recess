@@ -25,13 +25,13 @@ WORKDIR /app/services/game-server
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOWORK=off go build -o /bin/server ./cmd/server
 
 # --- Run stage ---
-FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-# The base digest lags Alpine security fixes; upgrade so Trivy sees patched packages.
-RUN apk --no-cache upgrade && apk --no-cache add ca-certificates tzdata wget
+# Distroless static, nonroot (uid 65532): the binary is static, so the image
+# needs no shell or package manager. It ships CA certificates and tzdata.
+# See docs/infrastructure/docker.md, "Base images".
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 COPY --from=builder /bin/server /bin/server
 
-RUN adduser -D -u 1001 appuser
-USER appuser
+USER 65532:65532
 
 CMD ["/bin/server"]

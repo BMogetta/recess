@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -38,24 +39,50 @@ func migrationsDir() string {
 type Migration string
 
 const (
-	MigrationInitial           Migration = "001_initial.up.sql"
-	MigrationUserService       Migration = "002_user_service.up.sql"
-	MigrationRating            Migration = "003_rating_service.up.sql"
-	MigrationAdmin             Migration = "004_admin.up.sql"
-	MigrationRebrand           Migration = "005_rebrand_rootaccess.up.sql"
-	MigrationAchievements      Migration = "006_achievements_update.up.sql"
-	MigrationBotProfile        Migration = "007_bot_profile.up.sql"
-	MigrationEventOutbox       Migration = "010_event_outbox.up.sql"
-	MigrationAchievementEvents Migration = "011_achievement_events.up.sql"
-	MigrationUserTaskOutbox    Migration = "013_user_task_outbox.up.sql"
-	MigrationCoopResults       Migration = "014_cooperative_results.up.sql"
-	MigrationRefreshFamilies   Migration = "016_refresh_token_families.up.sql"
-	MigrationAdminAborted      Migration = "017_admin_aborted_results.up.sql"
-	MigrationAuditTrail        Migration = "018_audit_trail.up.sql"
-	MigrationDMReadWindows     Migration = "019_dm_read_audit_windows.up.sql"
-	MigrationProfileIdentity   Migration = "020_profile_identity.up.sql"
-	MigrationDefaultAvatars    Migration = "021_generated_default_avatars.up.sql"
+	MigrationInitial             Migration = "001_initial.up.sql"
+	MigrationUserService         Migration = "002_user_service.up.sql"
+	MigrationRating              Migration = "003_rating_service.up.sql"
+	MigrationAdmin               Migration = "004_admin.up.sql"
+	MigrationRebrand             Migration = "005_rebrand_rootaccess.up.sql"
+	MigrationAchievements        Migration = "006_achievements_update.up.sql"
+	MigrationBotProfile          Migration = "007_bot_profile.up.sql"
+	MigrationRatingHistoryUnique Migration = "008_rating_history_unique.up.sql"
+	MigrationEventOutbox         Migration = "010_event_outbox.up.sql"
+	MigrationAchievementEvents   Migration = "011_achievement_events.up.sql"
+	MigrationUserTaskOutbox      Migration = "013_user_task_outbox.up.sql"
+	MigrationCoopResults         Migration = "014_cooperative_results.up.sql"
+	MigrationRefreshFamilies     Migration = "016_refresh_token_families.up.sql"
+	MigrationAdminAborted        Migration = "017_admin_aborted_results.up.sql"
+	MigrationAuditTrail          Migration = "018_audit_trail.up.sql"
+	MigrationDMReadWindows       Migration = "019_dm_read_audit_windows.up.sql"
+	MigrationProfileIdentity     Migration = "020_profile_identity.up.sql"
+	MigrationDefaultAvatars      Migration = "021_generated_default_avatars.up.sql"
+	MigrationResultsUnique       Migration = "022_game_results_unique_session.up.sql"
+	MigrationWithdrawals         Migration = "023_session_withdrawals.up.sql"
+	MigrationPlayerFeedback      Migration = "024_player_feedback.up.sql"
+	MigrationAuditLogReason      Migration = "025_audit_log_reason.up.sql"
+	MigrationQueryIndexes        Migration = "026_query_indexes.up.sql"
 )
+
+// AllMigrations returns every *.up.sql migration in version order: the full
+// chain production applies, for tests that need the complete schema.
+func AllMigrations(t testing.TB) []Migration {
+	t.Helper()
+	names, err := filepath.Glob(filepath.Join(migrationsDir(), "*.up.sql"))
+	if err != nil {
+		t.Fatalf("testutil: list migrations: %v", err)
+	}
+	if len(names) == 0 {
+		t.Fatalf("testutil: no migrations in %s", migrationsDir())
+	}
+	// Zero-padded version prefixes make lexical order the version order.
+	slices.Sort(names)
+	out := make([]Migration, len(names))
+	for i, n := range names {
+		out[i] = Migration(filepath.Base(n))
+	}
+	return out
+}
 
 const (
 	pgUser     = "test"
@@ -131,6 +158,11 @@ func NewTestDB(t *testing.T, migrations ...Migration) string {
 	return srv.dsn(name)
 }
 
+// pgImage is the Postgres image docker-compose.yml runs, so tests hit the
+// same server build as the local stack. TestPGImageMatchesCompose keeps the
+// two in step.
+const pgImage = "postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8"
+
 func sharedPG() (*pgServer, error) {
 	pgOnce.Do(func() {
 		pgShared, pgErr = startPG(context.Background())
@@ -139,7 +171,7 @@ func sharedPG() (*pgServer, error) {
 }
 
 func startPG(ctx context.Context) (*pgServer, error) {
-	container, err := postgres.Run(ctx, "postgres:16-alpine",
+	container, err := postgres.Run(ctx, pgImage,
 		postgres.WithDatabase(pgAdminDB),
 		postgres.WithUsername(pgUser),
 		postgres.WithPassword(pgPassword),
@@ -246,9 +278,14 @@ func applyMigrations(ctx context.Context, dsn string, migrations []Migration) er
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
-	dir := migrationsDir()
+	// os.Root keeps a Migration name from reading outside the directory.
+	dir, err := os.OpenRoot(migrationsDir())
+	if err != nil {
+		return fmt.Errorf("open migrations dir: %w", err)
+	}
+	defer func() { _ = dir.Close() }()
 	for _, m := range migrations {
-		sql, err := os.ReadFile(filepath.Join(dir, string(m)))
+		sql, err := dir.ReadFile(string(m))
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", m, err)
 		}

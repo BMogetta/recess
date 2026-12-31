@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { OpponentHand } from '@/ui/cards'
 import { DimOverlay, useHintsEnabled } from '@/ui/hints'
+import { SeatReaction } from '@/ui/reactions'
 import { testId } from '@/utils/testId'
 import styles from './PlayerBoard.module.css'
 import { DECK_ANCHOR, handAnchor } from './useCardIds'
@@ -84,7 +85,9 @@ export function PlayerBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
-            <Avatar playerId={playerId} spec={avatar} size='sm' />
+            <SeatReaction playerId={playerId}>
+              <Avatar playerId={playerId} spec={avatar} size='sm' />
+            </SeatReaction>
             <span className={styles.username}>{username}</span>
             {isBot && (
               <span className={styles.botBadge}>

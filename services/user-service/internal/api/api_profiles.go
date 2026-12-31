@@ -128,6 +128,10 @@ func handleListAchievements(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to list achievements")
 			return
 		}
+		// The response schema is an array: a nil slice would encode as null.
+		if rows == nil {
+			rows = []store.PlayerAchievement{}
+		}
 		writeJSON(w, http.StatusOK, rows)
 	}
 }

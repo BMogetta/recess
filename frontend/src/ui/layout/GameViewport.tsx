@@ -37,8 +37,9 @@ export interface GameViewportProps {
  * (`game-viewport`) and its board region is another (`gv-board`), so game
  * styles can size cards and boards with container query units:
  *
- * - `--gv-card-w` is the hand card width that fits the current height; the
- *   card kit reads it through `--card-w-md`.
+ * - `--gv-card-w` is the base hand card width that fits the current height;
+ *   the hand region feeds it, times the player's `--hand-card-scale`, to
+ *   the card kit as `--card-w-md`.
  * - Board content can use `cqw` / `cqh` of the board region directly.
  *
  * Wide screens: opponents, board, actions and hand stack in the main column,

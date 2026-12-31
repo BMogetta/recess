@@ -1,7 +1,9 @@
+import { HotkeyManager, HotkeysProvider } from '@tanstack/react-hotkeys'
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { BoardStage, type BoardStageHandle } from '../BoardStage'
+import { STAGE_HOTKEYS } from '../shortcuts'
 
 // jsdom has no layout: give the stage viewport and its content sizes so the
 // fit math has something to work with (viewport 800x400, content 1000x500,
@@ -101,6 +103,14 @@ describe('BoardStage', () => {
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled()
   })
 
+  it('places the zoom controls in the top-left corner by default', () => {
+    renderStage()
+    expect(screen.getByRole('group', { name: 'Board zoom' })).toHaveAttribute(
+      'data-placement',
+      'top-start',
+    )
+  })
+
   it('zooms with the controls and returns to fit', () => {
     const { viewport } = renderStage()
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
@@ -124,6 +134,27 @@ describe('BoardStage', () => {
     expect(zoomOf(viewport)).toBeCloseTo(1.25)
     fireEvent.keyDown(viewport, { key: '0' })
     expect(zoomOf(viewport)).toBe(1)
+  })
+
+  it('zooms with the keys the player bound, and only while the board has focus', () => {
+    render(
+      <HotkeysProvider appHotkeys={STAGE_HOTKEYS} customHotkeys={{ 'stage.zoomIn': 'I' }}>
+        <button type='button'>Outside</button>
+        <BoardStage label='Board' tid='st'>
+          <span>Post 1</span>
+        </BoardStage>
+      </HotkeysProvider>,
+    )
+    const viewport = screen.getByTestId('st-viewport')
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'i' })
+    expect(zoomOf(viewport)).toBe(1)
+    viewport.focus()
+    fireEvent.keyDown(viewport, { key: '+' })
+    expect(zoomOf(viewport)).toBe(1)
+    fireEvent.keyDown(viewport, { key: 'i' })
+    expect(zoomOf(viewport)).toBeCloseTo(1.25)
+    HotkeyManager.resetInstance()
   })
 
   it('does not pan at fit, and clicks on the board go through', () => {

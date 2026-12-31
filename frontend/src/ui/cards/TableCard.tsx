@@ -16,6 +16,7 @@ import {
   useState,
 } from 'react'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
+import { HintMarker, hintTargetClass } from '@/ui/hints/HintMarker'
 import { centerDelta, drawSpring, flightSpring, poseSpring, reflowSpring } from './animations'
 import { Card } from './Card'
 import styles from './TableCard.module.css'
@@ -39,6 +40,8 @@ export interface CardPose {
 export interface TableCardDrag {
   /** Return true when the drop was accepted (the card is being played). */
   onDrop: (target: string | null, point: { x: number; y: number }) => boolean
+  /** Drag a disabled card too (reordering a hand moves blocked cards as well). */
+  allowDisabled?: boolean
 }
 
 export interface TableCardProps {
@@ -48,12 +51,15 @@ export interface TableCardProps {
   faceDown?: boolean
   size?: CardSize
   pose?: CardPose
-  zIndex?: number
+  /** Stacking order in the zone; a string takes a z-index token. */
+  zIndex?: number | string
   enterFrom?: string
   exitTo?: string
   disabled?: boolean
   selected?: boolean
   label?: string
+  /** Move hint: dashed outline and badge, travelling with the card's pose. */
+  hint?: boolean
   onActivate?: () => void
   buttonProps?: CardProps['buttonProps']
   slotProps?: Omit<HTMLMotionProps<'div'>, 'ref' | 'style' | 'layout'>
@@ -80,13 +86,29 @@ function screenScale(el: HTMLElement | null): number {
   return s > 0 && Number.isFinite(s) ? s : 1
 }
 
+/** The element's own transform scale (a hand card grown on hover or focus). */
+function ownScale(el: HTMLElement): number {
+  if (typeof DOMMatrixReadOnly === 'undefined') return 1
+  const t = getComputedStyle(el).transform
+  if (!t || t === 'none') return 1
+  try {
+    const m = new DOMMatrixReadOnly(t)
+    const s = Math.hypot(m.a, m.b)
+    return s > 0 && Number.isFinite(s) ? s : 1
+  } catch {
+    return 1
+  }
+}
+
 function snapshot(el: HTMLElement): { rect: Rect; width: number } {
   const r = el.getBoundingClientRect()
   return {
     rect: { left: r.left, top: r.top, width: r.width, height: r.height },
     // Visual width: the pose may be rotated, so scale its layout width by
-    // its parent's on-screen scale instead of reading the rotated rect.
-    width: el.offsetWidth * screenScale(el.parentElement),
+    // its parent's on-screen scale and its own pose scale instead of
+    // reading the rotated rect. A card played while inspected flies from
+    // the size the player was looking at.
+    width: el.offsetWidth * screenScale(el.parentElement) * ownScale(el),
   }
 }
 
@@ -158,6 +180,7 @@ export function TableCard({
   disabled,
   selected,
   label,
+  hint = false,
   onActivate,
   buttonProps,
   slotProps,
@@ -412,7 +435,7 @@ export function TableCard({
         ref={flightRef}
         className={styles.flight}
         style={{ x: fx, y: fy, scale: fs }}
-        drag={drag && !disabled ? true : undefined}
+        drag={drag && (!disabled || drag.allowDisabled) ? true : undefined}
         dragMomentum={false}
         dragElastic={0.6}
         onDragStart={() => {
@@ -444,14 +467,18 @@ export function TableCard({
       >
         <motion.div
           ref={poseRef}
-          className={styles.pose}
+          className={hint ? `${styles.pose} ${hintTargetClass}` : styles.pose}
           data-card-pose=''
           data-size={size}
+          data-hint={hint || undefined}
           initial={{ ...target, rotate: origin.rotate }}
           animate={target}
-          transition={scaleTransition(poseSpring, motionScale)}
+          // Reduced motion: pose changes (a hand card growing on focus) jump
+          // to their end state instead of springing there.
+          transition={reduced ? { duration: 0 } : scaleTransition(poseSpring, motionScale)}
         >
           {decorate ? decorate(card) : card}
+          {hint && <HintMarker />}
         </motion.div>
       </motion.div>
       {caption}

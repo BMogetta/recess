@@ -97,6 +97,19 @@ const (
 	SessionModeRanked SessionMode = "ranked"
 )
 
+// PlayerInGame is the live game one player is seated in, with what deciding
+// whether others may watch it needs: the session mode, the room's
+// allow_spectators and room_visibility settings, and every seated player.
+type PlayerInGame struct {
+	PlayerID        uuid.UUID
+	RoomID          uuid.UUID
+	GameID          string
+	Mode            SessionMode
+	AllowSpectators bool
+	Private         bool
+	SeatedPlayerIDs []uuid.UUID
+}
+
 type GameSession struct {
 	ID              uuid.UUID   `json:"id"`
 	RoomID          uuid.UUID   `json:"room_id"`
@@ -275,6 +288,10 @@ type Store interface {
 	// IsPlayerInActiveRoom returns true if the player is in any room with
 	// status 'waiting' or 'in_progress'. Used to prevent joining multiple rooms.
 	IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) (bool, error)
+	// ListPlayersInGame returns, for each of playerIDs seated in an
+	// in-progress room with an unfinished session, that room's game. Players
+	// not in a game are absent. At most one entry per player.
+	ListPlayersInGame(ctx context.Context, playerIDs []uuid.UUID) ([]PlayerInGame, error)
 
 	// Game sessions
 	CreateGameSession(ctx context.Context, roomID uuid.UUID, gameID string, initialState []byte, turnTimeoutSecs *int, mode SessionMode) (GameSession, error)
@@ -305,19 +322,35 @@ type Store interface {
 	// ListSessionsNeedingTimer returns active, non-suspended sessions with a
 	// turn timeout configured. Used by TurnTimer.ReschedulePending on startup.
 	ListSessionsNeedingTimer(ctx context.Context) ([]GameSession, error)
+	// ListSessionsOnBotTurn returns active, non-suspended casual sessions
+	// whose player on the move is a bot. Used on startup to wake the bot
+	// turns a restart interrupted.
+	ListSessionsOnBotTurn(ctx context.Context) ([]GameSession, error)
 
 	// Moves
 	RecordMove(ctx context.Context, params RecordMoveParams) (Move, error)
 	ListSessionMoves(ctx context.Context, sessionID uuid.UUID, limit, offset int) ([]Move, error)
 	GetMoveAt(ctx context.Context, sessionID uuid.UUID, moveNumber int) (Move, error)
 
+	// Withdrawals: players who surrendered a session that went on without
+	// them (engine.Withdrawer). RecordWithdrawal stores one with the move
+	// number the surrender was recorded as; ListWithdrawals returns the
+	// session's withdrawn players, earliest first.
+	RecordWithdrawal(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int) error
+	ListWithdrawals(ctx context.Context, sessionID uuid.UUID) ([]uuid.UUID, error)
+
 	// Session events
 	BulkCreateSessionEvents(ctx context.Context, params []CreateSessionEventParams) error
 	ListSessionEvents(ctx context.Context, sessionID uuid.UUID) ([]SessionEvent, error)
 
 	// Results
+	// CreateGameResult records a session's result. Returns ErrSessionFinished
+	// if the session already has one (one result per session).
 	CreateGameResult(ctx context.Context, params CreateGameResultParams) (GameResult, error)
 	GetPlayerStats(ctx context.Context, playerID uuid.UUID) (PlayerStats, error)
+	// ListPlayerGameStats returns the player's stats per game they finished,
+	// most played first. Aborted results are left out.
+	ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) ([]PlayerGameStats, error)
 	ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error)
 	ListPlayerMatches(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]MatchHistoryEntry, error)
 	CountPlayerMatches(ctx context.Context, playerID uuid.UUID) (int, error)
@@ -429,6 +462,25 @@ type CreateGameResultParams struct {
 }
 
 // --- Query results -----------------------------------------------------------
+
+// PlayerGameStats is one player's record in one game. GamesPlayed counts
+// every finished result (cooperative ones too); WinRate and the streaks only
+// look at competitive results (win, loss, draw, forfeit), so WinRate is nil
+// when the player has none in that game. A streak is consecutive wins;
+// a loss, draw or forfeit ends it, aborted and cooperative results are
+// skipped.
+type PlayerGameStats struct {
+	GameID        string   `json:"game_id"`
+	GamesPlayed   int      `json:"games_played"`
+	Wins          int      `json:"wins"`
+	Losses        int      `json:"losses"`
+	Draws         int      `json:"draws"`
+	Forfeits      int      `json:"forfeits"`
+	Cooperative   int      `json:"cooperative"`
+	WinRate       *float64 `json:"win_rate,omitempty"`
+	CurrentStreak int      `json:"current_streak"`
+	BestStreak    int      `json:"best_streak"`
+}
 
 type PlayerStats struct {
 	PlayerID   uuid.UUID `json:"player_id"`

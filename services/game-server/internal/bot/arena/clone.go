@@ -191,7 +191,7 @@ func settable(v reflect.Value) reflect.Value {
 	if v.CanSet() || !v.CanAddr() {
 		return v
 	}
-	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem()
+	return reflect.NewAt(v.Type(), unsafe.Pointer(v.UnsafeAddr())).Elem() //nolint:gosec // G103: test-only clone check, the address comes from an addressable reflect.Value
 }
 
 // visit keys a pointer or map already mutated. The type is part of the key:

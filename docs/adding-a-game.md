@@ -88,6 +88,16 @@ type CooperativeGame interface {
 
 `IsOver` then returns `engine.CooperativeResult(outcome, score, maxScore)` (outcome `TeamVictory`, `TeamDefeat` or `TeamCompleted`) instead of a winner. The platform records a shared team result (each player gets the `cooperative` outcome), publishes `game.session.finished` with `cooperative: true` and a `team` object, never rates the session and refuses to start it ranked. `AbandonedResult` is the result recorded when the platform ends the session itself (a surrender or a ready timeout); it should be a defeat. On the frontend, add the game's rating label function to `GAME_TEAM_RATINGS` in `registry.tsx` if the rules define one. See `games/containmentprotocol`.
 
+**Withdrawer**: let the others play on when a player surrenders. Required for every competitive game that seats more than two players (`cmd/server` has a test that fails without it).
+
+```go
+type Withdrawer interface {
+    Withdraw(state GameState, playerID PlayerID) (GameState, error)
+}
+```
+
+On a surrender the platform calls `Withdraw` instead of ending the session. It removes the player from the game for good (no more turns, scoring or winning), passes the turn on if it was theirs, and returns an error when the player is not in the game. `IsOver` must report the end once a single player is left. The platform records the surrender as a move, stops listing the session as active for that player and sending them its events, leaves them out of pause votes, and places them last among those still playing when the game ends (`forfeit` outcome, a `rank` in `game.session.finished`). Cooperative games keep their team defeat instead. See `games/rootaccess`.
+
 ### 3. Register the Game
 
 Use an `init()` function. Every plugin has one anyway, since the bot adapter (below) registers from the same function or a sibling one:
@@ -125,7 +135,7 @@ import (
 func init() {
     botadapter.Register("mygame", botadapter.Factory{
         New: func() bot.BotAdapter { return NewAdapter() },
-        // Optional — implement if RolloutPolicy should depend on personality:
+        // Optional: implement if the adapter's heuristics should depend on personality:
         NewWithProfile: func(p bot.PersonalityProfile) bot.BotAdapter {
             return NewAdapterWithProfile(p)
         },
@@ -147,6 +157,7 @@ See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tic
 - `ApplyMove` and `Determinize` must not mutate their input, and `Clone` must share nothing: concurrent searches share one adapter and one root state.
 - `Clone` runs thousands of times per decision, so never JSON round-trip in it. An engine-backed state gets `engine.DeepCopyData` (a hand-written copy that returns exactly what the JSON round-trip would) through `bot.NewBotState`; a simulation state copies its own fields. Prove it with `arena.CheckEngineClone` / `arena.CheckSimClone` on random reachable states.
 - Add a `TestTournament_HarderProfilesWin` (see `docs/testing.md`), an `arena.CheckParallelSearch` test run under `-race`, and a `TestAdapter_SearchFitsThinkCap` built on `arena.CheckThinkBudget`.
+- The engine ignores the profile's `Aggressiveness` and `RiskAversion`; the adapter decides what they mean (through `NewWithProfile`). State what they change in the game's `docs/games/` page, or that they do nothing.
 
 A bot that should pick moves with a direct policy instead of a search (for example a cooperative game played by conventions) can also implement `bot.Decider`:
 
@@ -157,6 +168,34 @@ type Decider interface {
 ```
 
 `BotPlayer.DecideMove` then calls `Decide` and skips MCTS. In-process bots receive the full server state, so `Decide` must project it to the bot's own view first (for example through the game's `FilterState`). See `games/containmentprotocol/adapter.go`.
+
+#### Bot benchmark
+
+To rate the bot with `make bench-bots GAME=mygame` (see "Bot benchmark" in `docs/testing.md`), register the game with the benchmark from `games/mygame/bench.go`:
+
+```go
+func init() {
+    bench.Register(bench.Game{
+        Game: &MyGame{},
+        // Build the starting state from seed, deterministically.
+        Deal: func(seed int64, players []engine.Player, settings map[string]string) (engine.GameState, error) {
+            return newGame(players, settings, seed)
+        },
+        // A fresh adapter whose every random choice comes from seed.
+        NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
+            return newSeededAdapter(cfg.Personality, seed)
+        },
+        // The parameters a configuration may set: what your adapter reads.
+        Params:   append(bench.SearchParams(), bench.PersonalityParams()...),
+        Filtered: true, // bots see the filtered state, as the bot-runner does
+    })
+}
+```
+
+- The adapter must take its randomness (determinization, rollouts) from a seeded `*rand.Rand`, never the process-wide source or `randutil`, or runs stop being reproducible. Keep the production constructor unseeded and add a seeded one for the benchmark.
+- Declare only the parameters the adapter actually reads (Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
+- Set `Cooperative: true` and `TableSize` for a cooperative game; the run then reports success rate and team score instead of ratings.
+- Add `benchmarks/bots/configs/mygame.json`, add the game to the blank imports of `cmd/botbench/main.go` and to the determinism cases in `internal/bot/bench/bench_test.go`, and commit a first run.
 
 ### 5. Achievements (optional)
 
@@ -273,12 +312,16 @@ The lobby features each game in a showcase: a stage with a vignette of the game'
 - Register it in `GAME_LOBBY_PREVIEWS` in `registry.tsx`. A game without one falls back to its initial.
 - Add the pitch to `lobby.showcase.pitch.mygame` in `src/locales/{en,es}.json`, and the duration and modes to `GAME_SHOWCASE` in `features/lobby/gameShowcase.ts`. The stage accent comes from a semantic color token per game in `features/lobby/components/GameShowcase.module.css`.
 
-### 4. Card-Based Games
+### 4. Sounds
+
+Add `components/sounds.ts` declaring every event of the game with `defineGameSounds` (each event gets a catalog key or `null`), export the map from the barrel and list it in `GAME_SOUNDS` in `registry.tsx`. Play the game's own events from the renderer, usually with a pure deriver passed to `useGameSounds`; the game page plays the session events (start, turn, timer warning, result). See `docs/frontend/sound.md`.
+
+### 5. Card-Based Games
 
 If your game uses cards, use the shared Card UI kit (`frontend/src/ui/cards/`):
 
 - `Card` — single card with flip animation
-- `CardHand` — fan layout with hover lift
+- `CardHand` — fan layout; a hovered or focused card grows toward the viewer
 - `CardPile` — stack visualization
 - `CardZone` — layout container (pile/spread/stack)
 
@@ -286,17 +329,21 @@ Each game provides its own face content via render props. See `rootaccess/` for 
 
 Build card faces the way Borderwatch, Central Yard and Containment Protocol do: a `cardData.ts` record per card (glyph, shape and pattern ids kept in lookup maps), one face component per card kind composed of small primitives with their own module CSS, rooted in `CardFaceFrame`, laid out in card units, with every text block in `FitText` so text is never cut. Export a gallery built on the kit's `CardGallery` from the game barrel and register it in `GAME_CARD_GALLERIES`, so the card text check covers the new cards. The CLAUDE.md "Card faces" paragraph has the rules.
 
-### 4. Table layout and board
+### 6. Table layout and board
 
 Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put the board inside `BoardStage` (`frontend/src/ui/stage/`). See `borderwatch/` for the reference table:
 
 - `top`: the opponent's seat (hidden hand, compact counters). It straddles the top edge of the felt.
-- `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge and lifts on hover.
-- `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens).
+- `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge; a hovered or keyboard-focused hand card stands upright and grows toward the viewer so it reads, and the player's hand card size preference scales the whole hand.
+- `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens). Render them at `size='sm'`: the table sets `--card-w-sm` there close to the own hand card size (larger on phones), so they read at a glance.
 - `overlay`: anything that floats over the board cell without taking layout space.
-- `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Give it `insets` for overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
+- `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Its zoom controls sit in the top-left corner and the fit view keeps them clear. Give it `insets` for other overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
+
+The table draws its own look from theme tokens: on the live game page the space around it becomes a quiet room (`--color-room`, vignette `--color-room-edge`), the felt (`--color-felt`) sits in a rail (`--color-rail*`) that drops a shadow onto the room (`--color-table-drop`), a pool of light (`--color-table-light`) falls on the centre and cards on the felt cast short shadows. Do not paint a background on the game root or the felt; text on them must use the text tokens, which the preferences contrast test checks on the room and felt. Keep bare text out of the band right under the felt, where the drop shadow falls (seat plates sit below it).
 
 Lay the board out in fixed pixels (the stage scales it), not in viewport or container units. Cards on the board should reuse the same face component as the hand, and show stacks as overlapping cascades rather than full cards side by side. Older games still render into `GameViewport`; both layouts keep the `gv-board` and `gv-hand` test ids, so `npm run test:fit` checks either.
+
+Wrap each seat's `Avatar` in `SeatReaction` (`frontend/src/ui/reactions/`), so players' quick reactions show beside their seat: `<SeatReaction playerId={id}><Avatar ... /></SeatReaction>`. The bubble overlays the name to the avatar's right and never moves the layout; outside the game page (no provider) the wrapper renders only the avatar.
 
 ## Checklist
 
@@ -306,6 +353,7 @@ Backend:
 - [ ] `_ "github.com/recess/game-server/games/mygame"` in `cmd/server/main.go` (and `cmd/bot-runner/main.go` if botted)
 - [ ] JSON Schema for any new move payloads under `shared/schemas/` (run `make gen-types` after)
 - [ ] Bot adapter in `games/mygame/adapter.go` + `init()` calling `botadapter.Register("mygame", ...)` — same package, no new blank import needed
+- [ ] Bot benchmark (if botted): `games/mygame/bench.go` with `bench.Register`, a config in `benchmarks/bots/configs/`, the blank import in `cmd/botbench/main.go` and a first committed run
 - [ ] Achievements (if any) in `shared/achievements/games/mygame/mygame.go` + blank import in `services/user-service/cmd/server/main.go`
 - [ ] Routing entries in `scripts/test-routing.sh` if you added new HTTP endpoints
 
@@ -313,7 +361,9 @@ Frontend:
 
 - [ ] Game package in `frontend/src/games/mygame/` with barrel export
 - [ ] `/** @package */` on all internal exports
-- [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules and lobby preview)
+- [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules, lobby preview and sound map)
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
+- [ ] Every seat avatar wrapped in `SeatReaction` (quick reactions)
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`
+- [ ] No hardcoded user-visible text in the game package (card faces, aria labels, summaries); the game is listed in `AREAS` of `src/games/__tests__/localeKeys.test.ts`, which checks that the literal keys and key-map entries it passes to `t()` exist in both locales (strict areas also reject keys built at runtime)

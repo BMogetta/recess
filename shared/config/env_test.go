@@ -6,8 +6,7 @@ import (
 )
 
 func TestEnv_ReturnsValue(t *testing.T) {
-	os.Setenv("TEST_ENV_VAR", "hello")
-	defer os.Unsetenv("TEST_ENV_VAR")
+	t.Setenv("TEST_ENV_VAR", "hello")
 
 	got := Env("TEST_ENV_VAR", "default")
 	if got != "hello" {
@@ -16,7 +15,7 @@ func TestEnv_ReturnsValue(t *testing.T) {
 }
 
 func TestEnv_ReturnsDefault(t *testing.T) {
-	os.Unsetenv("TEST_ENV_MISSING")
+	unsetEnv(t, "TEST_ENV_MISSING")
 
 	got := Env("TEST_ENV_MISSING", "fallback")
 	if got != "fallback" {
@@ -25,8 +24,7 @@ func TestEnv_ReturnsDefault(t *testing.T) {
 }
 
 func TestEnv_EmptyValueReturnsDefault(t *testing.T) {
-	os.Setenv("TEST_ENV_EMPTY", "")
-	defer os.Unsetenv("TEST_ENV_EMPTY")
+	t.Setenv("TEST_ENV_EMPTY", "")
 
 	got := Env("TEST_ENV_EMPTY", "default")
 	if got != "default" {
@@ -45,5 +43,15 @@ func TestEnvInt(t *testing.T) {
 	}
 	if got := EnvInt("TEST_ENV_INT_MISSING", 7); got != 7 {
 		t.Errorf("unset: expected default 7, got %d", got)
+	}
+}
+
+// unsetEnv removes key for the rest of the test and restores its previous
+// value afterwards (t.Setenv registers the restore).
+func unsetEnv(t *testing.T, key string) {
+	t.Helper()
+	t.Setenv(key, "")
+	if err := os.Unsetenv(key); err != nil {
+		t.Fatalf("unsetenv %s: %v", key, err)
 	}
 }

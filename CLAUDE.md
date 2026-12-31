@@ -44,7 +44,10 @@ go test -run TestName ./path/to/package/...
 cd services/game-server && go run ./cmd/server
 
 # Lint like CI: golangci-lint (pinned version) in every module + Biome check.
-# Exits non-zero on any finding.
+# Exits non-zero on any finding. The root .golangci.yml (shared by every
+# module) adds gosec, bodyclose, noctx, errorlint, contextcheck,
+# sqlclosecheck and rowserrcheck to the defaults; suppress a finding only
+# with `//nolint:<linter> // <reason>`.
 make lint
 
 # Apply the full DB migration chain on fresh Postgres (needs Docker)
@@ -115,16 +118,23 @@ Recess is a **microservices monorepo**. All services live under `services/` and 
 
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
-| `services/game-server` | Game engine, lobby, sessions, bots | 8080 | 9080 |
-| `services/auth-service` | GitHub OAuth, JWT issuance/validation | 8081 | — |
+| `services/game-server` | Game engine, lobby, sessions, bots | 8080 | 9080, 9180 (dead letters) |
+| `services/auth-service` | GitHub OAuth, JWT issuance/validation | 8081 | 9081 (dead letters only) |
 | `services/user-service` | Profiles, friends, bans, mutes, reports, admin, settings | 8082 | 9082 |
 | `services/chat-service` | Room messages, DMs | 8083 | — |
 | `services/ws-gateway` | WebSocket hub, real-time fan-out | 8084 | — |
-| `services/rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
-| `services/notification-service` | In-app notifications, Redis consumer | 8086 | — |
-| `services/match-service` | Ranked matchmaking queue | 8087 | — |
+| `services/rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085, 9185 (dead letters) |
+| `services/notification-service` | In-app notifications, Redis consumer | 8086 | 9086 (dead letters only) |
+| `services/match-service` | Ranked matchmaking queue | 8087 | 9087 (dead letters only) |
 
-game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, GetMoveLog, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers. GetMoveLog has no caller today.
+Each service also serves `net/http/pprof` on an internal port, its HTTP port
+minus 2000 (6080 to 6087), through `shared/profiling`, on loopback unless
+`PPROF_ADDR` opens it (`PPROF_ENABLED=false` disables it). Never route it through Traefik, publish it in Compose or mount
+it on a main router; see "Profiling (pprof)" in `docs/architecture.md`.
+
+game-server exposes gRPC on `:9080` implementing `lobby.v1.LobbyService` (CreateRankedRoom) and `game.v1.GameService` (StartSession, IsParticipant, GetRoomPlayers). match-service calls CreateRankedRoom and StartSession; ws-gateway calls IsParticipant and GetRoomPlayers.
+
+Dead letters: every service with a Streams consumer group or an Asynq server serves `deadletter.v1.DeadLetterService` (`shared/deadletter`) for its own DLQ entries and archived tasks, with its own Redis ACL user. user-service is the only caller: its admin endpoints (`/api/v1/admin/dead-letters`) list, replay and discard them and audit every action.
 
 bot-runner (`services/game-server/cmd/bot-runner`) is not a service: it is a separate command, built from the game-server module but not into its image, that plays ranked matches as an external API client with game-server's bot engine. Bots sign in on auth-service's internal `/auth/bot-login` and play over the public HTTP and WebSocket routes. In backfill mode each bot serves its own Asynq queue and waits for match-service to activate it.
 
@@ -134,7 +144,7 @@ All traffic from the frontend goes through **Traefik** (reverse proxy). There is
 
 - **gRPC + Protobuf** — synchronous calls where the caller needs a response (e.g., match-service → rating-service to fetch a player's MMR when they join the ranked queue). Proto definitions live in `shared/proto/`.
 
-- **Redis Streams** — async fan-out events: one publisher, multiple consuming services, each service consumes once across its replicas via a consumer group. Used for `game.session.finished` (rating + user) and `player.banned` (auth + match + notification). Stream name = event name; one consumer group per consuming service. Producer + consumer helpers in `shared/streams/`.
+- **Redis Streams** — async fan-out events: one publisher, multiple consuming services, each service consumes once across its replicas via a consumer group. Used for `game.session.finished` (rating + user + match) and `player.banned` (auth + match + notification). Stream name = event name; one consumer group per consuming service. Producer + consumer helpers in `shared/streams/`.
 
 - **Asynq** — async point-to-point tasks: one producer, one consuming service. Used for game-server timers (turn timeouts), match-service expiry, `bot:activate:{botID}` (match → bot-runner), `notification:friendship-*` / `notification:achievement-unlocked` (user → notification), `audit:record` (game-server and chat-service → user-service, enqueued from a transactional outbox in `shared/taskoutbox`). Built-in retry, scheduling, DLQ. Tasks live on per-service queues (`game`, `match`, `notification`, `user`), except bot activations, which use one queue per bot (`bot-activate:{botID}`) because an Asynq server consumes every task in the queues it serves.
 
@@ -161,8 +171,9 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
   - `shared/schemas/defs/` — reusable type definitions (`$ref` targets)
   - Root-level `*.request.json` / `*.response.json` — endpoint-specific schemas
 - `shared/redis/` — Redis client wrapper
-- `shared/health/`: `/readyz` readiness handler and dependency checks. Every service serves a static `/healthz` (liveness) and a `/readyz` that probes only the dependencies it cannot serve without (listed in its `cmd/server/readiness.go`); optional ones (Unleash, OTel) never fail readiness
+- `shared/health/`: `/readyz` readiness handler and dependency checks. Every service serves a static `/healthz` (liveness) and a `/readyz` that probes only the dependencies it cannot serve without (listed in its `cmd/server/readiness.go`); optional ones (Unleash, OTel) never fail readiness. Service images are distroless (no shell), so every `cmd/server` main calls `health.ExitIfHealthcheck` first and Compose healthchecks run `["CMD", "<binary path>", "healthcheck"]` with the path from the Dockerfile (`/bin/...` or `/app/...`) (base image choice: `docs/infrastructure/docker.md`)
 - `shared/telemetry/` — OTel setup (traces, metrics, logs)
+- `shared/profiling/`: internal pprof listener (`profiling.Start(ctx, config.LoadProfiling("127.0.0.1:608x"))` in each `main`) for Pyroscope to scrape
 - `shared/config/` — Environment variable loader
 - `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, up only). In k8s the `db-migrations` ArgoCD Job applies them with `migrate up` from the `recess-db-migrate` image. In docker-compose the directory is mounted as the postgres `/docker-entrypoint-initdb.d`, which runs only on the first boot of an empty volume, so a new migration needs `make reset` locally; the `000_init-databases.sh` and `999_apply_dev_seed.sh` scripts there run only in that compose path. `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split.
 - `shared/errors/` — Shared API error types
@@ -193,11 +204,13 @@ rules component, card types, and assets.
   Aliased `@/` imports are not yet resolved by Biome (known limitation).
 - When adding a new game: create `src/games/{game}/index.ts`, annotate all
   internal exports with `/** @package */`, and register in `registry.tsx`
-  importing from the barrel.
+  importing from the barrel (renderer, rules, shortcuts and the rest).
 
-Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hover lift, fan layout, fly animations, and AnimatePresence transitions.
+Card UI kit in `src/ui/cards/` — game-agnostic animated card components (Card, CardHand, CardPile, CardZone) powered by Framer Motion (`motion` package). Each game provides its own face content via render props (e.g., `CardFace` in rootaccess). The kit handles flip, hand cards that stand upright and grow toward the viewer on hover or keyboard focus (instantly with reduced motion), fan layout, fly animations, and AnimatePresence transitions.
 
-Avatars: render a player with `Avatar` from `src/ui/avatar` (`playerId`, `size` `xs`..`xl` or `fill`, optional `label`, `spec`), never the GitHub `avatar_url` or an initial in a circle. It draws the DiceBear Lorelei SVG from an avatar spec. Player lists carry each player's spec (`avatar`, `friend_avatar`, `other_avatar`; see "Avatars in player lists" in `shared/contracts.md`), so a list passes `spec={item.avatar ?? null}` (`avatarFromList(entry)` for a roster lookup) and sends no request: `null` means the list has none and shows the deterministic default from the player id. Only where no list provides one (a profile page, the own header avatar) leave `spec` out: the stored spec is then fetched through the shared profile query, with the default shown until then, so nobody has an empty circle. A new player list must carry the spec too: user-service joins its own table, other services call `user.v1.UserService.GetAvatars` once per list through `avatar.Lookup` and serve the list without avatars when it fails. Specs are only ever built from the `defs/avatar_spec.json` enums; `AvatarBuilder` edits one and `defaultAvatarSpec` must stay in step with `avatar.Default` in `shared/avatar` (shared fixture).
+Hand sorting: a card game orders the local hand with `useHandOrder(gameId, entries, keys, modes)` and passes its `cards` and `reorder` to `CardHand` (`onReorder`, plus a `HandSortMenu` in the `toolbar` slot). Modes are `drawn`, `value`, `suit`, `type` and `manual`; each game offers only the ones that mean something for it, with its own sort keys. The chosen sort is remembered per game in the `hand_sort` player setting; dragging a card along the hand or Alt + Left / Right on a focused card switches that table to `manual`, which is never stored (card ids are per session) and is dropped when the player picks a sort again. Reordering works on the opponent's turn (cards stay focusable, marked `aria-disabled`) and on blocked cards; a drag released away from the hand springs back. Selection is by card id, so it follows the card.
+
+Avatars: render a player with `Avatar` from `src/ui/avatar` (`playerId`, `size` `xs`..`xl` or `fill`, optional `label`, `spec`), never the GitHub `avatar_url` or an initial in a circle. It draws the DiceBear Lorelei SVG from an avatar spec. Player lists carry each player's spec (`avatar`, `friend_avatar`, `other_avatar`; see "Avatars in player lists" in `shared/contracts.md`), so a list passes `spec={item.avatar ?? null}` (`avatarFromList(entry)` for a roster lookup) and sends no request: `null` means the list has none and shows the deterministic default from the player id. Only where no list provides one (a profile page, the own header avatar) leave `spec` out: the stored spec is then fetched through the shared profile query, with the default shown until then, so nobody has an empty circle. A new player list must carry the spec too: user-service joins its own table, other services call `user.v1.UserService.GetAvatars` once per list through `avatar.Lookup` and serve the list without avatars when it fails. In a game renderer, wrap each seat's avatar in `SeatReaction` (`src/ui/reactions`) so quick reactions show beside it. Specs are only ever built from the `defs/avatar_spec.json` enums; `AvatarBuilder` edits one and `defaultAvatarSpec` must stay in step with `avatar.Default` in `shared/avatar` (shared fixture).
 
 Card sizes come from the `--card-w-sm/md/lg` and `--card-ratio` tokens in `global.css`, so a container can scale cards by overriding them, and each card is an inline-size container named `card` that faces can query.
 
@@ -205,11 +218,19 @@ Card faces: card text always renders in full, never truncated, clamped, clipped 
 
 Game layout: every game renderer renders into `GameViewport` (`src/ui/layout/`), which fits the space below the app header so a game never scrolls the page. It has regions for `opponents`, `board`, `side` (folds into a toggled panel at 768px of container width), `actions` and `hand`, and `opponentsPlacement='side'` moves opponents to the side column on wide screens. The root is the `game-viewport` size container and the board region is `gv-board`, so boards and cards scale with container query units (`cqh`, `cqw`) instead of fixed pixels. Render fixed overlays (modals, round summaries) outside the viewport or through a portal: a size container is the containing block of its fixed descendants. `npm run test:fit` checks every game scenario of `/dev/games` at desktop, tablet and phone sizes for page scroll and for the board and own hand staying on screen; run it after changing a game layout. CI runs it in the Frontend job.
 
-Game table (new direction, Borderwatch first; other games move once it is approved): `GameTable` (`src/ui/layout/`) composes a game like a real table instead of a page grid. A felt dominates the screen; the `top` seat (opponent's hidden hand and compact counters) and the `bottom` seat (own hand) overlap the felt's edges, `objects` (decks, discard) lie on the felt beside the board, and `overlay` floats over the board cell without taking layout space. The felt pads by `--gt-top-in` / `--gt-bottom-in`, the same amounts the seats reach over it, so a seat never covers the board. The root is the `game-table` size container and keeps the `gv-board` / `gv-hand` test ids, so `test:fit` covers it. Guidance: use overlap and z-order on purpose (hands straddle the rail, a fanned stack draws over its neighbours), keep status and actions in a slim bar (in a seat column on wide tables, floating over the board on compact ones), and put secondary text (legends, limits) behind a small disclosure instead of a permanent panel.
+Game table (new direction, Borderwatch first; other games move once it is approved): `GameTable` (`src/ui/layout/`) composes a game like a real table instead of a page grid. A felt dominates the screen; the `top` seat (opponent's hidden hand and compact counters) and the `bottom` seat (own hand) overlap the felt's edges, `objects` (decks, discard) lie on the felt beside the board, and `overlay` floats over the board cell without taking layout space. The felt pads by `--gt-top-in` / `--gt-bottom-in`, the same amounts the seats reach over it, so a seat never covers the board. The root is the `game-table` size container and keeps the `gv-board` / `gv-hand` test ids, so `test:fit` covers it. Its look comes from tokens per theme in `global.css`: the live game page around a table is a plain room with a vignette (`--color-room`, `--color-room-edge`, painted by `Game.module.css`), the felt (`--color-felt`, shaded edge `--color-felt-edge`) sits in a rail with depth (`--color-rail`, `-hi`, `-lo`, the felt's border, so it takes inner space) dropping a shadow onto the room (`--color-table-drop`), with a pool of light on the centre (`--color-table-light`) and card shadows on the felt; high contrast zeroes the vignette, edge shade and light in `preferences.css`, and `preferences-contrast.test.ts` checks text tokens on the room and felt. Guidance: use overlap and z-order on purpose (hands straddle the rail, a fanned stack draws over its neighbours), keep status and actions in a slim bar (in a seat column on wide tables, floating over the board on compact ones), and put secondary text (legends, limits) behind a small disclosure instead of a permanent panel.
+
+Sound: never call `sfx.play` with a file key from feature or game code. Games play events from their sound map (`src/games/{game}/components/sounds.ts`, `defineGameSounds`, exported through the barrel and listed in `GAME_SOUNDS`), which declares every event of the game with a catalog key or `null`; `playSound(game, event)` is silent for `null` or a missing file, and its delays scale with the animation speed. UI sounds go through `playUiSound(event)`, which follows the player's `ui_sound_profile`. A new game event goes into the map first. See `docs/frontend/sound.md`; background music will be a sound map on the `music` category.
+
+Round and match summaries: every game ends on the shared `SummaryDialog` (`src/ui/summary/`, on `ModalOverlay`): kicker, headline with the result in words, reason line, a game body, the ranked rating line and the actions, with the headline and reason in a polite live region. Focus starts on the headline, never on an action, so a key meant for the board cannot leave the room. The end of the match is the platform's `GameOverPanel` (`features/game`): it adds the headline (you won, a player wins, draw or team outcome), the rating change read from the player's rating history (`useRatingChange`, ranked participants only) and the game over actions (rematch, back to queue, back to lobby, replay); it opens a moment after the game ends so the final move shows, and closing it leaves those actions under the board with a Show summary button. Bodies take the platform result (`SummaryResult`) over the game state when the state never reached its own end (surrender, abandoned cooperative game). A game supplies its part as a `GameMatchSummary` (`reason` and `Body`) registered in `GAME_SUMMARIES` in `registry.tsx`. Games with rounds render their own round summary on the same shell and leave the last round of a match to the match summary. `test:fit` checks every summary at desktop, tablet and phone sizes in English and Spanish.
 
 Emoji picker: message inputs get emoji through `EmojiPickerButton` plus `useInsertAtCaret` (`src/ui/emoji/`), never a new picker. It is frimousse in a `Popover`, with the sender's `emoji_skin_tone` applied on insert (only to emoji that take a modifier; received emoji are never re-toned). Emojibase data is served from our own origin by `vite-plugins/emojibase.ts` (`/emojibase/<version>/`); never point frimousse at a CDN.
 
-Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scrolling box. The content keeps a fixed natural layout size and is scaled to fit (`maxFitScale` lets big screens enlarge it); players zoom with pinch, Ctrl/Cmd + wheel, `+` / `-` or the controls, pan by dragging or with the arrow keys when zoomed, and `0` fits again. A press becomes a pan only after a few pixels, so board buttons keep working; elements with their own drag opt out with `data-stage-nopan`. `insets` keeps floating overlays clear at fit, `controls={false}` plus `BoardStageControls` places the zoom buttons elsewhere, and the `ref` handle (`zoomIn`, `zoomOut`, `fit`, `zoomTo`, `panBy`, `reveal`, `getView`) drives it from game code. The view math is pure (`stageMath.ts`) and unit tested. Card kit flights compensate for the stage scale, so cards fly into a zoomed board correctly.
+Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scrolling box. The content keeps a fixed natural layout size and is scaled to fit (`maxFitScale` lets big screens enlarge it); players zoom with pinch, Ctrl/Cmd + wheel, `+` / `-` or the controls, pan by dragging or with the arrow keys when zoomed, and `0` fits again. A press becomes a pan only after a few pixels, so board buttons keep working; elements with their own drag opt out with `data-stage-nopan`. The zoom controls sit in the top-left corner of the stage in every game (away from the hand, actions and status at the bottom), and the fit view keeps them clear on its own. `insets` keeps other floating overlays clear at fit, `controls={false}` plus `BoardStageControls` is only for a game that must place the zoom buttons elsewhere, and the `ref` handle (`zoomIn`, `zoomOut`, `fit`, `zoomTo`, `panBy`, `reveal`, `getView`) drives it from game code. The view math is pure (`stageMath.ts`) and unit tested. Card kit flights compensate for the stage scale, so cards fly into a zoomed board correctly.
+
+Move hints: a game shows hints only through `useHintsEnabled()` (`src/ui/hints/`), which is the player's `show_move_hints` setting and is always false inside `HintsAllowed allowed={false}`, which the game screen wraps around ranked sessions. A hinted move (a legal hand card, target or cell) gets the dashed `hintTargetClass` outline plus a `HintMarker` glyph badge, never colour alone, and its accessible name says it in words (a board target's name already names the action); hand and zone cards take `hint: true` on their `CardEntry`, and the kit draws both on the card's pose so the mark follows it through flights and hover growth. Hints point out legal moves and one-move facts (a sale that is possible now, a cell that wins or blocks a win at once), never deeper bot strategy.
+
+Keyboard shortcuts: one action catalog built on `@tanstack/react-hotkeys` (`APP_HOTKEYS` in `src/features/shortcuts/catalog.ts`; never add a raw `keydown` listener for a shortcut). Each action is a `defineAppHotkeys` entry with a stable id (saved bindings are keyed by it), a default binding, a scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta` (`name`, plus `group` to share one overlay row). Global actions live in `GLOBAL_HOTKEYS` (`src/ui/shortcuts/`), hand keys in `HAND_HOTKEYS` (`src/ui/cards/`), zoom keys in `STAGE_HOTKEYS` (`src/ui/stage/`), and each game declares a `GameShortcuts` record in `src/games/{game}/shortcuts.ts` (`boardStage`, `hand`, its `hotkeys` scoped to the game id, and `fixed` keys that cannot be rebound, such as hand navigation from `CARD_HAND_NAV_SHORTCUTS`), exported through its barrel and registered in `GAME_SHORTCUTS`. Register an action where it lives with `useGameHotkeys(gameId, bindings)` (activates the game scope), `useHandHotkeys` or `useActionHotkeys`, passing `enabled` for when it can run; they keep TanStack's `ignoreInputs: 'auto'` and skip every action while a modal is open. `?` (or the top bar keyboard button) opens the one `ShortcutsOverlay`, which reads the catalog with the player's bindings; Settings > Keyboard rebinds, detects conflicts (`scopesOverlap`: two games never overlap, hand and stage overlap the games that show them) and resets, and `HotkeysRoot` saves the differences from the defaults in the `hotkeys` player setting (`single_key_shortcuts` turns single character keys off). Defaults and the full flow: docs/frontend/overview.md, "Keyboard shortcuts". `Shortcuts.test.tsx` fails on conflicting defaults, missing locale keys, or a game whose `boardStage` or `hand` disagrees with whether it renders `BoardStage` or a hand.
 
 #### Styling Guidelines
 
@@ -242,7 +263,7 @@ Board stage: put the board inside `BoardStage` (`src/ui/stage/`), never in a scr
 ##### Player preferences
 
 Settings > Appearance preferences (font family and size, accent, density,
-high contrast, colour vision palette, animation speed) apply through tokens
+hand card size, high contrast, colour vision palette, animation speed) apply through tokens
 only: `applyPreferences` (`src/lib/preferences.ts`) mirrors each one onto a
 `data-*` attribute of `<html>`, and `src/styles/preferences.css` (loaded after
 `global.css`) maps the attributes to token values for each of the four themes.
@@ -386,7 +407,13 @@ shared/schemas/*.json  →  Go: embedded + validated at runtime (middleware)
 
 - **Backend request validation**: all POST/PUT/DELETE endpoints with a body
   MUST have a JSON Schema and the `validate()` middleware wired in the router.
-  The middleware returns 400 with structured error details on failure.
+  The middleware returns 400 with structured error details on failure. A
+  `TestBodyRoutesAreValidated` next to each service's routes (all but
+  ws-gateway, which has only GET routes) walks the router and fails on a
+  POST/PUT/PATCH/DELETE route without it; a route that reads no body goes in
+  that test's `bodilessRoutes` list instead. The test sees only the routes the
+  service's router package builds, so register API routes there, not in
+  `cmd/server/main.go`.
 - **Frontend response validation**: use `validatedRequest()` with the Zod schema
   for all endpoints that have a response schema. This validates the server
   response at runtime. `SchemaError` is thrown on mismatch — loud in dev/test
@@ -419,14 +446,14 @@ dev and test mode but are stripped from production builds.
 
 ### Database
 
-PostgreSQL with schema separation:
+PostgreSQL 19 (`postgres:19-alpine`, digest-pinned; one image for compose, testcontainers and CI, see docs/infrastructure/docker.md) with schema separation:
 - Default schema — rooms, sessions, moves, events, notifications, chat (owned by game-server)
 - `users` schema — profiles, friendships, bans, mutes, reports (owned by user-service)
 - `ratings` schema — ratings and rating history (owned by rating-service)
 
 ### Redis Key Inventory
 
-See `shared/redis-keymap.md` for the full key map with TTLs and owners.
+The Redis-compatible server is Valkey 9 (`valkey/valkey:9-alpine`, digest-pinned; one image for compose, testcontainers and CI, see docs/infrastructure/docker.md). The compose service, `REDIS_URL` and the code keep the Redis name. See `shared/redis-keymap.md` for the full key map with TTLs and owners.
 
 ### Observability
 
@@ -564,6 +591,17 @@ paths releases nothing. A component is released only when at least one of its
 commits is a changelog type (`feat`, `fix`, `perf`, `refactor`, `docs`) or a
 breaking change.
 
+A fix in `shared/` therefore reaches the cluster only through the services
+that consume it. The required `PR release scope` check (`pr-title.yml`) fails
+a PR whose title type is `feat`, `fix` or `perf` when it changes code under
+`shared/` that ships in services (Go files other than tests, `testdata/` and
+`shared/testutil/`, plus the JSON schemas `shared/schemas` embeds) and no
+file under `services/`. Fix it by changing a file
+under `services/<name>/` of each service that needs the change (usually the
+code that uses it), so release-please releases those services. When no
+service needs a release (for example code no service calls yet), add the
+`shared-no-release` label instead; the check re-runs on label changes.
+
 Still use a **component scope** matching the directory you changed, so the
 changelog reads well:
 
@@ -576,8 +614,8 @@ Examples:
 
 ```
 feat(game-server): add ranked tiebreaker rule
-fix(chat): dedupe dm_read notifications
-refactor(rating): move ELO to shared/domain
+fix(chat-service): dedupe dm_read notifications
+refactor(rating-service): move ELO to shared/domain
 ```
 
 Scopes outside the table (`ci`, `build`, `shared`, ad-hoc scopes) are fine

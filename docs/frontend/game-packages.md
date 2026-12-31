@@ -50,6 +50,7 @@ Games are registered in `src/games/registry.tsx`:
 
 - `GAME_RENDERERS` -- maps `gameId` to a React component
 - `GAME_RULES` -- entries with `id`, `label`, and `rules` component for the Rules modal
+- `GAME_SOUNDS` -- maps `gameId` to the game's sound map (its `sounds.ts`, exported through the barrel): every event of the game with its sound; see [sound.md](sound.md)
 - `GAME_LOBBY_PREVIEWS` -- maps `gameId` to the decorative vignette the lobby showcase draws for the game (`variant` `'hero'` or `'thumb'`); see `docs/adding-a-game.md`
 
 ## Card UI Kit
@@ -59,7 +60,7 @@ For card-based games, use the shared components in `src/ui/cards/`:
 | Component | Purpose |
 |-----------|---------|
 | `Card` | Single card with flip animation |
-| `CardHand` | Fan layout with hover lift, supports reveal/play actions |
+| `CardHand` | Fan layout, hovered or focused card grows toward the viewer, supports reveal/play actions |
 | `CardPile` | Stack visualization with count |
 | `CardZone` | Layout container (pile/spread/stack modes) |
 

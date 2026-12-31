@@ -3,10 +3,25 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
-import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
+import {
+  type CardEntry,
+  CardHand,
+  CardPile,
+  CardTable,
+  CardZone,
+  HandSortMenu,
+  type HandSortMode,
+  OpponentHand,
+  useHandOrder,
+} from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { CENTRAL_YARD_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import styles from './CentralYard.module.css'
@@ -17,14 +32,17 @@ import {
   intentPayload,
   marketGuardSlots,
   type Selection,
+  sellableGoods,
 } from './legality'
 import { RoundSummary } from './RoundSummary'
+import { centralYardSoundEvents, centralYardSounds } from './sounds'
 import {
   BONUS_TIERS,
   type CardName,
   type CentralYardState,
   cardKey,
   GOODS,
+  type GoodName,
   GUARD,
   noProgressTurnsLeft,
   YARD_CONTROL_POINTS,
@@ -60,6 +78,14 @@ interface Props {
 
 const renderBack = () => <CardBack />
 
+const CY_SORT_MODES: readonly HandSortMode[] = ['drawn', 'type', 'value', 'manual']
+
+/** Goods in the yard's order, then bribed guards. */
+function cardOrder(card: CardName): number {
+  const i = (GOODS as readonly string[]).indexOf(card)
+  return i < 0 ? GOODS.length : i
+}
+
 /** Central Yard renderer. @package */
 export function CentralYard({
   state,
@@ -74,6 +100,7 @@ export function CentralYard({
   const cardName = useCardName()
   const topBarSlot = useGameTopBarSlot()
   const ids = useCardIds(state, localPlayerId)
+  useGameSounds(centralYardSounds, state, centralYardSoundEvents)
 
   const isSpectator = !state.players.includes(localPlayerId)
   const self = isSpectator ? state.players[1] : localPlayerId
@@ -104,11 +131,30 @@ export function CentralYard({
   const [selectedHandIds, setSelectedHandIds] = useState<string[]>([])
   // biome-ignore lint/correctness/useExhaustiveDependencies: same reset as the selection
   useEffect(() => setSelectedHandIds([]), [stateKey])
+  // Hints mark the hand cards that can be sold now.
+  const hintsOn = useHintsEnabled() && isMyTurn && !pending
+  const sellable = hintsOn ? sellableGoods(ids.hand.map(h => h.data)) : null
   const handEntries: CardEntry<CardName>[] = ids.hand.map(e => {
     const sel = selectedHandIds.includes(e.id)
+    const hint = sellable?.has(e.data as GoodName) ?? false
     // The kit names a card button by its face text; the label only adds state.
-    return { ...e, label: sel ? t('centralyard.selected') : undefined }
+    const label = [sel ? t('centralyard.selected') : '', hint ? t('game.hints.canSell') : '']
+      .filter(Boolean)
+      .join('. ')
+    return { ...e, hint, label: label || undefined }
   })
+
+  // By goods: the yard's goods order, guards last. By value: the good whose
+  // next token is worth most first.
+  const handOrder = useHandOrder(
+    'centralyard',
+    handEntries,
+    {
+      type: c => [cardOrder(c)],
+      value: c => [-(state.goods_tokens[c]?.[0] ?? -1), cardOrder(c)],
+    },
+    CY_SORT_MODES,
+  )
 
   function toggleHand(entry: CardEntry<CardName> | null) {
     if (!isMyTurn || pending) return
@@ -167,18 +213,28 @@ export function CentralYard({
 
   const canSubmit = isMyTurn && !pending && evaluation.intent !== null && !evaluation.problem
 
+  useGameHotkeys('centralyard', [
+    {
+      hotkey: CENTRAL_YARD_HOTKEYS['centralyard.confirm'],
+      run: () => evaluation.intent && submit(intentPayload(evaluation.intent)),
+      enabled: canSubmit,
+    },
+    {
+      hotkey: CENTRAL_YARD_HOTKEYS['centralyard.guards'],
+      run: () => submit({ action: 'take_guards' }),
+      enabled: isMyTurn && !pending && guardSlots.length > 0,
+    },
+  ])
+
   // Round summary: shown once per finished round, at the start of the next
-  // round (nothing played yet) or when the match is over.
+  // round (nothing played yet). The end of the match is the platform's match
+  // summary, which shows the deciding round itself.
   const lastRound = state.last_round ?? null
   const freshRound =
     lastRound !== null && lastRound.round === state.round - 1 && (state.round_turns ?? 0) === 0
-  // A forfeit ends the match outside scoring: show that, not a stale round.
   const forfeit = state.forfeit || null
   const showSummary =
-    !forfeit &&
-    lastRound !== null &&
-    dismissedRound !== lastRound.round &&
-    (matchOver || freshRound)
+    !matchOver && lastRound !== null && dismissedRound !== lastRound.round && freshRound
 
   const marketEntries = useMemo(
     () =>
@@ -433,9 +489,8 @@ export function CentralYard({
               <RoundSummary
                 result={lastRound}
                 players={state.players}
+                localPlayerId={localPlayerId}
                 getUsername={getUsername}
-                matchOver={matchOver}
-                matchWinnerId={state.winner_id || null}
                 sealsToWin={state.seals_to_win}
                 onDismiss={() => setDismissedRound(lastRound.round)}
               />
@@ -495,7 +550,7 @@ export function CentralYard({
             ) : (
               <div className={styles.handWrap}>
                 <CardHand
-                  cards={handEntries}
+                  cards={handOrder.cards}
                   renderCard={(c, entry) => (
                     <CardFace
                       card={c}
@@ -512,6 +567,17 @@ export function CentralYard({
                     selectedHandIds.includes(e.id) ? t('centralyard.selected') : null
                   }
                   emptyLabel={t('centralyard.handEmpty')}
+                  onReorder={handOrder.reorder}
+                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                  reorderHint={t('game.handSort.reorderNote')}
+                  toolbar={
+                    <HandSortMenu
+                      mode={handOrder.mode}
+                      modes={handOrder.modes}
+                      onChange={handOrder.setMode}
+                      labels={{ type: t('game.handSort.goods') }}
+                    />
+                  }
                 />
               </div>
             )}
@@ -648,7 +714,9 @@ function PlayerPanel({
     >
       <header className={styles.panelHeader}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        <SeatReaction playerId={playerId}>
+          <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        </SeatReaction>
         <span className={styles.playerName}>{username}</span>
         {info?.is_bot && (
           <span className={styles.botBadge}>

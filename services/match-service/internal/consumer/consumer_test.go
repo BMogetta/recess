@@ -193,10 +193,27 @@ func TestNew(t *testing.T) {
 type recordingClearer struct {
 	sessionID string
 	players   []uuid.UUID
+	noShows   []uuid.UUID
+	resets    []uuid.UUID
+	// steps records the order of calls: "noshow", "reset", "clear".
+	steps []string
 }
 
 func (r *recordingClearer) ClearSession(_ context.Context, sessionID string, players []uuid.UUID) error {
 	r.sessionID, r.players = sessionID, players
+	r.steps = append(r.steps, "clear")
+	return nil
+}
+
+func (r *recordingClearer) RecordNoShow(_ context.Context, _ string, player uuid.UUID) (time.Duration, error) {
+	r.noShows = append(r.noShows, player)
+	r.steps = append(r.steps, "noshow")
+	return time.Minute, nil
+}
+
+func (r *recordingClearer) ResetNoShows(_ context.Context, players []uuid.UUID) error {
+	r.resets = append(r.resets, players...)
+	r.steps = append(r.steps, "reset")
 	return nil
 }
 

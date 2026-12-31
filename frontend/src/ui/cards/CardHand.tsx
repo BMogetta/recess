@@ -1,8 +1,19 @@
 import { AnimatePresence } from 'motion/react'
-import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { testId } from '@/utils/testId'
-import { fanPose, fanStep, neighbourNudge } from './animations'
+import { fanPose, fanStep, inspectPose, neighbourNudge } from './animations'
 import styles from './CardHand.module.css'
+import { dropIndex } from './handOrder'
+import { useHandHotkeys } from './shortcuts'
 import { TableCard } from './TableCard'
 import { useAnchor } from './table'
 import type { CardEntry, CardHandProps, CardSize } from './types'
@@ -49,10 +60,15 @@ function useHandMetrics(size: CardSize) {
 
 /**
  * The local player's hand: a fanned row that reflows smoothly as cards come
- * and go, lifts on hover or focus, and plays by click, keyboard or drag.
+ * and go and plays by click, keyboard or drag. A card under the mouse or
+ * with keyboard focus stands upright and grows toward the viewer so it reads
+ * (the selected card keeps its selected pose instead).
  *
  * Keyboard: Left / Right / Home / End move between cards, Enter or Space
- * selects (or plays the selected card), Escape clears the selection.
+ * selects (or plays the selected card), Escape clears the selection, and
+ * the hand keys (1 to 9 by default, `HAND_HOTKEYS`) pick a card by position
+ * from anywhere on the page. With `onReorder`, Alt + Left / Right moves the
+ * focused card.
  */
 export function CardHand<T>({
   cards,
@@ -73,11 +89,23 @@ export function CardHand<T>({
   decorate,
   renderCaption,
   emptyLabel,
+  onReorder,
+  movedLabel,
+  reorderHint,
+  toolbar,
 }: CardHandProps<T>) {
+  const hintId = useId()
   const { ref: measureRef, width, cardWidth } = useHandMetrics(size)
   const anchorRef = useAnchor(anchorName)
-  const [hovered, setHovered] = useState<number | null>(null)
+  // By card id, so a card leaving or joining the hand never passes the
+  // state to whichever card takes its place. The mouse wins over focus.
+  const [pointerId, setPointerId] = useState<string | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [focusIndex, setFocusIndex] = useState(0)
+  // A card the keyboard just moved: refocus it once it is in its new place
+  // (moving a DOM node can drop its focus).
+  const [refocusId, setRefocusId] = useState<string | null>(null)
+  const [moved, setMoved] = useState('')
 
   const setContainerRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -93,6 +121,9 @@ export function CardHand<T>({
   const tightness = Math.max(0, Math.min(1, (cardWidth - step) / (cardWidth * 0.6)))
   const spread = spreadAngle * (0.45 + 0.55 * tightness)
   const rovingIndex = Math.min(focusIndex, Math.max(0, count - 1))
+  const inspectedId = pointerId ?? focusId
+  const hoveredIndex = inspectedId === null ? -1 : cards.findIndex(c => c.id === inspectedId)
+  const hovered = hoveredIndex >= 0 ? hoveredIndex : null
 
   function activate(entry: CardEntry<T>) {
     if (inactive || entry.disabled) return
@@ -119,7 +150,75 @@ export function CardHand<T>({
       ?.focus()
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the order changes
+  useLayoutEffect(() => {
+    if (!refocusId) return
+    const index = cards.findIndex(c => c.id === refocusId)
+    setRefocusId(null)
+    if (index < 0) return
+    setFocusIndex(index)
+    measureRef.current
+      ?.querySelector<HTMLElement>(`[data-card-id="${cssEscape(refocusId)}"] button`)
+      ?.focus()
+  }, [cards, refocusId])
+
+  // Clear, then set the announcement on the next tick, so a move that ends
+  // with the same text as the last one is still spoken.
+  const [pendingMoved, setPendingMoved] = useState<string | null>(null)
+  useEffect(() => {
+    if (pendingMoved === null) return
+    setMoved('')
+    const t = window.setTimeout(() => setMoved(pendingMoved), 60)
+    return () => window.clearTimeout(t)
+  }, [pendingMoved])
+
+  function reorderTo(id: string, from: number, to: number) {
+    if (!onReorder || to === from) return
+    onReorder(id, to)
+    if (movedLabel) setPendingMoved(movedLabel(to + 1, count))
+  }
+
+  function moveCard(index: number, to: number) {
+    const entry = cards[index]
+    if (!entry) return
+    reorderTo(entry.id, index, Math.max(0, Math.min(count - 1, to)))
+    setRefocusId(entry.id)
+  }
+
+  /** Whether a drop point is over the hand (a missed play is not a reorder). */
+  function overHand(point: { x: number; y: number }): boolean {
+    const r = measureRef.current?.getBoundingClientRect()
+    if (!r) return false
+    const slack = 24
+    return (
+      point.x >= r.left - slack &&
+      point.x <= r.right + slack &&
+      point.y >= r.top - slack &&
+      point.y <= r.bottom + slack
+    )
+  }
+
+  /** Drop point of a reorder drag: the index among the other cards. */
+  function dragTarget(id: string, x: number): number {
+    const centres = cards
+      .filter(c => c.id !== id)
+      .map(c => {
+        const el = measureRef.current?.querySelector<HTMLElement>(
+          `[data-card-id="${cssEscape(c.id)}"]`,
+        )
+        const r = el?.getBoundingClientRect()
+        return r ? r.left + r.width / 2 : 0
+      })
+    return dropIndex(x, centres)
+  }
+
   function handleKeyDown(e: KeyboardEvent, index: number) {
+    if (e.altKey && onReorder && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      // Also keeps Alt + Left from navigating the browser back.
+      e.preventDefault()
+      moveCard(index, e.key === 'ArrowLeft' ? index - 1 : index + 1)
+      return
+    }
     switch (e.key) {
       case 'ArrowRight':
         e.preventDefault()
@@ -147,6 +246,15 @@ export function CardHand<T>({
   }
 
   const canInteract = !inactive && Boolean(onSelect || onPlay)
+  // Number keys pick a card by position, as a click on it would.
+  useHandHotkeys(
+    count,
+    index => {
+      const entry = cards[index]
+      if (entry) activate(entry)
+    },
+    index => canInteract && !cards[index]?.disabled,
+  )
   const captions = renderCaption
     ? cards.map(entry => ({ id: entry.id, node: renderCaption(entry) })).filter(c => c.node)
     : []
@@ -161,34 +269,39 @@ export function CardHand<T>({
       data-captions={captions.length > 0 || undefined}
       role='group'
       aria-label={label}
+      aria-describedby={onReorder && reorderHint ? hintId : undefined}
       {...testId('card-hand')}
     >
       {count === 0 && emptyLabel ? <span className={styles.empty}>{emptyLabel}</span> : null}
+      {onReorder && reorderHint ? (
+        <span id={hintId} className={styles.srOnly}>
+          {reorderHint}
+        </span>
+      ) : null}
+      {toolbar && count > 0 ? <div className={styles.toolbar}>{toolbar}</div> : null}
+
       {/* Always mounted so caption changes (for example a forced play) are
           announced; the visible copies under the cards are aria-hidden. */}
       <div className={styles.srOnly} role='status' aria-live='polite'>
         {captions.map(c => (
           <span key={c.id}>{c.node} </span>
         ))}
+        {moved}
       </div>
       <AnimatePresence mode='popLayout' initial={false}>
         {cards.map((entry, index) => {
           const isSelected = selectedId === entry.id || (selectedIds?.includes(entry.id) ?? false)
           const isHovered = hovered === index
+          // A selected card stays in its selected pose: the player already
+          // chose it, and games open their action UI right above it.
+          const isInspected = isHovered && !isSelected
           const fan = fanPose(index, count, spread)
-          const nudge =
-            isSelected || isHovered ? 0 : neighbourNudge(index, hovered, step, cardWidth)
+          const nudge = isHovered ? 0 : neighbourNudge(index, hovered, step, cardWidth)
           let pose = { x: nudge, y: fan.y, rotate: fan.rotate, scale: 1 }
-          if (isSelected) {
-            pose = { x: 0, y: fan.y - 30, rotate: fan.rotate * 0.4, scale: 1.04 }
-          } else if (isHovered) {
-            const lift = canInteract && !entry.disabled ? 22 : 10
-            pose = {
-              x: 0,
-              y: fan.y - lift,
-              rotate: fan.rotate * 0.3,
-              scale: canInteract ? 1.05 : 1.02,
-            }
+          if (isInspected) {
+            pose = inspectPose(fan, cardWidth)
+          } else if (isSelected) {
+            pose = { x: nudge, y: fan.y - 30, rotate: fan.rotate * 0.4, scale: 1.04 }
           }
 
           const playable = canInteract && !entry.disabled
@@ -202,37 +315,59 @@ export function CardHand<T>({
               back={renderBack?.(entry)}
               faceDown={entry.faceDown}
               label={entry.label}
+              hint={entry.hint}
               disabled={entry.disabled}
               selected={isSelected}
               pose={pose}
-              zIndex={isSelected || isHovered ? count + 10 : index + 1}
+              // An inspected card grows over the table, so it rises above
+              // the table's own raised layer (pile counts, buttons), as a
+              // flying card does.
+              zIndex={
+                isInspected ? 'var(--z-dropdown)' : isSelected || isHovered ? count + 10 : index + 1
+              }
               enterFrom={entry.enterFrom ?? enterFrom}
               exitTo={entry.exitTo ?? exitTo}
               slotStyle={{ marginLeft: index === 0 ? 0 : step - cardWidth }}
-              onActivate={canInteract ? () => activate(entry) : undefined}
+              // A reorderable hand keeps its cards focusable off-turn, so the
+              // keyboard can still move them; activating then does nothing.
+              onActivate={canInteract || onReorder ? () => activate(entry) : undefined}
               buttonProps={{
+                ...(!canInteract && onReorder ? { 'aria-disabled': true } : {}),
                 tabIndex: index === rovingIndex ? 0 : -1,
                 onKeyDown: (e: KeyboardEvent) => handleKeyDown(e, index),
                 onFocus: () => {
                   setFocusIndex(index)
-                  setHovered(index)
+                  setFocusId(entry.id)
                 },
-                onBlur: () => setHovered(h => (h === index ? null : h)),
+                onBlur: () => setFocusId(id => (id === entry.id ? null : id)),
               }}
               slotProps={{
-                ...({ 'data-card-id': entry.id } as Record<string, string>),
-                onPointerEnter: () => setHovered(index),
-                onPointerLeave: () => setHovered(h => (h === index ? null : h)),
+                ...({
+                  'data-card-id': entry.id,
+                  'data-inspected': isInspected ? '' : undefined,
+                } as Record<string, string | undefined>),
+                // Touch has no hover: a tap selects, and focus covers the rest.
+                onPointerEnter: (e: PointerEvent) => {
+                  if (e.pointerType !== 'touch') setPointerId(entry.id)
+                },
+                onPointerLeave: () => setPointerId(id => (id === entry.id ? null : id)),
                 ...testId(`card-hand-slot-${index}`),
               }}
               drag={
-                dragToPlay && playable && onPlay
+                (dragToPlay && playable && onPlay) || onReorder
                   ? {
-                      onDrop: target => {
-                        if (!target) return false
-                        // The game may decline (for example, a target is
-                        // needed first); the card then springs back.
-                        return onPlay(entry, target) !== false
+                      allowDisabled: Boolean(onReorder),
+                      onDrop: (target, point) => {
+                        if (target && dragToPlay && playable && onPlay) {
+                          // The game may decline (for example, a target is
+                          // needed first); the card then springs back.
+                          return onPlay(entry, target) !== false
+                        }
+                        if (onReorder && overHand(point)) {
+                          reorderTo(entry.id, index, dragTarget(entry.id, point.x))
+                        }
+                        // Not played: the card glides into its (new) slot.
+                        return false
                       },
                     }
                   : undefined

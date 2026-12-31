@@ -127,6 +127,28 @@
   color: var(--color-text-muted);
 }
 
+/* Ranked queue cooldown: shown instead of Find Match while it runs */
+.cooldown {
+  padding: var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.cooldownReason {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.cooldownTimer {
+  margin: var(--space-2) 0 0;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  color: var(--color-interactive);
+  letter-spacing: 0.05em;
+}
+
 /* Animated spinner — shown next to queue label */
 .spinner {
   display: inline-block;

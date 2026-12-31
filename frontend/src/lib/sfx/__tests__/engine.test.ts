@@ -154,6 +154,25 @@ describe('sfx engine settings', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('gates a file by the category the caller gives, not its key', async () => {
+    // A card file used as a notification sound follows the notification rules.
+    setSettings({ notify_sound: false })
+    sfx.play('card.play', { category: 'notification' })
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+    setSettings({ volume_sfx: 0 })
+    sfx.play('card.play', { category: 'ui' })
+    await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(1))
+  })
+
+  it('fetches nothing where Web Audio is missing', async () => {
+    vi.stubGlobal('AudioContext', undefined)
+    sfx.play('card.play')
+    sfx.preload('card.play')
+    await flush()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('skips a category whose volume is zero', async () => {
     setSettings({ volume_sfx: 0 })
     sfx.play('card.play')

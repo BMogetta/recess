@@ -59,6 +59,12 @@ type HistoryEntry struct {
 	Delta     float64
 }
 
+// MMRPoint is a player's MMR right after one rated game, from rating_history.
+type MMRPoint struct {
+	CreatedAt time.Time
+	MMRAfter  float64
+}
+
 // --- Interface ---------------------------------------------------------------
 
 type Store interface {
@@ -70,16 +76,17 @@ type Store interface {
 	// Any other database error is returned, never masked as the default.
 	GetRating(ctx context.Context, playerID uuid.UUID, gameID string) (*PlayerRating, error)
 
-	// GetRatings returns ratings for a batch of playerIDs under the same game.
-	// Missing rows are returned with default values — never an error.
-	GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*PlayerRating, error)
-
 	// GetLeaderboard returns up to limit rows ordered by display_rating DESC,
 	// ties broken by player_id ASC so limit/offset pages never overlap.
 	// Only players with at least minGames games are included. When includeBots
 	// is false, rows for bot accounts are filtered out so human rankings are
 	// not distorted by the always-on backfill pool.
 	GetLeaderboard(ctx context.Context, gameID string, limit, offset, minGames int, includeBots bool) ([]*LeaderboardRow, error)
+
+	// ListMMRHistory returns every rating_history row of (playerID, gameID),
+	// oldest first. It is internal: MMR never leaves the service, callers
+	// turn it into display ratings.
+	ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID string) ([]MMRPoint, error)
 
 	// CountLeaderboard returns the total number of players eligible for the
 	// leaderboard. Mirrors GetLeaderboard's includeBots semantics.
@@ -156,48 +163,6 @@ func (s *pgStore) GetRating(ctx context.Context, playerID uuid.UUID, gameID stri
 	return pr, nil
 }
 
-func (s *pgStore) GetRatings(ctx context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*PlayerRating, error) {
-	result := make(map[uuid.UUID]*PlayerRating, len(playerIDs))
-
-	// Pre-populate with defaults so every requested ID is present in the map.
-	for _, id := range playerIDs {
-		result[id] = &PlayerRating{
-			PlayerID:      id,
-			GameID:        gameID,
-			MMR:           rating.DefaultMMR,
-			DisplayRating: rating.DefaultMMR,
-		}
-	}
-
-	if len(playerIDs) == 0 {
-		return result, nil
-	}
-
-	const q = `
-		SELECT player_id, game_id, mmr, display_rating, games_played,
-		       win_streak, loss_streak, wins, losses, draws, updated_at
-		FROM ratings.ratings
-		WHERE player_id = ANY($1) AND game_id = $2`
-
-	rows, err := s.db.Query(ctx, q, playerIDs, gameID)
-	if err != nil {
-		return nil, fmt.Errorf("get ratings batch: %w", err)
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		pr := &PlayerRating{}
-		if err := rows.Scan(
-			&pr.PlayerID, &pr.GameID, &pr.MMR, &pr.DisplayRating,
-			&pr.GamesPlayed, &pr.WinStreak, &pr.LossStreak, &pr.Wins, &pr.Losses, &pr.Draws, &pr.UpdatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan rating row: %w", err)
-		}
-		result[pr.PlayerID] = pr // overwrite default with real row
-	}
-	return result, rows.Err()
-}
-
 func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offset, minGames int, includeBots bool) ([]*LeaderboardRow, error) {
 	// JOIN players so we can show username + bot indicators on the list
 	// without a second round-trip. The WHERE clause filters bots out by
@@ -234,6 +199,27 @@ func (s *pgStore) GetLeaderboard(ctx context.Context, gameID string, limit, offs
 			return nil, fmt.Errorf("scan leaderboard row: %w", err)
 		}
 		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+func (s *pgStore) ListMMRHistory(ctx context.Context, playerID uuid.UUID, gameID string) ([]MMRPoint, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT created_at, mmr_after
+		FROM ratings.rating_history
+		WHERE player_id = $1 AND game_id = $2
+		ORDER BY created_at, id`, playerID, gameID)
+	if err != nil {
+		return nil, fmt.Errorf("list mmr history: %w", err)
+	}
+	defer rows.Close()
+	out := []MMRPoint{}
+	for rows.Next() {
+		var p MMRPoint
+		if err := rows.Scan(&p.CreatedAt, &p.MMRAfter); err != nil {
+			return nil, fmt.Errorf("list mmr history: scan: %w", err)
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }

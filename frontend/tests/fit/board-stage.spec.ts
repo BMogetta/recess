@@ -119,3 +119,44 @@ test('board clicks still play a card, and a drag over a target does not', async 
   await page.getByTestId('bw-side-4-me').click()
   await expect(page.getByTestId('bw-side-4-me-card-0')).toBeVisible()
 })
+
+test('keeps the zoom controls in the top-left corner, clear of the board and seats', async ({
+  page,
+}) => {
+  for (const [w, h] of [
+    [1440, 900],
+    [1024, 768],
+    [768, 1024],
+    [390, 844],
+  ] as const) {
+    await open(page, 'mid', w, h)
+    const m = await page.evaluate(() => {
+      const rect = (id: string) =>
+        document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect() ?? null
+      const controls = document
+        .querySelector('[data-testid="bw-stage-zoom-in"]')
+        ?.closest('[role="group"]')
+        ?.getBoundingClientRect()
+      return {
+        controls: controls ?? null,
+        stage: rect('bw-stage-viewport'),
+        others: {
+          board: rect('bw-board'),
+          opponent: rect('bw-panel-opp'),
+          seat: rect('bw-local-panel'),
+          status: rect('bw-status'),
+        },
+      }
+    })
+    const c = m.controls
+    const s = m.stage
+    if (!c || !s) throw new Error(`no controls or stage at ${w}x${h}`)
+    expect(c.left - s.left, `left gap at ${w}x${h}`).toBeLessThan(24)
+    expect(c.top - s.top, `top gap at ${w}x${h}`).toBeLessThan(24)
+    for (const [name, o] of Object.entries(m.others)) {
+      if (!o) throw new Error(`no ${name} at ${w}x${h}`)
+      const overlaps = c.left < o.right && c.right > o.left && c.top < o.bottom && c.bottom > o.top
+      expect(overlaps, `controls overlap the ${name} at ${w}x${h}`).toBe(false)
+    }
+  }
+})

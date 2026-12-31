@@ -65,7 +65,7 @@ doesn't leak into shared config:
 |------|---------|
 | `list_games` | All games registered on the server. |
 | `list_scenarios` | Debug fixtures available for a game id. |
-| `list_player_sessions` | Active sessions for a player (defaults to you). |
+| `list_player_sessions` | Active sessions for a player (defaults to you; another player needs a manager or owner account). |
 | `get_session` | Current state of a session by id. |
 | `load_scenario` | Apply a named fixture. |
 | `load_state` | Raw state override (full `engine.GameState`). |
@@ -92,7 +92,8 @@ doesn't leak into shared config:
 ## Troubleshooting
 
 - `test-login failed (404)` — auth-service isn't in TEST_MODE. Check
-  `docker compose exec auth-service env | grep TEST_MODE`.
+  `docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' $(docker compose ps -q auth-service) | grep TEST_MODE`
+  (the image has no shell, so `docker compose exec` cannot run `env`).
 - `404` on `/games/:id/scenarios` — game-server doesn't have
   `ALLOW_DEBUG_SCENARIOS=true`. Bounce it with
   `docker compose up -d --no-deps game-server` after verifying the override

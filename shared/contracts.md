@@ -8,23 +8,27 @@ and what stays internal to each service.
 ## Communication model
 
 ```
-Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
-                                         │
-          ┌──────────────────────────────┼──────────────────────────────┐
-          ▼              ▼               ▼              ▼               ▼
-    auth-service   game-server     user-service   rating-service  notification-service
-                    gRPC :9080      gRPC :9082     gRPC :9085
-                    ┌────┴─────┐
-                    ▼          ▼
-              match-service  ws-gateway
-                    │
-              rating-service (gRPC :9085)
-         ─────────────────────────────────────────────
-                       Async transports
-         ─────────────────────────────────────────────
-   Streams (fan-out)   Asynq (point-to-point)        Pub/Sub (replica fan-out + per-connection)
-        │                       │                                 │
-   rating, user      bot-runner, notification, user     ws-gateway (service + per-conn)
+Frontend  <---- REST/JSON ---->  Traefik  ---->  every service's HTTP port
+
+gRPC (caller -> server)
+  match-service         -> rating-service :9085   (RatingService)
+  match-service         -> game-server    :9080   (LobbyService, GameService)
+  ws-gateway            -> game-server    :9080   (GameService)
+  ws-gateway, chat-service, notification-service,
+  game-server, rating-service
+                        -> user-service   :9082   (UserService)
+  user-service          -> auth-service :9081, game-server :9180,
+                           match-service :9087, notification-service :9086,
+                           rating-service :9185   (DeadLetterService)
+
+Async (Redis)
+  Streams  game-server, user-service   -> rating, user, match, auth, notification
+  Asynq    game-server, match-service, user-service, chat-service
+                                       -> game-server, match-service, bot-runner,
+                                          notification-service, user-service
+  Pub/Sub  auth-service, user-service  -> ws-gateway (service consumer)
+           game-server, ws-gateway, match-service, chat-service,
+           notification-service        -> ws-gateway hub (ws:room:*, ws:player:*)
 ```
 
 **Communication layers:**
@@ -40,23 +44,33 @@ Frontend  ←──── REST/JSON ──────►  API Gateway (Traefik)
 
 ## Traefik routing
 
+Rules are the `traefik.http.routers.*` labels in `docker-compose*.yml`;
+`scripts/test-routing.sh` checks them.
+
 | Priority | Path pattern | Service |
 |----------|-------------|---------|
-| 150 | `/ws/*` | ws-gateway |
-| 100 | `/auth/*` (except `/auth/bot-login`, internal only), `/api/v1/me` | auth-service |
-| 50 | `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|settings)` | user-service |
-| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports)` | user-service |
-| 50 | `/api/v1/rooms/{id}/messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |
+| 200 | `/otlp` | otel-collector (browser telemetry) |
+| 150 | `/ws` | ws-gateway |
+| 100 | `/auth` (except `/auth/bot-login`, internal only) | auth-service |
+| 50 | `/api/v1/players/search`, `/api/v1/players/{id}/(profile\|friends\|block\|mute\|mutes\|achievements\|report\|feedback\|settings)`, `/api/v1/achievements/definitions` | user-service |
+| 50 | `/api/v1/admin/(players\|allowed-emails\|bans\|reports\|feedback\|broadcast\|audit-logs)` | user-service |
+| 50 | `/api/v1/rooms/...` paths containing `messages`, `/api/v1/players/{id}/dm`, `/api/v1/dm` | chat-service |
+| 50 | `/api/v1/presence` | ws-gateway |
 | 50 | `/api/v1/ratings/*`, `/api/v1/players/{id}/ratings/*` | rating-service |
 | 50 | `/api/v1/players/{id}/notifications`, `/api/v1/notifications/*` | notification-service |
-| 50 | `/api/v1/queue/*` | match-service |
-| 10 | `/api/*` (catchall) | game-server |
+| 50 | `/api/v1/queue` | match-service |
+| 10 | `/api` (catchall) | game-server (includes `/api/v1/players/{id}/friend-games`, named so it does not match the user-service `friends` rule) |
 | 1 | `/` (catchall) | frontend |
+
+Grafana and Unleash are routed by host (`GRAFANA_HOST`, `UNLEASH_HOST`), not
+by path.
 
 ### Health probes (HTTP, every service)
 
-Consumed by the orchestrator (Kubernetes probes in recess-deploy, Docker
-Compose healthchecks), never routed through Traefik.
+Consumed by the orchestrator (Kubernetes `httpGet` probes in recess-deploy,
+Docker Compose healthchecks), never routed through Traefik. Compose runs
+`<binary> healthcheck` in exec form, which GETs `/healthz` on the service's
+own `ADDR`/`HTTP_ADDR` and exits 0 on 200 (the images have no shell).
 
 | Path | Meaning | Response |
 |------|---------|----------|
@@ -125,23 +139,31 @@ same face user-service would have returned. The lobby's waiting-room list
 messages (`chat_message` WS events) carry none either; their authors are in
 the room's player list.
 
+### Rate-limited writes (REST)
+
+Every POST, PUT, PATCH and DELETE endpoint with an authenticated caller has a
+per-player (or, on admin routes, per-admin) budget. Past it the endpoint
+answers `429` with body `{"error": "rate_limited"}` and `Retry-After` (whole
+seconds until the next request is allowed). The frontend shows a toast and
+stays on the page. The proxy's per-IP limit also answers 429, without that
+body, and match-service's queue ban answers 429 `queue ban active`. Limits
+and the exempt routes: "Rate Limiting" in `docs/security.md`.
+
 ---
 
 ## gRPC contracts
 
 ### `rating.v1.RatingService`
 **Owner:** rating-service
-**Callers:** match-service (queue, before enqueue to fetch MMR)
+**Callers:** match-service (`GetRating`). The leaderboard and per-player
+ratings reach the frontend through rating-service's REST API.
 
 ```protobuf
 rpc GetRating(GetRatingRequest)           returns (GetRatingResponse)
-rpc GetRatings(GetRatingsRequest)         returns (GetRatingsResponse)
-rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse)
 ```
 
 A player with no rated games in that game gets the default rating (MMR
 1500, 0 games), not an error. Database failures return `Internal`.
-`GetLeaderboard` has no caller today and always excludes bots.
 
 **When:** A player joins the ranked queue in match-service. The queue needs
 current MMR to assign a score in `queue:ranked` ZSET. Synchronous because
@@ -160,18 +182,41 @@ proposal and make no call.
 
 ### `user.v1.UserService`
 **Owner:** user-service
-**Callers:** game-server, ws-gateway, chat-service, notification-service, rating-service
+**Callers:**
+
+| RPC | Callers |
+|---|---|
+| `CheckBan` | ws-gateway |
+| `AcceptFriendRequest` | notification-service |
+| `GetPresenceVisibility` | ws-gateway |
+| `CanInviteToGame` | none yet, reserved (see below) |
+| `CanSendDirectMessage` | chat-service |
+| `GetAvatars` | game-server, chat-service, rating-service (through `avatar.Lookup`) |
+| `ListActivityFriends` | game-server |
 
 ```protobuf
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
-rpc GetFriendship(GetFriendshipRequest) returns (GetFriendshipResponse)
-rpc GetMutes(GetMutesRequest)       returns (GetMutesResponse)
 rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
 rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse)
 rpc GetAvatars(GetAvatarsRequest)   returns (GetAvatarsResponse)
+rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriendsResponse)
 ```
+
+**ListActivityFriends.** Called by game-server for
+`GET /api/v1/players/{id}/friend-games` (the friends panel's "Playing" line
+and Watch action) and for the spectator checks in `IsParticipant` (see
+below), with a 2 s deadline. Request: `player_id` (invalid UUID
+is `InvalidArgument`). Response: `friend_ids`, the accepted friends whose
+game activity the player may see: friends who stored
+`show_online_status: false` and friends in a block with the player (either
+direction) are left out; and `blocked_ids`, every player in a block with
+the player in either direction, so game-server withholds Watch from a room
+that seats one. Database failures return `Internal`. game-server answers
+503 when the call fails, so the panel shows nobody as playing rather than
+guessing. game-server never reads `users.friendships` or
+`player_settings` itself.
 
 **GetAvatars.** Called by game-server (room views), chat-service (room chat
 history, DM conversations) and rating-service (leaderboard) to put avatars
@@ -186,8 +231,8 @@ validates). Database failures return `Internal`. Callers use
 `avatar.Lookup` in `shared/avatar`, which deduplicates, applies a 1 s
 timeout, drops specs that fail validation and splits above 500 IDs.
 
-**CheckBan — when:** ws-gateway checks ban status before upgrading a
-WebSocket connection. Synchronous because an upgrade cannot proceed for
+**CheckBan, when:** ws-gateway checks ban status before upgrading a
+WebSocket connection (room and player sockets). Synchronous because an upgrade cannot proceed for
 a banned player.
 
 **GetPresenceVisibility.** Called when ws-gateway is about to show a player
@@ -210,7 +255,9 @@ pending request does not count). No service creates game invites yet (the Settin
 behind the `game-invites-enabled` flag until one does):
 the first one that does must call this RPC before it stores or delivers
 the invite and drop the invite when `allowed` is false, never read
-`player_settings` or `users.friendships` itself.
+`player_settings` or `users.friendships` itself. It is the only RPC
+served without a caller, on purpose: the gate the setting promises exists
+before the first invite does.
 
 **CanSendDirectMessage.** The server-side gate for direct messages, owned
 by user-service because it holds every input: friendships, blocks and the
@@ -251,26 +298,79 @@ WS event payload.
 
 ### `game.v1.GameService`
 **Owner:** game-server
-**Callers:** match-service, ws-gateway
+**Callers:** match-service (`StartSession`), ws-gateway (`IsParticipant`,
+`GetRoomPlayers`).
 
 ```protobuf
 rpc StartSession(StartSessionRequest)         returns (StartSessionResponse)
-rpc GetMoveLog(GetMoveLogRequest)             returns (GetMoveLogResponse)
 rpc IsParticipant(IsParticipantRequest)       returns (IsParticipantResponse)
+rpc GetRoomPlayers(GetRoomPlayersRequest)     returns (GetRoomPlayersResponse)
 ```
 
 **StartSession — when:** Both players accept a match. match-service calls
 this after `CreateRankedRoom` to get the session_id for the `match_ready`
 WS event. Synchronous.
 
-**GetMoveLog — when:** replay-service fetches the ordered move list to
-serve a replay. Synchronous.
-
 **IsParticipant — when:** ws-gateway upgrades a room WebSocket connection.
 Determines participant vs spectator status without querying Postgres
 directly. Synchronous because the upgrade decision depends on it.
+`spectators_allowed` answers for the calling player: true only when the
+room's `allow_spectators` setting is `yes`, the room is not ranked
+(`session_mode` setting or session mode `ranked`; ranked games are never
+watched while they run), no seated player is in a block with the caller in
+either direction, and the room is public or the caller is a friend of a
+seated player. The block and friend checks use
+`user.v1.UserService/ListActivityFriends` and run only for non-participants;
+when user-service cannot answer, the call fails with `Unavailable` and
+ws-gateway refuses the socket with 503. ws-gateway re-checks spectators when
+`allow_spectators` or `room_visibility` changes and when a player joins or
+leaves (rules in `docs/security.md`, "Spectator rules").
+
+**GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
+of a room on connect. Returns the seated player IDs ordered by seat.
 
 **Proto file:** `shared/proto/game/v1/game.proto`
+
+---
+
+### `deadletter.v1.DeadLetterService`
+**Owners:** every service with a Streams consumer group or an Asynq server,
+each for its own dead letters only: auth-service (`player.banned`),
+game-server (queue `game`), match-service (`player.banned`,
+`game.session.finished`, queue `match`), notification-service
+(`player.banned`, queue `notification`), rating-service
+(`game.session.finished`), user-service (`game.session.finished`, queue
+`user`; served in process, no gRPC call).
+**Callers:** user-service (admin dead-letter endpoints).
+**Ports:** a listener of its own in every owner, never shared with another
+gRPC service, so a network policy can admit only user-service: auth-service
+:9081, game-server :9180, match-service :9087, notification-service :9086,
+rating-service :9185 (`GRPC_ADDR` or `DEADLETTER_GRPC_ADDR`).
+
+```protobuf
+rpc ListDeadLetters(ListDeadLettersRequest)     returns (ListDeadLettersResponse)
+rpc ReplayDeadLetter(ReplayDeadLetterRequest)   returns (ReplayDeadLetterResponse)
+rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse)
+```
+
+Each owner acts with its own Redis ACL user, so no service reads or changes
+another's queues (`shared/deadletter`). A stream dead letter is replayed by
+running the owner's own handler on the payload and deleted from
+`{stream}.dlq` when it succeeds: the other groups of the stream never see the
+replay. An archived task goes back to its queue's pending list. Only entries
+written by the owner's group, and only archived tasks, are reachable: other
+IDs answer `NOT_FOUND`. A replay whose handler fails again answers
+`FAILED_PRECONDITION` and the entry stays; one whose handler succeeded but
+whose entry could not be deleted answers `DATA_LOSS` (discard it rather
+than replaying it again); Redis failures answer `UNAVAILABLE`. Archived
+tasks are listed newest first, also past the first page. Two admins
+replaying the same stream entry at once run the handler twice: replay
+relies on consumers being idempotent on `event_id`, like redelivery does. user-service records every replay
+and discard in the audit log (`dead_letter_replayed`,
+`dead_letter_discarded`) with its outcome. bot-runner's per-bot
+`bot-activate:<botID>` queues are not covered.
+
+**Proto file:** `shared/proto/deadletter/v1/deadletter.proto`
 
 ---
 
@@ -295,14 +395,32 @@ Producer + Worker helpers live in `shared/streams/`.
 | Group | Action |
 |---|---|
 | `rating-service` | Update `ratings` + `rating_history` (ranked only) |
-| `user-service` | Evaluate achievement progress, persist + publish `achievement.unlocked` |
+| `user-service` | Evaluate achievement progress, persist it and enqueue `notification:achievement-unlocked` through `users.task_outbox` |
 | `match-service` | Clear the players' `queue:in_session:` guard so they can queue again |
 
 **Payload:** session_id, result_id, room_id, game_id, mode, ended_by
 (`win` | `draw` | `forfeit` | `timeout` | `ready_timeout` | `admin`),
 winner_id, is_draw, duration_secs, move_count, players[] (player_id, seat,
-outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`), and for cooperative games only: cooperative (`true`) and team
+outcome: `win` | `loss` | `draw` | `forfeit` | `cooperative` | `aborted`,
+rank), surrendered_player_ids, and for cooperative games only: cooperative (`true`) and team
 (outcome, score, max_score)
+
+**Surrenders and placements.** `surrendered_player_ids` lists the players
+who surrendered, earliest first (omitted when nobody did), and each of them
+has the `forfeit` outcome (`aborted` in an aborted session). In a
+competitive game of three or more players (`engine.Withdrawer`) a surrender
+does not end the session: the player leaves, the others play on and the
+game ends by its own rule, so a session that ends with a normal `win` can
+still list surrendered players. `ended_by` is `forfeit` only when the
+surrenders left a single player. In a
+two-player game the surrender ends the session (`ended_by` `forfeit`), and
+a cooperative game keeps its team defeat. `rank` is each player's final
+placement, 1 for the best, ties sharing a rank: winners and draws first,
+then the other players still in the game, then the surrendered ones, the
+earliest surrender last. It is omitted for cooperative and aborted
+sessions. Both fields are additive within version 1. rating-service uses
+`rank` when present and falls back to the outcome; user-service only reads
+`outcome`, which keeps its values.
 
 **Cooperative sessions.** A cooperative game (one team of every player
 against the game, `engine.CooperativeGame`) sets `cooperative: true` and a
@@ -319,7 +437,7 @@ for achievements; `cooperative` is not a win, a loss or a draw, so win
 counts and win streaks are left alone.
 
 Published exactly once for every session that ends with a `game_results`
-row: normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
+row (at most one per session: `UNIQUE (session_id)`): normal end (`win` / `draw`), surrender (`forfeit`), turn timeout
 (`timeout`), ready-handshake timeout (`ready_timeout`) and admin
 force-close (`admin`), in every mode. Both `ready_timeout` and `admin` are
 aborted sessions (`GameSessionFinished.Aborted()`): rating-service and
@@ -431,14 +549,20 @@ message hidden, an owner reading another player's DMs).
 **Action:** append one row to `admin.audit_logs` with the producer in
 `service`, so the admin panel shows a single trail for every admin action.
 **Payload:** event_id, occurred_at, version, service (`game-server` |
-`chat-service`), actor_id, action, target_type, target_id, details (object,
-optional)
+`chat-service`), actor_id, action, target_type, target_id, reason (string,
+optional: the admin's stated reason, stored in `admin.audit_logs.reason`),
+details (object, optional)
 
-| Producer | action | target_type / target_id | details |
-|---|---|---|---|
-| game-server | `session_force_closed` | `session` / session ID | reason, room_id, game_id, mode |
-| chat-service | `message_hidden` | `room_message` / message ID | room_id |
-| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | player_a, player_b |
+| Producer | action | target_type / target_id | reason | details |
+|---|---|---|---|---|
+| game-server | `session_force_closed` | `session` / session ID | required | reason (copy, see below), room_id, game_id, mode |
+| chat-service | `message_hidden` | `room_message` / message ID | none | room_id |
+| chat-service | `dm_read` | `dm_conversation` / the two player IDs, sorted, joined by `:` | none | player_a, player_b |
+
+Older producers put the force-close reason only in `details.reason`, and an
+older user-service ignores the top-level `reason`, so game-server writes
+both for now. The admin panel falls back to `details.reason` for rows
+without `reason`.
 
 `dm_read` is one row per owner access, not per page. chat-service sends a
 task for every page, but every page read within 10 minutes of the access's
@@ -466,7 +590,12 @@ row's `created_at` is the payload's `occurred_at`.
   proposal whose 30s confirmation window passed. Payload `{"match_id"}`,
   task ID `queue:expiry:<match_id>`, MaxRetry 3; cancelled when the match is
   accepted or declined.
-- `runtime:turn-timeout`, `runtime:ready-timeout` — game-server internal: turn timers
+- `timer:turn` and `timer:ready` (queue `game`): game-server internal turn
+  and ready-handshake timers. Payload `{"session_id", "move_count"}`
+  (`move_count` only on turn timers). Task IDs
+  `timer:session:<session_id>:<move_count>` (one per turn, so the next
+  turn's timer can be enqueued from the expiring one's handler) and
+  `timer:ready:<session_id>`.
 
 ---
 
@@ -515,10 +644,17 @@ accepted the message, not that any client received it.
 **Publisher:** user-service. **Consumer:** none currently. Reserved for future.
 
 #### Per-connection channels (`ws:room:{roomID}`, `ws:player:{playerID}`)
-**Publishers:** game-server hub, ws-gateway hub, match-service queue
+**Publishers:** game-server hub (game events, quick reactions), ws-gateway hub, match-service queue
 (see below), chat-service publisher (room messages, DMs),
 notification-service publisher (notification pushes).
 **Consumer:** ws-gateway hub — per-active-connection subscriptions only.
+The gateway answers a socket's handshake only after Redis confirmed the
+SUBSCRIBE to its player channel (and room channel for a room socket), and
+sends `room_subscribed` only after the room channel's SUBSCRIBE is
+confirmed, so an event published once the client sees the socket open, or
+after the ack, is delivered. The wait is bounded (5 seconds, or a Redis
+error): past it the socket is served anyway and events published before the
+subscription lands can still be missed.
 
 ##### Ranked queue events (match-service → `ws:player:{playerID}`)
 
@@ -536,6 +672,26 @@ bot-runner. Every event about a proposal carries its `match_id`.
 Accept answers 404 once the proposal is resolved and 503 when both accepted
 but the room or session could not be created (both players are then back in
 the queue, `queue_joined` with `match_start_failed`).
+
+##### Quick reactions (game-server → `ws:room:{roomID}`)
+
+`POST /api/v1/sessions/{sessionID}/reactions` (body
+`send_reaction.request.json`, player budget `reaction`) lets a player seated
+in the session, and not withdrawn from it, send one of the preset reactions
+in `defs/quick_reaction_kind.json`. Finished sessions still take reactions
+(the result screen). game-server stores nothing: it answers 201 with the
+reaction and publishes it to the room as `quick_reaction`, to players and
+spectators alike.
+
+| Event | Payload | When |
+|---|---|---|
+| `quick_reaction` | `defs/quick_reaction.json`: reaction_id, session_id, player_id, reaction, sent_at | A seated player sent a reaction |
+
+The server does not filter by mutes or blocks (one room fan-out for
+everyone): each client drops reactions from players it muted or blocked
+(user-service lists) and shows nothing from others until those lists have
+loaded. The sender shows its own reaction from the 201 and drops the WS echo
+by `reaction_id`.
 
 ### Trace context on async hops
 
@@ -561,9 +717,8 @@ Known gaps (producers that do not inject yet, so their consumers start a new
 trace): game-server turn/ready timers and match-service match expiry (the
 enqueue sites and the timer handlers have no request context to pass),
 match-service `bot:activate:*` (enqueued from a background tick; bot-runner
-runs no tracing), chat-service player-channel events (their envelope is
-forwarded to clients as is), and the ws-gateway `ws.connection` span, which
-is not linked to the upgrade request.
+runs no tracing), and the ws-gateway `ws.connection` span, which is not
+linked to the upgrade request.
 
 ### Queue and DLQ visibility
 
@@ -599,7 +754,7 @@ cluster-wide numbers: aggregate with `max by (queue)`, never `sum`. The
 same applies to the Streams gauges. The per-bot `bot-activate:<botID>`
 queues are not collected (one queue per bot, short retention).
 
-**Inspecting by hand** (`redis-cli` against the shared Redis):
+**Inspecting by hand** (`valkey-cli`, or `redis-cli`, against the shared server):
 
 ```bash
 # Streams: group state, pending entries, DLQ contents
@@ -609,13 +764,16 @@ XRANGE game.session.finished.dlq - + COUNT 10
 ```
 
 A DLQ entry has fields `payload`, `original_id`, `group` (the consumer
-group that gave up), `error`, `failed_at`, and the original `traceparent`
-when the event was traced, so the failed trace can be opened in Tempo.
-To replay one, XADD its `payload` back to the source stream and XDEL it
-from the DLQ. Replay reaches every consumer group on that stream, not only
-the one named in `group` (which only records who gave up); it relies on
-each consumer being idempotent on `event_id`. Asynq archived tasks are listed with the `asynq` CLI
-(`asynq task ls --queue=<queue> --state=archived`) or Asynqmon.
+group that gave up), `error`, `attempts` (deliveries before it was moved;
+missing on entries written before it was recorded), `failed_at`, and the
+original `traceparent` when the event was traced, so the failed trace can
+be opened in Tempo. Replay and discard them from the admin panel (Dead
+letters tab, `deadletter.v1.DeadLetterService` above): a replay there runs
+only the group that gave up and is audited. Replaying by hand (XADD the
+`payload` back to the source stream) reaches every consumer group on that
+stream and relies on each consumer being idempotent on `event_id`. Asynq
+archived tasks are in the same admin tab, or the `asynq` CLI
+(`asynq task ls --queue=<queue> --state=archived`) and Asynqmon.
 
 ---
 
@@ -653,20 +811,21 @@ recess/
       ws.go              ← client-facing WS event types
     middleware/
       auth.go            ← JWT validator (shared by all services)
+      audit_route.go     ← Audited admin route declaration + route test helper
     errors/
       apierrors.go       ← standard API error string constants
     domain/
       rating/            ← ELO engine
       matchmaking/       ← matchmaker algorithm
   services/
-    game-server/         :8080  gRPC :9080
-    auth-service/        :8081
+    game-server/         :8080  gRPC :9080, :9180 (DeadLetterService)
+    auth-service/        :8081  gRPC :9081 (DeadLetterService only)
     user-service/        :8082  gRPC :9082
     chat-service/        :8083
     ws-gateway/          :8084
-    rating-service/      :8085  gRPC :9085
-    notification-service/:8086
-    match-service/       :8087
+    rating-service/      :8085  gRPC :9085, :9185 (DeadLetterService)
+    notification-service/:8086  gRPC :9086 (DeadLetterService only)
+    match-service/       :8087  gRPC :9087 (DeadLetterService only)
 ```
 
 Stubs are committed alongside `.proto` files. Regenerate with:
@@ -691,7 +850,48 @@ protoc \
 4. **Never reuse a field name with a different type.**
 5. **Changing the transport** (Pub/Sub → Streams → Asynq) — coordinated
    migration, lockstep across publisher and all consumers in a single PR
-   per channel. See P3.6 in `ROADMAP.md` for the playbook.
+   per channel.
 
 For Protobuf: field numbers are the contract, not names. Never reuse a
 field number. Adding fields with new numbers is always safe.
+
+### Protobuf compatibility check
+
+The `Proto check` job in `ci.yml` (part of `CI Success`) runs when
+`shared/proto/` or `ci.yml` changes (paths-filter group `proto`), on PRs and
+on pushes to `main`. It runs buf with the rules in `shared/proto/buf.yaml`:
+
+- `buf lint` (the `STANDARD` rules): naming, package layout and
+  request/response conventions.
+- `buf breaking` (the `PACKAGE` rules, PRs only) against the base branch the
+  PR merges into. It fails on anything that breaks an existing caller on the wire, in
+  JSON or in the generated Go code: a deleted or renumbered field, a changed
+  field type or name, a deleted RPC or service, a changed request or
+  response type. Findings are annotated on the PR (GitHub shows up to 10 per
+  step; the job log has all of them). Adding
+  fields with new numbers, new messages and new RPCs passes.
+
+To accept an intentional break (every caller changes in the same PR, or the
+RPC has no caller left), mark the PR title with `!`
+(`refactor(proto)!: ...`) or add the `breaking-change` label; the job then
+reports the findings as warnings instead of failing. A title with `!` when
+the PR is pushed is enough; a title edit or a label added later needs a
+re-run of the `Proto check` job. `pr-labels.yml` adds the label from the
+title, except on fork PRs, where a maintainer adds it by hand. The label also
+flags the change for release notes, as for any other breaking contract
+change. Use `reserved` for a removed field's number and name so the number
+is never reused; reserving does not make buf pass under the `PACKAGE` rules,
+so the break still has to be marked.
+
+Run the same checks locally from the repo root (install buf with
+`brew install bufbuild/buf/buf`; CI pins the version in `ci.yml`):
+
+```bash
+buf lint shared/proto
+buf breaking shared/proto \
+  --against 'https://github.com/BMogetta/recess.git#branch=main,subdir=shared/proto'
+```
+
+The remote URL compares with the current `main` on GitHub; a local
+`.git#branch=main` input compares with whatever the local `main` points at,
+which may be stale.

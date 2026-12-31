@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -18,7 +19,8 @@ import (
 
 // GameHandler implements gamev1.GameServiceServer.
 // StartSession is called by match-service after CreateRankedRoom.
-// IsParticipant is called by ws-gateway before upgrading a room WebSocket.
+// IsParticipant (room connect and hub revalidation) and GetRoomPlayers
+// (presence snapshot on connect) are called by ws-gateway.
 type GameHandler struct {
 	gamev1.UnimplementedGameServiceServer
 	lobbySvc *lobby.Service
@@ -59,7 +61,8 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 		return nil, status.Errorf(codes.Internal, "start game: %v", err)
 	}
 
-	h.rt.StartSession(context.Background(), session, h.hub, runtime.DefaultReadyTimeout)
+	// The session outlives this RPC: keep the trace, drop the cancellation.
+	h.rt.StartSession(context.WithoutCancel(ctx), session, h.hub, runtime.DefaultReadyTimeout)
 
 	slog.Info("grpc: session started", "room_id", roomID, "session_id", session.ID, "mode", mode)
 	return &gamev1.StartSessionResponse{SessionId: session.ID.String()}, nil
@@ -97,45 +100,40 @@ func (h *GameHandler) IsParticipant(ctx context.Context, req *gamev1.IsParticipa
 		return nil, status.Errorf(codes.Internal, "get room settings: %v", err)
 	}
 
-	return &gamev1.IsParticipantResponse{
-		IsParticipant:     isParticipant,
-		SpectatorsAllowed: settings["allow_spectators"] == "yes",
-	}, nil
-}
-
-func (h *GameHandler) GetMoveLog(ctx context.Context, req *gamev1.GetMoveLogRequest) (*gamev1.GetMoveLogResponse, error) {
-	if req.SessionId == "" {
-		return nil, status.Error(codes.InvalidArgument, "session_id is required")
-	}
-	sessionID, err := uuid.Parse(req.SessionId)
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid session_id: %v", err)
-	}
-
-	session, err := h.st.GetGameSession(ctx, sessionID)
-	if err != nil {
-		return nil, status.Errorf(codes.NotFound, "session not found: %v", err)
-	}
-
-	moves, err := h.st.ListSessionMoves(ctx, sessionID, 200, 0)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "list moves: %v", err)
-	}
-
-	protoMoves := make([]*gamev1.Move, len(moves))
-	for i, m := range moves {
-		protoMoves[i] = &gamev1.Move{
-			MoveNumber: int32(m.MoveNumber),
-			PlayerId:   m.PlayerID.String(),
-			Payload:    string(m.Payload),
-			AppliedAt:  m.AppliedAt.Format("2006-01-02T15:04:05Z07:00"),
+	// A ranked room is never watched while it runs, whatever its
+	// allow_spectators setting: a spectator could relay the game to a player.
+	ranked := settings["session_mode"] == string(store.SessionModeRanked)
+	if !ranked {
+		session, err := h.st.GetActiveSessionByRoom(ctx, roomID)
+		switch {
+		case err == nil:
+			ranked = session.Mode == store.SessionModeRanked
+		case !errors.Is(err, pgx.ErrNoRows):
+			// Fail closed: ws-gateway refuses the socket when this call errors.
+			return nil, status.Errorf(codes.Internal, "get active session: %v", err)
 		}
 	}
 
-	return &gamev1.GetMoveLogResponse{
-		SessionId: sessionID.String(),
-		GameId:    session.GameID,
-		Moves:     protoMoves,
+	allowed := settings["allow_spectators"] == "yes" && !ranked
+	// spectators_allowed answers for this caller. A participant never needs
+	// it, so the user-service lookup is skipped for them and an outage there
+	// never keeps a player out of their own room.
+	if allowed && !isParticipant {
+		seated := make([]uuid.UUID, len(players))
+		for i, p := range players {
+			seated[i] = p.PlayerID
+		}
+		private := settings["room_visibility"] == "private"
+		allowed, err = h.lobbySvc.MaySpectate(ctx, playerID, seated, private)
+		if err != nil {
+			// Fail closed: ws-gateway refuses the socket when this call errors.
+			return nil, status.Errorf(codes.Unavailable, "check spectator access: %v", err)
+		}
+	}
+
+	return &gamev1.IsParticipantResponse{
+		IsParticipant:     isParticipant,
+		SpectatorsAllowed: allowed,
 	}, nil
 }
 

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FeedbackDialog } from '@/features/feedback/FeedbackDialog'
 import { DM_INBOX_ANCHOR_ID } from '@/features/friends/components/DMInboxPanel'
 import { FRIENDS_ANCHOR_ID, FRIENDS_PANEL_ID } from '@/features/friends/components/FriendsPanel'
 import { usePendingFriendCount } from '@/features/friends/hooks/usePendingFriendCount'
@@ -19,6 +20,7 @@ import { Menu, MenuItem, MenuSeparator, menuItemClassName, usePopover } from '@/
 import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
 import { SettingsDialog } from '@/ui/Settings'
+import { GLOBAL_HOTKEYS, useActionHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
 
@@ -33,6 +35,7 @@ export function AppHeader({ onLogout }: Props) {
   const player = useAppStore(s => s.player)!
   const { t } = useTranslation()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const notifPopover = usePopover()
   const dmTarget = useAppStore(s => s.dmTarget)
   const friendsOpen = useAppStore(s => s.friendsOpen)
@@ -42,6 +45,10 @@ export function AppHeader({ onLogout }: Props) {
   // Read when the rulebook opens: the game of the current page (game, replay
   // or room) wins over the last one viewed this session.
   const rulesContextGameId = useRulesContextGameId()
+  // The settings key opens the dialog this header owns.
+  useActionHotkeys([
+    { hotkey: GLOBAL_HOTKEYS['global.settings'], run: () => setSettingsOpen(true) },
+  ])
 
   const { data: notifData } = useQuery({
     queryKey: keys.notifications(player.id),
@@ -199,6 +206,9 @@ export function AppHeader({ onLogout }: Props) {
                 {t('header.admin')}
               </Link>
             )}
+            <MenuItem onClick={() => setFeedbackOpen(true)} testId='feedback-menu-item'>
+              {t('header.feedback')}
+            </MenuItem>
             <MenuSeparator />
             <MenuItem danger={true} onClick={onLogout}>
               {t('auth.logout')}
@@ -232,6 +242,11 @@ export function AppHeader({ onLogout }: Props) {
 
       {/* Settings modal */}
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
+
+      {/* Feedback form */}
+      {feedbackOpen && (
+        <FeedbackDialog playerId={player.id} onClose={() => setFeedbackOpen(false)} />
+      )}
     </>
   )
 }

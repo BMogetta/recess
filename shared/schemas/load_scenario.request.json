@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "load_scenario.request.json",
+  "title": "LoadScenarioRequest",
+  "type": "object",
+  "properties": {
+    "scenario_id": { "type": "string", "minLength": 1 }
+  },
+  "required": ["scenario_id"]
+}

@@ -18,10 +18,28 @@
     },
     "animation_speed": { "type": "string", "enum": ["normal", "fast", "none"] },
     "friends_entry": { "type": "string", "enum": ["floating", "header"] },
+    "hand_card_size": { "type": "string", "enum": ["small", "medium", "large"] },
+    "hand_sort": {
+      "type": "object",
+      "description": "How the player's own hand is sorted, per card game id. Missing games keep draw order; a manual order is per table and never stored.",
+      "propertyNames": { "pattern": "^[a-z]{1,32}$" },
+      "maxProperties": 16,
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["drawn", "value", "suit", "type"]
+      }
+    },
     "emoji_skin_tone": {
       "type": "string",
       "enum": ["default", "light", "medium-light", "medium", "medium-dark", "dark"]
     },
+    "hotkeys": {
+      "type": "object",
+      "maxProperties": 128,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9]*(\\.[a-zA-Z0-9]+)+$", "maxLength": 64 },
+      "additionalProperties": { "type": ["string", "null"], "minLength": 1, "maxLength": 64 }
+    },
+    "single_key_shortcuts": { "type": "boolean" },
     "notify_dm": { "type": "boolean" },
     "notify_game_invite": { "type": "boolean" },
     "notify_friend_request": { "type": "boolean" },
@@ -40,6 +58,7 @@
     "volume_ui": { "type": "number" },
     "volume_notifications": { "type": "number" },
     "volume_music": { "type": "number" },
+    "ui_sound_profile": { "type": "string", "enum": ["classic", "tabletop", "quiet", "off"] },
     "show_move_hints": { "type": "boolean" },
     "confirm_move": { "type": "boolean" },
     "show_timer_warning": { "type": "boolean" },

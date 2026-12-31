@@ -1,13 +1,15 @@
 import { type CSSProperties, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CardEntry, TableCard } from '@/ui/cards'
-import { Icon } from '@/ui/icons'
+import { HintMarker, hintTargetClass } from '@/ui/hints'
 import { testId } from '@/utils/testId'
 import styles from './Board.module.css'
 import { CardFace, useCardName } from './CardFace'
 import { isContested, sideOf } from './legality'
+import { type PostView, postView } from './postView'
 import type { BorderwatchState, Post, Side } from './types'
 import { sideKey } from './useCardIds'
+import { type PostCapture, Watchtower } from './Watchtower'
 
 /** A clickable affordance offered by the current targeting step. @package */
 export interface Affordance {
@@ -27,6 +29,8 @@ export interface BoardInteraction {
   picked?: { post: number; owner: 'self' | 'opp'; card: string }
   /** Claim button for a post, or null when it cannot be claimed now. */
   claim?: (post: number) => Affordance | null
+  /** Move hints on: every offered target and claim is outlined and badged. */
+  hints?: boolean
 }
 
 interface Props {
@@ -43,6 +47,8 @@ interface Props {
   interaction: BoardInteraction
   /** Stable card ids per post side (`sideKey`), so played cards fly in. */
   cardIds: Record<string, CardEntry<string>[]>
+  /** Capture animation state per post index; absent posts are at rest. */
+  captures?: ReadonlyMap<number, PostCapture>
 }
 
 /**
@@ -63,6 +69,7 @@ export function Board({
   getUsername,
   interaction,
   cardIds,
+  captures,
 }: Props) {
   const { t } = useTranslation()
   const describeSide = useSideDescription()
@@ -74,6 +81,16 @@ export function Board({
     if (isContested(post)) return t('borderwatch.post.contested')
     if (post.owner === self && selfIsViewer) return t('borderwatch.post.securedByYou')
     return t('borderwatch.post.securedBy', { name: getUsername(post.owner) })
+  }
+
+  // Who meets the claim conditions. No "now": claim_by is set in every
+  // phase, while a claim is only on offer at the start of that player's turn
+  // (the claim button then says "now").
+  function claimableText(side: 'self' | 'opp'): string {
+    if (side === 'self' && selfIsViewer) return t('borderwatch.post.claimableByYou')
+    return t('borderwatch.post.claimableBy', {
+      name: getUsername(side === 'self' ? self : opponent),
+    })
   }
 
   return (
@@ -90,10 +107,16 @@ export function Board({
             post.trench ? t('borderwatch.orders.trench') : null,
           ].filter(Boolean)
           const claim = interaction.claim?.(i) ?? null
-          const label = [
+          const view = postView(post, i, self, opponent)
+          const status = [
             t('borderwatch.post.label', { n: i + 1, status: statusText(post) }),
+            claim ? t('borderwatch.post.claimable') : view.claim ? claimableText(view.claim) : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+          const label = [
+            status,
             terrain.length > 0 ? t('borderwatch.post.terrain', { list: terrain.join(', ') }) : '',
-            claim ? t('borderwatch.post.claimable') : '',
             `${selfName}: ${describeSide(post, sideOf(post, self))}.`,
             `${opponentName}: ${describeSide(post, sideOf(post, opponent))}.`,
           ]
@@ -125,9 +148,12 @@ export function Board({
                 post={post}
                 index={i}
                 owner={owner}
-                status={t('borderwatch.post.label', { n: i + 1, status: statusText(post) })}
+                status={status}
+                view={view}
+                capture={captures?.get(i)}
                 target={interaction.markerTarget?.(i) ?? null}
                 claim={claim}
+                hint={interaction.hints ?? false}
               />
               <SideView
                 post={post}
@@ -183,6 +209,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
   const { t } = useTranslation()
   const describeSide = useSideDescription()
   const sideTarget = position === 'self' ? (interaction.sideTarget?.(index) ?? null) : null
+  const hinted = interaction.hints ?? false
   const tid = `bw-side-${index}-${position === 'self' ? 'me' : 'opp'}`
   const count = side.cards.length
 
@@ -235,7 +262,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
         <button
           key={id}
           type='button'
-          className={styles.item}
+          className={hinted ? `${styles.item} ${hintTargetClass}` : styles.item}
           data-target={true}
           style={style}
           aria-label={target.label}
@@ -243,6 +270,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
           {...testId(`${tid}-card-${i}`)}
         >
           {face}
+          {hinted && <HintMarker />}
         </button>
       )
     }
@@ -275,7 +303,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
       <div className={styles.sideWrap} data-position={position}>
         <button
           type='button'
-          className={styles.side}
+          className={hinted ? `${styles.side} ${hintTargetClass}` : styles.side}
           data-position={position}
           data-target={true}
           data-count={count}
@@ -285,6 +313,7 @@ function SideView({ post, index, side, entries, position, name, interaction }: S
           {...testId(tid)}
         >
           {stack}
+          {hinted && <HintMarker />}
         </button>
         {hint}
       </div>
@@ -316,70 +345,24 @@ interface MarkerProps {
   owner: 'self' | 'opp' | undefined
   /** "Post 3, secured by marshal." Shown as a tooltip, never inside the marker. */
   status: string
+  view: PostView
+  capture: PostCapture | undefined
   target: Affordance | null
   claim: Affordance | null
+  /** Move hints on: outline and badge the marker when it is a target or claim. */
+  hint: boolean
 }
 
-const ICON_PROPS = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const
-
-/** Shield with a check: the post is secured. */
-function SecuredIcon() {
-  return <Icon name='shield-check' />
-}
-
-/** Flag: the post can be claimed now. */
-function ClaimIcon() {
-  return <Icon name='flag' />
-}
-
-function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
+function Marker({ post, index, owner, status, view, capture, target, claim, hint }: MarkerProps) {
   const { t } = useTranslation()
   const tipId = useId()
   // Escape hides the tooltip until focus moves (WCAG 1.4.13 dismissible).
   const [tipDismissed, setTipDismissed] = useState(false)
   // Edge posts anchor the tooltip inward so the board never clips it.
   const edge = index < 2 ? 'start' : index > 6 ? 'end' : undefined
-  const content = (
-    <>
-      <span className={styles.number} aria-hidden='true'>
-        {index + 1}
-      </span>
-      <span className={styles.icons} aria-hidden='true'>
-        {claim ? (
-          <span className={styles.icon} data-kind='claim'>
-            <ClaimIcon />
-          </span>
-        ) : (
-          owner && (
-            <span className={styles.icon} data-kind='secured' {...testId(`bw-secured-${index}`)}>
-              <SecuredIcon />
-            </span>
-          )
-        )}
-        {post.blizzard && (
-          <span className={styles.icon} data-kind='terrain'>
-            <svg {...ICON_PROPS} aria-hidden='true'>
-              <path d='M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9' />
-            </svg>
-          </span>
-        )}
-        {post.trench && (
-          <span className={styles.icon} data-kind='terrain'>
-            <svg {...ICON_PROPS} aria-hidden='true'>
-              <path d='M3 9h4v6h10V9h4' />
-            </svg>
-          </span>
-        )}
-      </span>
-    </>
-  )
+  // The drawing carries every state cue (shape, pattern and hue); the
+  // label and tooltip carry the same state as text.
+  const content = <Watchtower view={view} capture={capture} />
 
   // Claiming and terrain targeting never overlap (claims are offered only
   // with no card selected), so the marker itself is the one button.
@@ -397,7 +380,7 @@ function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
       {action ? (
         <button
           type='button'
-          className={styles.marker}
+          className={hint ? `${styles.marker} ${hintTargetClass}` : styles.marker}
           data-owner={owner}
           data-target={target ? true : undefined}
           data-claim={claim ? true : undefined}
@@ -411,6 +394,7 @@ function Marker({ post, index, owner, status, target, claim }: MarkerProps) {
           {...testId(claim ? `bw-claim-${index}` : `bw-marker-${index}`)}
         >
           {content}
+          {hint && <HintMarker />}
         </button>
       ) : (
         // Focusable without an action so keyboard users can open the same

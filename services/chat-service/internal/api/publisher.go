@@ -38,6 +38,14 @@ type Publisher struct {
 	tasks *taskoutbox.Relay
 }
 
+// redisClient is the publisher's Redis client, nil for a nil publisher.
+func (p *Publisher) redisClient() *redis.Client {
+	if p == nil {
+		return nil
+	}
+	return p.rdb
+}
+
 func NewPublisher(rdb *redis.Client) *Publisher {
 	return &Publisher{rdb: rdb}
 }

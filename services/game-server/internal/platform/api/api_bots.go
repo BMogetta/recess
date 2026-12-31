@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/recess/game-server/internal/bot"
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/bot/mcts"
+	"github.com/recess/game-server/internal/bot/strength"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
@@ -31,6 +33,14 @@ func handleListBotProfiles() http.HandlerFunc {
 		Aggressiveness   float64 `json:"aggressiveness"`
 		RiskAversion     float64 `json:"risk_aversion"`
 		MaxThinkMS       int64   `json:"max_think_ms"`
+		// Strength is the rating the latest committed bot benchmark measured
+		// for the profile, per game (package strength).
+		Strength map[string]strength.Measure `json:"strength,omitempty"`
+	}
+
+	measured, err := strength.ByProfile()
+	if err != nil {
+		slog.Error("bot profiles: measured strength unavailable", "error", err)
 	}
 
 	// Build and sort once at construction time — response never changes.
@@ -44,6 +54,7 @@ func handleListBotProfiles() http.HandlerFunc {
 			Aggressiveness:   p.Aggressiveness,
 			RiskAversion:     p.RiskAversion,
 			MaxThinkMS:       p.MaxThinkTime.Milliseconds(),
+			Strength:         measured[p.Name],
 		})
 	}
 	order := map[string]int{"easy": 0, "medium": 1, "hard": 2, "aggressive": 3}
@@ -144,7 +155,7 @@ func handleAddBot(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Handler
 		// The seat insert takes the lowest free seat, checking capacity under
 		// a lock on the room so concurrent adds and joins cannot overfill it.
 		var botPlayer store.Player
-		err = st.WithTx(r.Context(), func(tx store.Store) error {
+		err = st.WithTx(r.Context(), func(tx store.Store) error { //nolint:contextcheck // the closure uses r.Context(), the same context WithTx runs on
 			p, err := tx.CreateBotPlayer(r.Context(), username, req.Profile)
 			if err != nil {
 				return fmt.Errorf("%w: %w", errCreateBotPlayer, err)

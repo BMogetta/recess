@@ -13,23 +13,23 @@ import (
 
 	"net/url"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/hibiken/asynq"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/match-service/internal/api"
 	"github.com/recess/match-service/internal/consumer"
 	"github.com/recess/match-service/internal/queue"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
-	sharedredis "github.com/recess/shared/redis"
+	"github.com/recess/shared/profiling"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
+	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -37,6 +37,8 @@ import (
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8087"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -55,6 +57,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6087"))
 
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
@@ -141,6 +144,18 @@ func main() {
 		consErr <- sessionCons.Run(ctx)
 	}()
 
+	// Dead letters of both consumer groups and the match queue, for the admin
+	// tools in user-service (deadletter.v1 over gRPC).
+	dlSrv := deadletter.NewServer(
+		[]deadletter.StreamSource{cons.Worker(), sessionCons.Worker()},
+		[]deadletter.TaskQueue{asynqarchive.New(asynqInspector, "match")},
+	)
+	if err := deadletter.Serve(ctx, config.Env("GRPC_ADDR", ":9087"), dlSrv,
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
+
 	go func() {
 		ticker := time.NewTicker(tickInterval)
 		defer ticker.Stop()
@@ -167,24 +182,14 @@ func main() {
 	// --- Router --------------------------------------------------------------
 	authMW := sharedmw.Require(verifier, sharedmw.NewRedisDenylist(rdb))
 
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
-	r.Use(sharedmw.Maintenance(flags))
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(rdb)...))
-
 	schemaReg, err := sharedmw.NewSchemaRegistry()
 	if err != nil {
 		slog.Error("failed to compile JSON schemas", "error", err)
 		return
 	}
 
-	r.Mount("/", api.NewRouter(queueSvc, authMW, schemaReg, flags))
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(rdb)...),
+		api.NewRouter(queueSvc, authMW, schemaReg, flags, sharedmw.NewActorLimiter(rdb, "match-service")))
 
 	// --- HTTP server ---------------------------------------------------------
 	addr := config.Env("HTTP_ADDR", ":8087")

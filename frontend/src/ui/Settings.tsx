@@ -2,6 +2,8 @@ import { useFlag } from '@unleash/proxy-client-react'
 import type { TFunction } from 'i18next'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { APP_HOTKEYS } from '@/features/shortcuts/catalog'
+import { KeyboardBindings } from '@/features/shortcuts/KeyboardBindings'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePlayerSettingChange } from '@/hooks/usePlayerSettingChange'
@@ -16,6 +18,8 @@ import {
   type EmojiSkinTone,
   FontFamily,
   FriendsEntry,
+  HandCardSize,
+  UiSoundProfile,
 } from '@/lib/preferences'
 import { deviceTimeZone } from '@/lib/quietHours'
 import { getSkin, SKINS, type SkinId } from '@/lib/skins'
@@ -32,12 +36,13 @@ import styles from './Settings.module.css'
 // ---------------------------------------------------------------------------
 
 export type SettingsCategory =
-  'appearance' | 'accessibility' | 'gameplay' | 'sound' | 'notifications' | 'privacy'
+  'appearance' | 'accessibility' | 'gameplay' | 'keyboard' | 'sound' | 'notifications' | 'privacy'
 
 const CATEGORIES: { id: SettingsCategory; labelKey: string; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.appearance', icon: 'palette' },
   { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'accessibility' },
   { id: 'gameplay', labelKey: 'settings.gameplay', icon: 'dice' },
+  { id: 'keyboard', labelKey: 'settings.keyboard.title', icon: 'keyboard' },
   { id: 'sound', labelKey: 'settings.sound', icon: 'volume' },
   { id: 'notifications', labelKey: 'notifications.title', icon: 'bell' },
   { id: 'privacy', labelKey: 'settings.privacy', icon: 'shield-check' },
@@ -104,6 +109,11 @@ export function categorySummaries(
       confirm: onOff(s.confirm_move),
       timer: onOff(s.show_timer_warning),
     }),
+    keyboard: t('settings.summary.keyboard', {
+      // Ids this build does not know are kept but do not count.
+      count: Object.keys(s.hotkeys).filter(id => id in APP_HOTKEYS).length,
+      single: onOff(s.single_key_shortcuts),
+    }),
     sound: s.mute_all
       ? t('settings.summary.muted')
       : t('settings.summary.master', { volume: Math.round(s.volume_master * 100) }),
@@ -149,7 +159,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 export function Settings({ onClose }: Props) {
   const settings = useSettingsStore(s => s.settings)
   const change = usePlayerSettingChange()
-  const { blockedPlayers, unblock, unblockPending } = useBlockPlayer()
+  const { blockedPlayers, blockedError, retryBlocked, unblock, unblockPending } = useBlockPlayer()
   const { t } = useTranslation()
   // Default off: until an invite flow exists the option has nothing to block.
   const gameInvitesEnabled = useFlag(Flags.GameInvitesEnabled)
@@ -279,6 +289,18 @@ export function Settings({ onClose }: Props) {
                 ]}
                 onChange={v => change('density', v as Density)}
                 tid='settings-density'
+              />
+              <SelectRow
+                label={t('settings.handCardSize')}
+                description={t('settings.handCardSizeDescription')}
+                value={settings.hand_card_size}
+                options={[
+                  { value: HandCardSize.Small, label: t('settings.handCardSizeSmall') },
+                  { value: HandCardSize.Medium, label: t('settings.handCardSizeMedium') },
+                  { value: HandCardSize.Large, label: t('settings.handCardSizeLarge') },
+                ]}
+                onChange={v => change('hand_card_size', v as HandCardSize)}
+                tid='settings-hand-card-size'
               />
               <SelectRow
                 label={t('settings.friendsEntry')}
@@ -419,6 +441,21 @@ export function Settings({ onClose }: Props) {
             />
           </Group>
         )
+      case 'keyboard':
+        return (
+          <>
+            <Group title={t('settings.groups.keyboardGeneral')} note={t('settings.keyboard.help')}>
+              <ToggleRow
+                label={t('settings.singleKeyShortcuts')}
+                description={t('settings.singleKeyShortcutsDescription')}
+                checked={settings.single_key_shortcuts}
+                onChange={v => change('single_key_shortcuts', v)}
+                tid='settings-single-key-shortcuts'
+              />
+            </Group>
+            <KeyboardBindings Group={Group} />
+          </>
+        )
       case 'sound':
         return (
           <>
@@ -460,6 +497,21 @@ export function Settings({ onClose }: Props) {
                 value={settings.volume_music}
                 defaultValue={DEFAULT_SETTINGS.volume_music}
                 onChange={v => change('volume_music', v)}
+              />
+            </Group>
+            <Group title={t('settings.groups.interface')}>
+              <SelectRow
+                label={t('settings.uiSoundProfile')}
+                description={t('settings.uiSoundProfileDescription')}
+                value={settings.ui_sound_profile}
+                options={[
+                  { value: UiSoundProfile.Classic, label: t('settings.uiSoundProfileClassic') },
+                  { value: UiSoundProfile.Tabletop, label: t('settings.uiSoundProfileTabletop') },
+                  { value: UiSoundProfile.Quiet, label: t('settings.uiSoundProfileQuiet') },
+                  { value: UiSoundProfile.Off, label: t('settings.uiSoundProfileOff') },
+                ]}
+                onChange={v => change('ui_sound_profile', v as UiSoundProfile)}
+                tid='settings-ui-sound-profile'
               />
             </Group>
           </>
@@ -578,23 +630,35 @@ export function Settings({ onClose }: Props) {
                 blockedPlayers.length === 0 ? undefined : t('settings.blockedPlayersDescription')
               }
             >
-              {blockedPlayers.length === 0 ? (
+              {blockedError && blockedPlayers.length === 0 ? (
+                <div className={styles.emptyBlocked} role='alert'>
+                  <p>{t('settings.blockedPlayersError')}</p>
+                  <button
+                    type='button'
+                    className='btn btn-ghost btn-sm'
+                    onClick={() => retryBlocked()}
+                    {...testId('blocked-players-retry')}
+                  >
+                    {t('common.tryAgain')}
+                  </button>
+                </div>
+              ) : blockedPlayers.length === 0 ? (
                 <p className={styles.emptyBlocked}>{t('settings.noBlockedPlayers')}</p>
               ) : (
                 blockedPlayers.map(bp => (
                   <div
-                    key={bp.id}
+                    key={bp.player_id}
                     className={styles.blockedRow}
-                    {...testId(`blocked-player-${bp.id}`)}
+                    {...testId(`blocked-player-${bp.player_id}`)}
                   >
-                    <Avatar playerId={bp.id} spec={bp.avatar} size='sm' />
+                    <Avatar playerId={bp.player_id} spec={bp.avatar} size='sm' />
                     <span className={styles.blockedName}>{bp.username}</span>
                     <button
                       type='button'
                       className='btn btn-ghost btn-sm'
-                      onClick={() => unblock(bp.id)}
+                      onClick={() => unblock(bp.player_id)}
                       disabled={unblockPending}
-                      {...testId(`unblock-btn-${bp.id}`)}
+                      {...testId(`unblock-btn-${bp.player_id}`)}
                     >
                       {unblockPending ? '...' : t('settings.unblock')}
                     </button>

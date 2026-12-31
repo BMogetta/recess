@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { MouseEvent, ReactNode } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { i18n } from '@/lib/i18n'
 import { defaultAvatarSpec } from '@/ui/avatar'
 import { avatarDataUri } from '@/ui/avatar/renderAvatar'
 import { Popover } from '@/ui/popover'
@@ -18,12 +19,12 @@ vi.mock('@tanstack/react-router', () => ({
   }: {
     children: ReactNode
     to: string
-    params?: { playerId: string }
+    params?: Record<string, string>
     onClick?: (e: MouseEvent<HTMLAnchorElement>) => void
   }) => (
     // jsdom cannot navigate; the router would handle the click instead.
     <a
-      href={to.replace('$playerId', params?.playerId ?? '')}
+      href={to.replace(/\$(\w+)/g, (_, k: string) => params?.[k] ?? '')}
       {...rest}
       onClick={e => {
         e.preventDefault()
@@ -203,6 +204,51 @@ describe('FriendItem', () => {
     const dot = container.querySelector('[data-online="false"]')
     expect(dot).toBeInTheDocument()
   })
+
+  it('shows what a playing friend plays, with no Watch when it cannot be watched', () => {
+    render(<FriendItem {...defaults} playing={{ gameName: 'Root Access' }} />)
+    expect(screen.getByTestId('friend-playing')).toHaveTextContent('Playing Root Access')
+    expect(screen.getByRole('img', { name: 'Playing Root Access' })).toHaveAttribute(
+      'data-playing',
+      'true',
+    )
+    expect(screen.queryByTestId('watch-btn')).not.toBeInTheDocument()
+  })
+
+  it('links Watch to the room, reachable by keyboard, and closes the panel', async () => {
+    const onWatch = vi.fn()
+    render(
+      <FriendItem
+        {...defaults}
+        playing={{ gameName: 'Borderwatch', roomId: 'room-1' }}
+        onWatch={onWatch}
+      />,
+    )
+    const watch = screen.getByRole('link', { name: "Watch alice's game (Borderwatch)" })
+    expect(watch).toHaveAttribute('href', '/rooms/room-1')
+    watch.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(onWatch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the panel open on a modified click of Watch', () => {
+    const onWatch = vi.fn()
+    render(
+      <FriendItem
+        {...defaults}
+        playing={{ gameName: 'Borderwatch', roomId: 'room-1' }}
+        onWatch={onWatch}
+      />,
+    )
+    fireEvent.click(screen.getByTestId('watch-btn'), { metaKey: true })
+    expect(onWatch).not.toHaveBeenCalled()
+  })
+
+  it('shows no playing line or Watch for a friend not in a game', () => {
+    render(<FriendItem {...defaults} />)
+    expect(screen.queryByTestId('friend-playing')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('watch-btn')).not.toBeInTheDocument()
+  })
 })
 
 // ---------------------------------------------------------------------------
@@ -248,6 +294,17 @@ describe('PendingRequestItem', () => {
     render(<PendingRequestItem {...defaults} pending={true} />)
     expect(screen.getByTestId('accept-btn')).toBeDisabled()
     expect(screen.getByTestId('decline-btn')).toBeDisabled()
+  })
+
+  it('labels Accept and Decline in the player language', async () => {
+    await i18n.changeLanguage('es')
+    render(<PendingRequestItem {...defaults} />)
+    expect(screen.getByTestId('accept-btn')).toHaveTextContent('Aceptar')
+    expect(screen.getByTestId('decline-btn')).toHaveTextContent('Rechazar')
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
   })
 
   it('renders the requester avatar', () => {

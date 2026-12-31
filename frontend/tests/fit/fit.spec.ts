@@ -6,7 +6,15 @@ import { expect, type Page, test } from '@playwright/test'
 // the real app header above the game.
 
 const GAMES: Record<string, string[]> = {
-  borderwatch: ['mid', 'claimable', 'ordersTargeting', 'scoutReturn', 'gameOver', 'spectator'],
+  borderwatch: [
+    'mid',
+    'claimable',
+    'ordersTargeting',
+    'scoutReturn',
+    'postStates',
+    'gameOver',
+    'spectator',
+  ],
   rootaccess: ['mid', 'myTurn', 'gameOver', 'spectator'],
   centralyard: ['mid', 'fullHand', 'gameOver', 'spectator'],
   containmentprotocol: ['mid', 'finalRound', 'victory', 'spectator'],
@@ -102,5 +110,127 @@ for (const [game, scenarios] of Object.entries(GAMES)) {
         expect(onScreen(m.board, m.innerHeight)).toBe(true)
       })
     }
+
+    // The hand card size preference (Settings > Appearance) grows or shrinks
+    // the own hand; the screen must still fit with either extreme.
+    for (const size of ['small', 'large']) {
+      for (const [width, height] of [[1280, 720], ...NARROW] as const) {
+        test(`mid fits ${width}x${height} with ${size} hand cards`, async ({ page }) => {
+          await page.setViewportSize({ width, height })
+          await open(page, game, 'mid')
+          await page.evaluate(s => document.documentElement.setAttribute('data-hand-size', s), size)
+          await page.waitForTimeout(300)
+          const m = await measure(page)
+          if (width >= 1280) {
+            expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+          }
+          expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+          expect(onScreen(m.board, m.innerHeight), 'board on screen').toBe(true)
+          if (m.hand) expect(onScreen(m.hand, m.innerHeight), 'hand on screen').toBe(true)
+        })
+      }
+    }
   })
+}
+
+// End of round and end of match summaries: the dialog stays inside the
+// viewport with its headline and actions on screen (a long body scrolls
+// inside the dialog, never the page), at every size and in Spanish.
+const SUMMARIES: [game: string, scenario: string, dialog: string][] = [
+  ['borderwatch', 'gameOver', 'match-summary'],
+  ['centralyard', 'gameOver', 'match-summary'],
+  ['centralyard', 'roundEnd', 'cy-round-summary'],
+  ['rootaccess', 'gameOver', 'match-summary'],
+  ['rootaccess', 'roundEnd', 'ra-round-summary'],
+  ['containmentprotocol', 'victory', 'match-summary'],
+  ['tictactoe', 'gameOver', 'match-summary'],
+]
+
+for (const [game, scenario, dialog] of SUMMARIES) {
+  for (const [width, height] of [[1280, 720], ...NARROW, [390, 844]] as const) {
+    for (const lang of ['en', 'es']) {
+      test(`${game} ${dialog} fits ${width}x${height} (${lang})`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await open(page, game, scenario, 'dark', lang)
+        await page.getByTestId(dialog).waitFor()
+        const m = await page.evaluate(id => {
+          const box = (sel: string) => {
+            const r = document.querySelector(sel)?.getBoundingClientRect()
+            return r ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null
+          }
+          const body = document.querySelector<HTMLElement>(`[data-testid="${id}-body"]`)
+          return {
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            scrollHeight: document.documentElement.scrollHeight,
+            scrollWidth: document.documentElement.scrollWidth,
+            dialog: box(`[data-testid="${id}"]`),
+            title: box(`[data-testid="${id}-title"]`),
+            actions: box(`[data-testid="${id}-actions"]`),
+            bodyOverflowX: body ? body.scrollWidth - body.clientWidth : 0,
+          }
+        }, dialog)
+        const inside = (b: typeof m.dialog) =>
+          b !== null &&
+          b.top >= 0 &&
+          b.left >= 0 &&
+          b.bottom <= m.innerHeight + 1 &&
+          b.right <= m.innerWidth + 1
+        expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
+        if (width >= 1280) {
+          expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+        }
+        expect(inside(m.dialog), 'dialog inside the viewport').toBe(true)
+        expect(inside(m.title), 'headline on screen').toBe(true)
+        expect(inside(m.actions), 'actions on screen').toBe(true)
+        expect(m.bodyOverflowX, 'body scrolls sideways').toBeLessThanOrEqual(1)
+      })
+    }
+  }
+}
+
+// GameTable objects (decks, discard) must stay on the felt and clear of the
+// own hand at every desktop size, with the order deck shown, and on a short
+// window too, also with large hand cards (a taller own seat leaves the felt
+// less height). Only Borderwatch uses GameTable today.
+for (const handSize of ['medium', 'large']) {
+  for (const [width, height] of [...DESKTOP, [1280, 600]] as const) {
+    test(`borderwatch table objects stay on the felt at ${width}x${height}, ${handSize} hand`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await open(page, 'borderwatch', 'ordersTargeting')
+      if (handSize !== 'medium') {
+        await page.evaluate(
+          v => document.documentElement.setAttribute('data-hand-size', v),
+          handSize,
+        )
+        await page.waitForTimeout(300)
+      }
+      const m = await page.evaluate(() => {
+        const objects = document.querySelector('[data-testid="gt-objects"]')
+        // The felt's padding box: piles must not spill onto the rail.
+        const feltEl = objects?.parentElement
+        const box = feltEl?.getBoundingClientRect()
+        const rail = feltEl ? Number.parseFloat(getComputedStyle(feltEl).borderTopWidth) : 0
+        const felt = box ? { top: box.top + rail, bottom: box.bottom - rail } : null
+        const items = [
+          ...(objects?.querySelectorAll('[data-testid^="bw-deck"], [data-testid="bw-discard"]') ??
+            []),
+        ].map(el => el.getBoundingClientRect())
+        return {
+          felt: felt ? { top: felt.top, bottom: felt.bottom } : null,
+          top: Math.min(...items.map(r => r.top)),
+          bottom: Math.max(...items.map(r => r.bottom)),
+          count: items.length,
+        }
+      })
+      expect(m.felt, 'felt').not.toBeNull()
+      expect(m.count, 'troop deck, order deck and discard').toBe(3)
+      expect(m.top, 'objects below the felt top').toBeGreaterThanOrEqual((m.felt?.top ?? 0) - 1)
+      expect(m.bottom, 'objects above the felt bottom').toBeLessThanOrEqual(
+        (m.felt?.bottom ?? 0) + 1,
+      )
+    })
+  }
 }

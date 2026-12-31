@@ -46,10 +46,10 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	sharedevents "github.com/recess/shared/events"
 	"github.com/recess/shared/tracing"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 )
 
 const (

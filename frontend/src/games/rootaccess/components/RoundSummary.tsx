@@ -1,22 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { SummaryDialog, type SummaryTone } from '@/ui/summary'
+import { testId } from '@/utils/testId'
+import { RoundStandings, type StandingRow } from './RoundStandings'
 import styles from './RoundSummary.module.css'
-
-interface PlayerResult {
-  id: string
-  username: string
-  tokens: number
-  tokensToWin: number
-  handCard?: string // card held at end of round (if deck-empty resolution)
-  isWinner: boolean
-  earnedBackdoorBonus: boolean
-}
 
 interface Props {
   round: number
   winnerId: string | null
-  players: PlayerResult[]
+  players: StandingRow[]
+  localPlayerId: string
   /** Auto-dismiss after this many ms. Default 4000. */
   autoDismissMs?: number
   onDismiss: () => void
@@ -24,102 +17,73 @@ interface Props {
 
 const AUTO_DISMISS_MS = 4000
 
-/** @package */
+/**
+ * End of round summary on the shared shell. It closes by itself after a
+ * few seconds (the next round is already dealt) or on Continue / Escape.
+ * @package
+ */
 export function RoundSummary({
   round,
   winnerId,
   players,
+  localPlayerId,
   autoDismissMs = AUTO_DISMISS_MS,
   onDismiss,
 }: Props) {
   const { t } = useTranslation()
-  const trapRef = useFocusTrap<HTMLDivElement>()
   const [remaining, setRemaining] = useState(autoDismissMs)
+  // Kept in a ref so a parent re-render (a new inline callback) does not
+  // restart the countdown.
+  const dismissRef = useRef(onDismiss)
+  dismissRef.current = onDismiss
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setRemaining(r => {
-        if (r <= 100) {
-          clearInterval(interval)
-          onDismiss()
-          return 0
-        }
-        return r - 100
-      })
+      setRemaining(r => Math.max(0, r - 100))
     }, 100)
     return () => clearInterval(interval)
-  }, [onDismiss])
+  }, [])
+
+  useEffect(() => {
+    if (remaining <= 0) dismissRef.current()
+  }, [remaining])
 
   const winner = players.find(p => p.id === winnerId)
-  const backdoorBonusPlayers = players.filter(p => p.earnedBackdoorBonus)
-  const progressPct = (remaining / autoDismissMs) * 100
+  let title = t('rootaccess.roundDrawn')
+  if (winner && winner.id === localPlayerId) title = t('rootaccess.summary.youWinRound')
+  else if (winner) title = t('rootaccess.winsRound', { name: winner.username })
+
+  const seated = players.some(p => p.id === localPlayerId)
+  let tone: SummaryTone = winner ? 'neutral' : 'draw'
+  if (winner && seated) tone = winner.id === localPlayerId ? 'win' : 'loss'
 
   return (
-    <div className={styles.overlay}>
-      <div
-        ref={trapRef}
-        className={styles.modal}
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='round-summary-title'
-      >
-        <div className={styles.header}>
-          <span className={styles.roundLabel} id='round-summary-title'>
-            {t('rootaccess.roundComplete', { n: round })}
-          </span>
-          {winner ? (
-            <h2 className={styles.winnerText}>{winner.username} wins the round</h2>
-          ) : (
-            <h2 className={styles.winnerText}>{t('rootaccess.roundDrawn')}</h2>
-          )}
+    <SummaryDialog
+      kicker={t('rootaccess.roundComplete', { n: round })}
+      title={title}
+      tone={tone}
+      onClose={onDismiss}
+      testId='ra-round-summary'
+      actions={
+        <button
+          type='button'
+          className='btn btn-ghost'
+          onClick={onDismiss}
+          {...testId('ra-summary-continue')}
+        >
+          {t('rootaccess.continue')}
+        </button>
+      }
+      footer={
+        <div className={styles.progressBar} aria-hidden='true'>
+          <div
+            className={styles.progressFill}
+            style={{ width: `${(remaining / autoDismissMs) * 100}%` }}
+          />
         </div>
-
-        {backdoorBonusPlayers.length > 0 && (
-          <div className={styles.spyBonus}>
-            <span className={styles.spyLabel}>{t('rootaccess.backdoorBonus')}</span>
-            <span className={styles.spyNames}>
-              {t('rootaccess.earnedToken', {
-                name: backdoorBonusPlayers.map(p => p.username).join(', '),
-              })}
-            </span>
-          </div>
-        )}
-
-        <div className={styles.standings}>
-          {players.map(p => (
-            <div
-              key={p.id}
-              className={[styles.playerRow, p.isWinner ? styles.winnerRow : '']
-                .filter(Boolean)
-                .join(' ')}
-            >
-              <span className={styles.playerName}>{p.username}</span>
-              {p.handCard && <span className={styles.handCard}>{p.handCard}</span>}
-              <div className={styles.tokenTrack}>
-                {Array.from({ length: p.tokensToWin }).map((_, i) => (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: tokens are positional slots
-                    key={i}
-                    className={[styles.token, i < p.tokens ? styles.tokenFilled : ''].join(' ')}
-                  />
-                ))}
-              </div>
-              <span className={styles.tokenCount}>
-                {t('rootaccess.tokenCount', { current: p.tokens, total: p.tokensToWin })}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className={styles.footer}>
-          <div className={styles.progressBar}>
-            <div className={styles.progressFill} style={{ width: `${progressPct}%` }} />
-          </div>
-          <button type='button' className='btn btn-ghost' onClick={onDismiss}>
-            {t('rootaccess.continue')}
-          </button>
-        </div>
-      </div>
-    </div>
+      }
+    >
+      <RoundStandings rows={players} winnerTag={t('rootaccess.summary.roundWinnerTag')} />
+    </SummaryDialog>
   )
 }

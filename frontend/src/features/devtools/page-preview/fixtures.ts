@@ -4,13 +4,18 @@ import type {
   BotProfile,
   DirectMessage,
   DmConversation,
+  Feedback,
+  FriendGame,
   FriendshipView,
   GameInfo,
   GameSession,
+  GetRatingHistoryResponse,
   GetRoomResponse,
   LeaderboardEntry,
   ListAchievementDefinitionsResponse,
+  ListDeadLettersResponse,
   ListNotificationsResponse,
+  ListPlayerGameStatsResponse,
   ListPlayerMatchesResponse,
   Player,
   PlayerAchievement,
@@ -119,6 +124,23 @@ function roomPlayer(
   }
 }
 
+// Measured strength as the bot benchmark reports it (aggressive is not
+// benchmarked, so it has none).
+const BOT_STRENGTH: Record<string, BotProfile['strength']> = {
+  easy: {
+    rootaccess: { rating: 257, low: 132, high: 403 },
+    tictactoe: { rating: 1042, low: 913, high: 1191 },
+  },
+  medium: {
+    rootaccess: { rating: 271, low: 148, high: 409 },
+    tictactoe: { rating: 1217, low: 1075, high: 1383 },
+  },
+  hard: {
+    rootaccess: { rating: 327, low: 205, high: 466 },
+    tictactoe: { rating: 1250, low: 1109, high: 1407 },
+  },
+}
+
 export const BOT_PROFILES: BotProfile[] = (['easy', 'medium', 'hard', 'aggressive'] as const).map(
   (name, i) => ({
     name,
@@ -127,6 +149,7 @@ export const BOT_PROFILES: BotProfile[] = (['easy', 'medium', 'hard', 'aggressiv
     exploration_c: 1.4,
     aggressiveness: name === 'aggressive' ? 0.9 : 0.5,
     risk_aversion: 0.5,
+    strength: BOT_STRENGTH[name],
   }),
 )
 
@@ -363,6 +386,12 @@ export const PRESENCE: Record<string, boolean> = {
   'p-tomas': false,
 }
 
+/** ada plays a watchable Borderwatch game; iris a ranked one (no room id). */
+export const FRIEND_GAMES: FriendGame[] = [
+  { player_id: 'p-ada', game_id: 'borderwatch', watchable: true, room_id: ROOM_ID },
+  { player_id: 'p-iris', game_id: 'rootaccess', watchable: false },
+]
+
 export const DM_CONVERSATIONS: DmConversation[] = [
   {
     other_player_id: 'p-ada',
@@ -402,6 +431,60 @@ export const DM_HISTORY: DirectMessage[] = [
   ...(sender === ME.id || i < 2 ? { read_at: ago(10) } : {}),
   timestamp: ago(12 - i * 2),
 }))
+
+export const GAME_STATS: ListPlayerGameStatsResponse = {
+  player_id: ME.id,
+  games: [
+    {
+      game_id: 'rootaccess',
+      games_played: 96,
+      wins: 58,
+      losses: 31,
+      draws: 5,
+      forfeits: 2,
+      cooperative: 0,
+      win_rate: 58 / 96,
+      current_streak: 4,
+      best_streak: 9,
+    },
+    {
+      game_id: 'tictactoe',
+      games_played: 41,
+      wins: 20,
+      losses: 17,
+      draws: 2,
+      forfeits: 2,
+      cooperative: 0,
+      win_rate: 20 / 41,
+      current_streak: 0,
+      best_streak: 5,
+    },
+    {
+      game_id: 'containmentprotocol',
+      games_played: 6,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      forfeits: 0,
+      cooperative: 6,
+      current_streak: 0,
+      best_streak: 0,
+    },
+  ],
+}
+
+/** Rating after each of the last 24 ranked games, a slow climb with dips. */
+export const RATING_HISTORY: GetRatingHistoryResponse = (() => {
+  const steps = [
+    12, 9, -14, 11, 8, 7, -10, -9, 13, 10, 6, -12, 9, 8, 7, 6, -11, 10, 9, -8, 7, 6, 5, 9,
+  ]
+  let rating = 1532
+  const points = steps.map((step, i) => {
+    rating += step
+    return { created_at: at(60 * 24 * (steps.length - i)), rating }
+  })
+  return { player_id: ME.id, game_id: 'rootaccess', start_rating: 1532, points, total: 61 }
+})()
 
 export const STATS: PlayerStats = {
   player_id: ME.id,
@@ -532,20 +615,128 @@ export const REPORTS: PlayerReport[] = [
   },
 ]
 
+export const FEEDBACK: Feedback[] = (
+  [
+    [
+      'bug',
+      'new',
+      'The board stopped updating after my phone went to sleep and came back. I had to reload the page to see the last two moves.',
+      '/game/$sessionId',
+      true,
+    ],
+    [
+      'suggestion',
+      'new',
+      'A rematch button on the end-of-game summary would save a trip back to the lobby.',
+      '/rooms/$roomId',
+      false,
+    ],
+    ['other', 'seen', 'Love the new card art in Borderwatch.', '/', false],
+    ['bug', 'closed', 'The friends panel covered the chat input on a small phone.', '/', true],
+  ] as const
+).map(([category, status, description, route, has_screenshot], i) => ({
+  id: `fb-${i + 1}`,
+  player_id: PEOPLE[i % PEOPLE.length].id,
+  category,
+  description,
+  app_version: '1.8.2',
+  route,
+  has_screenshot,
+  status,
+  created_at: at(60 * (i * 7 + 2)),
+  updated_at: at(60 * (i * 7 + 2)),
+}))
+
 export const AUDIT_LOGS: AuditLog[] = (
   [
-    ['user-service', 'role_changed', 'player', 'p-ada', { role: 'manager' }],
-    ['user-service', 'ban_issued', 'player', 'p-spammer', { reason: 'spam' }],
-    ['user-service', 'broadcast_sent', 'broadcast', 'all', { type: 'info', delivery: 'delivered' }],
-    ['game-server', 'session_force_closed', 'session', 's-stuck', { reason: 'stuck game' }],
+    [
+      'user-service',
+      'role_changed',
+      'player',
+      'p-ada',
+      'Runs the weekly tournaments',
+      { new_role: 'manager', old_role: 'player' },
+    ],
+    [
+      'user-service',
+      'ban_issued',
+      'player',
+      'p-spammer',
+      'Spam in room chat after two warnings',
+      { expires_at: null },
+    ],
+    [
+      'user-service',
+      'broadcast_sent',
+      'broadcast',
+      'all',
+      undefined,
+      { type: 'info', delivery: 'delivered' },
+    ],
+    [
+      'game-server',
+      'session_force_closed',
+      'session',
+      's-stuck',
+      'Stuck game, both players asked',
+      { mode: 'casual' },
+    ],
   ] as const
-).map(([service, action, target_type, target_id, details], i) => ({
+).map(([service, action, target_type, target_id, reason, details], i) => ({
   id: `audit-${i}`,
   actor_id: ME.id,
   action,
   target_type,
   target_id,
+  reason,
   service,
   details,
   created_at: at(60 * (i * 5 + 1)),
 }))
+
+export const DEAD_LETTERS: ListDeadLettersResponse = {
+  services: [
+    {
+      service: 'user-service',
+      available: true,
+      sources: [
+        { kind: 'stream', name: 'game.session.finished' },
+        { kind: 'task', name: 'user' },
+      ],
+      dead_letters: [
+        {
+          kind: 'stream',
+          source: 'game.session.finished',
+          id: '1767091200000-0',
+          type: 'game.session.finished',
+          error: 'record achievements: context deadline exceeded',
+          attempts: 5,
+          failed_at: ago(12),
+          payload:
+            '{"event_id":"7f1c2e9a-3b4d-4c5e-8f60-1a2b3c4d5e6f","session_id":"s-41","game_id":"tictactoe","winner_id":"p-ada"}',
+        },
+        {
+          kind: 'task',
+          source: 'user',
+          id: 'b6d1f0a4-2c3e-4a5b-9c8d-7e6f5a4b3c2d',
+          type: 'audit:record',
+          error: 'insert audit log: connection refused',
+          attempts: 25,
+          failed_at: ago(180),
+          payload: '{"event_id":"e-2","action":"message_hidden","service":"chat-service"}',
+        },
+      ],
+    },
+    {
+      service: 'match-service',
+      available: true,
+      sources: [
+        { kind: 'stream', name: 'player.banned' },
+        { kind: 'stream', name: 'game.session.finished' },
+        { kind: 'task', name: 'match' },
+      ],
+      dead_letters: [],
+    },
+    { service: 'notification-service', available: false, sources: [], dead_letters: [] },
+  ],
+}

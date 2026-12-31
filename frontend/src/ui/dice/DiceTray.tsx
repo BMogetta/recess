@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playCue, type SoundCue } from '@/lib/sfx'
 import { testId } from '@/utils/testId'
 import { Coin } from './Coin'
 import styles from './Dice.module.css'
@@ -13,6 +14,13 @@ function describe(items: TrayItem[]): string {
     .join(', ')
 }
 
+/** One die rattles alone; several clatter together. Coins have no sound yet. */
+function throwSound(items: TrayItem[]): SoundCue {
+  const dice = items.filter(item => item.kind !== 'coin').length
+  if (dice === 0) return null
+  return dice === 1 ? 'die.throw' : 'dice.throw'
+}
+
 /**
  * Rolls several dice and coins together, each leaving the hand a moment after
  * the previous one, and announces the combined result once all have settled.
@@ -24,6 +32,7 @@ export function DiceTray({
   size = 'md',
   onSettled,
   label = 'Dice tray',
+  sound = true,
 }: DiceTrayProps) {
   // Small trays sit in tight bars: a short toss keeps dice inside them.
   const tossScale = size === 'sm' ? 0.3 : 1
@@ -38,7 +47,8 @@ export function DiceTray({
     firstKey.current = rollKey
     setSettled(new Set())
     setAnnouncement('')
-  }, [rollKey])
+    if (sound) playCue(throwSound(itemsRef.current))
+  }, [rollKey, sound])
 
   function markSettled(id: string) {
     setSettled(prev => (prev.has(id) ? prev : new Set(prev).add(id)))

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -90,23 +91,30 @@ func (s *PGStore) ForceCloseSession(ctx context.Context, sessionID uuid.UUID) er
 // allPlayersVoted returns true when the number of votes of the given type
 // equals the number of human participants in the session's room.
 // Bots are excluded — they never vote.
+//
+// Players who surrendered and left the session (session_withdrawals) do not
+// count either, nor do their votes.
 func (s *PGStore) allPlayersVoted(ctx context.Context, sessionID uuid.UUID, voteType string) (bool, error) {
 	var allVoted bool
 	err := s.pool.QueryRow(ctx,
 		`SELECT
 		     (SELECT COUNT(*)
-		      FROM session_pause_votes
-		      WHERE session_id = $1 AND vote_type = $2)
+		      FROM session_pause_votes v
+		      WHERE v.session_id = $1 AND v.vote_type = $2
+		        AND NOT EXISTS (SELECT 1 FROM session_withdrawals sw
+		                        WHERE sw.session_id = $1 AND sw.player_id = v.player_id))
 		     >=
 		     (SELECT COUNT(*)
 		      FROM room_players rp
 		      JOIN game_sessions gs ON gs.room_id = rp.room_id
 		      JOIN players p ON p.id = rp.player_id
-		      WHERE gs.id = $1 AND p.is_bot = FALSE)`,
+		      WHERE gs.id = $1 AND p.is_bot = FALSE
+		        AND NOT EXISTS (SELECT 1 FROM session_withdrawals sw
+		                        WHERE sw.session_id = $1 AND sw.player_id = rp.player_id))`,
 		sessionID, voteType,
 	).Scan(&allVoted)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return false, fmt.Errorf("allPlayersVoted: session not found")
 		}
 		return false, fmt.Errorf("allPlayersVoted (%s): %w", voteType, err)

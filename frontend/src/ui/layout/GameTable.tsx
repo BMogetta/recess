@@ -33,11 +33,15 @@ export interface GameTableProps {
  * Game-agnostic table layout: a felt that dominates the screen, a seat across
  * it and the player's own seat, both overlapping the felt edges, with table
  * objects beside the board and a floating overlay. Like GameViewport it fits
- * its parent exactly, so the page never scrolls.
+ * its parent exactly, so the page never scrolls. The felt sits in a rail
+ * (its border) that drops a shadow onto the room around the table, under a
+ * pool of light; the game page paints the room.
  *
  * The root is a size container (`game-table`). Sizes it exposes:
- * - `--gt-card-w`: own hand card width for the current height (fed to the
- *   card kit as `--card-w-md` in the bottom seat).
+ * - `--gt-card-w`: base card width for the current height.
+ * - `--gt-hand-card-w`: own hand card width, the base times the player's
+ *   hand card size preference (fed to the card kit as `--card-w-md` in the
+ *   bottom seat).
  * - `--gt-top-in` / `--gt-bottom-in`: how far each seat reaches over the
  *   felt; the felt pads by the same amounts so the board is never covered.
  */

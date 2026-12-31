@@ -30,16 +30,18 @@ func (s *PGStore) VoteReady(ctx context.Context, sessionID uuid.UUID, playerID u
 		return false, fmt.Errorf("VoteReady: %w", err)
 	}
 
-	// Compare ready_players array length against human player count.
+	// Every human seat must have voted. Bot votes (auto-confirmed) do not
+	// count toward it, so they cannot stand in for a human who has not.
 	var allReady, finished bool
 	err = s.pool.QueryRow(ctx,
 		`SELECT
-		     COALESCE(array_length(gs.ready_players, 1), 0)
-		     >=
-		     (SELECT COUNT(*)
-		      FROM room_players rp
-		      JOIN players p ON p.id = rp.player_id
-		      WHERE rp.room_id = gs.room_id AND p.is_bot = FALSE),
+		     NOT EXISTS (
+		         SELECT 1
+		         FROM room_players rp
+		         JOIN players p ON p.id = rp.player_id
+		         WHERE rp.room_id = gs.room_id
+		           AND p.is_bot = FALSE
+		           AND NOT (rp.player_id::TEXT = ANY(gs.ready_players))),
 		     gs.finished_at IS NOT NULL
 		 FROM game_sessions gs
 		 WHERE gs.id = $1`,

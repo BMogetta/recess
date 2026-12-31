@@ -10,7 +10,7 @@ import { useGameSocket } from '../useGameSocket'
 // --- Mocks -------------------------------------------------------------------
 
 vi.mock('@/lib/turn-notifier', () => ({ notifyTurn: vi.fn() }))
-vi.mock('@/lib/sfx', () => ({ sfx: { play: vi.fn() } }))
+vi.mock('@/lib/sfx/engine', () => ({ sfx: { play: vi.fn() } }))
 vi.mock('@/stores/store', () => ({
   useAppStore: { getState: () => ({ player: { id: 'local-player' } }) },
 }))
@@ -170,6 +170,24 @@ describe('useGameSocket', () => {
     gateway.emit({ type: 'move_applied', payload: makeMovePayload(1) })
 
     expect(getCache()?.session.move_count).toBe(1)
+  })
+
+  // --- Other sessions --------------------------------------------------------
+
+  it('ignores moves and game over of another session', () => {
+    seedCache(2)
+
+    render()
+    const other = { ...makeSession(9), id: 'session-left-behind' }
+    gateway.emit({ type: 'move_applied', payload: { ...makeMovePayload(9), session: other } })
+    gateway.emit({
+      type: 'game_over',
+      payload: { ...makeGameOverPayload('winner-1', false), session: other },
+    })
+
+    expect(getCache()?.session.move_count).toBe(2)
+    expect(getCache()?.is_over).toBeUndefined()
+    expect(cbs.onGameOver).not.toHaveBeenCalled()
   })
 
   // --- game_over never deduplicated ------------------------------------------

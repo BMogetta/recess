@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/services/user-service/internal/store"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 func TestCreateReport(t *testing.T) {
@@ -136,11 +136,11 @@ func TestReviewReport_BanMustBelongToReportedPlayer(t *testing.T) {
 		Reason:     "cheating",
 		Context:    []byte(`{}`),
 	})
-	otherBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: other, BannedBy: manager})
+	otherBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: other, BannedBy: manager}, store.AuditEntry{})
 	if err != nil {
 		t.Fatalf("IssueBan: %v", err)
 	}
-	ownBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: reported, BannedBy: manager})
+	ownBan, err := st.IssueBan(context.Background(), store.IssueBanParams{PlayerID: reported, BannedBy: manager}, store.AuditEntry{})
 	if err != nil {
 		t.Fatalf("IssueBan: %v", err)
 	}

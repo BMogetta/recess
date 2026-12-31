@@ -84,3 +84,32 @@ describe('BotSection difficulty help', () => {
     expect(screen.getByLabelText('Difficulty')).toHaveAttribute('aria-describedby', hint.id)
   })
 })
+
+describe('BotSection measured strength', () => {
+  const measured = profiles.map(p =>
+    p.name === 'easy'
+      ? p
+      : { ...p, strength: { tictactoe: { rating: 1216.6, low: 1075, high: 1383 } } },
+  )
+
+  it('shows the rating next to each measured profile for the room game', () => {
+    render(<BotSection {...base} profiles={measured} gameId='tictactoe' />)
+    const options = screen.getByTestId('add-bot-select').querySelectorAll('option')
+    expect(options[0]).toHaveTextContent(/^Easy$/)
+    expect(options[1]).toHaveTextContent('Medium (rating 1217)')
+  })
+
+  it('describes the selected profile rating and its interval in text', () => {
+    render(<BotSection {...base} profiles={measured} gameId='tictactoe' />)
+    expect(screen.getByTestId('add-bot-strength')).toHaveTextContent(
+      'Measured rating 1217 in this game (95% range 1075 to 1383). A bot playing random moves rates 0.',
+    )
+  })
+
+  it('shows no rating for a game the benchmark did not measure', () => {
+    render(<BotSection {...base} profiles={measured} gameId='borderwatch' />)
+    expect(screen.queryByTestId('add-bot-strength')).not.toBeInTheDocument()
+    const options = screen.getByTestId('add-bot-select').querySelectorAll('option')
+    expect(options[1]).toHaveTextContent(/^Medium$/)
+  })
+})

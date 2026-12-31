@@ -19,12 +19,17 @@
     "disconnected": "Disconnected. Please refresh the page.",
     "copy": "Copy",
     "you": "you",
-    "tooManyTabs": "Too many tabs are open. Close some to reconnect; retrying shortly."
+    "tooManyTabs": "Too many tabs are open. Close some to reconnect; retrying shortly.",
+    "player": "Player"
   },
   "maintenance": {
     "title": "Recess is in maintenance mode",
     "message": "New games and write actions are paused. Existing matches keep running.",
     "actionBlocked": "Action blocked — maintenance mode is active."
+  },
+  "rateLimit": {
+    "actionBlocked": "Too many of these actions in a short time. Try again in a moment.",
+    "actionBlockedRetry": "Too many of these actions in a short time. Try again in {{seconds}} s."
   },
   "systemStatus": {
     "rankedPausedTitle": "Ranked matchmaking is paused",
@@ -58,7 +63,7 @@
     "reduceMotionDescription": "Disable animations",
     "gameplay": "Gameplay",
     "showMoveHints": "Show Move Hints",
-    "showMoveHintsDescription": "Highlight valid moves",
+    "showMoveHintsDescription": "Mark legal plays and targets in every game with a dashed outline and a badge. Never shown in ranked matches.",
     "confirmMove": "Confirm Move",
     "confirmMoveDescription": "Require confirmation before submitting",
     "showTimerWarning": "Timer Warning",
@@ -69,6 +74,12 @@
     "uiVolume": "UI",
     "notificationVolume": "Notifications",
     "musicVolume": "Music",
+    "uiSoundProfile": "Interface sounds",
+    "uiSoundProfileDescription": "Buttons, chat, alerts and match found. Each game has its own sounds.",
+    "uiSoundProfileClassic": "Classic",
+    "uiSoundProfileTabletop": "Tabletop",
+    "uiSoundProfileQuiet": "Alerts only",
+    "uiSoundProfileOff": "Off",
     "muteAll": "Mute All",
     "muteAllDescription": "Silence all audio",
     "notifySound": "Notification Sound",
@@ -110,6 +121,11 @@
     "densityDescription": "Spacing between elements",
     "densityComfortable": "Comfortable",
     "densityCompact": "Compact",
+    "handCardSize": "Hand card size",
+    "handCardSizeDescription": "Size of the cards in your hand in every card game",
+    "handCardSizeSmall": "Small",
+    "handCardSizeMedium": "Medium",
+    "handCardSizeLarge": "Large",
     "friendsEntry": "Friends location",
     "friendsEntryDescription": "Where the friends list opens from",
     "friendsEntryFloating": "Floating button",
@@ -153,9 +169,10 @@
       "appearance": "Theme, accent and how dense the screen feels.",
       "accessibility": "Text, contrast, color and motion.",
       "gameplay": "Help and safety nets during a match.",
-      "sound": "Overall volume and each audio channel.",
+      "sound": "Overall volume, each audio channel and the interface sounds.",
       "notifications": "What notifies you, and when to stay quiet.",
-      "privacy": "Who sees you, who can reach you, who you blocked."
+      "privacy": "Who sees you, who can reach you, who you blocked.",
+      "keyboard": "Keyboard shortcuts and the keys you use for them."
     },
     "groups": {
       "theme": "Theme",
@@ -166,12 +183,14 @@
       "duringMatch": "During a match",
       "output": "Output",
       "channels": "Channels",
+      "interface": "Interface",
       "notifyAbout": "Notify me about",
       "alerts": "Alerts",
       "visibility": "Visibility",
       "reach": "Who can reach you",
       "quietHours": "Quiet hours",
-      "chat": "Chat"
+      "chat": "Chat",
+      "keyboardGeneral": "Shortcuts"
     },
     "summary": {
       "on": "on",
@@ -184,8 +203,26 @@
       "master": "Master {{volume}}%",
       "quiet": "Quiet {{start}} to {{end}}",
       "notifications": "{{on}} of {{total}} on, sound {{sound}}",
-      "privacy": "DMs: {{dms}}, blocked: {{blocked}}"
-    }
+      "privacy": "DMs: {{dms}}, blocked: {{blocked}}",
+      "keyboard": "Changed keys: {{count}}, single keys {{single}}"
+    },
+    "blockedPlayersError": "Couldn't load your blocked players.",
+    "keyboard": {
+      "title": "Keyboard",
+      "help": "Press Change, then the new key or combination. Escape cancels; Backspace leaves the action without a key.",
+      "recording": "Press the new key or combination. Escape cancels, Backspace removes the key.",
+      "pressKeys": "Press a key...",
+      "change": "Change the key for {{action}}",
+      "changeShort": "Change",
+      "reset": "Reset {{action}} to its default key",
+      "resetShort": "Reset",
+      "resetAll": "Reset all keys to defaults",
+      "conflict": "Already used by \"{{action}}\" ({{group}}). Press another key, or Escape to cancel.",
+      "invalid": "That key cannot be used for a shortcut. Press another one.",
+      "resetConflict": "The default key is now used by \"{{action}}\". Change that one first."
+    },
+    "singleKeyShortcuts": "Single-key shortcuts",
+    "singleKeyShortcutsDescription": "Shortcuts that are one letter, number or symbol, like C for messages. Turn them off if they get in the way of a screen reader or voice control; keys with Ctrl or Cmd keep working."
   },
   "lobby": {
     "openRooms": "Open Rooms",
@@ -216,6 +253,9 @@
     "acceptMatch": "Accept",
     "declineMatch": "Decline",
     "queueBanned": "You declined or missed too many matches. Try again later.",
+    "cooldownNoShow": "You missed the ready check of a ranked game, so the ranked queue is closed to you for a while.",
+    "cooldownDeclines": "You declined or missed too many matches, so the ranked queue is closed to you for a while.",
+    "cooldownRemaining": "You can queue again in {{time}}",
     "rankedNote": "Ranked games affect your",
     "displayRating": "display rating",
     "backToLobby": "← Lobby",
@@ -289,6 +329,8 @@
     "removeBotNamed": "Remove {{name}}",
     "botDifficulty": "Difficulty",
     "botJoinsAs": "Joins as {{name}}",
+    "botRatingOption": "{{name}} (rating {{rating}})",
+    "botRatingHint": "Measured rating {{rating}} in this game (95% range {{low}} to {{high}}). A bot playing random moves rates 0.",
     "botProfileHint": {
       "easy": "Plays loosely and makes mistakes. Good for learning the rules.",
       "medium": "A fair opponent that plans a few moves ahead.",
@@ -357,8 +399,6 @@
     "yourTurn": "Your turn",
     "opponentTurn": "Opponent's turn",
     "gameOver": "Game over",
-    "youWin": "You win!",
-    "youLose": "You lose",
     "draw": "Draw!",
     "surrender": "Surrender",
     "rematch": "Rematch",
@@ -393,9 +433,143 @@
       "completed": "Mission complete",
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
+    },
+    "status": {
+      "paused": "Game paused",
+      "watching": "Watching...",
+      "youWon": "You won!",
+      "youLost": "You lost."
+    },
+    "noRenderer": "No renderer available for game: {{game}}",
+    "loadingScreen": {
+      "loading": "Loading...",
+      "loadingPct": "Loading {{pct}}%",
+      "waiting": "Waiting for opponent...",
+      "ready": "{{ready}} / {{required}} ready",
+      "backToLobby": "← Back to Lobby"
+    },
+    "replay": {
+      "events": {
+        "game_started": "Game started",
+        "move_applied": "Move played",
+        "game_over": "Game over",
+        "turn_timeout": "Turn timed out",
+        "player_connected": "Player connected",
+        "player_disconnected": "Player disconnected",
+        "spectator_joined": "Spectator joined",
+        "spectator_left": "Spectator left",
+        "player_surrendered": "Player surrendered",
+        "rematch_voted": "Rematch voted",
+        "session_suspended": "Session suspended",
+        "session_resumed": "Session resumed"
+      },
+      "togglePayload": "Toggle payload",
+      "noMoves": "No moves recorded for this session.",
+      "initialState": "Initial state",
+      "moveOf": "Move {{step}} of {{total}}",
+      "startingPosition": "Starting position. Press → to advance.",
+      "noRenderer": "No visual renderer for <b>{{game}}</b>.",
+      "step": "Replay step",
+      "first": "First move",
+      "previous": "Previous move",
+      "next": "Next move",
+      "last": "Last move",
+      "result": {
+        "win": "WIN",
+        "draw": "DRAW",
+        "loss": "LOSS",
+        "ended": "ENDED"
+      },
+      "moves": "Moves",
+      "started": "Started",
+      "duration": "Duration",
+      "durationSeconds": "{{s}}s",
+      "endedBy": "Ended by",
+      "endedByReason": {
+        "win": "Win",
+        "draw": "Draw",
+        "forfeit": "Forfeit",
+        "timeout": "Timeout",
+        "ready_timeout": "Ready timeout",
+        "suspended": "Suspended",
+        "admin": "Administrator"
+      },
+      "eventCount": "Events",
+      "tabEvents": "EVENT LOG",
+      "tabReplay": "REPLAY",
+      "loading": "Loading session data…",
+      "noEvents": "No events recorded for this session."
+    },
+    "hints": {
+      "legalPlay": "Legal play",
+      "canSell": "Can be sold now",
+      "playableNow": "Playable now",
+      "knownPlayable": "The clues show it can be played now",
+      "winningMove": "Winning move",
+      "blockingMove": "Blocks your opponent's win"
+    },
+    "handSort": {
+      "button": "Sort hand: {{mode}}",
+      "current": "(current)",
+      "reorderNote": "Drag a card along your hand, or press Alt with Left or Right on a focused card, to put it where you like.",
+      "moved": "Moved to position {{position}} of {{count}}",
+      "goods": "By goods",
+      "modes": {
+        "drawn": "As drawn",
+        "value": "By value",
+        "suit": "By faction",
+        "type": "By type",
+        "manual": "Your order"
+      }
+    },
+    "summary": {
+      "matchOver": "Match over",
+      "youWon": "You won",
+      "playerWon": "{{name}} wins",
+      "draw": "Draw",
+      "rating": "Rating {{before}} → {{after}} ({{delta}})",
+      "ratingPending": "Updating your rating…",
+      "ratingUnavailable": "Your rating change could not be loaded.",
+      "show": "Show summary"
+    },
+    "reactions": {
+      "open": "Send a reaction",
+      "announce": "{{name}}: {{reaction}}",
+      "someone": "A player",
+      "you": "You",
+      "hello": "Hello",
+      "good_game": "Good game",
+      "nice_move": "Nice move",
+      "wow": "Wow",
+      "oops": "Oops",
+      "thanks": "Thanks"
     }
   },
   "profile": {
+    "stats": {
+      "title": "Stats by game",
+      "loading": "Loading stats...",
+      "loadFailed": "Could not load these stats.",
+      "noGames": "No finished games yet.",
+      "pickGame": "Game",
+      "played": "Played",
+      "currentStreak": "Current streak",
+      "bestStreak": "Best streak",
+      "noWinRate": "None",
+      "record": "Wins: {{wins}}, losses: {{losses}}, draws: {{draws}}",
+      "recordCoop": "Wins: {{wins}}, losses: {{losses}}, draws: {{draws}}, cooperative games: {{coop}}",
+      "ratingHistory": "Rating history",
+      "noRatedGames": "No ranked games in this game yet.",
+      "chartSummary_one": "Rating over the last game: from {{from}} to {{to}}.",
+      "chartSummary_other": "Rating over the last {{count}} games: from {{from}} to {{to}}, lowest {{low}}, highest {{high}}.",
+      "gameNumber": "Game {{n}}",
+      "showTable": "Show as table",
+      "hideTable": "Hide table",
+      "game": "Game",
+      "date": "Date",
+      "rating": "Rating",
+      "change": "Change"
+    },
     "achievements": "Achievements",
     "matchHistory": "Match History",
     "games": "Games",
@@ -476,6 +650,9 @@
     "pending": "Pending",
     "online": "Online",
     "offline": "Offline",
+    "playing": "Playing {{game}}",
+    "watch": "Watch",
+    "watchGame": "Watch {{username}}'s game ({{game}})",
     "removeFriend": "Remove friend",
     "noFriends": "No friends yet.",
     "noPending": "No pending requests.",
@@ -489,7 +666,11 @@
     "removeTitle": "Remove {{username}}?",
     "removeBody": "{{username}} will leave your friends list. You can send a new friend request later.",
     "blockTitle": "Block {{username}}?",
-    "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites."
+    "blockBody": "Blocking also removes {{username}} from your friends and stops their messages and invites.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "blocked": "{{username}} has been blocked.",
+    "unblocked": "{{username}} has been unblocked."
   },
   "dm": {
     "back": "Back to conversations",
@@ -499,7 +680,43 @@
     "inputLabel": "Direct message",
     "placeholder": "Type a message...",
     "send": "Send",
-    "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends."
+    "blockBody": "Blocking stops {{username}}'s messages and invites, and removes them from your friends if you are friends.",
+    "inboxTitle": "Messages",
+    "closeInbox": "Close messages",
+    "noConversations": "No conversations yet."
+  },
+  "feedback": {
+    "title": "Send feedback",
+    "intro": "Found a bug or have an idea? Tell us what happened and what you expected.",
+    "category": "Category",
+    "categories": {
+      "bug": "Bug",
+      "suggestion": "Suggestion",
+      "other": "Other"
+    },
+    "description": "Description",
+    "placeholders": {
+      "bug": "What did you do, what happened and what did you expect?",
+      "suggestion": "What would you like to see?",
+      "other": "Tell us anything"
+    },
+    "charsLeft_one": "{{count}} character left",
+    "charsLeft_other": "{{count}} characters left",
+    "screenshot": "Screenshot (optional)",
+    "screenshotHint": "PNG, JPEG or WebP, up to 1 MB.",
+    "screenshotPreview": "Attached screenshot",
+    "removeScreenshot": "Remove",
+    "screenshotProblems": {
+      "type": "Use a PNG, JPEG or WebP image.",
+      "size": "The image is over 1 MB. Crop it or pick a smaller one.",
+      "empty": "The file is empty."
+    },
+    "attached": "Sent with it: app version {{version}} and page {{route}}. Nothing else about you beyond your player id.",
+    "send": "Send",
+    "sending": "Sending...",
+    "thanks": "Thanks! Your feedback reached the team.",
+    "rateLimited": "You sent several reports in a short time. Try again in a while.",
+    "sendFailed": "Could not send your feedback. Try again."
   },
   "header": {
     "gameRules": "Game Rules",
@@ -507,7 +724,8 @@
     "messages": "Messages",
     "settings": "Settings",
     "admin": "Admin",
-    "profile": "Profile"
+    "profile": "Profile",
+    "feedback": "Send feedback"
   },
   "rules": {
     "title": "Game Rules",
@@ -527,7 +745,29 @@
     "turnFlowPermanent": "Once placed, marks cannot be moved or removed.",
     "winConditions": "Win Conditions",
     "winThree": "Three in a row: first player to align three marks wins.",
-    "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw."
+    "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw.",
+    "cell": "Cell {{n}}",
+    "cellMark": "Cell {{n}}: {{mark}}",
+    "shortcuts": {
+      "square": "Mark square {{n}}",
+      "squares": "Mark a square: 1 is top left, 9 bottom right, in reading order"
+    },
+    "summary": {
+      "line": {
+        "rowTop": "the top row",
+        "rowMiddle": "the middle row",
+        "rowBottom": "the bottom row",
+        "colLeft": "the left column",
+        "colCenter": "the middle column",
+        "colRight": "the right column",
+        "diagDown": "the diagonal from top left to bottom right",
+        "diagUp": "the diagonal from top right to bottom left"
+      },
+      "reasonLine": "Three in a row on {{line}}.",
+      "reasonFull": "The board filled up with no three in a row.",
+      "board": "Final board: {{cells}}",
+      "winningLine": "Winning line: {{line}} ({{mark}})"
+    }
   },
   "rootaccess": {
     "round": "Round {{n}}",
@@ -601,6 +841,33 @@
       "swap": "Exchange your process with another user's.",
       "encrypted_key": "Must be played if you also hold REBOOT or SWAP.",
       "root": "If this process stops or is discarded, you lose connection."
+    },
+    "youSniffed": "You sniffed",
+    "winsRound": "{{name}} wins the round",
+    "emblems": {
+      "backdoor": "Hidden door in a wall",
+      "ping": "Radar sweep",
+      "sniffer": "Magnifier over a data packet",
+      "buffer_overflow": "Overflowing memory stack",
+      "firewall": "Shield made of a brick wall",
+      "reboot": "Power cycle",
+      "debugger": "Bug under a lens",
+      "swap": "Crossing arrows",
+      "encrypted_key": "Padlock with key bits",
+      "root": "Root node of a tree"
+    },
+    "shortcuts": {
+      "select": "Select the focused card; press again to play it. A card that needs a target plays once you pick one",
+      "clear": "Unselect the card",
+      "confirm": "Play the selected card, once its target is picked"
+    },
+    "summary": {
+      "youWinRound": "You win the round",
+      "roundWinnerTag": "Round winner",
+      "matchWinnerTag": "Winner",
+      "tokens": "Access Tokens",
+      "reasonTokens": "First to {{n}} Access Tokens.",
+      "lastRound": "Last round: {{name}}"
     }
   },
   "centralyard": {
@@ -704,8 +971,6 @@
       "title": "Round {{n}} complete",
       "tie": "Round tied",
       "roundWinner": "{{name}} wins the round",
-      "matchWinner": "{{name}} wins the match",
-      "matchDraw": "The match is a draw",
       "reason": {
         "stacks_empty": "Three goods stacks ran out",
         "deck_exhausted": "The deck ran out",
@@ -725,7 +990,14 @@
       "bonusTokens": "Bonus token count",
       "goodsTokens": "Goods token count",
       "seals": "Respect Seals",
-      "continue": "Continue"
+      "continue": "Continue",
+      "youWinRound": "You win the round",
+      "reasonForfeit": "{{name}} forfeited.",
+      "reasonMatch_one": "First to {{count}} Respect Seal. Last round: {{round}}.",
+      "reasonMatch_other": "First to {{count}} Respect Seals. Last round: {{round}}.",
+      "reasonDraw": "Nobody reached the seals to win. Last round: {{round}}.",
+      "sealsOf_one": "{{name}}: {{n}}/{{count}} Respect Seal",
+      "sealsOf_other": "{{name}}: {{n}}/{{count}} Respect Seals"
     },
     "rules": {
       "objective": "Objective",
@@ -753,7 +1025,13 @@
     "forfeit": "{{name}} ran out of time and forfeited. {{winner}} wins the match.",
     "inDeck": "{{n}} in deck",
     "expensive": "Expensive",
-    "offTheBooks": "Off the books"
+    "offTheBooks": "Off the books",
+    "shortcuts": {
+      "select": "Select or unselect the focused card",
+      "clear": "Clear your whole selection (while a selected hand card is focused)",
+      "confirm": "Make the play you selected",
+      "guards": "Take the guards from the market"
+    }
   },
   "containmentprotocol": {
     "you": "You",
@@ -865,7 +1143,11 @@
     "unread": "Unread",
     "facesAway": "Faces away",
     "sealed": "Sealed",
-    "clues": "Clues"
+    "clues": "Clues",
+    "shortcuts": {
+      "confirm": "Play the selected card",
+      "discard": "Discard the selected card"
+    }
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -929,7 +1211,13 @@
       "securedByYou": "secured by you",
       "securedBy": "secured by {{name}}",
       "terrain": "Terrain: {{list}}.",
-      "claimable": "You can claim it now."
+      "claimable": "You can claim it now.",
+      "claimableByYou": "You can claim it.",
+      "claimableBy": "{{name}} can claim it."
+    },
+    "capture": {
+      "byYou": "Post {{n}} secured by you.",
+      "by": "Post {{n}} secured by {{name}}."
     },
     "side": {
       "empty": "empty, {{capacity}} slots"
@@ -1110,7 +1398,31 @@
       "cardAmbush": "Ambush: discard one opponent card from a contested post.",
       "cardDefector": "Defector: take one opponent troop card (not a wild card) from a contested post onto your side of a different contested post with an open slot."
     },
-    "sealedOrder": "Sealed order"
+    "sealedOrder": "Sealed order",
+    "shortcuts": {
+      "select": "Pick the focused card to play, or put it back. When returning scouted cards, mark or unmark it",
+      "cancel": "Cancel the play you started, or clear the cards marked to return",
+      "confirm": "Confirm the current step: play the selected Scout Report, or return the marked cards",
+      "claim": "Claim the lowest numbered post you can claim",
+      "pass": "Pass, when you have no legal play",
+      "drawTroop": "Draw from the troop deck",
+      "drawOrder": "Draw from the order deck"
+    },
+    "summary": {
+      "reason": {
+        "lineAt": "Three adjacent posts: {{from}} to {{to}}.",
+        "line": "Three adjacent posts.",
+        "majority": "Five posts secured.",
+        "stalemateWin": "Both players passed: most posts held wins.",
+        "stalemateDraw": "Both players passed holding as many posts each.",
+        "forfeit": "{{name}} forfeited."
+      },
+      "finalPosts": "Final posts",
+      "postHeld": "Post {{n}}: {{name}}",
+      "postContested": "Post {{n}}: contested",
+      "postsHeld_one": "{{name}}: {{count}} post",
+      "postsHeld_other": "{{name}}: {{count}} posts"
+    }
   },
   "boardStage": {
     "controls": "Board zoom",
@@ -1120,6 +1432,59 @@
     "fitted": "Whole board shown",
     "zoomLevel": "Zoom {{percent}}%",
     "description": "Pinch, Ctrl or Cmd with the scroll wheel, or the plus and minus keys zoom the board. When zoomed in, drag or use the arrow keys to move around. Press 0 to show the whole board."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts",
+    "openTitle": "Keyboard shortcuts ({{keys}})",
+    "or": "or",
+    "noGameKeys": "This game has no keys of its own. Use Tab to reach its buttons and Enter or Space to press them.",
+    "general": {
+      "title": "General",
+      "close": "Close this list or any other dialog"
+    },
+    "stage": {
+      "title": "Board",
+      "hint": "Zoom keys work while the board or a piece on it has focus. Arrow keys move the board when the board itself has focus: click an empty spot or reach it with Tab.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "wheel": "Zoom with the mouse wheel or a trackpad pinch",
+      "wheelPan": "Move around when zoomed in (Shift moves sideways)",
+      "fit": "Show the whole board",
+      "pan": "Move around the board when zoomed in",
+      "panFast": "Move around in bigger steps"
+    },
+    "hand": {
+      "move": "Move to the previous or next card in your hand",
+      "ends": "Jump to the first or last card in your hand",
+      "title": "Hand",
+      "card": "Pick card {{n}} of your hand",
+      "cards": "Pick a card of your hand by its position, 1 is the leftmost (press again to play it where the game allows)",
+      "reorder": "Move the focused card left or right in your hand"
+    },
+    "keys": {
+      "alt": "Alt",
+      "arrows": "Arrow keys",
+      "cmd": "Cmd",
+      "ctrl": "Ctrl",
+      "end": "End",
+      "enter": "Enter",
+      "escape": "Esc",
+      "home": "Home",
+      "left": "Left arrow",
+      "right": "Right arrow",
+      "shift": "Shift",
+      "space": "Space",
+      "wheel": "Wheel"
+    },
+    "rebindHint": "You can change any key marked here in Settings, Keyboard.",
+    "unset": "Not set",
+    "global": {
+      "help": "Show or hide this list of shortcuts",
+      "chat": "Open or close your messages",
+      "friends": "Open or close the friends list",
+      "settings": "Open settings"
+    }
   },
   "errors": {
     "unauthorized": "You need to log in to do that.",

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/friend_game.json",
+  "title": "FriendGame",
+  "description": "A friend's live game. room_id is present only when the viewer may watch it as a spectator.",
+  "type": "object",
+  "required": ["player_id", "game_id", "watchable"],
+  "properties": {
+    "player_id": { "type": "string" },
+    "game_id": { "type": "string" },
+    "watchable": { "type": "boolean" },
+    "room_id": { "type": "string" }
+  },
+  "additionalProperties": false
+}

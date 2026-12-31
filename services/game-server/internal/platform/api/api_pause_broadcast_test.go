@@ -11,8 +11,8 @@ import (
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
@@ -37,7 +37,7 @@ func TestVotePause_BroadcastSuspendedAtMatchesSession(t *testing.T) {
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
 	lobbySvc := lobby.New(fs, reg)
 	rt := runtime.New(fs, reg, nil, rdb, nil)
-	router := api.NewRouter(lobbySvc, rt, fs, hub, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobbySvc, rt, fs, hub, nil, nil, nil, nil, nil, nil)
 
 	// Seed: two humans in a running session.
 	ownerID := uuid.New()
@@ -99,8 +99,8 @@ func TestVotePause_BroadcastSuspendedAtMatchesSession(t *testing.T) {
 			t.Fatalf("envelope: %v", err)
 		}
 		var event struct {
-			Type    string                 `json:"type"`
-			Payload map[string]any         `json:"payload"`
+			Type    string         `json:"type"`
+			Payload map[string]any `json:"payload"`
 		}
 		raw := env.Data
 		if len(raw) == 0 {

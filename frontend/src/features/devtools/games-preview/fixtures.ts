@@ -24,6 +24,7 @@ export const PREVIEW_SCENARIOS = [
   'ordersTargeting',
   'drawPhase',
   'scoutReturn',
+  'postStates',
   'finalRound',
   'victory',
   'defeat',
@@ -39,6 +40,7 @@ type CommonScenario = Exclude<
   | 'ordersTargeting'
   | 'drawPhase'
   | 'scoutReturn'
+  | 'postStates'
   | 'finalRound'
   | 'victory'
   | 'defeat'
@@ -59,6 +61,7 @@ export const SCENARIO_LABELS: Record<PreviewScenario, string> = {
   ordersTargeting: 'Order targeting',
   drawPhase: 'Draw phase',
   scoutReturn: 'Scout return',
+  postStates: 'Post states',
   finalRound: 'Final round',
   victory: 'Victory',
   defeat: 'Defeat',
@@ -320,6 +323,24 @@ function withHandCounts(f: PreviewFixture<RootAccessState>): PreviewFixture<Root
   return { ...f, state: { ...state, hand_counts } }
 }
 
+/**
+ * The next round of a Root Access fixture, as the server sends it when a
+ * round ends: round + 1, the winner's token added, a fresh deal.
+ */
+export function rootAccessEndRound(state: RootAccessState, winnerId: string): RootAccessState {
+  return {
+    ...state,
+    round: state.round + 1,
+    tokens: { ...state.tokens, [winnerId]: (state.tokens[winnerId] ?? 0) + 1 },
+    round_winner_id: winnerId,
+    last_round_backdoor_bonus_by: [],
+    eliminated: [],
+    protected: [],
+    discard_order: [],
+    discard_piles: emptyPiles(state.players),
+  }
+}
+
 function rootAccessFixture(scenario: CommonScenario): PreviewFixture<RootAccessState> {
   return withHandCounts(rootAccessFixtureRaw(scenario))
 }
@@ -410,7 +431,7 @@ const COMMON_SCENARIOS: readonly CommonScenario[] = [
 
 /** Scenarios each game offers in the preview toolbar. */
 export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
-  rootaccess: COMMON_SCENARIOS,
+  rootaccess: [...COMMON_SCENARIOS, 'roundEnd'],
   tictactoe: COMMON_SCENARIOS,
   centralyard: [
     'start',
@@ -430,6 +451,7 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
     'ordersTargeting',
     'drawPhase',
     'scoutReturn',
+    'postStates',
     'gameOver',
     'opponentTurn',
     'spectator',
@@ -450,6 +472,10 @@ export function getFixture(game: PreviewGame, scenario: PreviewScenario): Previe
     return borderwatchFixture((offered ? scenario : 'mid') as BorderwatchScenario)
   }
   if (game === 'containmentprotocol') return protocolFixture(offered ? scenario : 'mid')
+  // Root Access shows its round summary when the round number goes up, so
+  // the preview starts from "my turn" and then ends the round (see
+  // rootAccessEndRound).
+  if (game === 'rootaccess' && scenario === 'roundEnd') return rootAccessFixture('myTurn')
   // Games without a scenario fall back to their mid-game fixture.
   const s = (GAME_SCENARIOS[game].includes(scenario) ? scenario : 'mid') as CommonScenario
   return game === 'rootaccess' ? rootAccessFixture(s) : ticTacToeFixture(s)

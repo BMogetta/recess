@@ -1,7 +1,7 @@
 import type { Notification, RoomView } from './api'
 import { refreshSession } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
-import type { GameSession } from './schema-generated.zod'
+import type { GameSession, QuickReaction } from './schema-generated.zod'
 import { emitErrorLog } from './telemetry'
 
 export type WsEventType =
@@ -29,6 +29,8 @@ export type WsEventType =
   // Chat
   | 'chat_message'
   | 'chat_message_hidden'
+  // Quick reactions during a game
+  | 'quick_reaction'
   // Direct messages
   | 'dm_received'
   | 'dm_read'
@@ -246,6 +248,7 @@ export type WsEvent =
   | { type: 'spectator_left'; payload: WsPayloadSpectatorCount }
   | { type: 'chat_message'; payload: WsPayloadChatMessage }
   | { type: 'chat_message_hidden'; payload: WsPayloadChatMessageHidden }
+  | { type: 'quick_reaction'; payload: QuickReaction }
   | { type: 'dm_received'; payload: WsPayloadDMReceived }
   | { type: 'dm_read'; payload: WsPayloadDMRead }
   | { type: 'pause_vote_update'; payload: WsPayloadPauseVoteUpdate }
@@ -270,7 +273,7 @@ type SyntheticEventType =
   'ws_connected' | 'ws_reconnecting' | 'ws_disconnected' | 'ws_too_many_tabs'
 
 /**
- * Close codes the client acts on. 4001 and 4003 must match ws-gateway's
+ * Close codes the client acts on. 4001, 4003 and 1012 must match ws-gateway's
  * constants in shared/ws (table in docs/security.md, "WebSocket Gateway").
  */
 export const WsCloseCode = {
@@ -278,6 +281,12 @@ export const WsCloseCode = {
   TokenExpired: 4001,
   /** The session family was revoked (logout, refresh reuse, role change, ban). */
   SessionRevoked: 4003,
+  /**
+   * RFC 6455 Service Restart: the gateway replica is shutting down and spreads
+   * these closes over a short window. The session is fine: reconnect after a
+   * short random delay (another replica answers) and resubscribe.
+   */
+  ServiceRestart: 1012,
   /**
    * RFC 6455 policy violation. ws-gateway does not send it today; a proxy
    * might, so it is handled like an expired token (bounded by
@@ -300,6 +309,11 @@ export const WsCloseCode = {
  * - 4001 / 1008 close: shared token refresh, then an immediate reconnect with
  *   no "reconnecting" event (the user should not notice a token rotation).
  * - 4003 close: the session is gone, so no reconnect; go to /login.
+ * - 1012 close: the replica is draining for a restart. Reconnect after a
+ *   short random delay, without a "reconnecting" event and without counting
+ *   toward MAX_ATTEMPTS; onopen resubscribes the active room and
+ *   ws_connected lets the game refetch its state.
+ * - Any other close after open: counted exponential backoff with jitter.
  * - Close before open (failed handshake): browsers hide the HTTP status, so
  *   a plain GET to the same path reveals it. 401 refreshes, 403 (banned)
  *   stops, 429 (too many sockets for this player) backs off longer without
@@ -318,6 +332,11 @@ export class GatewaySocket {
   private static readonly TOO_MANY_BASE_MS = 10_000
   private static readonly TOO_MANY_MAX_MS = 60_000
   private static readonly TOO_MANY_JITTER_MS = 2000
+  /** Backoff delays are shortened by up to this share, at random. */
+  private static readonly BACKOFF_JITTER = 0.3
+  /** Delay before reconnecting after a 1012 close: MIN plus up to JITTER. */
+  private static readonly RESTART_MIN_MS = 250
+  private static readonly RESTART_JITTER_MS = 2000
   /** Refresh-and-reconnect rounds allowed without a successful open. */
   private static readonly MAX_AUTH_RETRIES = 2
 
@@ -371,6 +390,10 @@ export class GatewaySocket {
         this.endSession()
         return
       }
+      if (e.code === WsCloseCode.ServiceRestart) {
+        this.scheduleRestartReconnect()
+        return
+      }
       if (e.code === WsCloseCode.TokenExpired || e.code === WsCloseCode.PolicyViolation) {
         void this.refreshAndReconnect()
         return
@@ -383,7 +406,18 @@ export class GatewaySocket {
     }
   }
 
-  /** Counted exponential backoff; gives up after MAX_ATTEMPTS. */
+  /**
+   * The gateway replica is restarting. Every client it held gets this close
+   * within a few seconds, so a random delay keeps them from reconnecting in
+   * lockstep. A failed attempt afterwards falls into the normal paths.
+   */
+  private scheduleRestartReconnect() {
+    const delay =
+      GatewaySocket.RESTART_MIN_MS + Math.floor(Math.random() * GatewaySocket.RESTART_JITTER_MS)
+    this.reconnectTimer = setTimeout(() => this.connect(), delay)
+  }
+
+  /** Counted exponential backoff with jitter; gives up after MAX_ATTEMPTS. */
   private scheduleReconnect() {
     this.attemptCount++
     if (this.attemptCount >= GatewaySocket.MAX_ATTEMPTS) {
@@ -398,7 +432,8 @@ export class GatewaySocket {
       return
     }
     this.emitSynthetic('ws_reconnecting')
-    const delay = Math.min(500 * 2 ** (this.attemptCount - 1), GatewaySocket.MAX_BACKOFF_MS)
+    const base = Math.min(500 * 2 ** (this.attemptCount - 1), GatewaySocket.MAX_BACKOFF_MS)
+    const delay = Math.round(base * (1 - GatewaySocket.BACKOFF_JITTER * Math.random()))
     this.reconnectTimer = setTimeout(() => this.connect(), delay)
   }
 

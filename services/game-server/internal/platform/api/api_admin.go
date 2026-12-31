@@ -5,15 +5,15 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/redis/go-redis/v9"
 )
 
 type systemStatsResponse struct {
-	OnlinePlayers     int `json:"online_players"`
-	ActiveRooms       int `json:"active_rooms"`
-	ActiveSessions    int `json:"active_sessions"`
-	TotalPlayers      int `json:"total_players"`
+	OnlinePlayers      int `json:"online_players"`
+	ActiveRooms        int `json:"active_rooms"`
+	ActiveSessions     int `json:"active_sessions"`
+	TotalPlayers       int `json:"total_players"`
 	TotalSessionsToday int `json:"total_sessions_today"`
 }
 

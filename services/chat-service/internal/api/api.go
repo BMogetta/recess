@@ -9,10 +9,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/services/chat-service/internal/store"
+	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/riandyrn/otelchi"
 )
 
 // UserChecker abstracts the gRPC call to user-service that decides whether a
@@ -37,7 +38,8 @@ const (
 // work so a temporarily-disabled chat can still be inspected/cleaned up.
 const FlagChatEnabled = "chat-enabled"
 
-// limiter rate-limits message hides per admin; nil disables it (tests).
+// limiter rate-limits message hides per admin and player writes per player;
+// nil disables it (tests).
 // avatars puts avatars in room message and DM conversation lists; nil
 // serves them without (tests).
 func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource) http.Handler {
@@ -65,23 +67,33 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 
 	sendGate := chatSendGate(flags)
 
+	// prl applies a player's write budget (sharedmw.PlayerRateLimit), keyed
+	// by the authenticated caller.
+	prl := func(action string) func(http.Handler) http.Handler {
+		return limiter.Middleware(sharedmw.PlayerRateLimit(action))
+	}
+
+	// Idempotency-Key on sending a DM, stored in the publisher's Redis; nil
+	// without one (tests), which passes requests through.
+	idem := sharedmw.NewIdempotency(pub.redisClient(), "chat-service").Middleware
+
 	r.Group(func(r chi.Router) {
 		r.Use(authMW)
 
-	// --- Room chat -----------------------------------------------------------
-	r.With(sendGate, validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
-	r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
-	r.Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
-	r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide))).
-		Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
+		// --- Room chat -----------------------------------------------------------
+		r.With(sendGate, prl(sharedmw.PlayerActionRoomMessage), validate("send_room_message.request")).Post("/api/v1/rooms/{roomID}/messages", handleSendRoomMessage(st, pub))
+		r.Get("/api/v1/rooms/{roomID}/messages", handleGetRoomMessages(st, avatars))
+		r.With(prl(sharedmw.PlayerActionReport)).Post("/api/v1/rooms/{roomID}/messages/{messageID}/report", handleReportRoomMessage(st))
+		r.With(requireRole(sharedmw.RoleManager), limiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionMessageHide)), sharedmw.Audited(audit.ActionMessageHidden)).
+			Delete("/api/v1/rooms/{roomID}/messages/{messageID}", handleHideRoomMessage(st, pub))
 
-	// --- Direct messages -----------------------------------------------------
-	r.With(sendGate, validate("send_dm.request")).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
-	r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
-	r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
-	r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
-	r.Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
-	r.With(validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
+		// --- Direct messages -----------------------------------------------------
+		r.With(sendGate, prl(sharedmw.PlayerActionDM), validate("send_dm.request"), idem).Post("/api/v1/players/{playerID}/dm", handleSendDM(st, pub, uc))
+		r.Get("/api/v1/players/{playerID}/dm/conversations", handleListDMConversations(st, avatars))
+		r.Get("/api/v1/players/{playerID}/dm/unread", handleGetUnreadDMCount(st))
+		r.Get("/api/v1/players/{playerID}/dm/{otherPlayerID}", handleGetDMHistory(st, pub))
+		r.With(prl(sharedmw.PlayerActionDMRead)).Post("/api/v1/dm/{messageID}/read", handleMarkDMRead(st, pub))
+		r.With(prl(sharedmw.PlayerActionReport), validate("report_dm.request")).Post("/api/v1/players/{playerID}/dm/{otherPlayerID}/report", handleReportDM(st))
 	}) // end auth group
 
 	return r
@@ -132,7 +144,7 @@ func decodeJSON(r *http.Request, v any) error {
 
 func requireRole(role string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return roleGate(func(w http.ResponseWriter, r *http.Request) {
 			callerRole, ok := sharedmw.RoleFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
@@ -146,6 +158,12 @@ func requireRole(role string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// roleGate is the handler requireRole wraps around a route. It is a named
+// type so route tests can tell admin routes apart by their chain.
+type roleGate func(http.ResponseWriter, *http.Request)
+
+func (g roleGate) ServeHTTP(w http.ResponseWriter, r *http.Request) { g(w, r) }
 
 func hasRole(callerRole, required string) bool {
 	rank := map[string]int{

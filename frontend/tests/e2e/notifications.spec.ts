@@ -26,29 +26,44 @@ function isPendingRequestFrom(n: Notification, fromId: string): boolean {
   )
 }
 
+/** Every notification of the player, read or not, or null if the request failed. */
+async function allNotifications(page: Page, playerId: string): Promise<Notification[] | null> {
+  const r = await page.request.get(
+    `/api/v1/players/${playerId}/notifications?include_read=true&limit=50&offset=0`,
+  )
+  return r.ok() ? (await r.json()).items : null
+}
+
+/**
+ * Ids of the player's notifications right now. Pool players keep notifications
+ * from earlier tests and retries, including pending requests from the same
+ * sender whose friendship was since removed, so a test only counts a
+ * notification that is not in this snapshot.
+ */
+async function notificationIds(page: Page, playerId: string): Promise<Set<string>> {
+  return new Set((await allNotifications(page, playerId))?.map(n => n.id) ?? [])
+}
+
 test.describe('Notifications', () => {
   test('friend request creates notification for addressee', async ({ players }) => {
     const { p1, p2, p1Id, p2Id } = players
 
     await cleanFriendship(p1, p1Id, p2Id)
     await cleanFriendship(p2, p2Id, p1Id)
+    const before = await notificationIds(p2, p2Id)
 
     // P1 sends friend request to P2 via API.
     const res = await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
     expect(res.ok()).toBe(true)
 
-    // Verify notification was created via API (include_read=true to see all).
+    // notification-service stores it asynchronously, after the POST returns.
     await expect
       .poll(
-        async () => {
-          const r = await p2.request.get(
-            `/api/v1/players/${p2Id}/notifications?include_read=true&limit=50&offset=0`,
-          )
-          if (!r.ok()) return false
-          const data = await r.json()
-          return data.items.some((n: Notification) => isPendingRequestFrom(n, p1Id))
-        },
-        { timeout: 10_000, message: 'P2 should have a friend_request notification' },
+        async () =>
+          (await allNotifications(p2, p2Id))?.some(
+            n => !before.has(n.id) && isPendingRequestFrom(n, p1Id),
+          ) ?? false,
+        { timeout: 10_000, message: 'P2 should have a new friend_request notification' },
       )
       .toBe(true)
   })
@@ -58,28 +73,29 @@ test.describe('Notifications', () => {
 
     await cleanFriendship(p1, p1Id, p2Id)
     await cleanFriendship(p2, p2Id, p1Id)
+    const before = await notificationIds(p2, p2Id)
 
     // Send request via API.
-    await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    const res = await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    expect(res.ok()).toBe(true)
 
-    // Poll for the notification (service may need a moment after rebuild).
-    let friendReqNotif: { id: string } | undefined
+    // Wait for the notification this request created: accepting a stale one
+    // from an earlier test would not create this friendship.
+    let newId: string | undefined
     await expect
       .poll(
         async () => {
-          const r = await p2.request.get(
-            `/api/v1/players/${p2Id}/notifications?include_read=true&limit=50&offset=0`,
-          )
-          if (!r.ok()) return false
-          const d = await r.json()
-          friendReqNotif = d.items.find((n: Notification) => isPendingRequestFrom(n, p1Id))
-          return !!friendReqNotif
+          newId = (await allNotifications(p2, p2Id))?.find(
+            n => !before.has(n.id) && isPendingRequestFrom(n, p1Id),
+          )?.id
+          return newId !== undefined
         },
-        { timeout: 10_000, message: 'P2 should have a friend_request notification' },
+        { timeout: 10_000, message: 'P2 should have a new friend_request notification' },
       )
       .toBe(true)
+    if (!newId) throw new Error('no new friend_request notification')
 
-    const acceptRes = await p2.request.post(`/api/v1/notifications/${friendReqNotif.id}/accept`)
+    const acceptRes = await p2.request.post(`/api/v1/notifications/${newId}/accept`)
     expect(acceptRes.ok()).toBe(true)
 
     // Both should now be friends.
@@ -103,23 +119,48 @@ test.describe('Notifications', () => {
     await cleanFriendship(p1, p1Id, p2Id)
     await cleanFriendship(p2, p2Id, p1Id)
 
+    // P2's unread notifications (the default without include_read).
+    const unreadList = async (): Promise<Notification[] | null> => {
+      const r = await p2.request.get(`/api/v1/players/${p2Id}/notifications?limit=50&offset=0`)
+      return r.ok() ? (await r.json()).items : null
+    }
+    // Pool players keep unread notifications from earlier tests and retries,
+    // including pending requests from P1 whose friendship was since removed,
+    // so only a notification that was not there before the POST counts.
+    const before = new Set((await unreadList())?.map(n => n.id) ?? [])
+
     // Send request to create a notification.
-    await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    const res = await p1.request.post(`/api/v1/players/${p1Id}/friends/${p2Id}`)
+    expect(res.ok()).toBe(true)
 
-    // P2's notification badge should show a count > 0.
-    // Reload to pick up the new notification.
-    await p2.reload()
-    await expect(p2.getByTestId('notifications-btn')).toBeVisible({ timeout: 10_000 })
-
-    // The badge text should contain a number (e.g., "1", "2", "9+").
+    // notification-service stores the notification asynchronously, after the
+    // POST returns. Wait until it is in the unread list, so the page load
+    // below fetches it instead of racing it, and keep the unread count: the
+    // badge must show exactly that, not just any digit.
+    let unread = 0
     await expect
       .poll(
         async () => {
-          const text = await p2.getByTestId('notifications-btn').textContent()
-          return text !== null && /\d/.test(text)
+          const items = await unreadList()
+          if (!items) return false
+          unread = items.length
+          return items.some(n => !before.has(n.id) && isPendingRequestFrom(n, p1Id))
         },
-        { timeout: 10_000, message: 'Notification badge should show a count' },
+        { timeout: 10_000, message: 'P2 should have a new unread friend_request notification' },
       )
       .toBe(true)
+
+    // The badge caps at "9+" (the header lists at most 20, all unread).
+    const expected = unread > 9 ? '9+' : String(unread)
+    await p2.reload()
+    const bell = p2.getByTestId('notifications-btn')
+    await expect(bell).toBeVisible({ timeout: 10_000 })
+    // The button's text is its label followed by the badge.
+    await expect
+      .poll(async () => (await bell.textContent())?.match(/(9\+|\d+)\s*$/)?.[1] ?? null, {
+        timeout: 10_000,
+        message: `Notification badge should show ${expected}`,
+      })
+      .toBe(expected)
   })
 })

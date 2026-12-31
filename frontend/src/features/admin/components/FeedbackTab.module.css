@@ -1,0 +1,83 @@
+/* Narrow screens scroll the table sideways instead of the page. */
+.tableScroll {
+  overflow-x: auto;
+}
+
+/* One line per row in the list; the detail view shows the full text. */
+.summary {
+  max-width: 28rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shotTag {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.description {
+  margin: var(--space-4) 0;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.shotLink {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.shot {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.heading:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+  border-radius: var(--radius-md);
+}
+
+/* The description opens the entry: reads as text, behaves as a button. */
+.openBtn {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.openBtn:hover {
+  color: var(--color-interactive);
+  text-decoration: underline;
+}
+
+.openBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.more {
+  align-self: center;
+  margin-top: var(--space-3);
+}

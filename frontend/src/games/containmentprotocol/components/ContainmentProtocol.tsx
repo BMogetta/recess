@@ -2,10 +2,15 @@ import type { TFunction } from 'i18next'
 import { AnimatePresence } from 'motion/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, avatarFromList } from '@/ui/avatar'
-import { CardPile, CardTable, TableCard } from '@/ui/cards'
+import { CardPile, CardTable, TableCard, useHandHotkeys } from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { CONTAINMENT_PROTOCOL_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
 import styles from './ContainmentProtocol.module.css'
 import {
@@ -13,10 +18,13 @@ import {
   clueOptions,
   cluePayload,
   groupDiscard,
+  isPlayable,
+  knownPlayable,
   teamRatingKey,
   turnOrder,
 } from './logic'
 import { ModuleCard, ModuleKnowledge } from './ModuleCard'
+import { containmentProtocolSoundEvents, containmentProtocolSounds } from './sounds'
 import type { ClueChoice, ContainmentProtocolState, HandCard, PlayerInfo } from './types'
 
 interface Props {
@@ -43,6 +51,7 @@ export function ContainmentProtocol({
   players = [],
 }: Props) {
   const { t } = useTranslation()
+  useGameSounds(containmentProtocolSounds, state, containmentProtocolSoundEvents)
   const isSpectator = !state.players.includes(localPlayerId)
   const gameOver = isOver || state.phase === 'game_over'
   const isMyTurn = !isSpectator && !disabled && !gameOver && currentPlayerId === localPlayerId
@@ -51,6 +60,9 @@ export function ContainmentProtocol({
   const [clueTarget, setClueTarget] = useState<string | null>(null)
   const [clue, setClue] = useState<ClueChoice | null>(null)
   const [pending, setPending] = useState(false)
+  // Hints: teammates' cards that extend a stack now, and own cards the
+  // clues prove playable.
+  const hintsOn = useHintsEnabled() && !isSpectator && !gameOver
 
   // A new turn invalidates whatever the player was composing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on every server turn
@@ -116,11 +128,13 @@ export function ContainmentProtocol({
                   {...testId(`cp-hand-${pid}`)}
                 >
                   <header className={styles.playerHeader}>
-                    <Avatar
-                      playerId={pid}
-                      spec={avatarFromList(players.find(p => p.id === pid))}
-                      size='xs'
-                    />
+                    <SeatReaction playerId={pid}>
+                      <Avatar
+                        playerId={pid}
+                        spec={avatarFromList(players.find(p => p.id === pid))}
+                        size='xs'
+                      />
+                    </SeatReaction>
                     <span className={styles.playerName}>
                       {pid === currentPlayerId && (
                         <span className={styles.turnMarker} aria-hidden='true'>
@@ -155,6 +169,7 @@ export function ContainmentProtocol({
                     hand={hand}
                     colors={state.colors}
                     lifted={c => isTarget && preview.includes(c.id)}
+                    hinted={c => hintsOn && isPlayable(state.stacks, c.color, c.value)}
                     renderCard={(c, i) => (
                       <ModuleCard
                         color={c.color}
@@ -163,7 +178,12 @@ export function ContainmentProtocol({
                         colors={state.colors}
                         showKnowledge={false}
                         highlighted={isTarget && preview.includes(c.id)}
-                        label={cardLabel(t, c, i, hand.length, colorName)}
+                        label={withHint(
+                          cardLabel(t, c, i, hand.length, colorName),
+                          hintsOn && isPlayable(state.stacks, c.color, c.value)
+                            ? t('game.hints.playableNow')
+                            : '',
+                        )}
                         testIdValue={`cp-card-${c.id}`}
                       />
                     )}
@@ -254,6 +274,7 @@ export function ContainmentProtocol({
               isCurrent={currentPlayerId === localPlayerId && !gameOver}
               isMyTurn={isMyTurn}
               pending={pending}
+              hints={hintsOn}
               selected={selectedCard}
               onSelect={id => {
                 setSelectedCard(selectedCard === id ? null : id)
@@ -289,11 +310,14 @@ function HandCards({
   hand,
   colors,
   lifted,
+  hinted,
   renderCard,
 }: {
   hand: HandCard[]
   colors: string[]
   lifted: (c: HandCard) => boolean
+  /** Move hints: outline and badge these cards. */
+  hinted?: (c: HandCard) => boolean
   renderCard: (c: HandCard, index: number) => ReactNode
 }) {
   return (
@@ -306,6 +330,7 @@ function HandCards({
             className={styles.handSlot}
             enterFrom={DECK_ANCHOR}
             pose={{ y: lifted(c) ? -6 : 0 }}
+            hint={hinted?.(c) ?? false}
             front={renderCard(c, i)}
             caption={<ModuleKnowledge knowledge={c.knowledge} colors={colors} />}
           />
@@ -313,6 +338,11 @@ function HandCards({
       </AnimatePresence>
     </div>
   )
+}
+
+/** Appends a move hint sentence to a card's accessible name. */
+function withHint(label: string, hint: string): string {
+  return hint ? `${label}. ${hint}` : label
 }
 
 function cardLabel(
@@ -512,6 +542,7 @@ function OwnHand({
   isCurrent,
   isMyTurn,
   pending,
+  hints,
   selected,
   onSelect,
   onPlay,
@@ -524,6 +555,8 @@ function OwnHand({
   isCurrent: boolean
   isMyTurn: boolean
   pending: boolean
+  /** Move hints on: mark the cards the clues prove playable. */
+  hints: boolean
   selected: number | null
   onSelect: (id: number) => void
   onPlay: (id: number) => void
@@ -531,6 +564,24 @@ function OwnHand({
   colorName: ColorName
 }) {
   const discardAllowed = canDiscard(state)
+  // Number keys pick a card by position; confirm and discard act on it.
+  useHandHotkeys(
+    hand.length,
+    index => onSelect(hand[index].id),
+    () => isMyTurn && !pending,
+  )
+  useGameHotkeys('containmentprotocol', [
+    {
+      hotkey: CONTAINMENT_PROTOCOL_HOTKEYS['containmentprotocol.confirm'],
+      run: () => selected !== null && onPlay(selected),
+      enabled: isMyTurn && selected !== null && !pending,
+    },
+    {
+      hotkey: CONTAINMENT_PROTOCOL_HOTKEYS['containmentprotocol.discard'],
+      run: () => selected !== null && onDiscard(selected),
+      enabled: isMyTurn && selected !== null && !pending && discardAllowed,
+    },
+  ])
   return (
     <section
       className={styles.ownHand}
@@ -553,6 +604,7 @@ function OwnHand({
         hand={hand}
         colors={state.colors}
         lifted={c => selected === c.id}
+        hinted={c => hints && knownPlayable(state.stacks, c)}
         renderCard={(c, i) => (
           <ModuleCard
             color={c.color}
@@ -561,7 +613,10 @@ function OwnHand({
             colors={state.colors}
             showKnowledge={false}
             selected={selected === c.id}
-            label={cardLabel(t, c, i, hand.length, colorName)}
+            label={withHint(
+              cardLabel(t, c, i, hand.length, colorName),
+              hints && knownPlayable(state.stacks, c) ? t('game.hints.knownPlayable') : '',
+            )}
             onClick={isMyTurn ? () => onSelect(c.id) : undefined}
             disabled={pending}
             testIdValue={`cp-own-card-${c.id}`}

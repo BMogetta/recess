@@ -1,11 +1,17 @@
-import { request } from '@/lib/api'
-import type { DmConversation, FriendshipView, PlayerSearchResult } from '@/lib/schema-generated.zod'
-import type { AvatarSpec } from '@/ui/avatar'
+import { request, validatedRequest, withIdempotencyKey } from '@/lib/api'
+import {
+  type DmConversation,
+  type FriendshipView,
+  listBlockedPlayersResponseSchema,
+  listFriendGamesResponseSchema,
+  type PlayerSearchResult,
+} from '@/lib/schema-generated.zod'
 
 // Re-export for convenience so consumers don't need to know the source.
 // Preserve existing name casing used by consumers.
 export type {
   DmConversation as DMConversation,
+  FriendGame,
   FriendshipView,
   PlayerSearchResult,
 } from '@/lib/schema-generated.zod'
@@ -25,10 +31,10 @@ export const friends = {
   pending: (playerId: string) => request<FriendshipView[]>(`/players/${playerId}/friends/pending`),
 
   sendRequest: (playerId: string, targetId: string) =>
-    request<unknown>(`/players/${playerId}/friends/${targetId}`, {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }),
+    request<unknown>(
+      `/players/${playerId}/friends/${targetId}`,
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify({}) }),
+    ),
 
   acceptRequest: (playerId: string, requesterId: string) =>
     request<unknown>(`/players/${playerId}/friends/${requesterId}/accept`, {
@@ -49,6 +55,17 @@ export const friends = {
     }),
 }
 
+// --- Friends' games -----------------------------------------------------------
+
+export const friendGames = {
+  /**
+   * The live games of the caller's friends. Friends who hide their online
+   * status are left out; room_id is only set when the caller may watch.
+   */
+  list: (playerId: string) =>
+    validatedRequest(listFriendGamesResponseSchema, `/players/${playerId}/friend-games`),
+}
+
 // --- DM conversations --------------------------------------------------------
 
 export const dmConversations = {
@@ -60,18 +77,13 @@ export { dm } from '@/features/room/api'
 
 // --- Blocks ------------------------------------------------------------------
 
-export interface BlockedPlayer {
-  id: string
-  username: string
-  /**
-   * The avatar the list the player was blocked from carried. Missing when
-   * that place had none; the Settings row then loads it from the profile.
-   */
-  avatar?: AvatarSpec
-  blocked_at: string
-}
+export type { BlockedPlayer } from '@/lib/schema-generated.zod'
 
 export const blocks = {
+  /** The players the caller blocked, newest first. Only the owner may read it. */
+  list: (playerId: string) =>
+    validatedRequest(listBlockedPlayersResponseSchema, `/players/${playerId}/blocks`),
+
   block: (playerId: string, targetId: string) =>
     request<unknown>(`/players/${playerId}/block/${targetId}`, { method: 'POST' }),
 

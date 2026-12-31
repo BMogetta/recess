@@ -4,16 +4,16 @@ package rootaccess
 type CardName string
 
 const (
-	CardBackdoor      CardName = "backdoor"
-	CardPing          CardName = "ping"
-	CardSniffer       CardName = "sniffer"
+	CardBackdoor       CardName = "backdoor"
+	CardPing           CardName = "ping"
+	CardSniffer        CardName = "sniffer"
 	CardBufferOverflow CardName = "buffer_overflow"
-	CardFirewall      CardName = "firewall"
-	CardReboot        CardName = "reboot"
-	CardDebugger      CardName = "debugger"
-	CardSwap          CardName = "swap"
-	CardEncryptedKey  CardName = "encrypted_key"
-	CardRoot          CardName = "root"
+	CardFirewall       CardName = "firewall"
+	CardReboot         CardName = "reboot"
+	CardDebugger       CardName = "debugger"
+	CardSwap           CardName = "swap"
+	CardEncryptedKey   CardName = "encrypted_key"
+	CardRoot           CardName = "root"
 
 	// CardPenaltyLose is a synthetic card used by the turn timer to eliminate
 	// the active player when their turn times out. It is never in the deck and

@@ -36,7 +36,7 @@ func (h *TimerHandlers) HandleTurnTimeout(ctx context.Context, task *asynq.Task)
 	if err != nil {
 		return fmt.Errorf("turn timeout: %w", err)
 	}
-	h.onTimeout(sessionID, p.MoveCount)
+	h.onTimeout(ctx, sessionID, p.MoveCount)
 	return nil
 }
 
@@ -46,7 +46,7 @@ func (h *TimerHandlers) HandleReadyTimeout(ctx context.Context, task *asynq.Task
 	if err != nil {
 		return fmt.Errorf("ready timeout: %w", err)
 	}
-	h.onReadyTimeout(sessionID)
+	h.onReadyTimeout(ctx, sessionID)
 	return nil
 }
 
@@ -64,8 +64,10 @@ func parseTimerPayload(task *asynq.Task) (timerPayload, uuid.UUID, error) {
 
 // onTimeout applies the timeout penalty for the turn identified by moveCount.
 // moveCount is nil only for tasks enqueued before turn timers carried it.
-func (h *TimerHandlers) onTimeout(sessionID uuid.UUID, moveCount *int) {
-	ctx := context.Background()
+// It drops ctx's cancellation: a penalty half applied when the task or the
+// startup context ends would leave the session inconsistent.
+func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, moveCount *int) {
+	ctx = context.WithoutCancel(ctx)
 	session, err := h.st.GetGameSession(ctx, sessionID)
 	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
 		return
@@ -164,8 +166,9 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	slog.Info("turn timer: engine timeout applied", "session_id", session.ID, "timed_out_player", timedOutPlayer, "is_over", result.IsOver)
 }
 
-func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
-	ctx := context.Background()
+// onReadyTimeout drops ctx's cancellation for the same reason as onTimeout.
+func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID) {
+	ctx = context.WithoutCancel(ctx)
 	session, err := h.st.GetGameSession(ctx, sessionID)
 	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
 		return
@@ -216,7 +219,11 @@ func (h *TimerHandlers) onReadyTimeout(sessionID uuid.UUID) {
 		}
 		// Published in every mode, like the other finish paths. rating-service
 		// and user-service treat ended_by=ready_timeout as aborted: not rated.
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players)
+		withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
+		if err != nil {
+			return fmt.Errorf("list withdrawals: %w", err)
+		}
+		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -364,11 +371,18 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 		if s.TurnTimeoutSecs == nil || *s.TurnTimeoutSecs <= 0 {
 			continue
 		}
+		// No turn runs before the ready check completes: the last ready vote
+		// arms the first turn timer. Re-arm the ready timer instead, in case
+		// Redis lost it.
+		if h.svc != nil && !h.svc.sessionStarted(ctx, s) {
+			h.timer.ScheduleReady(s.ID, max(time.Until(s.StartedAt.Add(DefaultReadyTimeout)), 0))
+			continue
+		}
 		remaining := time.Until(s.LastMoveAt.Add(time.Duration(*s.TurnTimeoutSecs) * time.Second))
 		if remaining <= 0 {
 			immediate++
 			moveCount := s.MoveCount
-			go h.onTimeout(s.ID, &moveCount)
+			go h.onTimeout(ctx, s.ID, &moveCount)
 			continue
 		}
 		// Re-arm with what is left of the turn. The full timeout would give
@@ -378,4 +392,3 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 	}
 	slog.Info("turn timer: reschedule pending complete", "rescheduled", rescheduled, "immediate", immediate)
 }
-

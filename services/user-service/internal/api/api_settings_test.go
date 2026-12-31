@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
-	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/services/user-service/internal/store"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 func TestGetPlayerSettings_Defaults(t *testing.T) {
@@ -85,7 +86,8 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`"high_contrast":true,"color_vision":"tritanopia","animation_speed":"none",` +
 		`"dnd_enabled":true,"dnd_start":"23:30","dnd_end":"07:00",` +
 		`"time_zone":"America/Argentina/Buenos_Aires","allow_game_invites":"friends_only",` +
-		`"friends_entry":"header",` +
+		`"friends_entry":"header","hand_card_size":"large",` +
+		`"hand_sort":{"borderwatch":"suit","centralyard":"type","rootaccess":"value"},` +
 		`"emoji_skin_tone":"medium-dark"}`
 	if code := put(valid); code != http.StatusOK {
 		t.Fatalf("valid preferences: got %d, want 200", code)
@@ -95,8 +97,21 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 			t.Errorf("emoji_skin_tone %q: got %d, want 200", tone, code)
 		}
 	}
+	for _, profile := range []string{"classic", "tabletop", "quiet", "off"} {
+		if code := put(fmt.Sprintf(`{"ui_sound_profile":%q}`, profile)); code != http.StatusOK {
+			t.Errorf("ui_sound_profile %q: got %d, want 200", profile, code)
+		}
+	}
 	if code := put(`{"time_zone":""}`); code != http.StatusOK {
 		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
+	}
+	hotkeys := `{"hotkeys":{"global.chat":"Mod+M","hand.card1":"Q","borderwatch.pass":null},` +
+		`"single_key_shortcuts":false}`
+	if code := put(hotkeys); code != http.StatusOK {
+		t.Fatalf("hotkeys: got %d, want 200", code)
+	}
+	if code := put(`{"hotkeys":{}}`); code != http.StatusOK {
+		t.Fatalf("empty hotkeys (all defaults): got %d, want 200", code)
 	}
 
 	for _, body := range []string{
@@ -112,9 +127,24 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"allow_game_invites":"nobody"}`,
 		`{"friends_entry":"sidebar"}`,
 		`{"friends_entry":true}`,
+		`{"hand_card_size":"huge"}`,
+		`{"hand_card_size":1.2}`,
+		`{"hand_sort":{"borderwatch":"random"}}`,
+		`{"hand_sort":{"borderwatch":"manual"}}`,
+		`{"hand_sort":{"Border Watch":"value"}}`,
+		`{"hand_sort":"value"}`,
 		`{"emoji_skin_tone":"tan"}`,
 		`{"emoji_skin_tone":"1F3FD"}`,
 		`{"emoji_skin_tone":3}`,
+		`{"hotkeys":[]}`,
+		`{"hotkeys":{"global.chat":3}}`,
+		`{"hotkeys":{"global.chat":""}}`,
+		`{"hotkeys":{"Global.Chat":"M"}}`,
+		`{"hotkeys":{"chat":"M"}}`,
+		`{"hotkeys":{"global.chat":"` + strings.Repeat("M", 65) + `"}}`,
+		`{"single_key_shortcuts":"no"}`,
+		`{"ui_sound_profile":"loud"}`,
+		`{"ui_sound_profile":true}`,
 	} {
 		if code := put(body); code != http.StatusBadRequest {
 			t.Errorf("%s: got %d, want 400", body, code)

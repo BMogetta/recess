@@ -28,6 +28,8 @@ import (
 
 	"github.com/recess/notification-service/internal/store"
 	"github.com/recess/shared/asynqx"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/events"
 	"github.com/recess/shared/streams"
 	sharedws "github.com/recess/shared/ws"
@@ -85,6 +87,18 @@ func New(rdb *redis.Client, st NotificationCreator, pub Publisher, log *slog.Log
 		c.asynqReady = true
 	}
 	return c
+}
+
+// DeadLetters returns the dead-letter server for the player.banned group and
+// the notification queue (shared/deadletter), and the func that closes its
+// Asynq inspector.
+func (c *Consumer) DeadLetters() (*deadletter.Server, func() error) {
+	inspector := asynq.NewInspector(c.asynqOpts)
+	srv := deadletter.NewServer(
+		[]deadletter.StreamSource{c.banWorker},
+		[]deadletter.TaskQueue{asynqarchive.New(inspector, queueNotification)},
+	)
+	return srv, inspector.Close
 }
 
 // Run blocks until ctx is cancelled. Launches the player.banned Streams worker

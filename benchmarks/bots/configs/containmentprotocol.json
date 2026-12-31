@@ -1,0 +1,8 @@
+{
+  "deals": 20,
+  "seed": 1,
+  "table_size": 3,
+  "configurations": [
+    {"name": "policy", "profile": "medium"}
+  ]
+}

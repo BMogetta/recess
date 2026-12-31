@@ -73,14 +73,17 @@ and in every component that follows these rules.
 | Font size | `data-font-size` | root `font-size` (87.5% / 112.5%), so every `rem` token follows |
 | Accent colour | `data-accent` | `--color-interactive*`, glow, borders; the focus ring is mixed from the accent |
 | Density | `data-density` | `--density`, the multiplier inside every `--space-N` |
-| High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain |
+| Hand card size | `data-hand-size` | `--hand-card-scale` (0.85 / 1 / 1.2), the multiplier the game layouts apply to the own hand's card width (`GameViewport` hand, `GameTable` bottom seat, Containment Protocol's own hand) |
+| High contrast | `data-contrast` | secondary and muted text (7:1), opaque borders (3:1), opaque `--color-bg-overlay`, no grain, no game table vignette, felt edge shade or pool of light (`--color-room-edge`, `--color-felt-edge`, `--color-table-light`) |
 | Colour vision | `data-cvd` | `--color-danger`, `--color-success`, `--color-warning`, `--color-sheet-tint-*` |
 | Animation speed | `data-motion` | `--motion-scale` (1, 0.5, 0); reduce motion maps to 0 too |
 
 `styles/__tests__/preferences-contrast.test.ts` parses `preferences.css` and
 checks, for every theme: accent text and fills at 4.5:1 and the focus ring at
 3:1 for each accent; high contrast text and borders; colour vision palettes
-at 4.5:1 that stay apart when the deficiency is simulated. A new token that
+at 4.5:1 that stay apart when the deficiency is simulated; every text token
+(and each accent) at 4.5:1 on the game table's room and felt, including
+under the full vignette, the shaded felt edge and the pool of light. A new token that
 one of these preferences should move goes into `preferences.css` for all four
 themes, and the test keeps it honest.
 

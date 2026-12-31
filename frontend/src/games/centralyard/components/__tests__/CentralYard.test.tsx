@@ -1,7 +1,10 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { centralYardFixture } from '@/features/devtools/games-preview/centralYardFixtures'
+import { DEFAULT_SETTINGS } from '@/lib/api'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { CentralYard } from '../CentralYard'
 import type { CentralYardState } from '../types'
 
@@ -36,6 +39,40 @@ function hand() {
 }
 
 describe('CentralYard', () => {
+  // Move hints default to on; most cases cover the plain table.
+  beforeEach(() =>
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: false } }),
+  )
+  afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+  it('marks the hand cards that can be sold now when move hints are on', () => {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: true } })
+    renderScenario('sellBonus')
+    const hinted = [...screen.getByTestId('card-hand').querySelectorAll('[data-hint]')]
+    expect(hinted.length).toBeGreaterThan(0)
+    for (const pose of hinted) {
+      expect(pose.querySelector('button')).toHaveAccessibleName(
+        expect.stringContaining('Can be sold now'),
+      )
+    }
+  })
+
+  it('marks no hand card with move hints off', () => {
+    renderScenario('sellBonus')
+    expect(screen.getByTestId('card-hand').querySelector('[data-hint]')).toBeNull()
+  })
+
+  it('offers its own hand sorts and remembers the pick for Central Yard', async () => {
+    const user = userEvent.setup()
+    renderScenario('sellBonus')
+    await user.click(screen.getByTestId('hand-sort-trigger'))
+    const names = screen.getAllByRole('menuitem').map(i => i.textContent?.replace('✓', '').trim())
+    expect(names).toEqual(['As drawn (current)', 'By goods', 'By value', 'Your order'])
+    await user.click(screen.getByRole('menuitem', { name: 'By goods' }))
+    expect(useSettingsStore.getState().settings.hand_sort).toEqual({ centralyard: 'type' })
+    expect(screen.getByTestId('hand-sort-trigger')).toHaveAccessibleName('Sort hand: By goods')
+  })
+
   it('shows the opponent hand as a count and hides bonus values', () => {
     renderScenario('sellBonus')
     expect(screen.getByRole('group', { name: "warden's hand, 2 cards" })).toBeInTheDocument()
@@ -135,17 +172,18 @@ describe('CentralYard', () => {
   it('shows the round summary with the scoring breakdown and dismisses it', async () => {
     const user = userEvent.setup()
     renderScenario('roundEnd')
-    const dialog = screen.getByRole('dialog', { name: 'Round 1 complete' })
-    expect(within(dialog).getByText('you wins the round')).toBeInTheDocument()
+    // The local player is named "you" in the fixture.
+    const dialog = screen.getByRole('dialog', { name: 'Round 1 complete You win the round' })
+    expect(dialog).toHaveAccessibleDescription(/goods stacks ran out/)
     expect(within(dialog).getByText('9 (3 + 6)')).toBeInTheDocument()
     expect(within(dialog).getByText('52')).toBeInTheDocument()
     await user.click(screen.getByTestId('cy-summary-continue'))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows the match result at game over and no action bar', () => {
+  it('leaves the end of the match to the platform summary and shows no action bar', () => {
     renderScenario('gameOver')
-    expect(screen.getByTestId('cy-summary-match')).toHaveTextContent('you wins the match')
+    expect(screen.queryByTestId('cy-round-summary')).not.toBeInTheDocument()
     expect(screen.queryByTestId('cy-actions')).not.toBeInTheDocument()
   })
 
@@ -274,5 +312,39 @@ describe('CentralYard', () => {
       />,
     )
     expect(screen.getByTestId('cy-stall')).toHaveTextContent('1 turn left')
+  })
+})
+
+describe('CentralYard keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('makes the selected play with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.click(market().getAllByRole('button', { name: 'Shivs' })[0])
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_good', slot: 2 })
+  })
+
+  it('does nothing on Enter without a complete selection', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.keyboard('{Enter}')
+    expect(onMove).not.toHaveBeenCalled()
+  })
+
+  it('takes the guards with G', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('start')
+    await user.keyboard('g')
+    expect(onMove).toHaveBeenCalledWith({ action: 'take_guards' })
+  })
+
+  it('selects hand cards by number', async () => {
+    const user = userEvent.setup()
+    renderScenario('sellBonus')
+    await user.keyboard('1')
+    expect(hand().getAllByRole('button', { name: /Selected/ })).toHaveLength(1)
   })
 })

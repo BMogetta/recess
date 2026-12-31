@@ -1,7 +1,10 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { protocolFixture } from '@/features/devtools/games-preview/protocolFixtures'
+import { DEFAULT_SETTINGS } from '@/lib/api'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { ContainmentProtocol } from '../ContainmentProtocol'
 
 function renderScenario(scenario: string, onMove = vi.fn(() => Promise.resolve(true))) {
@@ -21,6 +24,29 @@ function renderScenario(scenario: string, onMove = vi.fn(() => Promise.resolve(t
 }
 
 describe('ContainmentProtocol', () => {
+  afterEach(() => useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } }))
+
+  it('marks teammate cards that extend a stack only while move hints are on', () => {
+    const { fixture, unmount } = renderScenario('mid')
+    const playable = (c: { color: string; value: number }) =>
+      c.value === (fixture.state.stacks[c.color] ?? 0) + 1
+    const hand = Object.entries(fixture.state.hands).find(
+      ([pid, cards]) => pid !== fixture.localPlayerId && cards.some(playable),
+    )
+    expect(hand).toBeDefined()
+    const [pid, cards] = hand as [string, { id: number; color: string; value: number }[]]
+    const card = cards.find(playable) as { id: number }
+    const pose = () => screen.getByTestId(`cp-card-${card.id}`).closest('[data-card-pose]')
+    expect(pose()).toHaveAttribute('data-hint')
+    expect(screen.getByTestId(`cp-card-${card.id}`)).toHaveAccessibleName(/Playable now/)
+    expect(screen.getByTestId(`cp-hand-${pid}`)).toBeInTheDocument()
+    unmount()
+
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS, show_move_hints: false } })
+    renderScenario('mid')
+    expect(pose()).not.toHaveAttribute('data-hint')
+  })
+
   it('shows teammates face up and the own hand face down with its clue knowledge', () => {
     renderScenario('mid')
     const ada = within(screen.getByTestId('cp-hand-p-ada'))
@@ -127,5 +153,25 @@ describe('ContainmentProtocol', () => {
     const pile = within(screen.getByTestId('cp-discard-pile'))
     expect(pile.getByLabelText('Red: 4')).toBeInTheDocument()
     expect(pile.getByLabelText('Green: none')).toBeInTheDocument()
+  })
+})
+
+describe('ContainmentProtocol keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('picks an own card by number and plays it with Enter', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('mid')
+    await user.keyboard('1')
+    expect(screen.getByTestId('cp-own-card-0')).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ action: 'play', card_id: 0 })
+  })
+
+  it('discards with X only when a discard is allowed', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderScenario('start')
+    await user.keyboard('2x')
+    expect(onMove).not.toHaveBeenCalled()
   })
 })

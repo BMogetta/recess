@@ -1,13 +1,12 @@
 // UserService — owned by user-service.
-// Used by: game-server (ban check on login + WS connect,
-//                        mute list for chat filtering,
-//                        friendship status for DM/room join validation)
-//          notification-service (accept friend request on notification action)
+// Used by: notification-service (accept friend request on notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
-//          any service that creates game invites (CanInviteToGame)
+//          any service that creates game invites (CanInviteToGame; none yet)
 //          chat-service (DM permission, CanSendDirectMessage)
 //          game-server, chat-service, rating-service (avatars for the player
 //                        lists they serve, GetAvatars)
+//          game-server (the friends a player may see in a game,
+//                       ListActivityFriends)
 //
 // Read-only RPCs are the common case. Write RPCs are added only when another
 // service needs to mutate user-service state as a side effect of its own
@@ -18,18 +17,9 @@ package user.v1;
 option go_package = "github.com/recess/shared/proto/user/v1;userv1";
 
 service UserService {
-  // CheckBan is called on login and WebSocket connect.
+  // CheckBan is called by ws-gateway before it upgrades a WebSocket.
   // Returns is_banned=false if no active ban exists (not an error).
   rpc CheckBan(CheckBanRequest) returns (CheckBanResponse);
-
-  // GetFriendship returns the relationship status between two players.
-  // Used by game-server to gate DMs (allow_dms=friends_only) and
-  // to prevent blocked players from joining the same room.
-  rpc GetFriendship(GetFriendshipRequest) returns (GetFriendshipResponse);
-
-  // GetMutes returns all player IDs muted by the given player.
-  // Called by game-server on WS connect to populate the in-memory mute set.
-  rpc GetMutes(GetMutesRequest) returns (GetMutesResponse);
 
   // AcceptFriendRequest accepts a pending friend request on behalf of the
   // addressee. Called by notification-service when a friend_request
@@ -47,6 +37,9 @@ service UserService {
   // allow_game_invites=friends_only. Whichever service creates game invites
   // must call it and drop the invite when allowed=false; user-service owns
   // both inputs, so callers never read them directly.
+  // Reserved: no service creates game invites yet (the Settings control for
+  // allow_game_invites stays behind the game-invites-enabled flag). It stays
+  // so the first invite creator has the gate the setting already promises.
   rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse);
 
   // CanSendDirectMessage decides whether sender may send recipient a direct
@@ -62,6 +55,13 @@ service UserService {
   // Callers treat an error as "no avatars" and still serve the list; the
   // frontend then shows the same default.
   rpc GetAvatars(GetAvatarsRequest) returns (GetAvatarsResponse);
+
+  // ListActivityFriends returns, for one player, the accepted friends whose
+  // game activity that player may see (friends who show their online status,
+  // with no block either way), and every player in a block with them either
+  // way. game-server calls it to list the games of a player's friends and to
+  // withhold the Watch action from rooms seating a blocked player.
+  rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriendsResponse);
 }
 
 // --- Ban ---------------------------------------------------------------------
@@ -74,28 +74,6 @@ message CheckBanResponse {
   bool   is_banned  = 1;
   string reason     = 2; // empty if not banned
   string expires_at = 3; // RFC3339; empty if permanent or not banned
-}
-
-// --- Friendship --------------------------------------------------------------
-
-message GetFriendshipRequest {
-  string player_a_id = 1; // UUID
-  string player_b_id = 2; // UUID
-}
-
-message GetFriendshipResponse {
-  string status     = 1; // "none" | "pending" | "accepted" | "blocked"
-  string blocked_by = 2; // UUID of the player who issued the block; empty if not blocked
-}
-
-// --- Mutes -------------------------------------------------------------------
-
-message GetMutesRequest {
-  string player_id = 1; // UUID — returns all players muted BY this player
-}
-
-message GetMutesResponse {
-  repeated string muted_player_ids = 1; // UUIDs
 }
 
 // --- Friendship mutations ----------------------------------------------------
@@ -157,4 +135,15 @@ message GetAvatarsRequest {
 
 message GetAvatarsResponse {
   map<string, AvatarSpec> avatars = 1; // player UUID -> spec
+}
+
+// --- Friend activity ---------------------------------------------------------
+
+message ListActivityFriendsRequest {
+  string player_id = 1; // UUID
+}
+
+message ListActivityFriendsResponse {
+  repeated string friend_ids  = 1; // UUIDs: visible accepted friends
+  repeated string blocked_ids = 2; // UUIDs: a block with player_id either way
 }

@@ -2,11 +2,14 @@ package testutil
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/shared/taskoutbox"
 )
@@ -42,9 +45,15 @@ type FakeStore struct {
 	// by session ID.
 	GameResultPlayers map[uuid.UUID][]store.GameResultPlayer
 
+	// Withdrawals holds each session's withdrawn players, earliest first.
+	Withdrawals map[uuid.UUID][]uuid.UUID
+
 	// Test hooks — when set, these override the default no-op implementations.
 	OnBulkCreateSessionEvents func(ctx context.Context, params []store.CreateSessionEventParams) error
 	OnListSessionEvents       func(ctx context.Context, sessionID uuid.UUID) ([]store.SessionEvent, error)
+	// GameStats is what ListPlayerGameStats returns per player (the real
+	// aggregation is covered by the Postgres store tests).
+	GameStats map[uuid.UUID][]store.PlayerGameStats
 }
 
 func NewFakeStore() *FakeStore {
@@ -328,6 +337,57 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 	return false, nil
 }
 
+func (f *FakeStore) ListPlayersInGame(_ context.Context, playerIDs []uuid.UUID) ([]store.PlayerInGame, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	wanted := make(map[uuid.UUID]bool, len(playerIDs))
+	for _, id := range playerIDs {
+		wanted[id] = true
+	}
+	out := []store.PlayerInGame{}
+	for roomID, players := range f.RoomPlayers {
+		room, ok := f.Rooms[roomID]
+		if !ok || room.Status != store.RoomStatusInProgress {
+			continue
+		}
+		var session *store.GameSession
+		for _, gs := range f.Sessions {
+			if gs.RoomID == roomID && gs.FinishedAt == nil {
+				session = &gs
+				break
+			}
+		}
+		if session == nil {
+			continue
+		}
+		settings := f.RoomSettings[roomID]
+		seated := make([]uuid.UUID, len(players))
+		for i, p := range players {
+			seated[i] = p.PlayerID
+		}
+		mode := session.Mode
+		if settings["session_mode"] == string(store.SessionModeRanked) {
+			mode = store.SessionModeRanked
+		}
+		for _, p := range players {
+			if !wanted[p.PlayerID] || slices.Contains(f.Withdrawals[session.ID], p.PlayerID) {
+				continue
+			}
+			delete(wanted, p.PlayerID)
+			out = append(out, store.PlayerInGame{
+				PlayerID:        p.PlayerID,
+				RoomID:          roomID,
+				GameID:          room.GameID,
+				Mode:            mode,
+				AllowSpectators: settings["allow_spectators"] == "yes",
+				Private:         settings["room_visibility"] == "private",
+				SeatedPlayerIDs: seated,
+			})
+		}
+	}
+	return out, nil
+}
+
 // --- Game sessions -----------------------------------------------------------
 
 func (f *FakeStore) CreateGameSession(
@@ -373,7 +433,8 @@ func (f *FakeStore) GetActiveSessionByRoom(_ context.Context, roomID uuid.UUID) 
 			return gs, nil
 		}
 	}
-	return store.GameSession{}, ErrNotFound
+	// Wraps pgx.ErrNoRows like PGStore, so callers can tell "none" from a failure.
+	return store.GameSession{}, errors.Join(ErrNotFound, pgx.ErrNoRows)
 }
 
 func (f *FakeStore) UpdateSessionState(_ context.Context, id uuid.UUID, state []byte, expectedMoveCount int) error {
@@ -453,6 +514,9 @@ func (f *FakeStore) ListActiveSessions(_ context.Context, playerID uuid.UUID) ([
 	var sessions []store.GameSession
 	for _, gs := range f.Sessions {
 		if gs.FinishedAt != nil || gs.DeletedAt != nil {
+			continue
+		}
+		if slices.Contains(f.Withdrawals[gs.ID], playerID) {
 			continue
 		}
 		for _, rp := range f.RoomPlayers[gs.RoomID] {
@@ -551,6 +615,33 @@ func (f *FakeStore) ListSessionsNeedingTimer(_ context.Context) ([]store.GameSes
 	return result, nil
 }
 
+// ListSessionsOnBotTurn returns active, non-suspended casual sessions whose
+// current player is a bot.
+func (f *FakeStore) ListSessionsOnBotTurn(_ context.Context) ([]store.GameSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var result []store.GameSession
+	for _, gs := range f.Sessions {
+		if gs.FinishedAt != nil || gs.DeletedAt != nil || gs.SuspendedAt != nil || gs.Mode != store.SessionModeCasual {
+			continue
+		}
+		var state struct {
+			CurrentPlayerID string `json:"current_player_id"`
+		}
+		if json.Unmarshal(gs.State, &state) != nil {
+			continue
+		}
+		id, err := uuid.Parse(state.CurrentPlayerID)
+		if err != nil {
+			continue
+		}
+		if p, ok := f.Players[id]; ok && p.IsBot {
+			result = append(result, gs)
+		}
+	}
+	return result, nil
+}
+
 // --- Moves -------------------------------------------------------------------
 
 func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams) (store.Move, error) {
@@ -567,6 +658,25 @@ func (f *FakeStore) RecordMove(_ context.Context, params store.RecordMoveParams)
 	}
 	f.Moves[params.SessionID] = append(f.Moves[params.SessionID], m)
 	return m, nil
+}
+
+func (f *FakeStore) RecordWithdrawal(_ context.Context, sessionID, playerID uuid.UUID, _ int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if slices.Contains(f.Withdrawals[sessionID], playerID) {
+		return errors.New("fakestore: player already withdrawn")
+	}
+	if f.Withdrawals == nil {
+		f.Withdrawals = make(map[uuid.UUID][]uuid.UUID)
+	}
+	f.Withdrawals[sessionID] = append(f.Withdrawals[sessionID], playerID)
+	return nil
+}
+
+func (f *FakeStore) ListWithdrawals(_ context.Context, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.Withdrawals[sessionID]), nil
 }
 
 func (f *FakeStore) ListSessionMoves(_ context.Context, sessionID uuid.UUID, _, _ int) ([]store.Move, error) {
@@ -591,6 +701,10 @@ func (f *FakeStore) GetMoveAt(_ context.Context, sessionID uuid.UUID, moveNumber
 func (f *FakeStore) CreateGameResult(_ context.Context, params store.CreateGameResultParams) (store.GameResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// Mirrors game_results_session_id_key: one result per session.
+	if _, ok := f.GameResults[params.SessionID]; ok {
+		return store.GameResult{}, store.ErrSessionFinished
+	}
 	r := store.GameResult{
 		ID:        uuid.New(),
 		SessionID: params.SessionID,
@@ -618,7 +732,6 @@ func (f *FakeStore) WithTx(_ context.Context, fn func(store.Store) error) error 
 	return fn(f)
 }
 
-
 func (f *FakeStore) GetGameResult(_ context.Context, sessionID uuid.UUID) (store.GameResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -633,6 +746,15 @@ func (f *FakeStore) GetPlayerStats(_ context.Context, playerID uuid.UUID) (store
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return store.PlayerStats{PlayerID: playerID}, nil
+}
+
+func (f *FakeStore) ListPlayerGameStats(_ context.Context, playerID uuid.UUID) ([]store.PlayerGameStats, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if stats, ok := f.GameStats[playerID]; ok {
+		return stats, nil
+	}
+	return []store.PlayerGameStats{}, nil
 }
 
 func (f *FakeStore) ListPlayerHistory(_ context.Context, _ uuid.UUID, _, _ int) ([]store.GameResult, error) {
@@ -800,11 +922,9 @@ func (f *FakeStore) ForceCloseSession(_ context.Context, sessionID uuid.UUID) er
 
 // checkAllVoted es el original — recibe []string, usado para ready players.
 // Compares total vote count (including bots) against total player count.
-// NOTE: The PG store (pg_ready.go) compares array_length(ready_players) against
-// human-only count, which means a bot auto-confirming in a 1v1 with a human
-// triggers consensus before the human votes. This is a known bug in the real DB
-// query that needs a separate fix. The FakeStore intentionally does NOT reproduce
-// this bug to keep existing tests passing — fix both together.
+// The PG store requires every human seat to have voted and ignores bot votes;
+// bots auto-confirm before any human vote, so counting every seat here gives
+// the same result in every flow the runtime has.
 func (f *FakeStore) checkAllVoted(sessionID uuid.UUID, votes []string) bool {
 	gs, ok := f.Sessions[sessionID]
 	if !ok {
@@ -821,20 +941,21 @@ func (f *FakeStore) checkAllVotedByID(sessionID uuid.UUID, votes []uuid.UUID) bo
 	if !ok {
 		return false
 	}
-	humanCount := f.countHumanPlayers(gs.RoomID)
-	return len(votes) >= humanCount
-}
-
-// countHumanPlayers returns the number of non-bot players in a room.
-func (f *FakeStore) countHumanPlayers(roomID uuid.UUID) int {
-	count := 0
-	for _, rp := range f.RoomPlayers[roomID] {
-		p, ok := f.Players[rp.PlayerID]
-		if !ok || !p.IsBot {
-			count++
+	withdrawn := f.Withdrawals[sessionID]
+	counted := 0
+	for _, v := range votes {
+		if !slices.Contains(withdrawn, v) {
+			counted++
 		}
 	}
-	return count
+	humans := 0
+	for _, rp := range f.RoomPlayers[gs.RoomID] {
+		p, ok := f.Players[rp.PlayerID]
+		if (!ok || !p.IsBot) && !slices.Contains(withdrawn, rp.PlayerID) {
+			humans++
+		}
+	}
+	return counted >= humans
 }
 
 // --- Match history -----------------------------------------------------------

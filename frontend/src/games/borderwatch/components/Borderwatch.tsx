@@ -3,21 +3,34 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useMotionScale, useReducedMotionPreference } from '@/hooks/useMotionPreference'
+import { useGameSounds } from '@/lib/sfx'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
-import { type CardEntry, CardHand, CardPile, CardTable, CardZone, OpponentHand } from '@/ui/cards'
-import { Icon } from '@/ui/icons'
-import { GameTable } from '@/ui/layout'
 import {
-  BoardStage,
-  BoardStageControls,
-  type BoardStageHandle,
-  type BoardStageViewInfo,
-} from '@/ui/stage'
+  type CardEntry,
+  CardHand,
+  CardPile,
+  CardTable,
+  CardZone,
+  HandSortMenu,
+  OpponentHand,
+  useHandOrder,
+} from '@/ui/cards'
+import { useHintsEnabled } from '@/ui/hints'
+import { Icon } from '@/ui/icons'
+import { isModalOpen } from '@/ui/isModalOpen'
+import { GameTable } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
+import { useGameHotkeys } from '@/ui/shortcuts'
+import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
+import { BORDERWATCH_HOTKEYS } from '../shortcuts'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
+import { CAPTURE_SECONDS, captureStates, useCaptures } from './captures'
+import { BW_SORT_KEYS, BW_SORT_MODES } from './handSort'
 import {
   ambushPayload,
   canClaim,
@@ -38,6 +51,7 @@ import {
   targetsFor,
   terrainPosts,
 } from './legality'
+import { borderwatchSoundEvents, borderwatchSounds } from './sounds'
 import {
   type BorderwatchState,
   type CardKind,
@@ -126,6 +140,8 @@ export function Borderwatch({
   const cardName = useCardName()
   const topBarSlot = useGameTopBarSlot()
   const ids = useCardIds(state, localPlayerId)
+  const hintsOn = useHintsEnabled()
+  useGameSounds(borderwatchSounds, state, borderwatchSoundEvents)
 
   const isSpectator = !state.players.includes(localPlayerId)
   const self = isSpectator ? (state.players[1] ?? state.players[0]) : localPlayerId
@@ -138,17 +154,6 @@ export function Borderwatch({
   const [pending, setPending] = useState(false)
 
   const [statusRef, statusHeight] = useFloatingHeight<HTMLDivElement>()
-  const stageRef = useRef<BoardStageHandle | null>(null)
-  const [stageView, setStageView] = useState<BoardStageViewInfo | null>(null)
-  const onStageView = (v: BoardStageViewInfo) =>
-    setStageView(prev =>
-      prev &&
-      prev.canZoomIn === v.canZoomIn &&
-      prev.canZoomOut === v.canZoomOut &&
-      prev.fitted === v.fitted
-        ? prev
-        : v,
-    )
 
   const getUsername = (id: string) => players.find(p => p.id === id)?.username ?? id.slice(0, 8)
 
@@ -176,10 +181,10 @@ export function Borderwatch({
   useEffect(() => {
     if (flow.step === 'idle' && returnIds.length === 0) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setFlow(IDLE)
-        setReturnIds([])
-      }
+      // A dialog over the game (shortcuts, rules) takes this Escape to close.
+      if (e.key !== 'Escape' || e.defaultPrevented || isModalOpen()) return
+      setFlow(IDLE)
+      setReturnIds([])
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -198,12 +203,27 @@ export function Borderwatch({
 
   const handEntries: CardEntry<string>[] = ids.hand.map(e => {
     const block = canPlay ? playBlock(state, localPlayerId, e.data) : null
+    // Hints mark every card that can be played now.
+    const hint = hintsOn && canPlay && block === null
     return {
       ...e,
       disabled: block !== null,
-      label: block ? t(`borderwatch.blocked.${block}`) : undefined,
+      hint,
+      label: block
+        ? t(`borderwatch.blocked.${block}`)
+        : hint
+          ? t('game.hints.legalPlay')
+          : undefined,
     }
   })
+
+  // Sorting by kind only matters with order cards in the game.
+  const handOrder = useHandOrder(
+    'borderwatch',
+    handEntries,
+    BW_SORT_KEYS,
+    state.mode === 'orders' ? BW_SORT_MODES : BW_SORT_MODES.filter(m => m !== 'type'),
+  )
 
   function onHandSelect(entry: CardEntry<string> | null) {
     if (returning) {
@@ -244,7 +264,7 @@ export function Borderwatch({
 
   // ---- Board interaction ----------------------------------------------------
 
-  const interaction: BoardInteraction = {}
+  const interaction: BoardInteraction = { hints: hintsOn }
   if (canPlay && flow.step === 'idle') {
     interaction.claim = post =>
       canClaim(state, localPlayerId, post)
@@ -335,6 +355,24 @@ export function Borderwatch({
   })
   const announce = describeLastAction(state.last_action ?? null, getUsername, cardName, t)
 
+  // Securing a post plays its capture on the watchtower (visual only, never
+  // waited on) and is announced in the last action line: a claim names its
+  // post already, other posts secured in the same update are added.
+  const reducedMotion = useReducedMotionPreference()
+  const motionScale = useMotionScale()
+  const captureFeed = useCaptures(state.posts, {
+    lastClaim: state.last_action?.action === 'claim' ? state.last_action.post : undefined,
+    animate: !reducedMotion && motionScale > 0,
+    durationMs: CAPTURE_SECONDS * 1000 * motionScale,
+  })
+  const captureText = captureFeed.announce
+    .map(c =>
+      c.owner === localPlayerId
+        ? t('borderwatch.capture.byYou', { n: c.post + 1 })
+        : t('borderwatch.capture.by', { n: c.post + 1, name: getUsername(c.owner) }),
+    )
+    .join(' ')
+
   const myOrders = state.orders_played[self] ?? 0
   const oppOrders = state.orders_played[opponent] ?? 0
   const ordersMode = state.mode === 'orders'
@@ -368,6 +406,49 @@ export function Borderwatch({
     drawing && !pending && (deck === 'troop' ? state.troop_count : state.order_count) > 0
       ? () => submit(drawPayload(deck, state.phase === 'scout_draw'))
       : undefined
+
+  // ---- Keyboard shortcuts (BORDERWATCH_HOTKEYS) ----------------------------
+
+  const claimPost =
+    canPlay && flow.step === 'idle'
+      ? state.posts.findIndex((_, i) => canClaim(state, localPlayerId, i))
+      : -1
+  // Confirm does what the primary button of the current step does.
+  let confirm: (() => void) | null = null
+  if (returning && returnCards.length === returnCount && !pending) {
+    confirm = () => submit(scoutReturnPayload(returnCards))
+  } else if (canPlay && flow.step === 'card' && selectedKind === 'scout') {
+    confirm = () => submit(scoutPayload())
+  }
+  const drawTroop = deckDraw('troop')
+  const drawOrder = ordersMode ? deckDraw('order') : undefined
+  useGameHotkeys('borderwatch', [
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.confirm'],
+      run: () => confirm?.(),
+      enabled: confirm !== null,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.claim'],
+      run: () => submit(claimPayload(claimPost)),
+      enabled: claimPost >= 0,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.pass'],
+      run: () => submit(passPayload()),
+      enabled: mustPass,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.drawTroop'],
+      run: () => drawTroop?.(),
+      enabled: drawTroop !== undefined,
+    },
+    {
+      hotkey: BORDERWATCH_HOTKEYS['borderwatch.drawOrder'],
+      run: () => drawOrder?.(),
+      enabled: drawOrder !== undefined,
+    },
+  ])
 
   const supply = (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome to the piles
@@ -544,8 +625,9 @@ export function Borderwatch({
         {notes}
       </NotesToggle>
       <div className={styles.statusText}>
+        {/* One live region for both, so neither is dropped when they change together. */}
         <p className={styles.announce} role='status' aria-live='polite' {...testId('bw-announce')}>
-          {announce}
+          {[announce, captureText].filter(Boolean).join(' ')}
         </p>
         {matchOver && (
           <p className={styles.gameOver} role='status' {...testId('bw-game-over')}>
@@ -632,13 +714,10 @@ export function Borderwatch({
         }
         board={
           <BoardStage
-            ref={stageRef}
             label={t('borderwatch.board')}
             maxFitScale={1.4}
             maxZoom={3}
             insets={{ bottom: statusHeight }}
-            controls={false}
-            onViewChange={onStageView}
             tid='bw-stage'
           >
             <Board
@@ -655,15 +734,11 @@ export function Borderwatch({
               getUsername={getUsername}
               interaction={interaction}
               cardIds={ids.board}
+              captures={captureStates(captureFeed)}
             />
           </BoardStage>
         }
-        objects={
-          <>
-            {supply}
-            <BoardStageControls stage={stageRef} view={stageView} tid='bw-stage' />
-          </>
-        }
+        objects={supply}
         bottom={
           <section
             className={styles.seat}
@@ -700,7 +775,7 @@ export function Borderwatch({
                 />
               ) : (
                 <CardHand
-                  cards={handEntries}
+                  cards={handOrder.cards}
                   renderCard={(c, entry) => (
                     <CardFace
                       card={c}
@@ -719,6 +794,16 @@ export function Borderwatch({
                   anchorName={handAnchor(localPlayerId)}
                   renderCaption={caption}
                   emptyLabel={t('borderwatch.handEmpty')}
+                  onReorder={handOrder.reorder}
+                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                  reorderHint={t('game.handSort.reorderNote')}
+                  toolbar={
+                    <HandSortMenu
+                      mode={handOrder.mode}
+                      modes={handOrder.modes}
+                      onChange={handOrder.setMode}
+                    />
+                  }
                 />
               )}
             </div>
@@ -821,7 +906,9 @@ function PlayerPlate({
     <header className={styles.plate}>
       <span className={styles.plateName}>
         <span className={styles.turnDot} aria-hidden='true' />
-        <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        <SeatReaction playerId={playerId}>
+          <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
+        </SeatReaction>
         <span className={styles.playerName}>{name}</span>
         {isTurn && <span className={styles.turnChip}>{t('borderwatch.turn')}</span>}
       </span>

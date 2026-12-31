@@ -110,7 +110,21 @@
 
 .filterGroup {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Audit log filters: two ID fields and three selects that share the row and
+   wrap onto more rows when it is too narrow. */
+.auditFilters {
+  flex: 1 1 32rem;
+}
+
+.auditFilters > * {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+  max-width: 20rem;
 }
 
 /* Add row (emails, bans search) */
@@ -226,6 +240,21 @@
   color: var(--color-text-muted);
 }
 
+/* Feedback triage */
+.statusBadge[data-status="new"] {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+.statusBadge[data-status="seen"] {
+  color: var(--color-text-primary);
+  border-color: var(--color-border-bright);
+}
+
+.statusBadge[data-status="closed"] {
+  color: var(--color-text-muted);
+}
+
 .statusBadge[data-status="waiting"] {
   color: var(--color-warning);
   border-color: var(--color-warning);
@@ -280,6 +309,50 @@
 /* Muted text */
 .muted {
   color: var(--color-text-muted);
+}
+
+.fieldError {
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+
+/* A wide table scrolls inside its own box instead of widening the page. */
+.tableScroll {
+  overflow-x: auto;
+  border-radius: 4px;
+}
+
+.tableScroll:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+/* An ID in a table cell that filters the view by that ID. */
+.idButton {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 0 var(--space-1);
+  cursor: pointer;
+}
+
+.idButton:hover {
+  color: var(--color-interactive);
+  border-color: var(--color-border);
+}
+
+.idButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-focus-ring);
+}
+
+.reasonCell {
+  min-width: 12rem;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
 }
 
 /* Empty state */

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/games/tictactoe"
+	"github.com/recess/game-server/internal/bot/strength"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
@@ -106,6 +108,30 @@ func TestListBotProfiles(t *testing.T) {
 	for _, field := range []string{"name", "iterations", "exploration_c"} {
 		if _, ok := first[field]; !ok {
 			t.Errorf("expected field %q in profile", field)
+		}
+	}
+}
+
+// Each profile carries the rating the committed benchmark measured for it,
+// per game, from the generated strength file.
+func TestListBotProfiles_ListsMeasuredStrength(t *testing.T) {
+	router, _ := newTestRouter(t)
+
+	w := getJSON(t, router, "/api/v1/bots/profiles")
+	var profiles []struct {
+		Name     string                      `json:"name"`
+		Strength map[string]strength.Measure `json:"strength"`
+	}
+	if err := json.NewDecoder(w.Body).Decode(&profiles); err != nil {
+		t.Fatal(err)
+	}
+	want, err := strength.ByProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range profiles {
+		if !maps.Equal(p.Strength, want[p.Name]) {
+			t.Errorf("%s: strength %v, want %v", p.Name, p.Strength, want[p.Name])
 		}
 	}
 }
@@ -521,7 +547,7 @@ func TestVoteResume_WakesBotOnItsTurn(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
 
@@ -577,7 +603,7 @@ func TestRematch_BotFirstWaitsForReady(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
 

@@ -16,6 +16,15 @@
   min-height: 0;
 }
 
+/* A GameTable stands in a quiet room: the page around it, the top bar
+   floating in it, darkening toward the edges (high contrast drops the
+   vignette, preferences.css). Plain on purpose, no texture. */
+.root:has([data-game-table]) {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 55%, transparent 35%, var(--color-room-edge) 100%),
+    var(--color-room);
+}
+
 .panel {
   width: 100%;
   max-width: var(--layout-game-max);
@@ -355,4 +364,14 @@
 .teamResultRating {
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
 }

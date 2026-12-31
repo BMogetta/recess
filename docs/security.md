@@ -236,18 +236,54 @@ included.
 
 `admin.audit_logs`, owned by user-service, is the single audit trail for
 admin actions in every service. Each row has the actor, action, target,
-details, time and `service` (where the action happened). Managers read it at
-`GET /api/v1/admin/audit-logs`, filterable by `service`, `action`,
-`target_type`, `actor` and time. Other services send their rows as
+reason (where the action takes one), details, time and `service` (where the
+action happened). Managers read it at `GET /api/v1/admin/audit-logs`,
+filterable by `actor` (player ID), `target` (target ID), `action`,
+`service`, `target_type` and time; the admin panel's Audit log tab offers
+the actor, target and action filters. Other services send their rows as
 `audit:record` Asynq tasks from a transactional outbox (see
 `shared/contracts.md`); user-service writes them once per `event_id`.
 
-user-service appends its own admin actions directly:
-`ban_issued` (reason, expiry), `ban_lifted`, `report_reviewed` (resolution),
-`role_changed`, `email_added`, `email_removed` and `broadcast_sent` (message,
+Every admin write route is declared with `sharedmw.Audited(action)`
+(`shared/middleware/audit_route.go`, actions from `shared/audit`). The
+handler calls `sharedmw.MarkAuditRecorded` once the record is written;
+a request that succeeds without that mark is logged as an unaudited admin
+action. Each service has a route test (`TestAdminWriteRoutesAreAudited`)
+that walks its router and fails when a write route under `/admin/` or
+behind the role gate lacks the declaration, unless an allowlist names it
+with the reason.
+
+A reason is required, non-blank and at most 500 characters for a ban, an
+unban (`DELETE /api/v1/admin/bans/{banID}`, body `{"reason": "..."}`), a
+role change and a session force-close. A report review records its
+optional resolution as the reason.
+
+user-service records its own admin actions in the transaction of the action
+itself, so neither commits without the other: `ban_issued` (reason, expiry,
+ban ID), `ban_lifted` (reason, the player as target, ban ID), `report_reviewed` (resolution, linked
+ban), `role_changed` (reason, old and new role), `email_added`,
+`email_removed`. `broadcast_sent` changes no row, so its record (message,
 type, and `delivery`: `delivered` when Redis accepted the publish, `failed`
-when it did not and the API answered 503). The row is written after the action; a failed write is logged and
-does not undo the action.
+when it did not and the API answered 503) is written after the publish, and
+`feedback_status_changed` (new status) after the status update; a failed
+write is logged and does not undo the action.
+
+Dead letters (`GET /api/v1/admin/dead-letters`, `POST
+/api/v1/admin/dead-letters/replay` and `/discard`, manager or owner): every
+replay or discard that reaches the owning service is recorded as
+`dead_letter_replayed` or `dead_letter_discarded`, target
+`<service>/<kind>/<source>/<id>`, with no reason (the outcome is the record), `outcome` (`ok`, `failed` when a
+replayed handler failed again, `replayed_not_deleted` when it succeeded but
+the entry is still listed, `not_found`, `invalid`, `unavailable`) and the
+owner's error. The API answers failures with a generic message (409, 404,
+400 or 502); the error itself is only in the audit row and in the listed
+entry. Replays and discards share a per-admin budget of 60 per window
+(`AdminActionDeadLetter`). Requests rejected before reaching the owner (unknown service,
+missing fields) are not recorded. The owners' `deadletter.v1` gRPC servers
+have no authentication of their own, like every internal gRPC server. Each
+listens on a port of its own (game-server :9180 and rating-service :9185 next
+to their other gRPC ports), so the network policy can let only user-service
+reach them.
 
 game-server records a session force-close (`DELETE /api/v1/sessions/{id}`,
 body `{"reason": "..."}`, reason required and at most 500 characters) as
@@ -273,11 +309,12 @@ handshakes (Origin host equal to the request Host), so a page on another site
 cannot open a socket that rides the visitor's cookie. Set `ALLOWED_ORIGINS` in
 every deployed environment.
 
-Room access (participant, or spectator when the room allows it) is checked
-when a socket subscribes to a room, and again when the room publishes
-`player_left`, `owner_changed` or a change of `allow_spectators`. A
-participant socket whose player left the room, or a spectator socket once
-spectators are switched off, is dropped from the room: a player socket gets a
+Room access (participant, or spectator when the spectator rules below allow
+it) is checked when a socket subscribes to a room, and again when the room
+publishes `player_joined`, `player_left`, `owner_changed` or a change of
+`allow_spectators` or `room_visibility`. A participant socket whose player
+left the room, or a spectator socket that no longer passes the spectator
+rules, is dropped from the room: a player socket gets a
 `room_unsubscribed` event and stays open for its player channel (watching
 again means a new `subscribe_room`), a dedicated room socket is closed.
 
@@ -290,6 +327,21 @@ sends (`shared/ws`):
 |------|--------|------|--------|
 | 4001 | `token_expired` | the socket's access token reached `exp` | refresh, reconnect |
 | 4003 | `session_revoked` | `player.session.revoked`: the socket's family was revoked (logout, refresh token reuse, role change), or the player was banned (every socket) | sign in again |
+| 1012 | `service_restart` | the replica is draining on SIGTERM (see below) | reconnect after 250 to 2250 ms, resubscribe |
+
+On SIGTERM a replica drains instead of dropping every socket at once: it
+fails `/readyz` (check `draining`) and answers new handshakes with 503, then
+closes its sockets with 1012, one per slot of `WS_DRAIN_WINDOW_SECONDS`
+(default 10) at a random point of the slot, and exits once it holds none
+(at most 3 seconds after the window, then up to 10 seconds of HTTP
+shutdown). The client reconnects after a random delay without showing
+"reconnecting" and without counting it toward its retry limit; a 503 from a
+replica still in rotation falls into the normal backoff (with jitter). On
+open it resubscribes its room; the game and room pages refetch their state
+on `ws_connected` and again on the `room_subscribed` ack, so events sent
+while the socket was away are picked up. The Pod's termination grace period
+must cover the window plus 20 seconds (30 with the default window, the
+Kubernetes default).
 
 A revocation closes only the sockets of that family, so a logout on one
 device leaves the player's other devices connected; a ban closes them all.
@@ -312,6 +364,9 @@ presence is part of play there.
   (envelope flag `p`), so spectators never receive them. The snapshot a
   participant gets on joining a room lists only that room's players and
   ignores the setting.
+- `GET /api/v1/players/{id}/friend-games` (game-server, owner only) never
+  lists such a friend as playing. The friends panel's "Playing" line and
+  Watch action come from it.
 
 ws-gateway reads the setting from user-service
 (`user.v1.UserService/GetPresenceVisibility`) through a per-replica cache
@@ -322,6 +377,50 @@ grey dot, failing open would expose someone who asked not to be seen.
 Failed lookups are not cached and are counted in
 `recess_ws_presence_visibility_failures_total`. The `presence:{player_id}`
 key itself is written regardless of the setting.
+
+### Watching friends' games
+
+The friends panel lists the live games of the caller's friends from
+`GET /api/v1/players/{id}/friend-games`. game-server serves it only to the
+player in the path (403 otherwise) and takes the friend list from
+user-service (`ListActivityFriends`), which leaves out friends who hide
+their online status and friends in a block with the caller. A game carries
+a `room_id`, and the panel a Watch action, only when the caller may watch
+it: the room allows spectators, is public, is not ranked, seats nobody in a
+block with the caller and does not seat the caller. Otherwise the entry
+names only the game, so the list never hands out the id of a room the caller
+is not meant to watch.
+
+Watch opens the room as an ordinary spectator, so what a spectator receives
+is unchanged: ws-gateway still checks the room on subscribe, and game state
+is filtered per caller as for any spectator. The public, block and
+viewer-seated rules above apply to this list.
+
+### Spectator rules
+
+`game.v1.GameService/IsParticipant` answers `spectators_allowed` for the
+caller, and ws-gateway admits a non-participant only when it is true. It is
+true only when all of these hold:
+
+- the room's `allow_spectators` setting is `yes`;
+- the room is not ranked (`session_mode` setting or active session mode):
+  ranked games are never watched while they run;
+- no seated player is in a block with the caller, in either direction;
+- the room is public, or the caller is a friend of a seated player.
+  Invitations are not consulted: a friendship is the only relation that
+  opens a private room. A friend who hides their online status does not
+  count. The friends panel still offers Watch only for public rooms, so a
+  friend reaches a private room only through a link shared with them.
+
+The block and friend checks come from user-service (`ListActivityFriends`)
+and are made only for non-participants, so a participant's own socket never
+depends on them. `IsParticipant` fails with `Unavailable` (ws-gateway then
+refuses the socket with 503) when it cannot reach user-service, and fails
+when it cannot read the room's session. ws-gateway re-checks spectator
+sockets when `allow_spectators` or `room_visibility` changes and when a
+player joins or leaves the room (`player_joined`, `player_left`,
+`owner_changed`); a spectator whose re-check fails is dropped like one that
+no longer passes.
 
 ## Ownership Checks (Broken Access Control prevention)
 
@@ -339,6 +438,7 @@ Rules:
 - Apply on every handler where `playerID` identifies a private resource (settings, friends, DMs, unread counts)
 - For room-scoped endpoints (`{roomID}`), verify participation via `store.IsRoomParticipant`
 - If a resource is intentionally public (profiles, achievements), document it with a comment
+- Where managers also need access, allow the caller or `hasMinimumRole(r, sharedmw.RoleManager)` (game-server). `GET /api/v1/players/{id}/sessions` (active sessions) is served only to the player and to managers and owners, and returns sessions without their game state
 - Never trust `player_id` from the request body -- always derive from `sharedmw.PlayerIDFromContext` (JWT context)
 
 ## Store-Level Authorization
@@ -370,6 +470,18 @@ All requests go through shared middleware (`shared/middleware/`):
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
 
+## Profiling endpoints
+
+pprof (`/debug/pprof/*`) has no authentication. It lives only on each
+service's internal profiling port (6080 to 6087, `shared/profiling`), never on
+the HTTP port Traefik routes to, and Compose does not publish it. It binds
+loopback unless `PPROF_ADDR` opens it. Heap and goroutine profiles reveal
+code paths and allocation sites, and a CPU profile or trace costs CPU while
+it runs, so a deployment that sets `PPROF_ADDR=:<port>` must also add a
+NetworkPolicy that lets only the profiler reach that port. `cmdline` is not served. Details and the
+checks that guard this: [architecture.md](architecture.md), "Profiling
+(pprof)".
+
 ## Traefik Security Headers
 
 Defined in `infra/traefik/config/security.yml`:
@@ -383,7 +495,7 @@ Defined in `infra/traefik/config/security.yml`:
 
 ## Rate Limiting
 
-Two layers:
+Layers:
 1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
    docker-compose). This is the only limit on `/auth/*`. `/auth/bot-login`
    is not routed through Traefik at all: bot-runner calls auth-service
@@ -419,7 +531,68 @@ Two layers:
    | `role_change` | user-service `PUT /api/v1/admin/players/{id}/role` | 10 |
    | `broadcast` | user-service `POST /api/v1/admin/broadcast` | 5 |
    | `force_close` | game-server `DELETE /api/v1/sessions/{id}` | 20 |
-   | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 | The `rl:auth:` namespace in `shared/redis-keymap.md` is
-   not implemented.
+   | `message_hide` | chat-service `DELETE /api/v1/rooms/{roomID}/messages/{messageID}` | 60 |
+   | `report_review` | user-service `PUT /api/v1/admin/reports/{id}/review` | 120 |
+   | `allowed_email` | user-service `POST /api/v1/admin/allowed-emails`, `DELETE /api/v1/admin/allowed-emails/{email}` | 30 |
+   | `feedback_review` | user-service `PUT /api/v1/admin/feedback/{id}/status` | 120 |
+4. **Per-player write budgets** -- the same token bucket, player-scoped
+   (`sharedmw.PlayerRateLimit`, key `rl:player:{action}:{player_id}`),
+   keyed by the authenticated caller and mounted before request
+   validation, so malformed requests spend tokens too. Past the budget the
+   write answers 429 `rate_limited` with `Retry-After` (seconds until the
+   next token) and `recess_player_action_rate_limited_total{service,action}`
+   grows (no alert: a budget that is too low shows up there and in the
+   `player action rate limited` warning log). The frontend shows a toast
+   for this answer and stays on the page; only the proxy's per-IP 429 goes
+   to `/rate-limited`. Refund and Redis-error behaviour match the admin budgets (a Redis
+   error lets the write through). Routes that share an action share one
+   budget; `report` is shared across user-service and chat-service. Each
+   limit is overridable with `PLAYER_RATE_LIMIT_<ACTION>` (writes per the
+   default window, 0 disables it), and `PLAYER_RATE_LIMITS=off` disables
+   them all (`make up-test` sets it, since the e2e specs reuse a small
+   player pool):
+
+   | Action | Routes | Default |
+   |---|---|---|
+   | `friend_request` | user-service `POST /api/v1/players/{id}/friends/{targetID}` | 20 per hour |
+   | `friendship` | user-service accept, decline and remove friend | 60 per hour |
+   | `block` | user-service `POST` and `DELETE /api/v1/players/{id}/block/{targetID}` | 30 per hour |
+   | `mute` | user-service `POST /api/v1/players/{id}/mute`, `DELETE .../mute/{mutedID}` | 30 per hour |
+   | `profile` | user-service `PUT` profile and avatar | 60 per hour |
+   | `settings` | user-service `PUT /api/v1/players/{id}/settings` | 300 per hour |
+   | `report` | user-service `POST /api/v1/players/{id}/report`; chat-service room message and DM reports | 10 per hour |
+   | `room_message` | chat-service `POST /api/v1/rooms/{roomID}/messages` | 30 per minute |
+   | `dm` | chat-service `POST /api/v1/players/{id}/dm` | 20 per minute |
+   | `dm_read` | chat-service `POST /api/v1/dm/{messageID}/read` | 300 per minute |
+   | `room_create` | game-server `POST /api/v1/rooms` | 10 per 10 minutes |
+   | `room` | game-server join, leave, start, add and remove bot | 60 per minute |
+   | `room_settings` | game-server `PUT /api/v1/rooms/{roomID}/settings/{key}` | 120 per minute |
+   | `session` | game-server ready, surrender, rematch, pause and resume | 60 per minute |
+   | `reaction` | game-server `POST /api/v1/sessions/{id}/reactions` (quick reactions) | 20 per minute |
+   | `queue` | match-service join and leave queue | 30 per minute |
+   | `match_response` | match-service accept and decline match | 30 per minute |
+   | `notification` | notification-service mark read, accept and decline | 120 per minute |
+
+   Every service with an HTTP write API (all but ws-gateway) has a
+   `TestWriteRoutesAreRateLimited` test that walks its
+   router and fails when a POST, PUT, PATCH or DELETE route carries neither
+   a player nor an admin limit. Routes without one are listed in that test
+   with the reason:
+
+   | Route | Why no per-caller limit |
+   |---|---|
+   | auth-service `POST /auth/refresh`, `POST /auth/logout` | No authenticated caller in context; Traefik's per-IP auth limit applies |
+   | auth-service `POST /auth/bot-login` | Internal only, gated by the bot service secret |
+   | game-server `POST /api/v1/sessions/{id}/move` | Per-IP move limit (layer 2); turns pace moves |
+   | game-server `POST .../debug/load-state`, `.../debug/load-scenario` | Mounted only with `TEST_MODE` or `ALLOW_DEBUG_SCENARIOS` |
+   | match-service `DELETE /api/v1/queue/players/{id}/state` | Test-only reset, 404 unless `TEST_MODE=true` |
+   | user-service `POST /api/v1/players/{id}/feedback` | Has its own budget (layer 5 below) with a `feedback_rate_limited` answer the form shows inline |
+
+5. **Player feedback** -- `POST /api/v1/players/{id}/feedback` (user-service)
+   spends one token of a per-player bucket on the same script (key
+   `rl:admin:feedback:{player_id}`), 5 per hour, before schema validation so
+   malformed bodies count too. Past it the route answers 429
+   `feedback_rate_limited` with `Retry-After`, which the form shows inline;
+   it feeds no admin metric or alert. A Redis error lets the request through.
 
 See [api/routing.md](api/routing.md) for per-service rate limit values.

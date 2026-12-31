@@ -26,7 +26,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, reactions)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -93,8 +93,8 @@ blocks nothing.
 The Settings dialog (`src/ui/Settings.tsx`) groups the settings into six
 categories: Appearance (theme, accent, density, friends entry, language, emoji
 skin tone), Accessibility (font, font size, high contrast, color vision,
-animation speed, reduce motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all
-and the volume channels), Notifications (notification toggles and sound, do
+animation speed, reduce motion), Gameplay (move hints, confirm move, timer warning), Sound (mute all,
+the volume channels and the interface sound profile; see [sound.md](sound.md)), Notifications (notification toggles and sound, do
 not disturb with its window and time zone) and Privacy and safety (online
 status, allow DMs, game invites, blocked players). On desktop a sidebar lists
 the categories (arrow keys, Home and End move between them) and the selected
@@ -137,6 +137,34 @@ gzips it, since a new package version gets a new path. frimousse also keeps
 the parsed data in localStorage and checks it against the server with a HEAD
 request (ETag) at most once per browser session.
 
+### Quick reactions
+
+During a game, seated players can send a preset reaction (hello, good game,
+nice move, wow, oops, thanks) from the smile button in the game top bar
+(`ReactionPicker`, a `Menu` from `src/ui/popover`). `useQuickReactions`
+(`src/features/game/hooks/`) posts it to game-server
+(`POST /api/v1/sessions/{id}/reactions`, rate limited per player), listens for
+`quick_reaction` WS events and keeps each sender's latest reaction on screen
+for four seconds; a cooldown after each send (3.5 s, just above the server's
+refill of one every 3 s) keeps the picker from running into the limit. While
+the local player's own reaction is on screen, the picker button shows its
+emoji, so the sender sees it even in games that draw no avatar for their own
+seat (TicTacToe, Containment Protocol). A seat a game does not draw (the
+second player when spectating TicTacToe) shows no bubble. `SeatReaction` (`src/ui/reactions/`) wraps each seat's avatar in
+every game and shows the bubble beside it, hidden from assistive tech; the game
+page announces each reaction in a polite live region instead ("Alice: Good
+game"). Reactions from players the viewer muted or blocked (the same
+user-service lists chat uses) are dropped, and other players' reactions wait
+until both lists have loaded (a failed list is refetched every 15 s). Spectators see reactions but have no picker.
+Reactions have no sound. The `/dev/games` stage has an "Opponents react"
+tool to preview the bubbles.
+
+The hand sort setting (`hand_sort`) maps a card game id to how the player's
+own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only
+the sorts that fit it). `useHandOrder` in `src/ui/cards/` reads and saves it
+from the sort menu above the hand; a drag or keyboard reorder is per table and
+never stored.
+
 The friends entry setting (`friends_entry`: `floating` by default, or
 `header`) picks where friends open from. `FriendsLayer`
 (`src/features/friends/components/FriendsLayer.tsx`, mounted by the root
@@ -152,6 +180,17 @@ at once and closes an open panel, since its anchor is gone. At 640px and
 below, header placement tightens the header icon gaps and visually hides the
 RECESS wordmark so the row still fits a 320px phone.
 
+While the panel is open it polls `GET /api/v1/players/{id}/friend-games`
+every 15 seconds (with presence). A friend in a game gets an accent presence
+dot with a ring and a "Playing <game>" line under their name; when the
+answer carries a `room_id` the row also shows a labelled Watch link, which
+closes the panel and opens `/rooms/<room_id>` (a modified click opens a new
+tab and keeps the panel). A failed refresh shows nobody as playing instead
+of keeping the last answer. The room page then joins as a
+spectator and moves to the running game, as for any spectator. The server
+decides who shows as playing and which games may be watched (see "Watching
+friends' games" in `docs/security.md`).
+
 Each friend row (`FriendItem`) shows one visible action, a chat icon button
 that opens the DM conversation. The avatar and name are a single link to the
 friend's profile, and following it closes the panel. Remove (trash icon) and
@@ -165,6 +204,57 @@ name as one link to their profile (a plain click closes the inbox; a
 modified click opens a new tab and keeps it), and an
 options menu whose block item asks through `ConfirmDialog`. The menu is gone
 once the player is blocked, and focus moves to the back button.
+
+### Keyboard shortcuts
+
+Every rebindable action is declared once with `defineAppHotkeys` from
+`@tanstack/react-hotkeys` (pinned to an exact version) and combined into
+`APP_HOTKEYS` (`src/features/shortcuts/catalog.ts`): global actions
+(`GLOBAL_HOTKEYS` in `src/ui/shortcuts/`), the hand keys (`HAND_HOTKEYS` in
+`src/ui/cards/`), the board stage zoom keys (`STAGE_HOTKEYS` in
+`src/ui/stage/`) and each game's own (`src/games/{game}/shortcuts.ts`). An
+action has a stable id (saved bindings are keyed by it), a default binding, a
+scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta`.
+
+| Scope | Action | Default |
+|---|---|---|
+| global | Show or hide the shortcuts list | `?` |
+| global | Open or close messages | `C` |
+| global | Open or close the friends list | `F` |
+| global | Open settings | `,` |
+| global (fixed) | Close the open dialog or panel | Escape |
+| hand | Pick the card at that position | `1` to `9` |
+| stage | Zoom in, zoom out, show the whole board | `+` or `=`, `-` or `_`, `0` |
+| borderwatch | Confirm the step, claim, pass, draw troop, draw order | Enter or Space, `K`, `P`, `D`, `O` |
+| centralyard | Make the selected play, take the guards | Enter or Space, `G` |
+| rootaccess | Play the selected card | Enter or Space |
+| containmentprotocol | Play, discard the selected card | Enter or Space, `X` |
+| tictactoe | Mark square 1 to 9 (reading order) | `1` to `9` |
+
+Actions register where they live: `useGameHotkeys(scope, bindings)` in each
+game renderer (it activates the game's scope while mounted),
+`useHandHotkeys` in `CardHand` and Containment Protocol's own hand, the
+stage keys in `BoardStage` (targeted at the board, so they fire only with
+focus inside it), help, messages and friends in `GlobalHotkeys` (root
+layout, which also renders the one `ShortcutsOverlay`), settings in
+`AppHeader`. `useActionHotkeys` keeps the library default
+`ignoreInputs: 'auto'` (typing keys stay in text fields, Enter and Space on
+a focused button press it) and disables every action while a modal dialog is
+open, except `?` closing the help it opened. Keys without a rebindable action
+(arrows and Home or End in a hand, the wheel and arrows on the board, Escape)
+are listed from each game's `fixed` shortcuts.
+
+`HotkeysRoot` (root layout) is the `HotkeysProvider`: it passes the player's
+`hotkeys` setting (only the bindings that differ from the defaults, `null`
+for an unbound action) as TanStack's custom hotkeys and saves every change
+back through `usePlayerSettingChange`, so bindings follow the account.
+Settings > Keyboard (`KeyboardBindings`) records the next key combination
+for an action (`useHotkeyRecorder`; Escape cancels, Backspace unbinds),
+refuses one that another action in an overlapping scope uses (TanStack's
+`findConflicts` plus `scopesOverlap`, which adds the shared hand and stage
+scopes to the games that show them; two games never overlap), and resets one
+action or all. Its `single_key_shortcuts` switch suspends every single
+character shortcut (WCAG 2.1.4) while chords with Ctrl or Cmd keep working.
 
 `store.ts` re-exports the domain stores so legacy `import { X } from '@/stores/store'` keeps working; new code should import directly from the specific store.
 

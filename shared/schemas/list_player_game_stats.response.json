@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "list_player_game_stats.response.json",
+  "title": "ListPlayerGameStatsResponse",
+  "description": "GET /api/v1/players/{id}/stats/games (game-server): per game stats, most played first.",
+  "type": "object",
+  "properties": {
+    "player_id": { "type": "string", "format": "uuid" },
+    "games": {
+      "type": "array",
+      "items": { "$ref": "defs/player_game_stats.json" }
+    }
+  },
+  "required": ["player_id", "games"]
+}

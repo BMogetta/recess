@@ -1,14 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HotkeysRoot } from '@/features/shortcuts/HotkeysRoot'
 import { DEFAULT_SETTINGS, type PlayerSettingMap } from '@/lib/api'
 import { i18n } from '@/lib/i18n'
 import { applyPreferences } from '@/lib/preferences'
 import { applySkin, SKINS } from '@/lib/skins'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAppStore } from '@/stores/store'
-import { categorySummaries, Settings } from '../Settings'
+import { defaultAvatarSpec } from '@/ui/avatar'
+import { categorySummaries, Settings, SettingsDialog } from '../Settings'
 import { ToastProvider } from '../Toast'
 
 // ---------------------------------------------------------------------------
@@ -43,6 +45,17 @@ vi.mock('@/lib/api', async importOriginal => {
     },
   }
 })
+
+// The block list comes from user-service; each test sets what it returns.
+const mockListBlocks = vi.fn().mockResolvedValue([])
+const mockUnblock = vi.fn().mockResolvedValue(undefined)
+vi.mock('@/features/friends/api', () => ({
+  blocks: {
+    list: (...args: unknown[]) => mockListBlocks(...args),
+    block: vi.fn(),
+    unblock: (...args: unknown[]) => mockUnblock(...args),
+  },
+}))
 
 vi.mock('@/lib/skins', async importOriginal => {
   const actual = await importOriginal<typeof import('@/lib/skins')>()
@@ -86,6 +99,7 @@ const CATEGORY_NAMES = [
   'Appearance',
   'Accessibility',
   'Gameplay',
+  'Keyboard',
   'Sound',
   'Notifications',
   'Privacy and safety',
@@ -139,7 +153,7 @@ describe('Settings rendering', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument()
   })
 
-  it('lists the six categories in order', () => {
+  it('lists the categories in order', () => {
     renderSettings()
     const names = within(categoryNav())
       .getAllByRole('button')
@@ -187,7 +201,7 @@ describe('category sidebar', () => {
     ['Appearance', ['Theme', 'Layout and language', 'Chat']],
     ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
     ['Gameplay', ['During a match']],
-    ['Sound', ['Output', 'Channels']],
+    ['Sound', ['Output', 'Channels', 'Interface']],
     ['Notifications', ['Notify me about', 'Alerts', 'Quiet hours']],
     ['Privacy and safety', ['Visibility', 'Who can reach you', 'Blocked Players']],
   ])('groups %s under its labels', (category, groups) => {
@@ -271,6 +285,7 @@ describe('categorySummaries', () => {
       appearance: 'Obsidian, Comfortable, English',
       accessibility: 'Text: Medium',
       gameplay: 'Hints on, confirm off, timer on',
+      keyboard: 'Changed keys: 0, single keys on',
       sound: 'Master 100%',
       notifications: '3 of 3 on, sound on',
       privacy: 'DMs: anyone, blocked: 0',
@@ -293,11 +308,14 @@ describe('categorySummaries', () => {
       dnd_start: '23:00',
       dnd_end: '07:30',
       allow_dms: 'friends_only',
+      hotkeys: { 'global.chat': 'M', 'borderwatch.pass': null },
+      single_key_shortcuts: false,
     }
     expect(categorySummaries(s, 2, t)).toEqual({
       appearance: 'Parchment, Compact, Español',
       accessibility: 'Text: Large, high contrast, tritanopia, reduced motion',
       gameplay: 'Hints on, confirm on, timer on',
+      keyboard: 'Changed keys: 2, single keys off',
       sound: 'Muted',
       notifications: 'Quiet 23:00 to 07:30',
       privacy: 'DMs: friends only, blocked: 2',
@@ -313,6 +331,52 @@ describe('categorySummaries', () => {
 // ---------------------------------------------------------------------------
 // Skin controls
 // ---------------------------------------------------------------------------
+
+describe('keyboard category', () => {
+  function renderKeyboard(onClose = vi.fn()) {
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <HotkeysRoot>
+            <SettingsDialog onClose={onClose} />
+          </HotkeysRoot>
+        </ToastProvider>
+      </QueryClientProvider>,
+    )
+    openCategory('Keyboard')
+    return onClose
+  }
+
+  it('turns single-key shortcuts off', () => {
+    renderKeyboard()
+    const toggle = screen.getByTestId('settings-single-key-shortcuts')
+    expect(toggle).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(toggle)
+    expect(useSettingsStore.getState().settings.single_key_shortcuts).toBe(false)
+  })
+
+  it('lists the rebindable actions', () => {
+    renderKeyboard()
+    expect(screen.getByTestId('hotkey-row-global.chat')).toHaveTextContent(
+      'Open or close your messages',
+    )
+    expect(screen.getByTestId('hotkey-row-borderwatch.claim')).toBeInTheDocument()
+  })
+
+  it('Escape while recording cancels the recording, not the dialog', async () => {
+    const onClose = renderKeyboard()
+    fireEvent.click(screen.getByTestId('hotkey-change-global.chat'))
+    expect(screen.getByTestId('hotkey-row-global.chat')).toHaveTextContent('Press a key')
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', code: 'Escape' })
+    await waitFor(() =>
+      expect(screen.getByTestId('hotkey-row-global.chat')).not.toHaveTextContent('Press a key'),
+    )
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByTestId('settings-dialog')).toBeInTheDocument()
+  })
+})
 
 describe('Skin picker', () => {
   it('renders a button for each skin', () => {
@@ -507,6 +571,29 @@ describe('preferences', () => {
     )
   })
 
+  it('persists the interface sound profile chosen under Sound', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    renderAt('Sound')
+    const select = screen.getByRole('combobox', { name: 'Interface sounds' })
+    expect(select).toHaveValue('classic')
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map(o => o.getAttribute('value')),
+    ).toEqual(['classic', 'tabletop', 'quiet', 'off'])
+    await act(async () => {
+      fireEvent.change(select, { target: { value: 'tabletop' } })
+    })
+    expect(useSettingsStore.getState().settings.ui_sound_profile).toBe('tabletop')
+    expect(JSON.parse(localStorage.getItem('tf:settings') ?? '{}').ui_sound_profile).toBe(
+      'tabletop',
+    )
+    expect(playerSettings.update).toHaveBeenLastCalledWith(
+      'player-1',
+      expect.objectContaining({ ui_sound_profile: 'tabletop' }),
+    )
+  })
+
   it('offers every accent of the current theme and applies the chosen one', () => {
     renderSettings()
     for (const name of ['Theme default', 'Rose', 'Teal', 'Azure', 'Violet']) {
@@ -524,6 +611,7 @@ describe('preferences', () => {
   it.each([
     ['Font', 'opendyslexic', 'font_family', 'data-font', 'Accessibility'],
     ['Density', 'compact', 'density', 'data-density', 'Appearance'],
+    ['Hand card size', 'large', 'hand_card_size', 'data-hand-size', 'Appearance'],
     ['Color Vision', 'tritanopia', 'color_vision', 'data-cvd', 'Accessibility'],
     ['Animation Speed', 'fast', 'animation_speed', 'data-motion', 'Accessibility'],
   ] as const)(
@@ -603,5 +691,73 @@ describe('preferences', () => {
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } })
     fireEvent.change(screen.getByLabelText('Until'), { target: { value: '22:00' } })
     expect(screen.getByRole('status')).toHaveTextContent('Start and end are the same time')
+  })
+})
+
+describe('blocked players', () => {
+  it('lists every blocked player from the server after a reload, and unblocks', async () => {
+    // A fresh query cache stands for a reload: nothing was blocked in this
+    // browser session, the list still comes back.
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-bob',
+        username: 'bob',
+        avatar: defaultAvatarSpec('p-bob'),
+        blocked_at: '2026-12-01T00:00:00Z',
+      },
+      {
+        player_id: 'p-eve',
+        username: 'eve',
+        avatar: defaultAvatarSpec('p-eve'),
+        blocked_at: '2026-11-01T00:00:00Z',
+      },
+    ])
+    renderSettings()
+    openCategory('Privacy and safety')
+    expect(await screen.findByTestId('blocked-player-p-bob')).toHaveTextContent('bob')
+    expect(screen.getByTestId('blocked-player-p-eve')).toHaveTextContent('eve')
+    expect(mockListBlocks).toHaveBeenCalledWith('player-1')
+
+    // After the unblock the refetch returns the server's new list.
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-eve',
+        username: 'eve',
+        avatar: defaultAvatarSpec('p-eve'),
+        blocked_at: '2026-11-01T00:00:00Z',
+      },
+    ])
+    fireEvent.click(screen.getByTestId('unblock-btn-p-bob'))
+    await waitFor(() => expect(screen.queryByTestId('blocked-player-p-bob')).toBeNull())
+    expect(mockUnblock).toHaveBeenCalledWith('player-1', 'p-bob')
+    expect(screen.getByTestId('blocked-player-p-eve')).toBeInTheDocument()
+  })
+
+  it('shows the empty state when the server list is empty', async () => {
+    renderSettings()
+    openCategory('Privacy and safety')
+    await waitFor(() => expect(mockListBlocks).toHaveBeenCalled())
+    expect(screen.getByText('No blocked players')).toBeInTheDocument()
+  })
+
+  it('says when the list failed to load and retries', async () => {
+    mockListBlocks.mockRejectedValueOnce(new Error('network'))
+    renderSettings()
+    openCategory('Privacy and safety')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't load your blocked players.",
+    )
+    expect(screen.queryByText('No blocked players')).toBeNull()
+
+    mockListBlocks.mockResolvedValueOnce([
+      {
+        player_id: 'p-bob',
+        username: 'bob',
+        avatar: defaultAvatarSpec('p-bob'),
+        blocked_at: '2026-12-01T00:00:00Z',
+      },
+    ])
+    fireEvent.click(screen.getByTestId('blocked-players-retry'))
+    expect(await screen.findByTestId('blocked-player-p-bob')).toBeInTheDocument()
   })
 })

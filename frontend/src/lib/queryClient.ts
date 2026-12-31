@@ -35,12 +35,16 @@ export const keys = {
   dmHistory: (playerA: string, playerB: string) => ['dm', playerA, playerB, 'history'] as const,
   friends: (playerId: string) => ['friends', playerId] as const,
   friendsPending: (playerId: string) => ['friends', playerId, 'pending'] as const,
+  friendGames: (playerId: string) => ['friends', playerId, 'games'] as const,
   mutes: (playerId: string) => ['mutes', playerId] as const,
   blockedPlayers: (playerId: string) => ['blocked', playerId] as const,
   playerStats: (id: string) => ['players', id, 'stats'] as const,
+  playerRatingHistory: (id: string, gameId: string) =>
+    ['players', id, 'ratings', gameId, 'history'] as const,
   playerMatches: (id: string, offset?: number) => ['players', id, 'matches', offset ?? 0] as const,
   playerProfile: (id: string) => ['players', id, 'profile'] as const,
   playerAchievements: (id: string) => ['players', id, 'achievements'] as const,
   achievementDefinitions: () => ['achievements', 'definitions'] as const,
   capabilities: () => ['capabilities'] as const,
+  queueCooldown: (playerId: string) => ['queue', playerId, 'cooldown'] as const,
 }

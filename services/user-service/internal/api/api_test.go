@@ -81,6 +81,21 @@ func deleteJSONAs(t *testing.T, handler http.Handler, path string, playerID uuid
 	return rec
 }
 
+// deleteBodyAs sends an authenticated DELETE with a JSON body.
+func deleteBodyAs(t *testing.T, handler http.Handler, path string, playerID uuid.UUID, role string, body any) *httptest.ResponseRecorder {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(body); err != nil {
+		t.Fatalf("encode body: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodDelete, path, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	req = withAuth(req, playerID, role)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
 // decodeResponse is a generic helper to unmarshal a JSON response body.
 func decodeResponse[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	t.Helper()

@@ -5,10 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -151,12 +153,26 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 			banID = &parsed
 		}
 
+		// The resolution is the reason of a review; it stays optional because
+		// dismissing an unfounded report needs no explanation.
+		entry := store.AuditEntry{
+			ActorID:    callerID,
+			Action:     audit.ActionReportReviewed,
+			TargetType: "report",
+			TargetID:   reportID.String(),
+		}
+		if req.Resolution != nil {
+			entry.Reason = strings.TrimSpace(*req.Resolution)
+		}
+		if banID != nil {
+			entry.Details = map[string]any{"ban_id": banID.String()}
+		}
 		if err := st.ReviewReport(r.Context(), store.ReviewReportParams{
 			ReportID:   reportID,
 			ReviewedBy: callerID,
 			Resolution: req.Resolution,
 			BanID:      banID,
-		}); err != nil {
+		}, entry); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				writeError(w, http.StatusNotFound, "report not found or already reviewed")
 				return
@@ -168,9 +184,7 @@ func handleReviewReport(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "failed to review report")
 			return
 		}
-		logAudit(r.Context(), st, callerID, "report_reviewed", "report", reportID.String(), map[string]any{
-			"resolution": req.Resolution,
-		})
+		sharedmw.MarkAuditRecorded(r.Context())
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

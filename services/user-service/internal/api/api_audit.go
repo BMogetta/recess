@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	sharedmw "github.com/recess/shared/middleware"
 )
 
 // GET /api/v1/admin/audit-logs
@@ -25,6 +27,13 @@ func handleListAuditLogs(st store.Store) http.HandlerFunc {
 				return
 			}
 			filter.ActorID = &id
+		}
+		if v := q.Get("target"); v != "" {
+			if utf8.RuneCountInString(v) > maxAuditTargetLen {
+				writeError(w, http.StatusBadRequest, "invalid target")
+				return
+			}
+			filter.TargetID = &v
 		}
 		if v := q.Get("service"); v != "" {
 			filter.Service = &v
@@ -77,11 +86,18 @@ func handleListAuditLogs(st store.Store) http.HandlerFunc {
 	}
 }
 
-// logAudit appends an admin action to admin.audit_logs. The action itself
-// already happened, so a failed write is logged instead of failing the
-// request.
-func logAudit(ctx context.Context, st store.Store, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) {
-	if err := st.LogAction(ctx, actorID, action, targetType, targetID, details); err != nil {
-		slog.ErrorContext(ctx, "admin: write audit log", "action", action, "actor_id", actorID, "target_id", targetID, "error", err)
+// maxAuditTargetLen bounds the target filter: target IDs are UUIDs, emails
+// or two UUIDs joined (dm_read), all well under it.
+const maxAuditTargetLen = 320
+
+// logAudit records an admin action that writes no row of its own (a
+// broadcast, which publishes instead). The action already happened, so a
+// failed write is logged instead of failing the request; the Audited route
+// middleware then reports the action as unaudited too.
+func logAudit(ctx context.Context, st store.Store, e store.AuditEntry) {
+	if err := st.LogAction(ctx, e); err != nil {
+		slog.ErrorContext(ctx, "admin: write audit log", "action", e.Action, "actor_id", e.ActorID, "target_id", e.TargetID, "error", err)
+		return
 	}
+	sharedmw.MarkAuditRecorded(ctx)
 }

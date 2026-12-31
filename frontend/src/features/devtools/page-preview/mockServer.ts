@@ -35,8 +35,12 @@ export const ROUTES: Route[] = [
   ['GET', new RegExp(`^/api/v1/players/${id}/dm/${id}$`), () => F.DM_HISTORY],
   ['GET', new RegExp(`^/api/v1/players/${id}/friends/pending$`), () => F.FRIENDS_PENDING],
   ['GET', new RegExp(`^/api/v1/players/${id}/friends$`), () => F.FRIENDS],
+  ['GET', new RegExp(`^/api/v1/players/${id}/friend-games$`), () => F.FRIEND_GAMES],
   ['GET', new RegExp(`^/api/v1/players/${id}/mutes$`), () => []],
+  ['GET', new RegExp(`^/api/v1/players/${id}/blocks$`), () => []],
   ['GET', new RegExp(`^/api/v1/players/${id}/stats$`), () => F.STATS],
+  ['GET', new RegExp(`^/api/v1/players/${id}/stats/games$`), () => F.GAME_STATS],
+  ['GET', new RegExp(`^/api/v1/players/${id}/ratings/${id}/history`), () => F.RATING_HISTORY],
   ['GET', new RegExp(`^/api/v1/players/${id}/profile$`), () => F.PROFILE],
   ['GET', new RegExp(`^/api/v1/players/${id}/matches`), () => F.MATCHES],
   ['GET', new RegExp(`^/api/v1/players/${id}/achievements$`), () => F.ACHIEVEMENTS],
@@ -56,6 +60,8 @@ export const ROUTES: Route[] = [
   ['GET', /^\/api\/v1\/admin\/allowed-emails$/, () => F.ALLOWED_EMAILS],
   ['GET', /^\/api\/v1\/admin\/audit-logs/, () => F.AUDIT_LOGS],
   ['GET', /^\/api\/v1\/admin\/reports/, () => F.REPORTS],
+  ['GET', /^\/api\/v1\/admin\/feedback(\?|$)/, () => F.FEEDBACK],
+  ['GET', /^\/api\/v1\/admin\/dead-letters$/, () => F.DEAD_LETTERS],
 ]
 
 /** Resolves a request to a fixture body, or null when no route matches. */

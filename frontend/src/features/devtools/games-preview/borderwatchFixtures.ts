@@ -30,6 +30,7 @@ type Scenario =
   | 'ordersTargeting'
   | 'drawPhase'
   | 'scoutReturn'
+  | 'postStates'
   | 'gameOver'
   | 'spectator'
 
@@ -207,6 +208,47 @@ function midPosts(): Post[] {
   ]
 }
 
+/**
+ * One post per state, for the post design work (#620): empty, fought over,
+ * claimable by each player, secured by each, and each terrain.
+ */
+const POST_STATES_HAND = [
+  'CRIMSON_2',
+  'CRIMSON_3',
+  'EMERALD_3',
+  'PURPLE_8',
+  'SLATE_6',
+  'PURPLE_4',
+  'ORD_DEFECTOR',
+]
+
+function postStatePosts(): Post[] {
+  return [
+    post([], []),
+    post(['SAPPHIRE_4', 'SAPPHIRE_5'], ['AMBER_2', 'ORD_SQUIRE']),
+    post(['CRIMSON_9', 'CRIMSON_8', 'CRIMSON_7'], ['EMERALD_4', 'EMERALD_5', 'AMBER_6'], {
+      claimableBy: LOCAL_ID,
+    }),
+    post(['SLATE_1', 'AMBER_3', 'PURPLE_2'], ['EMERALD_7', 'EMERALD_8', 'EMERALD_9'], {
+      claimableBy: BOT,
+    }),
+    post(['PURPLE_5', 'PURPLE_6', 'PURPLE_7'], ['SAPPHIRE_1', 'SAPPHIRE_2', 'EMERALD_1'], {
+      owner: LOCAL_ID,
+    }),
+    post(['CRIMSON_1', 'SLATE_3', 'PURPLE_3'], ['AMBER_7', 'AMBER_8', 'AMBER_9'], {
+      owner: BOT,
+    }),
+    post(['SLATE_9'], ['PURPLE_9', 'SAPPHIRE_9'], { blizzard: true }),
+    // The game has one Trench, so terrain on a secured post shares it.
+    post(
+      ['SLATE_8', 'SLATE_7', 'CRIMSON_5', 'SAPPHIRE_8'],
+      ['SLATE_5', 'SAPPHIRE_3', 'SAPPHIRE_6', 'EMERALD_2'],
+      { trench: true, owner: BOT },
+    ),
+    post(['AMBER_4', 'AMBER_5'], []),
+  ]
+}
+
 function mid(): BorderwatchState {
   const hand = [
     'CRIMSON_6',
@@ -317,6 +359,18 @@ export function borderwatchFixture(scenario: Scenario): PreviewFixture<Borderwat
           hands: { [LOCAL_ID]: hand, [BOT]: [] },
           hand_counts: { [LOCAL_ID]: hand.length, [BOT]: 7 },
           last_action: { player_id: LOCAL_ID, action: 'play', card: 'SLATE_5', post: 4 },
+        },
+        LOCAL_ID,
+      )
+    }
+    case 'postStates': {
+      const s = mid()
+      return fixture(
+        {
+          ...s,
+          posts: postStatePosts(),
+          hands: { [LOCAL_ID]: POST_STATES_HAND, [BOT]: [] },
+          last_action: { player_id: BOT, action: 'draw', deck: 'troop' },
         },
         LOCAL_ID,
       )

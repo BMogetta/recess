@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GameOverActions } from '@/features/game/components/GameOverActions'
+import { GameOverPanel } from '@/features/game/components/GameOverPanel'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
-import { TeamResultBanner } from '@/features/game/components/TeamResultBanner'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { teamSummary } from '@/features/game/team-result'
@@ -16,6 +15,13 @@ import type {
   TicTacToeState,
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
+import type { QuickReactionKind } from '@/lib/schema-generated.zod'
+import {
+  QUICK_REACTIONS,
+  ReactionPicker,
+  SeatReactionsProvider,
+  type ShownReaction,
+} from '@/ui/reactions'
 import { testId } from '@/utils/testId'
 import { applyBorderwatchMove, borderwatchOpponentMove } from './borderwatchFixtures'
 import { applyCentralYardMove, centralYardOpponentMove } from './centralYardFixtures'
@@ -31,6 +37,7 @@ import {
   type PreviewFixture,
   type PreviewGame,
   type PreviewScenario,
+  rootAccessEndRound,
   SCENARIO_LABELS,
 } from './fixtures'
 import styles from './GamesPreview.module.css'
@@ -333,6 +340,15 @@ function GameStage({
   const [live, setLive] = useState(false)
   const [rejectNext, setRejectNext] = useState(false)
   const timers = useRef<number[]>([])
+  // Quick reactions stay until the next one, so screenshots are stable.
+  const [reactions, setReactions] = useState<ReadonlyMap<string, ShownReaction>>(() => new Map())
+  const reactionSeq = useRef(0)
+
+  function react(playerId: string, kind: QuickReactionKind) {
+    reactionSeq.current += 1
+    const id = `preview-${reactionSeq.current}`
+    setReactions(prev => new Map(prev).set(playerId, { id, kind }))
+  }
 
   useEffect(() => {
     const pending = timers.current
@@ -340,6 +356,16 @@ function GameStage({
       for (const t of pending) window.clearTimeout(t)
     }
   }, [])
+
+  // Root Access round end: end the fixture's round right after mounting, so
+  // the renderer sees the round number go up and opens its round summary.
+  // Once only: StrictMode runs mount effects twice in development.
+  const roundEnded = useRef(false)
+  useEffect(() => {
+    if (game !== 'rootaccess' || scenario !== 'roundEnd' || roundEnded.current) return
+    roundEnded.current = true
+    setFixture(f => ({ ...f, state: rootAccessEndRound(f.state as RootAccessState, LOCAL_ID) }))
+  }, [game, scenario])
 
   // Bot opponents in the preview: whenever it is not the local player's
   // turn in a live Root Access game, play one card after a short pause.
@@ -503,6 +529,20 @@ function GameStage({
             >
               {rejectNext ? 'Next move will be rejected' : 'Reject next move'}
             </button>
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              onClick={() =>
+                fixture.players
+                  .filter(p => p.id !== fixture.localPlayerId)
+                  .forEach((p, i) => {
+                    react(p.id, QUICK_REACTIONS[(i + 1) % QUICK_REACTIONS.length].kind)
+                  })
+              }
+              {...testId('preview-reactions')}
+            >
+              Opponents react
+            </button>
           </div>
         )}
         <GameTopBar
@@ -516,36 +556,59 @@ function GameStage({
           canPause={!fixture.isOver && !fixture.isSpectator}
           isPausePending={false}
           slotRef={setTopBarSlot}
+          reactions={
+            fixture.isSpectator ? undefined : (
+              <ReactionPicker
+                onPick={kind => react(fixture.localPlayerId, kind)}
+                current={reactions.get(fixture.localPlayerId)}
+                triggerClassName='btn btn-ghost btn-sm'
+              />
+            )
+          }
           onLobby={() => {}}
           onPause={() => {}}
         />
         <div className={gameStyles.boardWrapper}>
           {Renderer && (
             <GameTopBarSlotContext.Provider value={topBarSlot}>
-              <Renderer
-                gameId={game}
-                gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
-                localPlayerId={fixture.localPlayerId}
-                onMove={handleMove}
-                disabled={fixture.disabled}
-                isOver={fixture.isOver}
-                players={fixture.players}
-              />
+              <SeatReactionsProvider value={reactions}>
+                <Renderer
+                  gameId={game}
+                  gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
+                  localPlayerId={fixture.localPlayerId}
+                  onMove={handleMove}
+                  disabled={fixture.disabled}
+                  isOver={fixture.isOver}
+                  players={fixture.players}
+                />
+              </SeatReactionsProvider>
             </GameTopBarSlotContext.Provider>
           )}
         </div>
-        {fixture.isOver && fixture.team && <TeamResultBanner gameId={game} team={fixture.team} />}
         {fixture.isOver && (
-          <GameOverActions
+          <GameOverPanel
+            gameId={game}
+            state={fixture.state}
+            players={fixture.players}
+            localPlayerId={fixture.localPlayerId}
             isSpectator={fixture.isSpectator}
-            isRanked={false}
-            votedRematch={false}
-            rematchVotes={0}
-            totalPlayers={fixture.players.length}
-            isRematchPending={false}
-            onBackToLobby={() => {}}
-            onViewReplay={() => {}}
-            onRematch={() => {}}
+            result={{
+              winnerId: fixture.winnerId,
+              isDraw: !fixture.team && !fixture.winnerId,
+              team: fixture.team ?? null,
+            }}
+            rating={null}
+            actions={{
+              isSpectator: fixture.isSpectator,
+              isRanked: false,
+              votedRematch: false,
+              rematchVotes: 0,
+              totalPlayers: fixture.players.length,
+              isRematchPending: false,
+              onBackToLobby: () => {},
+              onViewReplay: () => {},
+              onRematch: () => {},
+            }}
           />
         )}
       </div>

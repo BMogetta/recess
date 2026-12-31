@@ -1,10 +1,12 @@
+import { HotkeyManager } from '@tanstack/react-hotkeys'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sfx } from '@/lib/sfx'
 import { RootAccess, type RootAccessState } from '../RootAccess'
 
-vi.mock('@/lib/sfx', () => ({
-  sfx: { play: vi.fn() },
+vi.mock('@/lib/sfx/engine', () => ({
+  sfx: { play: vi.fn(), preload: vi.fn() },
 }))
 
 vi.mock('@/stores/roomStore', () => ({
@@ -249,5 +251,107 @@ describe('RootAccess opponent hand size', () => {
   it('falls back to one card between turns when hand_counts is absent', () => {
     renderGame(baseState(LOCAL, OPP))
     expect(opponentCards()).toHaveLength(1)
+  })
+})
+
+describe('RootAccess keyboard shortcuts', () => {
+  afterEach(() => HotkeyManager.resetInstance())
+
+  it('picks a card by number, then plays it with Enter once a target is chosen', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderGame(baseState(LOCAL, OPP))
+    await user.keyboard('1')
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'them' }))
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
+  })
+})
+
+describe('RootAccess sounds', () => {
+  const played = () => vi.mocked(sfx.play).mock.calls.map(([id]) => id)
+
+  beforeEach(() => {
+    vi.mocked(sfx.play).mockClear()
+  })
+
+  it('deals the opening hand, then draws the second card with its animation', () => {
+    vi.useFakeTimers()
+    renderGame(baseState(LOCAL, OPP))
+    expect(played()).toEqual(['card.deal'])
+    act(() => {
+      vi.advanceTimersByTime(350)
+    })
+    expect(played()).toEqual(['card.deal', 'card.draw'])
+    vi.useRealTimers()
+  })
+
+  it('plays the own card as it is sent', async () => {
+    const user = userEvent.setup()
+    renderGame(
+      baseState(LOCAL, OPP),
+      vi.fn(() => Promise.resolve(true)),
+    )
+    vi.mocked(sfx.play).mockClear()
+    await user.click(handCard('BUFFER_OVERFLOW'))
+    await user.click(screen.getByRole('button', { name: 'them' }))
+    await user.click(screen.getByRole('button', { name: /play/i }))
+    expect(played()).toContain('card.play')
+  })
+
+  it("sounds an opponent's discard, a token, and the shuffle of a new round", () => {
+    const state = baseState(LOCAL, OPP)
+    const { rerenderWith } = renderGame(state)
+    vi.mocked(sfx.play).mockClear()
+
+    rerenderWith({ ...state, discard_order: [{ player_id: OPP, card: 'ping' }] })
+    expect(played()).toEqual(['card.discard'])
+
+    vi.mocked(sfx.play).mockClear()
+    rerenderWith({ ...state, round: 2, tokens: { [LOCAL]: 1, [OPP]: 0 } })
+    // The round end slot has no file yet: only the shuffle and the token sound.
+    expect(played().sort()).toEqual(['card.shuffle', 'chip.place'])
+  })
+
+  it('pulls the Debugger cards for the local player only', () => {
+    const state = baseState(LOCAL, OPP)
+    const debugging: RootAccessState = {
+      ...state,
+      phase: 'debugger_pending',
+      debugger_choices: ['ping', 'swap', 'reboot'],
+    }
+    const { rerenderWith } = renderGame(state)
+    vi.mocked(sfx.play).mockClear()
+    rerenderWith(debugging, false, OPP)
+    expect(played()).toEqual([])
+    rerenderWith(state)
+    rerenderWith(debugging)
+    expect(played()).toEqual(['card.pack_pull'])
+  })
+
+  it('stays quiet about a Debugger already up on a reload', () => {
+    renderGame({
+      ...baseState(LOCAL, OPP),
+      phase: 'debugger_pending',
+      debugger_choices: ['ping', 'swap', 'reboot'],
+    })
+    expect(played()).not.toContain('card.pack_pull')
+  })
+
+  it("sounds an opponent's discard that starts a new round's pile", () => {
+    const state = baseState(LOCAL, OPP)
+    const { rerenderWith } = renderGame({
+      ...state,
+      discard_order: [
+        { player_id: LOCAL, card: 'ping' },
+        { player_id: OPP, card: 'swap' },
+      ],
+    })
+    vi.mocked(sfx.play).mockClear()
+    rerenderWith({ ...state, round: 2, discard_order: [{ player_id: OPP, card: 'ping' }] })
+    expect(played()).toContain('card.discard')
   })
 })

@@ -75,6 +75,8 @@ echo "game-server (catchall /api):"
 check     "GET /api/v1/games"             401 GET  "/api/v1/games"
 check     "GET /api/v1/bots/profiles"     401 GET  "/api/v1/bots/profiles"
 check     "GET /api/v1/sessions/{id}"     401 GET  "/api/v1/sessions/$FAKE_UUID"
+# Must not match user-service's .../friends rule.
+check     "GET /api/v1/players/{id}/friend-games" 401 GET "/api/v1/players/$FAKE_UUID/friend-games"
 check     "GET /api/v1/admin/stats"      401 GET  "/api/v1/admin/stats"
 echo ""
 
@@ -92,15 +94,21 @@ check     "GET /api/v1/players/{id}/friends"        401 GET  "/api/v1/players/$F
 check     "GET /api/v1/players/{id}/settings"       401 GET  "/api/v1/players/$FAKE_UUID/settings"
 check     "GET /api/v1/players/search"              401 GET  "/api/v1/players/search?q=test"
 check     "POST /api/v1/players/{id}/block/{tid}"    401 POST "/api/v1/players/$FAKE_UUID/block/$FAKE_UUID"
+check     "GET /api/v1/players/{id}/blocks"         401 GET  "/api/v1/players/$FAKE_UUID/blocks"
 check     "GET /api/v1/players/{id}/achievements"   401 GET  "/api/v1/players/$FAKE_UUID/achievements"
 check     "GET /api/v1/achievements/definitions"    200 GET  "/api/v1/achievements/definitions"
 check     "POST /api/v1/players/{id}/report"        401 POST "/api/v1/players/$FAKE_UUID/report"
+check     "POST /api/v1/players/{id}/feedback"      401 POST "/api/v1/players/$FAKE_UUID/feedback"
 check     "GET /api/v1/admin/players"               401 GET  "/api/v1/admin/players"
 check     "GET /api/v1/admin/allowed-emails"        401 GET  "/api/v1/admin/allowed-emails"
 check     "GET /api/v1/admin/players/{id}/bans"      401 GET  "/api/v1/admin/players/$FAKE_UUID/bans"
 check     "GET /api/v1/admin/reports"               401 GET  "/api/v1/admin/reports"
+check     "GET /api/v1/admin/feedback"              401 GET  "/api/v1/admin/feedback"
 check     "GET /api/v1/admin/audit-logs"            401 GET  "/api/v1/admin/audit-logs"
 check     "POST /api/v1/admin/broadcast"            401 POST "/api/v1/admin/broadcast"
+check     "GET /api/v1/admin/dead-letters"          401 GET  "/api/v1/admin/dead-letters"
+check     "POST /api/v1/admin/dead-letters/replay"  401 POST "/api/v1/admin/dead-letters/replay"
+check     "POST /api/v1/admin/dead-letters/discard" 401 POST "/api/v1/admin/dead-letters/discard"
 echo ""
 
 # -- chat-service (priority 50) -----------------------------------------------
@@ -184,6 +192,36 @@ else
   echo -e "  ${GREEN}✓${NC} GET /metrics does not expose Traefik metrics"
   PASS=$((PASS + 1))
 fi
+# pprof lives only on each service's internal profiling listener (608x),
+# which no router targets and Compose does not publish. Through Traefik,
+# /debug/pprof/ falls to the frontend's SPA fallback and the service prefixes
+# reach main routers that 404 it; neither may ever answer with a profile.
+# No router strips its prefix, so this only catches pprof mounted under a
+# routed prefix; the per-service cmd/server tests guard the main routers.
+# A service run outside Docker binds its pprof port on host loopback, which
+# the port loop below would report: stop it before running this script.
+for path in /debug/pprof/ "/debug/pprof/goroutine?debug=1" /api/debug/pprof/ \
+  /auth/debug/pprof/ /ws/debug/pprof/ /api/v1/queue/debug/pprof/ /api/v1/presence/debug/pprof/; do
+  body=$(curl -s --max-time 5 "$BASE$path" 2>/dev/null || true)
+  if grep -qE 'Types of profiles available|goroutine profile:' <<<"$body"; then
+    echo -e "  ${RED}✗${NC} GET $path serves pprof on the public entrypoint"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} GET $path does not expose pprof"
+    PASS=$((PASS + 1))
+  fi
+done
+check     "GET /api/debug/pprof/ (game-server router)" 404 GET "/api/debug/pprof/"
+for port in 6080 6081 6082 6083 6084 6085 6086 6087; do
+  body=$(curl -s --max-time 2 "http://localhost:$port/debug/pprof/" 2>/dev/null || true)
+  if grep -q 'Types of profiles available' <<<"$body"; then
+    echo -e "  ${RED}✗${NC} pprof port $port is published on the host"
+    FAIL=$((FAIL + 1))
+  else
+    echo -e "  ${GREEN}✓${NC} pprof port $port is not published on the host"
+    PASS=$((PASS + 1))
+  fi
+done
 echo ""
 
 # -- frontend (priority 1) ----------------------------------------------------

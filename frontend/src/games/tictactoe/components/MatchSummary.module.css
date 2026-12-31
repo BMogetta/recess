@@ -1,0 +1,36 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, var(--space-12));
+  grid-auto-rows: var(--space-12);
+  gap: var(--space-1);
+}
+
+.cell {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--color-text-secondary);
+}
+
+/* Winning cells: heavier frame and bold mark, not only a colour change. */
+.cell[data-win] {
+  border: 3px solid var(--color-interactive);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.line {
+  margin: 0;
+  text-align: center;
+}

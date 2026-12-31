@@ -219,14 +219,35 @@ The original text left no questions open, but the implementation needed the read
 
 ---
 
-## 12. Localization
+## 12. Bots
+Bots search with information-set MCTS. The `easy`, `medium`, `hard` and `aggressive` profiles differ in iterations, determinizations and exploration constant, which is what sets their strength (a tournament test checks harder profiles win), and in two personality weights.
+
+**Personality weights.** Aggressiveness and RiskAversion feed the move heuristic, which does two jobs: at the start of a turn it keeps only the best 12 plays, at most 3 per card in hand (and the best 6 Scout Report returns) for the search, and rollouts take its best move, or a random one 12% of the time. The weights therefore change which moves the search looks at, not only how rollouts play. The evaluation of a position ignores them. The heuristic scores every seat with the bot's own weights.
+
+- **Aggressiveness** favours ambitious and Order play: placing a card that keeps a side on course for a Royal Phalanx (+0.4 at 1.0), spending Wild Troops (their penalty drops from 1.0 to 0.6), Blizzard and Trench, Scout Report, Ambush and Defector (+0.3 each), drawing from the Order Deck and keeping Order cards in hand when returning cards (+0.3 each). Placement, terrain and Ambush scores, personality terms included, are then scaled by how much the post matters (1.0 to 1.8, higher next to secured posts and in the centre).
+- **RiskAversion** favours securing posts: completing a side that beats the opponent's full side (+1 at 1.0) or that no opponent completion can beat (+1.5), and it plays Scout Report less (-0.3).
+
+---
+
+## 13. Localization
 Code, identifiers and this document use the English names. The Spanish UI shows the original theme names: Border Post is "Puesto fronterizo", the Troop Deck and Order Deck are "Mazo de tropas" and "Mazo de órdenes", the formations are Falange Real (Royal Phalanx), Trío de Veteranos (Veteran Trio), Estandarte Único (Single Banner), Escuadrón Mixto (Mixed Squad) and Fuerza Bruta (Brute Force), and the Order cards are Campeón de la Guardia (Guard Champion), Vanguardia (Vanguard), Escudero (Squire), Ventisca (Blizzard), Barrizal (Trench), Informe de Explorador (Scout Report), Relevo (Redeploy), Emboscada (Ambush) and Desertor (Defector).
 
 ---
 
-## 13. Card art
+## 14. Card art
 Heraldic. Every card is a record in `frontend/src/games/borderwatch/components/cardData.ts`, drawn by one face per kind:
 - Troops: a pennant hangs from the top-left edge with the value and a small copy of the faction charge (the part that shows when cards cascade on a post), a heater shield shows the faction's arms, the faction name sits on a ribbon and the unit type below it.
 - Each faction has its own field division and charge, so factions never differ by hue alone: Crimson per bend with a sword, Sapphire a chevron with a bow, Emerald per pale with a pine, Amber a fess with a horseshoe, Purple a saltire with a star, Slate quarterly with a hammer.
 - Orders are sealed scrolls with notched corners: kind header, a wax seal with the order's own mark, the name, the effect and a "Sealed order" footer. Wild orders also hang a pennant with the values they stand for.
 - Backs: the troop deck shows a lozenge-diapered field with a central diamond, the order deck a scroll closed with a watchtower seal.
+
+## 14. Border Posts on the board
+Each post marker is a watchtower on the border line, drawn from the post's state by `Watchtower.tsx` (from the `postView` record) with small primitives in `postParts.tsx`. Each state differs by shape or pattern, never by hue alone:
+- **Contested, empty:** a dashed ruin with no flag.
+- **Contested, cards on it:** a bare keep with crossed swords at the gate.
+- **Claimable:** the claimant's flag drawn as a dashed outline, with chevrons on both flanks pointing at the claimant's side (down for the bottom player, up for the opponent). When the viewer can claim, the marker is the claim button.
+- **Secured by the bottom player:** solid walls in the accent colour, a swallow-tailed pennant and the portcullis down.
+- **Secured by the opponent:** hatched walls in the danger colour, a square banner, and the number on a plate.
+- **Terrain:** Blizzard adds a snowflake badge (top left) and snowcaps, Trench a ditch badge (top right) and a moat, with the same glyphs as the order seals.
+
+On compact tables the board column narrows; below 96px the drawing (its own `bw-post` size container) drops the portcullis, swords and snowcaps and draws the number, walls, flag and chevrons bolder, so every state still reads on a phone. Screen readers get each post's state, claimant and terrain from the post group's label and the marker's label; the hover or focus tooltip shows the same text.

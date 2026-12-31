@@ -455,6 +455,58 @@ func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) 
 	return exists, nil
 }
 
+// ListPlayersInGame reports the live game of each of playerIDs. A room counts
+// as ranked when either its session or its session_mode setting says so. A
+// player who withdrew from the session is no longer in it, but stays in the
+// seated list, so a withdrawn viewer still cannot watch their own table.
+func (s *PGStore) ListPlayersInGame(ctx context.Context, playerIDs []uuid.UUID) ([]PlayerInGame, error) {
+	if len(playerIDs) == 0 {
+		return []PlayerInGame{}, nil
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT DISTINCT ON (rp.player_id)
+		        rp.player_id, r.id, r.game_id, gs.mode,
+		        COALESCE(sm.value, ''), COALESCE(sp.value, ''), COALESCE(vis.value, ''),
+		        ARRAY(SELECT o.player_id FROM room_players o WHERE o.room_id = r.id ORDER BY o.seat)
+		   FROM room_players rp
+		   JOIN rooms r ON r.id = rp.room_id
+		   JOIN game_sessions gs ON gs.room_id = r.id
+		   LEFT JOIN room_settings sm ON sm.room_id = r.id AND sm.key = 'session_mode'
+		   LEFT JOIN room_settings sp ON sp.room_id = r.id AND sp.key = 'allow_spectators'
+		   LEFT JOIN room_settings vis ON vis.room_id = r.id AND vis.key = 'room_visibility'
+		  WHERE rp.player_id = ANY($1)
+		    AND r.status = 'in_progress' AND r.deleted_at IS NULL
+		    AND gs.finished_at IS NULL AND gs.deleted_at IS NULL
+		    AND NOT EXISTS (
+		        SELECT 1 FROM session_withdrawals sw
+		        WHERE sw.session_id = gs.id AND sw.player_id = rp.player_id)
+		  ORDER BY rp.player_id, gs.started_at DESC`,
+		playerIDs,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListPlayersInGame: %w", err)
+	}
+	defer rows.Close()
+
+	out := []PlayerInGame{}
+	for rows.Next() {
+		var g PlayerInGame
+		var mode, sessionMode, allowSpectators, visibility string
+		if err := rows.Scan(&g.PlayerID, &g.RoomID, &g.GameID, &mode,
+			&sessionMode, &allowSpectators, &visibility, &g.SeatedPlayerIDs); err != nil {
+			return nil, fmt.Errorf("ListPlayersInGame scan: %w", err)
+		}
+		g.Mode = SessionMode(mode)
+		if sessionMode == string(SessionModeRanked) {
+			g.Mode = SessionModeRanked
+		}
+		g.AllowSpectators = allowSpectators == "yes"
+		g.Private = visibility == "private"
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 func (s *PGStore) ListRoomPlayers(ctx context.Context, roomID uuid.UUID) ([]RoomPlayer, error) {
 	rows, err := s.db().Query(ctx,
 		`SELECT room_id, player_id, seat, joined_at
@@ -623,6 +675,9 @@ func (s *PGStore) ListActiveSessions(ctx context.Context, playerID uuid.UUID) ([
 		 WHERE rp.player_id = $1
 		   AND gs.finished_at IS NULL
 		   AND gs.deleted_at IS NULL
+		   AND NOT EXISTS (
+		       SELECT 1 FROM session_withdrawals sw
+		       WHERE sw.session_id = gs.id AND sw.player_id = $1)
 		 ORDER BY gs.started_at DESC`,
 		playerID,
 	)
@@ -728,6 +783,31 @@ func (s *PGStore) RecordMove(ctx context.Context, params RecordMoveParams) (Move
 	return m, nil
 }
 
+func (s *PGStore) RecordWithdrawal(ctx context.Context, sessionID, playerID uuid.UUID, moveNumber int) error {
+	if _, err := s.db().Exec(ctx,
+		`INSERT INTO session_withdrawals (session_id, player_id, move_number) VALUES ($1, $2, $3)`,
+		sessionID, playerID, moveNumber,
+	); err != nil {
+		return fmt.Errorf("RecordWithdrawal: %w", err)
+	}
+	return nil
+}
+
+func (s *PGStore) ListWithdrawals(ctx context.Context, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db().Query(ctx,
+		`SELECT player_id FROM session_withdrawals WHERE session_id = $1 ORDER BY move_number`,
+		sessionID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListWithdrawals: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("ListWithdrawals: %w", err)
+	}
+	return ids, nil
+}
+
 func (s *PGStore) ListSessionMoves(ctx context.Context, sessionID uuid.UUID, limit, offset int) ([]Move, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
@@ -807,6 +887,14 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 		in.outcome, in.score, in.maxScore,
 	)
 	if err := row.Scan(&gr.ID, &gr.SessionID, &gr.GameID, &gr.WinnerID, &gr.IsDraw, &gr.EndedBy, &gr.DurationSecs, &gr.CreatedAt); err != nil {
+		if isResultExists(err) {
+			// The session already has its result: another finish path won.
+			// The statement failed, so the caller's transaction is aborted;
+			// every finish path rolls back on this error. Matching the
+			// constraint error, not ON CONFLICT, keeps the insert working on a
+			// database the migration has not reached yet.
+			return GameResult{}, fmt.Errorf("CreateGameResult: %w", ErrSessionFinished)
+		}
 		return GameResult{}, fmt.Errorf("CreateGameResult insert result: %w", err)
 	}
 	gr.Team = in.result()
@@ -830,6 +918,12 @@ func (s *PGStore) CreateGameResult(ctx context.Context, params CreateGameResultP
 	return gr, nil
 }
 
+// isResultExists reports whether err is the unique violation of
+// game_results_session_id_key: the session already has a result.
+func isResultExists(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "game_results_session_id_key"
+}
 
 // teamColumns maps the nullable team_* columns of game_results. They are all
 // NULL for competitive games and all set for cooperative ones.
@@ -879,6 +973,76 @@ func (s *PGStore) GetPlayerStats(ctx context.Context, playerID uuid.UUID) (Playe
 		return PlayerStats{}, fmt.Errorf("GetPlayerStats: %w", err)
 	}
 	return ps, nil
+}
+
+// ListPlayerGameStats computes each game's totals and win streaks in one
+// query. Streaks use gaps and islands: within a game, the row number over all
+// competitive results minus the row number among wins is constant across a
+// run of consecutive wins, so grouping wins by it yields each run. The
+// current streak is the run that holds the newest competitive result.
+func (s *PGStore) ListPlayerGameStats(ctx context.Context, playerID uuid.UUID) ([]PlayerGameStats, error) {
+	rows, err := s.pool.Query(ctx, `
+		WITH results AS (
+		    SELECT gr.game_id, grp.outcome, gr.created_at, gr.id
+		    FROM game_result_players grp
+		    JOIN game_results gr ON gr.id = grp.result_id
+		    WHERE grp.player_id = $1 AND grp.outcome <> 'aborted'
+		),
+		competitive AS (
+		    SELECT game_id, outcome,
+		           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY created_at DESC, id DESC) AS recency,
+		           ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY created_at, id)
+		             - ROW_NUMBER() OVER (PARTITION BY game_id, outcome = 'win' ORDER BY created_at, id) AS island
+		    FROM results
+		    WHERE outcome <> 'cooperative'
+		),
+		streaks AS (
+		    SELECT game_id, COUNT(*) AS len, MIN(recency) AS newest
+		    FROM competitive
+		    WHERE outcome = 'win'
+		    GROUP BY game_id, island
+		),
+		totals AS (
+		    SELECT game_id,
+		           COUNT(*)                                       AS played,
+		           COUNT(*) FILTER (WHERE outcome = 'win')         AS wins,
+		           COUNT(*) FILTER (WHERE outcome = 'loss')        AS losses,
+		           COUNT(*) FILTER (WHERE outcome = 'draw')        AS draws,
+		           COUNT(*) FILTER (WHERE outcome = 'forfeit')     AS forfeits,
+		           COUNT(*) FILTER (WHERE outcome = 'cooperative') AS cooperative
+		    FROM results
+		    GROUP BY game_id
+		)
+		SELECT t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative,
+		       COALESCE(MAX(st.len) FILTER (WHERE st.newest = 1), 0) AS current_streak,
+		       COALESCE(MAX(st.len), 0)                               AS best_streak
+		FROM totals t
+		LEFT JOIN streaks st ON st.game_id = t.game_id
+		GROUP BY t.game_id, t.played, t.wins, t.losses, t.draws, t.forfeits, t.cooperative
+		ORDER BY t.played DESC, t.game_id`,
+		playerID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("ListPlayerGameStats: %w", err)
+	}
+	defer rows.Close()
+	out := []PlayerGameStats{}
+	for rows.Next() {
+		var g PlayerGameStats
+		if err := rows.Scan(&g.GameID, &g.GamesPlayed, &g.Wins, &g.Losses, &g.Draws, &g.Forfeits,
+			&g.Cooperative, &g.CurrentStreak, &g.BestStreak); err != nil {
+			return nil, fmt.Errorf("ListPlayerGameStats: scan: %w", err)
+		}
+		if decided := g.Wins + g.Losses + g.Draws + g.Forfeits; decided > 0 {
+			rate := float64(g.Wins) / float64(decided)
+			g.WinRate = &rate
+		}
+		out = append(out, g)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ListPlayerGameStats: %w", err)
+	}
+	return out, nil
 }
 
 func (s *PGStore) ListPlayerHistory(ctx context.Context, playerID uuid.UUID, limit, offset int) ([]GameResult, error) {

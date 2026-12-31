@@ -44,8 +44,20 @@ services:
   # ── Data layer (no profile — always up) ─────────────────────────────────────
 
   postgres:
-    image: postgres:16-alpine
+    # Postgres 19, pinned to the multi-arch index digest. Testcontainers
+    # (shared/testutil/pgtest.go) runs the same image; keep them in step.
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     container_name: postgres
+    # pg_stat_statements is preloaded for local query profiling. The
+    # extension itself is created by hand (docs/database-performance.md), not
+    # by an init script, so the compose schema stays identical to the one the
+    # production migrator builds (make check-migrations compares them).
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -64,7 +76,9 @@ services:
     networks:
       - data_network
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Postgres 18+ images keep PGDATA in a per-major subdirectory
+      # (/var/lib/postgresql/19/docker) and refuse a mount at .../data.
+      - postgres_data:/var/lib/postgresql
       - ./shared/db/migrations:/docker-entrypoint-initdb.d
       # Mount seeds read-only; 999_apply_dev_seed.sh psql-applies /seeds/dev.sql
       # when TEST_MODE=true. Prod seed lives here too but only the migrator Job
@@ -87,11 +101,17 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # The service keeps the name redis (REDIS_URL hosts, the redis_* code and
+  # docs) but runs Valkey 9, a Redis-compatible server, pinned to the
+  # multi-arch index digest. Testcontainers (shared/testutil/redistest.go)
+  # runs the same image; keep them in step.
   redis:
-    image: redis:7-alpine
+    image: valkey/valkey:9-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     container_name: redis
     command:
-      - redis-server
+      # valkey-server, not the redis-server alias: the image entrypoint only
+      # drops root for a command named valkey-server.
+      - valkey-server
       - --requirepass
       - "${REDIS_PASSWORD:-recess}"
       - --appendonly
@@ -100,16 +120,19 @@ services:
       - "200mb"
       - --maxmemory-policy
       - "allkeys-lru"
-    # Loopback-only on a high port for local MCP/CLI access (redis-cli,
-    # Redis MCP). Not exposed to the LAN or via cloudflared.
+    # Loopback-only on a high port for local MCP/CLI access (valkey-cli or
+    # redis-cli, Redis MCP). Not exposed to the LAN or via cloudflared.
     ports:
       - "127.0.0.1:56379:6379"
     networks:
       - data_network
     volumes:
-      - redis_data:/data
+      # A new volume name, so a Redis 7.4 append-only file (RDB format 12,
+      # refused by Valkey's default rdb-version-check strict) never reaches
+      # the server.
+      - valkey_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-recess}", "ping"]
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:-recess}", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -150,6 +173,7 @@ services:
       - USER_SERVICE_ADDR=user-service:9082
       - OTEL_EXPORTER_OTLP_ENDPOINT=otel-collector:4317
       - OTEL_SERVICE_NAME=game-server
+      - PLAYER_RATE_LIMITS=${PLAYER_RATE_LIMITS:-on}
       - ENV=${ENV:-development}
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID}
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET}
@@ -165,7 +189,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"]
+      test: ["CMD", "/bin/server", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -291,6 +315,6 @@ services:
 
 volumes:
   postgres_data:
-  redis_data:
+  valkey_data:
   traefik_certs:
   pg_backups:

@@ -2,116 +2,28 @@ package grpchandler
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/testutil"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 )
 
 func newTestHandler() (*GameHandler, *testutil.FakeStore) {
+	return newTestHandlerWithFriends(func(context.Context, uuid.UUID) (lobby.ActivityFriends, error) {
+		return lobby.ActivityFriends{}, nil
+	})
+}
+
+func newTestHandlerWithFriends(lookup lobby.FriendLookup) (*GameHandler, *testutil.FakeStore) {
 	st := testutil.NewFakeStore()
-	return &GameHandler{st: st}, st
-}
-
-func TestGetMoveLog(t *testing.T) {
-	h, st := newTestHandler()
-
-	sessionID := uuid.New()
-	roomID := uuid.New()
-	playerA := uuid.New()
-	playerB := uuid.New()
-
-	stateJSON, _ := json.Marshal(map[string]any{"board": "empty"})
-	st.Sessions[sessionID] = store.GameSession{
-		ID:     sessionID,
-		RoomID: roomID,
-		GameID: "tictactoe",
-		State:  stateJSON,
-	}
-	st.Moves[sessionID] = []store.Move{
-		{ID: uuid.New(), SessionID: sessionID, PlayerID: playerA, Payload: []byte(`{"x":0,"y":0}`), MoveNumber: 1, AppliedAt: time.Now()},
-		{ID: uuid.New(), SessionID: sessionID, PlayerID: playerB, Payload: []byte(`{"x":1,"y":1}`), MoveNumber: 2, AppliedAt: time.Now()},
-	}
-
-	resp, err := h.GetMoveLog(context.Background(), &gamev1.GetMoveLogRequest{
-		SessionId: sessionID.String(),
-	})
-	if err != nil {
-		t.Fatalf("GetMoveLog: %v", err)
-	}
-
-	if resp.GameId != "tictactoe" {
-		t.Errorf("expected game_id tictactoe, got %s", resp.GameId)
-	}
-	if len(resp.Moves) != 2 {
-		t.Fatalf("expected 2 moves, got %d", len(resp.Moves))
-	}
-	if resp.Moves[0].MoveNumber != 1 {
-		t.Errorf("expected move_number 1, got %d", resp.Moves[0].MoveNumber)
-	}
-	if resp.Moves[0].PlayerId != playerA.String() {
-		t.Errorf("expected player_id %s, got %s", playerA, resp.Moves[0].PlayerId)
-	}
-	if resp.Moves[1].Payload != `{"x":1,"y":1}` {
-		t.Errorf("unexpected payload: %s", resp.Moves[1].Payload)
-	}
-}
-
-func TestGetMoveLog_EmptySession(t *testing.T) {
-	h, st := newTestHandler()
-
-	sessionID := uuid.New()
-	stateJSON, _ := json.Marshal(map[string]any{})
-	st.Sessions[sessionID] = store.GameSession{
-		ID:     sessionID,
-		GameID: "tictactoe",
-		State:  stateJSON,
-	}
-
-	resp, err := h.GetMoveLog(context.Background(), &gamev1.GetMoveLogRequest{
-		SessionId: sessionID.String(),
-	})
-	if err != nil {
-		t.Fatalf("GetMoveLog: %v", err)
-	}
-	if len(resp.Moves) != 0 {
-		t.Errorf("expected 0 moves, got %d", len(resp.Moves))
-	}
-}
-
-func TestGetMoveLog_SessionNotFound(t *testing.T) {
-	h, _ := newTestHandler()
-
-	_, err := h.GetMoveLog(context.Background(), &gamev1.GetMoveLogRequest{
-		SessionId: uuid.NewString(),
-	})
-	if err == nil {
-		t.Fatal("expected error for missing session")
-	}
-}
-
-func TestGetMoveLog_MissingSessionID(t *testing.T) {
-	h, _ := newTestHandler()
-
-	_, err := h.GetMoveLog(context.Background(), &gamev1.GetMoveLogRequest{})
-	if err == nil {
-		t.Fatal("expected error for empty session_id")
-	}
-}
-
-func TestGetMoveLog_InvalidSessionID(t *testing.T) {
-	h, _ := newTestHandler()
-
-	_, err := h.GetMoveLog(context.Background(), &gamev1.GetMoveLogRequest{
-		SessionId: "not-a-uuid",
-	})
-	if err == nil {
-		t.Fatal("expected error for invalid session_id")
-	}
+	return &GameHandler{st: st, lobbySvc: lobby.New(st, nil, lobby.WithFriends(lookup))}, st
 }
 
 // --- StartSession ------------------------------------------------------------
@@ -248,6 +160,142 @@ func TestIsParticipant_SpectatorsAllowed(t *testing.T) {
 	}
 	if resp.SpectatorsAllowed != true {
 		t.Error("expected spectators_allowed to be true")
+	}
+}
+
+// A ranked room never admits spectators while it runs, even when its
+// allow_spectators setting says yes: by room setting or by session mode.
+func TestIsParticipant_RankedNeverAllowsSpectators(t *testing.T) {
+	h, st := newTestHandler()
+
+	bySetting := uuid.New()
+	st.RoomSettings[bySetting] = map[string]string{"allow_spectators": "yes", "session_mode": "ranked"}
+
+	bySession := uuid.New()
+	st.RoomSettings[bySession] = map[string]string{"allow_spectators": "yes"}
+	sid := uuid.New()
+	st.Sessions[sid] = store.GameSession{ID: sid, RoomID: bySession, Mode: store.SessionModeRanked}
+
+	for name, roomID := range map[string]uuid.UUID{"setting": bySetting, "session": bySession} {
+		resp, err := h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+			RoomId:   roomID.String(),
+			PlayerId: uuid.NewString(),
+		})
+		if err != nil {
+			t.Fatalf("%s: IsParticipant: %v", name, err)
+		}
+		if resp.SpectatorsAllowed {
+			t.Errorf("%s: spectators_allowed = true for a ranked room", name)
+		}
+	}
+}
+
+// spectatorRoom seats seated in a room that allows spectators, with the
+// given room_visibility.
+func spectatorRoom(st *testutil.FakeStore, visibility string, seated ...uuid.UUID) uuid.UUID {
+	roomID := uuid.New()
+	players := make([]store.RoomPlayer, len(seated))
+	for i, id := range seated {
+		players[i] = store.RoomPlayer{PlayerID: id, Seat: i}
+	}
+	st.RoomPlayers[roomID] = players
+	st.RoomSettings[roomID] = map[string]string{"allow_spectators": "yes", "room_visibility": visibility}
+	return roomID
+}
+
+func TestIsParticipant_SpectatorAccess(t *testing.T) {
+	viewer := uuid.New()
+	seatA := uuid.New()
+	seatB := uuid.New()
+
+	cases := []struct {
+		name       string
+		visibility string
+		friends    lobby.ActivityFriends
+		want       bool
+	}{
+		{"public, no relation", "public", lobby.ActivityFriends{}, true},
+		{"public, block with a seated player", "public", lobby.ActivityFriends{BlockedIDs: []uuid.UUID{seatB}}, false},
+		{"public, block with a seated friend", "public", lobby.ActivityFriends{FriendIDs: []uuid.UUID{seatA}, BlockedIDs: []uuid.UUID{seatA}}, false},
+		{"private, no relation", "private", lobby.ActivityFriends{}, false},
+		{"private, friend seated", "private", lobby.ActivityFriends{FriendIDs: []uuid.UUID{seatA}}, true},
+		{"private, friend seated and block with the other", "private", lobby.ActivityFriends{FriendIDs: []uuid.UUID{seatA}, BlockedIDs: []uuid.UUID{seatB}}, false},
+		{"private, friend not seated", "private", lobby.ActivityFriends{FriendIDs: []uuid.UUID{uuid.New()}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var asked uuid.UUID
+			h, st := newTestHandlerWithFriends(func(_ context.Context, id uuid.UUID) (lobby.ActivityFriends, error) {
+				asked = id
+				return tc.friends, nil
+			})
+			roomID := spectatorRoom(st, tc.visibility, seatA, seatB)
+			resp, err := h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+				RoomId:   roomID.String(),
+				PlayerId: viewer.String(),
+			})
+			if err != nil {
+				t.Fatalf("IsParticipant: %v", err)
+			}
+			if resp.IsParticipant {
+				t.Fatal("viewer reported as participant")
+			}
+			if resp.SpectatorsAllowed != tc.want {
+				t.Errorf("spectators_allowed = %v, want %v", resp.SpectatorsAllowed, tc.want)
+			}
+			if asked != viewer {
+				t.Errorf("friend lookup for %s, want the viewer %s", asked, viewer)
+			}
+		})
+	}
+}
+
+// The spectator lookup fails closed, and is never made for a participant, so
+// a user-service outage does not keep a player out of their own room.
+func TestIsParticipant_FriendLookupFailure(t *testing.T) {
+	seat := uuid.New()
+	calls := 0
+	h, st := newTestHandlerWithFriends(func(context.Context, uuid.UUID) (lobby.ActivityFriends, error) {
+		calls++
+		return lobby.ActivityFriends{}, errors.New("user-service down")
+	})
+	roomID := spectatorRoom(st, "public", seat)
+
+	_, err := h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+		RoomId:   roomID.String(),
+		PlayerId: uuid.NewString(),
+	})
+	if status.Code(err) != codes.Unavailable {
+		t.Fatalf("spectator: err = %v, want Unavailable", err)
+	}
+
+	calls = 0
+	resp, err := h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+		RoomId:   roomID.String(),
+		PlayerId: seat.String(),
+	})
+	if err != nil {
+		t.Fatalf("participant: IsParticipant: %v", err)
+	}
+	if !resp.IsParticipant {
+		t.Error("participant: expected is_participant")
+	}
+	if calls != 0 {
+		t.Errorf("participant: friend lookup called %d times, want 0", calls)
+	}
+
+	// No lookup either when the room admits no spectators at all.
+	calls = 0
+	st.RoomSettings[roomID]["allow_spectators"] = "no"
+	resp, err = h.IsParticipant(context.Background(), &gamev1.IsParticipantRequest{
+		RoomId:   roomID.String(),
+		PlayerId: uuid.NewString(),
+	})
+	if err != nil {
+		t.Fatalf("closed room: IsParticipant: %v", err)
+	}
+	if resp.SpectatorsAllowed || calls != 0 {
+		t.Errorf("closed room: spectators_allowed=%v, lookups=%d; want false, 0", resp.SpectatorsAllowed, calls)
 	}
 }
 

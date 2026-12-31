@@ -7,8 +7,8 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 )
 
 // Publisher publishes WS events to the ws:player:{id} Redis channel.

@@ -9,6 +9,10 @@
     "action": { "type": "string" },
     "target_type": { "type": "string" },
     "target_id": { "type": "string" },
+    "reason": {
+      "type": "string",
+      "description": "The admin's stated reason: required for bans, unbans, role changes and session force-closes, the resolution note of a report review. Absent for actions that take none."
+    },
     "details": { "type": "object" },
     "service": { "type": "string", "enum": ["user-service", "game-server", "chat-service"] },
     "created_at": { "type": "string", "format": "date-time" },

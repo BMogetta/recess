@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { CARD_META, type CardName } from './CardDisplay'
+import { CARD_EFFECT_KEYS, CARD_META, type CardName } from './CardDisplay'
 import styles from './Rules.module.css'
+import { TOKENS_TO_WIN } from './tokens'
 
 interface Props {
   /**
@@ -36,29 +37,6 @@ const CARD_COUNTS: Record<CardName, number> = {
   encrypted_key: 1,
   root: 1,
 }
-
-// Literal keys (not built from the card name) so the locale key check can
-// see every key this component uses.
-const CARD_EFFECT_KEYS: Record<CardName, string> = {
-  backdoor: 'rootaccess.cardEffects.backdoor',
-  ping: 'rootaccess.cardEffects.ping',
-  sniffer: 'rootaccess.cardEffects.sniffer',
-  buffer_overflow: 'rootaccess.cardEffects.buffer_overflow',
-  firewall: 'rootaccess.cardEffects.firewall',
-  reboot: 'rootaccess.cardEffects.reboot',
-  debugger: 'rootaccess.cardEffects.debugger',
-  swap: 'rootaccess.cardEffects.swap',
-  encrypted_key: 'rootaccess.cardEffects.encrypted_key',
-  root: 'rootaccess.cardEffects.root',
-}
-
-// Mirrors the engine's tokensToWin.
-const TOKENS_TO_WIN: [players: number, tokens: number][] = [
-  [2, 7],
-  [3, 5],
-  [4, 4],
-  [5, 3],
-]
 
 /** @package */
 export function RootAccessRules({ handCards = [] }: Props) {

@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-ui test-go bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -77,7 +77,7 @@ UP_TEST_ONLY = $(if $(strip $(SERVICES)),--no-deps $(SERVICES))
 # RANKED_GAME_ID is pinned because the ranked e2e specs play TicTacToe, while
 # .env.example sets it to rootaccess for normal dev.
 up-test: networks
-	TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up $(UP_TEST_BUILD) -d $(UP_TEST_ONLY)
+	TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 PLAYER_RATE_LIMITS=off MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 docker compose -f docker-compose.yml --profile app up $(UP_TEST_BUILD) -d $(UP_TEST_ONLY)
 
 # Compose flags shared by all targets that touch prod / multi-file configs.
 # Must match up-prod so that down/reset see the same project config hash and
@@ -135,6 +135,17 @@ seed-test:
 GOTEST_FLAGS ?=
 test-go:
 	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
+
+# Benchmark bot configurations for one game (docs/testing.md, "Bot benchmark").
+# Writes benchmarks/bots/<game>/<date>-<sha>.json and regenerates the charts
+# and benchmarks/bots/README.md. Not run in CI: a run takes minutes.
+#   make bench-bots GAME=borderwatch [CONFIG=path/to/config.json] [WORKERS=4]
+CONFIG ?= benchmarks/bots/configs/$(GAME).json
+WORKERS ?= 4
+bench-bots:
+	@test -n "$(GAME)" || { echo "usage: make bench-bots GAME=<game> [CONFIG=file] [WORKERS=n]"; exit 2; }
+	cd services/game-server && go run ./cmd/botbench run -game $(GAME) \
+		-config $(abspath $(CONFIG)) -workers $(WORKERS) -out $(CURDIR)/benchmarks/bots
 
 # Apply the full shared/db migration chain on fresh Postgres via the production
 # migrator image and the docker-compose initdb path, then diff the schemas.
@@ -283,12 +294,7 @@ setup:
 
 # Run the same linters as CI and fail on any error: golangci-lint in every
 # go.work module, then Biome check on the frontend.
-# Modules in LINT_NEW_ONLY still carry pre-existing findings, so (like CI's
-# only-new-issues) they only fail on issues introduced since the merge base
-# with LINT_BASE.
 GOLANGCI_LINT_VERSION := 2.11.4
-LINT_NEW_ONLY := shared
-LINT_BASE ?= origin/main
 
 lint:
 	@command -v golangci-lint >/dev/null 2>&1 || { \
@@ -297,11 +303,8 @@ lint:
 		echo "warning: CI uses golangci-lint v$(GOLANGCI_LINT_VERSION), found: $$(golangci-lint --version | head -1)"
 	@fail=0; \
 	for dir in $$(go list -m -f '{{.Dir}}'); do \
-		mod=$$(basename "$$dir"); \
-		extra=""; \
-		case " $(LINT_NEW_ONLY) " in *" $$mod "*) extra="--new-from-merge-base=$(LINT_BASE)" ;; esac; \
-		echo "=== golangci-lint: $$mod $$extra"; \
-		(cd "$$dir" && golangci-lint run $$extra ./...) || fail=1; \
+		echo "=== golangci-lint: $$(basename "$$dir")"; \
+		(cd "$$dir" && golangci-lint run ./...) || fail=1; \
 	done; \
 	echo "=== Biome check: frontend"; \
 	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \

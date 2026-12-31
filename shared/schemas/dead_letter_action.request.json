@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dead_letter_action.request.json",
+  "title": "DeadLetterActionRequest",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "stream",
+        "task"
+      ],
+      "description": "stream: a Redis Streams entry in {stream}.dlq; task: an archived Asynq task."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "service",
+    "kind",
+    "source",
+    "id"
+  ],
+  "additionalProperties": false
+}

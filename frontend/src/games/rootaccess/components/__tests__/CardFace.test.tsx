@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { i18n } from '@/lib/i18n'
+import en from '@/locales/en.json' with { type: 'json' }
+import es from '@/locales/es.json' with { type: 'json' }
 import { CARD_META, type CardName } from '../CardDisplay'
-import { emblemTitle } from '../CardEmblem'
+import { emblemTitleKey } from '../CardEmblem'
 import { CardFace } from '../CardFace'
+
+const emblemTitle = (card: CardName) => i18n.t(emblemTitleKey(card))
 
 const ALL_CARDS: CardName[] = [
   'backdoor',
@@ -18,10 +23,23 @@ const ALL_CARDS: CardName[] = [
 ]
 
 describe('CardFace', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
   it('renders card name and effect', () => {
     render(<CardFace card='ping' />)
     expect(screen.getByText('PING')).toBeInTheDocument()
-    expect(screen.getByText(CARD_META.ping.effect)).toBeInTheDocument()
+    expect(screen.getByText(en.rootaccess.cardEffects.ping)).toBeInTheDocument()
+  })
+
+  // Card names stay in English; the rules text and the emblem name follow the locale.
+  it('prints the rules text and emblem name in Spanish', async () => {
+    await i18n.changeLanguage('es')
+    render(<CardFace card='ping' />)
+    expect(screen.getByText('PING')).toBeInTheDocument()
+    expect(screen.getByText(es.rootaccess.cardEffects.ping)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: es.rootaccess.emblems.ping })).toBeInTheDocument()
   })
 
   // The engine forces Encrypted Key only when the hand also holds Reboot or
@@ -73,7 +91,7 @@ describe('CardFace', () => {
 
   it('drops the rules text in the compact variant but keeps name, value and emblem', () => {
     const { container } = render(<CardFace card='debugger' compact={true} />)
-    expect(screen.queryByText(CARD_META.debugger.effect)).not.toBeInTheDocument()
+    expect(screen.queryByText(en.rootaccess.cardEffects.debugger)).not.toBeInTheDocument()
     expect(container.textContent).toContain('DEBUGGER')
     expect(screen.getByRole('img', { name: emblemTitle('debugger') })).toBeInTheDocument()
   })

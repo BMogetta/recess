@@ -6,7 +6,7 @@ import { mutes, rooms } from '@/features/room/api'
 import { Flags } from '@/lib/flags'
 import { keys } from '@/lib/queryClient'
 import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
-import { sfx } from '@/lib/sfx'
+import { playUiSound } from '@/lib/sfx'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
@@ -114,7 +114,7 @@ export function ChatPopover({
     const off = gateway.on(event => {
       if (event.type === 'chat_message') {
         const msg = event.payload
-        if (msg.player_id !== player.id) sfx.play('chat.receive')
+        if (msg.player_id !== player.id) playUiSound('chat_receive')
         qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
           appendMessage(prev, msg),
         )

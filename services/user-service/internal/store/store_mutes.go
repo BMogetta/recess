@@ -45,4 +45,3 @@ func (s *pgStore) GetMutedPlayers(ctx context.Context, playerID uuid.UUID) ([]Pl
 	}
 	return out, rows.Err()
 }
-

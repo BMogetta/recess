@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "create_feedback.request.json",
+  "title": "CreateFeedbackRequest",
+  "description": "Feedback from the caller. route is the route template of the page (\"/profile/$playerId\"), not the concrete path: letters only, dynamic segments start with $. The screenshot is base64 (standard alphabet, padded) of at most 1 MiB decoded; its bytes must match content_type.",
+  "type": "object",
+  "properties": {
+    "category": { "$ref": "defs/feedback_category.json" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "app_version": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9._+-]+$" },
+    "route": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^/([$]?[A-Za-z][A-Za-z._-]*(/[$]?[A-Za-z][A-Za-z._-]*)*)?$" },
+    "screenshot": { "$ref": "defs/feedback_screenshot.json" }
+  },
+  "required": ["category", "description", "app_version", "route"],
+  "additionalProperties": false
+}

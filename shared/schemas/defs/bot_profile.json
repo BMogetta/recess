@@ -14,6 +14,20 @@
       "type": "integer",
       "minimum": 1,
       "description": "Cap on one search, in milliseconds. A UX limit: strength comes from iterations and determinizations."
+    },
+    "strength": {
+      "type": "object",
+      "description": "Measured strength per game ID, from the latest committed bot benchmark. Games the profile was not measured in are absent.",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Rating on an Elo-like scale with the random-move bot at 0, and its 95% interval.",
+        "properties": {
+          "rating": { "type": "number" },
+          "low": { "type": "number" },
+          "high": { "type": "number" }
+        },
+        "required": ["rating", "low", "high"]
+      }
     }
   },
   "required": ["name", "iterations", "determinizations", "exploration_c", "aggressiveness", "risk_aversion"]

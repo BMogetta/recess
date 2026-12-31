@@ -12,17 +12,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/redis/go-redis/v9"
-	"github.com/riandyrn/otelchi"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/ratelimit"
 	"github.com/recess/game-server/internal/platform/store"
-	"github.com/recess/game-server/internal/platform/userclient"
 	"github.com/recess/game-server/internal/platform/ws"
+	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/redis/go-redis/v9"
+	"github.com/riandyrn/otelchi"
 )
 
 // NewRouter builds and returns the main HTTP router.
@@ -38,7 +38,6 @@ func NewRouter(
 	verifier *sharedmw.TokenVerifier,
 	limiter *ratelimit.Limiter,
 	eventStore *events.Store,
-	userClient *userclient.Client,
 	schemas *sharedmw.SchemaRegistry,
 	rdb *redis.Client,
 	flags featureflags.Checker,
@@ -88,12 +87,26 @@ func NewRouter(
 	}
 	validate := schemas.ValidateBody
 
-	// Per-admin budget for force-closes; no limiter without Redis (tests).
-	var adminLimiter *sharedmw.ActorLimiter
+	// Per-admin budget for force-closes and per-player write budgets; no
+	// limiter without Redis (tests).
+	var actorLimiter *sharedmw.ActorLimiter
 	if rdb != nil {
-		adminLimiter = sharedmw.NewActorLimiter(rdb, "game-server")
+		actorLimiter = sharedmw.NewActorLimiter(rdb, "game-server")
 	}
-	forceCloseLimit := adminLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
+	forceCloseLimit := actorLimiter.Middleware(sharedmw.AdminRateLimit(sharedmw.AdminActionForceClose))
+	prl := func(action string) func(http.Handler) http.Handler {
+		return actorLimiter.Middleware(sharedmw.PlayerRateLimit(action))
+	}
+	roomCreateLimit := prl(sharedmw.PlayerActionRoomCreate)
+	roomLimit := prl(sharedmw.PlayerActionRoom)
+	roomSettingsLimit := prl(sharedmw.PlayerActionRoomSettings)
+	sessionLimit := prl(sharedmw.PlayerActionSession)
+	reactionLimit := prl(sharedmw.PlayerActionReaction)
+
+	// Idempotency-Key on the writes a client retries after a timeout; nil
+	// without Redis (tests), which passes requests through. It runs last in
+	// each chain, after rate limiting and validation.
+	idem := sharedmw.NewIdempotency(rdb, "game-server").Middleware
 
 	// API routes: protected in production, open when verifier is nil (tests).
 	r.Route("/api/v1", func(r chi.Router) {
@@ -104,36 +117,39 @@ func NewRouter(
 
 		r.Get("/players/{playerID}/sessions", handleListPlayerSessions(st))
 		r.Get("/players/{playerID}/stats", handleGetPlayerStats(st))
+		r.Get("/players/{playerID}/stats/games", handleListPlayerGameStats(st))
 		r.Get("/players/{playerID}/matches", handleListPlayerMatches(st))
-		r.With(validate("create_room.request")).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
+		r.Get("/players/{playerID}/friend-games", handleListFriendGames(lobbyService))
+		r.With(roomCreateLimit, validate("create_room.request"), idem).Post("/rooms", handleCreateRoom(lobbyService, st, flags))
 		r.Get("/rooms", handleListRooms(lobbyService))
 		r.Get("/rooms/{roomID}", handleGetRoom(lobbyService))
-		r.With(validate("join_room.request")).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
-		r.With(validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
-		r.With(validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
-		r.With(validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
-		r.With(validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))
-		r.With(validate("remove_bot.request")).Delete("/rooms/{roomID}/bots/{botID}", handleRemoveBot(rt, hub, st))
+		r.With(roomLimit, validate("join_room.request"), idem).Post("/rooms/join", handleJoinRoom(lobbyService, hub, st))
+		r.With(roomLimit, validate("leave_room.request")).Post("/rooms/{roomID}/leave", handleLeaveRoom(lobbyService, hub))
+		r.With(roomLimit, validate("start_game.request")).Post("/rooms/{roomID}/start", handleStartGame(lobbyService, rt, hub))
+		r.With(roomSettingsLimit, validate("update_room_setting.request")).Put("/rooms/{roomID}/settings/{key}", handleUpdateRoomSetting(lobbyService, hub))
+		r.With(roomLimit, validate("add_bot.request")).Post("/rooms/{roomID}/bots", handleAddBot(rt, hub, st))
+		r.With(roomLimit, validate("remove_bot.request")).Delete("/rooms/{roomID}/bots/{botID}", handleRemoveBot(rt, hub, st))
 
 		r.Get("/sessions/{sessionID}", handleGetSession(rt))
-		r.Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
+		r.With(sessionLimit).Post("/sessions/{sessionID}/ready", handlePlayerReady(rt, hub, st))
 		r.Get("/sessions/{sessionID}/events", handleGetSessionEvents(eventStore, st, rt))
-		r.With(validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
-		r.With(validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
-		r.With(validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
-		r.With(validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
+		r.With(sessionLimit, validate("surrender.request")).Post("/sessions/{sessionID}/surrender", handleSurrender(rt, hub, st))
+		r.With(sessionLimit, validate("vote_rematch.request")).Post("/sessions/{sessionID}/rematch", handleRematch(lobbyService, rt, hub))
+		r.With(sessionLimit, validate("vote_pause.request")).Post("/sessions/{sessionID}/pause", handleVotePause(rt, hub))
+		r.With(sessionLimit, validate("vote_resume.request")).Post("/sessions/{sessionID}/resume", handleVoteResume(rt, hub))
+		r.With(reactionLimit, validate("send_reaction.request")).Post("/sessions/{sessionID}/reactions", handleSendReaction(rt, hub))
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
-		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
+		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt))
-		r.With(moveLimiter, validate("apply_move.request")).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
+		r.With(moveLimiter, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
 		// Debug-only routes (TEST_MODE or ALLOW_DEBUG_SCENARIOS=true).
 		// Used to load specific game states for QA without playing through
 		// to them organically.
 		if debugScenariosEnabled() {
 			r.Get("/games/{gameID}/scenarios", handleListScenarios)
-			r.Post("/sessions/{sessionID}/debug/load-state", handleLoadState(rt, hub, st))
-			r.Post("/sessions/{sessionID}/debug/load-scenario", handleLoadScenario(rt, hub, st))
+			r.With(validate("load_state.request")).Post("/sessions/{sessionID}/debug/load-state", handleLoadState(rt, hub, st))
+			r.With(validate("load_scenario.request")).Post("/sessions/{sessionID}/debug/load-scenario", handleLoadScenario(rt, hub, st))
 		}
 	})
 
@@ -158,27 +174,34 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+// roleRank orders the roles: player < manager < owner.
+var roleRank = map[string]int{
+	sharedmw.RolePlayer:  0,
+	sharedmw.RoleManager: 1,
+	sharedmw.RoleOwner:   2,
+}
+
+// hasMinimumRole reports whether the caller's role is at least minimum.
+// A missing role never passes.
+func hasMinimumRole(r *http.Request, minimum string) bool {
+	role, ok := sharedmw.RoleFromContext(r.Context())
+	if !ok {
+		return false
+	}
+	return roleRank[role] >= roleRank[minimum]
+}
+
 // requireRole returns a middleware that allows access only to players whose
 // role is >= the required role in the hierarchy: player < manager < owner.
 func requireRole(minimum string) func(http.Handler) http.Handler {
-	hierarchy := map[string]int{
-		sharedmw.RolePlayer:  0,
-		sharedmw.RoleManager: 1,
-		sharedmw.RoleOwner:   2,
-	}
 	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		return roleGate(func(w http.ResponseWriter, r *http.Request) {
 			_, ok := sharedmw.PlayerIDFromContext(r.Context())
 			if !ok {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			role, ok := sharedmw.RoleFromContext(r.Context())
-			if !ok {
-				writeError(w, http.StatusForbidden, "forbidden")
-				return
-			}
-			if hierarchy[role] < hierarchy[minimum] {
+			if !hasMinimumRole(r, minimum) {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}
@@ -186,6 +209,12 @@ func requireRole(minimum string) func(http.Handler) http.Handler {
 		})
 	}
 }
+
+// roleGate is the handler requireRole wraps around a route. It is a named
+// type so route tests can tell admin routes apart by their chain.
+type roleGate func(http.ResponseWriter, *http.Request)
+
+func (g roleGate) ServeHTTP(w http.ResponseWriter, r *http.Request) { g(w, r) }
 
 // --- Helpers -----------------------------------------------------------------
 

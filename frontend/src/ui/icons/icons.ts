@@ -1,6 +1,7 @@
 import type { LucideProps } from 'lucide-react'
 import {
   Accessibility,
+  ArrowDownUp,
   Ban,
   Bell,
   Book,
@@ -17,6 +18,7 @@ import {
   Eye,
   Flag,
   Info,
+  Keyboard,
   Lock,
   Mail,
   Maximize,
@@ -62,6 +64,7 @@ export const ICONS = {
   flag: Flag,
   github: GithubMark,
   info: Info,
+  keyboard: Keyboard,
   lock: Lock,
   mail: Mail,
   message: MessageSquare,
@@ -73,6 +76,7 @@ export const ICONS = {
   settings: Settings,
   'shield-check': ShieldCheck,
   smile: Smile,
+  sort: ArrowDownUp,
   trash: Trash2,
   users: Users,
   volume: Volume2,

@@ -16,8 +16,8 @@ import (
 	"github.com/recess/services/user-service/internal/api"
 	"github.com/recess/services/user-service/internal/audit"
 	"github.com/recess/services/user-service/internal/consumer"
-	"github.com/recess/services/user-service/internal/outbox"
 	usgrpc "github.com/recess/services/user-service/internal/grpc"
+	"github.com/recess/services/user-service/internal/outbox"
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
@@ -25,8 +25,9 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
-	sharedredis "github.com/recess/shared/redis"
+	"github.com/recess/shared/profiling"
 	userv1 "github.com/recess/shared/proto/user/v1"
+	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
@@ -38,6 +39,8 @@ import (
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8082"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -56,6 +59,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6082"))
 
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
 
@@ -116,7 +120,7 @@ func main() {
 	)
 	userv1.RegisterUserServiceServer(grpcServer, usgrpc.NewServer(st, pub))
 
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on gRPC addr", "addr", grpcAddr, "error", err)
 		panic(err)
@@ -137,17 +141,30 @@ func main() {
 	}
 	defer func() { _ = flags.Close() }()
 
+	// --- Achievement consumer (started below) --------------------------------
+	hostname, _ := os.Hostname()
+	if hostname == "" {
+		hostname = "user-service"
+	}
+	taskRelay := outbox.NewRelay(st, asynqClient, slog.Default())
+	achievementConsumer := consumer.New(rdb, st, pub, taskRelay, slog.Default(), flags, hostname)
+
+	// --- Dead-letter owners (admin dead-letter endpoints) --------------------
+	dlOwners, closeDL := deadLetterOwners(achievementConsumer, asynqInspector)
+	defer closeDL()
+
 	// --- HTTP server ---------------------------------------------------------
 	denylist := sharedmw.NewRedisDenylist(rdb)
 	authMW := sharedmw.Require(verifier, denylist)
-	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName))
-	handler := sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption(verifier, denylist, api.IsAdminRoute))(router)
+	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName),
+		api.WithDeadLetterOwners(dlOwners...))
+	handler := newHandler(router, flags, verifier, denylist,
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	httpAddr := config.Env("HTTP_ADDR", ":8082")
 	srv := &http.Server{
 		Addr:              httpAddr,
-		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -163,13 +180,7 @@ func main() {
 	}()
 
 	// --- Achievement consumer ------------------------------------------------
-	hostname, _ := os.Hostname()
-	if hostname == "" {
-		hostname = "user-service"
-	}
-	taskRelay := outbox.NewRelay(st, asynqClient, slog.Default())
 	go taskRelay.Run(ctx, 5*time.Second, 24*time.Hour)
-	achievementConsumer := consumer.New(rdb, st, pub, taskRelay, slog.Default(), flags, hostname)
 	go func() {
 		if err := achievementConsumer.Run(ctx); err != nil {
 			slog.Error("achievement consumer error", "error", err)

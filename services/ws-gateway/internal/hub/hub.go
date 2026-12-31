@@ -33,6 +33,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,6 +42,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/recess/shared/tracing"
 	sharedws "github.com/recess/shared/ws"
@@ -66,10 +68,13 @@ type Hub struct {
 	mu          sync.RWMutex
 	rooms       map[uuid.UUID]map[*Client]struct{}
 	roomCancels map[uuid.UUID]context.CancelFunc
+	// roomReady is closed once the room listener's SUBSCRIBE is confirmed.
+	roomReady map[uuid.UUID]chan struct{}
 
 	pmu           sync.RWMutex
 	players       map[uuid.UUID]map[*Client]struct{}
 	playerCancels map[uuid.UUID]context.CancelFunc
+	playerReady   map[uuid.UUID]chan struct{}
 
 	// authorize re-checks room access after membership events; nil
 	// disables revalidation (tests, or no game-server client).
@@ -79,6 +84,9 @@ type Hub struct {
 	// cap in AcquireConn holds under concurrent handshakes.
 	cmu   sync.Mutex
 	conns map[uuid.UUID]int
+
+	// draining is set by Drain: readiness fails and new sockets are refused.
+	draining atomic.Bool
 
 	rdb *redis.Client
 }
@@ -103,8 +111,10 @@ func New(rdb *redis.Client) *Hub {
 	return &Hub{
 		rooms:         make(map[uuid.UUID]map[*Client]struct{}),
 		roomCancels:   make(map[uuid.UUID]context.CancelFunc),
+		roomReady:     make(map[uuid.UUID]chan struct{}),
 		players:       make(map[uuid.UUID]map[*Client]struct{}),
 		playerCancels: make(map[uuid.UUID]context.CancelFunc),
+		playerReady:   make(map[uuid.UUID]chan struct{}),
 		conns:         make(map[uuid.UUID]int),
 		rdb:           rdb,
 	}
@@ -134,24 +144,30 @@ func (h *Hub) ReleaseConn(playerID uuid.UUID) {
 	h.conns[playerID]--
 }
 
-
 // SubscribeRoom adds a client to the room index and starts a Redis listener
 // if this is the first client in the room. The listener is bound to a
 // per-channel context so it terminates deterministically when the room
 // empties — preventing zombie goroutines from accumulating across
 // connect/disconnect cycles.
+//
+// It returns once Redis has confirmed the listener's SUBSCRIBE (or after
+// subscribeTimeout), so an event published after it returns is delivered.
 func (h *Hub) SubscribeRoom(roomID uuid.UUID, c *Client) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.rooms[roomID] == nil {
 		h.rooms[roomID] = make(map[*Client]struct{})
 	}
 	h.rooms[roomID][c] = struct{}{}
 	if _, running := h.roomCancels[roomID]; !running && h.rdb != nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in roomCancels and called by UnsubscribeRoom
 		h.roomCancels[roomID] = cancel
-		go h.listenRoom(ctx, roomID)
+		ready := make(chan struct{})
+		h.roomReady[roomID] = ready
+		go h.listenRoom(ctx, roomID, ready)
 	}
+	ready := h.roomReady[roomID]
+	h.mu.Unlock()
+	awaitSubscribed(ready, "room", roomID)
 }
 
 // UnsubscribeRoom removes a client from the room index and cancels the
@@ -165,24 +181,65 @@ func (h *Hub) UnsubscribeRoom(roomID uuid.UUID, c *Client) {
 		if cancel, ok := h.roomCancels[roomID]; ok {
 			cancel()
 			delete(h.roomCancels, roomID)
+			delete(h.roomReady, roomID)
 		}
 	}
 }
 
 // SubscribePlayer adds a client to the player index and starts a Redis listener
 // if this is the first connection for that player. See SubscribeRoom for the
-// lifecycle invariant that prevents zombie listeners.
+// lifecycle invariant that prevents zombie listeners, and for the wait on
+// the SUBSCRIBE confirmation.
 func (h *Hub) SubscribePlayer(playerID uuid.UUID, c *Client) {
 	h.pmu.Lock()
-	defer h.pmu.Unlock()
 	if h.players[playerID] == nil {
 		h.players[playerID] = make(map[*Client]struct{})
 	}
 	h.players[playerID][c] = struct{}{}
 	if _, running := h.playerCancels[playerID]; !running && h.rdb != nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in playerCancels and called by UnsubscribePlayer
 		h.playerCancels[playerID] = cancel
-		go h.listenPlayer(ctx, playerID)
+		ready := make(chan struct{})
+		h.playerReady[playerID] = ready
+		go h.listenPlayer(ctx, playerID, ready)
+	}
+	ready := h.playerReady[playerID]
+	h.pmu.Unlock()
+	awaitSubscribed(ready, "player", playerID)
+}
+
+// subscribeTimeout bounds the wait for a listener's SUBSCRIBE confirmation.
+// Past it the socket is served anyway and only events published before the
+// listener subscribes are missed: the timed-out read marks the connection
+// bad, go-redis reconnects and resubscribes, and Channel() takes over.
+const subscribeTimeout = 5 * time.Second
+
+// awaitSubscribed blocks until ready is closed (nil: no Redis, nothing to
+// wait for) or subscribeTimeout passes.
+func awaitSubscribed(ready <-chan struct{}, kind string, id uuid.UUID) {
+	if ready == nil {
+		return
+	}
+	t := time.NewTimer(subscribeTimeout)
+	defer t.Stop()
+	select {
+	case <-ready:
+	case <-t.C:
+		slog.Warn("hub: subscribe not confirmed in time", "channel", kind, "id", id)
+	}
+}
+
+// subscribeConfirmed waits for Redis to confirm sub's SUBSCRIBE, then closes
+// ready. go-redis sends SUBSCRIBE without waiting for the reply, so a
+// PUBLISH from another connection could otherwise land before it.
+func subscribeConfirmed(ctx context.Context, sub *redis.PubSub, ready chan struct{}, kind string, id uuid.UUID) {
+	defer close(ready)
+	// Without a deadline, a reply that never comes (half-open TCP) would
+	// block until keepalive gives up and ignore cancellation.
+	rctx, cancel := context.WithTimeout(ctx, subscribeTimeout)
+	defer cancel()
+	if _, err := sub.Receive(rctx); err != nil && ctx.Err() == nil {
+		slog.Warn("hub: subscribe confirmation", "channel", kind, "id", id, "error", err)
 	}
 }
 
@@ -197,6 +254,7 @@ func (h *Hub) UnsubscribePlayer(playerID uuid.UUID, c *Client) {
 		if cancel, ok := h.playerCancels[playerID]; ok {
 			cancel()
 			delete(h.playerCancels, playerID)
+			delete(h.playerReady, playerID)
 		}
 	}
 }
@@ -296,9 +354,10 @@ func (h *Hub) PublishToPlayer(ctx context.Context, playerID uuid.UUID, event Eve
 // listenRoom subscribes to the Redis room channel and fans out to local
 // clients. Exits when ctx is cancelled (i.e. the room emptied) so duplicate
 // listeners can't accumulate across reconnect cycles.
-func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
+func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID, ready chan struct{}) {
 	sub := h.rdb.Subscribe(ctx, sharedws.RoomChannelKey(roomID))
 	defer sub.Close()
+	subscribeConfirmed(ctx, sub, ready, "room", roomID)
 	ch := sub.Channel()
 
 	for {
@@ -334,7 +393,7 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 			}
 			span.End()
 			if targets := h.revalidationTargets(roomID, header.Type, header.Payload); len(targets) > 0 {
-				go h.revalidate(roomID, targets)
+				go h.revalidate(ctx, roomID, targets)
 			}
 		}
 	}
@@ -342,9 +401,10 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID) {
 
 // listenPlayer subscribes to the Redis player channel and fans out to local
 // clients. Exits when ctx is cancelled.
-func (h *Hub) listenPlayer(ctx context.Context, playerID uuid.UUID) {
+func (h *Hub) listenPlayer(ctx context.Context, playerID uuid.UUID, ready chan struct{}) {
 	sub := h.rdb.Subscribe(ctx, sharedws.PlayerChannelKey(playerID))
 	defer sub.Close()
+	subscribeConfirmed(ctx, sub, ready, "player", playerID)
 	ch := sub.Channel()
 
 	for {
@@ -373,10 +433,10 @@ type revalidationTarget struct {
 }
 
 // revalidationTargets picks the local clients whose access to roomID may
-// have changed with this event. Access is checked once, at subscribe time;
-// without this, a player who left a room (or a spectator after spectators
-// were switched off) kept receiving its events and chat until they closed
-// the socket themselves.
+// have changed with this event, on top of the check made at subscribe time.
+// The spectator verdict depends on the room settings and on who is seated
+// (blocks, and friends for a private room), so spectators are re-checked
+// whenever either changes.
 func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload json.RawMessage) []revalidationTarget {
 	if h.authorize == nil {
 		return nil
@@ -390,16 +450,20 @@ func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload
 		if json.Unmarshal(payload, &p) != nil {
 			return nil
 		}
-		match = func(c *Client) bool { return c.PlayerID == p.PlayerID && !c.IsSpectator() }
+		match = func(c *Client) bool { return c.IsSpectator() || c.PlayerID == p.PlayerID }
 	case sharedws.EventOwnerChanged:
 		// Published instead of player_left when the owner leaves, without
-		// saying who left: re-check every participant.
-		match = func(c *Client) bool { return !c.IsSpectator() }
+		// saying who left: re-check every client.
+		match = func(*Client) bool { return true }
+	case sharedws.EventPlayerJoined:
+		match = (*Client).IsSpectator
 	case sharedws.EventSettingUpdated:
 		var p struct {
 			Key string `json:"key"`
 		}
-		if json.Unmarshal(payload, &p) != nil || p.Key != "allow_spectators" {
+		// Both settings feed the spectator verdict (a private room admits
+		// only friends of a seated player).
+		if json.Unmarshal(payload, &p) != nil || (p.Key != "allow_spectators" && p.Key != "room_visibility") {
 			return nil
 		}
 		match = (*Client).IsSpectator
@@ -422,10 +486,12 @@ func (h *Hub) revalidationTargets(roomID uuid.UUID, eventType EventType, payload
 
 // revalidate re-checks room access and drops the clients that lost it: a
 // participant that is no longer one (it may subscribe again as a spectator,
-// which re-runs the subscribe-time checks), or a spectator once spectators
-// are switched off. On a failed check the client is left as is.
-func (h *Hub) revalidate(roomID uuid.UUID, targets []revalidationTarget) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+// which re-runs the subscribe-time checks), or a spectator that no longer
+// passes the spectator check. A failed check drops a spectator, as a failed
+// subscribe check refuses one, and leaves a participant as is.
+func (h *Hub) revalidate(ctx context.Context, roomID uuid.UUID, targets []revalidationTarget) {
+	// Finish the checks even if the room listener stops meanwhile.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	type verdict struct{ participant, allowed bool }
 	seen := make(map[uuid.UUID]verdict)
@@ -435,6 +501,9 @@ func (h *Hub) revalidate(roomID uuid.UUID, targets []revalidationTarget) {
 			participant, allowed, err := h.authorize(ctx, roomID, t.c.PlayerID)
 			if err != nil {
 				slog.WarnContext(ctx, "hub: revalidate room access", "room_id", roomID, "player_id", t.c.PlayerID, "error", err)
+				if !t.participant {
+					t.c.leaveRoom(roomID, t.gen)
+				}
 				continue
 			}
 			v = verdict{participant, allowed}
@@ -601,7 +670,7 @@ var wsMessagesDelivered = promauto.NewCounterVec(prometheus.CounterOpts{
 // would only add parentless root traces with nothing to follow.
 func startFanoutSpan(ctx context.Context, carrier map[string]string, destination string, attrs ...attribute.KeyValue) trace.Span {
 	if len(carrier) == 0 {
-		return trace.SpanFromContext(context.Background())
+		return noop.Span{}
 	}
 	_, span := tracing.StartConsumer(ctx, carrier, messagingSystem, destination, attrs...)
 	return span

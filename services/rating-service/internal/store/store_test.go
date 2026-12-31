@@ -106,38 +106,6 @@ func TestGetRatingDefault(t *testing.T) {
 	}
 }
 
-func TestGetRatingsDefaultBatch(t *testing.T) {
-	env := newTestEnv(t)
-	ctx := context.Background()
-
-	p1 := env.seedPlayer(t, "alice")
-	p2 := env.seedPlayer(t, "bob")
-
-	ratings, err := env.store.GetRatings(ctx, []uuid.UUID{p1, p2}, "tictactoe")
-	if err != nil {
-		t.Fatalf("GetRatings: %v", err)
-	}
-	if len(ratings) != 2 {
-		t.Fatalf("expected 2 entries, got %d", len(ratings))
-	}
-	for _, id := range []uuid.UUID{p1, p2} {
-		if ratings[id].MMR != 1500 {
-			t.Errorf("player %s: expected MMR 1500, got %f", id, ratings[id].MMR)
-		}
-	}
-}
-
-func TestGetRatingsEmpty(t *testing.T) {
-	env := newTestEnv(t)
-	ratings, err := env.store.GetRatings(context.Background(), nil, "tictactoe")
-	if err != nil {
-		t.Fatalf("GetRatings: %v", err)
-	}
-	if len(ratings) != 0 {
-		t.Errorf("expected empty map, got %d", len(ratings))
-	}
-}
-
 func TestUpsertAndGetRating(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
@@ -163,8 +131,8 @@ func TestUpsertAndGetRating(t *testing.T) {
 	}
 }
 
-// Wins, losses and draws round-trip through the upsert, the single and batch
-// reads, the leaderboard, and the locked read ApplyRatings hands to compute.
+// Wins, losses and draws round-trip through the upsert, the single read, the
+// leaderboard, and the locked read ApplyRatings hands to compute.
 func TestWinLossDrawRoundTrip(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
@@ -187,11 +155,6 @@ func TestWinLossDrawRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("GetRating", r)
-	batch, err := env.store.GetRatings(ctx, []uuid.UUID{p1}, "tictactoe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	check("GetRatings", batch[p1])
 	lb, err := env.store.GetLeaderboard(ctx, "tictactoe", 10, 0, 1, false)
 	if err != nil || len(lb) != 1 {
 		t.Fatalf("GetLeaderboard: %v (%d rows)", err, len(lb))

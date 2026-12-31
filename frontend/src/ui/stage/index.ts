@@ -7,6 +7,7 @@ export {
   type BoardStageProps,
   type BoardStageViewInfo,
 } from './BoardStage'
+export { BOARD_STAGE_SHORTCUTS, STAGE_HOTKEYS } from './shortcuts'
 export {
   canPan,
   clampView,

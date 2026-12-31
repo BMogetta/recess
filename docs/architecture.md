@@ -6,14 +6,14 @@ Recess is a **microservices monorepo**. All services live under `services/`, sha
 
 | Service | Purpose | HTTP | gRPC |
 |---------|---------|------|------|
-| `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080 |
-| `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | -- |
+| `game-server` | Game engine, lobby, sessions, bots, turn timers | 8080 | 9080, 9180 (dead letters) |
+| `auth-service` | GitHub OAuth, JWT issuance (sole signer), token refresh | 8081 | 9081 (dead letters only) |
 | `user-service` | Profiles, friends, bans, mutes, reports, settings | 8082 | 9082 |
 | `chat-service` | Room messages, direct messages | 8083 | -- |
 | `ws-gateway` | WebSocket hub, real-time fan-out (room + player channels) | 8084 | -- |
-| `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085 |
-| `notification-service` | In-app notifications, Redis event consumer | 8086 | -- |
-| `match-service` | Ranked matchmaking queue, match confirmation | 8087 | -- |
+| `rating-service` | ELO/MMR calculations, leaderboards | 8085 | 9085, 9185 (dead letters) |
+| `notification-service` | In-app notifications, Redis event consumer | 8086 | 9086 (dead letters only) |
+| `match-service` | Ranked matchmaking queue, match confirmation | 8087 | 9087 (dead letters only) |
 
 ### Access tokens
 
@@ -45,7 +45,7 @@ Every service serves two probes on its HTTP port, with no Traefik route:
 |---------|------------------|-------------------|
 | `game-server` | Postgres, Redis | user-service: no request path waits on it |
 | `auth-service` | Postgres, Redis | |
-| `user-service` | Postgres, Redis | |
+| `user-service` | Postgres, Redis | the dead-letter owners: only the admin dead-letter view needs them, and it lists an owner that does not answer as unavailable |
 | `chat-service` | Postgres, Redis | user-service: only DM permission checks, which fail closed |
 | `ws-gateway` | Redis, user-service | game-server: only room sockets need it, and the game is down with it anyway |
 | `rating-service` | Postgres, Redis | |
@@ -58,6 +58,58 @@ game-server check no peer), so replicas cannot wait on each other to become
 ready. Each service lists its checks in `cmd/server/readiness.go`; the handler
 is `shared/health`. Docker Compose healthchecks still call `/healthz`, so
 `depends_on: service_healthy` waits for the process, not its dependencies.
+The images have no shell or `wget`, so the healthcheck runs the service
+binary itself: `<binary path> healthcheck` GETs its own `/healthz` and exits
+0 or 1 (see [infrastructure/docker.md](infrastructure/docker.md), "Base
+images").
+
+### Profiling (pprof)
+
+Every service serves Go's `net/http/pprof` on an internal listener of its
+own, apart from the main router, for continuous profiling with Pyroscope.
+The port is the HTTP port minus 2000:
+
+| Service | pprof port |
+|---------|------------|
+| `game-server` | 6080 |
+| `auth-service` | 6081 |
+| `user-service` | 6082 |
+| `chat-service` | 6083 |
+| `ws-gateway` | 6084 |
+| `rating-service` | 6085 |
+| `notification-service` | 6086 |
+| `match-service` | 6087 |
+
+- Configured through `config.LoadProfiling` and started by
+  `profiling.Start` (`shared/profiling`), one line in each `main` right after
+  telemetry setup. `PPROF_ENABLED=false` turns it off (default on). A bind
+  failure is logged and the service keeps running.
+- Loopback by default: each service listens on `127.0.0.1:<pprof port>`, so
+  pprof is reachable only from inside its own container (or with
+  `kubectl port-forward`). A deployment that runs a profiler sets
+  `PPROF_ADDR=:<pprof port>` and must, in the same change, add a
+  NetworkPolicy that lets only the profiler reach that port.
+- Endpoints, under `/debug/pprof/`: the index, every named runtime profile
+  (`heap`, `allocs`, `goroutine`, `mutex`, `block`, `threadcreate`),
+  `profile` (CPU, `?seconds=N`, under 65 seconds, the listener's write
+  timeout), `symbol` and `trace`. `cmdline` answers 404: it would print the
+  process arguments and no profiler needs it. The `mutex` and `block`
+  profiles stay empty because no service sets a sampling rate for them.
+- Never public. No Traefik router targets the port (each Traefik service
+  names its HTTP port explicitly), Docker Compose does not publish it, and
+  the main routers never mount pprof: a `cmd/server` test per service checks
+  that the handler the HTTP server serves answers `/debug/pprof/*` with 404.
+  `scripts/test-routing.sh` also checks that no routed prefix serves a
+  profile through Traefik and that no 608x port answers on the host.
+- Pyroscope pulls the profiles: Grafana Alloy's `pyroscope.scrape` (or the
+  Pyroscope agent) targets `<pod IP>:<pprof port>` with the default Go
+  profile set (`process_cpu` from `/debug/pprof/profile`, `memory` from
+  `/debug/pprof/allocs`, `goroutine`, `mutex`, `block`), labelled with the
+  service name. The scrape config lives in the deploy repository.
+- No profiler runs in Docker Compose. To profile one pod by hand, use
+  `kubectl port-forward pod/<pod> 6080` and then
+  `go tool pprof http://localhost:6080/debug/pprof/profile`; locally, run the
+  service outside Docker (it listens on host loopback).
 
 ## Communication Patterns
 
@@ -149,6 +201,21 @@ per human, from `joined_at` to the session start, to
 the elapsed time, plus the estimate when there is one. There is no queue
 position: matching is by MMR and wait, not first come first served.
 
+No-show cooldown: a ranked session where a player does not ready up ends
+as `ready_timeout`, aborted and unrated, so a no-show costs queue time
+instead of rating. The match-service `game.session.finished` consumer
+counts a no-show for every player with a non-win outcome in a ranked
+`ready_timeout` session (a redelivery of the latest counted session counts
+nothing) and
+starts a cooldown: 2 minutes for the first no-show, 10 for the second, 30
+for the third and 2 hours for the fourth and every later one. The count
+resets after 24 hours without a no-show, or when the player finishes a
+ranked game that was played (not aborted). During the cooldown
+`POST /api/v1/queue` answers 429 with `reason` `no_show` and
+`retry_after_secs` (a decline ban answers the same shape with `declines`),
+and `GET /api/v1/queue/cooldown` returns the longer of the two waits, which
+the ranked panel shows as a countdown instead of the Find Match button.
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `MATCHMAKER_TICK_INTERVAL` | `5s` | How often each instance runs a tick (Go duration, must be positive) |
@@ -172,18 +239,40 @@ waiting room left with only bots closes.
 
 Profiles differ in search budget, which is what sets their strength: easy
 runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
-over 30 and aggressive 1000 over 20 with attack-biased rollouts. Each
+over 30 and aggressive 1000 over 20. Profiles also carry two personality
+weights, Aggressiveness and RiskAversion, that the search engine ignores;
+each game adapter decides what they mean, and each game's page under
+`docs/games/` says so. Root Access, Central Yard and Borderwatch bias their
+rollout heuristics with them (Borderwatch also its move pruning); TicTacToe
+and Containment Protocol ignore them, so there the aggressive profile
+differs from the others only in search budget and exploration constant
+(TicTacToe) or not in how it plays at all (Containment Protocol, whose
+rule-based bot does not search). Each
 profile also has a `MaxThinkTime` cap (easy 1 s, medium 2 s, hard 3 s,
 aggressive 2 s). It is a UX limit, not a strength knob: every game's
 think-budget test checks the budget fits the cap (1/20 of it by default,
 all of it with `BOT_FULL_TESTS=1`), so the cap only cuts a search short on
 a slow or overloaded host. `BOT_MAX_THINK_TIME` overrides it for every
-profile, and `GET /bots/profiles` lists it as `max_think_ms`.
+profile, and `GET /bots/profiles` lists it as `max_think_ms`, along with
+each profile's measured strength per game (see docs/testing.md, "Bot
+benchmark").
 
 The bot is a player row with `is_bot` and `bot_profile`. The in-memory
 registry is only a cache: a replica that never saw the add (a restart, or
 another replica handling the move) rebuilds the bot from that row. Ranked
 sessions are never played this way; their bots are bot-runner clients.
+
+A game survives a game-server restart: state, moves, pause and ready votes
+live in Postgres and timers in Asynq. On startup `ReschedulePending` re-arms
+each started session's turn timer with the time left (sessions still in the
+ready check keep only their ready timer), and `ResumeBotTurns` wakes the bot
+on the move in every started casual session, since a bot turn is a goroutine
+that a restart loses. "Started" means every human seat has confirmed ready,
+the same rule the ready vote uses (bot confirmations never stand in for a
+human). A bot or timer move applies only on the turn it was computed for, so
+a turn picked up twice (two replicas, or a timer and a restart) lands once.
+The restart test (`restart_pg_test.go` in the runtime package) stops one
+service mid-game and checks every kind of game on a fresh one.
 
 ## Ranked bot backfill
 
@@ -297,8 +386,10 @@ Which sessions are rated:
 
 How a session becomes an update:
 
-- Outcomes map to placements: `win` is rank 1, `draw` is rank 1 for everyone,
-  `loss` and `forfeit` are rank 2. A table of N players becomes C(N,2)
+- Each player's placement is the event's `rank` (1 for the best, a
+  surrendered player below everyone still playing). An event without
+  `rank` falls back to the outcome: `win` is rank 1, `draw` is rank 1 for
+  everyone, `loss` and `forfeit` are rank 2. A table of N players becomes C(N,2)
   pairwise Elo games, averaged over the N-1 opponents, so a multi-player
   winner gains about what a 1v1 winner gains.
 - Expected score uses the 400-point logistic curve. K is 48 while fewer
@@ -321,6 +412,27 @@ How a session becomes an update:
   leaderboard and `GET /api/v1/players/{id}/ratings/{game_id}` return the
   three counts; the frontend leaderboard shows games, W, L, D and win rate
   (wins over W + L + D).
+- `GET /api/v1/players/{id}/ratings/{game_id}/history` (public, like the
+  current rating) returns the display rating after each of the latest rated
+  games (`limit`, default 50, max 200) plus the rating before the first of
+  them. `rating_history` stores MMR only, so the service replays the display
+  rule from 1500 over the player's whole history and serves the display
+  values rounded to whole points; MMR is never returned. Consecutive display
+  values bound the MMR behind them (the rule is invertible), so the rounding
+  keeps that estimate to about 7 points; the current `display_rating` is
+  already public at full precision, so a client polling after every game
+  could already do the same. The replay matches what the engine stored as
+  long as the convergence rate has not changed since those games. Point
+  times are when rating-service processed the game, not when it ended.
+
+Per game player stats come from game-server, which owns the results:
+`GET /api/v1/players/{id}/stats/games` (public, like the profile) returns,
+for every game the player finished, games played (aborted results excluded,
+cooperative ones included), wins, losses, draws, forfeits, the win rate
+(wins over competitive results, so a forfeit counts as a loss; absent with
+none) and the current and best win streaks (a loss, draw or forfeit ends
+a streak; aborted and cooperative results are skipped). These cover casual and ranked sessions;
+the rating counts above cover ranked ones only.
 
 Ratings are keyed by `game_id` with no allowlist: a new game is rated as soon
 as a ranked session for it finishes, starting from 1500. Leaderboards are per
@@ -339,6 +451,8 @@ PostgreSQL with schema separation. All schemas live in the same `recess` databas
 | `admin` | user-service | audit_logs |
 
 Migrations are in `shared/db/migrations/`. In docker-compose the directory is mounted as the postgres `docker-entrypoint-initdb.d`, which runs only when the data volume is empty (first boot): a migration added later is not applied to an existing volume, so run `make reset` (wipes volumes) and start the stack again to apply it locally. In k8s the `db-migrations` Job applies pending migrations with golang-migrate (`migrate up`) from the `recess-db-migrate` image.
+
+Hot query indexes, the EXPLAIN test that proves them and local profiling with `pg_stat_statements`: `docs/database-performance.md`.
 
 A separate `unleash` database exists for the feature flag service (Unleash), with its own user and credentials.
 
@@ -363,6 +477,7 @@ The `shared/` directory contains code used by multiple services:
 | `shared/redis/` | Redis client wrapper |
 | `shared/health/` | `/readyz` handler and dependency checks (Postgres, Redis, gRPC peers) |
 | `shared/telemetry/` | OpenTelemetry setup (traces, metrics, logs) |
+| `shared/profiling/` | Internal pprof listener for Pyroscope (see "Profiling (pprof)") |
 | `shared/config/` | Environment variable loader |
 | `shared/db/migrations/` | SQL migrations |
 | `shared/errors/` | Shared API error types |

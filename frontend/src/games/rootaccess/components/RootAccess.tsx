@@ -2,15 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
-import { sfx } from '@/lib/sfx'
+import { playSound } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { Card, CardPile, CardTable } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
 import { GameViewport } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
-import type { CardName } from './CardDisplay'
+import { ROOT_ACCESS_HOTKEYS } from '../shortcuts'
+import { CARD_META, type CardName } from './CardDisplay'
 import { CardFace } from './CardFace'
 import { CentralDiscard } from './CentralDiscard'
 import { DebuggerModal } from './DebuggerModal'
@@ -18,7 +20,9 @@ import { HandDisplay } from './HandDisplay'
 import { PlayerBoard } from './PlayerBoard'
 import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
+import { rootAccessSounds } from './sounds'
 import { TargetPicker } from './TargetPicker'
+import { tokensToWinFor } from './tokens'
 import { DECK_ANCHOR, type DiscardItem, useRootAccessCardIds } from './useCardIds'
 
 // ---------------------------------------------------------------------------
@@ -37,6 +41,8 @@ export interface RootAccessState {
   phase: 'playing' | 'debugger_pending' | 'round_over' | 'game_over'
   players: string[]
   tokens: Record<string, number>
+  /** Access Tokens needed to win, set by the engine from the player count. */
+  tokens_to_win?: number
   eliminated: string[]
   protected: string[]
   backdoor_played_by: string[]
@@ -91,17 +97,6 @@ function getBlockedCards(hand: CardName[]): CardName[] {
   const hasSwapOrReboot = hand.includes('swap') || hand.includes('reboot')
   if (!hasSwapOrReboot) return []
   return hand.filter(c => c !== 'encrypted_key')
-}
-
-// ---------------------------------------------------------------------------
-// Access Tokens needed to win by player count.
-// ---------------------------------------------------------------------------
-
-function tokensToWin(playerCount: number): number {
-  if (playerCount === 2) return 7
-  if (playerCount === 3) return 5
-  if (playerCount === 4) return 4
-  return 3
 }
 
 interface PlayerInfo {
@@ -170,7 +165,8 @@ export function RootAccess({
   // the round delta as the trigger rather than a discrete "round_over" phase.
   useEffect(() => {
     if (state.round > lastSeenRound) {
-      sfx.play('game.round_end')
+      playSound(rootAccessSounds, 'round_end')
+      playSound(rootAccessSounds, 'shuffle')
       setShowRoundSummary(true)
       setLastSeenRound(state.round)
     }
@@ -211,7 +207,7 @@ export function RootAccess({
 
   const isMyTurn = currentPlayerId === localPlayerId && !disabled && !isOver
   const blockedCards = getBlockedCards(localHand)
-  const target = tokensToWin(state.players.length)
+  const target = state.tokens_to_win ?? tokensToWinFor(state.players.length)
 
   // Track hand size for card deal/draw SFX.
   // On mount, if we already have cards, play a deal SFX (initial hand). Subsequent
@@ -221,23 +217,48 @@ export function RootAccess({
   const prevHandSize = useRef(0)
   useEffect(() => {
     if (prevHandSize.current === 0 && localHand.length > 0) {
-      sfx.play('card.deal')
+      playSound(rootAccessSounds, 'deal')
       if (localHand.length > 1) {
-        const t = window.setTimeout(() => sfx.play('card.draw'), 350)
+        const cancel = playSound(rootAccessSounds, 'draw', { delayMs: 350 })
         prevHandSize.current = localHand.length
-        return () => window.clearTimeout(t)
+        return cancel
       }
     } else if (localHand.length > prevHandSize.current) {
-      sfx.play('card.draw')
+      playSound(rootAccessSounds, 'draw')
     }
     prevHandSize.current = localHand.length
   }, [localHand.length])
+
+  // An opponent's card reaching the discard pile. The local player's own
+  // plays already sounded when they were sent.
+  const prevDiscard = useRef({ count: discardItems.length, round: state.round })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the pile and the round
+  useEffect(() => {
+    const prev = prevDiscard.current
+    // A new round starts a fresh pile: everything on it is new.
+    const from = state.round !== prev.round ? 0 : prev.count
+    const added = discardItems.slice(from)
+    if (added.some(d => d.player_id !== localPlayerId)) playSound(rootAccessSounds, 'discard')
+    prevDiscard.current = { count: discardItems.length, round: state.round }
+  }, [discardItems.length, state.round])
+
+  // The Debugger's extra cards arriving for the local player to choose from
+  // (not on a reload while they are already up).
+  const debuggerOpen =
+    state.phase === 'debugger_pending' &&
+    currentPlayerId === localPlayerId &&
+    (state.debugger_choices?.length ?? 0) > 0
+  const prevDebuggerOpen = useRef(debuggerOpen)
+  useEffect(() => {
+    if (debuggerOpen && !prevDebuggerOpen.current) playSound(rootAccessSounds, 'debugger_pull')
+    prevDebuggerOpen.current = debuggerOpen
+  }, [debuggerOpen])
 
   // Track eliminations for SFX.
   const prevEliminated = useRef(state.eliminated.length)
   useEffect(() => {
     if (state.eliminated.length > prevEliminated.current) {
-      sfx.play('game.elimination')
+      playSound(rootAccessSounds, 'elimination')
     }
     prevEliminated.current = state.eliminated.length
   }, [state.eliminated.length])
@@ -247,7 +268,7 @@ export function RootAccess({
   const prevLocalTokens = useRef(localTokens)
   useEffect(() => {
     if (localTokens > prevLocalTokens.current) {
-      sfx.play('chip.place')
+      playSound(rootAccessSounds, 'token_gain')
     }
     prevLocalTokens.current = localTokens
   }, [localTokens])
@@ -310,7 +331,7 @@ export function RootAccess({
     target: string | null,
     guess: CardName | null,
   ) {
-    sfx.play('card.play')
+    playSound(rootAccessSounds, 'play')
     const payload: Record<string, unknown> = { card }
     if (target) payload.target_player_id = target
     if (guess) payload.guess = guess
@@ -374,6 +395,15 @@ export function RootAccess({
       return: returnCards,
     })
   }
+
+  // Confirm plays the selected card, like the overlay's play button.
+  useGameHotkeys('rootaccess', [
+    {
+      hotkey: ROOT_ACCESS_HOTKEYS['rootaccess.confirm'],
+      run: handleSubmit,
+      enabled: isReadyToSubmit(),
+    },
+  ])
 
   const snifferReveal = state.private_reveals?.[localPlayerId]
 
@@ -513,9 +543,11 @@ export function RootAccess({
         }
         actions={
           snifferReveal ? (
-            <div className={styles.priestReveal}>
-              <span className={styles.priestLabel}>You sniffed --</span>
-              <span className={styles.priestCard}>{snifferReveal}</span>
+            <div className={styles.snifferReveal}>
+              <span className={styles.snifferLabel}>{t('rootaccess.youSniffed')}</span>
+              <span className={styles.snifferCard}>
+                {CARD_META[snifferReveal as CardName]?.label ?? snifferReveal}
+              </span>
             </div>
           ) : undefined
         }
@@ -607,12 +639,13 @@ export function RootAccess({
           />
         )}
 
-      {/* Round summary overlay */}
-      {showRoundSummary && (
+      {/* The last round of a match shows in the platform's match summary instead. */}
+      {showRoundSummary && !isOver && state.phase !== 'game_over' && (
         <RoundSummary
           round={state.round - 1}
           winnerId={state.round_winner_id}
           players={roundSummaryPlayers}
+          localPlayerId={localPlayerId}
           onDismiss={() => setShowRoundSummary(false)}
         />
       )}

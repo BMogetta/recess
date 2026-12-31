@@ -1,5 +1,5 @@
-/* Lobby vignette: the frontier as a dashed line across a campaign map, post
-   markers on it, the rival's cards above and yours below. */
+/* Lobby vignette: the frontier as a dashed line across a campaign map, the
+   posts' watchtowers on it, the rival's cards above and yours below. */
 
 .root {
   position: relative;
@@ -64,38 +64,14 @@
   background-repeat: no-repeat;
 }
 
+/* A post: the board's Watchtower drawing (96x64) on the line. */
 .marker {
-  --bw-marker-accent: var(--color-border-bright);
   position: relative;
-  display: grid;
-  place-items: center;
-  min-width: clamp(32px, 16cqh, 52px);
-  height: clamp(24px, 11cqh, 36px);
-  padding-inline: var(--space-2);
-  border: 2px solid var(--bw-marker-accent);
-  border-radius: 999px;
-  background: var(--color-bg-elevated);
-  color: var(--color-text-primary);
-  font-weight: var(--font-weight-bold);
-  font-size: var(--text-sm);
-}
-
-.marker[data-owner="self"] {
-  --bw-marker-accent: var(--color-interactive);
-  background: color-mix(in srgb, var(--color-interactive) 20%, var(--color-bg-elevated));
-  box-shadow: 0 0 12px var(--color-interactive-glow);
-}
-
-/* Notch toward the side that secured the post. */
-.marker[data-owner="self"]::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--space-1) * -1.75);
-  border-left: var(--space-1) solid transparent;
-  border-right: var(--space-1) solid transparent;
-  border-top: var(--space-1) solid var(--bw-marker-accent);
-  transform: translateX(-50%);
+  display: block;
+  height: clamp(32px, 16cqh, 56px);
+  aspect-ratio: 96 / 64;
+  /* The drawing's ground line (y 58 of 64) sits on the border line. */
+  translate: 0 -40%;
 }
 
 .near {
@@ -139,9 +115,9 @@
   }
 }
 
+/* The secured keep fades in once the run is deployed. */
 @keyframes secure {
   from {
-    box-shadow: none;
-    background: var(--color-bg-elevated);
+    opacity: 0;
   }
 }

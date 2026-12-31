@@ -171,6 +171,31 @@ export function neighbourNudge(
   return Math.sign(d) * (strength / Math.abs(d))
 }
 
+/** Width, in px, a hovered or focused hand card grows toward. */
+export const INSPECT_TARGET_WIDTH = 190
+const INSPECT_MIN_SCALE = 1.25
+const INSPECT_MAX_SCALE = 1.6
+
+/**
+ * Pose of a hand card the player hovers or focuses: it comes upright, lifts
+ * off the fan and grows toward the viewer so its text reads. Small cards grow
+ * most (up to 1.6x), large ones at least by a quarter. The fan pivot sits
+ * below the card, so the growth goes up over the table, never down off the
+ * screen; neighbours stay where they are.
+ */
+export function inspectPose(
+  fan: FanPose,
+  cardWidth: number,
+): { x: number; y: number; rotate: number; scale: number } {
+  const width = cardWidth > 0 ? cardWidth : INSPECT_TARGET_WIDTH / INSPECT_MAX_SCALE
+  const scale = Math.min(
+    INSPECT_MAX_SCALE,
+    Math.max(INSPECT_MIN_SCALE, INSPECT_TARGET_WIDTH / width),
+  )
+  const lift = Math.round(width * 0.2)
+  return { x: 0, y: fan.y - lift, rotate: 0, scale }
+}
+
 // ---------------------------------------------------------------------------
 // Legacy variants (kept for compatibility with existing imports)
 // ---------------------------------------------------------------------------

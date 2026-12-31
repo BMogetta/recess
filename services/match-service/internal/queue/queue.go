@@ -38,14 +38,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
-	"github.com/redis/go-redis/v9"
 	"github.com/recess/shared/domain/matchmaking"
 	"github.com/recess/shared/domain/rating"
+	sharedmw "github.com/recess/shared/middleware"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
-	sharedmw "github.com/recess/shared/middleware"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
+	"github.com/redis/go-redis/v9"
 )
 
 // ---------------------------------------------------------------------------
@@ -97,13 +97,13 @@ const (
 // ---------------------------------------------------------------------------
 
 const (
-	keyQueueSortedSet = "queue:ranked"           // sorted set: member=playerID, score=MMR
-	keyQueueMeta      = "queue:meta:"            // hash prefix: joined_at, mmr
-	keyPending        = "queue:pending:"         // hash prefix: player_a, player_b, accepted_a, accepted_b, mmr_a, mmr_b
-	keyShadow         = "queue:shadow:"          // hash prefix: player_a, player_b, accepted_a, accepted_b — survives pending expiry
-	keyDeclines       = "queue:declines:"        // list prefix: ISO timestamps of recent declines
-	keyBan            = "queue:ban:"             // string prefix: ban expiry unix timestamp
-	keyMatchmakeLock  = "queue:lock"             // SET NX EX lock for FindMatches
+	keyQueueSortedSet = "queue:ranked"    // sorted set: member=playerID, score=MMR
+	keyQueueMeta      = "queue:meta:"     // hash prefix: joined_at, mmr
+	keyPending        = "queue:pending:"  // hash prefix: player_a, player_b, accepted_a, accepted_b, mmr_a, mmr_b
+	keyShadow         = "queue:shadow:"   // hash prefix: player_a, player_b, accepted_a, accepted_b — survives pending expiry
+	keyDeclines       = "queue:declines:" // list prefix: ISO timestamps of recent declines
+	keyBan            = "queue:ban:"      // string prefix: value "1", TTL is the ban duration
+	keyMatchmakeLock  = "queue:lock"      // SET NX EX lock for FindMatches
 
 	// TypeMatchExpiry is the Asynq task type for pending match expiration.
 	TypeMatchExpiry = "queue:match_expiry"
@@ -150,12 +150,12 @@ const keyBanGuard = "queue:banned:"
 
 func banGuardKey(playerID uuid.UUID) string { return keyBanGuard + playerID.String() }
 
-func metaKey(playerID uuid.UUID) string      { return keyQueueMeta + playerID.String() }
-func pendingKey(matchID uuid.UUID) string    { return keyPending + matchID.String() }
-func shadowKey(matchID uuid.UUID) string     { return keyShadow + matchID.String() }
-func expiryTaskID(matchID uuid.UUID) string  { return "queue:expiry:" + matchID.String() }
-func declinesKey(playerID uuid.UUID) string  { return keyDeclines + playerID.String() }
-func banKey(playerID uuid.UUID) string       { return keyBan + playerID.String() }
+func metaKey(playerID uuid.UUID) string     { return keyQueueMeta + playerID.String() }
+func pendingKey(matchID uuid.UUID) string   { return keyPending + matchID.String() }
+func shadowKey(matchID uuid.UUID) string    { return keyShadow + matchID.String() }
+func expiryTaskID(matchID uuid.UUID) string { return "queue:expiry:" + matchID.String() }
+func declinesKey(playerID uuid.UUID) string { return keyDeclines + playerID.String() }
+func banKey(playerID uuid.UUID) string      { return keyBan + playerID.String() }
 
 // ---------------------------------------------------------------------------
 // Service
@@ -259,6 +259,7 @@ return 1
 
 // Enqueue adds a player to the ranked queue.
 // Returns ErrBanned if the player is currently serving a penalty ban.
+// Returns ErrNoShowCooldown while a no-show cooldown runs.
 // Returns ErrAlreadyQueued if the player is already in the queue.
 // Returns ErrMatchPending if the player is confirming a proposed match.
 // Returns ErrInSession if the player is still in a ranked session.
@@ -273,13 +274,20 @@ func (s *Service) Enqueue(ctx context.Context, playerID uuid.UUID) (JoinResult, 
 	if ban.Banned {
 		return JoinResult{}, &ErrBanned{RetryAfterSecs: ban.RetryAfterSecs}
 	}
+	cooldown, err := s.remaining(ctx, cooldownKey(playerID))
+	if err != nil {
+		return JoinResult{}, fmt.Errorf("Enqueue: check cooldown: %w", err)
+	}
+	if cooldown > 0 {
+		return JoinResult{}, &ErrNoShowCooldown{RetryAfterSecs: cooldown}
+	}
 
 	// Check already queued.
 	_, err = s.rdb.ZScore(ctx, keyQueueSortedSet, playerID.String()).Result()
 	if err == nil {
 		return JoinResult{}, ErrAlreadyQueued
 	}
-	if err != redis.Nil {
+	if !errors.Is(err, redis.Nil) {
 		return JoinResult{}, fmt.Errorf("Enqueue: zscore: %w", err)
 	}
 	pending, err := s.rdb.Exists(ctx, playerMatchKey(playerID)).Result()
@@ -1098,7 +1106,7 @@ func isDeleteFailure(err error) bool {
 }
 
 // HandleMatchExpiry is the Asynq handler for match expiry tasks.
-func (s *Service) HandleMatchExpiry(_ context.Context, task *asynq.Task) error {
+func (s *Service) HandleMatchExpiry(ctx context.Context, task *asynq.Task) error {
 	var p struct {
 		MatchID string `json:"match_id"`
 	}
@@ -1110,8 +1118,9 @@ func (s *Service) HandleMatchExpiry(_ context.Context, task *asynq.Task) error {
 		return fmt.Errorf("invalid match_id: %w", err)
 	}
 	// A Redis error leaves the proposal unresolved; returning it lets Asynq
-	// retry. The claim is atomic, so a retry cannot act twice.
-	return s.handleMatchExpiry(context.Background(), matchID)
+	// retry. The claim is atomic, so a retry cannot act twice. The task's
+	// cancellation is dropped so a shutdown does not cut the penalties short.
+	return s.handleMatchExpiry(context.WithoutCancel(ctx), matchID)
 }
 
 // handleMatchExpiry resolves a proposal whose confirmation window passed.
@@ -1186,7 +1195,7 @@ type BanInfo struct {
 // BanStatus returns the current ban status for a player.
 func (s *Service) BanStatus(ctx context.Context, playerID uuid.UUID) (BanInfo, error) {
 	val, err := s.rdb.Get(ctx, banKey(playerID)).Result()
-	if err == redis.Nil {
+	if errors.Is(err, redis.Nil) {
 		return BanInfo{Banned: false}, nil
 	}
 	if err != nil {
@@ -1399,7 +1408,8 @@ var (
 )
 
 // ResetPlayer removes all queue state for a player: queue entry, metadata,
-// decline history, and bans. Intended for test cleanup only.
+// decline history, bans, and no-show count and cooldown. Intended for test
+// cleanup only.
 func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe := s.rdb.Pipeline()
 	pipe.ZRem(ctx, keyQueueSortedSet, playerID.String())
@@ -1409,6 +1419,8 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	pipe.Del(ctx, banGuardKey(playerID))
 	pipe.Del(ctx, declinesKey(playerID))
 	pipe.Del(ctx, banKey(playerID))
+	pipe.Del(ctx, noShowsKey(playerID))
+	pipe.Del(ctx, cooldownKey(playerID))
 	_, err := pipe.Exec(ctx)
 	if err != nil {
 		return fmt.Errorf("ResetPlayer: %w", err)

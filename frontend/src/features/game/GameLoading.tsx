@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { getGameAssets } from '@/games/assets'
 import { sessions } from '@/lib/api/sessions'
 import { type LoadProgress, loadAssets } from '@/lib/assets'
@@ -22,6 +23,8 @@ interface Props {
 type Phase = 'loading' | 'waiting' | 'done'
 
 export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
+  const { t } = useTranslation()
+  const gameName = t(`lobby.gameNames.${gameId}`, { defaultValue: gameId })
   const gateway = useSocketStore(s => s.gateway)
   const isSpectator = useRoomStore(s => s.isSpectator)
 
@@ -143,11 +146,15 @@ export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
     return (
       <div className={styles.root}>
         <div className={styles.inner}>
-          <p className={styles.title}>{gameId}</p>
+          <p className={styles.title}>{gameName}</p>
           <div className={styles.progressBar}>
             <div className={styles.progressFill} style={{ width: `${pct}%` }} />
           </div>
-          <p className={styles.label}>Loading{progress.total > 0 ? ` ${pct}%` : '...'}</p>
+          <p className={styles.label}>
+            {progress.total > 0
+              ? t('game.loadingScreen.loadingPct', { pct })
+              : t('game.loadingScreen.loading')}
+          </p>
         </div>
       </div>
     )
@@ -156,11 +163,11 @@ export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
   return (
     <div className={styles.root}>
       <div className={styles.inner}>
-        <p className={styles.title}>{gameId}</p>
-        <p className={styles.waiting}>Waiting for opponent...</p>
+        <p className={styles.title}>{gameName}</p>
+        <p className={styles.waiting}>{t('game.loadingScreen.waiting')}</p>
         {required > 0 && (
           <p className={styles.label}>
-            {waitingPlayers.length} / {required} ready
+            {t('game.loadingScreen.ready', { ready: waitingPlayers.length, required })}
           </p>
         )}
         <p className={styles.countdown}>{countdown}s</p>
@@ -171,7 +178,7 @@ export function GameLoading({ sessionId, gameId, onReady, onTimeout }: Props) {
           style={{ marginTop: 16, fontSize: 12 }}
           onClick={onTimeout}
         >
-          ← Back to Lobby
+          {t('game.loadingScreen.backToLobby')}
         </button>
       </div>
     </div>

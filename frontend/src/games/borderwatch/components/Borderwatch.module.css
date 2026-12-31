@@ -52,7 +52,7 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
-    minmax(0, calc(var(--gt-card-w) * 7.5))
+    minmax(0, calc(var(--gt-hand-card-w) * 7.5))
     minmax(0, 1fr);
   align-items: end;
   column-gap: var(--space-3);
@@ -358,7 +358,7 @@
 }
 
 /* Tablets and phones: the plate sits beside the hand, the status bar starts
-   at the left edge so it can use the width up to the zoom controls. */
+   at the left edge and can use the full board width. */
 @container game-table (max-width: 768px) {
   .seat[data-position="bottom"] {
     grid-template-columns: auto minmax(0, 1fr);

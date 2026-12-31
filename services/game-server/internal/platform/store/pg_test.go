@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -9,19 +10,24 @@ import (
 	"github.com/recess/shared/testutil"
 )
 
+// storeMigrations builds the schema the store runs against, minus the
+// migrations that only touch other services' tables.
+var storeMigrations = []testutil.Migration{
+	testutil.MigrationInitial,
+	testutil.MigrationUserService,
+	testutil.MigrationRating,
+	testutil.MigrationAdmin,
+	testutil.MigrationBotProfile,
+	testutil.MigrationEventOutbox,
+	testutil.MigrationCoopResults,
+	testutil.MigrationAdminAborted,
+	testutil.MigrationAuditTrail,
+	testutil.MigrationResultsUnique,
+}
+
 func newTestStore(t *testing.T) store.Store {
 	t.Helper()
-	dsn := testutil.NewTestDB(t,
-		testutil.MigrationInitial,
-		testutil.MigrationUserService,
-		testutil.MigrationRating,
-		testutil.MigrationAdmin,
-		testutil.MigrationBotProfile,
-		testutil.MigrationEventOutbox,
-		testutil.MigrationCoopResults,
-		testutil.MigrationAdminAborted,
-		testutil.MigrationAuditTrail,
-	)
+	dsn := testutil.NewTestDB(t, append(slices.Clone(storeMigrations), testutil.MigrationWithdrawals)...)
 	s, err := store.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatalf("failed to create store: %v", err)

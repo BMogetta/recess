@@ -1,0 +1,152 @@
+/* Watchtower: the Border Post drawing. SVG user units on the 96x64 post
+   grid. Empty contested: dashed ruin. Contested with cards: bare keep with
+   crossed swords at the gate. Claimable: the claimant's flag as a dashed
+   outline. Secured: the holder's flag flies; the bottom player's walls
+   are solid with the portcullis down, the opponent's are hatched. */
+
+/* The post's own size container: it measures the width of the marker box,
+   which is the board column (112px on wide tables, 84px on compact ones). */
+.frame {
+  container: bw-post / inline-size;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.root {
+  color: var(--post-ink);
+}
+
+.ground {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.moat {
+  fill: var(--color-bg-base);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.2;
+}
+
+.tower {
+  fill: var(--post-ground);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.root:not([data-occupied], [data-control="self"], [data-control="opp"]) .tower {
+  fill: color-mix(in srgb, var(--post-ground) 50%, transparent);
+  stroke-dasharray: 3 2.4;
+}
+
+.root[data-control="self"] .tower {
+  fill: var(--post-acc);
+  stroke: var(--post-acc);
+  stroke-width: 2.2;
+}
+
+.root[data-control="opp"] .tower {
+  fill: var(--post-hatch);
+  stroke: var(--post-acc);
+  stroke-width: 2.2;
+}
+
+.root[data-control="self"] .numeral {
+  --post-ink: var(--color-bg-base);
+}
+
+.gate {
+  fill: var(--color-bg-base);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1;
+}
+
+.root:is([data-control="self"], [data-control="opp"]) .gate {
+  stroke: var(--post-acc);
+}
+
+.portcullis {
+  fill: none;
+  stroke: var(--post-acc);
+  stroke-width: 1;
+}
+
+.pole {
+  fill: none;
+  stroke: var(--color-text-primary);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.flag {
+  fill: var(--post-acc);
+  stroke: var(--post-acc);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.root[data-control="opp"] .flag {
+  fill: var(--post-hatch);
+}
+
+/* Claimable: the flag that would fly, drawn as an outline only. */
+.root[data-claim] .flag {
+  fill: color-mix(in srgb, var(--claim-acc) 18%, transparent);
+  stroke: var(--claim-acc);
+  stroke-dasharray: 2.4 1.8;
+}
+
+.snow {
+  fill: var(--color-text-primary);
+  stroke: var(--color-bg-base);
+  stroke-width: 0.8;
+}
+
+/* Below 96px the column is the compact one (any compact table, whatever
+   the stage zoom). A phone shows it at about 0.4x, where the portcullis
+   bars, the swords and the snowcaps would be under a pixel, so they go on
+   the compact column and the cues that carry each state (ruin, flag shape,
+   solid or hatched walls, chevrons, terrain badges) grow instead. 96px
+   sits between the two column widths. The numeral is in SVG user units
+   like the rest of the drawing: it scales with the board and its zoom, not
+   with the font size preference (the same exception as card faces). */
+@container bw-post (max-width: 96px) {
+  .portcullis,
+  .fight,
+  .snow {
+    display: none;
+  }
+
+  .numeral text {
+    font-size: 21px;
+  }
+
+  .numeral circle {
+    r: 12px;
+  }
+
+  .tower,
+  .root[data-control] .tower {
+    stroke-width: 2.4;
+  }
+
+  .flag {
+    stroke-width: 1.8;
+  }
+}
+
+/* Capture animation (see Watchtower.tsx). A post whose capture waits behind
+   another's keeps its flag and portcullis down until its turn. */
+.root[data-capture="pending"] :is(.mast, .bars) {
+  opacity: 0;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--post-acc);
+  stroke-width: 2;
+  pointer-events: none;
+}

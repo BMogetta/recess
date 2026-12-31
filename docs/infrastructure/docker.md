@@ -33,6 +33,46 @@ with feature flags at their defaults because Unleash is not up.
 | `docker-compose.monitoring.yml` | Full observability stack + network definitions |
 | `docker-compose.override.yml` | Development overrides |
 
+## Base images
+
+| Image | Build stage | Runtime stage |
+|-------|-------------|---------------|
+| Go services (`services/*/Dockerfile`) and `tools/seed-test` | `golang:<minor>-alpine` | `gcr.io/distroless/static-debian13:nonroot`, pinned by the digest of its multi-arch index |
+| Frontend | `node:<major>-alpine` | `nginx:alpine` (nginx runs its own workers and needs writable cache dirs) |
+| Migrations (`shared/db`) | `migrate/migrate` (binary only) | `alpine` (the entrypoint is a shell script that runs `migrate` and `psql`) |
+
+The Go runtime base is distroless static because:
+
+- the binaries are built with `CGO_ENABLED=0`, so they need no libc, only CA
+  certificates and tzdata, which the image ships;
+- there is no shell, package manager, `wget` or BusyBox, so an attacker with
+  code execution has no tools to work with and image scans report almost no
+  OS packages (Alpine images needed an `apk upgrade` on every build to keep
+  Trivy green);
+- the `nonroot` variant runs as uid/gid 65532. The Dockerfiles set
+  `USER 65532:65532` numerically, so Kubernetes `runAsNonRoot` can verify it.
+  The cluster's pod security context may still pin another uid; the binary is
+  world-executable, so any non-root uid works.
+
+Consequences:
+
+- Compose healthchecks cannot run a shell or `wget`. Each service binary has a
+  `healthcheck` mode (`shared/health.ExitIfHealthcheck`): `<binary path>
+  healthcheck` GETs `/healthz` on its own listen address (the same
+  `ADDR`/`HTTP_ADDR` variable the server uses) and exits 0 on 200, 1
+  otherwise. Compose calls it in exec form with the path the Dockerfile
+  copies the binary to (`/bin/...` for most services, `/app/...` for
+  rating-service, match-service and notification-service):
+  `test: ["CMD", "/bin/auth-service", "healthcheck"]`. Kubernetes probes use
+  `httpGet` and are unaffected.
+- `docker compose exec <service> sh` (or `env`, `ls`) does not work. Inspect
+  configuration with `docker compose config <service>` or `docker inspect`,
+  and debug a running container with a sidecar that shares its namespaces,
+  for example
+  `docker run --rm -it --pid container:<id> --network container:<id> busybox`.
+  In Kubernetes, use `kubectl debug -it <pod> --image=busybox --target=<container>`
+  (an ephemeral container) instead of `kubectl exec`.
+
 ## Networks
 
 Three isolated networks control which services can communicate:
@@ -54,14 +94,43 @@ Services that need both DB access and Traefik routing (most backend services) ar
 
 | Volume | Purpose |
 |--------|---------|
-| `postgres_data` | PostgreSQL data directory |
-| `redis_data` | Redis append-only file |
+| `postgres_data` | PostgreSQL data, mounted at `/var/lib/postgresql` (PGDATA is `19/docker` inside it) |
+| `valkey_data` | Valkey append-only file (the `redis` service) |
 | `traefik_certs` | TLS certificates |
 | `pg_backups` | Daily Postgres backups (production only) |
 | `tempo-data` | Trace storage |
 | `loki-data` | Log storage |
 | `prometheus-data` | Metrics storage |
 | `grafana-data` | Grafana dashboards and config |
+
+## PostgreSQL version
+
+Postgres 19 (`postgres:19-alpine`, pinned by multi-arch index digest), the newest stable major. The rebuilt cluster's data tier is planned on the latest major, so the code is tested on 19 first: local compose, testcontainers (`shared/testutil/pgtest.go`) and CI all run it. Until the cluster runs 19 too, a migration that passes here can still fail on an older cluster server; `PG_IMAGE=postgres:<major>-alpine make check-migrations` checks the chain against another major. All of them use one image: `TestPGImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`, and `make check-migrations` reads the image from `docker-compose.yml`. The migrator image installs the matching `postgresql19-client`, and `pg-backup` uses the `:19` tag because `pg_dump` must be at least the server major.
+
+Since Postgres 18 the official image keeps PGDATA in a per-major subdirectory (`/var/lib/postgresql/19/docker`), so the volume mounts at `/var/lib/postgresql`. A `postgres_data` volume created by an older major makes the container exit at startup ("Error: in 18+, these Docker images are configured to store database data in a format..."), so services waiting on its healthcheck never start. Run `make reset` once (alpha data is disposable).
+
+The digests do not move on their own (Dependabot does not watch compose files or the Go constant). To take a 19.x patch release, resolve the new `19-alpine` index digest, update `docker-compose.yml` and `pgImage` together, and bump the `pg-backup` digest for `:19`.
+
+## Redis server: Valkey
+
+The `redis` service runs Valkey 9 (`valkey/valkey:9-alpine`, pinned by multi-arch index digest), the newest stable major, instead of `redis:7-alpine`. The rebuilt cluster plans Valkey for its Redis tier, so the code is tested on it first. Local compose, testcontainers (`shared/testutil/redistest.go` and the ACL server in `redisacl.go`) and CI (the Go test jobs and the E2E stack) all run the same image; `TestRedisImageMatchesCompose` in `shared/testutil` fails if testcontainers drifts from `docker-compose.yml`. The service name, `REDIS_URL`, the `shared/redis` package and the docs keep the Redis name: Valkey speaks the same protocol and go-redis, Asynq and the services connect to it unchanged.
+
+What was checked against Valkey 9.2:
+
+- go-redis v9.24 (RESP3 `HELLO`, `CLIENT SETINFO`) and Asynq v0.26 (its Lua scripts, the server heartbeat, the inspector) work unchanged; neither checks the server name or version.
+- Redis Streams (`XGROUP CREATE ... MKSTREAM`, `XREADGROUP`, `XAUTOCLAIM`, `XACK`, `XPENDING`, `XINFO GROUPS`) and the Lua scripts (rate limiter token bucket, matchmaking queue) behave the same.
+- The ACL users in `shared/redis-keymap.md` apply as written: selectors and `%R~` work, and `reset` still grants every database (`alldbs`), so the database-level ACL rules Valkey 9 added change nothing. Valkey 9 does not implement `CLIENT MAINT_NOTIFICATIONS`, which go-redis sends on RESP3 connections, and answers it as an unknown subcommand before the ACL check, as Redis 7 did, so it needs no grant.
+- The server keeps the same flags (`--appendonly yes`, `--maxmemory 200mb`, `--maxmemory-policy allkeys-lru`). The command is `valkey-server` and the healthcheck `valkey-cli`: the image entrypoint only drops root for a command named `valkey-server`.
+- Valkey 9 refuses RDB format 12, which Redis 7.4 writes, under its default `rdb-version-check strict`, so the data volume is a new one (`valkey_data`). The old `redis_data` volume is no longer declared, so `make reset` leaves it behind; `docker volume rm recess_redis_data` removes it.
+
+The digest does not move on its own (Dependabot does not watch compose files or the Go constant). To take a 9.x release, resolve the new `9-alpine` index digest and update `docker-compose.yml` and `redisImage` together. The digest is the `docker-content-digest` header of the tag's manifest, requested as an OCI index:
+
+```bash
+TOKEN=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:valkey/valkey:pull" | jq -r .token)
+curl -sI -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.oci.image.index.v1+json" \
+  https://registry-1.docker.io/v2/valkey/valkey/manifests/9-alpine | grep -i docker-content-digest
+```
 
 ## Database Initialization
 

@@ -1,0 +1,12 @@
+{
+  "deals": 3,
+  "seed": 1,
+  "settings": {"game_mode": "orders"},
+  "configurations": [
+    {"name": "easy", "profile": "easy"},
+    {"name": "medium", "profile": "medium"},
+    {"name": "hard", "profile": "hard"},
+    {"name": "budget", "profile": "medium", "params": {"iterations": [30, 100, 300]}}
+  ],
+  "mistakes": {"profile": "medium", "iterations": 4000, "determinizations": 40, "every": 8, "game_fraction": 0.5}
+}

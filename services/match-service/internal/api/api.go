@@ -24,7 +24,8 @@ const FlagRankedEnabled = "ranked-matchmaking-enabled"
 // NewRouter builds the match-service HTTP router.
 // schemas may be nil — request validation is skipped (tests only).
 // flags may be nil — gating falls back to "flag OFF" (never block).
-func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, flags featureflags.Checker) http.Handler {
+// limiter applies each player's queue write budget; nil disables it (tests).
+func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, flags featureflags.Checker, limiter *sharedmw.ActorLimiter) http.Handler {
 	r := chi.NewRouter()
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -38,13 +39,17 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 		return schemas.ValidateBody(name)
 	}
 
+	queueLimit := limiter.Middleware(sharedmw.PlayerRateLimit(sharedmw.PlayerActionQueue))
+	responseLimit := limiter.Middleware(sharedmw.PlayerRateLimit(sharedmw.PlayerActionMatchResponse))
+
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(authMW)
 
-		r.Post("/queue", handleJoinQueue(svc, flags))
-		r.Delete("/queue", handleLeaveQueue(svc))
-		r.With(validate("accept_match.request")).Post("/queue/accept", handleAcceptMatch(svc))
-		r.With(validate("decline_match.request")).Post("/queue/decline", handleDeclineMatch(svc))
+		r.With(queueLimit).Post("/queue", handleJoinQueue(svc, flags))
+		r.Get("/queue/cooldown", handleGetCooldown(svc))
+		r.With(queueLimit).Delete("/queue", handleLeaveQueue(svc))
+		r.With(responseLimit, validate("accept_match.request")).Post("/queue/accept", handleAcceptMatch(svc))
+		r.With(responseLimit, validate("decline_match.request")).Post("/queue/decline", handleDeclineMatch(svc))
 		r.Delete("/queue/players/{id}/state", handleResetPlayer(svc))
 	})
 
@@ -54,7 +59,9 @@ func NewRouter(svc *queue.Service, authMW func(http.Handler) http.Handler, schem
 // POST /api/v1/queue
 // Adds the authenticated player to the ranked matchmaking queue.
 // 503 if the ranked-matchmaking-enabled feature flag is OFF (ops kill switch).
-// 429 if the player is serving a queue ban (repeated declines or timeouts).
+// 429 if the player is serving a queue ban (repeated declines or timeouts,
+// reason "declines") or a no-show cooldown (reason "no_show"), with
+// retry_after_secs and Retry-After.
 // 403 if the player was banned platform-wide (player.banned).
 // 409 if the player is already in the queue, confirming a proposed match, or
 // in a ranked session.
@@ -76,13 +83,12 @@ func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.Handle
 		if err != nil {
 			var banned *queue.ErrBanned
 			if errors.As(err, &banned) {
-				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("Retry-After", fmt.Sprintf("%d", banned.RetryAfterSecs))
-				w.WriteHeader(http.StatusTooManyRequests)
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"error":            "queue ban active",
-					"retry_after_secs": banned.RetryAfterSecs,
-				})
+				writeCooldown(w, "queue ban active", queue.CooldownReasonDeclines, banned.RetryAfterSecs)
+				return
+			}
+			var cooldown *queue.ErrNoShowCooldown
+			if errors.As(err, &cooldown) {
+				writeCooldown(w, "queue cooldown active", queue.CooldownReasonNoShow, cooldown.RetryAfterSecs)
 				return
 			}
 			if errors.Is(err, queue.ErrAlreadyQueued) {
@@ -110,6 +116,26 @@ func handleJoinQueue(svc *queue.Service, flags featureflags.Checker) http.Handle
 		}
 
 		writeJSON(w, http.StatusOK, pos)
+	}
+}
+
+// GET /api/v1/queue/cooldown
+// How long the authenticated player must wait before queueing again: the
+// longer of a no-show cooldown and a decline ban. retry_after_secs is 0 when
+// they may queue now.
+func handleGetCooldown(svc *queue.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, apierrors.Unauthorized)
+			return
+		}
+		info, err := svc.CooldownStatus(r.Context(), playerID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get cooldown")
+			return
+		}
+		writeJSON(w, http.StatusOK, info)
 	}
 }
 
@@ -257,6 +283,15 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeCooldown(w http.ResponseWriter, msg, reason string, retryAfterSecs int) {
+	w.Header().Set("Retry-After", fmt.Sprintf("%d", retryAfterSecs))
+	writeJSON(w, http.StatusTooManyRequests, map[string]any{
+		"error":            msg,
+		"reason":           reason,
+		"retry_after_secs": retryAfterSecs,
+	})
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

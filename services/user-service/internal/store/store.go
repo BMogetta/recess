@@ -32,13 +32,22 @@ type Friendship struct {
 }
 
 type FriendshipView struct {
-	FriendID        uuid.UUID        `json:"friend_id"`
-	FriendUsername  string           `json:"friend_username"`
-	FriendAvatarURL *string          `json:"friend_avatar_url,omitempty"`
+	FriendID        uuid.UUID `json:"friend_id"`
+	FriendUsername  string    `json:"friend_username"`
+	FriendAvatarURL *string   `json:"friend_avatar_url,omitempty"`
 	// FriendAvatar is the stored spec, or the default for the friend's id.
 	FriendAvatar avatar.Spec      `json:"friend_avatar"`
 	Status       FriendshipStatus `json:"status"`
 	CreatedAt    time.Time        `json:"created_at"`
+}
+
+// BlockedPlayer is a player the owner of a block list has blocked. Avatar
+// is the stored spec, or the default for the player's id.
+type BlockedPlayer struct {
+	PlayerID  uuid.UUID   `json:"player_id"`
+	Username  string      `json:"username"`
+	Avatar    avatar.Spec `json:"avatar"`
+	BlockedAt time.Time   `json:"blocked_at"`
 }
 
 type PlayerMute struct {
@@ -77,6 +86,36 @@ type PlayerReport struct {
 	Resolution *string      `json:"resolution,omitempty"`
 	BanID      *uuid.UUID   `json:"ban_id,omitempty"`
 	CreatedAt  time.Time    `json:"created_at"`
+}
+
+// FeedbackStatus is where an admin put a feedback entry in triage.
+type FeedbackStatus string
+
+const (
+	FeedbackStatusNew    FeedbackStatus = "new"
+	FeedbackStatusSeen   FeedbackStatus = "seen"
+	FeedbackStatusClosed FeedbackStatus = "closed"
+)
+
+// Feedback is one in-app feedback entry without its screenshot bytes, which
+// are served separately (GetFeedbackScreenshot).
+type Feedback struct {
+	ID            uuid.UUID      `json:"id"`
+	PlayerID      uuid.UUID      `json:"player_id"`
+	Category      string         `json:"category"`
+	Description   string         `json:"description"`
+	AppVersion    string         `json:"app_version"`
+	Route         string         `json:"route"`
+	HasScreenshot bool           `json:"has_screenshot"`
+	Status        FeedbackStatus `json:"status"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+}
+
+// FeedbackScreenshot is a stored screenshot and its media type.
+type FeedbackScreenshot struct {
+	Data        []byte
+	ContentType string
 }
 
 type PlayerProfile struct {
@@ -156,6 +195,18 @@ type ReviewReportParams struct {
 	BanID      *uuid.UUID
 }
 
+// CreateFeedbackParams is a validated feedback entry. Screenshot is nil when
+// the player attached none; ScreenshotType is then empty.
+type CreateFeedbackParams struct {
+	PlayerID       uuid.UUID
+	Category       string
+	Description    string
+	AppVersion     string
+	Route          string
+	Screenshot     []byte
+	ScreenshotType string
+}
+
 // UpsertProfileParams replaces every editable profile field; nil clears one.
 // The avatar is written separately by UpdateAvatar.
 type UpsertProfileParams struct {
@@ -184,6 +235,9 @@ type Store interface {
 	DeclineFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error
 	BlockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) (Friendship, error)
 	UnblockPlayer(ctx context.Context, requesterID, addresseeID uuid.UUID) error
+	// ListBlockedPlayers returns the players playerID has blocked, newest
+	// first. Blocks other players placed on playerID are not included.
+	ListBlockedPlayers(ctx context.Context, playerID uuid.UUID) ([]BlockedPlayer, error)
 	RemoveFriend(ctx context.Context, playerA, playerB uuid.UUID) error
 
 	// Mutes
@@ -194,17 +248,31 @@ type Store interface {
 	// Bans. IssueBan and LiftBan return ErrForbidden unless the actor's
 	// current role is strictly higher than the target's; owners can never be
 	// banned and nobody can ban or unban themselves.
-	IssueBan(ctx context.Context, params IssueBanParams) (Ban, error)
+	//
+	// Admin writes take the AuditEntry of the action and commit it in the
+	// same transaction, so no admin change exists without its audit row.
+	IssueBan(ctx context.Context, params IssueBanParams, audit AuditEntry) (Ban, error)
 	GetBan(ctx context.Context, banID uuid.UUID) (Ban, error)
-	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID) error
+	LiftBan(ctx context.Context, banID, liftedBy uuid.UUID, audit AuditEntry) error
 	CheckActiveBan(ctx context.Context, playerID uuid.UUID) (*Ban, error) // nil = not banned
 	ListBans(ctx context.Context, playerID uuid.UUID) ([]Ban, error)
 
 	// Reports
 	CreateReport(ctx context.Context, params CreateReportParams) (PlayerReport, error)
-	ReviewReport(ctx context.Context, params ReviewReportParams) error
+	ReviewReport(ctx context.Context, params ReviewReportParams, audit AuditEntry) error
 	ListPendingReports(ctx context.Context, limit, offset int) ([]PlayerReport, error)
 	ListReportsByPlayer(ctx context.Context, reportedID uuid.UUID) ([]PlayerReport, error)
+
+	// Feedback. Players only create entries (the sender is always the
+	// caller); listing, screenshots and status changes are admin only.
+	CreateFeedback(ctx context.Context, params CreateFeedbackParams) (Feedback, error)
+	// ListFeedback returns entries newest first; an empty status lists all.
+	ListFeedback(ctx context.Context, status FeedbackStatus, limit, offset int) ([]Feedback, error)
+	// GetFeedbackScreenshot returns ErrNotFound when the entry does not
+	// exist or has no screenshot.
+	GetFeedbackScreenshot(ctx context.Context, feedbackID uuid.UUID) (FeedbackScreenshot, error)
+	// SetFeedbackStatus returns ErrNotFound when the entry does not exist.
+	SetFeedbackStatus(ctx context.Context, feedbackID uuid.UUID, status FeedbackStatus) error
 
 	// Profiles
 	GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerProfile, error)
@@ -239,20 +307,27 @@ type Store interface {
 	ListPlayers(ctx context.Context, limit, offset int) ([]Player, error)
 	// SetPlayerRole changes a player's role and, when it actually changes,
 	// revokes every refresh token family of the player, returning their IDs.
-	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) (revokedSessions []uuid.UUID, err error)
+	// The previous role is added to audit.Details as old_role.
+	SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole, audit AuditEntry) (revokedSessions []uuid.UUID, err error)
 	GetPlayerRole(ctx context.Context, playerID uuid.UUID) (PlayerRole, error) // ErrNotFound if missing
 
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
-	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams) (AllowedEmail, error)
-	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole) error
+	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams, audit AuditEntry) (AllowedEmail, error)
+	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) error
 
 	// Admin — audit logs
-	LogAction(ctx context.Context, actorID uuid.UUID, action, targetType, targetID string, details map[string]any) error
+	// LogAction records an admin action that writes no row of its own.
+	LogAction(ctx context.Context, e AuditEntry) error
 	ListAuditLogs(ctx context.Context, filter AuditFilter) ([]AuditLog, error)
 	// GetPresenceVisibility returns show_online_status per player (default
 	// true).
 	GetPresenceVisibility(ctx context.Context, playerIDs []uuid.UUID) (map[uuid.UUID]bool, error)
+	// ListActivityFriends returns the accepted friends of playerID whose
+	// game activity playerID may see (show_online_status not false, no
+	// block either way), and every player in a block with playerID either
+	// way.
+	ListActivityFriends(ctx context.Context, playerID uuid.UUID) (friends, blocked []uuid.UUID, err error)
 	// RecordRemoteAudit writes an audit:record task from another service,
 	// once per event_id (dm_read repeats widen the row's page range).
 	RecordRemoteAudit(ctx context.Context, e RemoteAuditEntry) (bool, error)

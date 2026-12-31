@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "defs/player_game_stats.json",
+  "title": "PlayerGameStats",
+  "description": "One player's record in one game. games_played counts every finished result (aborted ones excluded, cooperative ones included). win_rate (0 to 1) and the streaks only count competitive results (win, loss, draw, forfeit); win_rate is absent when there are none. A streak is consecutive wins.",
+  "type": "object",
+  "properties": {
+    "game_id": { "type": "string" },
+    "games_played": { "type": "integer", "minimum": 0 },
+    "wins": { "type": "integer", "minimum": 0 },
+    "losses": { "type": "integer", "minimum": 0 },
+    "draws": { "type": "integer", "minimum": 0 },
+    "forfeits": { "type": "integer", "minimum": 0 },
+    "cooperative": { "type": "integer", "minimum": 0 },
+    "win_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+    "current_streak": { "type": "integer", "minimum": 0 },
+    "best_streak": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["game_id", "games_played", "wins", "losses", "draws", "forfeits", "cooperative", "current_streak", "best_streak"]
+}

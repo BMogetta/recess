@@ -100,7 +100,9 @@ func (s *pgStore) ListPlayers(ctx context.Context, limit, offset int) ([]Player,
 // player_sessions belongs to auth-service; this is the one write user-service
 // makes to it, kept in the role change's transaction so neither can happen
 // without the other.
-func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole) ([]uuid.UUID, error) {
+//
+// audit commits in the same transaction.
+func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role PlayerRole, audit AuditEntry) ([]uuid.UUID, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("SetPlayerRole: begin: %w", err)
@@ -148,6 +150,10 @@ func (s *pgStore) SetPlayerRole(ctx context.Context, playerID uuid.UUID, role Pl
 			return nil, fmt.Errorf("SetPlayerRole: revoke sessions: %w", err)
 		}
 	}
+	audit.Details = withDetail(audit.Details, "old_role", string(oldRole))
+	if err := insertAudit(ctx, tx, audit); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("SetPlayerRole: commit: %w", err)
 	}
@@ -191,11 +197,18 @@ func (s *pgStore) ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
 	return entries, rows.Err()
 }
 
-func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams) (AllowedEmail, error) {
+// AddAllowedEmail inserts or rewrites an entry and records audit in the same
+// transaction.
+func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams, audit AuditEntry) (AllowedEmail, error) {
 	if params.MaxRole == "" {
 		params.MaxRole = RolePlayer
 	}
-	row := s.db.QueryRow(ctx,
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return AllowedEmail{}, fmt.Errorf("AddAllowedEmail: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	row := tx.QueryRow(ctx,
 		`INSERT INTO allowed_emails (email, role, invited_by)
 		 VALUES ($1, $2, $3)
 		 ON CONFLICT (email) DO UPDATE
@@ -206,7 +219,7 @@ func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailPar
 		params.Email, params.Role, params.InvitedBy, params.MaxRole,
 	)
 	var e AllowedEmail
-	err := row.Scan(&e.Email, &e.Role, &e.Note, &e.InvitedBy, &e.ExpiresAt, &e.CreatedAt)
+	err = row.Scan(&e.Email, &e.Role, &e.Note, &e.InvitedBy, &e.ExpiresAt, &e.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// The conflicting entry outranks the caller.
 		return AllowedEmail{}, ErrForbidden
@@ -214,15 +227,26 @@ func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailPar
 	if err != nil {
 		return AllowedEmail{}, fmt.Errorf("AddAllowedEmail: %w", err)
 	}
+	if err := insertAudit(ctx, tx, audit); err != nil {
+		return AllowedEmail{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return AllowedEmail{}, fmt.Errorf("AddAllowedEmail: commit: %w", err)
+	}
 	return e, nil
 }
 
 // RemoveAllowedEmail deletes an entry whose role is at most maxRole. It
 // returns ErrNotFound when there is no such email and ErrForbidden when the
 // entry outranks maxRole: removing an owner's entry would lock them out of
-// GitHub login.
-func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole) error {
-	tag, err := s.db.Exec(ctx,
+// GitHub login. audit commits with the removal.
+func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("RemoveAllowedEmail: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
 		`DELETE FROM allowed_emails WHERE email = $1 AND role <= $2::player_role`,
 		email, maxRole,
 	)
@@ -230,10 +254,16 @@ func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole 
 		return fmt.Errorf("RemoveAllowedEmail: %w", err)
 	}
 	if tag.RowsAffected() > 0 {
+		if err := insertAudit(ctx, tx, audit); err != nil {
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("RemoveAllowedEmail: commit: %w", err)
+		}
 		return nil
 	}
 	var exists bool
-	if err := s.db.QueryRow(ctx,
+	if err := tx.QueryRow(ctx,
 		`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = $1)`, email,
 	).Scan(&exists); err != nil {
 		return fmt.Errorf("RemoveAllowedEmail: %w", err)

@@ -29,9 +29,12 @@ import (
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/asynqx"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
+	"github.com/recess/shared/profiling"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
 	sharedredis "github.com/recess/shared/redis"
@@ -48,6 +51,8 @@ import (
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("ADDR", ":8080"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -68,6 +73,7 @@ func main() {
 			slog.Warn("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6080"))
 
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
 	if err != nil {
@@ -90,7 +96,10 @@ func main() {
 	eventStore := events.New(rdb, st)
 
 	reg := games.DefaultRegistry()
-	lobbyService := lobby.New(st, reg, lobby.WithAvatars(userClient.GetAvatars))
+	lobbyService := lobby.New(st, reg,
+		lobby.WithAvatars(userClient.GetAvatars),
+		lobby.WithFriends(userClient.ListActivityFriends),
+	)
 	runtimeService := runtime.New(st, reg, eventStore, rdb, slog.Default())
 	hub := ws.NewHubWithRedis(rdb)
 
@@ -119,7 +128,7 @@ func main() {
 
 	// --- gRPC server (lobby.v1 + game.v1 for match-service) ------------------
 	grpcAddr := config.Env("GRPC_ADDR", ":9080")
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		os.Exit(1)
@@ -129,6 +138,15 @@ func main() {
 	)
 	lobbyv1.RegisterLobbyServiceServer(grpcServer, grpchandler.NewLobbyHandler(lobbyService, st))
 	gamev1.RegisterGameServiceServer(grpcServer, grpchandler.NewGameHandler(lobbyService, runtimeService, st, hub))
+	// Archived timer tasks of the game queue, for the admin tools in
+	// user-service. Own port, apart from LobbyService and GameService, so a
+	// network policy can let only user-service reach it.
+	if err := deadletter.Serve(ctx, config.Env("DEADLETTER_GRPC_ADDR", ":9180"),
+		deadletter.NewServer(nil, []deadletter.TaskQueue{asynqarchive.New(asynqInspector, "game")}),
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		os.Exit(1)
+	}
 	if config.Env("ENV", "development") != "production" {
 		reflection.Register(grpcServer)
 	}
@@ -156,6 +174,8 @@ func main() {
 			slog.Error("asynq server error", "error", err)
 		}
 	}()
+	// Bot turns run in goroutines, so the ones a restart cut short are gone.
+	runtimeService.ResumeBotTurns(ctx, hub)
 
 	testMode := config.Env("TEST_MODE", "false") == "true"
 
@@ -191,23 +211,18 @@ func main() {
 		verifier,
 		limiter,
 		eventStore,
-		userClient,
 		schemaReg,
 		rdb,
 		flags,
 	)
 
-	var handler http.Handler = router //nolint:staticcheck // explicit type documents handler chain
-	if limiter != nil {
-		handler = limiter.Middleware(router)
-	}
-	handler = sharedmw.Maintenance(flags,
-		sharedmw.WithAdminExemption(verifier, sharedmw.NewRedisDenylist(rdb), api.IsModerationRoute))(handler)
+	handler := newHandler(router, limiter, flags, verifier, sharedmw.NewRedisDenylist(rdb),
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           health.Mount(handler, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...)),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

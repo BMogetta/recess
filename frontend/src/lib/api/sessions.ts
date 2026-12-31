@@ -1,12 +1,17 @@
 import { z } from 'zod'
-import { request, validatedRequest } from '../api'
-import type { ApplyMoveRequest } from '../schema-generated.zod'
+import { request, validatedRequest, withIdempotencyKey } from '../api'
+import type {
+  ApplyMoveRequest,
+  QuickReactionKind,
+  SendReactionRequest,
+} from '../schema-generated.zod'
 import {
   applyMoveResponseSchema,
   getSessionResponseSchema,
   moveSchema,
   pauseVoteResultSchema,
   readyVoteResultSchema,
+  sendReactionResponseSchema,
   sessionEventSchema,
   voteRematchResponseSchema,
 } from '../schema-generated.zod'
@@ -20,10 +25,11 @@ export const sessions = {
     }),
   move: (sessionId: string, payload: Record<string, unknown>) => {
     const body: ApplyMoveRequest = { payload }
-    return validatedRequest(applyMoveResponseSchema, `/sessions/${sessionId}/move`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    })
+    return validatedRequest(
+      applyMoveResponseSchema,
+      `/sessions/${sessionId}/move`,
+      withIdempotencyKey({ method: 'POST', body: JSON.stringify(body) }),
+    )
   },
   surrender: (sessionId: string) => {
     return validatedRequest(applyMoveResponseSchema, `/sessions/${sessionId}/surrender`, {
@@ -47,6 +53,14 @@ export const sessions = {
     return validatedRequest(pauseVoteResultSchema, `/sessions/${sessionId}/resume`, {
       method: 'POST',
       body: JSON.stringify({}),
+    })
+  },
+  /** Sends a quick reaction to everyone at the table (seated players only). */
+  react: (sessionId: string, reaction: QuickReactionKind) => {
+    const body: SendReactionRequest = { reaction }
+    return validatedRequest(sendReactionResponseSchema, `/sessions/${sessionId}/reactions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
     })
   },
   // Manager only. Records an aborted, unrated result and broadcasts

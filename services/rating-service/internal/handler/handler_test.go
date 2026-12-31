@@ -19,6 +19,19 @@ import (
 type mockStore struct {
 	ratings     map[string]*store.PlayerRating // key: "playerID:gameID"
 	leaderboard []*store.LeaderboardRow
+	// history is what ListMMRHistory returns, keyed like ratings.
+	history    map[string][]store.MMRPoint
+	historyErr error
+}
+
+func (m *mockStore) ListMMRHistory(_ context.Context, playerID uuid.UUID, gameID string) ([]store.MMRPoint, error) {
+	if m.historyErr != nil {
+		return nil, m.historyErr
+	}
+	if h, ok := m.history[m.key(playerID, gameID)]; ok {
+		return h, nil
+	}
+	return []store.MMRPoint{}, nil
 }
 
 func (m *mockStore) Ping(context.Context) error { return nil }
@@ -41,23 +54,6 @@ func (m *mockStore) GetRating(_ context.Context, playerID uuid.UUID, gameID stri
 		MMR:           rating.DefaultMMR,
 		DisplayRating: rating.DefaultMMR,
 	}, nil
-}
-
-func (m *mockStore) GetRatings(_ context.Context, playerIDs []uuid.UUID, gameID string) (map[uuid.UUID]*store.PlayerRating, error) {
-	result := make(map[uuid.UUID]*store.PlayerRating, len(playerIDs))
-	for _, id := range playerIDs {
-		if r, ok := m.ratings[m.key(id, gameID)]; ok {
-			result[id] = r
-		} else {
-			result[id] = &store.PlayerRating{
-				PlayerID:      id,
-				GameID:        gameID,
-				MMR:           rating.DefaultMMR,
-				DisplayRating: rating.DefaultMMR,
-			}
-		}
-	}
-	return result, nil
 }
 
 func (m *mockStore) GetLeaderboard(_ context.Context, _ string, limit, offset, _ int, includeBots bool) ([]*store.LeaderboardRow, error) {

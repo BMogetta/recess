@@ -23,8 +23,9 @@ import (
 )
 
 // GET /api/v1/players/{playerID}/sessions
-// No ownership check — player sessions are visible to all authenticated users
-// (opponents can view each other's history).
+// Only the player themselves or a manager or owner may list a player's
+// active sessions; anyone else gets 403. The response is GameSessionDTO, which
+// carries no game state.
 func handleListPlayerSessions(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
@@ -32,12 +33,25 @@ func handleListPlayerSessions(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid player_id")
 			return
 		}
+		callerID, ok := sharedmw.PlayerIDFromContext(r.Context())
+		if !ok {
+			writeError(w, http.StatusUnauthorized, error_message.Unauthorized)
+			return
+		}
+		if callerID != playerID && !hasMinimumRole(r, sharedmw.RoleManager) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
 		sessions, err := st.ListActiveSessions(r.Context(), playerID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to list sessions")
 			return
 		}
-		writeJSON(w, http.StatusOK, sessions)
+		out := make([]GameSessionDTO, 0, len(sessions))
+		for _, s := range sessions {
+			out = append(out, sessionToDTO(s))
+		}
+		writeJSON(w, http.StatusOK, out)
 	}
 }
 
@@ -57,6 +71,28 @@ func handleGetPlayerStats(st store.Store) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, stats)
+	}
+}
+
+// GET /api/v1/players/{playerID}/stats/games
+// No ownership check: per game stats are public like the totals above and
+// the profile they appear on (any authenticated user may view any profile).
+func handleListPlayerGameStats(st store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		playerID, err := uuid.Parse(chi.URLParam(r, "playerID"))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid player_id")
+			return
+		}
+		games, err := st.ListPlayerGameStats(r.Context(), playerID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get stats")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"player_id": playerID,
+			"games":     games,
+		})
 	}
 }
 
@@ -280,8 +316,19 @@ func handleSurrender(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 			return
 		}
 		players, _ := st.ListRoomPlayers(r.Context(), result.Session.RoomID)
-		rt.BroadcastMove(r.Context(), hub, result, ws.EventGameOver, players)
-		activeSessions.Dec()
+		if result.IsOver {
+			rt.BroadcastMove(r.Context(), hub, result, ws.EventGameOver, players)
+			activeSessions.Dec()
+		} else {
+			// The player left a game of three or more and the others play
+			// on: the turn may have passed to a bot.
+			rt.BroadcastMove(r.Context(), hub, result, ws.EventMoveApplied, players)
+			// Before the ready check completes no bot may move; the last
+			// ready vote fires it through OnAllReady.
+			if next, err := uuid.Parse(string(result.State.CurrentPlayerID)); err == nil && !result.BeforeStart {
+				rt.MaybeFireBot(r.Context(), hub, sessionID, next)
+			}
+		}
 		writeJSON(w, http.StatusOK, MoveAckResponse{
 			MoveNumber: result.Session.MoveCount,
 			IsOver:     result.IsOver,
@@ -616,6 +663,8 @@ func handleForceCloseSession(rt *runtime.Service, hub *ws.Hub) http.HandlerFunc 
 			writeError(w, http.StatusInternalServerError, "failed to close session")
 			return
 		}
+		// ForceClose committed the audit:record task with the close.
+		sharedmw.MarkAuditRecorded(r.Context())
 		slog.InfoContext(r.Context(), "admin: session force-closed",
 			"actor_id", callerID, "session_id", sessionID, "room_id", session.RoomID, "reason", reason)
 

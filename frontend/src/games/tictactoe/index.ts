@@ -1,5 +1,8 @@
 export { tictactoeAssets } from './assets'
 export { TicTacToeLobbyPreview } from './components/LobbyPreview'
+export { ticTacToeSummary } from './components/MatchSummary'
+export { ticTacToeSounds } from './components/sounds'
 export type { TicTacToeState } from './components/TicTacToe'
 export { TicTacToeBoard } from './components/TicTacToe'
 export { TicTacToeRules } from './Rules'
+export { ticTacToeShortcuts } from './shortcuts'

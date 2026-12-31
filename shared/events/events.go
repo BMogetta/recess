@@ -48,26 +48,27 @@ type Meta struct {
 	Trace map[string]string `json:"trace,omitempty"`
 }
 
-// ─── game-service events ─────────────────────────────────────────────────────
+// ─── game-server events ──────────────────────────────────────────────────────
 
 // Stream: game.session.finished
 // Published by: game-server when a session ends with a result.
 // Consumers:
-//   rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
-//                    (aborted: ended_by ready_timeout or admin, see Aborted)
-//   user-service   → achievement progress (not aborted)
-//   match-service  → clear the players' queue:in_session guard
+//
+//	rating-service → update ratings + rating_history (ranked, not aborted, not cooperative)
+//	                 (aborted: ended_by ready_timeout or admin, see Aborted)
+//	user-service   → achievement progress (not aborted)
+//	match-service  → clear the players' queue:in_session guard
 type GameSessionFinished struct {
 	Meta
-	SessionID    string         `json:"session_id"`
-	ResultID     string         `json:"result_id"`
-	RoomID       string         `json:"room_id"`
-	GameID       string         `json:"game_id"`
-	Mode         string         `json:"mode"`          // "casual" | "ranked"
-	EndedBy      string         `json:"ended_by"`      // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout" | "admin"
-	WinnerID     string         `json:"winner_id"`     // empty string if draw or suspended
-	IsDraw       bool           `json:"is_draw"`
-	DurationSecs int            `json:"duration_secs"`
+	SessionID    string          `json:"session_id"`
+	ResultID     string          `json:"result_id"`
+	RoomID       string          `json:"room_id"`
+	GameID       string          `json:"game_id"`
+	Mode         string          `json:"mode"`      // "casual" | "ranked"
+	EndedBy      string          `json:"ended_by"`  // "win" | "draw" | "forfeit" | "timeout" | "ready_timeout" | "admin"
+	WinnerID     string          `json:"winner_id"` // empty string if draw or suspended
+	IsDraw       bool            `json:"is_draw"`
+	DurationSecs int             `json:"duration_secs"`
 	MoveCount    int             `json:"move_count"`
 	Players      []SessionPlayer `json:"players"`
 	// Cooperative marks a session of a cooperative game: every player was on
@@ -78,6 +79,12 @@ type GameSessionFinished struct {
 	// outcome string and nothing else changes.
 	Cooperative bool        `json:"cooperative,omitempty"`
 	Team        *TeamResult `json:"team,omitempty"`
+	// SurrenderedPlayerIDs lists the players who surrendered, earliest
+	// first; each one's Outcome is OutcomeForfeit. In a competitive game of
+	// three or more players a surrender removes the player and the others
+	// play on, so the session can end later, by any rule, with several
+	// entries. Omitted when nobody surrendered.
+	SurrenderedPlayerIDs []string `json:"surrendered_player_ids,omitempty"`
 }
 
 // TeamResult is the shared result of a cooperative session.
@@ -138,77 +145,22 @@ type SessionPlayer struct {
 	PlayerID string `json:"player_id"`
 	Seat     int    `json:"seat"`
 	Outcome  string `json:"outcome"` // "win" | "loss" | "draw" | "forfeit" | "cooperative" | "aborted"
-}
-
-// Channel: game.move.applied
-// Published by: game-service after each valid move.
-// Consumers:
-//   replay-service → append to live replay buffer (optional — stream already covers this)
-// Note: replay-service can consume session_events stream directly on flush.
-// This event exists for consumers that need real-time move notifications
-// outside the WS layer (e.g. a future spectator analytics service).
-type GameMoveApplied struct {
-	Meta
-	SessionID  string `json:"session_id"`
-	GameID     string `json:"game_id"`
-	PlayerID   string `json:"player_id"`
-	MoveNumber int    `json:"move_number"`
-	Payload    string `json:"payload"`    // JSON-encoded engine.Move.Payload
-}
-
-// ─── match-service events ─────────────────────────────────────────────────────
-
-// Channel: match.found
-// Published by: match-service after pairing two players and creating the room.
-// Consumers:
-//   ws/hub (player channel) → deliver match_found WS event to both players
-// Note: this triggers the accept/decline UI on the client side.
-type MatchFound struct {
-	Meta
-	MatchID   string `json:"match_id"`   // queue:pending:{match_id} key
-	RoomID    string `json:"room_id"`
-	RoomCode  string `json:"room_code"`
-	GameID    string `json:"game_id"`
-	PlayerAID string `json:"player_a_id"`
-	PlayerBID string `json:"player_b_id"`
-	MmrA      float64 `json:"mmr_a"`
-	MmrB      float64 `json:"mmr_b"`
-}
-
-// Channel: match.cancelled
-// Published by: match-service when accept window expires or a player declines.
-// Consumers:
-//   ws/hub (player channel) → deliver match_cancelled WS event
-type MatchCancelled struct {
-	Meta
-	MatchID  string `json:"match_id"`
-	PlayerAID string `json:"player_a_id"`
-	PlayerBID string `json:"player_b_id"`
-	Reason   string `json:"reason"` // "declined" | "timeout"
-}
-
-// Channel: match.ready
-// Published by: match-service when both players accept and session is started.
-// Consumers:
-//   ws/hub (player channel) → deliver match_ready WS event with session_id
-type MatchReady struct {
-	Meta
-	MatchID   string `json:"match_id"`
-	SessionID string `json:"session_id"`
-	RoomID    string `json:"room_id"`
-	RoomCode  string `json:"room_code"`
-	PlayerAID string `json:"player_a_id"`
-	PlayerBID string `json:"player_b_id"`
+	// Rank is the player's final placement, 1 for the best; tied players
+	// share a rank. A player who surrendered is placed below everyone still
+	// playing at that moment, so the earliest surrender is last. Omitted (0)
+	// for cooperative and aborted sessions, which have no placement.
+	Rank int `json:"rank,omitempty"`
 }
 
 // ─── user-service events ──────────────────────────────────────────────────────
 
-// Channel: player.banned
+// Stream: player.banned
 // Published by: user-service when a ban is issued.
-// Consumers:
-//   auth-service   → revoke active session (force logout)
-//   match-service  → remove from queue if present
-//   game-service   → forfeit any active ranked sessions
+// Consumer groups:
+//
+//	auth-service         → revoke every refresh token family, publish player.session.revoked
+//	match-service        → leave the queue, cancel a pending proposal, block enqueue
+//	notification-service → create a ban_issued notification
 type PlayerBanned struct {
 	Meta
 	PlayerID  string  `json:"player_id"`
@@ -218,10 +170,9 @@ type PlayerBanned struct {
 	ExpiresAt *string `json:"expires_at"` // nil = permanent, RFC3339 if temporary
 }
 
-// Channel: player.unbanned
+// Channel (Pub/Sub): player.unbanned
 // Published by: user-service when a ban is lifted.
-// Consumers:
-//   auth-service → no action needed (player can log in again naturally)
+// Consumers: none today.
 type PlayerUnbanned struct {
 	Meta
 	PlayerID string `json:"player_id"`
@@ -229,24 +180,23 @@ type PlayerUnbanned struct {
 	LiftedBy string `json:"lifted_by"`
 }
 
-// Channel: friendship.requested
+// Asynq task: notification:friendship-requested (queue "notification")
 // Published by: user-service when a friend request is sent.
-// Consumers:
-//   notification-service → send in-app notification to addressee
+// Consumer:
+//
+//	notification-service → friend_request notification to the addressee
 type FriendshipRequested struct {
 	Meta
-	RequesterID      string `json:"requester_id"`
+	RequesterID       string `json:"requester_id"`
 	RequesterUsername string `json:"requester_username"`
-	AddresseeID      string `json:"addressee_id"`
+	AddresseeID       string `json:"addressee_id"`
 }
 
-// Channel: friendship.accepted
+// Asynq task: notification:friendship-accepted (queue "notification")
 // Published by: user-service when a friend request is accepted.
-// Consumers:
-//   notification-service → send in-app notification to requester
-// Note: the notification row is created by user-service directly.
-// This event exists for future consumers (e.g. presence service showing
-// "your friend X just came online").
+// Consumer:
+//
+//	notification-service → friend_request_accepted notification to the requester
 type FriendshipAccepted struct {
 	Meta
 	RequesterID       string `json:"requester_id"`
@@ -256,10 +206,11 @@ type FriendshipAccepted struct {
 
 // ─── admin events ────────────────────────────────────────────────────────────
 
-// Channel: admin.broadcast.sent
+// Channel (Pub/Sub): admin.broadcast.sent
 // Published by: user-service when an admin sends a broadcast message.
 // Consumers:
-//   ws-gateway → fan out to ALL connected WebSocket clients
+//
+//	ws-gateway → fan out to ALL connected WebSocket clients
 type AdminBroadcastSent struct {
 	Meta
 	Message       string `json:"message"`
@@ -269,10 +220,12 @@ type AdminBroadcastSent struct {
 
 // ─── achievement events ──────────────────────────────────────────────────────
 
-// Channel: achievement.unlocked
-// Published by: user-service when a player unlocks or tiers up an achievement.
-// Consumers:
-//   notification-service → create notification + WS push
+// Asynq task: notification:achievement-unlocked (queue "notification")
+// Published by: user-service when a player unlocks or tiers up an
+// achievement, through its task outbox (users.task_outbox).
+// Consumer:
+//
+//	notification-service → achievement_unlocked notification + WS push
 type AchievementUnlocked struct {
 	Meta
 	PlayerID       string `json:"player_id"`
@@ -283,7 +236,7 @@ type AchievementUnlocked struct {
 
 // ─── auth-service events ──────────────────────────────────────────────────────
 
-// Channel: player.session.revoked
+// Channel (Pub/Sub): player.session.revoked
 // Published by: auth-service when it revokes a refresh token family (logout,
 // refresh token reuse, or every family of a player on player.banned), and by
 // user-service for every family of a player whose role changed.
@@ -305,7 +258,8 @@ type PlayerSessionRevoked struct {
 // message hidden, owner reading another player's DMs), from their task
 // outbox (shared/taskoutbox).
 // Consumer:
-//   user-service → one admin.audit_logs row, deduplicated on event_id
+//
+//	user-service → one admin.audit_logs row, deduplicated on event_id
 //
 // event_id identifies the audit row, not the task: dm_read tasks for the
 // pages of one owner access share it and fold into one row, while each task
@@ -318,6 +272,7 @@ type AuditRecord struct {
 	Action     string         `json:"action"`   // e.g. "session_force_closed"
 	TargetType string         `json:"target_type"`
 	TargetID   string         `json:"target_id"`
+	Reason     string         `json:"reason,omitempty"` // the admin's stated reason, when the action takes one
 	Details    map[string]any `json:"details,omitempty"`
 }
 

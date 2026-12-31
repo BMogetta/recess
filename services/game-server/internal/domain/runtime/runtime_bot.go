@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -189,6 +190,56 @@ func (svc *Service) WakeBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUI
 	svc.MaybeFireBot(ctx, hub, sessionID, current)
 }
 
+// ResumeBotTurns wakes the bot on the move in every casual session that has
+// one. Call it on startup: a bot turn lives in a goroutine, so a restart in
+// the middle of one loses it, and nothing else wakes a bot that is on the
+// move. Sessions still in the ready check are left alone; the last ready
+// vote starts them. A bot that another replica is already playing gets a
+// second turn computed, but playBotTurn applies a move only on the turn it
+// read, so at most one of them lands.
+func (svc *Service) ResumeBotTurns(ctx context.Context, hub *ws.Hub) {
+	sessions, err := svc.store.ListSessionsOnBotTurn(ctx)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "resume bot turns: list sessions", "error", err)
+		return
+	}
+	woken := 0
+	for _, s := range sessions {
+		if !svc.sessionStarted(ctx, s) {
+			continue
+		}
+		var state engine.GameState
+		if err := json.Unmarshal(s.State, &state); err != nil {
+			continue
+		}
+		current, err := uuid.Parse(string(state.CurrentPlayerID))
+		if err != nil {
+			continue
+		}
+		svc.MaybeFireBot(ctx, hub, s.ID, current)
+		woken++
+	}
+	svc.log.InfoContext(ctx, "resume bot turns complete", "woken", woken)
+}
+
+// sessionStarted reports whether session passed its ready check, by the rule
+// the store's VoteReady starts a game with: every human seat is in
+// ready_players, which is kept after the game starts. A lookup failure counts
+// as not started, so recovery never moves a game early.
+func (svc *Service) sessionStarted(ctx context.Context, session store.GameSession) bool {
+	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
+	if err != nil {
+		svc.log.ErrorContext(ctx, "list room players", "session_id", session.ID, "error", err)
+		return false
+	}
+	for _, p := range players {
+		if !slices.Contains(session.ReadyPlayers, p.PlayerID.String()) && !svc.isBot(ctx, p.PlayerID) {
+			return false
+		}
+	}
+	return true
+}
+
 // MaybeFireBot checks whether currentPlayerID is a bot and, if so,
 // launches a goroutine to decide and apply its move.
 //
@@ -212,20 +263,22 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		return
 	}
 
-	go func() {
-		// Use a fresh background context: the HTTP request context that
+	go func() { //nolint:gosec // G118: the turn drops only cancellation; the follow-up wake starts a fresh root on purpose
+		// Drop the caller's cancellation: the HTTP request context that
 		// triggered the human move may already be cancelled by the time
 		// the bot finishes thinking.
-		turnCtx, cancel := context.WithTimeout(context.Background(), botTurnTimeout)
+		turnCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), botTurnTimeout)
 		next, fireNext := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
 		cancel()
-		// The follow-up wake runs even when the turn timed out.
+		// The follow-up wake runs even when the turn timed out. It starts a
+		// fresh context so each bot turn gets its own trace instead of one
+		// trace (and one pinned request context) for the whole game.
 		botCtx := context.Background()
 
 		// A wake during the turn is replayed from the session's current
 		// state, which also covers the next player being a bot.
 		if svc.botTurns.release(sessionID) {
-			svc.WakeBot(botCtx, hub, sessionID)
+			svc.WakeBot(botCtx, hub, sessionID) //nolint:contextcheck // fresh root per bot turn, see botCtx
 			return
 		}
 		// Re-fire if the new current player is also a bot. In rootaccess,
@@ -241,7 +294,7 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		// api_lobby.go:287. Pull it into a shared helper so the rule lives
 		// in one place.
 		if fireNext {
-			svc.MaybeFireBot(botCtx, hub, sessionID, next)
+			svc.MaybeFireBot(botCtx, hub, sessionID, next) //nolint:contextcheck // fresh root per bot turn, see botCtx
 		}
 	}()
 }

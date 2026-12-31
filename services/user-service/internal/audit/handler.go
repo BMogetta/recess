@@ -97,6 +97,7 @@ func parse(payload []byte) (store.RemoteAuditEntry, error) {
 		Action:     rec.Action,
 		TargetType: rec.TargetType,
 		TargetID:   rec.TargetID,
+		Reason:     rec.Reason,
 		Details:    rec.Details,
 		OccurredAt: rec.OccurredAt,
 	}, nil

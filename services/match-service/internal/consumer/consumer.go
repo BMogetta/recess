@@ -54,6 +54,10 @@ func New(rdb *redis.Client, queue Dequeuer, log *slog.Logger, consumerName strin
 	return c
 }
 
+// Worker returns the stream worker, whose dead letters the admin tools
+// list, replay and discard (shared/deadletter).
+func (c *Consumer) Worker() *streams.Worker { return c.worker }
+
 // Run blocks until ctx is cancelled.
 func (c *Consumer) Run(ctx context.Context) error {
 	c.log.Info("match consumer starting", "stream", streamPlayerBanned, "group", consumerGroup)

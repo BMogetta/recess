@@ -29,10 +29,11 @@ func (t *delayTimer) ScheduleIn(s store.GameSession, d time.Duration) { t.delays
 // left since last_move_at, not with the full turn timeout.
 func TestReschedulePending_UsesRemainingTime(t *testing.T) {
 	fs := testutil.NewFakeStore()
-	gs, _ := seedTimerSession(t, fs, "stub", 2)
+	gs, pids := seedTimerSession(t, fs, "stub", 2)
 	timeout := 60
 	gs.TurnTimeoutSecs = &timeout
 	gs.LastMoveAt = time.Now().Add(-45 * time.Second)
+	gs.ReadyPlayers = []string{string(pids[0]), string(pids[1])}
 	fs.Sessions[gs.ID] = gs
 
 	timer := &delayTimer{delays: map[uuid.UUID]time.Duration{}}
@@ -48,6 +49,28 @@ func TestReschedulePending_UsesRemainingTime(t *testing.T) {
 	}
 	if got > 16*time.Second || got < 10*time.Second {
 		t.Errorf("re-armed with %s, want about 15s (60s turn, 45s already used)", got)
+	}
+}
+
+// A session still in its ready check has no turn to time: a restart must not
+// arm a turn timer that could time out a player before the game starts.
+func TestReschedulePending_SkipsReadyCheck(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	gs, pids := seedTimerSession(t, fs, "stub", 2)
+	timeout := 60
+	gs.TurnTimeoutSecs = &timeout
+	gs.ReadyPlayers = []string{string(pids[0])}
+	fs.Sessions[gs.ID] = gs
+
+	timer := &delayTimer{delays: map[uuid.UUID]time.Duration{}}
+	reg := &fakeRegistry{&stubGame{}}
+	svc := runtime.New(fs, reg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := runtime.NewTimerHandlers(svc, ws.NewHub(), fs, nil, timer, reg)
+
+	h.ReschedulePending(context.Background())
+
+	if d, ok := timer.delays[gs.ID]; ok {
+		t.Errorf("turn timer armed (%s) for a session still in its ready check", d)
 	}
 }
 

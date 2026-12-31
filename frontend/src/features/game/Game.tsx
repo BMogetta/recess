@@ -1,30 +1,34 @@
 import { useMutation } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
-import { GAME_RENDERERS } from '@/games/registry'
+import { GAME_RENDERERS, GAME_SOUNDS } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
-import { sfx } from '@/lib/sfx'
+import { cuesOf, type GameSounds, playSound, sfx } from '@/lib/sfx'
 import { acquireWakeLock, releaseWakeLock, requestPermission } from '@/lib/turn-notifier'
 import { useQueueStore } from '@/stores/queueStore'
 import { useRoomStore } from '@/stores/roomStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { ErrorMessage } from '@/ui/ErrorMessage'
+import { HintsAllowed } from '@/ui/hints'
+import { ReactionPicker, SeatReactionsProvider } from '@/ui/reactions'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
-import { testAttr } from '@/utils/testId'
-import { GameOverActions } from './components/GameOverActions'
+import { testAttr, testId } from '@/utils/testId'
+import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
 import { SurrenderModal } from './components/SurrenderModal'
 import { SuspendedScreen } from './components/SuspendedScreen'
-import { TeamResultBanner } from './components/TeamResultBanner'
 import styles from './Game.module.css'
 import { useGameSession } from './hooks/useGameSession'
 import { useGameSocket } from './hooks/useGameSocket'
 import { usePauseResume } from './hooks/usePauseResume'
+import { useQuickReactions } from './hooks/useQuickReactions'
+import { useRatingChange } from './hooks/useRatingChange'
 import { useRematch } from './hooks/useRematch'
 import { type TeamResult, teamSummary } from './team-result'
 import { GameTopBarSlotContext } from './top-bar-slot'
@@ -34,7 +38,7 @@ export function Game({ sessionId }: { sessionId: string }) {
   const player = useAppStore(s => s.player)!
   const gateway = useSocketStore(s => s.gateway)
   const leaveRoom = useRoomStore(s => s.leaveRoom)
-  const setQueued = useQueueStore(s => s.setQueued)
+  const setJoined = useQueueStore(s => s.setJoined)
   const isSpectator = useRoomStore(s => s.isSpectator)
   const socketStatus = useRoomStore(s => s.roomSocketStatus)
 
@@ -69,23 +73,9 @@ export function Game({ sessionId }: { sessionId: string }) {
     setMoveError(null)
   }, [])
 
-  // Preload game sounds + request notification permission + WakeLock.
+  // Request notification permission + WakeLock.
   useEffect(() => {
-    sfx.preload(
-      'card.play',
-      'card.draw',
-      'card.deal',
-      'chip.place',
-      'game.my_turn',
-      'game.round_end',
-      'game.win',
-      'game.lose',
-      'game.draw',
-      'game.start',
-      'game.elimination',
-    )
     if (isSpectator) return
-    sfx.play('game.start')
     requestPermission()
     acquireWakeLock()
     return () => {
@@ -93,12 +83,17 @@ export function Game({ sessionId }: { sessionId: string }) {
     }
   }, [isSpectator])
 
+  // The game's sound map, known once the session loads. A ref, because the
+  // game over callback is created before the session is.
+  const gameSoundsRef = useRef<GameSounds | undefined>(undefined)
+
   function handleGameOver(winnerId: string | null, isDraw: boolean, team: TeamResult | null) {
     setGameOver({ isOver: true, winnerId, isDraw, team })
-    if (team) sfx.play(team.outcome === 'defeat' ? 'game.lose' : 'game.win')
-    else if (isDraw) sfx.play('game.draw')
-    else if (winnerId === player.id) sfx.play('game.win')
-    else sfx.play('game.lose')
+    const sounds = gameSoundsRef.current
+    if (team) playSound(sounds, team.outcome === 'defeat' ? 'lose' : 'win')
+    else if (isDraw) playSound(sounds, 'tie')
+    else if (winnerId === player.id) playSound(sounds, 'win')
+    else playSound(sounds, 'lose')
   }
 
   // --- Hooks -----------------------------------------------------------------
@@ -108,8 +103,30 @@ export function Game({ sessionId }: { sessionId: string }) {
     onGameOver: handleGameOver,
   })
 
+  // Preload the game's sounds and play its start.
+  const gameId = session?.game_id
+  gameSoundsRef.current = gameId ? GAME_SOUNDS[gameId] : undefined
+  useEffect(() => {
+    if (!gameId) return
+    const sounds = GAME_SOUNDS[gameId]
+    sfx.preload(...cuesOf(sounds?.map))
+    if (!isSpectator) playSound(sounds, 'start')
+  }, [gameId, isSpectator])
+
   const pauseResume = usePauseResume({ sessionId })
+  const reactions = useQuickReactions({
+    sessionId,
+    gateway,
+    localPlayerId: player.id,
+    players: roomPlayers,
+  })
   const rematch = useRematch({ sessionId })
+  const ratingChange = useRatingChange({
+    playerId: player.id,
+    gameId: session?.game_id ?? '',
+    startedAt: session?.started_at,
+    enabled: gameOver.isOver && !isSpectator && session?.mode === 'ranked',
+  })
 
   // Sync suspended state from initial fetch — covers the "return tomorrow" case.
   useEffect(() => {
@@ -166,8 +183,9 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   const backToQueue = useMutation({
     mutationFn: () => queue.join(player.id),
-    onSuccess: res => {
-      setQueued(Date.now(), res.estimated_wait_secs)
+    onMutate: () => useQueueStore.getState().queueEpoch,
+    onSuccess: (res, _vars, epoch) => {
+      setJoined(epoch, Date.now(), res.estimated_wait_secs)
       leaveRoom()
       navigate({ to: '/' })
     },
@@ -227,20 +245,21 @@ export function Game({ sessionId }: { sessionId: string }) {
     // Cooperative: the whole table won or lost together.
     statusText = teamSummary(t, session.game_id, gameOver.team)
   } else if (isSpectator) {
-    if (pauseResume.isSuspended) statusText = 'Game paused'
-    else if (gameOver.winnerId) statusText = 'Game over'
-    else if (gameOver.isDraw) statusText = 'Draw!'
-    else statusText = 'Watching...'
+    if (pauseResume.isSuspended) statusText = t('game.status.paused')
+    else if (gameOver.winnerId) statusText = t('game.gameOver')
+    else if (gameOver.isDraw) statusText = t('game.draw')
+    else statusText = t('game.status.watching')
   } else if (pauseResume.isSuspended) {
-    statusText = 'Game paused'
+    statusText = t('game.status.paused')
   } else if (gameOver.winnerId) {
-    statusText = gameOver.winnerId === player.id ? 'You won!' : 'You lost.'
+    statusText =
+      gameOver.winnerId === player.id ? t('game.status.youWon') : t('game.status.youLost')
   } else if (gameOver.isDraw) {
-    statusText = 'Draw!'
+    statusText = t('game.draw')
   } else if (isMyTurn) {
-    statusText = 'Your turn'
+    statusText = t('game.yourTurn')
   } else {
-    statusText = "Opponent's turn"
+    statusText = t('game.opponentTurn')
   }
 
   const Renderer = GAME_RENDERERS[session.game_id]
@@ -265,10 +284,25 @@ export function Game({ sessionId }: { sessionId: string }) {
           canPause={canPause}
           isPausePending={pauseResume.isPausePending}
           slotRef={setTopBarSlot}
+          reactions={
+            !isSpectator && !pauseResume.isSuspended ? (
+              <ReactionPicker
+                onPick={reactions.send}
+                disabled={reactions.sendDisabled}
+                current={reactions.shown.get(player.id)}
+                triggerClassName='btn btn-ghost btn-sm'
+              />
+            ) : undefined
+          }
           onLobby={() =>
             gameOver.isOver || isSpectator ? handleBackToLobby() : setShowSurrenderModal(true)
           }
           onPause={pauseResume.votePause}
+          onTimerWarning={() => {
+            if (isMyTurn && useSettingsStore.getState().settings.show_timer_warning) {
+              playSound(GAME_SOUNDS[session.game_id], 'timer_warning')
+            }
+          }}
         />
 
         {!pauseResume.isSuspended && pauseResume.pauseVotes.length > 0 && (
@@ -296,26 +330,31 @@ export function Game({ sessionId }: { sessionId: string }) {
           <div className={styles.boardWrapper}>
             {Renderer ? (
               <GameTopBarSlotContext.Provider value={topBarSlot}>
-                <Renderer
-                  gameId={session.game_id}
-                  gameData={gameData}
-                  localPlayerId={player.id}
-                  onMove={payload =>
-                    // onError above still surfaces the error; this only tells
-                    // the renderer whether the move went through.
-                    move.mutateAsync(payload).then(
-                      () => true,
-                      () => false,
-                    )
-                  }
-                  disabled={isSpectator || !isMyTurn || move.isPending}
-                  isOver={gameOver.isOver}
-                  players={roomPlayers}
-                />
+                <SeatReactionsProvider value={reactions.shown}>
+                  {/* Move hints never show in ranked sessions. */}
+                  <HintsAllowed allowed={session.mode !== 'ranked'}>
+                    <Renderer
+                      gameId={session.game_id}
+                      gameData={gameData}
+                      localPlayerId={player.id}
+                      onMove={payload =>
+                        // onError above still surfaces the error; this only tells
+                        // the renderer whether the move went through.
+                        move.mutateAsync(payload).then(
+                          () => true,
+                          () => false,
+                        )
+                      }
+                      disabled={isSpectator || !isMyTurn || move.isPending}
+                      isOver={gameOver.isOver}
+                      players={roomPlayers}
+                    />
+                  </HintsAllowed>
+                </SeatReactionsProvider>
               </GameTopBarSlotContext.Provider>
             ) : (
               <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-                No renderer available for game: {session.game_id}
+                {t('game.noRenderer', { game: session.game_id })}
               </p>
             )}
           </div>
@@ -323,23 +362,35 @@ export function Game({ sessionId }: { sessionId: string }) {
 
         {moveError && <ErrorMessage error={moveError} />}
 
-        {gameOver.isOver && gameOver.team && (
-          <TeamResultBanner gameId={session.game_id} team={gameOver.team} />
-        )}
+        {/* Quick reactions for screen readers; the bubbles are aria-hidden. */}
+        <div className={styles.srOnly} aria-live='polite' {...testId('reaction-announcer')}>
+          {reactions.announcement && (
+            <span key={reactions.announcement.id}>{reactions.announcement.text}</span>
+          )}
+        </div>
 
         {gameOver.isOver && (
-          <GameOverActions
+          <GameOverPanel
+            gameId={session.game_id}
+            state={gameData.data}
+            players={roomPlayers}
+            localPlayerId={player.id}
             isSpectator={isSpectator}
-            isRanked={session.mode === 'ranked'}
-            votedRematch={rematch.votedRematch}
-            rematchVotes={rematch.rematchVotes}
-            totalPlayers={rematch.totalPlayers}
-            isRematchPending={rematch.isPending}
-            isBackToQueuePending={backToQueue.isPending}
-            onBackToLobby={handleBackToLobby}
-            onViewReplay={handleViewReplay}
-            onRematch={rematch.voteRematch}
-            onBackToQueue={handleBackToQueue}
+            result={gameOver}
+            rating={ratingChange}
+            actions={{
+              isSpectator,
+              isRanked: session.mode === 'ranked',
+              votedRematch: rematch.votedRematch,
+              rematchVotes: rematch.rematchVotes,
+              totalPlayers: rematch.totalPlayers,
+              isRematchPending: rematch.isPending,
+              isBackToQueuePending: backToQueue.isPending,
+              onBackToLobby: handleBackToLobby,
+              onViewReplay: handleViewReplay,
+              onRematch: rematch.voteRematch,
+              onBackToQueue: handleBackToQueue,
+            }}
           />
         )}
       </div>

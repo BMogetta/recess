@@ -19,12 +19,17 @@
     "disconnected": "Desconectado. Recargá la página.",
     "copy": "Copiar",
     "you": "vos",
-    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cierra algunas para reconectar; reintentando en breve."
+    "tooManyTabs": "Hay demasiadas pestañas abiertas. Cerrá algunas para reconectar; reintentando en breve.",
+    "player": "Jugador"
   },
   "maintenance": {
     "title": "Recess está en mantenimiento",
     "message": "Partidas nuevas y acciones de escritura están en pausa. Las partidas en curso siguen funcionando.",
     "actionBlocked": "Acción bloqueada — mantenimiento activo."
+  },
+  "rateLimit": {
+    "actionBlocked": "Demasiadas acciones de este tipo en poco tiempo. Inténtalo de nuevo en un momento.",
+    "actionBlockedRetry": "Demasiadas acciones de este tipo en poco tiempo. Inténtalo de nuevo en {{seconds}} s."
   },
   "systemStatus": {
     "rankedPausedTitle": "Matchmaking ranked pausado",
@@ -58,7 +63,7 @@
     "reduceMotionDescription": "Desactivar animaciones",
     "gameplay": "Juego",
     "showMoveHints": "Mostrar pistas",
-    "showMoveHintsDescription": "Resaltar movimientos válidos",
+    "showMoveHintsDescription": "Marca las jugadas y objetivos válidos de cada juego con un borde punteado y una insignia. Nunca se muestran en partidas competitivas.",
     "confirmMove": "Confirmar movimiento",
     "confirmMoveDescription": "Pedir confirmación antes de enviar",
     "showTimerWarning": "Alerta de tiempo",
@@ -69,6 +74,12 @@
     "uiVolume": "Interfaz",
     "notificationVolume": "Notificaciones",
     "musicVolume": "Música",
+    "uiSoundProfile": "Sonidos de la interfaz",
+    "uiSoundProfileDescription": "Botones, chat, avisos y partida encontrada. Cada juego tiene sus propios sonidos.",
+    "uiSoundProfileClassic": "Clásico",
+    "uiSoundProfileTabletop": "Mesa de juego",
+    "uiSoundProfileQuiet": "Solo avisos",
+    "uiSoundProfileOff": "Apagados",
     "muteAll": "Silenciar todo",
     "muteAllDescription": "Desactivar todo el audio",
     "notifySound": "Sonido de notificación",
@@ -110,6 +121,11 @@
     "densityDescription": "Espacio entre elementos",
     "densityComfortable": "Cómoda",
     "densityCompact": "Compacta",
+    "handCardSize": "Tamaño de las cartas en mano",
+    "handCardSizeDescription": "Tamaño de las cartas de tu mano en todos los juegos de cartas",
+    "handCardSizeSmall": "Chicas",
+    "handCardSizeMedium": "Medianas",
+    "handCardSizeLarge": "Grandes",
     "friendsEntry": "Ubicación de amigos",
     "friendsEntryDescription": "Desde dónde se abre la lista de amigos",
     "friendsEntryFloating": "Botón flotante",
@@ -153,9 +169,10 @@
       "appearance": "Tema, acento y qué tan densa se ve la pantalla.",
       "accessibility": "Texto, contraste, color y movimiento.",
       "gameplay": "Ayudas y redes de seguridad durante una partida.",
-      "sound": "Volumen general y cada canal de audio.",
+      "sound": "Volumen general, cada canal de audio y los sonidos de la interfaz.",
       "notifications": "Qué te notifica y cuándo guardar silencio.",
-      "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste."
+      "privacy": "Quién te ve, quién puede contactarte y a quién bloqueaste.",
+      "keyboard": "Los atajos de teclado y las teclas que usás para cada uno."
     },
     "groups": {
       "theme": "Tema",
@@ -166,12 +183,14 @@
       "duringMatch": "Durante una partida",
       "output": "Salida",
       "channels": "Canales",
+      "interface": "Interfaz",
       "notifyAbout": "Notificarme sobre",
       "alerts": "Avisos",
       "visibility": "Visibilidad",
       "reach": "Quién puede contactarte",
       "quietHours": "Horario de silencio",
-      "chat": "Chat"
+      "chat": "Chat",
+      "keyboardGeneral": "Atajos"
     },
     "summary": {
       "on": "sí",
@@ -184,8 +203,26 @@
       "master": "General {{volume}}%",
       "quiet": "Silencio de {{start}} a {{end}}",
       "notifications": "{{on}} de {{total}} activas, sonido {{sound}}",
-      "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}"
-    }
+      "privacy": "Mensajes: {{dms}}, bloqueados: {{blocked}}",
+      "keyboard": "Teclas cambiadas: {{count}}, teclas sueltas {{single}}"
+    },
+    "blockedPlayersError": "No pudimos cargar tus jugadores bloqueados.",
+    "keyboard": {
+      "title": "Teclado",
+      "help": "Pulsá Cambiar y después la tecla o combinación nueva. Escape cancela; Retroceso deja la acción sin tecla.",
+      "recording": "Pulsá la tecla o combinación nueva. Escape cancela, Retroceso quita la tecla.",
+      "pressKeys": "Pulsá una tecla...",
+      "change": "Cambiar la tecla de {{action}}",
+      "changeShort": "Cambiar",
+      "reset": "Volver {{action}} a su tecla de siempre",
+      "resetShort": "Restablecer",
+      "resetAll": "Volver todas las teclas a las de siempre",
+      "conflict": "Ya la usa \"{{action}}\" ({{group}}). Pulsá otra tecla, o Escape para cancelar.",
+      "invalid": "Esa tecla no sirve para un atajo. Pulsá otra.",
+      "resetConflict": "La tecla de siempre ahora la usa \"{{action}}\". Cambiá esa primero."
+    },
+    "singleKeyShortcuts": "Atajos de una sola tecla",
+    "singleKeyShortcutsDescription": "Atajos de una letra, número o símbolo, como C para los mensajes. Desactivalos si molestan a tu lector de pantalla o al control por voz; las teclas con Ctrl o Cmd siguen funcionando."
   },
   "lobby": {
     "openRooms": "Salas abiertas",
@@ -215,7 +252,10 @@
     "matchFoundHint": "Aceptá para iniciar la partida.",
     "acceptMatch": "Aceptar",
     "declineMatch": "Rechazar",
-    "queueBanned": "Rechazaste o dejaste pasar demasiadas partidas. Probá de nuevo más tarde.",
+    "queueBanned": "Rechazaste o dejaste pasar demasiadas partidas. Inténtalo de nuevo más tarde.",
+    "cooldownNoShow": "No confirmaste tu participación en una partida competitiva, así que no podés buscar partida competitiva por un rato.",
+    "cooldownDeclines": "Rechazaste o dejaste pasar demasiadas partidas, así que no podés buscar partida competitiva por un rato.",
+    "cooldownRemaining": "Podés volver a buscar en {{time}}",
     "rankedNote": "Las partidas competitivas afectan tu",
     "displayRating": "rating visible",
     "backToLobby": "← Lobby",
@@ -289,6 +329,8 @@
     "removeBotNamed": "Quitar a {{name}}",
     "botDifficulty": "Dificultad",
     "botJoinsAs": "Entra como {{name}}",
+    "botRatingOption": "{{name}} (puntuación {{rating}})",
+    "botRatingHint": "Puntuación medida en este juego: {{rating}} (rango del 95%: {{low}} a {{high}}). Un bot que juega al azar puntúa 0.",
     "botProfileHint": {
       "easy": "Juega suelto y comete errores. Ideal para aprender las reglas.",
       "medium": "Un rival parejo que planea unas jugadas por adelantado.",
@@ -357,8 +399,6 @@
     "yourTurn": "Tu turno",
     "opponentTurn": "Turno del oponente",
     "gameOver": "Fin de la partida",
-    "youWin": "¡Ganaste!",
-    "youLose": "Perdiste",
     "draw": "¡Empate!",
     "surrender": "Rendirse",
     "rematch": "Revancha",
@@ -393,9 +433,143 @@
       "completed": "Misión cumplida",
       "score": "{{score}}/{{max}}",
       "summary": "{{outcome}}: {{score}}/{{max}}"
+    },
+    "status": {
+      "paused": "Partida pausada",
+      "watching": "Espectando...",
+      "youWon": "¡Ganaste!",
+      "youLost": "Perdiste."
+    },
+    "noRenderer": "No hay vista disponible para el juego: {{game}}",
+    "loadingScreen": {
+      "loading": "Cargando...",
+      "loadingPct": "Cargando {{pct}}%",
+      "waiting": "Esperando al oponente...",
+      "ready": "{{ready}} / {{required}} listos",
+      "backToLobby": "← Volver al lobby"
+    },
+    "replay": {
+      "events": {
+        "game_started": "Partida iniciada",
+        "move_applied": "Jugada realizada",
+        "game_over": "Fin de la partida",
+        "turn_timeout": "Turno vencido",
+        "player_connected": "Jugador conectado",
+        "player_disconnected": "Jugador desconectado",
+        "spectator_joined": "Entró un espectador",
+        "spectator_left": "Salió un espectador",
+        "player_surrendered": "Un jugador se rindió",
+        "rematch_voted": "Un jugador votó revancha",
+        "session_suspended": "Sesión suspendida",
+        "session_resumed": "Sesión reanudada"
+      },
+      "togglePayload": "Mostrar u ocultar datos",
+      "noMoves": "No hay jugadas registradas en esta sesión.",
+      "initialState": "Estado inicial",
+      "moveOf": "Jugada {{step}} de {{total}}",
+      "startingPosition": "Posición inicial. Presioná → para avanzar.",
+      "noRenderer": "No hay vista para <b>{{game}}</b>.",
+      "step": "Paso de la repetición",
+      "first": "Primera jugada",
+      "previous": "Jugada anterior",
+      "next": "Jugada siguiente",
+      "last": "Última jugada",
+      "result": {
+        "win": "VICTORIA",
+        "draw": "EMPATE",
+        "loss": "DERROTA",
+        "ended": "TERMINADA"
+      },
+      "moves": "Jugadas",
+      "started": "Inicio",
+      "duration": "Duración",
+      "durationSeconds": "{{s}}s",
+      "endedBy": "Terminó por",
+      "endedByReason": {
+        "win": "Victoria",
+        "draw": "Empate",
+        "forfeit": "Abandono",
+        "timeout": "Tiempo agotado",
+        "ready_timeout": "Nadie confirmó a tiempo",
+        "suspended": "Suspendida",
+        "admin": "Administrador"
+      },
+      "eventCount": "Eventos",
+      "tabEvents": "REGISTRO",
+      "tabReplay": "REPETICIÓN",
+      "loading": "Cargando datos de la sesión…",
+      "noEvents": "No hay eventos registrados en esta sesión."
+    },
+    "hints": {
+      "legalPlay": "Jugada válida",
+      "canSell": "Se puede vender ya",
+      "playableNow": "Se puede jugar ya",
+      "knownPlayable": "Las pistas muestran que se puede jugar ya",
+      "winningMove": "Jugada ganadora",
+      "blockingMove": "Bloquea la victoria de tu rival"
+    },
+    "handSort": {
+      "button": "Ordenar mano: {{mode}}",
+      "current": "(actual)",
+      "reorderNote": "Arrastrá una carta por tu mano, o presioná Alt con Izquierda o Derecha sobre una carta enfocada, para ponerla donde quieras.",
+      "moved": "Movida a la posición {{position}} de {{count}}",
+      "goods": "Por mercancía",
+      "modes": {
+        "drawn": "Como llegaron",
+        "value": "Por valor",
+        "suit": "Por facción",
+        "type": "Por tipo",
+        "manual": "Tu orden"
+      }
+    },
+    "summary": {
+      "matchOver": "Fin de la partida",
+      "youWon": "Ganaste",
+      "playerWon": "Gana {{name}}",
+      "draw": "Empate",
+      "rating": "Rating {{before}} → {{after}} ({{delta}})",
+      "ratingPending": "Actualizando tu rating…",
+      "ratingUnavailable": "No se pudo cargar tu cambio de rating.",
+      "show": "Ver resumen"
+    },
+    "reactions": {
+      "open": "Enviar una reacción",
+      "announce": "{{name}}: {{reaction}}",
+      "someone": "Un jugador",
+      "you": "Vos",
+      "hello": "Hola",
+      "good_game": "Buena partida",
+      "nice_move": "Buena jugada",
+      "wow": "Guau",
+      "oops": "Uy",
+      "thanks": "Gracias"
     }
   },
   "profile": {
+    "stats": {
+      "title": "Estadísticas por juego",
+      "loading": "Cargando estadísticas...",
+      "loadFailed": "No pudimos cargar estas estadísticas.",
+      "noGames": "Todavía no hay partidas terminadas.",
+      "pickGame": "Juego",
+      "played": "Jugadas",
+      "currentStreak": "Racha actual",
+      "bestStreak": "Mejor racha",
+      "noWinRate": "Sin datos",
+      "record": "Victorias: {{wins}}, derrotas: {{losses}}, empates: {{draws}}",
+      "recordCoop": "Victorias: {{wins}}, derrotas: {{losses}}, empates: {{draws}}, partidas cooperativas: {{coop}}",
+      "ratingHistory": "Historial de rating",
+      "noRatedGames": "Todavía no hay partidas competitivas en este juego.",
+      "chartSummary_one": "Rating en la última partida: de {{from}} a {{to}}.",
+      "chartSummary_other": "Rating en las últimas {{count}} partidas: de {{from}} a {{to}}, mínimo {{low}}, máximo {{high}}.",
+      "gameNumber": "Partida {{n}}",
+      "showTable": "Ver como tabla",
+      "hideTable": "Ocultar tabla",
+      "game": "Partida",
+      "date": "Fecha",
+      "rating": "Rating",
+      "change": "Cambio"
+    },
     "achievements": "Logros",
     "matchHistory": "Historial de partidas",
     "games": "Partidas",
@@ -476,6 +650,9 @@
     "pending": "Pendientes",
     "online": "En línea",
     "offline": "Desconectado",
+    "playing": "Jugando a {{game}}",
+    "watch": "Ver",
+    "watchGame": "Ver la partida de {{username}} ({{game}})",
     "removeFriend": "Eliminar amigo",
     "noFriends": "Aún no tenés amigos.",
     "noPending": "No hay solicitudes pendientes.",
@@ -489,7 +666,11 @@
     "removeTitle": "¿Eliminar a {{username}}?",
     "removeBody": "{{username}} va a salir de tu lista de amigos. Más adelante podés enviarle una nueva solicitud.",
     "blockTitle": "¿Bloquear a {{username}}?",
-    "blockBody": "Bloquear también elimina a {{username}} de tus amigos y frena sus mensajes e invitaciones."
+    "blockBody": "Bloquear también elimina a {{username}} de tus amigos y frena sus mensajes e invitaciones.",
+    "accept": "Aceptar",
+    "decline": "Rechazar",
+    "blocked": "Bloqueaste a {{username}}.",
+    "unblocked": "Desbloqueaste a {{username}}."
   },
   "dm": {
     "back": "Volver a las conversaciones",
@@ -499,7 +680,43 @@
     "inputLabel": "Mensaje directo",
     "placeholder": "Escribí un mensaje...",
     "send": "Enviar",
-    "blockBody": "Bloquear frena los mensajes e invitaciones de {{username}} y lo elimina de tus amigos si son amigos."
+    "blockBody": "Bloquear frena los mensajes e invitaciones de {{username}} y lo elimina de tus amigos si son amigos.",
+    "inboxTitle": "Mensajes",
+    "closeInbox": "Cerrar mensajes",
+    "noConversations": "Todavía no tenés conversaciones."
+  },
+  "feedback": {
+    "title": "Enviar comentarios",
+    "intro": "¿Encontraste un error o tenés una idea? Contanos qué pasó y qué esperabas.",
+    "category": "Categoría",
+    "categories": {
+      "bug": "Error",
+      "suggestion": "Sugerencia",
+      "other": "Otro"
+    },
+    "description": "Descripción",
+    "placeholders": {
+      "bug": "¿Qué hiciste, qué pasó y qué esperabas?",
+      "suggestion": "¿Qué te gustaría ver?",
+      "other": "Contanos lo que quieras"
+    },
+    "charsLeft_one": "Queda {{count}} carácter",
+    "charsLeft_other": "Quedan {{count}} caracteres",
+    "screenshot": "Captura de pantalla (opcional)",
+    "screenshotHint": "PNG, JPEG o WebP, hasta 1 MB.",
+    "screenshotPreview": "Captura adjunta",
+    "removeScreenshot": "Quitar",
+    "screenshotProblems": {
+      "type": "Usá una imagen PNG, JPEG o WebP.",
+      "size": "La imagen pesa más de 1 MB. Recortala o elegí una más chica.",
+      "empty": "El archivo está vacío."
+    },
+    "attached": "Se envía con: versión {{version}} y página {{route}}. Nada más sobre vos aparte de tu id de jugador.",
+    "send": "Enviar",
+    "sending": "Enviando...",
+    "thanks": "¡Gracias! Tus comentarios le llegaron al equipo.",
+    "rateLimited": "Enviaste varios reportes en poco tiempo. Probá de nuevo en un rato.",
+    "sendFailed": "No pudimos enviar tus comentarios. Probá de nuevo."
   },
   "header": {
     "gameRules": "Reglas del juego",
@@ -507,7 +724,8 @@
     "messages": "Mensajes",
     "settings": "Configuración",
     "admin": "Admin",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "feedback": "Enviar comentarios"
   },
   "rules": {
     "title": "Reglas del juego",
@@ -527,7 +745,29 @@
     "turnFlowPermanent": "Una vez colocadas, las marcas no se pueden mover ni quitar.",
     "winConditions": "Condiciones de victoria",
     "winThree": "Tres en línea: el primer jugador en alinear tres marcas gana.",
-    "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate."
+    "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate.",
+    "cell": "Celda {{n}}",
+    "cellMark": "Celda {{n}}: {{mark}}",
+    "shortcuts": {
+      "square": "Marcar la casilla {{n}}",
+      "squares": "Marcar una casilla: la 1 es la de arriba a la izquierda y la 9 la de abajo a la derecha, en orden de lectura"
+    },
+    "summary": {
+      "line": {
+        "rowTop": "la fila de arriba",
+        "rowMiddle": "la fila del medio",
+        "rowBottom": "la fila de abajo",
+        "colLeft": "la columna izquierda",
+        "colCenter": "la columna del medio",
+        "colRight": "la columna derecha",
+        "diagDown": "la diagonal de arriba a la izquierda hacia abajo a la derecha",
+        "diagUp": "la diagonal de arriba a la derecha hacia abajo a la izquierda"
+      },
+      "reasonLine": "Tres en línea en {{line}}.",
+      "reasonFull": "El tablero se llenó sin tres en línea.",
+      "board": "Tablero final: {{cells}}",
+      "winningLine": "Línea ganadora: {{line}} ({{mark}})"
+    }
   },
   "rootaccess": {
     "round": "Ronda {{n}}",
@@ -601,6 +841,33 @@
       "swap": "Intercambiá tu proceso con el de otro usuario.",
       "encrypted_key": "Debe jugarse si también tenés REBOOT o SWAP.",
       "root": "Si este proceso se detiene o se descarta, perdés la conexión."
+    },
+    "youSniffed": "Interceptaste",
+    "winsRound": "{{name}} gana la ronda",
+    "emblems": {
+      "backdoor": "Puerta oculta en un muro",
+      "ping": "Barrido de radar",
+      "sniffer": "Lupa sobre un paquete de datos",
+      "buffer_overflow": "Pila de memoria desbordada",
+      "firewall": "Escudo hecho de un muro de ladrillos",
+      "reboot": "Ciclo de encendido",
+      "debugger": "Bicho bajo una lupa",
+      "swap": "Flechas cruzadas",
+      "encrypted_key": "Candado con dientes de llave",
+      "root": "Nodo raíz de un árbol"
+    },
+    "shortcuts": {
+      "select": "Seleccionar la carta enfocada; pulsá de nuevo para jugarla. Una carta que necesita objetivo se juega cuando elegís uno",
+      "clear": "Quitar la selección de la carta",
+      "confirm": "Jugar la carta elegida, una vez elegido su objetivo"
+    },
+    "summary": {
+      "youWinRound": "Ganás la ronda",
+      "roundWinnerTag": "Ganó la ronda",
+      "matchWinnerTag": "Ganó",
+      "tokens": "Access Tokens",
+      "reasonTokens": "Gana el primero en juntar {{n}} Access Tokens.",
+      "lastRound": "Última ronda: {{name}}"
     }
   },
   "centralyard": {
@@ -704,8 +971,6 @@
       "title": "Ronda {{n}} terminada",
       "tie": "Ronda empatada",
       "roundWinner": "{{name}} gana la ronda",
-      "matchWinner": "{{name}} gana la partida",
-      "matchDraw": "La partida termina empatada",
       "reason": {
         "stacks_empty": "Se agotaron tres pilas de fichas",
         "deck_exhausted": "Se agotó el mazo",
@@ -725,7 +990,14 @@
       "bonusTokens": "Cantidad de bonus",
       "goodsTokens": "Cantidad de fichas de mercancía",
       "seals": "Sellos de Respeto",
-      "continue": "Continuar"
+      "continue": "Continuar",
+      "youWinRound": "Ganás la ronda",
+      "reasonForfeit": "{{name}} abandonó.",
+      "reasonMatch_one": "Gana el primero en juntar {{count}} Sello de Respeto. Última ronda: {{round}}.",
+      "reasonMatch_other": "Gana el primero en juntar {{count}} Sellos de Respeto. Última ronda: {{round}}.",
+      "reasonDraw": "Nadie llegó a los sellos para ganar. Última ronda: {{round}}.",
+      "sealsOf_one": "{{name}}: {{n}}/{{count}} Sello de Respeto",
+      "sealsOf_other": "{{name}}: {{n}}/{{count}} Sellos de Respeto"
     },
     "rules": {
       "objective": "Objetivo",
@@ -753,7 +1025,13 @@
     "forfeit": "A {{name}} se le acabó el tiempo y abandonó. {{winner}} gana la partida.",
     "inDeck": "{{n}} en el mazo",
     "expensive": "Caro",
-    "offTheBooks": "Por izquierda"
+    "offTheBooks": "Por izquierda",
+    "shortcuts": {
+      "select": "Seleccionar o quitar la carta enfocada",
+      "clear": "Quitar toda tu selección (con una carta seleccionada de tu mano enfocada)",
+      "confirm": "Hacer la jugada que elegiste",
+      "guards": "Tomar los guardias del mercado"
+    }
   },
   "containmentprotocol": {
     "you": "Vos",
@@ -865,7 +1143,11 @@
     "unread": "Sin leer",
     "facesAway": "De espaldas",
     "sealed": "Sellado",
-    "clues": "Pistas"
+    "clues": "Pistas",
+    "shortcuts": {
+      "confirm": "Instalar la carta elegida",
+      "discard": "Descartar la carta elegida"
+    }
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
@@ -929,7 +1211,13 @@
       "securedByYou": "asegurado por vos",
       "securedBy": "asegurado por {{name}}",
       "terrain": "Terreno: {{list}}.",
-      "claimable": "Podés reclamarlo ahora."
+      "claimable": "Podés reclamarlo ahora.",
+      "claimableByYou": "Podés reclamarlo.",
+      "claimableBy": "{{name}} puede reclamarlo."
+    },
+    "capture": {
+      "byYou": "Puesto {{n}} asegurado por vos.",
+      "by": "Puesto {{n}} asegurado por {{name}}."
     },
     "side": {
       "empty": "vacío, {{capacity}} espacios"
@@ -1110,7 +1398,31 @@
       "cardAmbush": "Emboscada: descartá una carta rival de un puesto en disputa.",
       "cardDefector": "Desertor: tomá una tropa rival (no un comodín) de un puesto en disputa y ponela en tu lado de otro puesto en disputa con espacio libre."
     },
-    "sealedOrder": "Orden sellada"
+    "sealedOrder": "Orden sellada",
+    "shortcuts": {
+      "select": "Elegir la carta enfocada para jugarla, o devolverla. Al devolver cartas exploradas, marcarla o desmarcarla",
+      "cancel": "Cancelar la jugada que empezaste, o quitar las cartas marcadas para devolver",
+      "confirm": "Confirmar el paso actual: jugar el Informe de explorador elegido o devolver las cartas marcadas",
+      "claim": "Reclamar el puesto de número más bajo que puedas reclamar",
+      "pass": "Pasar, cuando no tenés ninguna jugada válida",
+      "drawTroop": "Robar del mazo de tropas",
+      "drawOrder": "Robar del mazo de órdenes"
+    },
+    "summary": {
+      "reason": {
+        "lineAt": "Tres puestos adyacentes: del {{from}} al {{to}}.",
+        "line": "Tres puestos adyacentes.",
+        "majority": "Cinco puestos asegurados.",
+        "stalemateWin": "Los dos pasaron: gana quien tiene más puestos.",
+        "stalemateDraw": "Los dos pasaron con la misma cantidad de puestos.",
+        "forfeit": "{{name}} abandonó."
+      },
+      "finalPosts": "Puestos al final",
+      "postHeld": "Puesto {{n}}: {{name}}",
+      "postContested": "Puesto {{n}}: en disputa",
+      "postsHeld_one": "{{name}}: {{count}} puesto",
+      "postsHeld_other": "{{name}}: {{count}} puestos"
+    }
   },
   "boardStage": {
     "controls": "Zoom del tablero",
@@ -1120,6 +1432,59 @@
     "fitted": "Tablero entero a la vista",
     "zoomLevel": "Zoom {{percent}}%",
     "description": "Pellizcá, usá Ctrl o Cmd con la rueda, o las teclas más y menos para hacer zoom. Con zoom, arrastrá o usá las flechas para moverte. Pulsá 0 para ver el tablero entero."
+  },
+  "shortcuts": {
+    "title": "Atajos de teclado",
+    "open": "Atajos de teclado",
+    "openTitle": "Atajos de teclado ({{keys}})",
+    "or": "o",
+    "noGameKeys": "Este juego no tiene teclas propias. Usá Tab para llegar a sus botones y Enter o Espacio para pulsarlos.",
+    "general": {
+      "title": "General",
+      "close": "Cerrar esta lista o cualquier otro diálogo"
+    },
+    "stage": {
+      "title": "Tablero",
+      "hint": "Las teclas de zoom funcionan mientras el tablero o una pieza tiene el foco. Las flechas mueven el tablero cuando el tablero mismo tiene el foco: hacé clic en un lugar vacío o llegá a él con Tab.",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "wheel": "Hacer zoom con la rueda del mouse o pellizcando el trackpad",
+      "wheelPan": "Moverte con zoom (con Mayús, de costado)",
+      "fit": "Ver el tablero entero",
+      "pan": "Moverte por el tablero con zoom",
+      "panFast": "Moverte en pasos más grandes"
+    },
+    "hand": {
+      "move": "Ir a la carta anterior o siguiente de tu mano",
+      "ends": "Saltar a la primera o la última carta de tu mano",
+      "title": "Mano",
+      "card": "Elegir la carta {{n}} de tu mano",
+      "cards": "Elegir una carta de tu mano por su posición, la 1 es la de más a la izquierda (pulsá de nuevo para jugarla si el juego lo permite)",
+      "reorder": "Mover la carta enfocada a la izquierda o a la derecha en tu mano"
+    },
+    "keys": {
+      "alt": "Alt",
+      "arrows": "Flechas",
+      "cmd": "Cmd",
+      "ctrl": "Ctrl",
+      "end": "Fin",
+      "enter": "Enter",
+      "escape": "Esc",
+      "home": "Inicio",
+      "left": "Flecha izquierda",
+      "right": "Flecha derecha",
+      "shift": "Mayús",
+      "space": "Espacio",
+      "wheel": "Rueda"
+    },
+    "rebindHint": "Podés cambiar cualquier tecla de esta lista en Configuración, Teclado.",
+    "unset": "Sin asignar",
+    "global": {
+      "help": "Mostrar u ocultar esta lista de atajos",
+      "chat": "Abrir o cerrar tus mensajes",
+      "friends": "Abrir o cerrar la lista de amigos",
+      "settings": "Abrir la configuración"
+    }
   },
   "errors": {
     "unauthorized": "Necesitás iniciar sesión para hacer eso.",
@@ -1250,7 +1615,7 @@
     "preview": "Vista previa del avatar",
     "randomize": "Aleatorio",
     "saving": "Guardando...",
-    "saveFailed": "No se pudo guardar. Probá de nuevo.",
+    "saveFailed": "No se pudo guardar. Inténtalo de nuevo.",
     "none": "Ninguno",
     "variantOf": "{{index}} / {{count}}",
     "previous": "{{part}}: anterior",

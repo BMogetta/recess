@@ -34,10 +34,28 @@ type PlayerSettingMap struct {
 	// FriendsEntry places the friends entry: "floating" (the bottom-left
 	// button) or "header" (an item in the app header).
 	FriendsEntry *string `json:"friends_entry,omitempty"`
+	// HandCardSize scales the cards of the player's own hand in every card
+	// game: "small", "medium" or "large".
+	HandCardSize *string `json:"hand_card_size,omitempty"`
+	// HandSort sorts the player's own hand, per card game id: "drawn",
+	// "value", "suit" or "type". A missing game keeps draw order; the client
+	// offers only the orders that make sense for each game.
+	HandSort map[string]string `json:"hand_sort,omitempty"`
 	// EmojiSkinTone is "default" or one of the five Fitzpatrick tones. The
 	// sender's client applies it when inserting an emoji; messages store the
 	// final emoji, so other players see exactly what was sent.
 	EmojiSkinTone *string `json:"emoji_skin_tone,omitempty"`
+
+	// Keyboard
+	// Hotkeys holds the player's rebound shortcuts: action id (for example
+	// "global.chat") to a TanStack Hotkeys chord string, or null for an
+	// action the player unbound. Only bindings that differ from the client's
+	// defaults are stored; the client owns the action list, so unknown ids
+	// are kept and ignored by clients that do not know them.
+	Hotkeys map[string]*string `json:"hotkeys,omitempty"`
+	// SingleKeyShortcuts false turns off shortcuts that are a single
+	// character key (WCAG 2.1.4); chords with Ctrl or Cmd keep working.
+	SingleKeyShortcuts *bool `json:"single_key_shortcuts,omitempty"`
 
 	// Notifications
 	NotifyDM            *bool `json:"notify_dm,omitempty"`
@@ -62,6 +80,10 @@ type PlayerSettingMap struct {
 	VolumeUI            *float64 `json:"volume_ui,omitempty"`
 	VolumeNotifications *float64 `json:"volume_notifications,omitempty"`
 	VolumeMusic         *float64 `json:"volume_music,omitempty"`
+	// UISoundProfile picks the sound set of the global UI sounds (buttons,
+	// chat, alerts, match found): "classic", "tabletop", "quiet" or "off".
+	// Game sounds are fixed per game and not affected.
+	UISoundProfile *string `json:"ui_sound_profile,omitempty"`
 
 	// Gameplay
 	ShowMoveHints    *bool `json:"show_move_hints,omitempty"`
@@ -106,6 +128,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	normal := "normal"
 	floating := "floating"
 	defaultSkinTone := "default"
+	classicSounds := "classic"
 	dndStart := "22:00"
 	dndEnd := "08:00"
 	deviceZone := ""
@@ -123,7 +146,9 @@ func defaultPlayerSettings() PlayerSettingMap {
 		ColorVision:         &defaultVision,
 		AnimationSpeed:      &normal,
 		FriendsEntry:        &floating,
+		HandCardSize:        &medium,
 		EmojiSkinTone:       &defaultSkinTone,
+		SingleKeyShortcuts:  &t,
 		NotifyDM:            &t,
 		NotifyGameInvite:    &t,
 		NotifyFriendRequest: &t,
@@ -138,6 +163,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 		VolumeUI:            &vol1,
 		VolumeNotifications: &vol1,
 		VolumeMusic:         &vol1,
+		UISoundProfile:      &classicSounds,
 		ShowMoveHints:       &t,
 		ConfirmMove:         &f,
 		ShowTimerWarning:    &t,
@@ -254,12 +280,21 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.ColorVision, stored.ColorVision)
 	mergePtr(&m.AnimationSpeed, stored.AnimationSpeed)
 	mergePtr(&m.FriendsEntry, stored.FriendsEntry)
+	mergePtr(&m.HandCardSize, stored.HandCardSize)
+	if stored.HandSort != nil {
+		m.HandSort = stored.HandSort
+	}
 	mergePtr(&m.EmojiSkinTone, stored.EmojiSkinTone)
+	if stored.Hotkeys != nil {
+		m.Hotkeys = stored.Hotkeys
+	}
+	mergePtr(&m.SingleKeyShortcuts, stored.SingleKeyShortcuts)
 	mergePtr(&m.DNDEnabled, stored.DNDEnabled)
 	mergePtr(&m.DNDStart, stored.DNDStart)
 	mergePtr(&m.DNDEnd, stored.DNDEnd)
 	mergePtr(&m.TimeZone, stored.TimeZone)
 	mergePtr(&m.AllowGameInvites, stored.AllowGameInvites)
+	mergePtr(&m.UISoundProfile, stored.UISoundProfile)
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM
 	}

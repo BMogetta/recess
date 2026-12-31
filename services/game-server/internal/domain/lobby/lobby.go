@@ -66,6 +66,7 @@ type Service struct {
 	store    store.Store
 	registry GameRegistry
 	avatars  AvatarLookup
+	friends  FriendLookup
 }
 
 // Option configures a Service.

@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
+import { GAME_SOUNDS } from '@/games/registry'
 import { ResultStatus } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
-import { sfx } from '@/lib/sfx'
+import { playSound } from '@/lib/sfx'
 import { notifyTurn } from '@/lib/turn-notifier'
 import type { GatewaySocket, WsPayloadMoveResult } from '@/lib/ws'
 import { useAppStore } from '@/stores/store'
@@ -58,6 +59,10 @@ export function useGameSocket({
 
   const handleMovePayload = useCallback(
     (payload: WsPayloadMoveResult, type: 'move_applied' | 'game_over'): void => {
+      // Player-channel events reach every screen of the player: a game they
+      // surrendered and left can still be running while they play this one.
+      if (payload.session?.id && payload.session.id !== sessionId) return
+
       const current = qc.getQueryData<SessionCache>(keys.session(sessionId))
 
       // Deduplicate move_applied events — ignore if older than or equal to cached.
@@ -80,7 +85,7 @@ export function useGameSocket({
         const localId = useAppStore.getState().player?.id
         if (localId && payload.state.current_player_id === localId) {
           notifyTurn()
-          sfx.play('game.my_turn')
+          playSound(GAME_SOUNDS[payload.session.game_id], 'my_turn')
         }
       } else {
         qc.setQueryData(keys.session(sessionId), {
@@ -110,7 +115,9 @@ export function useGameSocket({
     if (!gateway) return
 
     const off = gateway.on(event => {
-      if (event.type === 'ws_connected') {
+      // Refetch on reconnect, and again once the room subscription is back:
+      // an event published between the two reached neither path.
+      if (event.type === 'ws_connected' || event.type === 'room_subscribed') {
         qc.invalidateQueries({ queryKey: keys.session(sessionId) })
       }
       if (event.type === 'move_applied') {

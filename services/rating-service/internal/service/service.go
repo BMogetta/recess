@@ -25,7 +25,9 @@ func New(st store.Store, engine *rating.Engine, log *slog.Logger) *Service {
 
 // ProcessGameFinished handles one game.session.finished event.
 //
-// Rank derivation from SessionPlayer.Outcome:
+// Each player's rank is SessionPlayer.Rank when the event carries it (a
+// placement: 1 for the best, a surrendered player below everyone still
+// playing). Events published before Rank existed fall back to the outcome:
 //
 //	"win"           → rank 1
 //	"draw"          → rank 1  (all share rank 1, engine delta ≈ 0 for equal MMRs)
@@ -36,9 +38,6 @@ func New(st store.Store, engine *rating.Engine, log *slog.Logger) *Service {
 //
 // The same outcome adds one to the player's wins, draws or losses (forfeit
 // counts as a loss), written with the new MMR in one transaction.
-//
-// When GameSessionFinished gains explicit multi-team placement ranks, add a
-// Rank field to SessionPlayer and use it directly instead of outcomeToRank.
 func (s *Service) ProcessGameFinished(ctx context.Context, evt events.GameSessionFinished) error {
 	if evt.Mode != "ranked" {
 		s.log.DebugContext(ctx, "skipping non-ranked session", "session_id", evt.SessionID)
@@ -140,7 +139,7 @@ func (s *Service) computeUpdates(
 		id := playerIDs[i]
 		placements[i] = rating.Placement{
 			Team: &rating.Team{Players: []*rating.Player{ratingPlayers[id]}},
-			Rank: outcomeToRank(sp.Outcome),
+			Rank: playerRank(sp),
 		}
 	}
 
@@ -215,6 +214,13 @@ func outcomeRecord(outcome string) record {
 	default:
 		return recordLoss
 	}
+}
+
+func playerRank(sp events.SessionPlayer) int {
+	if sp.Rank > 0 {
+		return sp.Rank
+	}
+	return outcomeToRank(sp.Outcome)
 }
 
 func outcomeToRank(outcome string) int {

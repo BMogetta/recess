@@ -1,11 +1,19 @@
 import { MotionConfig, motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { scaleTransition, useMotionScale } from '@/hooks/useMotionPreference'
+import { useGameSounds } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { Avatar, type AvatarSpec, avatarFromList } from '@/ui/avatar'
+import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameViewport } from '@/ui/layout'
+import { SeatReaction } from '@/ui/reactions'
+import { useGameHotkeys } from '@/ui/shortcuts'
 import { testId } from '@/utils/testId'
+import { TIC_TAC_TOE_HOTKEYS } from '../shortcuts'
+import { ticTacToeSoundEvents, ticTacToeSounds } from './sounds'
 import styles from './TicTacToe.module.css'
+
+const SQUARE_KEYS = Object.values(TIC_TAC_TOE_HOTKEYS)
 
 /** @package */
 export interface TicTacToeState {
@@ -14,7 +22,8 @@ export interface TicTacToeState {
   players: string[] // [player0ID, player1ID]
 }
 
-const LINES = [
+/** @package */
+export const LINES = [
   [0, 1, 2],
   [3, 4, 5],
   [6, 7, 8],
@@ -25,14 +34,46 @@ const LINES = [
   [2, 4, 6],
 ] as const
 
-/** Display-only: the completed line, if any, to draw a strike through it. */
-function winningLine(board: string[]): readonly [number, number, number] | null {
+/** Display-only: the completed line, if any, to draw a strike through it. @package */
+export function winningLine(board: string[]): readonly [number, number, number] | null {
   for (const line of LINES) {
     const [a, b, c] = line
     if (board[a] && board[a] === board[b] && board[a] === board[c]) return line
   }
   return null
 }
+
+/**
+ * Move hints: empty cells that win right away for `mine`, or that stop
+ * `theirs` from winning on their next move. A win outranks a block.
+ *
+ * @package
+ */
+export function hintCells(
+  board: readonly string[],
+  mine: string,
+  theirs: string,
+): Map<number, 'win' | 'block'> {
+  const hints = new Map<number, 'win' | 'block'>()
+  if (winningLine([...board])) return hints
+  for (const mark of [mine, theirs]) {
+    if (!mark) continue
+    for (const line of LINES) {
+      const cells = line.map(i => board[i])
+      const empty = line.filter(i => board[i] === '')
+      if (
+        empty.length === 1 &&
+        cells.filter(c => c === mark).length === 2 &&
+        !hints.has(empty[0])
+      ) {
+        hints.set(empty[0], mark === mine ? 'win' : 'block')
+      }
+    }
+  }
+  return hints
+}
+
+const HINT_KEYS = { win: 'game.hints.winningMove', block: 'game.hints.blockingMove' } as const
 
 /** Center of a cell in the board's 0..300 SVG space. */
 function cellCenter(i: number): { x: number; y: number } {
@@ -108,12 +149,29 @@ export function TicTacToeBoard({
   const presenceMap = useRoomStore(s => s.presenceMap)
   const { t } = useTranslation()
   const motionScale = useMotionScale()
+  const hintsOn = useHintsEnabled()
+  const opponentMark = Object.entries(marks).find(([id]) => id !== localPlayerId)?.[1] ?? ''
+  const hints =
+    hintsOn && isMyTurn && localMark
+      ? hintCells(board, localMark, opponentMark)
+      : new Map<number, 'win' | 'block'>()
+  useGameSounds(ticTacToeSounds, state, ticTacToeSoundEvents)
 
   const opponent = players.find(p => p.id !== localPlayerId) ?? null
   const opponentIsBot = opponent?.is_bot ?? false
   const opponentBotProfile = opponent?.bot_profile
   // Bots are always "there" — presence is only meaningful for humans.
   const opponentOnline = opponent && !opponentIsBot ? (presenceMap[opponent.id] ?? false) : true
+
+  // Number keys mark a square, as a click on it would.
+  useGameHotkeys(
+    'tictactoe',
+    SQUARE_KEYS.map((hotkey, i) => ({
+      hotkey,
+      run: () => onMove(i),
+      enabled: isMyTurn && board[i] === '',
+    })),
+  )
 
   return (
     <GameViewport
@@ -128,7 +186,9 @@ export function TicTacToeBoard({
                 {...testId('opponent-presence-dot')}
               />
             )}
-            <Avatar playerId={opponent.id} spec={avatarFromList(opponent)} size='sm' />
+            <SeatReaction playerId={opponent.id}>
+              <Avatar playerId={opponent.id} spec={avatarFromList(opponent)} size='sm' />
+            </SeatReaction>
             <span className={styles.opponentName}>{opponent.username}</span>
             {opponentIsBot && (
               <span className={styles.botBadge}>
@@ -185,6 +245,10 @@ export function TicTacToeBoard({
               const isEmpty = cell === ''
               const isClickable = isEmpty && isMyTurn
               const inWin = win?.includes(i) ?? false
+              const hint = isClickable ? hints.get(i) : undefined
+              const cellLabel = isEmpty
+                ? t('ttt.cell', { n: i })
+                : t('ttt.cellMark', { n: i, mark: cell })
 
               return (
                 <button
@@ -193,11 +257,13 @@ export function TicTacToeBoard({
                   key={i}
                   data-cell={i}
                   data-win={inWin || undefined}
-                  className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''}`}
+                  data-hint={hint}
+                  className={`${styles.cell} ${!isEmpty ? styles.cellFilled : ''} ${isClickable ? styles.cellHoverable : ''} ${hint ? hintTargetClass : ''}`}
                   onClick={() => isClickable && onMove(i)}
                   disabled={!isClickable}
-                  aria-label={isEmpty ? `Cell ${i}` : `Cell ${i}: ${cell}`}
+                  aria-label={hint ? `${cellLabel}. ${t(HINT_KEYS[hint])}` : cellLabel}
                 >
+                  {hint && <HintMarker kind={hint} />}
                   {cell !== '' && (
                     <>
                       <Mark mark={cell} />

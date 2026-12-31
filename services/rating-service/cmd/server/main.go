@@ -10,10 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"github.com/riandyrn/otelchi"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -25,16 +21,20 @@ import (
 	"github.com/recess/rating-service/internal/store"
 	"github.com/recess/rating-service/internal/userclient"
 	"github.com/recess/shared/config"
+	"github.com/recess/shared/deadletter"
+	"github.com/recess/shared/domain/rating"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
-	"github.com/recess/shared/domain/rating"
 	sharedmw "github.com/recess/shared/middleware"
-	sharedredis "github.com/recess/shared/redis"
+	"github.com/recess/shared/profiling"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
+	sharedredis "github.com/recess/shared/redis"
 	"github.com/recess/shared/telemetry"
 )
 
 func main() {
+	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8085"))
+
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -53,6 +53,7 @@ func main() {
 			slog.Error("telemetry shutdown error", "error", err)
 		}
 	}()
+	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6085"))
 
 	// ── Store (Postgres via pgxpool) ──────────────────────────────────────────
 	st, err := store.New(ctx, config.MustEnv("DATABASE_URL"))
@@ -86,7 +87,7 @@ func main() {
 
 	// ── gRPC server ───────────────────────────────────────────────────────────
 	grpcAddr := config.Env("GRPC_ADDR", ":9085")
-	lis, err := net.Listen("tcp", grpcAddr)
+	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", grpcAddr)
 	if err != nil {
 		slog.Error("failed to listen on grpc addr", "addr", grpcAddr, "error", err)
 		panic(err)
@@ -95,6 +96,15 @@ func main() {
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 	)
 	ratingv1.RegisterRatingServiceServer(grpcServer, grpcH)
+	// Dead letters of the game.session.finished group, for the admin tools
+	// in user-service. Own port, apart from RatingService, so a network
+	// policy can let only user-service reach it.
+	if err := deadletter.Serve(ctx, config.Env("DEADLETTER_GRPC_ADDR", ":9185"),
+		deadletter.NewServer([]deadletter.StreamSource{cons.Worker()}, nil),
+		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
+		slog.Error("dead-letter gRPC", "error", err)
+		panic(err)
+	}
 	if config.Env("ENV", "development") != "production" {
 		reflection.Register(grpcServer)
 	}
@@ -115,26 +125,9 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	// ── HTTP server ───────────────────────────────────────────────────────────
-	r := chi.NewRouter()
-	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
-	r.Use(sharedmw.Maintenance(flags))
-
-	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ok"))
-	})
-	r.Get("/metrics", promhttp.HandlerFor(
-		prometheus.DefaultGatherer,
-		promhttp.HandlerOpts{},
-	).ServeHTTP)
-	r.Method(http.MethodGet, health.Path, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
-
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
-	r.Group(func(r chi.Router) {
-		r.Use(authMW)
-		httphandler.New(st, slog.Default(), userClient).RegisterRoutes(r)
-	})
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...),
+		authMW, httphandler.New(st, slog.Default(), userClient))
 
 	addr := config.Env("HTTP_ADDR", ":8085")
 	srv := &http.Server{

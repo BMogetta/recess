@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
 import styles from './GameTopBar.module.css'
+import { ShortcutsButton } from './ShortcutsButton'
 import { TurnTimer } from './TurnTimer'
 
 interface Props {
@@ -15,8 +17,12 @@ interface Props {
   isPausePending: boolean
   onLobby: () => void
   onPause: () => void
+  /** Called once per turn when the turn timer enters its last seconds. */
+  onTimerWarning?: () => void
   /** Ref callback for the game-specific extras slot (round, set-aside, …). */
   slotRef?: (el: HTMLElement | null) => void
+  /** The quick reaction picker; absent for spectators and while paused. */
+  reactions?: ReactNode
 }
 
 /**
@@ -24,7 +30,8 @@ interface Props {
  *
  * Turn indication lives on the per-player board (▶ + glow) and opponent
  * presence lives next to the opponent name, so the bar only carries meta
- * (game id, move count, turn timer) and chrome actions (lobby, pause).
+ * (game id, move count, turn timer) and chrome actions (lobby, keyboard
+ * shortcuts, pause).
  *
  * `statusText` is still rendered in a visually-hidden `game-status` element
  * so screen readers announce transitions ("Your turn", "You won!") and e2e
@@ -42,7 +49,9 @@ export function GameTopBar({
   isPausePending,
   onLobby,
   onPause,
+  onTimerWarning,
   slotRef,
+  reactions,
 }: Props) {
   const { t } = useTranslation()
 
@@ -71,6 +80,7 @@ export function GameTopBar({
           lastMoveAt={lastMoveAt}
           isOver={isOver}
           isSuspended={isSuspended}
+          onWarning={onTimerWarning}
         />
       </div>
 
@@ -80,6 +90,8 @@ export function GameTopBar({
       </span>
 
       <div className={styles.actions}>
+        {reactions}
+        <ShortcutsButton gameId={gameId} />
         {canPause && (
           <button
             type='button'

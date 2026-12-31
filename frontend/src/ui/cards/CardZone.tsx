@@ -107,6 +107,7 @@ export function CardZone<T>({
               faceDown={entry.faceDown}
               disabled={entry.disabled}
               label={entry.label}
+              hint={entry.hint}
               pose={pose}
               zIndex={index + 1}
               slotStyle={
