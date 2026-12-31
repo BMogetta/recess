@@ -42,6 +42,53 @@ test.describe('Room chat', () => {
     await expect(chatMessage(p2, 'hello from p1')).toBeVisible({ timeout: 10_000 })
   })
 
+  test('message sent before P2 is subscribed to the room still reaches P2', async ({ players }) => {
+    const { p1, p2 } = players
+
+    // Hold P2's subscribe_room until P1's message is saved, so the message is
+    // published while P2's socket does not listen to the room yet and P2's
+    // history was read before the save. Only the history resync on
+    // room_subscribed can then show it (the next poll is 30 s away).
+    let release: () => void = () => {}
+    const released = new Promise<void>(resolve => {
+      release = resolve
+    })
+    await p2.routeWebSocket(/\/ws\/players\//, ws => {
+      const server = ws.connectToServer()
+      ws.onMessage(async frame => {
+        if (typeof frame === 'string' && frame.includes('"subscribe_room"')) await released
+        server.send(frame)
+      })
+    })
+    // The route only applies to sockets opened from now on.
+    await p2.reload()
+
+    await p1.getByTestId('game-option-tictactoe').click()
+    await p1.getByTestId('create-room-btn').click()
+    await expect(p1).toHaveURL(/\/rooms\//)
+    await openChat(p1)
+
+    const isHistory = (method: string, url: string) =>
+      method === 'GET' && /\/api\/v1\/rooms\/[^/]+\/messages(\?|$)/.test(url)
+    const p2History = p2.waitForResponse(r => isHistory(r.request().method(), r.url()))
+    const code = await p1.getByTestId('room-code').textContent()
+    await p2.getByTestId('join-code-input').fill(code!)
+    await p2.getByTestId('join-btn').click()
+    await expect(p2).toHaveURL(/\/rooms\//)
+    await openChat(p2)
+    await p2History
+
+    const sent = p1.waitForResponse(
+      r => r.request().method() === 'POST' && /\/api\/v1\/rooms\/[^/]+\/messages$/.test(r.url()),
+    )
+    await p1.locator(chatInput).fill('before p2 subscribed')
+    await p1.locator(chatInput).press('Enter')
+    expect((await sent).status()).toBe(201)
+
+    release()
+    await expect(chatMessage(p2, 'before p2 subscribed')).toBeVisible({ timeout: 10_000 })
+  })
+
   test('multiple messages from both players appear in correct order', async ({ players }) => {
     const { p1, p2 } = players
     await setupRoom(p1, p2)

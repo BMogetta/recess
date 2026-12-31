@@ -655,6 +655,11 @@ confirmed, so an event published once the client sees the socket open, or
 after the ack, is delivered. The wait is bounded (5 seconds, or a Redis
 error): past it the socket is served anyway and events published before the
 subscription lands can still be missed.
+Room events published before the ack (a chat message sent the moment a
+player joins) never reach that socket, so the client treats the ack as a
+resync point: the room page refetches the room view and the chat refetches
+its history on `room_subscribed`, merging live messages that arrive while
+that fetch is in flight.
 
 ##### Ranked queue events (match-service → `ws:player:{playerID}`)
 

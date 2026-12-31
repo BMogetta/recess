@@ -3,6 +3,7 @@ import { useFlag, useFlagsStatus } from '@unleash/proxy-client-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mutes, rooms } from '@/features/room/api'
+import { appendRoomMessage, mergeRoomMessages } from '@/features/room/roomMessages'
 import { Flags } from '@/lib/flags'
 import { keys } from '@/lib/queryClient'
 import type { GetRoomMessagesResponse, RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
@@ -33,15 +34,6 @@ interface Props {
 interface SystemMessage {
   id: string
   text: string
-}
-
-function appendMessage(
-  prev: GetRoomMessagesResponse | undefined,
-  msg: RoomMessage,
-): GetRoomMessagesResponse {
-  if (!prev) return { items: [msg], total: 1 }
-  if (prev.items.some(m => m.message_id === msg.message_id)) return prev
-  return { ...prev, items: [...prev.items, msg], total: prev.total + 1 }
 }
 
 const MAX_MESSAGE_LENGTH = 500
@@ -104,19 +96,40 @@ export function ChatPopover({
 
   const { data: messagesData } = useQuery({
     queryKey: keys.roomMessages(roomId),
-    queryFn: () => rooms.messages(roomId),
+    queryFn: async () =>
+      mergeRoomMessages(
+        await rooms.messages(roomId),
+        qc.getQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId)),
+      ),
     refetchInterval: 30_000,
+    // No live events reach a closed chat sheet: reopening must not show a
+    // cached history that missed them.
+    refetchOnMount: 'always',
   })
   const messages = messagesData?.items ?? []
 
   useEffect(() => {
     if (!gateway) return
     const off = gateway.on(event => {
+      // Messages sent before the room subscription was active (right after a
+      // join, or while reconnecting) never reach this socket: refetch the
+      // history once the gateway confirms the subscription. Cancel first: a
+      // refetch joins an in-flight first fetch instead of restarting it, and
+      // that fetch may have read the history before such a message.
+      // Spectators cannot read the history.
+      if (
+        event.type === 'room_subscribed' &&
+        event.payload.room_id === roomId &&
+        !event.payload.spectator
+      ) {
+        const queryKey = keys.roomMessages(roomId)
+        void qc.cancelQueries({ queryKey }).then(() => qc.refetchQueries({ queryKey }))
+      }
       if (event.type === 'chat_message') {
         const msg = event.payload
         if (msg.player_id !== player.id) playUiSound('chat_receive')
         qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
-          appendMessage(prev, msg),
+          appendRoomMessage(prev, msg),
         )
       }
       if (event.type === 'chat_message_hidden') {
@@ -144,9 +157,9 @@ export function ChatPopover({
     onSuccess: msg => {
       // Show our own message from the POST response. The WS echo can arrive
       // later or not at all (the room subscription is set up asynchronously);
-      // appendMessage dedupes whichever of the two lands second.
+      // appendRoomMessage dedupes whichever of the two lands second.
       qc.setQueryData<GetRoomMessagesResponse>(keys.roomMessages(roomId), prev =>
-        appendMessage(prev, msg),
+        appendRoomMessage(prev, msg),
       )
       setDraft('')
       inputRef.current?.focus()
