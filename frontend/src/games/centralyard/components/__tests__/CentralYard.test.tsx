@@ -77,8 +77,21 @@ describe('CentralYard', () => {
     renderScenario('sellBonus')
     expect(screen.getByRole('group', { name: "warden's hand, 2 cards" })).toBeInTheDocument()
     const earned = screen.getByTestId('cy-earned-p-bot')
-    expect(within(earned).getByLabelText('4-card bonus token, value ?')).toBeInTheDocument()
+    expect(
+      within(earned).getByRole('img', { name: /4-card bonus token, value \?/ }),
+    ).toBeInTheDocument()
     expect(screen.getByLabelText('4-card bonus pile, 5 face-down tokens')).toBeInTheDocument()
+  })
+
+  it('names the seals and the earned tokens of a seat once each', () => {
+    renderScenario('mid')
+    expect(screen.getByTestId('cy-seals-p-local')).toHaveAccessibleName('Respect Seals: 1 of 2')
+    expect(
+      screen.getByTestId('cy-seals-p-local').querySelectorAll('[data-kind="seal-won"]'),
+    ).toHaveLength(1)
+    const earned = within(screen.getByTestId('cy-earned-p-local')).getByRole('img')
+    expect(earned.getAttribute('aria-label')).toMatch(/^Goods tokens worth 8 points \(/)
+    expect(earned.querySelectorAll('[data-kind="good"]')).toHaveLength(2)
   })
 
   it('shows token stacks with their top values', () => {

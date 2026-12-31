@@ -1311,7 +1311,7 @@
     "knownTop": "You put these on top of the decks: {{cards}}",
     "bot": "Bot {{profile}}",
     "turn": "Turn",
-    "postsSecured": "Posts: {{count}}",
+    "postsSecured": "Posts secured: {{count}} of {{total}}",
     "ordersPlayed": "Orders played: {{count}}",
     "championUsed": "Champion used",
     "hint": {

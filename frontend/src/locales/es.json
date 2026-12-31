@@ -1311,7 +1311,7 @@
     "knownTop": "Pusiste estas cartas arriba de los mazos: {{cards}}",
     "bot": "Bot {{profile}}",
     "turn": "Turno",
-    "postsSecured": "Puestos: {{count}}",
+    "postsSecured": "Puestos asegurados: {{count}} de {{total}}",
     "ordersPlayed": "Órdenes jugadas: {{count}}",
     "championUsed": "Campeón usado",
     "hint": {

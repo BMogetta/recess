@@ -396,13 +396,34 @@ describe('Borderwatch', () => {
     const opp = screen.getByRole('group', { name: "marshal's hand, 7 cards" })
     expect(within(opp).queryAllByRole('button')).toHaveLength(0)
     expect(opp).not.toHaveTextContent(/Crimson|Sapphire|Emerald|Amber|Purple|Slate/)
-    expect(screen.getByTestId('bw-opp-hand-orders')).toHaveTextContent('Order cards in hand: 1')
+    expect(screen.getByTestId('bw-opp-hand-orders')).toHaveAccessibleName('Order cards in hand: 1')
+  })
+
+  it('names each seat counter row once, with its count', () => {
+    renderState('mid')
+    expect(screen.getByTestId('bw-self-posts')).toHaveAccessibleName('Posts secured: 1 of 5')
+    expect(screen.getByTestId('bw-opp-posts')).toHaveAccessibleName('Posts secured: 1 of 5')
+    expect(screen.getByTestId('bw-self-orders')).toHaveAccessibleName('Orders played: 1')
+    expect(screen.getByTestId('bw-opp-orders')).toHaveAccessibleName('Orders played: 3')
+    expect(
+      screen.getByTestId('bw-self-posts').querySelectorAll('[data-kind="post-self"]'),
+    ).toHaveLength(1)
+    expect(
+      screen.getByTestId('bw-self-posts').querySelectorAll('[data-kind="post-open-self"]'),
+    ).toHaveLength(4)
+    expect(
+      screen.getByTestId('bw-opp-posts').querySelectorAll('[data-kind="post-opp"]'),
+    ).toHaveLength(1)
   })
 
   it('shows both decks in Orders mode and only the Troop Deck in Base mode', () => {
     const { unmount } = renderState('mid')
-    expect(screen.getByTestId('bw-deck-troop')).toHaveTextContent('Troop Deck · 13')
-    expect(screen.getByTestId('bw-deck-order')).toHaveTextContent('Order Deck · 4')
+    expect(
+      within(screen.getByTestId('bw-deck-troop')).getByTitle('Troop Deck, 13 cards'),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('bw-deck-order')).getByTitle('Order Deck, 4 cards'),
+    ).toBeInTheDocument()
     unmount()
     renderState('start')
     expect(screen.getByTestId('bw-deck-troop')).toBeInTheDocument()

@@ -26,6 +26,7 @@ import { testId } from '@/utils/testId'
 import { BORDERWATCH_HOTKEYS } from '../shortcuts'
 import { Board, type BoardInteraction } from './Board'
 import styles from './Borderwatch.module.css'
+import { CampaignToken, PileTag, PostTrack, TokenTally } from './CampaignToken'
 import { CardBack } from './CardBack'
 import { CardFace, useCardName } from './CardFace'
 import { CAPTURE_SECONDS, captureStates, useCaptures } from './captures'
@@ -58,6 +59,7 @@ import {
   type DeckName,
   deckOf,
   type LastAction,
+  MAJORITY_POSTS,
 } from './types'
 import {
   DISCARD_ANCHOR,
@@ -438,9 +440,12 @@ export function Borderwatch({
           size='sm'
           onDraw={deckDraw('troop')}
         />
-        <span className={styles.slotLabel}>
-          {t('borderwatch.deckName.troop')} · {state.troop_count}
-        </span>
+        <PileTag
+          className={styles.pileTag}
+          glyph='troop'
+          name={t('borderwatch.deckName.troop')}
+          count={state.troop_count}
+        />
       </div>
       {ordersMode && (
         <div className={styles.pileSlot} {...testId('bw-deck-order')}>
@@ -453,9 +458,12 @@ export function Borderwatch({
             size='sm'
             onDraw={deckDraw('order')}
           />
-          <span className={styles.slotLabel}>
-            {t('borderwatch.deckName.order')} · {state.order_count}
-          </span>
+          <PileTag
+            className={styles.pileTag}
+            glyph='order'
+            name={t('borderwatch.deckName.order')}
+            count={state.order_count}
+          />
         </div>
       )}
       <div className={styles.pileSlot} {...testId('bw-discard')}>
@@ -474,7 +482,7 @@ export function Borderwatch({
           emptyLabel={t('borderwatch.discardEmpty')}
           showCount={true}
         />
-        <span className={styles.slotLabel}>{t('borderwatch.discard')}</span>
+        <PileTag className={styles.pileTag} glyph='discard' name={t('borderwatch.discard')} />
       </div>
     </div>
   )
@@ -666,12 +674,16 @@ export function Borderwatch({
               ordersMode={ordersMode}
               champion={state.champion_played[opponent] ?? false}
               posts={state.posts.filter(p => p.owner === opponent).length}
+              side='opp'
               tid='bw-opp'
             >
               {ordersMode && (
-                <span className={styles.chip} {...testId('bw-opp-hand-orders')}>
-                  {t('borderwatch.handOrders', { count: state.hand_orders[opponent] ?? 0 })}
-                </span>
+                <TokenTally
+                  kind='order-sealed'
+                  count={state.hand_orders[opponent] ?? 0}
+                  label={t('borderwatch.handOrders', { count: state.hand_orders[opponent] ?? 0 })}
+                  tid='bw-opp-hand-orders'
+                />
               )}
             </PlayerPlate>
             <div className={styles.oppHand}>
@@ -734,6 +746,7 @@ export function Borderwatch({
                 ordersMode={ordersMode}
                 champion={state.champion_played[self] ?? false}
                 posts={state.posts.filter(p => p.owner === self).length}
+                side='self'
                 tid='bw-self'
               />
             </div>
@@ -803,6 +816,8 @@ interface PlateProps {
   ordersMode: boolean
   champion: boolean
   posts: number
+  /** Seat on screen: picks the flag drawn for secured posts, as on the board. */
+  side: 'self' | 'opp'
   tid: string
   children?: ReactNode
 }
@@ -817,6 +832,7 @@ function PlayerPlate({
   ordersMode,
   champion,
   posts,
+  side,
   tid,
   children,
 }: PlateProps) {
@@ -837,17 +853,30 @@ function PlayerPlate({
             {t('borderwatch.bot', { profile: info.bot_profile ?? '' })}
           </span>
         )}
-        <span className={styles.chip} {...testId(`${tid}-posts`)}>
-          {t('borderwatch.postsSecured', { count: posts })}
-        </span>
+        <PostTrack
+          count={posts}
+          total={MAJORITY_POSTS}
+          side={side}
+          label={t('borderwatch.postsSecured', { count: posts, total: MAJORITY_POSTS })}
+          tid={`${tid}-posts`}
+        />
         {ordersMode && (
-          <span className={styles.chip} {...testId(`${tid}-orders`)}>
-            {t('borderwatch.ordersPlayed', { count: orders })}
-          </span>
+          <TokenTally
+            kind='order-broken'
+            count={orders}
+            label={t('borderwatch.ordersPlayed', { count: orders })}
+            tid={`${tid}-orders`}
+          />
         )}
         {ordersMode && champion && (
-          <span className={styles.chip} {...testId(`${tid}-champion`)}>
-            {t('borderwatch.championUsed')}
+          <span
+            className={styles.champion}
+            role='img'
+            aria-label={t('borderwatch.championUsed')}
+            title={t('borderwatch.championUsed')}
+            {...testId(`${tid}-champion`)}
+          >
+            <CampaignToken kind='champion' />
           </span>
         )}
         {children}
