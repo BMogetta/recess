@@ -44,12 +44,18 @@ func TestLivenessURLRejectsAddressWithoutPort(t *testing.T) {
 }
 
 // listenAddr returns the server's port as a wildcard listen address, the
-// shape services pass (":8080").
+// shape services pass (":8080"), when the server is on IPv4 loopback (where
+// the wildcard maps). On a host without it httptest binds [::1], so the
+// explicit address is returned instead.
 func listenAddr(t *testing.T, srv *httptest.Server) string {
 	t.Helper()
-	_, port, err := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	hostPort := strings.TrimPrefix(srv.URL, "http://")
+	host, port, err := net.SplitHostPort(hostPort)
 	if err != nil {
 		t.Fatalf("split %q: %v", srv.URL, err)
+	}
+	if host != "127.0.0.1" {
+		return hostPort
 	}
 	return ":" + port
 }
@@ -88,11 +94,11 @@ func TestCheckLivenessFailsOnNon200(t *testing.T) {
 }
 
 func TestCheckLivenessFailsWhenNothingListens(t *testing.T) {
-	srv := httptest.NewServer(http.NotFoundHandler())
-	addr := listenAddr(t, srv)
-	srv.Close()
-
-	if err := CheckLiveness(context.Background(), http.DefaultClient, addr); err == nil {
+	// Port 1 (tcpmux) is reserved and never served here; a freed ephemeral
+	// port could be reused by a parallel test process.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := CheckLiveness(ctx, http.DefaultClient, "127.0.0.1:1"); err == nil {
 		t.Fatal("CheckLiveness succeeded with no listener")
 	}
 }

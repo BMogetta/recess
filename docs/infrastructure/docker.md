@@ -57,10 +57,12 @@ The Go runtime base is distroless static because:
 Consequences:
 
 - Compose healthchecks cannot run a shell or `wget`. Each service binary has a
-  `healthcheck` mode (`shared/health.ExitIfHealthcheck`): `/bin/<binary>
+  `healthcheck` mode (`shared/health.ExitIfHealthcheck`): `<binary path>
   healthcheck` GETs `/healthz` on its own listen address (the same
   `ADDR`/`HTTP_ADDR` variable the server uses) and exits 0 on 200, 1
-  otherwise. Compose calls it in exec form:
+  otherwise. Compose calls it in exec form with the path the Dockerfile
+  copies the binary to (`/bin/...` for most services, `/app/...` for
+  rating-service, match-service and notification-service):
   `test: ["CMD", "/bin/auth-service", "healthcheck"]`. Kubernetes probes use
   `httpGet` and are unaffected.
 - `docker compose exec <service> sh` (or `env`, `ls`) does not work. Inspect

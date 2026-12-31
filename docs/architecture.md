@@ -59,7 +59,7 @@ ready. Each service lists its checks in `cmd/server/readiness.go`; the handler
 is `shared/health`. Docker Compose healthchecks still call `/healthz`, so
 `depends_on: service_healthy` waits for the process, not its dependencies.
 The images have no shell or `wget`, so the healthcheck runs the service
-binary itself: `/bin/<binary> healthcheck` GETs its own `/healthz` and exits
+binary itself: `<binary path> healthcheck` GETs its own `/healthz` and exits
 0 or 1 (see [infrastructure/docker.md](infrastructure/docker.md), "Base
 images").
 
