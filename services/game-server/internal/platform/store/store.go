@@ -102,6 +102,11 @@ const (
 	SessionModeRanked SessionMode = "ranked"
 )
 
+// RankedRoomSetting is the room setting that marks a ranked room, set to
+// SessionModeRanked when match-service creates the room. It is not a lobby
+// setting, so players can neither set nor change it.
+const RankedRoomSetting = "session_mode"
+
 // PlayerInGame is the live game one player is seated in, with what deciding
 // whether others may watch it needs: the session mode, the room's
 // allow_spectators and room_visibility settings, and every seated player.
@@ -285,7 +290,8 @@ type Store interface {
 	GetRoomByCode(ctx context.Context, code string) (Room, error)
 	UpdateRoomStatus(ctx context.Context, id uuid.UUID, status RoomStatus) error
 	// ListWaitingRooms and CountWaitingRooms cover the rooms open to join:
-	// waiting, and not solo (max_players 1).
+	// waiting, not solo (max_players 1) and not ranked (RankedRoomSetting):
+	// match-service fills and starts a ranked room, nobody joins it.
 	ListWaitingRooms(ctx context.Context, limit, offset int) ([]Room, error)
 	CountWaitingRooms(ctx context.Context) (int, error)
 	SoftDeleteRoom(ctx context.Context, id uuid.UUID) error

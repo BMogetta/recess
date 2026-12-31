@@ -536,7 +536,13 @@ row per rated player and session. The engine lives in `shared/domain/rating/`
 Which sessions are rated:
 
 - Only `mode = "ranked"`. Ranked rooms are created by match-service, which
-  pairs two players, so ranked games are 1v1 today.
+  pairs two players, so ranked games are 1v1 today. A ranked room is marked
+  by its `session_mode = ranked` setting from creation: it never appears in
+  the open rooms list or its count, and only match-service's ranked
+  `StartSession` starts it. The owner's Start answers
+  `409 ranked rooms are started by matchmaking` and the rematch auto-start
+  refuses it too (a rematch vote on a ranked session is already refused with
+  403), so a ranked match cannot become an unrated casual game.
 - `ended_by = "ready_timeout"` (nobody, or not everybody, readied up) and
   `ended_by = "admin"` (a manager force-closed the session) are aborted
   sessions and are skipped.

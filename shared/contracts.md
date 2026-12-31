@@ -363,7 +363,13 @@ rpc CancelRankedRoom(CancelRankedRoomRequest) returns (CancelRankedRoomResponse)
 
 **CreateRankedRoom, when:** match-service finds two compatible players and
 both accept. Synchronous because the room_id and join code must be in the
-`match_ready` WS event payload.
+`match_ready` WS event payload. The room is created with its
+`session_mode = ranked` setting in the same transaction, so from its first
+moment it is left out of the open rooms list (`GET /rooms`) and only a
+ranked `StartSession` starts it: the owner's `POST /rooms/{id}/start`
+answers `409 ranked rooms are started by matchmaking`. A rematch vote on a
+ranked session is refused earlier (`403`), and the rematch auto-start
+refuses a ranked room as well.
 
 **CancelRankedRoom, when:** `StartSession` failed after `CreateRankedRoom`.
 match-service calls it on its own 3 s deadline (the start deadline is often
@@ -412,8 +418,9 @@ A session that finished starting after the caller gave up is reported by
 `CancelRankedRoom`.
 
 Error codes: a missing or malformed `room_id` is `InvalidArgument`, an
-unknown room `NotFound`, a ranked start of a cooperative or solo game
-`FailedPrecondition` (it can never succeed), and any other failure
+unknown room `NotFound`, a ranked start of a cooperative or solo game or a
+casual start of a ranked room `FailedPrecondition` (it can never succeed),
+and any other failure
 `Internal`. A room whose game is already running (a repeated or late start,
 or one that lost the race to another start; one active session per room) is
 `AlreadyExists`: the room's one session exists, so the start is not a

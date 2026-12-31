@@ -79,7 +79,8 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 		if errors.Is(err, lobby.ErrGameAlreadyStarted) {
 			return nil, status.Errorf(codes.AlreadyExists, "start game: %v", err)
 		}
-		if errors.Is(err, lobby.ErrCooperativeRanked) || errors.Is(err, lobby.ErrSoloRanked) {
+		if errors.Is(err, lobby.ErrCooperativeRanked) || errors.Is(err, lobby.ErrSoloRanked) ||
+			errors.Is(err, lobby.ErrRankedRoom) {
 			return nil, status.Errorf(codes.FailedPrecondition, "start game: %v", err)
 		}
 		return nil, status.Errorf(codes.Internal, "start game: %v", err)

@@ -251,14 +251,22 @@ func (s *PGStore) UpdateRoomStatus(ctx context.Context, id uuid.UUID, status Roo
 	return nil
 }
 
+// openRoomsFilter selects the rooms open to join, for a query on rooms r
+// that binds $1 to RankedRoomSetting and $2 to SessionModeRanked: waiting,
+// not solo (one seat) and not ranked.
+const openRoomsFilter = `r.status = 'waiting' AND r.deleted_at IS NULL AND r.max_players <> 1
+		   AND NOT EXISTS (
+		       SELECT 1 FROM room_settings rs
+		       WHERE rs.room_id = r.id AND rs.key = $1 AND rs.value = $2)`
+
 func (s *PGStore) ListWaitingRooms(ctx context.Context, limit, offset int) ([]Room, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT id, code, game_id, owner_id, status, max_players,
 		        turn_timeout_secs, created_at, updated_at, deleted_at
-		 FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL AND max_players <> 1
+		 FROM rooms r WHERE `+openRoomsFilter+`
 		 ORDER BY created_at DESC
-		 LIMIT $1 OFFSET $2`,
-		limit, offset,
+		 LIMIT $3 OFFSET $4`,
+		RankedRoomSetting, string(SessionModeRanked), limit, offset,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("ListWaitingRooms: %w", err)
@@ -279,7 +287,8 @@ func (s *PGStore) ListWaitingRooms(ctx context.Context, limit, offset int) ([]Ro
 func (s *PGStore) CountWaitingRooms(ctx context.Context) (int, error) {
 	var count int
 	err := s.pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM rooms WHERE status = 'waiting' AND deleted_at IS NULL AND max_players <> 1`,
+		`SELECT COUNT(*) FROM rooms r WHERE `+openRoomsFilter,
+		RankedRoomSetting, string(SessionModeRanked),
 	).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("CountWaitingRooms: %w", err)

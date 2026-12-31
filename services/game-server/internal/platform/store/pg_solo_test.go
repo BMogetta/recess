@@ -145,6 +145,41 @@ func TestListWaitingRooms_ExcludesSoloRooms(t *testing.T) {
 	}
 }
 
+// Ranked rooms never appear in the open rooms list or its count.
+func TestListWaitingRooms_ExcludesRankedRooms(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	owner, err := s.CreatePlayer(ctx, "ranked-"+uuid.NewString()[:8])
+	if err != nil {
+		t.Fatalf("CreatePlayer: %v", err)
+	}
+	if _, err := s.CreateRoom(ctx, store.CreateRoomParams{
+		Code: uuid.NewString()[:8], GameID: "tictactoe", OwnerID: owner.ID, MaxPlayers: 2,
+		DefaultSettings: map[string]string{store.RankedRoomSetting: string(store.SessionModeRanked)},
+	}); err != nil {
+		t.Fatalf("CreateRoom ranked: %v", err)
+	}
+	casual, err := s.CreateRoom(ctx, store.CreateRoomParams{
+		Code: uuid.NewString()[:8], GameID: "tictactoe", OwnerID: owner.ID, MaxPlayers: 2,
+		DefaultSettings: map[string]string{store.RankedRoomSetting: string(store.SessionModeCasual)},
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom casual: %v", err)
+	}
+
+	rooms, err := s.ListWaitingRooms(ctx, 20, 0)
+	if err != nil {
+		t.Fatalf("ListWaitingRooms: %v", err)
+	}
+	if len(rooms) != 1 || rooms[0].ID != casual.ID {
+		t.Fatalf("ListWaitingRooms = %+v, want only the casual room", rooms)
+	}
+	n, err := s.CountWaitingRooms(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("CountWaitingRooms = %d, %v, want 1", n, err)
+	}
+}
+
 // Idle solo sessions: listed by last move, and finished only while still
 // idle and unfinished.
 func TestIdleSoloSessions(t *testing.T) {

@@ -64,17 +64,16 @@ func (h *LobbyHandler) CreateRankedRoom(ctx context.Context, req *lobbyv1.Create
 		return nil, status.Errorf(codes.Internal, "clear stale ranked rooms: %v", err)
 	}
 
-	roomView, err := h.lobbySvc.CreateRoom(ctx, req.GameId, playerA, nil)
+	// The room is created already marked ranked, so it is never listed as
+	// open and its owner cannot start it casually, not even before player B
+	// takes the second seat.
+	roomView, err := h.lobbySvc.CreateRankedRoom(ctx, req.GameId, playerA)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "create room: %v", err)
 	}
 
 	if err := h.st.AddPlayerToRoom(ctx, roomView.Room.ID, playerB, 1); err != nil {
 		return nil, status.Errorf(codes.Internal, "add player b to room: %v", err)
-	}
-
-	if err := h.st.SetRoomSetting(ctx, roomView.Room.ID, "session_mode", string(store.SessionModeRanked)); err != nil {
-		return nil, status.Errorf(codes.Internal, "set session_mode: %v", err)
 	}
 
 	return &lobbyv1.CreateRankedRoomResponse{

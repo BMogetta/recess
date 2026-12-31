@@ -254,6 +254,8 @@ func writeLobbyError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, gameAlreadyStartedMsg)
 	case errors.Is(err, lobby.ErrRoomNotWaiting):
 		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, lobby.ErrRankedRoom):
+		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, lobby.ErrNotOwner):
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, lobby.ErrNotEnoughPlayer):
