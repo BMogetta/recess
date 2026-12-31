@@ -126,6 +126,11 @@ updates:
       # release for that major exists, then bump both together.
       - dependency-name: "@dicebear/*"
         update-types: ["version-update:semver-major"]
+      # 0.14.0 is a stray release published before 0.1.0, not a successor of
+      # the 0.9.x line: it lacks pacerDevtoolsPlugin and breaks the build.
+      # npm never reuses a version, so ignoring exactly this one is safe.
+      - dependency-name: "@tanstack/react-pacer-devtools"
+        versions: ["0.14.0"]
     commit-message:
       prefix: chore(frontend)
 
