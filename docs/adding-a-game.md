@@ -292,7 +292,7 @@ Compose the in-game screen with `GameTable` (`frontend/src/ui/layout/`) and put 
 
 - `top`: the opponent's seat (hidden hand, compact counters). It straddles the top edge of the felt.
 - `bottom`: the local player's seat (hand, own counters, status bar). The hand straddles the bottom edge and lifts on hover.
-- `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens).
+- `objects`: decks and discard piles, lying on the felt beside the board (a row above it on compact screens). Render them at `size='sm'`: the table sets `--card-w-sm` there close to the own hand card size (larger on phones), so they read at a glance.
 - `overlay`: anything that floats over the board cell without taking layout space.
 - `board`: a `BoardStage` wrapping the board at a fixed natural size. The stage fits it to the felt, adds pinch / wheel / keyboard zoom and drag to pan, and never shows scrollbars. Its zoom controls sit in the top-left corner and the fit view keeps them clear. Give it `insets` for other overlays drawn over it, and `data-stage-nopan` on elements that handle their own drag.
 

@@ -145,8 +145,11 @@
   justify-content: center;
   gap: var(--space-4);
   padding-inline: var(--space-1);
-  /* Table piles: a little smaller than the own hand. */
-  --card-w-sm: clamp(40px, calc(var(--gt-card-w) * 0.66), 76px);
+  /* Table piles: close to the own hand's size, so decks and discards read
+     at a glance. Capped by the table height so a stacked column of three
+     piles with their captions stays on the felt on short laptop screens
+     (tests/fit/fit.spec.ts checks it). */
+  --card-w-sm: clamp(44px, min(calc(var(--gt-card-w) * 0.95), 10.5cqh), 112px);
 }
 
 .bottom {
@@ -177,10 +180,14 @@
     --gt-radius: calc(var(--radius-lg) * 2);
   }
 
+  /* In a row above the board the piles cost only height, which a narrow
+     table has to spare: at least as large as the own hand, and a sixth of
+     the width or more on phones, where hand cards are at their floor. */
   .objects {
     flex-direction: row;
     gap: var(--space-5);
     padding: 0;
+    --card-w-sm: clamp(44px, max(var(--gt-card-w), 15cqw), 96px);
   }
 
   /* Objects line up above the board, clear of the own hand's overlap. */
