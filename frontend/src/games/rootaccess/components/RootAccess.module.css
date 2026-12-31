@@ -2,11 +2,6 @@
    RootAccess.module.css — Main game layout (table style)
    ============================================================================= */
 
-/* Size variables for the GameViewport this game renders into. */
-.viewport {
-  --gv-hand-share: 20cqh;
-}
-
 /* Round badge + set-aside list items — now rendered inside the GameTopBar
    via a portal, so they don't need an enclosing .infoBar in RootAccess. */
 
@@ -20,47 +15,47 @@
   padding: 2px var(--space-2);
 }
 
-/* Opponents row — horizontal grid, one column per opponent */
+/* Across the table: one seat per opponent, the plate off the felt and the
+   hidden hand dipping over the rail below it. */
 
 .opponents {
-  /* Face-down opponent fans shrink with the game height. */
-  --card-w-sm: clamp(28px, calc(9cqh / var(--card-ratio)), 60px);
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 220px);
   gap: var(--space-3);
   justify-content: center;
-  align-items: start;
+  align-items: end;
 }
 
-/* Central table: set-aside, deck and discard on a softly lit felt. Kept
-   flat (no 3D tilt) so cards flying between zones line up exactly. */
+.oppSeat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
 
-.table {
-  /* Table cards fill the board region: the height left after the slot
-     labels and paddings, or a third of the width, whichever is smaller. */
-  --card-w-md: clamp(
-    40px,
-    min(calc((100cqh - var(--space-12) - var(--space-4)) / var(--card-ratio)), 20cqw),
-    var(--card-w-lg)
-  );
-  position: relative;
+.oppSeat > :first-child {
+  align-self: stretch;
+}
+
+.oppHand {
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  gap: clamp(var(--space-3), 5cqw, var(--space-8));
-  max-height: 100%;
-  padding: var(--space-3) clamp(var(--space-2), 4cqw, var(--space-6));
-  background:
-    radial-gradient(ellipse at 50% 45%, var(--color-table) 0%, transparent 72%),
-    radial-gradient(
-      ellipse at 50% 0%,
-      color-mix(in srgb, var(--color-interactive) 6%, transparent) 0%,
-      transparent 60%
-    );
-  border: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
-  border-radius: calc(var(--radius-lg) * 3);
-  box-shadow: inset 0 1px 24px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+}
+
+/* Table objects: the deck and the set-aside cards beside the discard. */
+.objects {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+/* The discard pile on the BoardStage, at a fixed natural size the stage
+   scales to the felt. */
+.discardSlot {
+  --card-w-md: 120px;
 }
 
 .deckSlot,
@@ -73,8 +68,7 @@
   gap: var(--space-2);
 }
 
-.slotLabel,
-.setAsideLabel {
+.slotLabel {
   font-size: var(--text-2xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -84,10 +78,10 @@
 
 .setAsideStack {
   --aside-fan: 8deg;
-  --aside-shift: calc(var(--card-w-md) * 0.09);
+  --aside-shift: calc(var(--card-w-sm) * 0.09);
   position: relative;
-  width: var(--card-w-md);
-  height: calc(var(--card-w-md) * var(--card-ratio));
+  width: var(--card-w-sm);
+  height: calc(var(--card-w-sm) * var(--card-ratio));
 }
 
 /* Transparent button over the fanned cards, widened to cover the fan. */
@@ -115,8 +109,8 @@
 }
 
 .setAsidePlaceholder {
-  width: var(--card-w-md);
-  height: calc(var(--card-w-md) * var(--card-ratio));
+  width: var(--card-w-sm);
+  height: calc(var(--card-w-sm) * var(--card-ratio));
   border: 1px dashed var(--color-border-bright);
   border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--color-bg-base) 40%, transparent);
@@ -192,7 +186,8 @@
   background: var(--color-interactive-glow);
   border: 1px solid color-mix(in srgb, var(--color-interactive) 20%, transparent);
   border-radius: var(--radius);
-  align-self: center;
+  box-shadow: var(--shadow-card-raised);
+  backdrop-filter: blur(6px);
 }
 
 .snifferLabel {
@@ -206,21 +201,57 @@
   font-weight: var(--font-weight-medium);
 }
 
-/* Local player area: the hand, then the player's strip, both in flow at
-   the bottom of the viewport. The action overlay floats above them. */
+/* Own seat: the hand centered on the rail, the plate (and a sniffer
+   reveal over it) to its left. The side columns mirror each other so the
+   hand stays centered. */
 
-.localArea {
+.seat {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  align-items: stretch;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, calc(var(--gt-hand-card-w) * 5))
+    minmax(0, 1fr);
+  align-items: end;
+  column-gap: var(--space-3);
 }
 
-.localStrip {
-  width: 100%;
-  max-width: 560px;
-  margin: 0 auto;
+/* Absolute inside its grid column, so the reveal grows up over the rail
+   instead of making the seat (and so the table) change height. */
+.seatInfo {
+  position: absolute;
+  grid-column: 1 / 2;
+  grid-row: 1 / 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.handArea {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding-bottom: var(--space-3);
+}
+
+/* Wrapped "must play" captions hang below the cards; keep them on screen. */
+.handArea:has([data-captions]) {
+  padding-bottom: var(--space-5);
+}
+
+.status {
+  display: flex;
+}
+
+.status:empty {
+  display: none;
 }
 
 .spectatorStrip {
@@ -288,20 +319,53 @@
   justify-content: center;
 }
 
-/* --- Responsive ------------------------------------------------------------ */
-/* Thresholds on the game-viewport container (the space the game has, not
-   the page), at the same values as the page breakpoints. */
+/* --- Compact tables ------------------------------------------------------- */
 
-@container game-viewport (max-width: 768px) {
+@container game-table (max-width: 768px) {
   .opponents {
     grid-auto-columns: minmax(0, 180px);
     gap: var(--space-2);
   }
+
+  /* The plate takes its own column beside the hand; the reveal floats over
+     the board, which the stage keeps clear. */
+  .seat {
+    grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
+
+  .seatInfo {
+    display: contents;
+  }
+
+  .plate {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: var(--space-2);
+  }
+
+  /* The table lines its objects up above the board: deck and set-aside
+     side by side. */
+  .objects {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .status {
+    position: absolute;
+    left: var(--space-2);
+    bottom: calc(100% + var(--space-2));
+    max-width: calc(100% - var(--space-4));
+  }
 }
 
-@container game-viewport (max-width: 640px) {
+@container game-table (max-width: 640px) {
   .opponents {
     grid-auto-columns: minmax(0, 140px);
+  }
+
+  .seat {
+    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
   }
 
   .setAsideStack {
@@ -319,9 +383,4 @@
   .actionOverlay :global(.btn) {
     min-height: 44px;
   }
-}
-
-/* Wrapped "must play" captions hang below the cards; keep them off the strip. */
-.localArea:has([data-captions]) {
-  gap: var(--space-3);
 }

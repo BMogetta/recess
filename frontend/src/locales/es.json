@@ -748,6 +748,7 @@
     "winDraw": "Empate: si las 9 celdas se llenan sin tres en línea, la partida es empate.",
     "cell": "Celda {{n}}",
     "cellMark": "Celda {{n}}: {{mark}}",
+    "board": "Tablero",
     "shortcuts": {
       "square": "Marcar la casilla {{n}}",
       "squares": "Marcar una casilla: la 1 es la de arriba a la izquierda y la 9 la de abajo a la derecha, en orden de lectura"
@@ -899,7 +900,6 @@
     "market": "Ventanilla",
     "marketLabel": "Ventanilla, elegí cartas para tomar o intercambiar",
     "goodsTokens": "Fichas de mercancía",
-    "sidePanel": "Fichas",
     "stackLabel": "Fichas de {{good}}: quedan {{count}}, la de arriba vale {{top}}",
     "bonusLabel": "Pila de bonus de {{tier}}, {{count}} fichas boca abajo",
     "tiers": {
@@ -1075,10 +1075,11 @@
     "finalRound_one": "Ronda final: queda {{count}} turno",
     "finalRound_other": "Ronda final: quedan {{count}} turnos",
     "systems": "Sistemas",
+    "table": "Mesa",
     "stack": "Sistema {{color}}: {{n}} de 5",
     "score": "Puntaje {{score}}/{{max}}",
     "discardPile": "Descarte",
-    "sidePanel": "Descartes",
+    "sidePanel": "Detalles",
     "discardGroup": "{{color}}: {{values}}",
     "none": "ninguna",
     "communicationNote": "Solo los escaneos pueden compartir lo que hay en una mano: nada de pistas por chat ni por otro medio.",

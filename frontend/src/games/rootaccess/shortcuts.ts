@@ -13,7 +13,7 @@ export const ROOT_ACCESS_HOTKEYS = defineAppHotkeys({
 
 /** Keyboard shortcuts of Root Access. @package */
 export const rootAccessShortcuts: GameShortcuts = {
-  boardStage: false,
+  boardStage: true,
   hand: true,
   hotkeys: ROOT_ACCESS_HOTKEYS,
   fixed: [

@@ -21,7 +21,7 @@ export const CENTRAL_YARD_HOTKEYS = defineAppHotkeys({
 
 /** Keyboard shortcuts of Central Yard. @package */
 export const centralYardShortcuts: GameShortcuts = {
-  boardStage: false,
+  boardStage: true,
   hand: true,
   hotkeys: CENTRAL_YARD_HOTKEYS,
   fixed: [

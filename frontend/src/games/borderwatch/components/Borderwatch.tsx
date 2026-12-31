@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
@@ -17,9 +17,8 @@ import {
   useHandOrder,
 } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
-import { Icon } from '@/ui/icons'
 import { isModalOpen } from '@/ui/isModalOpen'
-import { GameTable } from '@/ui/layout'
+import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
@@ -101,30 +100,6 @@ type Flow =
 const renderTroopBack = () => <CardBack deck='troop' />
 const renderOrderBack = () => <CardBack deck='order' />
 const IDLE: Flow = { step: 'idle' }
-
-/** Space kept between the floating status bar and the board at fit. */
-const STATUS_GAP = 8
-
-/**
- * Height of the status bar while it floats over the board (compact tables),
- * which the board stage keeps clear at fit; 0 while it sits in the seat.
- */
-function useFloatingHeight<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null)
-  const [height, setHeight] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () =>
-      setHeight(getComputedStyle(el).position === 'absolute' ? el.offsetHeight + STATUS_GAP : 0)
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, height] as const
-}
 
 /** Borderwatch renderer. @package */
 export function Borderwatch({
@@ -618,12 +593,13 @@ export function Borderwatch({
       data-over={matchOver || undefined}
       {...testId('bw-status')}
     >
-      <NotesToggle
+      <TableNotes
         label={t('borderwatch.sidePanel')}
         flagged={orderLimitBlocked && ordersMode && !isSpectator && !matchOver}
+        tid='bw-notes'
       >
         {notes}
-      </NotesToggle>
+      </TableNotes>
       <div className={styles.statusText}>
         {/* One live region for both, so neither is dropped when they change together. */}
         <p className={styles.announce} role='status' aria-live='polite' {...testId('bw-announce')}>
@@ -811,63 +787,6 @@ export function Borderwatch({
         }
       />
     </CardTable>
-  )
-}
-
-/** Small disclosure for secondary table info (order limit, legend). */
-function NotesToggle({
-  label,
-  flagged,
-  children,
-}: {
-  label: string
-  flagged: boolean
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const rootRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onDown)
-    return () => document.removeEventListener('pointerdown', onDown)
-  }, [open])
-
-  return (
-    <div ref={rootRef} className={styles.notes}>
-      <button
-        type='button'
-        className={styles.notesToggle}
-        onKeyDown={e => {
-          if (e.key === 'Escape' && open) {
-            e.stopPropagation()
-            setOpen(false)
-          }
-        }}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={label}
-        title={label}
-        data-flagged={flagged || undefined}
-        onClick={() => setOpen(o => !o)}
-        {...testId('bw-notes-toggle')}
-      >
-        <Icon name='info' size='lg' />
-      </button>
-      <section
-        id={panelId}
-        className={styles.notesPanel}
-        aria-label={label}
-        hidden={!open}
-        {...testId('bw-notes')}
-      >
-        {children}
-      </section>
-    </div>
   )
 }
 

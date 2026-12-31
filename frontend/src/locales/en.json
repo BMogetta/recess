@@ -748,6 +748,7 @@
     "winDraw": "Draw: if all 9 cells are filled with no three in a row, the game is a draw.",
     "cell": "Cell {{n}}",
     "cellMark": "Cell {{n}}: {{mark}}",
+    "board": "Board",
     "shortcuts": {
       "square": "Mark square {{n}}",
       "squares": "Mark a square: 1 is top left, 9 bottom right, in reading order"
@@ -899,7 +900,6 @@
     "market": "Market",
     "marketLabel": "Market, select cards to take or exchange",
     "goodsTokens": "Goods tokens",
-    "sidePanel": "Tokens",
     "stackLabel": "{{good}} tokens: {{count}} left, top token worth {{top}}",
     "bonusLabel": "{{tier}} bonus pile, {{count}} face-down tokens",
     "tiers": {
@@ -1075,10 +1075,11 @@
     "finalRound_one": "Final round: {{count}} turn left",
     "finalRound_other": "Final round: {{count}} turns left",
     "systems": "Systems",
+    "table": "Table",
     "stack": "{{color}} system: {{n}} of 5",
     "score": "Score {{score}}/{{max}}",
     "discardPile": "Discard pile",
-    "sidePanel": "Discards",
+    "sidePanel": "Details",
     "discardGroup": "{{color}}: {{values}}",
     "none": "none",
     "communicationNote": "Only scans may share what is in a hand: no hints in chat or by any other means.",

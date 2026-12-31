@@ -28,7 +28,6 @@ describe('GameTable', () => {
   it('marks its root so the app shell can lock the page height', () => {
     render(<GameTable board={null} tid='my-game' />)
     const root = screen.getByTestId('my-game')
-    expect(root).toHaveAttribute('data-game-viewport')
     expect(root).toHaveAttribute('data-game-table')
   })
 })

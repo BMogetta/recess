@@ -315,7 +315,7 @@ npm run test:ui   # interactive UI
 
 ### Layout fit (frontend)
 
-Every game renders into the `GameViewport` layout (`frontend/src/ui/layout/`),
+Every game renders into the `GameTable` layout (`frontend/src/ui/layout/`),
 which must fit the screen without page scroll. A Playwright check keeps it
 that way. It needs no backend: it starts its own Vite server and loads the
 `/dev/games` preview with `frame=app`, which puts a copy of the app header

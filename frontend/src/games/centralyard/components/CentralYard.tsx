@@ -17,9 +17,10 @@ import {
   useHandOrder,
 } from '@/ui/cards'
 import { useHintsEnabled } from '@/ui/hints'
-import { GameViewport } from '@/ui/layout'
+import { GameTable, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { useGameHotkeys } from '@/ui/shortcuts'
+import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
 import { CENTRAL_YARD_HOTKEYS } from '../shortcuts'
 import { CardBack } from './CardBack'
@@ -111,6 +112,7 @@ export function CentralYard({
   const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION)
   const [pending, setPending] = useState(false)
   const [dismissedRound, setDismissedRound] = useState<number | null>(null)
+  const [statusRef, statusHeight] = useFloatingHeight<HTMLDivElement>()
 
   const getUsername = (id: string) => players.find(p => p.id === id)?.username ?? id.slice(0, 8)
 
@@ -255,15 +257,215 @@ export function CentralYard({
     </span>
   )
 
+  const piles = (
+    <div className={styles.piles}>
+      <div className={styles.pileSlot} {...testId('cy-deck')}>
+        <CardPile
+          count={state.deck_count}
+          faceDown={true}
+          anchorName={DECK_ANCHOR}
+          renderBack={renderBack}
+          label={t('centralyard.deckLabel', { count: state.deck_count })}
+          size='sm'
+        />
+        <span className={styles.slotLabel}>
+          {t('centralyard.deck')} · {state.deck_count}
+        </span>
+      </div>
+      <div className={styles.pileSlot} {...testId('cy-discard')}>
+        <CardZone
+          cards={ids.discard}
+          renderCard={c => <CardFace card={c} />}
+          layout='pile'
+          size='sm'
+          anchorName={DISCARD_ANCHOR}
+          label={t('centralyard.discardLabel', { count: state.discard.length })}
+          emptyLabel={t('centralyard.discardEmpty')}
+          showCount={true}
+        />
+        <span className={styles.slotLabel}>{t('centralyard.discard')}</span>
+      </div>
+    </div>
+  )
+
+  const goodsTokens = (
+    <div className={styles.tokens}>
+      <span className={styles.zoneTitle}>{t('centralyard.goodsTokens')}</span>
+      <ul className={styles.stacks}>
+        {GOODS.map(g => {
+          const stack = state.goods_tokens[g] ?? []
+          const key = cardKey(g)
+          return (
+            <li
+              key={g}
+              className={styles.stack}
+              data-card={key}
+              data-empty={stack.length === 0 || undefined}
+              aria-label={t('centralyard.stackLabel', {
+                good: cardName(g),
+                count: stack.length,
+                top: stack[0] ?? 0,
+              })}
+              {...testId(`cy-stack-${key}`)}
+            >
+              <span className={styles.stackTop} aria-hidden='true'>
+                {stack.length > 0 ? stack[0] : '–'}
+              </span>
+              <span className={styles.stackName} aria-hidden='true'>
+                {cardName(g)}
+              </span>
+              <span className={styles.stackRest} aria-hidden='true'>
+                {stack.slice(1).join(' ')}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      <div className={styles.bonusRow}>
+        {BONUS_TIERS.map(tier => (
+          <div
+            key={tier}
+            className={styles.bonusPile}
+            data-empty={(state.bonus_counts[tier] ?? 0) === 0 || undefined}
+            role='img'
+            aria-label={t('centralyard.bonusLabel', {
+              tier: t(`centralyard.tiers.${tier}`),
+              count: state.bonus_counts[tier] ?? 0,
+            })}
+            {...testId(`cy-bonus-${tier}`)}
+          >
+            <span className={styles.bonusTier}>{t(`centralyard.tiersShort.${tier}`)}</span>
+            <span className={styles.bonusCount}>×{state.bonus_counts[tier] ?? 0}</span>
+          </div>
+        ))}
+        <div
+          className={styles.yardToken}
+          role='img'
+          aria-label={t('centralyard.yardControlLabel', {
+            points: YARD_CONTROL_POINTS,
+            leader: yardLeader ? getUsername(yardLeader) : t('centralyard.nobody'),
+          })}
+          {...testId('cy-yard-token')}
+        >
+          <span className={styles.yardPoints}>+{YARD_CONTROL_POINTS}</span>
+          <span className={styles.yardName}>{t('centralyard.yardControl')}</span>
+          <span className={styles.yardLeader}>
+            {yardLeader ? getUsername(yardLeader) : t('centralyard.nobody')}
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+
+  const status = (
+    <div
+      ref={statusRef}
+      className={styles.status}
+      data-turn={isMyTurn || undefined}
+      data-over={matchOver || undefined}
+      {...testId('cy-status')}
+    >
+      <p className={styles.announce} role='status' aria-live='polite' {...testId('cy-announce')}>
+        {announce}
+      </p>
+      {/* The live region stays mounted so screen readers announce the
+          warning when its text appears. */}
+      <div role='status' className={styles.stallRegion}>
+        {stallLeft !== null && (
+          <p className={styles.stall} {...testId('cy-stall')}>
+            {t('centralyard.stall', { count: stallLeft })}
+          </p>
+        )}
+      </div>
+      {forfeit && matchOver && (
+        <p className={styles.forfeit} role='status' {...testId('cy-forfeit')}>
+          {t('centralyard.forfeit', {
+            name: getUsername(forfeit),
+            winner: state.winner_id ? getUsername(state.winner_id) : '',
+          })}
+        </p>
+      )}
+      {!isSpectator && !matchOver && (
+        <div className={styles.actionBar} {...testId('cy-actions')}>
+          <p
+            className={styles.hint}
+            data-problem={(evaluation.problem && evaluation.problem !== 'select') || undefined}
+            aria-live='polite'
+            {...testId('cy-hint')}
+          >
+            {isMyTurn
+              ? hintText(evaluation, t, cardName)
+              : t('centralyard.hint.waiting', { name: getUsername(currentPlayerId) })}
+          </p>
+          {isMyTurn && myFavors > 0 && (
+            <div className={styles.stepper}>
+              <button
+                type='button'
+                className='btn btn-ghost btn-sm'
+                onClick={() => setGuards(selection.guards - 1)}
+                disabled={selection.guards === 0 || pending}
+                aria-label={t('centralyard.giveGuardLess')}
+                {...testId('cy-guard-minus')}
+              >
+                −
+              </button>
+              <span className={styles.stepperValue} aria-live='polite'>
+                {t('centralyard.giveGuards', { count: selection.guards })}
+              </span>
+              <button
+                type='button'
+                className='btn btn-ghost btn-sm'
+                onClick={() => setGuards(selection.guards + 1)}
+                disabled={selection.guards >= myFavors || pending}
+                aria-label={t('centralyard.giveGuardMore')}
+                {...testId('cy-guard-plus')}
+              >
+                +
+              </button>
+            </div>
+          )}
+          <div className={styles.buttons}>
+            {guardSlots.length > 0 && (
+              <button
+                type='button'
+                className='btn btn-ghost btn-sm'
+                disabled={!isMyTurn || pending}
+                onClick={() => submit({ action: 'take_guards' })}
+                {...testId('cy-action-guards')}
+              >
+                {t('centralyard.action.takeGuards', { count: guardSlots.length })}
+              </button>
+            )}
+            <button
+              type='button'
+              className='btn btn-ghost btn-sm'
+              disabled={!isMyTurn || pending || evaluation.problem === 'select'}
+              onClick={clear}
+              {...testId('cy-action-clear')}
+            >
+              {t('centralyard.action.clear')}
+            </button>
+            <button
+              type='button'
+              className='btn btn-primary btn-sm'
+              disabled={!canSubmit}
+              onClick={() => evaluation.intent && submit(intentPayload(evaluation.intent))}
+              {...testId('cy-action-submit')}
+            >
+              {submitLabel(evaluation, t)}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <CardTable>
       {topBarSlot && createPortal(topBarExtras, topBarSlot)}
-      <GameViewport
+      <GameTable
         tid='cy-board'
-        className={styles.viewport}
-        opponentsPlacement='side'
-        sideLabel={t('centralyard.sidePanel')}
-        opponents={
+        top={
           <PlayerPanel
             state={state}
             playerId={opponent}
@@ -285,219 +487,42 @@ export function CentralYard({
           </PlayerPanel>
         }
         board={
-          <section className={styles.yard} aria-label={t('centralyard.yard')}>
-            <div className={styles.piles}>
-              <div className={styles.pileSlot} {...testId('cy-deck')}>
-                <CardPile
-                  count={state.deck_count}
-                  faceDown={true}
-                  anchorName={DECK_ANCHOR}
-                  renderBack={renderBack}
-                  label={t('centralyard.deckLabel', { count: state.deck_count })}
-                  size='sm'
-                />
-                <span className={styles.slotLabel}>
-                  {t('centralyard.deck')} · {state.deck_count}
-                </span>
-              </div>
-              <div className={styles.pileSlot} {...testId('cy-discard')}>
-                <CardZone
-                  cards={ids.discard}
-                  renderCard={c => <CardFace card={c} />}
-                  layout='pile'
-                  size='sm'
-                  anchorName={DISCARD_ANCHOR}
-                  label={t('centralyard.discardLabel', { count: state.discard.length })}
-                  emptyLabel={t('centralyard.discardEmpty')}
-                  showCount={true}
-                />
-                <span className={styles.slotLabel}>{t('centralyard.discard')}</span>
-              </div>
-            </div>
-
-            <div className={styles.marketWrap}>
-              <span className={styles.zoneTitle} id='cy-market-title'>
-                {t('centralyard.market')}
-              </span>
-              <div {...testId('cy-market')}>
-                <CardZone
-                  cards={marketEntries.map(e => {
-                    const sel = selection.market.includes(e.slot)
-                    return { ...e, label: sel ? t('centralyard.selected') : undefined }
-                  })}
-                  renderCard={(c, entry) => (
-                    <CardFace
-                      card={c}
-                      selected={selection.market.includes(slotOf(entry.id))}
-                      tid={`cy-market-${slotOf(entry.id)}`}
-                    />
-                  )}
-                  layout='row'
-                  anchorName={MARKET_ANCHOR}
-                  label={t('centralyard.marketLabel')}
-                  onCardClick={isMyTurn && !pending ? e => toggleMarket(slotOf(e.id)) : undefined}
-                />
-              </div>
-              {/* The live region stays mounted so screen readers announce the
-                  warning when its text appears. */}
-              <div role='status'>
-                {stallLeft !== null && (
-                  <p className={styles.stall} {...testId('cy-stall')}>
-                    {t('centralyard.stall', { count: stallLeft })}
-                  </p>
-                )}
-              </div>
-            </div>
-          </section>
-        }
-        side={
-          <div className={styles.tokens}>
-            <span className={styles.zoneTitle}>{t('centralyard.goodsTokens')}</span>
-            <ul className={styles.stacks}>
-              {GOODS.map(g => {
-                const stack = state.goods_tokens[g] ?? []
-                const key = cardKey(g)
-                return (
-                  <li
-                    key={g}
-                    className={styles.stack}
-                    data-card={key}
-                    data-empty={stack.length === 0 || undefined}
-                    aria-label={t('centralyard.stackLabel', {
-                      good: cardName(g),
-                      count: stack.length,
-                      top: stack[0] ?? 0,
+          <BoardStage
+            label={t('centralyard.yard')}
+            maxFitScale={1.5}
+            maxZoom={3}
+            insets={{ bottom: statusHeight }}
+            tid='cy-stage'
+          >
+            <div className={styles.yard}>
+              <div className={styles.marketWrap}>
+                <span className={styles.zoneTitle}>{t('centralyard.market')}</span>
+                <div {...testId('cy-market')}>
+                  <CardZone
+                    cards={marketEntries.map(e => {
+                      const sel = selection.market.includes(e.slot)
+                      return { ...e, label: sel ? t('centralyard.selected') : undefined }
                     })}
-                    {...testId(`cy-stack-${key}`)}
-                  >
-                    <span className={styles.stackTop} aria-hidden='true'>
-                      {stack.length > 0 ? stack[0] : '–'}
-                    </span>
-                    <span className={styles.stackName} aria-hidden='true'>
-                      {cardName(g)}
-                    </span>
-                    <span className={styles.stackRest} aria-hidden='true'>
-                      {stack.slice(1).join(' ')}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-            <div className={styles.bonusRow}>
-              {BONUS_TIERS.map(tier => (
-                <div
-                  key={tier}
-                  className={styles.bonusPile}
-                  data-empty={(state.bonus_counts[tier] ?? 0) === 0 || undefined}
-                  role='img'
-                  aria-label={t('centralyard.bonusLabel', {
-                    tier: t(`centralyard.tiers.${tier}`),
-                    count: state.bonus_counts[tier] ?? 0,
-                  })}
-                  {...testId(`cy-bonus-${tier}`)}
-                >
-                  <span className={styles.bonusTier}>{t(`centralyard.tiersShort.${tier}`)}</span>
-                  <span className={styles.bonusCount}>×{state.bonus_counts[tier] ?? 0}</span>
-                </div>
-              ))}
-              <div
-                className={styles.yardToken}
-                role='img'
-                aria-label={t('centralyard.yardControlLabel', {
-                  points: YARD_CONTROL_POINTS,
-                  leader: yardLeader ? getUsername(yardLeader) : t('centralyard.nobody'),
-                })}
-                {...testId('cy-yard-token')}
-              >
-                <span className={styles.yardPoints}>+{YARD_CONTROL_POINTS}</span>
-                <span className={styles.yardName}>{t('centralyard.yardControl')}</span>
-                <span className={styles.yardLeader}>
-                  {yardLeader ? getUsername(yardLeader) : t('centralyard.nobody')}
-                </span>
-              </div>
-            </div>
-          </div>
-        }
-        actions={
-          <div className={styles.actionsStack}>
-            <div
-              className={styles.srOnly}
-              role='status'
-              aria-live='polite'
-              {...testId('cy-announce')}
-            >
-              {announce}
-            </div>
-            {!isSpectator && !matchOver && (
-              <div className={styles.actionBar} {...testId('cy-actions')}>
-                <p
-                  className={styles.hint}
-                  data-problem={
-                    (evaluation.problem && evaluation.problem !== 'select') || undefined
-                  }
-                  aria-live='polite'
-                  {...testId('cy-hint')}
-                >
-                  {isMyTurn
-                    ? hintText(evaluation, t, cardName)
-                    : t('centralyard.hint.waiting', { name: getUsername(currentPlayerId) })}
-                </p>
-                <div className={styles.buttons}>
-                  {guardSlots.length > 0 && (
-                    <button
-                      type='button'
-                      className='btn btn-ghost'
-                      disabled={!isMyTurn || pending}
-                      onClick={() => submit({ action: 'take_guards' })}
-                      {...testId('cy-action-guards')}
-                    >
-                      {t('centralyard.action.takeGuards', { count: guardSlots.length })}
-                    </button>
-                  )}
-                  <button
-                    type='button'
-                    className='btn btn-ghost'
-                    disabled={!isMyTurn || pending || evaluation.problem === 'select'}
-                    onClick={clear}
-                    {...testId('cy-action-clear')}
-                  >
-                    {t('centralyard.action.clear')}
-                  </button>
-                  <button
-                    type='button'
-                    className='btn btn-primary'
-                    disabled={!canSubmit}
-                    onClick={() => evaluation.intent && submit(intentPayload(evaluation.intent))}
-                    {...testId('cy-action-submit')}
-                  >
-                    {submitLabel(evaluation, t)}
-                  </button>
+                    renderCard={(c, entry) => (
+                      <CardFace
+                        card={c}
+                        selected={selection.market.includes(slotOf(entry.id))}
+                        tid={`cy-market-${slotOf(entry.id)}`}
+                      />
+                    )}
+                    layout='row'
+                    anchorName={MARKET_ANCHOR}
+                    label={t('centralyard.marketLabel')}
+                    onCardClick={isMyTurn && !pending ? e => toggleMarket(slotOf(e.id)) : undefined}
+                  />
                 </div>
               </div>
-            )}
-
-            {forfeit && matchOver && (
-              <p className={styles.forfeit} role='status' {...testId('cy-forfeit')}>
-                {t('centralyard.forfeit', {
-                  name: getUsername(forfeit),
-                  winner: state.winner_id ? getUsername(state.winner_id) : '',
-                })}
-              </p>
-            )}
-
-            {showSummary && lastRound && (
-              <RoundSummary
-                result={lastRound}
-                players={state.players}
-                localPlayerId={localPlayerId}
-                getUsername={getUsername}
-                sealsToWin={state.seals_to_win}
-                onDismiss={() => setDismissedRound(lastRound.round)}
-              />
-            )}
-          </div>
+              {goodsTokens}
+            </div>
+          </BoardStage>
         }
-        hand={
+        objects={piles}
+        bottom={
           <PlayerPanel
             state={state}
             playerId={self}
@@ -507,35 +532,7 @@ export function CentralYard({
             favorsEntries={ids.favors[self] ?? []}
             position='bottom'
             isLocal={!isSpectator}
-            favorsControls={
-              isMyTurn && myFavors > 0 ? (
-                <div className={styles.stepper}>
-                  <button
-                    type='button'
-                    className='btn btn-ghost btn-sm'
-                    onClick={() => setGuards(selection.guards - 1)}
-                    disabled={selection.guards === 0 || pending}
-                    aria-label={t('centralyard.giveGuardLess')}
-                    {...testId('cy-guard-minus')}
-                  >
-                    −
-                  </button>
-                  <span className={styles.stepperValue} aria-live='polite'>
-                    {t('centralyard.giveGuards', { count: selection.guards })}
-                  </span>
-                  <button
-                    type='button'
-                    className='btn btn-ghost btn-sm'
-                    onClick={() => setGuards(selection.guards + 1)}
-                    disabled={selection.guards >= myFavors || pending}
-                    aria-label={t('centralyard.giveGuardMore')}
-                    {...testId('cy-guard-plus')}
-                  >
-                    +
-                  </button>
-                </div>
-              ) : null
-            }
+            status={status}
           >
             {isSpectator ? (
               <OpponentHand
@@ -548,42 +545,51 @@ export function CentralYard({
                 })}
               />
             ) : (
-              <div className={styles.handWrap}>
-                <CardHand
-                  cards={handOrder.cards}
-                  renderCard={(c, entry) => (
-                    <CardFace
-                      card={c}
-                      selected={selectedHandIds.includes(entry.id)}
-                      tid={`cy-hand-${ids.hand.findIndex(h => h.id === entry.id)}`}
-                    />
-                  )}
-                  label={t('centralyard.yourHand', { count: myHandSize })}
-                  selectedIds={selectedHandIds}
-                  onSelect={toggleHand}
-                  inactive={!isMyTurn || pending}
-                  anchorName={handAnchor(localPlayerId)}
-                  renderCaption={e =>
-                    selectedHandIds.includes(e.id) ? t('centralyard.selected') : null
-                  }
-                  emptyLabel={t('centralyard.handEmpty')}
-                  onReorder={handOrder.reorder}
-                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
-                  reorderHint={t('game.handSort.reorderNote')}
-                  toolbar={
-                    <HandSortMenu
-                      mode={handOrder.mode}
-                      modes={handOrder.modes}
-                      onChange={handOrder.setMode}
-                      labels={{ type: t('game.handSort.goods') }}
-                    />
-                  }
-                />
-              </div>
+              <CardHand
+                cards={handOrder.cards}
+                renderCard={(c, entry) => (
+                  <CardFace
+                    card={c}
+                    selected={selectedHandIds.includes(entry.id)}
+                    tid={`cy-hand-${ids.hand.findIndex(h => h.id === entry.id)}`}
+                  />
+                )}
+                label={t('centralyard.yourHand', { count: myHandSize })}
+                selectedIds={selectedHandIds}
+                onSelect={toggleHand}
+                inactive={!isMyTurn || pending}
+                anchorName={handAnchor(localPlayerId)}
+                renderCaption={e =>
+                  selectedHandIds.includes(e.id) ? t('centralyard.selected') : null
+                }
+                emptyLabel={t('centralyard.handEmpty')}
+                onReorder={handOrder.reorder}
+                movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                reorderHint={t('game.handSort.reorderNote')}
+                toolbar={
+                  <HandSortMenu
+                    mode={handOrder.mode}
+                    modes={handOrder.modes}
+                    onChange={handOrder.setMode}
+                    labels={{ type: t('game.handSort.goods') }}
+                  />
+                }
+              />
             )}
           </PlayerPanel>
         }
       />
+      {/* A dialog: it portals out of the table's size container. */}
+      {showSummary && lastRound && (
+        <RoundSummary
+          result={lastRound}
+          players={state.players}
+          localPlayerId={localPlayerId}
+          getUsername={getUsername}
+          sealsToWin={state.seals_to_win}
+          onDismiss={() => setDismissedRound(lastRound.round)}
+        />
+      )}
     </CardTable>
   )
 }
@@ -669,7 +675,7 @@ function describeLastAction(
 }
 
 // ---------------------------------------------------------------------------
-// Player panel
+// Seats
 // ---------------------------------------------------------------------------
 
 interface PanelProps {
@@ -681,10 +687,15 @@ interface PanelProps {
   favorsEntries: CardEntry<CardName>[]
   position: 'top' | 'bottom'
   isLocal?: boolean
-  favorsControls?: React.ReactNode
+  /** Status bar, shown over the plate of the bottom seat. */
+  status?: React.ReactNode
   children: React.ReactNode
 }
 
+/**
+ * A seat at the table: the plate (name, seals, earned tokens) off the felt,
+ * the hand straddling the rail and the bribed guards beside it.
+ */
 function PlayerPanel({
   state,
   playerId,
@@ -694,7 +705,7 @@ function PlayerPanel({
   favorsEntries,
   position,
   isLocal = false,
-  favorsControls,
+  status,
   children,
 }: PanelProps) {
   const { t } = useTranslation()
@@ -704,26 +715,15 @@ function PlayerPanel({
   const seals = state.seals[playerId] ?? 0
   const known = isLocal ? [] : (state.known_cards[playerId] ?? [])
 
-  return (
-    <section
-      className={styles.panel}
-      data-position={position}
-      data-turn={isTurn || undefined}
-      aria-label={t('centralyard.playerArea', { name: username })}
-      {...testId(isLocal ? 'cy-local-panel' : `cy-panel-${position}`)}
-    >
-      <header className={styles.panelHeader}>
+  const plate = (
+    <header className={styles.plate}>
+      <span className={styles.plateName}>
         <span className={styles.turnDot} aria-hidden='true' />
         <SeatReaction playerId={playerId}>
           <Avatar playerId={playerId} spec={avatarFromList(info)} size='sm' />
         </SeatReaction>
         <span className={styles.playerName}>{username}</span>
-        {info?.is_bot && (
-          <span className={styles.botBadge}>
-            {t('centralyard.bot', { profile: info.bot_profile ?? '' })}
-          </span>
-        )}
-        {isTurn && <span className={styles.turnText}>{t('centralyard.turn')}</span>}
+        {isTurn && <span className={styles.turnChip}>{t('centralyard.turn')}</span>}
         <span
           className={styles.seals}
           role='img'
@@ -739,72 +739,99 @@ function PlayerPanel({
             />
           ))}
         </span>
-      </header>
-
-      <div className={styles.panelBody}>
-        <div className={styles.handArea}>{children}</div>
-
-        <div className={styles.favors} {...testId(`cy-favors-${playerId}`)}>
-          <CardZone
-            cards={favorsEntries}
-            renderCard={c => <CardFace card={c} />}
-            layout='pile'
-            size='sm'
-            anchorName={favorsAnchor(playerId)}
-            label={t('centralyard.favorsLabel', {
-              name: username,
-              count: state.favors[playerId] ?? 0,
-            })}
-            emptyLabel={t('centralyard.favorsEmpty')}
-            showCount={true}
-          />
-          <span className={styles.slotLabel}>
-            {t('centralyard.favors')} · {state.favors[playerId] ?? 0}
+      </span>
+      <div className={styles.earned} {...testId(`cy-earned-${playerId}`)}>
+        {info?.is_bot && (
+          <span className={styles.chip}>
+            {t('centralyard.bot', { profile: info.bot_profile ?? '' })}
           </span>
-          {favorsControls}
-        </div>
-
-        <div className={styles.earned} {...testId(`cy-earned-${playerId}`)}>
-          <span className={styles.slotLabel}>{t('centralyard.earned')}</span>
-          <ul
-            className={styles.tokenList}
-            aria-label={t('centralyard.goodsEarned', { points: goodsPoints })}
-          >
-            {earned.goods.map((g, i) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
-                key={i}
-                className={styles.token}
-                data-card={cardKey(g.good)}
-                title={cardName(g.good)}
-              >
-                {g.value}
-              </li>
-            ))}
-            {earned.bonus.map((b, i) => (
-              <li
-                // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
-                key={`b${i}`}
-                className={styles.bonusToken}
-                aria-label={t('centralyard.bonusEarned', {
-                  tier: t(`centralyard.tiers.${b.tier}`),
-                  value: b.value ?? '?',
-                })}
-              >
-                {b.value ?? '?'}
-              </li>
-            ))}
-          </ul>
-          <span className={styles.earnedTotal}>
-            {t('centralyard.visiblePoints', { points: goodsPoints, bonus: earned.bonus.length })}
+        )}
+        <ul
+          className={styles.tokenList}
+          aria-label={t('centralyard.goodsEarned', { points: goodsPoints })}
+        >
+          {earned.goods.map((g, i) => (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
+              key={i}
+              className={styles.token}
+              data-card={cardKey(g.good)}
+              title={cardName(g.good)}
+            >
+              {g.value}
+            </li>
+          ))}
+          {earned.bonus.map((b, i) => (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: earned tokens are append-only
+              key={`b${i}`}
+              className={styles.bonusToken}
+              aria-label={t('centralyard.bonusEarned', {
+                tier: t(`centralyard.tiers.${b.tier}`),
+                value: b.value ?? '?',
+              })}
+            >
+              {b.value ?? '?'}
+            </li>
+          ))}
+        </ul>
+        <span className={styles.chip}>
+          {t('centralyard.visiblePoints', { points: goodsPoints, bonus: earned.bonus.length })}
+        </span>
+        {known.length > 0 && (
+          <span className={styles.chip} {...testId(`cy-known-${playerId}`)}>
+            {t('centralyard.known', { cards: known.map(cardName).join(', ') })}
           </span>
-          {known.length > 0 && (
-            <span className={styles.known} {...testId(`cy-known-${playerId}`)}>
-              {t('centralyard.known', { cards: known.map(cardName).join(', ') })}
-            </span>
-          )}
-        </div>
+        )}
       </div>
+    </header>
+  )
+
+  const favors = (
+    <div className={styles.favors} {...testId(`cy-favors-${playerId}`)}>
+      <CardZone
+        cards={favorsEntries}
+        renderCard={c => <CardFace card={c} />}
+        layout='pile'
+        size='sm'
+        anchorName={favorsAnchor(playerId)}
+        label={t('centralyard.favorsLabel', {
+          name: username,
+          count: state.favors[playerId] ?? 0,
+        })}
+        emptyLabel={t('centralyard.favorsEmpty')}
+        showCount={true}
+      />
+      <span className={styles.slotLabel}>
+        {t('centralyard.favors')} · {state.favors[playerId] ?? 0}
+      </span>
+    </div>
+  )
+
+  return (
+    <section
+      className={styles.seat}
+      data-position={position}
+      data-turn={isTurn || undefined}
+      aria-label={t('centralyard.playerArea', { name: username })}
+      {...testId(isLocal ? 'cy-local-panel' : `cy-panel-${position}`)}
+    >
+      {position === 'bottom' ? (
+        <>
+          <div className={styles.seatInfo}>
+            {status}
+            {plate}
+          </div>
+          <div className={styles.handArea}>{children}</div>
+          <div className={styles.seatSide}>{favors}</div>
+        </>
+      ) : (
+        <>
+          {plate}
+          <div className={styles.oppHand}>{children}</div>
+          {favors}
+        </>
+      )}
     </section>
   )
 }

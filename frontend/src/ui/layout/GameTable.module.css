@@ -30,11 +30,13 @@
   --gt-card-h: calc(var(--gt-hand-card-w) * var(--card-ratio));
   --gt-opp-card-w: calc(var(--gt-card-w) * 0.62);
   --gt-opp-card-h: calc(var(--gt-opp-card-w) * var(--card-ratio));
-  /* How far each seat reaches over the felt. */
-  --gt-top-in: calc(var(--gt-opp-card-h) * 0.5);
+  /* How far each seat reaches over the felt. A game whose seats hold no
+     cards (or larger ones) sets --gt-top-reach / --gt-bottom-reach on the
+     root instead; they are not declared here, so they inherit. */
+  --gt-top-in: var(--gt-top-reach, calc(var(--gt-opp-card-h) * 0.5));
   /* The card kit's hand pads its top by --space-4; the cards themselves
      overlap the felt by about 40% of their height. */
-  --gt-bottom-in: calc(var(--gt-card-h) * 0.4 + var(--space-4));
+  --gt-bottom-in: var(--gt-bottom-reach, calc(var(--gt-card-h) * 0.4 + var(--space-4)));
   --gt-felt-pad: var(--space-3);
   --gt-radius: calc(var(--radius-lg) * 3);
   /* Width of the wooden rail around the felt. */

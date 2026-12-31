@@ -76,9 +76,9 @@
   overflow: auto;
 }
 
-/* Renderers built on the GameViewport fit this box themselves; clipping
+/* Renderers built on the GameTable fit this box themselves; clipping
    instead of scrolling keeps fly-in animations from flashing a scrollbar. */
-.boardWrapper:has(> [data-game-viewport]) {
+.boardWrapper:has(> [data-game-table]) {
   overflow: hidden;
 }
 

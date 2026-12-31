@@ -682,7 +682,7 @@
      -------------------------------------------------------------------------- */
 
   /* Card sizes (ui/cards kit). Heights follow from the shared ratio, so a
-     container that overrides a width (for example the GameViewport hand)
+     container that overrides a width (for example the GameTable bottom seat)
      scales the whole card. */
   --card-ratio: 1.4;
   --card-w-sm: 60px;
@@ -785,7 +785,7 @@ body::before {
   min-height: 100%;
 }
 
-.app-shell:has([data-game-page] [data-game-viewport]) {
+.app-shell:has([data-game-page] [data-game-table]) {
   height: 100%;
   overflow: hidden;
 }

@@ -212,7 +212,7 @@ export function ModalOverlay({ onClose, children, className }: Props) {
     }
   }, [order])
 
-  // Portaled to <body>: a size container (the in-game GameViewport) would
+  // Portaled to <body>: a size container (the in-game GameTable) would
   // otherwise become the containing block of this fixed overlay and clip it.
   return createPortal(
     // biome-ignore lint/a11y/noStaticElementInteractions: onFocus only records where focus is; the dialog role lives on the child
