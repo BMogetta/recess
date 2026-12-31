@@ -358,3 +358,11 @@ button.item:focus-visible,
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
+
+/* A hinted target keeps its dashed hint outline under the focus ring. */
+button.side:focus-visible:has(> [data-kind]),
+button.item:focus-visible:has(> [data-kind]),
+.markerWrap .marker:focus-visible:has(> [data-kind]) {
+  outline: 2px dashed var(--color-interactive);
+  outline-offset: 2px;
+}

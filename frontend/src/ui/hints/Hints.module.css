@@ -46,7 +46,8 @@
 }
 
 /* Hinted move: a dashed outline (a pattern, not only a hue) plus a corner
-   badge with a glyph (HintMarker). */
+   badge with a glyph (HintMarker). The badge sits top-left because that is
+   the corner a left-to-right card fan leaves uncovered. */
 .hintTarget {
   outline: 2px dashed var(--color-interactive);
   outline-offset: 2px;
@@ -55,7 +56,7 @@
 .hintMarker {
   position: absolute;
   top: calc(-1 * var(--space-2));
-  right: calc(-1 * var(--space-2));
+  left: calc(-1 * var(--space-2));
   display: grid;
   place-items: center;
   width: calc(var(--text-xs) * 1.7);

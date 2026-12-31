@@ -28,6 +28,9 @@
 .pose[data-hint] {
   position: relative;
   border-radius: var(--radius-lg);
+  /* The card is an inline box: no line height, so no baseline gap pushes the
+     outline below the card. */
+  line-height: 0;
 }
 
 .pose[data-hint][data-size="sm"] {
