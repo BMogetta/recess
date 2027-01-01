@@ -1,0 +1,10 @@
+[
+  "access_denied",
+  "account_banned",
+  "email_not_allowed",
+  "email_unverified",
+  "github_unavailable",
+  "internal_error",
+  "invalid_state",
+  "signing_unavailable"
+]

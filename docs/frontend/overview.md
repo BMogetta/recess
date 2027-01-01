@@ -290,6 +290,10 @@ The API client lives in `src/lib/api.ts`:
 - `request<T>(path, init?)` -- base HTTP client with auto-refresh on 401 and OpenTelemetry tracing. A refresh that fails for a transient reason (408, 429, any 5xx including `signing_unavailable`, a network error or a timeout) throws `ApiError(503, 'signing_unavailable')` without redirecting to `/login`; `authRefresh.ts` retries in the background and `SigningNotices` toasts the outage (docs/security.md, "Signing in OpenBao transit")
 - `validatedRequest<T>(schema, path, init?)` -- wraps `request()` + Zod validation; throws `SchemaError` on mismatch
 
+The root route's `beforeLoad` loads the player with `loadSessionPlayer()` (`src/lib/sessionBoot.ts`). A transient `/auth/me` failure (408, 429, a 5xx, a network error) keeps the player signed in: it retries with capped exponential backoff (1 s doubling to 30 s) while the splash stays up. Only 401, 403 and other 4xx answers mean signed out. A refresh that met a signing outage (`ApiError(503, 'signing_unavailable')`) also resolves to no player: the login page explains it and returns to the app once the background refresh works.
+
+Sign-in error codes from the GitHub callback (`LOGIN_ERROR_CODES` in `src/lib/authGuards.ts`) are listed in `shared/testdata/auth/login_error_codes.json`. auth-service's handler tests and `loginErrorCodes.test.ts` both compare their list with it, and the frontend test also requires English and Spanish text for each code.
+
 Session-specific endpoints (move, surrender, rematch, pause, etc.) are in `src/lib/api/sessions.ts`.
 
 The gateway URL is built by `wsPlayerUrl(playerId)`; room subscription is handled in-band by the `GatewaySocket`.
