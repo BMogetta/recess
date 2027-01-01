@@ -1,0 +1,18 @@
+# Build context of the Go service images (context "." in docker-compose*.yml,
+# cd.yml, release.yml and trivy-images.yml). The frontend, the migration
+# image (shared/db) and tools/seed-test build from their own directories and
+# keep their own .dockerignore.
+#
+# Everything below is never read by `go build`: no go:embed pattern and no
+# COPY line in services/*/Dockerfile names it. Leaving it out keeps a test,
+# doc or migration change in shared/ from changing the COPY layers, so it no
+# longer rebuilds every service image.
+.git
+**/node_modules
+frontend
+docs
+**/*_test.go
+**/testdata
+**/*.md
+shared/db/migrations
+shared/db/seeds
