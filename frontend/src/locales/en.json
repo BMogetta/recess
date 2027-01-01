@@ -866,7 +866,8 @@
     "screenshotProblems": {
       "type": "Use a PNG, JPEG or WebP image.",
       "size": "The image is over 1 MB. Crop it or pick a smaller one.",
-      "empty": "The file is empty."
+      "empty": "The file is empty.",
+      "read": "The file could not be read. Try picking it again."
     },
     "attached": "Sent with it: app version {{version}} and page {{route}}. Nothing else about you beyond your player id.",
     "send": "Send",

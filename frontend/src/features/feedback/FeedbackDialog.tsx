@@ -13,7 +13,8 @@ import styles from './FeedbackDialog.module.css'
 import {
   appVersion,
   checkScreenshot,
-  readAsBase64,
+  dataUrlBase64,
+  readAsDataUrl,
   routeTemplate,
   SCREENSHOT_TYPES,
   type ScreenshotProblem,
@@ -33,7 +34,8 @@ interface Props {
 interface Attachment {
   file: File
   type: ScreenshotType
-  previewUrl: string
+  /** `data:` URL of the file: the preview, and the payload once sent. */
+  dataUrl: string
 }
 
 /**
@@ -55,12 +57,9 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
   const [fileProblem, setFileProblem] = useState<ScreenshotProblem | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const refocusPicker = useRef(false)
-
-  // Release the preview's object URL when it is replaced or the dialog closes.
-  useEffect(() => {
-    if (!attachment) return
-    return () => URL.revokeObjectURL(attachment.previewUrl)
-  }, [attachment])
+  // Bumped on every pick and removal, so a slow read of an older pick never
+  // replaces a newer choice.
+  const pickSeq = useRef(0)
 
   const send = useMutation({
     mutationFn: async () => {
@@ -73,28 +72,34 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
       if (attachment) {
         body.screenshot = {
           content_type: attachment.type,
-          data: await readAsBase64(attachment.file),
+          data: dataUrlBase64(attachment.dataUrl),
         }
       }
       return feedback.send(playerId, body)
     },
   })
 
-  function pickFile(e: ChangeEvent<HTMLInputElement>) {
+  async function pickFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    const seq = ++pickSeq.current
     const problem = checkScreenshot(file)
     setFileProblem(problem)
     if (problem) return
-    setAttachment({
-      file,
-      type: file.type as ScreenshotType,
-      previewUrl: URL.createObjectURL(file),
-    })
+    let dataUrl: string
+    try {
+      dataUrl = await readAsDataUrl(file)
+    } catch {
+      if (seq === pickSeq.current) setFileProblem('read')
+      return
+    }
+    if (seq !== pickSeq.current) return
+    setAttachment({ file, type: file.type as ScreenshotType, dataUrl })
   }
 
   function removeFile() {
+    pickSeq.current++
     setAttachment(null)
     setFileProblem(null)
     refocusPicker.current = true
@@ -206,7 +211,7 @@ export function FeedbackDialog({ playerId, onClose }: Props) {
               {attachment ? (
                 <div className={styles.attachment} {...testId('feedback-attachment')}>
                   <img
-                    src={attachment.previewUrl}
+                    src={attachment.dataUrl}
                     alt={t('feedback.screenshotPreview')}
                     className={styles.preview}
                   />
