@@ -34,7 +34,7 @@ x-oci-labels: &oci-labels
 #                      needing monitoring_network.
 #                      grafana here so Traefik can proxy grafana.localhost.
 #
-#   monitoring_network otel-collector, tempo, loki, promtail, prometheus, grafana
+#   monitoring_network otel-collector, tempo, loki, prometheus, grafana
 #                      Internal observability wiring.
 #
 # Networks are declared in docker-compose.monitoring.yml (first included file).
