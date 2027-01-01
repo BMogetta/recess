@@ -59,6 +59,7 @@ jobs:
       proto: ${{ steps.filter.outputs.proto }}
       schema-drift: ${{ steps.filter.outputs.schema-drift }}
       paths-filters-check: ${{ steps.filter.outputs.paths-filters-check }}
+      release-scope: ${{ steps.filter.outputs.release-scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,6 +130,31 @@ jobs:
       # filters watch.
       - name: Check every shared import is covered by its service filter
         run: python3 scripts/check-paths-filters.py
+
+  # The `PR release scope` check (pr-title.yml) names the services a schema
+  # change must release from .github/schema-consumers.json. The Go test
+  # regenerates that map from the code and fails when it drifts; the node
+  # test runs the check's script against a mocked API.
+  release-scope:
+    name: Release scope map
+    needs: changes
+    if: ${{ needs.changes.outputs.release-scope == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: true
+      - name: Check the schema consumers map matches the code
+        run: go test -count=1 -run TestSchemaConsumers ./shared/schemas
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Test the release scope check
+        run: node --test scripts/release-scope.test.mjs
 
   go-lint:
     name: "Lint: ${{ matrix.module.name }}"
@@ -648,7 +674,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, release-scope, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

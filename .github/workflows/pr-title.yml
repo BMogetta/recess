@@ -12,12 +12,15 @@ name: PR metadata
 # - `PR attribution`: fails when the title, the body or any commit message
 #   carries AI attribution (CLAUDE.md, "Authorship attribution"). The squash
 #   commit takes the PR commit messages as its body, so commits matter most.
-# - `PR release scope`: fails when a feat, fix or perf PR changes code under
-#   shared/ that ships in services (Go outside tests, testdata/ and
-#   testutil/, plus the embedded shared/schemas JSON) and no file under
-#   services/, because release-please releases by path and such a change
-#   would release nothing (CLAUDE.md, "Release flow"). Other types, breaking
-#   ones included, are not checked. The `shared-no-release` label opts out.
+# - `PR release scope`: fails when a feat, fix or perf PR changes Go code
+#   under shared/ that ships in services (outside tests, testdata/ and
+#   testutil/) and no file under services/, or changes a shared/schemas file
+#   a service reads at run time and no file under that service
+#   (.github/schema-consumers.json, generated from the code by a test in
+#   shared/schemas). Release-please releases by path, so such a change would
+#   not release the services that need it (CLAUDE.md, "Release flow"). Other
+#   types, breaking ones included, are not checked. The `shared-no-release`
+#   label opts out.
 #
 # `edited` fires on title and body changes, `synchronize` on new commits and
 # `labeled` / `unlabeled` on label changes, so every change to what is
@@ -31,7 +34,8 @@ name: PR metadata
 #
 # Titles, bodies and messages are read as data inside github-script, never
 # interpolated into a shell command. No checkout, and the token is read-only,
-# so fork and Dependabot PRs run it too.
+# so fork and Dependabot PRs run it too. scripts/release-scope.test.mjs runs
+# the release scope script against a mocked API.
 
 on:
   pull_request:
@@ -149,25 +153,33 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Check a shared/ fix also changes a service
+      - name: Check a shared/ change also changes the services that need it
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             // Release-please releases a component only when a commit changes
-            // a file under its path, so a feat, fix or perf that changes Go
-            // code under shared/ and nothing under services/ releases nothing
-            // and never reaches the cluster (CLAUDE.md, "Release flow").
+            // a file under its path, so a feat, fix or perf that changes
+            // shared/ code without the services that ship it never reaches
+            // the cluster (CLAUDE.md, "Release flow").
             const RELEASE_TYPES = ['feat', 'fix', 'perf'];
             const OPT_OUT = 'shared-no-release';
-            // Code that ships in a service binary: Go files outside tests and
-            // test helpers, plus the JSON schemas shared/schemas embeds.
-            const isSharedCode = (f) =>
-              (/^shared\/.*\.go$/.test(f) &&
-                !/_test\.go$/.test(f) &&
-                !/(^|\/)testdata\//.test(f) &&
-                !f.startsWith('shared/testutil/')) ||
-              /^shared\/schemas\/.*\.json$/.test(f);
-            const isService = (f) => f.startsWith('services/');
+            // Generated from the code by TestSchemaConsumers in
+            // shared/schemas: for each service, the shared/schemas files its
+            // binary reads at run time.
+            const CONSUMERS = '.github/schema-consumers.json';
+            // Go code that ships in a service binary: outside tests and test
+            // helpers. Schemas are matched per service through CONSUMERS.
+            const isSharedGo = (f) =>
+              /^shared\/.*\.go$/.test(f) &&
+              !/_test\.go$/.test(f) &&
+              !/(^|\/)testdata\//.test(f) &&
+              !f.startsWith('shared/testutil/');
+            const schemaPath = (f) => /^shared\/schemas\/(.*\.json)$/.exec(f)?.[1];
+            const serviceOf = (f) => /^services\/([^/]+)\//.exec(f)?.[1];
+            const list = (items) => [
+              ...items.slice(0, 20).map((f) => `  ${f}`),
+              ...(items.length > 20 ? [`  ... and ${items.length - 20} more`] : []),
+            ];
 
             // Read the PR again instead of trusting the event payload: a
             // labeled run must see the current title and files, and a
@@ -196,16 +208,67 @@ jobs:
             // shared/ counts the old path of a rename too (moving code out of
             // shared/ changes it); services/ counts only current paths, the
             // ones a release can be attributed to.
-            const shared = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)).filter(isSharedCode);
-            const service = files.some((f) => isService(f.filename));
-            if (shared.length === 0 || service) {
-              core.info(`OK: ${shared.length} shared code file(s), service files changed: ${service}.`);
+            const sharedPaths = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+            const sharedGo = sharedPaths.filter(isSharedGo);
+            const schemas = [...new Set(sharedPaths.map(schemaPath).filter(Boolean))];
+            const touched = new Set(files.map((f) => serviceOf(f.filename)).filter(Boolean));
+
+            // The services that read each changed schema, from the map on
+            // the current base branch and on the PR head: the head adds a
+            // consumer the PR introduces, the base keeps one the PR removes.
+            const readers = new Map();
+            if (schemas.length > 0) {
+              let found = 0;
+              for (const ref of [pr.base.ref, pr.head.sha]) {
+                let data;
+                try {
+                  ({ data } = await github.rest.repos.getContent({ owner, repo, path: CONSUMERS, ref }));
+                } catch (err) {
+                  if (err.status !== 404) throw err;
+                  // Missing on the head only counts when the PR deletes it;
+                  // otherwise the head map was unreadable and the readers
+                  // the PR adds would be lost.
+                  if (ref === pr.head.sha && !files.some((f) => f.filename === CONSUMERS && f.status === 'removed')) {
+                    core.setFailed(`Could not read ${CONSUMERS} at the PR head (${ref}). Re-run this check.`);
+                    return;
+                  }
+                  continue;
+                }
+                found++;
+                const map = JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
+                for (const [service, used] of Object.entries(map.services ?? {})) {
+                  for (const schema of used) {
+                    if (!schemas.includes(schema)) continue;
+                    if (!readers.has(service)) readers.set(service, new Set());
+                    readers.get(service).add(schema);
+                  }
+                }
+              }
+              if (found === 0) {
+                core.setFailed(`${CONSUMERS} is missing on both the base branch and the PR head, so the services that read the changed schemas are unknown. Restore it with: go test ./shared/schemas -run TestSchemaConsumers -update`);
+                return;
+              }
+            }
+            const missing = [...readers.keys()].filter((s) => !touched.has(s)).sort();
+
+            const problems = [];
+            if (sharedGo.length > 0 && touched.size === 0) {
+              problems.push(
+                `This ${type} PR changes Go code under shared/ that ships in services but no file under services/, so release-please releases no service and the change never deploys:`,
+                ...list(sharedGo),
+                `Change at least one file under services/<name>/ of each service that needs this change (CLAUDE.md, "Release flow").`,
+              );
+            }
+            if (missing.length > 0) {
+              problems.push(
+                `This ${type} PR changes schemas that these services read at run time but no file under them, so release-please does not release them and they keep the old schemas:`,
+                ...missing.map((s) => `  ${s}: ${[...readers.get(s)].sort().join(', ')}`),
+                `Change a file under services/<name>/ of each service listed (CLAUDE.md, "Release flow").`,
+              );
+            }
+            if (problems.length === 0) {
+              core.info(`OK: ${sharedGo.length} shared Go file(s), ${schemas.length} schema file(s) read by [${[...readers.keys()].sort().join(', ')}], services changed: [${[...touched].sort().join(', ')}].`);
               return;
             }
-            core.setFailed([
-              `This ${type} PR changes code under shared/ that ships in services but no file under services/, so release-please releases no service and the change never deploys:`,
-              ...shared.slice(0, 20).map((f) => `  ${f}`),
-              ...(shared.length > 20 ? [`  ... and ${shared.length - 20} more`] : []),
-              `Change at least one file under services/<name>/ of each service that needs this change (CLAUDE.md, "Release flow"),`,
-              `or, when no service needs a release, add the ${OPT_OUT} label (this check re-runs on label changes).`,
-            ].join('\n'));
+            problems.push(`When no service needs a release, add the ${OPT_OUT} label instead (this check re-runs on label changes).`);
+            core.setFailed(problems.join('\n'));

@@ -56,6 +56,11 @@ WORKSPACE_INPUTS = [
 CI_ONLY_GROUPS = {
     # Any Go file or go.mod can add a shared import this check must see.
     "paths-filters-check": ["**/*.go", "**/go.mod", ".github/paths-filters.yml", "scripts/check-paths-filters.py"],
+    # Any Go file can add or drop a schema a service reads.
+    "release-scope": [
+        "**/*.go", "shared/schemas/**", ".github/schema-consumers.json",
+        ".github/workflows/pr-title.yml", "scripts/release-scope.test.mjs",
+    ],
     # The vuln matrix in ci.yml matches these exact names in the file list.
     "go-deps": [
         "**/go.mod", "**/go.sum", "go.work", "go.work.sum",

@@ -15,7 +15,7 @@
   { "name": "area:docs", "color": "c5def5", "description": "Docs and READMEs" },
   { "name": "area:telemetry", "color": "c5def5", "description": "Traces, logs, metrics, alerts" },
   { "name": "breaking-change", "color": "ee0701", "description": "Breaks a contract: API shape, event payload, env var, token format, destructive migration" },
-  { "name": "shared-no-release", "color": "fef2c0", "description": "A feat, fix or perf PR changing shared/ code that needs no service release" },
+  { "name": "shared-no-release", "color": "fef2c0", "description": "A feat, fix or perf PR changing shared/ code or schemas that needs no service release" },
   { "name": "needs-decision", "color": "fbca04", "description": "Waiting on an owner decision before work starts" },
   { "name": "blocked", "color": "d93f0b", "description": "Cannot progress until another item lands" },
   { "name": "parked", "color": "bfdadc", "description": "Deliberately postponed" },

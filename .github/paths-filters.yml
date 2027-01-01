@@ -300,6 +300,16 @@ paths-filters-check:
   - 'scripts/check-paths-filters.py'
   - '.github/workflows/ci.yml'
 
+# CI-only: the Release scope map job. Any Go source can add or drop a
+# schema a service reads, and the map, the check and its test change with it.
+release-scope:
+  - '**/*.go'
+  - 'shared/schemas/**'
+  - '.github/schema-consumers.json'
+  - '.github/workflows/pr-title.yml'
+  - 'scripts/release-scope.test.mjs'
+  - '.github/workflows/ci.yml'
+
 # CI-only: Go dependency manifests. The changes job reads this group's file
 # list, not its match: go-vuln runs for a module whose own go.mod or go.sum
 # changed, and for every module when shared's, a workspace file, the vuln

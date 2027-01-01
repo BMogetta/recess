@@ -122,7 +122,8 @@ CI runs only the jobs a change needs, from the groups in
   (a new call into an already vulnerable dependency, new advisories against
   unchanged ones).
 - `Frontend`, `Schema Drift`, `Proto check`, `DB migration chain`,
-  `Validate Compose` and `Paths filter coverage` each have their own group.
+  `Validate Compose`, `Paths filter coverage` and `Release scope map` each
+  have their own group.
   Besides `Detect changes` and `CI Success`, only `Gitleaks` and
   `Workflow lint` run on every change (plus `Codecov empty upload` on a PR
   without Go tests).
