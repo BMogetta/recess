@@ -498,7 +498,7 @@ In compose every service connects as its own Redis ACL user (`redis://<user>:<pa
 
 When running `make up-all`:
 - **Tempo** — distributed traces (gRPC from all Go services + HTTP from frontend)
-- **Loki**: logs from every Go service and the frontend, sent over OTLP through the collector (no stdout scraping locally, so Traefik and Postgres logs are not in Loki)
+- **Loki**: logs from every Go service (slog, plus one `http request` line per request from `sharedmw.RequestLog`, with route, status and `trace_id`), the frontend and Traefik's access log (`service_name=traefik`), all sent over OTLP through the collector. There is no stdout scraping locally, so other containers (Postgres, Redis, Valkey, the collector, Grafana and the rest) are not in Loki
 - **Prometheus** — metrics scraped from `/metrics` endpoints
 - **Grafana** — dashboards at `http://grafana.localhost`
 - **Alertmanager**: local alerts at `http://127.0.0.1:59093`; Prometheus loads rules from `infra/prometheus-rules/`. Every alert has a promtool unit test in `infra/prometheus-rules/tests/` and summary, description and runbook annotations; `make check-alerts` (CI job `Alert rules`) checks the rules, runs the tests and checks the Alertmanager config. Alert list, thresholds and how to add one: `docs/infrastructure/alerts.md`

@@ -29,6 +29,9 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	r.Use(sharedmw.Tracing("user-service", func(req *http.Request) string {
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
+	r.Use(sharedmw.RequestLog(func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(bodyLimit)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,9 @@ func newRouter(serviceName string, flags featureflags.Checker, ready http.Handle
 	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
+	r.Use(sharedmw.RequestLog(func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(sharedmw.SameOrigin(config.AllowedOrigins()))
 	r.Use(sharedmw.RejectNUL)
 	r.Use(sharedmw.Maintenance(flags))

@@ -281,6 +281,14 @@ services:
       - --entrypoints.metrics.address=:8082
       - --accesslog=true
       - --accesslog.format=json
+      # The access log also goes to the collector over OTLP (same endpoint as
+      # the traces), so Loki has it as service_name=traefik. stdout keeps the
+      # JSON lines for docker logs.
+      # OTLP logs are an experimental feature in this Traefik version.
+      - --experimental.otlplogs=true
+      - --accesslog.otlp=true
+      - --accesslog.otlp.grpc.endpoint=otel-collector:4317
+      - --accesslog.otlp.grpc.insecure=true
       - --metrics.prometheus=true
       - --metrics.prometheus.entrypoint=metrics
       - --tracing.otlp=true

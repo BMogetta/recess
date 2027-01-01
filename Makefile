@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -314,6 +314,15 @@ gen-keys:
 # the token. ENV_FILE=.env.prod targets another file.
 grafana-mcp-token:
 	@bash scripts/grafana-mcp-token.sh $(or $(ENV_FILE),.env)
+
+# Prepare Claude Code's MCP servers (.mcp.json) against a running local stack:
+# the Grafana token (grafana-mcp-token), the Postgres and Redis MCP passwords
+# in .env (dev defaults, existing values kept), tools/mcp-game dependencies,
+# then a connectivity check of Grafana, Postgres, Redis and the app URL. Never
+# prints a secret. ENV_FILE=.env.prod targets another file. Follow it with
+# make claude.
+mcp-setup:
+	@bash scripts/mcp-setup.sh $(or $(ENV_FILE),.env)
 
 # Verify that all required tools are installed.
 setup:
