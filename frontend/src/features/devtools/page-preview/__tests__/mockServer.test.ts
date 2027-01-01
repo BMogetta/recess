@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import {
   allowedEmailSchema,
   auditLogSchema,
@@ -30,6 +29,7 @@ import {
   searchGifsResponseSchema,
   systemStatsSchema,
 } from '@/lib/schema-generated.zod'
+import { z } from '@/lib/zod'
 import { installMockServer, resolveMock } from '../mockServer'
 
 const API = '/api/v1'

@@ -1,8 +1,8 @@
 // All types mirror the Go store models.
 
 import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/api'
-import { z } from 'zod'
 import { isDev } from '@/lib/env'
+import { z } from '@/lib/zod'
 import { refreshSessionResult, SIGNING_UNAVAILABLE } from './authRefresh'
 import {
   Accent,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 // Stub telemetry so it's a no-op — tracer.startActiveSpan calls the callback
 // immediately. Span names and attributes are recorded for the span tests.

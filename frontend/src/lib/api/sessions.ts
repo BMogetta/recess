@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { request, validatedRequest, withIdempotencyKey } from '../api'
 import type {
   ApplyMoveRequest,

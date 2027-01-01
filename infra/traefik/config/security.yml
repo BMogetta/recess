@@ -4,7 +4,7 @@
 # CSP notes:
 #   - script-src has no 'unsafe-inline' or 'unsafe-eval': index.html loads
 #     only files (/config.js and the Vite bundle), and zod runs jitless
-#     (frontend/src/lib/zodConfig.ts). tests/e2e/csp.spec.ts fails on any
+#     (frontend/src/lib/zod.ts). tests/e2e/csp.spec.ts fails on any
 #     violation.
 #   - 'unsafe-inline' in style-src: required by CSS Modules runtime injection
 #   - avatars.githubusercontent.com: GitHub profile images

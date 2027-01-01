@@ -121,7 +121,7 @@ function propToZod(prop) {
 // --- Main -------------------------------------------------------------------
 
 const lines = [
-  `import { z } from 'zod'`,
+  `import { z } from './zod'`,
   '',
   '// ---- Shared types (defs/) -------------------------------------------------',
   '',
