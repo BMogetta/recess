@@ -60,9 +60,10 @@ export function createApiClient({ baseUrl, players, fetch: fetchImpl = fetch }: 
   // the same refresh token twice, which auth-service treats as reuse.
   let renewing: Promise<void> | undefined
 
+  // The default player is resolved on every call, not cached: a new seed
+  // (new UUIDs after `make reset` and `make seed-test`) applies at once.
   function currentPlayer(): string {
-    chosen ??= players.defaultPlayer()
-    return chosen
+    return chosen ?? players.defaultPlayer()
   }
 
   function captureSetCookie(headers: Headers): void {
@@ -134,7 +135,10 @@ export function createApiClient({ baseUrl, players, fetch: fetchImpl = fetch }: 
   }
 
   async function ensureSignedIn(): Promise<void> {
-    if (renewing) await renewing
+    // Wait out a sign-in or refresh in flight (its failure belongs to the
+    // call that started it). No await when none is, so the check below and
+    // single() run in the same tick and never join another player's task.
+    while (renewing) await renewing.catch(() => undefined)
     const playerId = currentPlayer()
     if (signedInAs === playerId) return
     await single(() => signIn(playerId))
@@ -142,7 +146,8 @@ export function createApiClient({ baseUrl, players, fetch: fetchImpl = fetch }: 
 
   // Renews the session after a 401 on a request sent with `seen`.
   async function renew(seen: number): Promise<void> {
-    if (renewing) await renewing
+    // Same wait as in ensureSignedIn.
+    while (renewing) await renewing.catch(() => undefined)
     if (generation !== seen) return
     await single(async () => {
       const playerId = currentPlayer()
@@ -164,9 +169,19 @@ export function createApiClient({ baseUrl, players, fetch: fetchImpl = fetch }: 
     try {
       await ensureSignedIn()
       const seen = generation
+      const sentAs = signedInAs
       let res = await request(path, init)
       if (res.status === 401) {
         await renew(seen)
+        // A login_as that finished meanwhile must not replay this call as
+        // the other player (a move or a surrender for the wrong seat).
+        if (signedInAs !== sentAs) {
+          return errorResult({
+            error: `The player changed from ${sentAs} to ${signedInAs} (login_as) while this call ran; it was not retried.`,
+            status: 401,
+            body: res.body,
+          })
+        }
         res = await request(path, init)
       }
       if (res.status >= 400) return errorResult(httpError(res))
@@ -178,7 +193,8 @@ export function createApiClient({ baseUrl, players, fetch: fetchImpl = fetch }: 
 
   async function loginAs(ref: string): Promise<string> {
     const playerId = players.resolve(ref)
-    if (renewing) await renewing
+    // Same wait as in ensureSignedIn.
+    while (renewing) await renewing.catch(() => undefined)
     await single(() => signIn(playerId))
     chosen = playerId
     return playerId

@@ -779,7 +779,8 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
 One Redis ACL user per service (bot-runner gets its own), limited to the
 keys, channels and commands that service's code uses, plus `claude-mcp`, the
 read-only user of the Redis MCP server that Claude Code runs against the
-local stack (`.mcp.json`). Each line below is a
+local stack (`.mcp.json`). `claude-mcp` is local only: the cluster does not
+create it. Each line below is a
 ready-to-use `ACL SETUSER` command (Redis 7.2 or later, or any Valkey, which
 forked from Redis 7.2: selectors need 7.0 and `CLIENT SETINFO` 7.2; the stack
 runs Valkey 9);

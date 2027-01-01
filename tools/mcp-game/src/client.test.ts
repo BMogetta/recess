@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { createApiClient } from './client.js'
+import { createPlayerResolver } from './player.js'
 import {
   apiClient,
   BASE_URL,
@@ -166,4 +168,65 @@ test('loginAs switches the player by seed key and later calls use its cookies', 
   assert.equal(calls.at(-1)?.headers.get('cookie'), `access_token=tok-${PLAYER2_ID}; recess_refresh=ref-${PLAYER2_ID}`)
   assert.equal(api.state().signed_in, true)
   await assert.rejects(api.loginAs('nobody'), /no player "nobody"/)
+})
+
+test('a new seed applies without a restart', async () => {
+  let seed = JSON.stringify({ player1_id: PLAYER_ID })
+  const { fetch, calls } = stack(() => json({}))
+  const api = createApiClient({
+    baseUrl: BASE_URL,
+    fetch,
+    players: createPlayerResolver({ env: {}, seedPaths: ['/seed'], readFile: () => seed }),
+  })
+  await api.callApi('/api/v1/games')
+
+  seed = JSON.stringify({ player1_id: PLAYER2_ID })
+  await api.callApi('/api/v1/games')
+
+  assert.equal(calls.filter(isLogin).at(-1)?.url.endsWith(PLAYER2_ID), true)
+  assert.equal(calls.at(-1)?.headers.get('cookie'), `access_token=tok-${PLAYER2_ID}; recess_refresh=ref-${PLAYER2_ID}`)
+})
+
+test('a 401 is not retried as another player after a concurrent login_as', async () => {
+  let release: () => void = () => undefined
+  const gate = new Promise<void>(r => {
+    release = r
+  })
+  const { fetch, calls } = stack(async call => {
+    if (call.path === '/api/v1/sessions/s1/surrender') {
+      await gate
+      return json({ error: 'token_expired' }, { status: 401 })
+    }
+    return json({})
+  })
+  const api = apiClient(fetch)
+  await api.callApi('/api/v1/games')
+
+  const pending = api.callApi('/api/v1/sessions/s1/surrender', { method: 'POST', body: '{}' })
+  await new Promise(r => setTimeout(r, 0))
+  await api.loginAs(PLAYER2_ID)
+  release()
+  const res = await pending
+
+  assert.equal(res.isError, true)
+  assert.match((resultJson(res) as { error: string }).error, /player changed/)
+  assert.equal(calls.filter(c => c.path.endsWith('/surrender')).length, 1)
+})
+
+test('a failed login_as does not fail calls that were waiting on it', async () => {
+  const { fetch } = mockFetch(async call => {
+    if (isLogin(call)) {
+      await new Promise(r => setTimeout(r, 10))
+      return call.url.endsWith(PLAYER2_ID) ? new Response('player not found', { status: 404 }) : loginResponse(call)
+    }
+    return json({ ok: true })
+  })
+  const api = apiClient(fetch)
+  await api.callApi('/api/v1/games')
+
+  const switching = assert.rejects(api.loginAs(PLAYER2_ID), /failed \(404\)/)
+  const res = await api.callApi('/api/v1/games')
+
+  await switching
+  assert.equal(res.isError, undefined, JSON.stringify(res))
 })

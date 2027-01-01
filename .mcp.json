@@ -21,7 +21,7 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-redis@2025.4.25",
-        "redis://claude-mcp:${REDIS_PASSWORD_CLAUDE_MCP}@localhost:56379"
+        "redis://claude-mcp:${REDIS_PASSWORD_CLAUDE_MCP:-recess-claude-mcp}@localhost:56379"
       ]
     },
     "recess-game": {

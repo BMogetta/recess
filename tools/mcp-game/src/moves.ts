@@ -115,7 +115,7 @@ export const GAME_MOVES: Record<string, GameMoves> = {
 
 // Moves only the turn timer sends.
 const TIMER_ONLY =
-  'Timeout moves (action "timeout", Root Access card "penalty_lose") belong to the turn timer: never send them.'
+  'Timeout moves (action "timeout", Root Access card "penalty_lose", TicTacToe "timeout_action") belong to the turn timer: never send them.'
 
 const SIMULTANEOUS =
   'In a simultaneous phase get_session answers phase { phase_id, players, committed, pending }. Every pending player commits one move with apply_move and phase = phase.phase_id; a commit is final, and the moves are revealed together when the last player commits.'

@@ -262,7 +262,7 @@ export function createServer(api: ApiClient, opts: ServerOptions = {}): McpServe
     'Lists the finished matches of a player, newest first.',
     {
       player_id: playerArg,
-      limit: z.number().int().min(1).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
       offset: z.number().int().min(0).optional(),
     },
     async ({ player_id, limit, offset }) =>
