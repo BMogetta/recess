@@ -1,12 +1,28 @@
 # Local Alertmanager: collects alerts from the local Prometheus so rules can
 # be exercised before they reach the cluster. No notification channel is
 # configured; firing alerts are visible in the UI at http://127.0.0.1:59093.
+# Check with `make check-alerts`.
 route:
   receiver: local
-  group_by: [alertname, stream, group, queue]
+  # One notification per alert and service, so an outage of one service
+  # never hides another's. `action` splits the admin rate limit alert by
+  # admin action; stream, group and queue split the async alerts.
+  group_by: [alertname, service, action, stream, group, queue]
   group_wait: 30s
   group_interval: 5m
   repeat_interval: 4h
+
+inhibit_rules:
+  # A signer outage makes every sign-in fail: the signing failures are a
+  # symptom of it, not a second problem.
+  - source_matchers: [alertname="AuthTokenSignerUnavailable"]
+    target_matchers: [alertname="AuthTokenSigningFailing"]
+    equal: [service]
+  # A service that cannot be scraped also stops its own warnings from
+  # updating; the outage is the alert to act on.
+  - source_matchers: [alertname="TargetDown"]
+    target_matchers: [severity="warning"]
+    equal: [service]
 
 receivers:
   - name: local

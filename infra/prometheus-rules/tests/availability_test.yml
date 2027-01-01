@@ -1,0 +1,23 @@
+# promtool unit tests for the recess-availability group (../availability.yml).
+rule_files:
+  - ../availability.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="game-server",instance="game-server:8080"}'
+        values: '1 1 0x10'
+      # A restart shorter than the `for` does not fire.
+      - series: 'up{job="chat-service",instance="chat-service:8083"}'
+        values: '1 0 0 1x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TargetDown
+      - eval_time: 8m
+        alertname: TargetDown
+        exp_alerts:
+          - exp_labels: {severity: critical, service: game-server, job: game-server, instance: "game-server:8080"}
+            exp_annotations:
+              description: "Prometheus could not scrape game-server:8080 (job game-server) for 5 minutes: the process is down, crash looping or unreachable."
+              runbook: "Check the container or pod status and its last logs (docker compose ps and logs, or kubectl describe and logs). A crash loop usually names a missing dependency or config value in its last log lines."
+              summary: "game-server target game-server:8080 has been down for 5m"

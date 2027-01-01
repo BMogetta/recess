@@ -1,6 +1,6 @@
 # Local alert rules for auth-service. The metrics are documented in
 # docs/security.md ("Signing in OpenBao transit"). Check with:
-# promtool check rules infra/prometheus-rules/*.yml
+# make check-alerts
 groups:
   - name: recess-auth
     rules:
@@ -14,9 +14,11 @@ groups:
         for: 5m
         labels:
           severity: critical
+          service: auth-service
         annotations:
           summary: "auth-service cannot sign access tokens: sign-in and refresh are failing"
           description: "{{ $value }} signatures failed or were refused in the last 5m. Check that OpenBao is up and unsealed, that auth-service's OpenBao token can read and sign with the transit key, and that a key version is in JWT_PUBLIC_KEYS (auth-service logs carry the error)."
+          runbook: "docs/security.md, Signing in OpenBao transit. Alertmanager holds this alert back while AuthTokenSignerUnavailable fires: fix that one first."
 
       # The counter above only moves when someone signs in or refreshes, so
       # an outage with no traffic stays silent there. auth-service checks the
@@ -29,6 +31,8 @@ groups:
         for: 3m
         labels:
           severity: critical
+          service: auth-service
         annotations:
           summary: "auth-service cannot reach a signing key in OpenBao: the next sign-in and refresh will fail"
           description: "The background check of the OpenBao transit key has failed for 3m on {{ $labels.instance }}. Check that OpenBao is up and unsealed, that auth-service's OpenBao token can read the transit key, and that a key version is in JWT_PUBLIC_KEYS (auth-service logs carry the error)."
+          runbook: "docs/security.md, Signing in OpenBao transit: unseal OpenBao or fix the auth-service token policy, then watch the gauge return to 1."

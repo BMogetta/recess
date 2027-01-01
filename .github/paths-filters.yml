@@ -292,6 +292,15 @@ compose:
   - 'infra/**'
   - 'Makefile'
 
+# CI-only: the Alert rules job (scripts/check-alerts.sh): Prometheus config,
+# rule files and their promtool tests, and the Alertmanager config.
+alert-rules:
+  - 'infra/prometheus.yaml'
+  - 'infra/prometheus-rules/**'
+  - 'infra/alertmanager/**'
+  - 'scripts/check-alerts.sh'
+  - '.github/workflows/ci.yml'
+
 # CI-only: the Paths filter coverage job (scripts/check-paths-filters.py). Any
 # Go source or go.mod can add a shared import a service filter must cover.
 paths-filters-check:

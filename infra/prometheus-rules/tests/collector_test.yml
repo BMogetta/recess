@@ -1,0 +1,23 @@
+# promtool unit tests for the recess-collector group (../collector.yml).
+rule_files:
+  - ../collector.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'otelcol_exporter_send_failed_spans_total{job="otel-collector-internal",instance="otel-collector:8888",exporter="otlp_grpc/tempo"}'
+        values: '0+60x30'
+      # Nothing failed.
+      - series: 'otelcol_exporter_send_failed_log_records_total{job="otel-collector-internal",instance="otel-collector:8888",exporter="otlp_http/loki"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OtelCollectorExportFailing
+      - eval_time: 20m
+        alertname: OtelCollectorExportFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, service: otel-collector, exporter: "otlp_grpc/tempo"}
+            exp_annotations:
+              description: "The collector failed to send or queue data through otlp_grpc/tempo for 10 minutes (1 failed items per second): traces, logs or metrics from the services are being lost."
+              runbook: "Check that the exporter's backend (Tempo, Loki or the Prometheus endpoint) is up and reachable, then the collector logs for the export error."
+              summary: "OTel Collector exporter otlp_grpc/tempo is dropping telemetry"

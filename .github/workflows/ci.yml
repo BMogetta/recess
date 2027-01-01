@@ -62,6 +62,7 @@ jobs:
       release-scope: ${{ steps.filter.outputs.release-scope }}
       patch-coverage-tool: ${{ steps.filter.outputs.patch-coverage-tool }}
       release-scripts: ${{ steps.filter.outputs.release-scripts }}
+      alert-rules: ${{ steps.filter.outputs.alert-rules }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -741,9 +742,26 @@ jobs:
       - name: ${{ matrix.profile.name }}
         run: ${{ matrix.profile.cmd }}
 
+  # promtool checks the Prometheus config and rule files and runs the rule
+  # unit tests (infra/prometheus-rules/tests), amtool checks the
+  # Alertmanager config; the script also fails on an alert without a test
+  # or without summary, description and runbook annotations. Both tools run
+  # from the official images pinned by digest in the script.
+  alert-rules:
+    name: Alert rules
+    needs: changes
+    if: ${{ needs.changes.outputs.alert-rules == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check and test the alert rules and Alertmanager config
+        run: bash scripts/check-alerts.sh
+
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate, alert-rules]
     if: always()
     runs-on: ubuntu-latest
     steps:

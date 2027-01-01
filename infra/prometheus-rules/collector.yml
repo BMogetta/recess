@@ -1,0 +1,20 @@
+# Local alert rules for the OTel Collector's own exports (its internal
+# metrics, job otel-collector-internal). A failing exporter loses traces,
+# logs or metrics without any service noticing. Thresholds and runbooks:
+# docs/infrastructure/alerts.md. Check with `make check-alerts`.
+groups:
+  - name: recess-collector
+    rules:
+      # Any spans, metric points or log records the exporter could not send
+      # or could not queue, for 10 minutes. A short blip (Tempo or Loki
+      # restarting) is retried and does not last that long.
+      - alert: OtelCollectorExportFailing
+        expr: sum by (exporter) (rate({__name__=~"otelcol_exporter_(send|enqueue)_failed_[a-z_]+"}[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+          service: otel-collector
+        annotations:
+          summary: "OTel Collector exporter {{ $labels.exporter }} is dropping telemetry"
+          description: "The collector failed to send or queue data through {{ $labels.exporter }} for 10 minutes ({{ $value | humanize }} failed items per second): traces, logs or metrics from the services are being lost."
+          runbook: "Check that the exporter's backend (Tempo, Loki or the Prometheus endpoint) is up and reachable, then the collector logs for the export error."

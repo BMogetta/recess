@@ -1,0 +1,36 @@
+# promtool unit tests for the recess-websocket group (../websocket.yml).
+rule_files:
+  - ../websocket.yml
+evaluation_interval: 1m
+tests:
+  - name: connections drop while the API is busy
+    interval: 1m
+    input_series:
+      - series: 'recess_ws_connections_active{job="ws-gateway",instance="ws-gateway:8084"}'
+        values: '12 12 0x30'
+      - series: 'traefik_service_requests_total{service="game-server-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+60x32'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: WebSocketConnectionsDropped
+      - eval_time: 20m
+        alertname: WebSocketConnectionsDropped
+        exp_alerts:
+          - exp_labels: {severity: critical, service: ws-gateway}
+            exp_annotations:
+              description: "recess_ws_connections_active has been 0 on every ws-gateway replica for 10 minutes while Traefik routed more than 0.5 req/s to the other services. Clients cannot connect or are dropped at once: turns, chat and notifications stop arriving."
+              runbook: "Check the ws-gateway logs for upgrade or auth failures, the Traefik router for /ws, and whether the browser can open the socket (Network tab). A ban check or JWT key mismatch refuses every upgrade."
+              summary: "ws-gateway holds no WebSocket connections while the API serves traffic"
+
+  - name: an idle stack with only an operator on Grafana stays quiet
+    interval: 1m
+    input_series:
+      - series: 'recess_ws_connections_active{job="ws-gateway",instance="ws-gateway:8084"}'
+        values: '0x30'
+      - series: 'traefik_service_requests_total{service="grafana-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+600x30'
+      - series: 'traefik_service_requests_total{service="frontend-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+6x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: WebSocketConnectionsDropped

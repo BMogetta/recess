@@ -1,0 +1,53 @@
+# Local alert rules for Asynq task failures, retries and paused queues. The
+# metrics come from shared/asynqx (shared/contracts.md, "Queue and DLQ
+# visibility"): values are read from Valkey, so every replica reports the
+# same numbers and the rules aggregate with max, never sum. Thresholds and
+# runbooks: docs/infrastructure/alerts.md. Check with `make check-alerts`.
+groups:
+  - name: recess-asynq-failures
+    rules:
+      # Tasks waiting for a retry pile up when a handler keeps failing. Asynq
+      # backs off for minutes between attempts, so the backlog grows before
+      # anything reaches the archive (AsynqTasksArchived).
+      - alert: AsynqRetryBacklog
+        expr: max by (job, queue) (recess_asynq_queue_size{state="retry"}) > 50
+        for: 15m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "Asynq queue {{ $labels.queue }} has {{ $value | humanize }} tasks waiting for a retry"
+          description: "More than 50 tasks of queue {{ $labels.queue }} ({{ $labels.job }}) have been in the retry state for 15 minutes: a handler keeps failing."
+          runbook: "Read the {{ $labels.job }} logs for the failing task type, or list the tasks with asynq task ls --queue={{ $labels.queue }} --state=retry (or Asynqmon). Fix the handler; the retries then drain on their own."
+
+      # A quarter of the handler runs fail, with at least 5 failures in 15
+      # minutes so one flaky task on a quiet queue does not fire.
+      - alert: AsynqTasksFailing
+        expr: |
+          (
+            max by (job, queue) (increase(recess_asynq_tasks_failed_total[15m]))
+              / max by (job, queue) (increase(recess_asynq_tasks_processed_total[15m]))
+          ) > 0.25
+          and max by (job, queue) (increase(recess_asynq_tasks_failed_total[15m])) >= 5
+        for: 5m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of Asynq tasks on {{ $labels.queue }} fail"
+          description: "More than 25% of the handler runs on queue {{ $labels.queue }} ({{ $labels.job }}) returned an error over the last 15 minutes, with at least 5 failures."
+          runbook: "Read the {{ $labels.job }} logs and error traces for the task type. Failed tasks are retried and, after their last attempt, archived (Dead letters tab in the admin panel)."
+
+      # A paused queue holds every task: turn timers, match expiry or
+      # notifications stop. Pausing is a manual action, so 15 minutes leaves
+      # room for a deliberate maintenance pause.
+      - alert: AsynqQueuePaused
+        expr: max by (job, queue) (recess_asynq_queue_paused) == 1
+        for: 15m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "Asynq queue {{ $labels.queue }} has been paused for 15m"
+          description: "Queue {{ $labels.queue }} ({{ $labels.job }}) is paused: no task on it runs until it is resumed."
+          runbook: "If nobody paused it on purpose, resume it with asynq queue unpause {{ $labels.queue }} (or Asynqmon)."

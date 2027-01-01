@@ -1,0 +1,59 @@
+# promtool unit tests for the recess-streams group (../async.yml).
+rule_files:
+  - ../async.yml
+evaluation_interval: 1m
+tests:
+  - name: DLQ growing and handler failing
+    interval: 1m
+    input_series:
+      # 12 retries and 1 dead letter a minute.
+      - series: 'recess_stream_messages_processed_total{job="rating-service",instance="rating-service:8085",stream="game.session.finished",group="rating-service",result="retry"}'
+        values: '0+12x30'
+      - series: 'recess_stream_messages_processed_total{job="rating-service",instance="rating-service:8085",stream="game.session.finished",group="rating-service",result="dlq"}'
+        values: '0+1x30'
+      - series: 'recess_stream_messages_processed_total{job="user-service",instance="user-service:8082",stream="game.session.finished",group="user-service",result="ok"}'
+        values: '0+12x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: StreamDLQGrowing
+        exp_alerts:
+          - exp_labels: {severity: warning, stream: game.session.finished, group: rating-service}
+            exp_annotations:
+              description: "The group gave up on at least one entry in the last 15m. Inspect with XRANGE game.session.finished.dlq - +."
+              runbook: "Read the entry's error field, fix the handler, then replay or discard it from the admin panel (Dead letters tab)."
+              summary: "rating-service moved game.session.finished entries to the DLQ"
+      - eval_time: 20m
+        alertname: StreamHandlerFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, stream: game.session.finished, group: rating-service}
+            exp_annotations:
+              description: "rating-service has retried or dead-lettered more than 0.1 entries/s of game.session.finished for 10 minutes."
+              runbook: "Read the consuming service's logs and error traces for the stream; entries that run out of attempts land in the DLQ (StreamDLQGrowing)."
+              summary: "rating-service handler failing on game.session.finished"
+
+  - name: pending stuck and lag
+    interval: 1m
+    input_series:
+      - series: 'recess_stream_group_oldest_pending_age_seconds{job="match-service",instance="match-service:8087",stream="player.banned",group="match-service"}'
+        values: '0 400+60x20'
+      - series: 'recess_stream_group_lag{job="match-service",instance="match-service:8087",stream="player.banned",group="match-service"}'
+        values: '0 500x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: StreamPendingStuck
+      - eval_time: 8m
+        alertname: StreamPendingStuck
+        exp_alerts:
+          - exp_labels: {severity: warning, stream: player.banned, group: match-service}
+            exp_annotations:
+              description: "Oldest pending entry was produced 13m 40s ago (age since production, not since delivery). Either the handler keeps failing or the group is working through an old backlog."
+              runbook: "XPENDING player.banned match-service - + 10 shows the entry and its delivery count; the consuming service's logs show why the handler fails."
+              summary: "match-service has an unacked player.banned entry older than 5m"
+      - eval_time: 15m
+        alertname: StreamConsumerLagHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, stream: player.banned, group: match-service}
+            exp_annotations:
+              description: "More than 100 entries of player.banned have not been delivered to match-service for 10 minutes: the consumers are down or too slow."
+              runbook: "Check that the consuming service is up (TargetDown) and its handler duration (recess_stream_handler_duration_seconds). Scale it out if it is only slow."
+              summary: "match-service is 500 entries behind on player.banned"
