@@ -185,10 +185,8 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 			h.ReleaseConn(playerID)
 			// While subscribed, the client counted for HasParticipant and
 			// SpectatorCount: undo what a close in that window skipped.
-			if !spectator && ps != nil && !h.HasParticipant(roomID, playerID) {
-				_ = ps.Del(context.WithoutCancel(r.Context()), playerID)
-			}
-			publishRoomLeave(h, ps, vis, roomID, playerID, spectator) //nolint:contextcheck // same background publish as on a socket close
+			offline := !spectator && ps != nil && c.LeavePresence(context.WithoutCancel(r.Context()), ps, roomID)
+			publishRoomLeave(h, vis, roomID, playerID, spectator, offline) //nolint:contextcheck // same background publish as on a socket close
 			return
 		}
 		c.Attach(conn)
@@ -201,7 +199,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 		}
 
 		if !spectator && ps != nil {
-			_ = ps.Set(ctx, playerID)
+			_ = ps.Set(ctx, playerID, roomID, c.ConnID())
 
 			// Publish presence_on to the room channel.
 			publishPresence(ctx, h, vis, roomID, playerID, true)
@@ -226,7 +224,7 @@ func RoomHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc use
 		go func() { //nolint:contextcheck // the read pump runs for the connection, after the handler returns
 			c.ReadPump()
 			h.ReleaseConn(playerID)
-			publishRoomLeave(h, ps, vis, roomID, playerID, spectator)
+			publishRoomLeave(h, vis, roomID, playerID, spectator, c.WentOffline())
 		}()
 		go c.WritePump() //nolint:contextcheck // the write pump runs for the connection, after the handler returns
 	}
@@ -310,7 +308,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			}
 
 			if !spectator && ps != nil {
-				_ = ps.Set(rctx, c.PlayerID)
+				_ = ps.Set(rctx, c.PlayerID, roomID, c.ConnID())
 				publishPresence(rctx, h, vis, roomID, c.PlayerID, true)
 				roomPlayerIDs, _ := getRoomPlayerIDs(rctx, gc, roomID)
 				if onlineMap, err := ps.ListOnline(rctx, roomPlayerIDs); err == nil {
@@ -343,10 +341,8 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 			spectator := c.IsSpectator()
 
 			h.UnsubscribeRoom(roomID, c)
-			if !spectator && ps != nil && !h.HasParticipant(roomID, c.PlayerID) {
-				_ = ps.Del(context.Background(), c.PlayerID)
-			}
-			publishRoomLeave(h, ps, vis, roomID, c.PlayerID, spectator)
+			offline := !spectator && ps != nil && c.LeavePresence(context.Background(), ps, roomID)
+			publishRoomLeave(h, vis, roomID, c.PlayerID, spectator, offline)
 
 			c.RoomID = uuid.Nil
 			c.SetSpectator(false)
@@ -366,11 +362,11 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 		go func() { //nolint:contextcheck // the read pump runs for the connection, after the handler returns
 			c.ReadPump()
 			h.ReleaseConn(playerID)
-			// ReadPump already left the room and cleared the presence key, but
+			// ReadPump already left the room and the shared presence, but
 			// the rest of the room still has to learn that this player (or
 			// spectator) is gone.
 			if roomID := c.CurrentRoom(); roomID != uuid.Nil {
-				publishRoomLeave(h, ps, vis, roomID, c.PlayerID, c.IsSpectator())
+				publishRoomLeave(h, vis, roomID, c.PlayerID, c.IsSpectator(), c.WentOffline())
 			}
 		}()
 		go c.WritePump() //nolint:contextcheck // the write pump runs for the connection, after the handler returns
@@ -386,11 +382,12 @@ func setSession(c *hub.Client, r *http.Request) {
 }
 
 // publishRoomLeave tells the rest of a room that a client left it: the new
-// spectator count for spectators, presence offline for participants. It must
-// run after the client is removed from the room index so the count is right.
-// It uses a background context because the HTTP request context is gone by
-// the time a socket closes.
-func publishRoomLeave(h *hub.Hub, ps *presence.Store, vis presence.Visibility, roomID, playerID uuid.UUID, spectator bool) {
+// spectator count for spectators, presence offline for a participant when
+// offline says no other socket of theirs is in the room on any replica
+// (hub.Client.LeavePresence). It must run after the client is removed from
+// the room index so the count is right. It uses a background context
+// because the HTTP request context is gone by the time a socket closes.
+func publishRoomLeave(h *hub.Hub, vis presence.Visibility, roomID, playerID uuid.UUID, spectator, offline bool) {
 	ctx := context.Background()
 	if spectator {
 		h.Publish(ctx, roomID, hub.Event{
@@ -400,8 +397,9 @@ func publishRoomLeave(h *hub.Hub, ps *presence.Store, vis presence.Visibility, r
 		return
 	}
 	// Another socket of the same player is still in the room (second tab, or
-	// a reconnect that overlapped this socket's close): they are not gone.
-	if ps == nil || h.HasParticipant(roomID, playerID) {
+	// a reconnect that overlapped this socket's close, on any replica): they
+	// are not gone.
+	if !offline {
 		return
 	}
 	publishPresence(ctx, h, vis, roomID, playerID, false)

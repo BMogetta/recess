@@ -19,6 +19,7 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
 |-------------------|---------------|--------------|------------------|
 | `presence:`       | STRING        | 30s (sliding)| presence         |
 | `presence:online` | ZSET          | none (members pruned after 30s) | presence |
+| `presence:conns:` | ZSET          | 30s (sliding)| presence         |
 | `timer:session:`  | Asynq task ID | = turn limit | runtime (queue `game`) |
 | `timer:ready:`    | Asynq task ID | 60s          | runtime (queue `game`) |
 | `queue:expiry:`   | Asynq task ID | 30s          | queue (queue `match`) |
@@ -69,8 +70,9 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
   heartbeat ticker (`heartbeatPeriod`), not by ping/pong
 - **Set by:** `presence.Store.Set()` when a participant (not a spectator)
   joins a room socket, and on each heartbeat
-- **Deleted by:** `presence.Store.Del()` when a participant disconnects and
-  has no other participant connection in that room
+- **Deleted by:** `presence.Store.Leave()` when a participant socket
+  closes or leaves its room and no other live socket of the player is left
+  in `presence:conns:{player_id}`, on any replica
 - **Read by:** ws-gateway `presence.Store.ListOnline()` (`MGET`, presence
   snapshots and `GET /api/v1/presence`). game-server does not read these
   keys: the admin online count uses `presence:online`.
@@ -91,7 +93,7 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
   (`ZREMRANGEBYSCORE -inf (now-30s`), and readers count only scores inside
   the last 30s.
 - **Written by:** ws-gateway `presence.Store.Set()` (`ZADD`, in the same
-  pipeline as the `presence:{player_id}` `SET`) and `presence.Store.Del()`
+  pipeline as the `presence:{player_id}` `SET`) and `presence.Store.Leave()`
   (`ZREM`, with the `DEL`)
 - **Read by:** game-server `countOnlinePlayers` (`ZCOUNT presence:online
   <now-30s> +inf`) for `online_players` in the admin system stats
@@ -102,6 +104,28 @@ the `redis` compose service and the `REDIS_URL` it is reached at.
   between pods shifts the window by that much.
 - **Example:** `presence:online` → `{8026de9e-1a40-4396-ab00-0a8dca6e130d:
   1767100000000}`
+
+---
+
+### `presence:conns:{player_id}`
+- **Type:** ZSET, member = `{room_id}/{conn_id}` (one participant socket,
+  `conn_id` a UUID per socket), score = the socket's last presence write in
+  Unix ms
+- **TTL:** 30s, refreshed by every `presence.Store.Set()`. Members older
+  than 30s belong to sockets whose heartbeat stopped (a replica that died)
+  and are pruned by `Leave`.
+- **Written by:** ws-gateway `presence.Store.Set()` (`ZADD` and `PEXPIRE`,
+  in the same pipeline as the `presence:{player_id}` `SET`), on join and on
+  every heartbeat; `presence.Store.Leave()` (Lua: `ZREM` the socket,
+  `ZREMRANGEBYSCORE` stale ones, `ZRANGE`, then `DEL presence:{player_id}`
+  and `ZREM presence:online` when none is left)
+- **Purpose:** Presence shared across ws-gateway replicas. A player who
+  reconnects to another replica before the old socket closes keeps the
+  presence key and gets no offline event when the old socket goes: a room
+  hears "offline" only when no socket of the player is left in it on any
+  replica.
+- **Example:** `presence:conns:8026de9e-1a40-4396-ab00-0a8dca6e130d` →
+  `{"<room_id>/<conn_id>": 1767100000000}`
 
 ---
 
@@ -815,7 +839,7 @@ ACL SETUSER match-service reset on >$PASSWORD +ping +client|setinfo +multi +exec
 ACL SETUSER notification-service reset on >$PASSWORD +ping +client|setinfo &ws:player:* +publish +unsubscribe (&asynq:cancel +subscribe) (%R~session:revoked:* +exists) (~rl:player:notification:* +evalsha +eval +hmget +hget +hset +pexpire) (~player.banned +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~player.banned.dlq +xadd +xlen +xrange +xrevrange +xdel) (%R~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{notification}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
 ACL SETUSER rating-service reset on >$PASSWORD +ping +client|setinfo (%R~session:revoked:* +exists) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel)
 ACL SETUSER user-service reset on >$PASSWORD +ping +client|setinfo &player.unbanned &player.session.revoked &admin.broadcast.sent +publish +unsubscribe (&asynq:cancel +subscribe) (~session:revoked:* +exists +set) (~rl:admin:ban:* ~rl:admin:unban:* ~rl:admin:role_change:* ~rl:admin:broadcast:* ~rl:admin:dead_letter:* ~rl:admin:report_review:* ~rl:admin:allowed_email:* ~rl:admin:feedback_review:* ~rl:admin:feedback:* ~rl:player:friend_request:* ~rl:player:friendship:* ~rl:player:block:* ~rl:player:mute:* ~rl:player:profile:* ~rl:player:settings:* ~rl:player:report:* +evalsha +eval +hmget +hget +hset +pexpire) (~idem:user-service:* +set +get +del +evalsha +eval) (~player.banned +xadd) (~game.session.finished +xgroup|create +xreadgroup +xautoclaim +xack +xpending +xinfo|groups) (~game.session.finished.dlq +xadd +xlen +xrange +xrevrange +xdel) (~asynq:queues ~asynq:{notification}:t:* ~asynq:{notification}:pending +sadd +evalsha +eval +exists +hset +lpush) (~asynq:queues ~asynq:servers ~asynq:servers:* ~asynq:workers ~asynq:workers:* ~asynq:{user}:* +evalsha +eval +exists +del +get +set +setex +incr +expire +expireat +hset +hget +hmget +hdel +hvals +lpush +rpush +rpoplpush +lrem +lrange +llen +sadd +srem +sismember +smembers +zadd +zrem +zscore +zcard +zrange +zrangebyscore +zrevrange +zremrangebyscore +zremrangebyrank +memory|usage)
-ACL SETUSER ws-gateway reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish +subscribe +unsubscribe (&player.session.revoked &admin.broadcast.sent +subscribe) (%R~session:revoked:* +exists) (~presence:* +set +del +exists +mget +zadd +zrem +zremrangebyscore)
+ACL SETUSER ws-gateway reset on >$PASSWORD +ping +client|setinfo &ws:room:* &ws:player:* +publish +subscribe +unsubscribe (&player.session.revoked &admin.broadcast.sent +subscribe) (%R~session:revoked:* +exists) (~presence:* +set +del +exists +mget +pexpire +zadd +zrem +zrange +zremrangebyscore +evalsha +eval)
 ```
 
 ### Why each permission is there
@@ -853,7 +877,7 @@ Per service:
 | notification-service | `rl:player:notification:*`; `player.banned` (group `notification-service`); publish `ws:player:*`; queue `notification` (read `asynq:queues`) | Player rate limit, ban notifications, real-time delivery, the notification task server and its queue metrics |
 | rating-service | `game.session.finished` (group `rating-service`) | Rating updates |
 | user-service | `rl:admin:{ban,unban,role_change,broadcast,report_review,allowed_email,feedback_review,feedback}:*`, `rl:player:{friend_request,friendship,block,mute,profile,settings,report}:*`, `idem:user-service:*`, `player.banned` (produce), `game.session.finished` (group `user-service`); publish `player.unbanned`, `player.session.revoked`, `admin.broadcast.sent`; queue `user`; add tasks to queue `notification` | Idempotency records (`SET`, `GET`, `DEL`, a Lua script), admin and player rate limits, bans, achievements, the role-change revocation and broadcasts, `audit:record` processing, friendship and achievement notifications |
-| ws-gateway | `presence:*` (including `presence:online`); publish and subscribe `ws:room:*`, `ws:player:*`; subscribe `player.session.revoked`, `admin.broadcast.sent` | Presence (`SET` with TTL, `DEL`, `EXISTS`, `MGET`) and the online set (`ZADD`, `ZREM`, `ZREMRANGEBYSCORE`), the WebSocket hub, the service consumer |
+| ws-gateway | `presence:*` (including `presence:online`); publish and subscribe `ws:room:*`, `ws:player:*`; subscribe `player.session.revoked`, `admin.broadcast.sent` | Presence (`SET` with TTL, `DEL`, `EXISTS`, `MGET`), the online set (`ZADD`, `ZREM`, `ZREMRANGEBYSCORE`) and the sockets per player (`ZADD`, `PEXPIRE`, the `Leave` Lua script: `EVAL`/`EVALSHA` with `ZREM`, `ZREMRANGEBYSCORE`, `ZRANGE`, `DEL`), the WebSocket hub, the service consumer |
 
 Asynq. A service that runs an Asynq server on a queue gets the keys of that
 queue (`asynq:{<queue>}:*`), the server heartbeat keys (`asynq:servers*`,
