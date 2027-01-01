@@ -85,7 +85,8 @@ func NewFakeStore() *FakeStore {
 func (f *FakeStore) CreatePlayer(_ context.Context, username string) (store.Player, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	p := store.Player{ID: uuid.New(), Username: username, IsBot: false, CreatedAt: time.Now()}
+	// Role matches the players.role column default.
+	p := store.Player{ID: uuid.New(), Username: username, Role: store.RolePlayer, IsBot: false, CreatedAt: time.Now()}
 	f.Players[p.ID] = p
 	return p, nil
 }
@@ -94,7 +95,7 @@ func (f *FakeStore) CreatePlayer(_ context.Context, username string) (store.Play
 func (f *FakeStore) CreateBotPlayer(_ context.Context, username, profile string) (store.Player, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	p := store.Player{ID: uuid.New(), Username: username, IsBot: true, CreatedAt: time.Now()}
+	p := store.Player{ID: uuid.New(), Username: username, Role: store.RolePlayer, IsBot: true, CreatedAt: time.Now()}
 	if profile != "" {
 		p.BotProfile = &profile
 	}
