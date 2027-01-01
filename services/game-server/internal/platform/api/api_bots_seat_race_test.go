@@ -65,7 +65,7 @@ func (s *pendingBotStore) CreateBotPlayer(_ context.Context, username, profile s
 func TestAddBot_LostSeatRaceLeavesNoBotRow(t *testing.T) {
 	s := &txFakeStore{fakeStore: newFakeStore()}
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
-	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
 	guest, _ := s.CreatePlayer(ctx, "bob")

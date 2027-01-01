@@ -11,7 +11,6 @@ import (
 // with the reason. Every other POST, PUT, PATCH or DELETE route must carry
 // an ActorLimiter middleware (docs/security.md, Rate Limiting).
 var rateLimitExempt = map[string]string{
-	"POST /api/v1/sessions/{sessionID}/move":                "per-IP move limit (rl:move:{ip}, 60 per minute) on top of the global per-IP limit; turns pace moves",
 	"POST /api/v1/sessions/{sessionID}/debug/load-state":    "debug route, mounted only with TEST_MODE or ALLOW_DEBUG_SCENARIOS",
 	"POST /api/v1/sessions/{sessionID}/debug/load-scenario": "debug route, mounted only with TEST_MODE or ALLOW_DEBUG_SCENARIOS",
 }

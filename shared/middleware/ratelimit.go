@@ -118,6 +118,7 @@ const (
 	PlayerActionRoom          = "room"
 	PlayerActionRoomSettings  = "room_settings"
 	PlayerActionSession       = "session"
+	PlayerActionMove          = "move"
 	PlayerActionReaction      = "reaction"
 	PlayerActionQueue         = "queue"
 	PlayerActionMatchResponse = "match_response"
@@ -155,6 +156,9 @@ var DefaultPlayerRateLimits = map[string]PlayerBudget{
 	// budget a host needs to start the game.
 	PlayerActionRoomSettings: {Limit: 120, Per: time.Minute},
 	PlayerActionSession:      {Limit: 60, Per: time.Minute},
+	// Turns pace a player's moves; bots play through the same route, each
+	// with its own player id.
+	PlayerActionMove: {Limit: 60, Per: time.Minute},
 	// Quick reactions reach every seat at the table: one every three seconds
 	// once a burst is spent. The client's cooldown is a little longer, so
 	// the picker alone never reaches this limit.

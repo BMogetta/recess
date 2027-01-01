@@ -42,7 +42,7 @@ func newReactionFixture(t *testing.T) reactionFixture {
 	fs := newFakeStore()
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
 	rt := runtime.New(fs, reg, nil, rdb, nil)
-	router := api.NewRouter(lobby.New(fs, reg), rt, fs, hub, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(fs, reg), rt, fs, hub, nil, nil, nil, nil, nil)
 
 	f := reactionFixture{
 		router: router, fs: fs, rdb: rdb,

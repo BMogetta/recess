@@ -42,7 +42,7 @@ func newRedactionFixture(t *testing.T) redactionFixture {
 	t.Cleanup(func() { _ = rdb.Close() })
 	ev := events.New(rdb, s)
 	lob := lobby.New(s, reg)
-	router := api.NewRouter(lob, rt, s, nil, nil, nil, ev, nil, nil, nil)
+	router := api.NewRouter(lob, rt, s, nil, nil, ev, nil, nil, nil)
 
 	seats := []uuid.UUID{uuid.New(), uuid.New(), uuid.New()}
 	players := make([]engine.Player, len(seats))

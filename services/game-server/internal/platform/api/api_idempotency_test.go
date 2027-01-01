@@ -37,7 +37,7 @@ func TestCreateRoom_IdempotencyKey(t *testing.T) {
 	t.Cleanup(func() { _ = rdb.Close() })
 	s := newFakeStore()
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
-	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, rdb, nil)
+	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, rdb, nil)
 	owner, _ := s.CreatePlayer(context.Background(), "alice")
 
 	first := postWithKey(t, router, "/api/v1/rooms", owner.ID, "create-1", `{"game_id":"chess"}`)

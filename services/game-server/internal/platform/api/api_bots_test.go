@@ -547,7 +547,7 @@ func TestVoteResume_WakesBotOnItsTurn(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
 
@@ -603,7 +603,7 @@ func TestRematch_BotFirstWaitsForReady(t *testing.T) {
 	s := newFakeStore()
 	reg := newFakeRegistry(&tictactoe.TicTacToe{})
 	rt := runtime.New(s, reg, nil, nil, nil)
-	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), rt, s, nil, nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	owner, _ := s.CreatePlayer(ctx, "alice")
 

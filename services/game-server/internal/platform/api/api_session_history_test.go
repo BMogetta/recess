@@ -92,7 +92,7 @@ func newHistoryFixtureWith(t *testing.T, wrap func(*fakeStore) store.Store) hist
 	lob := lobby.New(lobbyStore, reg, lobby.WithFriends(func(ctx context.Context, id uuid.UUID) (lobby.ActivityFriends, error) {
 		return (*friends)(ctx, id)
 	}))
-	router := api.NewRouter(lob, rt, lobbyStore, nil, nil, nil, ev, nil, nil, nil)
+	router := api.NewRouter(lob, rt, lobbyStore, nil, nil, ev, nil, nil, nil)
 
 	alice, bob := uuid.New(), uuid.New()
 	state, _ := json.Marshal(engine.GameState{

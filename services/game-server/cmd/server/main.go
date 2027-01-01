@@ -179,15 +179,23 @@ func main() {
 
 	testMode := config.Env("TEST_MODE", "false") == "true"
 
-	var limiter *ratelimit.Limiter
-	if !testMode {
-		limiter = ratelimit.New(rdb, 100, time.Minute)
-	}
-
 	// Without JWT_PUBLIC_KEYS, TEST_MODE runs with the API open (tests only).
 	var verifier *sharedmw.TokenVerifier
 	if config.Env(config.EnvJWTPublicKeys, "") != "" || !testMode {
 		verifier = sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
+	}
+
+	// Global budget: per player for signed-in requests, per client address
+	// otherwise. TRUSTED_PROXY_CIDRS lists the proxy networks whose
+	// X-Forwarded-For entries are skipped (ratelimit.ClientIP).
+	var limiter *ratelimit.Limiter
+	if !testMode {
+		trusted, err := ratelimit.ParseTrustedProxies(config.Env("TRUSTED_PROXY_CIDRS", ratelimit.DefaultTrustedProxies))
+		if err != nil {
+			slog.Error("invalid TRUSTED_PROXY_CIDRS", "error", err)
+			os.Exit(1)
+		}
+		limiter = ratelimit.New(rdb, 100, time.Minute, ratelimit.ByCaller(verifier, trusted))
 	}
 
 	// Request validation stays on in TEST_MODE so e2e runs exercise it.
@@ -209,7 +217,6 @@ func main() {
 		st,
 		hub,
 		verifier,
-		limiter,
 		eventStore,
 		schemaReg,
 		rdb,

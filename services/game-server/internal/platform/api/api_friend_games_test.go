@@ -21,7 +21,7 @@ func newFriendGamesRouter(t *testing.T, lookup lobby.FriendLookup) (http.Handler
 	reg := newFakeRegistry(&stubGame{}, &stubTicTacToeGame{})
 	svc := lobby.New(s, reg, lobby.WithFriends(lookup))
 	rt := runtime.New(s, reg, nil, nil, nil)
-	return api.NewRouter(svc, rt, s, nil, nil, nil, nil, nil, nil, nil), s
+	return api.NewRouter(svc, rt, s, nil, nil, nil, nil, nil, nil), s
 }
 
 func seatLiveGame(s *fakeStore, settings map[string]string, players ...uuid.UUID) uuid.UUID {
