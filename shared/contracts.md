@@ -87,7 +87,8 @@ service checks: `docs/architecture.md`, "Health and readiness probes".
 `GET /api/v1/players/{id}/profile` is readable by any signed-in player and returns `defs/player_profile.json`:
 identity (`username`, `is_bot`, `bot_profile`), the profile fields
 (`display_name`, `pronouns`, `bio`, `country`, `favorite_game`, `title`,
-`banner_color`) and `avatar`. It never carries player settings.
+`banner_color`) and `avatar`. It never carries player settings. An unknown or
+deleted player id answers 404 with `{"error": "not_found"}`.
 
 - `avatar` is always present: the stored spec, or the default generated from
   the player id when none is stored (or the stored one no longer validates).

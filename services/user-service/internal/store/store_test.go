@@ -850,6 +850,16 @@ func TestProfileUpsertAndGet(t *testing.T) {
 	}
 }
 
+// An unknown or soft-deleted player is ErrNotFound, so the handler answers 404.
+func TestProfile_UnknownPlayerNotFound(t *testing.T) {
+	env := newTestEnv(t)
+
+	_, err := env.store.GetProfile(context.Background(), uuid.New())
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("GetProfile(unknown) err = %v, want store.ErrNotFound", err)
+	}
+}
+
 func TestProfile_DefaultAvatar(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
