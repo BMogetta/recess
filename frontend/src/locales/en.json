@@ -48,7 +48,12 @@
     "emailNotAllowed": "EMAIL_NOT_ALLOWED",
     "accessDeniedDesc": "This platform operates as a closed circuit. Entry is granted by invitation only. Your GitHub account is not on the access list.",
     "tryAnotherAccount": "Try another account",
-    "closedBeta": "Closed beta"
+    "closedBeta": "Closed beta",
+    "signingUnavailableTitle": "SIGN-IN UNAVAILABLE",
+    "signingUnavailableDesc": "Sign-in is temporarily unavailable. Try again in a few minutes.",
+    "signingUnavailableResume": "Your session is still valid. This page keeps retrying and takes you back in once sign-in works again.",
+    "signingUnavailableNotice": "Sign-in is temporarily unavailable. You are still signed in; retrying in the background.",
+    "signingRestored": "Sign-in is available again."
   },
   "settings": {
     "title": "Settings",

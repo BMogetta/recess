@@ -154,6 +154,18 @@ answers `signing_unavailable`; the refresh token is then already rotated, and
 a retry with it inside the 10 s grace window gets the new pair, while a
 sign-in leaves an unused family behind that expires on its own.
 
+In the browser, a silent refresh that gets `signing_unavailable` does not sign
+the player out (`frontend/src/lib/authRefresh.ts`): the call that needed it
+fails with that code, a toast says sign-in is temporarily unavailable, and the
+refresh is retried with capped exponential backoff (5 s doubling to 60 s,
+with jitter; the first retry lands inside the 10 s grace window). The gateway
+socket waits for that retry instead of spending its reconnect attempts. A
+successful retry toasts that sign-in is back; a refused one sends the player
+to `/login`. When the outage hits the first load, the login page explains it
+and returns to the app once a retry succeeds. The GitHub callback's
+`/?error=signing_unavailable` shows the same message on the login page
+(`requireAuth` keeps the known sign-in error codes on its redirect there).
+
 Monitoring: `recess_auth_token_signings_total{result}` counts every
 signature on sign-in and refresh by outcome: `signed`, `failed` (the signer
 returned an error) and `unavailable` (the pre-flight check refused). The

@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { auth } from '@/lib/api'
+import { isSigningUnavailable, onSigningStatus, SIGNING_UNAVAILABLE } from '@/lib/authRefresh'
 import { Icon } from '@/ui/icons'
+import { testId } from '@/utils/testId'
 import styles from './Login.module.css'
 
 function openOAuthPopup(onSuccess: () => void) {
@@ -33,10 +35,26 @@ function openOAuthPopup(onSuccess: () => void) {
   }, 500)
 }
 
+function subscribeSigning(onChange: () => void) {
+  return onSigningStatus(() => onChange())
+}
+
 export function Login() {
   const { t } = useTranslation()
   const error = new URLSearchParams(window.location.search).get('error')
   const [loading, setLoading] = useState(false)
+  // A silent refresh met a signing outage on load: the session is intact,
+  // so once a background retry succeeds the player goes straight back in.
+  const refreshBlocked = useSyncExternalStore(subscribeSigning, isSigningUnavailable)
+  const signingUnavailable = refreshBlocked || error === SIGNING_UNAVAILABLE
+
+  useEffect(
+    () =>
+      onSigningStatus(event => {
+        if (event === 'recovered') window.location.href = '/'
+      }),
+    [],
+  )
 
   if (error === 'email_not_allowed') {
     return <AccessDenied />
@@ -67,6 +85,18 @@ export function Login() {
         </header>
 
         <hr className='divider' />
+
+        <div role='status' {...testId('login-signing-status')}>
+          {signingUnavailable && (
+            <div className={styles.errorBlock} {...testId('login-signing-unavailable')}>
+              <p className={styles.errorCode}>{t('auth.signingUnavailableTitle')}</p>
+              <p className={styles.errorDesc}>{t('auth.signingUnavailableDesc')}</p>
+              {refreshBlocked && (
+                <p className={styles.errorDesc}>{t('auth.signingUnavailableResume')}</p>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className={styles.actions}>
           <p className={styles.hint}>{t('auth.invitationOnly')}</p>

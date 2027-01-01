@@ -48,7 +48,12 @@
     "emailNotAllowed": "EMAIL_NO_PERMITIDO",
     "accessDeniedDesc": "Esta plataforma opera como un circuito cerrado. El acceso se otorga solo por invitación. Tu cuenta de GitHub no está en la lista de acceso.",
     "tryAnotherAccount": "Probar otra cuenta",
-    "closedBeta": "Beta cerrada"
+    "closedBeta": "Beta cerrada",
+    "signingUnavailableTitle": "INICIO DE SESIÓN NO DISPONIBLE",
+    "signingUnavailableDesc": "El inicio de sesión no está disponible por ahora. Inténtalo de nuevo en unos minutos.",
+    "signingUnavailableResume": "Tu sesión sigue siendo válida. Esta página sigue reintentando y te devuelve al juego cuando el inicio de sesión vuelva a funcionar.",
+    "signingUnavailableNotice": "El inicio de sesión no está disponible por ahora. Tu sesión sigue activa; reintentando en segundo plano.",
+    "signingRestored": "El inicio de sesión vuelve a estar disponible."
   },
   "settings": {
     "title": "Configuración",

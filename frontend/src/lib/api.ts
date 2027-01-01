@@ -3,7 +3,7 @@
 import { context, propagation, SpanKind, SpanStatusCode } from '@opentelemetry/api'
 import { z } from 'zod'
 import { isDev } from '@/lib/env'
-import { refreshSession } from './authRefresh'
+import { refreshSessionResult, SIGNING_UNAVAILABLE } from './authRefresh'
 import {
   Accent,
   AllowGameInvites,
@@ -398,10 +398,19 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
           .json()
           .catch(() => null)
         if (isRefreshableAuthError(body)) {
-          const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
-          if (refreshed) {
+          const refreshed = await refreshSessionResult({
+            force: body?.error === 'session_revoked',
+          })
+          if (refreshed === 'ok') {
             res = await doFetch()
             span.setAttribute('http.status_code', res.status)
+          } else if (refreshed === 'unavailable') {
+            // Signing is down but the session is intact: fail this call
+            // without signing the player out. authRefresh retries in the
+            // background and the app shows a notice meanwhile.
+            span.setStatus({ code: SpanStatusCode.ERROR, message: SIGNING_UNAVAILABLE })
+            span.end()
+            throw new ApiError(503, SIGNING_UNAVAILABLE)
           } else {
             window.location.href = '/login'
             span.setStatus({ code: SpanStatusCode.ERROR, message: 'session expired' })
@@ -536,9 +545,11 @@ async function authGet(path: string): Promise<unknown> {
       .json()
       .catch(() => null)
     if (isRefreshableAuthError(body)) {
-      const refreshed = await refreshSession({ force: body?.error === 'session_revoked' })
-      if (refreshed) {
+      const refreshed = await refreshSessionResult({ force: body?.error === 'session_revoked' })
+      if (refreshed === 'ok') {
         res = await fetch(path, { credentials: 'include' })
+      } else if (refreshed === 'unavailable') {
+        throw new ApiError(503, SIGNING_UNAVAILABLE)
       }
     }
   }

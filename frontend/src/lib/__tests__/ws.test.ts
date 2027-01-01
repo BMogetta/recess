@@ -234,6 +234,55 @@ describe('GatewaySocket', () => {
     expect(window.location.href).toBe('/login')
   })
 
+  it('waits out a signing outage on 4001 and reconnects once refresh works', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const unavailable = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: 'signing_unavailable' }), { status: 503 }),
+      )
+    mockFetch.mockImplementation(unavailable)
+    const socket = new GatewaySocket('ws://test/gateway')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+
+    MockWebSocket.instances[0].simulateClose(4001)
+    await vi.advanceTimersByTimeAsync(0)
+
+    // Still signed in: no disconnect, no redirect, no new socket yet.
+    expect(handler).toHaveBeenCalledWith({ type: 'ws_reconnecting', payload: null })
+    expect(handler).not.toHaveBeenCalledWith({ type: 'ws_disconnected', payload: null })
+    expect(window.location.href).toBe('')
+    expect(MockWebSocket.instances).toHaveLength(1)
+
+    // Many outage rounds never exhaust the auth retry budget.
+    await vi.advanceTimersByTimeAsync(5000 + 10_000 + 20_000)
+    expect(MockWebSocket.instances).toHaveLength(1)
+
+    mockFetch.mockResolvedValue({ ok: true })
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(MockWebSocket.instances).toHaveLength(2)
+    expect(window.location.href).toBe('')
+  })
+
+  it('stops waiting for signing when closed', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    mockFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'signing_unavailable' }), { status: 503 }),
+    )
+    const socket = new GatewaySocket('ws://test/gateway')
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+    MockWebSocket.instances[0].simulateClose(4001)
+    await vi.advanceTimersByTimeAsync(0)
+
+    socket.close()
+    mockFetch.mockResolvedValue({ ok: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(MockWebSocket.instances).toHaveLength(1)
+  })
+
   it('handles auth close (1008) with redirect', async () => {
     mockFetch.mockResolvedValue({ ok: false })
     const socket = new GatewaySocket('ws://test/gateway')

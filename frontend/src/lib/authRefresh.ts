@@ -15,6 +15,12 @@
  *    recent announcement wait for its result instead of refreshing. Two tabs
  *    starting in the same instant both refresh and rely on the grace window.
  * 3. Neither: in-tab dedupe only.
+ *
+ * Signing outage: auth-service answers 503 signing_unavailable while it
+ * cannot sign tokens. The refresh token is still valid then (the server
+ * checks before rotating), so the player is not signed out: this module
+ * marks signing as unavailable, tells its listeners, and retries the refresh
+ * with capped exponential backoff until it succeeds or really fails.
  */
 
 const LOCK_NAME = 'recess-auth-refresh'
@@ -33,6 +39,28 @@ const PEER_WAIT_MS = 10_000
  */
 const REFRESH_TIMEOUT_MS = 10_000
 
+/** First retry delay after a signing_unavailable answer. */
+const SIGNING_RETRY_BASE_MS = 5000
+/** Backoff cap for signing retries. */
+const SIGNING_RETRY_MAX_MS = 60_000
+/** Retry delays are shortened by up to this share, at random, so tabs and players spread out. */
+const SIGNING_RETRY_JITTER = 0.3
+
+/** Error code auth-service sends while it cannot sign tokens. */
+export const SIGNING_UNAVAILABLE = 'signing_unavailable'
+
+/**
+ * Outcome of a refresh: ok (valid access token now), unavailable (auth-service
+ * cannot sign right now, the session is intact) or failed (signed out).
+ */
+export type RefreshResult = 'ok' | 'unavailable' | 'failed'
+
+/**
+ * Signing status changes: unavailable when a refresh meets a signing outage,
+ * recovered when a later refresh succeeds, signed_out when it fails for good.
+ */
+export type SigningEvent = 'unavailable' | 'recovered' | 'signed_out'
+
 type AuthMessage = { type: 'refreshing' } | { type: 'refreshed'; ok: boolean }
 
 interface PeerResult {
@@ -44,7 +72,11 @@ let channel: BroadcastChannel | null | undefined
 let lastPeerResult: PeerResult | null = null
 let peerRefreshingAt = 0
 const peerWaiters = new Set<(ok: boolean) => void>()
-let inflight: Promise<boolean> | null = null
+let inflight: Promise<RefreshResult> | null = null
+let signingUnavailable = false
+let signingRetryAttempt = 0
+let signingRetryTimer: ReturnType<typeof setTimeout> | null = null
+const signingListeners = new Set<(event: SigningEvent) => void>()
 
 function getChannel(): BroadcastChannel | null {
   if (channel !== undefined) return channel
@@ -107,10 +139,16 @@ function recentPeerSuccess(startedAt: number): boolean {
   return false
 }
 
-async function postRefresh(): Promise<boolean> {
+async function isSigningUnavailable503(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null
+  return body?.error === SIGNING_UNAVAILABLE
+}
+
+async function postRefresh(): Promise<RefreshResult> {
   const ch = getChannel()
   ch?.postMessage({ type: 'refreshing' } satisfies AuthMessage)
-  let ok = false
+  let result: RefreshResult = 'failed'
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS)
   try {
@@ -119,23 +157,29 @@ async function postRefresh(): Promise<boolean> {
       credentials: 'include',
       signal: abort.signal,
     })
-    ok = res.ok
+    if (res.ok) result = 'ok'
+    else if (await isSigningUnavailable503(res)) result = 'unavailable'
   } catch {
-    ok = false
+    result = 'failed'
   } finally {
     clearTimeout(timer)
   }
+  const ok = result === 'ok'
   // Written before the lock is released so the next tab in line sees it.
   writeStoredResult({ ok, at: Date.now() })
   ch?.postMessage({ type: 'refreshed', ok } satisfies AuthMessage)
-  return ok
+  return result
 }
 
-function refreshWithLock(locks: LockManager, startedAt: number, force: boolean): Promise<boolean> {
-  return locks.request(LOCK_NAME, async () => {
+function refreshWithLock(
+  locks: LockManager,
+  startedAt: number,
+  force: boolean,
+): Promise<RefreshResult> {
+  return locks.request(LOCK_NAME, async (): Promise<RefreshResult> => {
     // A failed peer refresh is not reused: this tab still tries, and a
     // revoked family answers 401 again without side effects.
-    if (!force && recentPeerSuccess(startedAt)) return true
+    if (!force && recentPeerSuccess(startedAt)) return 'ok'
     return postRefresh()
   })
 }
@@ -153,12 +197,60 @@ function waitForPeer(timeoutMs: number): Promise<boolean | null> {
   })
 }
 
-async function refreshWithChannel(startedAt: number, force: boolean): Promise<boolean> {
+async function refreshWithChannel(startedAt: number, force: boolean): Promise<RefreshResult> {
   if (!force && peerRefreshingAt && Date.now() - peerRefreshingAt < PEER_ANNOUNCE_MS) {
-    if ((await waitForPeer(PEER_WAIT_MS)) === true) return true
+    if ((await waitForPeer(PEER_WAIT_MS)) === true) return 'ok'
   }
-  if (!force && recentPeerSuccess(startedAt)) return true
+  if (!force && recentPeerSuccess(startedAt)) return 'ok'
   return postRefresh()
+}
+
+function emitSigning(event: SigningEvent) {
+  for (const listener of [...signingListeners]) listener(event)
+}
+
+function scheduleSigningRetry() {
+  if (signingRetryTimer) return
+  const base = Math.min(SIGNING_RETRY_BASE_MS * 2 ** signingRetryAttempt, SIGNING_RETRY_MAX_MS)
+  const delay = Math.round(base * (1 - SIGNING_RETRY_JITTER * Math.random()))
+  signingRetryAttempt++
+  signingRetryTimer = setTimeout(() => {
+    signingRetryTimer = null
+    void refreshSessionResult({ force: true })
+  }, delay)
+}
+
+/** Updates the signing outage state from a refresh outcome. */
+function trackSigning(result: RefreshResult) {
+  if (result === 'unavailable') {
+    const started = !signingUnavailable
+    signingUnavailable = true
+    if (started) emitSigning('unavailable')
+    scheduleSigningRetry()
+    return
+  }
+  if (!signingUnavailable) return
+  signingUnavailable = false
+  signingRetryAttempt = 0
+  if (signingRetryTimer) clearTimeout(signingRetryTimer)
+  signingRetryTimer = null
+  emitSigning(result === 'ok' ? 'recovered' : 'signed_out')
+}
+
+/** True while auth-service cannot sign tokens and a retry is pending. */
+export function isSigningUnavailable(): boolean {
+  return signingUnavailable
+}
+
+/**
+ * Subscribes to signing status changes. Returns the unsubscribe function.
+ * Listeners run synchronously when the refresh that changed the status ends.
+ */
+export function onSigningStatus(listener: (event: SigningEvent) => void): () => void {
+  signingListeners.add(listener)
+  return () => {
+    signingListeners.delete(listener)
+  }
 }
 
 export interface RefreshOptions {
@@ -172,9 +264,12 @@ export interface RefreshOptions {
 
 /**
  * Refreshes the access token through POST /auth/refresh, coordinated across
- * tabs. Resolves true when this tab now holds a valid access token.
+ * tabs, and says how it ended. An unavailable result starts background
+ * retries (see onSigningStatus); callers must not treat it as signed out.
  */
-export function refreshSession({ force = false }: RefreshOptions = {}): Promise<boolean> {
+export function refreshSessionResult({
+  force = false,
+}: RefreshOptions = {}): Promise<RefreshResult> {
   if (inflight) return inflight
   const startedAt = Date.now()
   getChannel()
@@ -184,11 +279,23 @@ export function refreshSession({ force = false }: RefreshOptions = {}): Promise<
       ? refreshWithLock(locks, startedAt, force)
       : refreshWithChannel(startedAt, force)
   inflight = run
-    .catch(() => false)
+    .catch((): RefreshResult => 'failed')
+    .then(result => {
+      trackSigning(result)
+      return result
+    })
     .finally(() => {
       inflight = null
     })
   return inflight
+}
+
+/**
+ * Refreshes the access token through POST /auth/refresh, coordinated across
+ * tabs. Resolves true when this tab now holds a valid access token.
+ */
+export async function refreshSession(options: RefreshOptions = {}): Promise<boolean> {
+  return (await refreshSessionResult(options)) === 'ok'
 }
 
 /** Clears module state. Tests only. */
@@ -199,4 +306,9 @@ export function resetAuthRefreshForTests() {
   peerRefreshingAt = 0
   peerWaiters.clear()
   inflight = null
+  signingUnavailable = false
+  signingRetryAttempt = 0
+  if (signingRetryTimer) clearTimeout(signingRetryTimer)
+  signingRetryTimer = null
+  signingListeners.clear()
 }

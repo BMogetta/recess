@@ -1,5 +1,6 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router'
 import { Component, type ReactNode, useEffect, useRef } from 'react'
+import { SigningNotices } from '@/features/auth/SigningNotices'
 import { ErrorScreen } from '@/features/errors/ErrorScreen'
 import { NotFound } from '@/features/errors/NotFound'
 import { Splash } from '@/features/errors/Splash'
@@ -138,6 +139,7 @@ function RootComponent() {
     <ToastProvider>
       <HotkeysRoot>
         <GatewayNotices />
+        <SigningNotices />
         <ErrorBoundary>
           <div className='app-shell'>
             <div className={alertsStyles.topAlerts}>
@@ -200,6 +202,8 @@ export const Route = createRootRoute({
         })
         .catch(() => {})
     } catch {
+      // A signing outage (503 signing_unavailable) lands here too: the login
+      // page explains it and returns to the app once a background retry works.
       // Unauthenticated or network error — child routes with requireAuth
       // will redirect to /login as expected.
       setPlayer(null)

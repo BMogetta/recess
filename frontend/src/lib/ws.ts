@@ -1,5 +1,5 @@
 import type { Notification, RoomView } from './api'
-import { refreshSession } from './authRefresh'
+import { onSigningStatus, refreshSessionResult } from './authRefresh'
 import { getDeviceContextAttrs } from './device'
 import type {
   GameSession,
@@ -325,6 +325,8 @@ export const WsCloseCode = {
  * Lifecycle:
  * - 4001 / 1008 close: shared token refresh, then an immediate reconnect with
  *   no "reconnecting" event (the user should not notice a token rotation).
+ *   A 503 signing_unavailable refresh keeps the session: the socket waits
+ *   for authRefresh's background retries, then reconnects.
  * - 4003 close: the session is gone, so no reconnect; go to /login.
  * - 1012 close: the replica is draining for a restart. Reconnect after a
  *   short random delay, without a "reconnecting" event and without counting
@@ -344,6 +346,8 @@ export class GatewaySocket {
   private attemptCount = 0
   private tooManyCount = 0
   private authRetries = 0
+  /** Unsubscribes the wait for the end of a signing outage, if any. */
+  private stopSigningWait: (() => void) | null = null
   private static readonly MAX_ATTEMPTS = 10
   private static readonly MAX_BACKOFF_MS = 30_000
   private static readonly TOO_MANY_BASE_MS = 10_000
@@ -501,13 +505,33 @@ export class GatewaySocket {
       this.endSession()
       return
     }
-    const refreshed = await refreshSession()
+    const refreshed = await refreshSessionResult()
     if (this.closed) return
-    if (!refreshed) {
+    if (refreshed === 'unavailable') {
+      // Signing is down but the session is intact: wait for authRefresh's
+      // background retries instead of spending reconnect attempts.
+      this.authRetries--
+      this.waitForSigning()
+      return
+    }
+    if (refreshed !== 'ok') {
       this.endSession()
       return
     }
     this.connect()
+  }
+
+  private waitForSigning() {
+    this.stopSigningWait?.()
+    this.emitSynthetic('ws_reconnecting')
+    this.stopSigningWait = onSigningStatus(event => {
+      if (event === 'unavailable') return
+      this.stopSigningWait?.()
+      this.stopSigningWait = null
+      if (this.closed) return
+      if (event === 'recovered') this.connect()
+      else this.endSession()
+    })
   }
 
   private endSession() {
@@ -544,6 +568,8 @@ export class GatewaySocket {
     this.closed = true
     this.activeRoomId = null
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
+    this.stopSigningWait?.()
+    this.stopSigningWait = null
     this.ws?.close()
     this.ws = null
   }
