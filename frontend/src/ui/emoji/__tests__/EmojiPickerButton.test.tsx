@@ -124,7 +124,11 @@ async function openPicker() {
     fireEvent.click(screen.getByRole('button', { name: 'Insert emoji' }))
   })
   await nextFrame()
-  return screen.getByRole('dialog', { name: 'Emoji picker' })
+  const dialog = screen.getByRole('dialog', { name: 'Emoji picker' })
+  // The picker body is a lazy chunk: wait until it has rendered, so tests
+  // never read the stand-in's props before it mounts (slow CI runners).
+  await within(dialog).findByRole('textbox', {}, { timeout: 5000 })
+  return dialog
 }
 
 beforeEach(() => {
@@ -154,8 +158,10 @@ describe('EmojiPickerButton', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Insertar emoji' }))
     })
+    expect(
+      await screen.findByRole('textbox', { name: 'Buscar emoji' }, { timeout: 5000 }),
+    ).toBeInTheDocument()
     expect(rootProps.last.locale).toBe('es')
-    expect(screen.getByRole('textbox', { name: 'Buscar emoji' })).toBeInTheDocument()
   })
 
   it('inserts at the caret, closes and returns focus to the input', async () => {
