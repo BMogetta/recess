@@ -433,8 +433,9 @@ turn.
 | `BOT_MOVE_DELAY_MIN` | game-server, bot-runner | Shortest paced move (Go duration, default `5s`) |
 | `BOT_MOVE_DELAY_MAX` | game-server, bot-runner | Longest paced move (Go duration, default `10s`) |
 
-`make up-test` sets them to `1200ms` and `1800ms` so e2e specs that play
-full games against bots stay within their timeouts.
+`make up-test` keeps the defaults; the E2E workflow starts it with `1200ms`
+and `1800ms` so specs that play full games against bots stay within their
+timeouts (running them locally: `docs/testing.md`).
 
 ### Bot profiles
 
