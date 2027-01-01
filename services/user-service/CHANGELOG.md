@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.8.1-alpha.1...user-service-v0.8.2-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **user-service:** end a player's sessions when their invite is removed ([#927](https://github.com/BMogetta/recess/issues/927)) ([c652fff](https://github.com/BMogetta/recess/commit/c652fff5c3e0b00aa64a5cabeed65d4f35cfad52))
+
 ## [0.8.1-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.8.0-alpha.1...user-service-v0.8.1-alpha.1) (2027-01-01)
 
 

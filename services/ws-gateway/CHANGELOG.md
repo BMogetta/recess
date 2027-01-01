@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.5.0-alpha.1...ws-gateway-v0.5.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ws-gateway:** keep players online across ws-gateway replicas ([#947](https://github.com/BMogetta/recess/issues/947)) ([219ea90](https://github.com/BMogetta/recess/commit/219ea9076efd783cd2708f1f1fbfd793d2b8f8d6))
+
 ## [0.5.0-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.4.0-alpha.1...ws-gateway-v0.5.0-alpha.1) (2026-12-31)
 
 

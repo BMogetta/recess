@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.9.0-alpha.1...auth-service-v0.9.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth-service:** explain every sign-in error and log out after a key rotation ([#933](https://github.com/BMogetta/recess/issues/933)) ([364a19d](https://github.com/BMogetta/recess/commit/364a19d6e9706796ec60491695d0b9ffc7d215f6))
+* **auth-service:** key rate limits and session addresses on the visitor ([#936](https://github.com/BMogetta/recess/issues/936)) ([628f438](https://github.com/BMogetta/recess/commit/628f4386efe33b98e55c5b24e8e67f4aac633e1e))
+
 ## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.8.0-alpha.1...auth-service-v0.9.0-alpha.1) (2027-01-01)
 
 
