@@ -136,13 +136,20 @@ services:
       - REDIS_PASSWORD_RATING_SERVICE=${REDIS_PASSWORD_RATING_SERVICE:-recess-rating-service}
       - REDIS_PASSWORD_USER_SERVICE=${REDIS_PASSWORD_USER_SERVICE:-recess-user-service}
       - REDIS_PASSWORD_WS_GATEWAY=${REDIS_PASSWORD_WS_GATEWAY:-recess-ws-gateway}
+    # noeviction: this server holds Asynq queues (turn timers, match expiry,
+    # audit tasks), stream consumer groups, the session denylist and
+    # idempotency records, and losing any of them silently breaks the app
+    # (Asynq requires noeviction). At the cap, writes fail with an OOM error
+    # instead. Every key is capped or expires (streams and DLQs at MAXLEN
+    # ~10000, Asynq archives at 10k tasks, the rest on TTLs), which bounds
+    # the dataset near 100mb at worst, so 200mb leaves twice that.
     command:
       - --appendonly
       - "yes"
       - --maxmemory
       - "200mb"
       - --maxmemory-policy
-      - "allkeys-lru"
+      - "noeviction"
     # Loopback-only on a high port for local MCP/CLI access (valkey-cli or
     # redis-cli, Redis MCP). Not exposed to the LAN or via cloudflared.
     ports:
@@ -165,7 +172,10 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          # Above maxmemory by the AOF rewrite fork's copy-on-write pages,
+          # client buffers and fragmentation, so a full dataset is refused
+          # writes rather than OOM-killed.
+          memory: 320M
           cpus: '0.5'
     logging:
       driver: json-file
