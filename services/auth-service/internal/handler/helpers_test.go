@@ -26,46 +26,6 @@ func TestMaskEmail(t *testing.T) {
 	}
 }
 
-func TestClientIP_XForwardedFor(t *testing.T) {
-	tests := []struct {
-		name string
-		xff  string
-		want string
-	}{
-		{"single IP", "1.2.3.4", "1.2.3.4"},
-		{"multiple IPs", "1.2.3.4, 5.6.7.8, 9.10.11.12", "1.2.3.4"},
-		{"with spaces", "  1.2.3.4  , 5.6.7.8", "1.2.3.4"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r, _ := http.NewRequest("GET", "/", nil)
-			r.Header.Set("X-Forwarded-For", tt.xff)
-			got := clientIP(r)
-			if got != tt.want {
-				t.Errorf("clientIP with XFF=%q = %q, want %q", tt.xff, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestClientIP_RemoteAddr(t *testing.T) {
-	r, _ := http.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "192.168.1.1:12345"
-	got := clientIP(r)
-	if got != "192.168.1.1" {
-		t.Errorf("clientIP(RemoteAddr=192.168.1.1:12345) = %q, want 192.168.1.1", got)
-	}
-}
-
-func TestClientIP_RemoteAddrNoPort(t *testing.T) {
-	r, _ := http.NewRequest("GET", "/", nil)
-	r.RemoteAddr = "192.168.1.1"
-	got := clientIP(r)
-	if got != "192.168.1.1" {
-		t.Errorf("clientIP(RemoteAddr=192.168.1.1) = %q, want 192.168.1.1", got)
-	}
-}
-
 func TestSanitizeUsername_Extended(t *testing.T) {
 	tests := []struct {
 		input string

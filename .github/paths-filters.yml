@@ -14,6 +14,7 @@
 
 game-server:
   - 'services/game-server/**'
+  - 'shared/clientip/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
@@ -49,6 +50,7 @@ game-server:
 
 auth-service:
   - 'services/auth-service/**'
+  - 'shared/clientip/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'

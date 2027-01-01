@@ -755,8 +755,14 @@ Defined in `infra/traefik/config/security.yml`:
 ## Rate Limiting
 
 Layers:
-1. **Traefik** -- per-service, per-IP rate limits (configured via labels in
-   docker-compose). This is the only limit on `/auth/*`. `/auth/bot-login`
+1. **Traefik** -- per-service, per-visitor rate limits (configured via
+   labels in docker-compose and `infra/traefik/config/unleash.yml`). Each
+   keys on `Cf-Connecting-Ip`, like the cluster's middlewares: behind
+   cloudflared every request reaches Traefik from one address, so keying on
+   the peer would give all visitors one budget. Cloudflare sets the header
+   and replaces a client's value; this relies on only cloudflared reaching
+   Traefik in production. Requests without it (local runs) share one budget
+   per route. This is the only limit on `/auth/*`. `/auth/bot-login`
    is not routed through Traefik at all: bot-runner calls auth-service
    directly, and auth-service answers 404 to a bot-login request carrying
    proxy headers.
@@ -764,11 +770,13 @@ Layers:
    requests per minute per signed-in player, or per client address for
    requests without a valid session (`rl:caller:`, `rl:ip:` in
    `shared/redis-keymap.md`), so players and bots behind one proxy address
-   never share a budget. The client address is `Cf-Connecting-Ip` when
-   present (only cloudflared reaches Traefik in production), else the
-   rightmost `X-Forwarded-For` entry outside the trusted proxy networks
-   (`TRUSTED_PROXY_CIDRS`, default the private ranges and loopback), else
-   the peer address. Moves have a per-player budget (layer 4).
+   never share a budget. The client address (`shared/clientip`) is
+   `Cf-Connecting-Ip` when present (only cloudflared reaches Traefik in
+   production), else the rightmost `X-Forwarded-For` entry outside the
+   trusted proxy networks (`TRUSTED_PROXY_CIDRS`, default the private ranges
+   and loopback), else the peer address. auth-service records the same
+   address in each session's device info (`ip_address`), with its own
+   `TRUSTED_PROXY_CIDRS`. Moves have a per-player budget (layer 4).
 3. **Per-admin budgets** -- a Redis token bucket per actor and action
    (`sharedmw.ActorLimiter`, key `rl:admin:{action}:{actor_id}`), mounted
    after the role check so a refused non-admin spends nothing. Past the

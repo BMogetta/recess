@@ -32,6 +32,8 @@ type mockStore struct {
 	now             func() time.Time
 	bannedPlayers   map[uuid.UUID]bool
 	upsertCallCount int
+	// sessionIPs holds the IPAddress of every family created, in order.
+	sessionIPs []string
 	// Injected failures (a database that does not answer).
 	findErr, banErr, getPlayerErr, rotateErr  error
 	allowErr, upsertErr, createErr, revokeErr error
@@ -93,6 +95,7 @@ func (m *mockStore) CreateFamily(_ context.Context, params CreateSessionParams) 
 		return uuid.Nil, m.createErr
 	}
 	id := uuid.New()
+	m.sessionIPs = append(m.sessionIPs, params.IPAddress)
 	m.families[id] = &mockFamily{playerID: params.PlayerID, expiresAt: params.ExpiresAt}
 	m.tokens[string(params.TokenHash)] = &mockToken{sessionID: id}
 	return id, nil

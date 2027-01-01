@@ -33,7 +33,7 @@ Host-based routes:
 All HTTP routes go through:
 
 - **security-headers** -- CSP, HSTS, X-Frame-Options, nosniff (defined in `infra/traefik/config/security.yml`)
-- **Per-service rate limits** -- configured via Traefik labels in `docker-compose.services.yml`
+- **Per-service rate limits** -- configured via Traefik labels in `docker-compose.services.yml`, one budget per visitor: each keys on `Cf-Connecting-Ip` (`sourceCriterion.requestHeaderName`), which Cloudflare sets behind the tunnel. Requests without the header (local runs) share one budget per route. `make test-routing` fails on a rate limit without it.
 
 | Service | Rate Limit (avg/burst) |
 |---------|----------------------|

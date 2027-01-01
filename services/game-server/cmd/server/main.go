@@ -28,6 +28,7 @@ import (
 	"github.com/recess/game-server/internal/platform/userclient"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/asynqx"
+	"github.com/recess/shared/clientip"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/deadletter/asynqarchive"
@@ -187,10 +188,10 @@ func main() {
 
 	// Global budget: per player for signed-in requests, per client address
 	// otherwise. TRUSTED_PROXY_CIDRS lists the proxy networks whose
-	// X-Forwarded-For entries are skipped (ratelimit.ClientIP).
+	// X-Forwarded-For entries are skipped (clientip.FromRequest).
 	var limiter *ratelimit.Limiter
 	if !testMode {
-		trusted, err := ratelimit.ParseTrustedProxies(config.Env("TRUSTED_PROXY_CIDRS", ratelimit.DefaultTrustedProxies))
+		trusted, err := clientip.ParseTrustedProxies(config.Env("TRUSTED_PROXY_CIDRS", clientip.DefaultTrustedProxies))
 		if err != nil {
 			slog.Error("invalid TRUSTED_PROXY_CIDRS", "error", err)
 			os.Exit(1)
