@@ -89,9 +89,10 @@ func (s *TransitSigner) Sign(ctx context.Context, playerID uuid.UUID, username, 
 }
 
 // Check reads the transit key again and reports whether a version can sign.
-// It is auth-service's OpenBao readiness probe: it fails when OpenBao is
-// unreachable or sealed, the token cannot read the key, or no version is in
-// JWT_PUBLIC_KEYS.
+// It fails when OpenBao is unreachable or sealed, the token cannot read the
+// key, or no version is in JWT_PUBLIC_KEYS. It is not a readiness probe:
+// auth-service stays ready without OpenBao, and only sign-in and refresh
+// (through Available) refuse.
 func (s *TransitSigner) Check(ctx context.Context) error {
 	_, err := s.signingVersion(ctx, true)
 	return err

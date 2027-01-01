@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
 	authjwt "github.com/recess/auth-service/internal/jwt"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/middleware"
@@ -107,6 +109,61 @@ type Keys struct {
 // whether that service is usable now (authjwt.TransitSigner).
 type remoteSigner interface {
 	Available(ctx context.Context) error
+}
+
+// ErrCodeSigningUnavailable is the error code sign-in and refresh answer
+// (503, or the callback's ?error= redirect) while access tokens cannot be
+// signed, typically because OpenBao is down. Clients may retry it.
+const ErrCodeSigningUnavailable = "signing_unavailable"
+
+// errSigningUnavailable marks a sign-in or refresh that failed because the
+// access token could not be signed.
+var errSigningUnavailable = errors.New("token signing unavailable")
+
+// Results of recess_auth_token_signings_total.
+const (
+	signResultSigned      = "signed"
+	signResultFailed      = "failed"
+	signResultUnavailable = "unavailable"
+)
+
+// tokenSignings counts access token signatures by outcome. OpenBao is not a
+// readiness dependency, so this counter (and the AuthTokenSigningFailing
+// alert on it) is where a signer outage shows up.
+var tokenSignings = promauto.NewCounterVec(prometheus.CounterOpts{
+	Name: "recess_auth_token_signings_total",
+	Help: "Access token signatures on sign-in and refresh, by result: signed, failed (the signer returned an error) or unavailable (the pre-flight check refused before any state changed).",
+}, []string{"result"})
+
+// signerAvailable asks a remote signer whether it can sign now. A local
+// signer always can. The error wraps errSigningUnavailable.
+func (h *Handler) signerAvailable(ctx context.Context) error {
+	remote, ok := h.keys.Signer.(remoteSigner)
+	if !ok {
+		return nil
+	}
+	if err := remote.Available(ctx); err != nil {
+		tokenSignings.WithLabelValues(signResultUnavailable).Inc()
+		return fmt.Errorf("%w: %w", errSigningUnavailable, err)
+	}
+	return nil
+}
+
+// signToken signs an access token and counts the outcome. The error wraps
+// errSigningUnavailable.
+func (h *Handler) signToken(ctx context.Context, player Player, sessionID uuid.UUID) (string, error) {
+	token, err := h.keys.Signer.Sign(ctx, player.ID, player.Username, player.Role, sessionID)
+	if err != nil {
+		tokenSignings.WithLabelValues(signResultFailed).Inc()
+		return "", fmt.Errorf("%w: %w", errSigningUnavailable, err)
+	}
+	tokenSignings.WithLabelValues(signResultSigned).Inc()
+	return token, nil
+}
+
+// writeSigningUnavailable answers a JSON route that could not sign.
+func writeSigningUnavailable(w http.ResponseWriter) {
+	writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": ErrCodeSigningUnavailable})
 }
 
 // New constructs a Handler. flags may be nil — capability lookups fall back
@@ -267,7 +324,11 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.startFamily(w, r, player); err != nil {
 		slog.ErrorContext(ctx, "auth: start session", "player_id", player.ID, "error", err)
-		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
+		code := "internal_error"
+		if errors.Is(err, errSigningUnavailable) {
+			code = ErrCodeSigningUnavailable
+		}
+		http.Redirect(w, r, "/?error="+code, http.StatusTemporaryRedirect)
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
@@ -275,8 +336,13 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 
 // startFamily starts a refresh token family for player and sets the access
 // and refresh cookies. Every sign-in path (GitHub, bot, test) goes through
-// it, so every access token carries a revocable sid.
+// it, so every access token carries a revocable sid. A remote signer is
+// asked first, so a known outage creates no family; the error then wraps
+// errSigningUnavailable.
 func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Player) error {
+	if err := h.signerAvailable(r.Context()); err != nil {
+		return err
+	}
 	refresh, err := newRefreshToken()
 	if err != nil {
 		return err
@@ -292,9 +358,9 @@ func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Pla
 	if err != nil {
 		return fmt.Errorf("create family: %w", err)
 	}
-	token, err := h.keys.Signer.Sign(r.Context(), player.ID, player.Username, player.Role, sessionID)
+	token, err := h.signToken(r.Context(), player, sessionID)
 	if err != nil {
-		return fmt.Errorf("sign token: %w", err)
+		return err
 	}
 	authjwt.SetSessionCookie(w, token, h.secure)
 	authjwt.SetRefreshCookie(w, refresh, h.secure)
@@ -395,13 +461,13 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	// grace window revokes the family. A signer that depends on another
 	// service (OpenBao transit) is asked first, so a known outage answers
 	// 503 and leaves the refresh token valid for a retry. OpenBao failing
-	// between this check and the signature still takes the 500 path below.
-	if remote, ok := h.keys.Signer.(remoteSigner); ok {
-		if err := remote.Available(ctx); err != nil {
-			slog.ErrorContext(ctx, "auth: token signer unavailable on refresh", "error", err)
-			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily unavailable"})
-			return
-		}
+	// between this check and the signature still answers 503 below, after
+	// the rotation: the client then has RefreshGraceWindow to retry with
+	// the same token.
+	if err := h.signerAvailable(ctx); err != nil {
+		slog.ErrorContext(ctx, "auth: token signer unavailable on refresh", "error", err)
+		writeSigningUnavailable(w)
+		return
 	}
 	successor := successorToken(h.keys.Refresh, cookie.Value)
 	res, err := h.store.RotateRefreshToken(ctx, RotateParams{
@@ -457,10 +523,10 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.keys.Signer.Sign(ctx, player.ID, player.Username, player.Role, res.SessionID)
+	token, err := h.signToken(ctx, player, res.SessionID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		writeSigningUnavailable(w)
 		return
 	}
 

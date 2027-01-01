@@ -52,7 +52,7 @@ func main() {
 	}()
 	profiling.Start(ctx, config.LoadProfiling("127.0.0.1:6081"))
 
-	authKeys, transit := loadKeys(ctx)
+	authKeys := loadKeys(ctx)
 	clientID, clientSecret, err := githubOAuth(handler.TestModeEnabled(), os.Getenv)
 	if err != nil {
 		slog.Error("invalid GitHub OAuth config", "error", err)
@@ -114,7 +114,7 @@ func main() {
 		panic(err)
 	}
 	r := newRouter(serviceName, h, authMW, schemaReg,
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb, transit)...))
+		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{
@@ -155,9 +155,8 @@ func main() {
 // including a local signing key whose public half is missing from
 // JWT_PUBLIC_KEYS: tokens this replica issued would then fail verification
 // everywhere. The transit signer applies the same rule per key version
-// (authjwt.TransitSigner) and is returned too, for the readiness probe; it
-// is nil for the local signer.
-func loadKeys(ctx context.Context) (handler.Keys, *authjwt.TransitSigner) {
+// (authjwt.TransitSigner).
+func loadKeys(ctx context.Context) handler.Keys {
 	fail := func(msg string, err error) {
 		slog.Error(msg, "error", err)
 		os.Exit(1)
@@ -179,8 +178,9 @@ func loadKeys(ctx context.Context) (handler.Keys, *authjwt.TransitSigner) {
 			slog.Warn("OPENBAO_ADDR is plain http: the OpenBao token crosses the network unencrypted; use https outside local development")
 		}
 		transit := authjwt.NewTransitSigner(client, signerCfg.Transit.Key, verifier)
-		// OpenBao may not be up yet: the service starts anyway and stays
-		// not ready (/readyz) until the transit key can sign.
+		// OpenBao may not be up yet: the service starts and serves anyway.
+		// OpenBao is not a readiness dependency; until the transit key can
+		// sign, sign-in and refresh answer 503 signing_unavailable.
 		if err := transit.Check(ctx); err != nil {
 			slog.Warn("OpenBao transit signer not usable yet", "error", err)
 		}
@@ -188,7 +188,7 @@ func loadKeys(ctx context.Context) (handler.Keys, *authjwt.TransitSigner) {
 			"transit_key", signerCfg.Transit.Key, "signing_kid", transit.KID(),
 			"verification_keys", len(verifier.PublicKeys()))
 		k.Signer = transit
-		return k, transit
+		return k
 	}
 
 	local, err := authjwt.NewLocalSigner(signerCfg.LocalKey)
@@ -202,5 +202,5 @@ func loadKeys(ctx context.Context) (handler.Keys, *authjwt.TransitSigner) {
 	slog.Info("token keys loaded", "signer", config.SignerLocal, "signing_kid", local.KID(),
 		"verification_keys", len(verifier.PublicKeys()))
 	k.Signer = local
-	return k, nil
+	return k
 }
