@@ -703,9 +703,13 @@ bots released. How it ends depends on whether the game started:
   bots in a draw, rated as such, instead of the bots playing it out.
 - During the ready check: the game never started, so it ends as the ready
   timeout would have ended it, `ended_by` `ready_timeout` (aborted, never
-  rated), the ready bots winning, the withdrawn players `forfeit` in the
-  event. match-service counts that forfeit as a no-show (see "No-show
-  cooldown").
+  rated, no ranks). The same holds for a withdrawal during the ready check
+  that ends the game by its own rule (one player left): the start never
+  happened, so it is not a rated forfeit. The players still in the game who
+  readied up win; a withdrawn player is `forfeit` in the stored result and
+  the event and is never the winner, even if they had readied up before
+  leaving. match-service counts that forfeit as a no-show (see "No-show
+  cooldown"). The ready timer scores withdrawn players the same way.
 
 ## Solo rooms
 

@@ -263,21 +263,15 @@ func (svc *Service) withdrawInPhase(ctx context.Context, c phaseCall) (MoveResul
 		if err := tx.DeleteSimultaneousCommits(ctx, c.session.ID); err != nil {
 			return err
 		}
-		ended, final := over, result
-		if !ended {
-			botsOnly, err := onlyBotsLeft(ctx, tx, c.session.ID, c.humans)
-			if err != nil {
-				return err
-			}
-			if botsOnly {
-				res, id, err := finishBotsOnlyInTx(ctx, tx, c.session, moveNumber, c.beforeStart)
-				if err != nil {
-					return err
-				}
-				out.over, out.result, out.outboxID = true, res, id
-				return nil
-			}
+		finish, err := svc.finishAfterWithdrawal(ctx, tx, c.session, c.humans, moveNumber, c.beforeStart, over)
+		if err != nil {
+			return err
 		}
+		if finish.done {
+			out.over, out.result, out.outboxID = true, finish.result, finish.outboxID
+			return nil
+		}
+		ended, final := over, result
 		if ended {
 			out.over, out.result = true, final
 			id, err := finishInTx(ctx, tx, c.session, &out.result, moveNumber, true)

@@ -468,19 +468,13 @@ func (svc *Service) applyMove(ctx context.Context, sessionID, playerID uuid.UUID
 			if err := tx.RecordWithdrawal(ctx, sessionID, playerID, moveNumber); err != nil {
 				return fmt.Errorf("record withdrawal: %w", err)
 			}
-			if !ended {
-				botsOnly, err := onlyBotsLeft(ctx, tx, sessionID, humans)
-				if err != nil {
-					return err
-				}
-				if botsOnly {
-					res, id, err := finishBotsOnlyInTx(ctx, tx, session, moveNumber, beforeStart)
-					if err != nil {
-						return err
-					}
-					ended, final, outboxID = true, res, id
-					return nil
-				}
+			finish, err := svc.finishAfterWithdrawal(ctx, tx, session, humans, moveNumber, beforeStart, ended)
+			if err != nil {
+				return err
+			}
+			if finish.done {
+				ended, final, outboxID = true, finish.result, finish.outboxID
+				return nil
 			}
 		}
 
@@ -665,18 +659,48 @@ func botsOnlyResult() engine.Result {
 	return engine.Result{Status: engine.ResultDraw, EndedBy: string(store.EndedByForfeit)}
 }
 
-// finishBotsOnlyInTx finishes, inside tx, a session whose last human just
-// withdrew at moveNumber. A started game ends by forfeit (botsOnlyResult).
-// Before the ready check completed the game never started, so it ends the
-// way the ready timeout would have ended it: ended_by ready_timeout, the
-// ready bots winning and the leavers out, which is never rated and counts
-// as a no-show for a ranked leaver (match-service).
-func finishBotsOnlyInTx(ctx context.Context, tx store.Store, session store.GameSession, moveNumber int, beforeStart bool) (engine.Result, uuid.UUID, error) {
-	if !beforeStart {
+// withdrawalFinish is how finishAfterWithdrawal finished a session; done is
+// false when it left the session to the caller.
+type withdrawalFinish struct {
+	done     bool
+	result   engine.Result
+	outboxID uuid.UUID
+}
+
+// finishAfterWithdrawal decides, inside tx and after the withdrawal at
+// moveNumber was recorded, whether the withdrawal ends the session in a way
+// the game's own end (over, from IsOver) does not cover:
+//
+//   - before the ready check completed (beforeStart) the game never
+//     started: a withdrawal that ends the game or leaves only bots ends the
+//     session as the ready timeout would have (ended_by ready_timeout, never
+//     rated, a no-show for a ranked leaver in match-service), whatever
+//     IsOver says;
+//   - after it, a withdrawal that leaves only bots ends the game by forfeit
+//     (botsOnlyResult); an end by the game's own rule is the caller's.
+func (svc *Service) finishAfterWithdrawal(ctx context.Context, tx store.Store, session store.GameSession, humans []uuid.UUID, moveNumber int, beforeStart, over bool) (withdrawalFinish, error) {
+	if over && !beforeStart {
+		return withdrawalFinish{}, nil
+	}
+	botsOnly, err := onlyBotsLeft(ctx, tx, session.ID, humans)
+	if err != nil {
+		return withdrawalFinish{}, err
+	}
+	switch {
+	case beforeStart && (over || botsOnly):
+		res, id, err := svc.finishBeforeStartInTx(ctx, tx, session, moveNumber)
+		return withdrawalFinish{done: true, result: res, outboxID: id}, err
+	case botsOnly:
 		res := botsOnlyResult()
 		id, err := finishInTx(ctx, tx, session, &res, moveNumber, true)
-		return res, id, err
+		return withdrawalFinish{done: true, result: res, outboxID: id}, err
 	}
+	return withdrawalFinish{}, nil
+}
+
+// finishBeforeStartInTx ends, inside tx, a session a withdrawal ended before
+// the ready check completed, scored like a ready timeout.
+func (svc *Service) finishBeforeStartInTx(ctx context.Context, tx store.Store, session store.GameSession, moveNumber int) (engine.Result, uuid.UUID, error) {
 	if err := tx.FinishSession(ctx, session.ID); err != nil {
 		return engine.Result{}, uuid.Nil, fmt.Errorf("finish session: %w", err)
 	}
@@ -688,15 +712,17 @@ func finishBotsOnlyInTx(ctx context.Context, tx store.Store, session store.GameS
 	if err != nil {
 		return engine.Result{}, uuid.Nil, fmt.Errorf("reload session: %w", err)
 	}
-	out := readyTimeoutOutcome(players, fresh.ReadyPlayers)
 	finished := session
 	finished.MoveCount = moveNumber
-	id, err := recordReadyTimeoutInTx(ctx, tx, finished, players, out)
+	out, id, err := recordReadyTimeoutInTx(ctx, tx, svc.registry, finished, players, fresh.ReadyPlayers)
 	if err != nil {
 		return engine.Result{}, uuid.Nil, err
 	}
-	res := engine.Result{Status: engine.ResultWin, EndedBy: string(store.EndedByReadyTimeout)}
-	if out.isDraw {
+	res := engine.Result{Status: engine.ResultWin, EndedBy: string(store.EndedByReadyTimeout), Team: out.team}
+	switch {
+	case out.team != nil:
+		res.Status = engine.ResultCooperative
+	case out.isDraw:
 		res.Status = engine.ResultDraw
 	}
 	if out.winnerID != nil {
