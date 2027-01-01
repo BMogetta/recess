@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.10.0-alpha.1...auth-service-v0.10.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **shared:** check request origin, gate test mode by ENV and refuse NUL text ([#1004](https://github.com/BMogetta/recess/issues/1004)) ([0a0ade4](https://github.com/BMogetta/recess/commit/0a0ade4766814de3f6ca3da2f053a725dbfe6ab2))
+
 ## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.9.1-alpha.1...auth-service-v0.10.0-alpha.1) (2027-01-01)
 
 
