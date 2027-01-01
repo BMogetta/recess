@@ -31,6 +31,7 @@ import (
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
+	sharedevents "github.com/recess/shared/events"
 	"github.com/recess/shared/logsafe"
 )
 
@@ -46,8 +47,8 @@ const (
 	// Asynq server dequeues every task in the queues it serves, whatever the
 	// type, so each bot must serve a queue nobody else serves; a shared queue
 	// let one bot pick up and archive another bot's activation.
-	queueBotActivatePrefix    = "bot-activate:"
-	taskTypeBotActivatePrefix = "bot:activate:"
+	queueBotActivatePrefix    = sharedevents.QueueBotActivatePrefix
+	taskTypeBotActivatePrefix = sharedevents.TaskBotActivatePrefix
 
 	// activationMaxAge drops an activation that waited this long before the
 	// bot picked it up. The human it was meant for has either been paired or
@@ -124,14 +125,10 @@ func newActivationServer(opts asynq.RedisClientOpt, botID string, logger asynq.L
 	return srv, mux
 }
 
-// activateMessage is the payload of a bot activation task. Mirrors
-// queue.activatePayload. HumanID and IssuedAt are empty on tasks enqueued
-// before match-service started sending them.
-type activateMessage struct {
-	PlayerID string    `json:"player_id"`
-	HumanID  string    `json:"human_id,omitempty"`
-	IssuedAt time.Time `json:"issued_at,omitzero"`
-}
+// activateMessage is the payload of a bot activation task, shared with
+// match-service. HumanID and IssuedAt are empty on tasks enqueued before
+// match-service started sending them.
+type activateMessage = sharedevents.BotActivate
 
 // staleReason explains why an activation should be dropped, or returns "" to
 // play it. A Redis error is not a reason: better one wasted queue join than a

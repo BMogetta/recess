@@ -36,14 +36,14 @@ import (
 )
 
 const (
-	streamPlayerBanned = "player.banned"
+	streamPlayerBanned = events.StreamPlayerBanned
 	consumerGroup      = "notification-service"
 
-	queueNotification = "notification"
+	queueNotification = events.QueueNotification
 
-	taskFriendshipRequested = "notification:friendship-requested"
-	taskFriendshipAccepted  = "notification:friendship-accepted"
-	taskAchievementUnlocked = "notification:achievement-unlocked"
+	taskFriendshipRequested = events.TaskFriendshipRequested
+	taskFriendshipAccepted  = events.TaskFriendshipAccepted
+	taskAchievementUnlocked = events.TaskAchievementUnlocked
 )
 
 // NotificationCreator persists notifications. Implemented by *store.Store.

@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	streamPlayerBanned = "player.banned"
+	streamPlayerBanned = sharedevents.StreamPlayerBanned
 	consumerGroup      = "auth-service"
 	revokeReasonBanned = "banned"
 )

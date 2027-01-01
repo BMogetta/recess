@@ -1327,7 +1327,7 @@ func (svc *Service) rematchOpen(ctx context.Context, session store.GameSession) 
 
 // --- Rating ------------------------------------------------------------------
 
-const streamGameSessionFinished = "game.session.finished"
+const streamGameSessionFinished = sharedEvents.StreamGameSessionFinished
 
 // outboxPublishTimeout bounds the post-commit publish of one outbox event.
 const outboxPublishTimeout = 5 * time.Second

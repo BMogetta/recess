@@ -1064,6 +1064,9 @@ recess/
     events/
       events.go          ← async event structs (used as Streams payloads,
                             Asynq task payloads, and Pub/Sub messages)
+      names.go           ← stream, channel, queue and task names and the bot
+                            activation payload, used by both sides; a test
+                            fails on a service that spells one as a literal
     streams/
       *.go               ← Redis Streams Producer + Worker (fan-out events)
     taskoutbox/
