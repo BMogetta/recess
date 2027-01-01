@@ -78,21 +78,6 @@ describe('Avatar', () => {
     )
   })
 
-  it('shows the empty circle until the renderer chunk loads, then the avatar', async () => {
-    // The test setup preloads the renderer; fresh modules start without it.
-    vi.resetModules()
-    const { Avatar: FreshAvatar } = await import('../Avatar')
-    render(<FreshAvatar playerId='p1' spec={null} />)
-    expect(screen.getByTestId('avatar-p1')).not.toHaveAttribute('src')
-    await waitFor(() =>
-      expect(screen.getByTestId('avatar-p1')).toHaveAttribute(
-        'src',
-        avatarDataUri(defaultAvatarSpec('p1')),
-      ),
-    )
-    vi.resetModules()
-  })
-
   it('keeps the default when the profile request fails', async () => {
     const spy = vi.spyOn(players, 'profile').mockRejectedValue(new Error('boom'))
     render(withClient(<Avatar playerId='p1' />))

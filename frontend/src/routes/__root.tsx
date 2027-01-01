@@ -31,7 +31,6 @@ import { emitErrorLog } from '@/lib/telemetry'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
-import { loadAvatarRenderer } from '../ui/avatar/useAvatarUri'
 import { GatewayNotices } from '../ui/GatewayNotices'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
@@ -184,9 +183,6 @@ export const Route = createRootRoute({
       }
       setPlayer(p)
       connectGateway(wsPlayerUrl(p.id))
-      // Signed-in pages show avatars: fetch the lazy renderer now, during the
-      // splash, instead of when the first avatar mounts.
-      loadAvatarRenderer().catch(() => {})
 
       // Fetch fresh settings from the backend in the background.
       // Non-fatal: cached or default values remain on failure, and changes
