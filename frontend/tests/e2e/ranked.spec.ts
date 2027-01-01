@@ -3,38 +3,56 @@ import { expect, test } from './fixtures'
 import { waitForGameReady } from './helpers'
 
 /**
- * Plays a full TicTacToe game without assuming who moves first.
- * The "first" player (whoever has "Your turn") wins with the top row.
+ * Plays a full TicTacToe game that `winner` wins, whoever moves first.
+ *
+ * The same player wins every ranked game of this spec, so that player's
+ * rating only ever rises and the other's only falls: the displayed rating
+ * trails the hidden MMR, and a win right after a run of losses could
+ * otherwise still lower it. The pair only plays each other, so both change
+ * by the same amount in opposite directions.
  */
-async function playRankedGame(p1: Page, p2: Page) {
-  await Promise.all([waitForGameReady(p1), waitForGameReady(p2)])
+async function playRankedGame(winner: Page, loser: Page) {
+  await Promise.all([waitForGameReady(winner), waitForGameReady(loser)])
 
-  const p1First = await p1
+  const winnerFirst = await winner
     .getByTestId('game-status')
     .textContent({ timeout: 10_000 })
     .then(t => t?.includes('Your turn') ?? false)
 
-  const first = p1First ? p1 : p2
-  const second = p1First ? p2 : p1
-
-  const moves = [
-    { player: first, cell: 0 },
-    { player: second, cell: 3 },
-    { player: first, cell: 1 },
-    { player: second, cell: 4 },
-    { player: first, cell: 2 },
-  ]
+  // The winner takes the top row. Moving second, the loser plays 3, 4 and 8,
+  // which never complete a line.
+  const moves = winnerFirst
+    ? [
+        { player: winner, cell: 0 },
+        { player: loser, cell: 3 },
+        { player: winner, cell: 1 },
+        { player: loser, cell: 4 },
+        { player: winner, cell: 2 },
+      ]
+    : [
+        { player: loser, cell: 3 },
+        { player: winner, cell: 0 },
+        { player: loser, cell: 4 },
+        { player: winner, cell: 1 },
+        { player: loser, cell: 8 },
+        { player: winner, cell: 2 },
+      ]
 
   for (const { player, cell } of moves) {
     await expect(player.getByTestId('game-status')).toContainText('Your turn', { timeout: 10_000 })
     await player.locator(`[data-cell="${cell}"]`).click()
   }
+  await expect(winner.getByTestId('game-status')).toContainText('You won', { timeout: 10_000 })
+  await expect(loser.getByTestId('game-status')).toContainText('You lost', { timeout: 10_000 })
 }
 
-/** Fetch display_rating for a player via API. */
+/**
+ * Fetch display_rating for a player via API. A player without rated games
+ * gets the default rating, so a failed request is an error, never a value.
+ */
 async function getRating(page: Page, playerId: string, gameId = 'tictactoe') {
   const res = await page.request.get(`/api/v1/players/${playerId}/ratings/${gameId}`)
-  if (!res.ok()) return null
+  expect(res.ok(), `rating of ${playerId}: HTTP ${res.status()}`).toBe(true)
   const data = await res.json()
   return data.display_rating as number
 }
@@ -57,7 +75,7 @@ async function ensureLobby(...pages: Page[]) {
     // click and fall through to the lobby check below either way.
     const backBtn = page.getByTestId('back-to-lobby-btn')
     if (await backBtn.isVisible().catch(() => false)) {
-      await backBtn.click({ timeout: 5_000 }).catch(() => {})
+      await backBtn.click({ timeout: 5000 }).catch(() => {})
     }
 
     const onLobby = await page
@@ -73,7 +91,8 @@ async function ensureLobby(...pages: Page[]) {
 
 /**
  * Full ranked cycle: both players queue from the lobby, accept the match,
- * play a game to completion, wait for rating update, then return to lobby.
+ * play a game that p1 wins, wait for both rating updates, then return to
+ * lobby.
  */
 async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: string) {
   // Ensure both players are on lobby before starting.
@@ -86,7 +105,10 @@ async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: st
   ])
 
   // Capture games_played BEFORE the game — avoids race with rating-service.
-  const gamesBefore = await getGamesPlayed(p1, p1Id)
+  const [gamesBefore, p2GamesBefore] = await Promise.all([
+    getGamesPlayed(p1, p1Id),
+    getGamesPlayed(p1, p2Id),
+  ])
 
   // Select game and ranked tab.
   await p1.getByTestId('game-option-tictactoe').click()
@@ -143,13 +165,19 @@ async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: st
   await expect(p1.getByTestId('back-to-queue-btn')).toBeVisible()
   await expect(p2.getByTestId('back-to-queue-btn')).toBeVisible()
 
-  // Wait for rating-service to process (async via Redis Pub/Sub).
+  // Wait for rating-service to process both players (async via Redis Streams).
   await expect
     .poll(async () => getGamesPlayed(p1, p1Id), {
       timeout: 15_000,
       message: 'games_played should increase after rated game',
     })
     .toBeGreaterThan(gamesBefore)
+  await expect
+    .poll(async () => getGamesPlayed(p1, p2Id), {
+      timeout: 15_000,
+      message: 'P2 games_played should increase after rated game',
+    })
+    .toBeGreaterThan(p2GamesBefore)
 
   // Return to lobby. The URL changes before the lobby renders, so wait for
   // the lobby itself: the next iteration must not find the game view.
@@ -166,29 +194,30 @@ async function queueAndPlayRankedGame(p1: Page, p2: Page, p1Id: string, p2Id: st
 
 test.describe('Ranked matchmaking', () => {
   test.describe.configure({ mode: 'serial' })
-  test('two players queue, match, play, and ratings change', async ({ rankedPlayers }) => {
+  test('two players queue, match, play, and the winner gains what the loser loses', async ({
+    rankedPlayers,
+  }) => {
     const { p1, p2, p1Id, p2Id } = rankedPlayers
 
-    const [ratingP1Before, ratingP2Before] = await Promise.all([
+    const [winnerBefore, loserBefore] = await Promise.all([
       getRating(p1, p1Id),
       getRating(p2, p2Id),
     ])
 
+    // p1 wins; the helper returns once both players' ratings are updated.
     await queueAndPlayRankedGame(p1, p2, p1Id, p2Id)
 
-    await expect
-      .poll(async () => getRating(p1, p1Id), {
-        timeout: 15_000,
-        message: 'P1 rating should change',
-      })
-      .not.toBe(ratingP1Before)
+    const [winnerAfter, loserAfter] = await Promise.all([getRating(p1, p1Id), getRating(p2, p2Id)])
+    const gain = winnerAfter - winnerBefore
+    const loss = loserAfter - loserBefore
 
-    await expect
-      .poll(async () => getRating(p2, p2Id), {
-        timeout: 15_000,
-        message: 'P2 rating should change',
-      })
-      .not.toBe(ratingP2Before)
+    expect(gain, 'winner rating should rise').toBeGreaterThan(0)
+    expect(loss, 'loser rating should fall').toBeLessThan(0)
+    // Equal K for both players makes the exchange zero-sum; the tolerance
+    // only absorbs rounding.
+    expect(Math.abs(gain + loss), `gain ${gain} and loss ${loss} should cancel out`).toBeLessThan(
+      Math.max(0.5, Math.abs(gain) * 0.05),
+    )
   })
 
   test('five ranked games unlock leaderboard', async ({ rankedPlayers }) => {
