@@ -445,6 +445,51 @@ func TestFilterMovePayload_HidesTheTile(t *testing.T) {
 	}
 }
 
+func TestRedactFinishedState_HidesEveryLossAndTheSeed(t *testing.T) {
+	// Seat 0 keeps the forgery and loses a relic: seat 0 now owns three
+	// tiles, seats 1 and 2 still own four.
+	st := appraise(t, [][]string{{R, R}, {R, R, F}, {R, R, F}}, [][]string{{R, F}, {R}, {R}}, 0, 3)
+	st = mustApply(t, st, pid(0), discard(R))
+	// The redaction also runs on a reader's filtered view.
+	for name, in := range map[string]engine.GameState{"stored": st, "own view": game.FilterState(st, pid(0))} {
+		out := game.RedactFinishedState(roundtrip(t, in))
+		if _, ok := out.Data["game_seed"]; ok {
+			t.Fatalf("%s: the seed is served", name)
+		}
+		v := wireOf(t, roundtrip(t, out))
+		if v.LastAppraisal.LostTile != "" || !v.LastAppraisal.Lost {
+			t.Fatalf("%s: last appraisal %+v", name, v.LastAppraisal)
+		}
+		if len(v.Hands[sid(0)]) != 0 || len(v.Stacks[sid(0)]) != 0 || v.TileCounts[sid(0)] != 3 || v.HandCounts[sid(0)] != 3 {
+			t.Fatalf("%s: the loser's tiles show what they lost: hand %v, counts %d/%d", name, v.Hands[sid(0)], v.TileCounts[sid(0)], v.HandCounts[sid(0)])
+		}
+	}
+	// A player who lost nothing keeps the replay's full view.
+	if v := wireOf(t, game.RedactFinishedState(st)); len(v.Hands[sid(1)]) != 4 {
+		t.Fatalf("seat 1 hand %v", v.Hands[sid(1)])
+	}
+	if wireOf(t, st).LastAppraisal.LostTile != R {
+		t.Fatal("RedactFinishedState mutated its input")
+	}
+	if out := game.RedactFinishedState(engine.GameState{Data: map[string]any{}}); len(out.Data) != 0 {
+		t.Fatalf("an undecodable state must come out empty, got %v", out.Data)
+	}
+}
+
+func TestRedactFinishedMovePayload_DropsEveryTile(t *testing.T) {
+	for _, p := range []map[string]any{place(F), add(R), discard(F)} {
+		if got := game.RedactFinishedMovePayload(p); got["tile"] != nil || got["action"] != p["action"] {
+			t.Fatalf("finished replay shows %v", got)
+		}
+		if p["tile"] == nil {
+			t.Fatal("RedactFinishedMovePayload mutated its input")
+		}
+	}
+	if got := game.RedactFinishedMovePayload(reveal(1)); got["owner"] != sid(1) {
+		t.Fatalf("reveals are public: %v", got)
+	}
+}
+
 func TestWithdraw(t *testing.T) {
 	t.Run("opening", func(t *testing.T) {
 		st, err := game.Withdraw(mustNew(t, 3), pid(0))

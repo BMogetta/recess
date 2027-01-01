@@ -10,8 +10,8 @@
   - Each dealer sees **their own crates** only: those in hand and those face down in their own stack.
   - Everyone sees, for every dealer: **crates owned**, **face-down crates in the stack**, **crates in hand** and **Authentication Seals**.
   - Every **bid and pass** is public, and so is every crate **revealed** during an appraisal.
-  - **Which crate a dealer lost** is known only to that dealer, including when it was the Cursed Forgery.
-- **Randomness:** the random crate loss is drawn on the server from a per-game seed stored in the game state, so the stored seed and the move log reproduce the game. Clients never see the seed while the game runs.
+  - **Which crate a dealer lost** is known only to that dealer, including when it was the Cursed Forgery, and stays secret after the game: the replay says only that a crate was lost.
+- **Randomness:** the random crate loss is drawn on the server from a per-game seed stored in the game state, so the stored seed and the move log reproduce the game. Clients never see the seed, during or after the game.
 
 ---
 
@@ -105,7 +105,7 @@ Eliminated dealers take no part in any phase.
 - **Failure:** the appraiser permanently loses one of their crates:
   - **Their own Cursed Forgery** stopped the appraisal: they secretly choose which crate to lose (a dialog only they see). With a single kind of crate left there is nothing to choose and it is lost at once.
   - **A rival's Cursed Forgery** stopped it: one of the appraiser's crates is lost at random, drawn on the server.
-  - Only the appraiser learns which crate was lost; everyone else learns only that a crate was lost.
+  - Only the appraiser learns which crate was lost; everyone else learns only that a crate was lost. Once the game is over nobody is told, the appraiser included.
 - Every other crate (stacked or revealed) returns to its owner's hand.
 - A dealer with no crate left is **eliminated**.
 
@@ -148,7 +148,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 1. **Simultaneous opening:** the opening is the platform's simultaneous phase. `SimultaneousPlayers` lists the live dealers who have not placed, in seat order; the state records each placement as it is applied at the reveal, so `ApplyMove` accepts the moves in any order the runtime sends them. A placement is final (the platform's commit rule); the UI asks for a crate and then a separate Place button.
 2. **Own stack revealed by the server:** revealing the own stack involves no choice, so the move that makes a dealer the appraiser also reveals their stack, top first, stopping on a forgery or at the bid. Only rival reveals are moves.
 3. **No choice, no dialog:** after the own Cursed Forgery, a dealer holding a single kind of crate (only the forgery, so one crate) loses it at once. This reveals nothing: their crates owned count is public.
-4. **Random loss:** drawn from the hidden game seed and the round, so the stored seed and the move log reproduce it; clients never receive the seed while the game runs.
+4. **Random loss:** drawn from the hidden game seed and the round, so the stored seed and the move log reproduce it; clients never receive the seed (see decision 10).
 5. **Starter choice by an eliminated dealer:** the eliminated appraiser stays seated (`players` keeps eliminated dealers) and is the current player of the `choose_starter` phase.
 6. **Identities:** seat order assigns them. Orange has no theme suit token, so the Patron's ink is a mix of the red and amber suit tokens; every identity also has its own emblem, so hue is never the only cue.
 
@@ -156,7 +156,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 7. **What each dealer sees:** their own hand and stack, every public count (crates owned, face-down stack sizes, hand sizes, seals), every bid and pass, every revealed crate, and which crate they lost themselves. Rival hands and stacks are empty in their view; `last_appraisal.lost_tile` is empty for everyone but that appraiser; the seed is dropped.
 8. **Spectators** see only public information.
 9. **Move payloads:** the `tile` of placements, adds and discards is removed for every viewer but the mover while the game runs. Validation errors never name a crate kind, and the game writes nothing to the server log.
-10. **After the game:** finished sessions are public replays on the platform, which show every move and state in full, as for every game's hidden hands. That includes which crate each dealer lost and the seed.
+10. **After the game:** finished sessions are public replays on the platform, which show every move and state in full, as for every game's hidden hands, except what the game redacts through `engine.FinishedRedactor` for every reader, players included: `last_appraisal.lost_tile` is empty, the seed is dropped, the hand and stack of a dealer who owns fewer than four crates are empty (they would show which crate is gone; the counts stay), and every `tile` is removed from move payloads (a discard names the lost crate, and a later placement would show which crate a dealer kept). Bids, passes, reveals and every public count stay, and the replay says "lost a crate" without which. The last live update a player received (the `game_over` event over the WebSocket) is still their own filtered view. Known limit: the timer's opening picks of a dealer who still owns four crates show in the replay's stacks, and the seed has 31 bits, so a game with dozens of timed-out openings could in principle let a reader search for the seed; a wider secret behind the server's random choices would close it.
 
 ### Bots
 11. **Policy, not search:** bots play a heuristic policy through `bot.Decider` on their own filtered view, so they never read a rival's crates.
@@ -170,7 +170,7 @@ One mode. The room's platform settings apply (first-mover policy, turn timer).
 13. **Strength:** one policy bot against two uniform random players wins 26 of 60 test games (a test requires at least 40%; a third is its share). In the benchmark (benchmarks/bots/README.md) the profiles rate about 60 to 100 points above the random anchor and below the greedy anchor (one move of lookahead over random playouts), which reads the round's immediate risk better. A lookahead over the policy's own playouts is the natural next step if the bots need to be stronger.
 
 ### Open questions
-1. Replays of finished sessions show which crate each dealer lost (decision 10). Hiding it after the game would need a platform rule for finished sessions.
+None.
 
 ---
 

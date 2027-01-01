@@ -91,6 +91,8 @@ func TestListGames_AllFlagsDisabled_ReturnsEmpty(t *testing.T) {
 	flags := stubFlags{m: map[string]bool{
 		"game-tictactoe-enabled":  false,
 		"game-rootaccess-enabled": false,
+		// Registered by the finished-session redaction tests.
+		"game-forgedprovenance-enabled": false,
 	}}
 	router, _ := newTestRouterWithFlags(t, flags)
 

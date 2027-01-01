@@ -627,6 +627,45 @@ func (svc *Service) FilterMovePayload(gameID string, payload map[string]any, mov
 	return pf.FilterMovePayload(payload, engine.PlayerID(mover.String()), engine.PlayerID(viewer.String()))
 }
 
+// finishedRedactor returns the game's FinishedRedactor, or nil when the game
+// is unknown or keeps no secrets after the game ends.
+func (svc *Service) finishedRedactor(gameID string) engine.FinishedRedactor {
+	game, err := svc.registry.Get(gameID)
+	if err != nil {
+		return nil
+	}
+	fr, _ := game.(engine.FinishedRedactor)
+	return fr
+}
+
+// RedactsFinished reports whether the game redacts what a finished session
+// serves (engine.FinishedRedactor). When it does not, finished states and
+// payloads are served exactly as stored.
+func (svc *Service) RedactsFinished(gameID string) bool {
+	return svc.finishedRedactor(gameID) != nil
+}
+
+// RedactFinishedState applies the game's FinishedRedactor (if any) to a state
+// served from a finished session. Games without one return state unchanged.
+func (svc *Service) RedactFinishedState(gameID string, state engine.GameState) engine.GameState {
+	fr := svc.finishedRedactor(gameID)
+	if fr == nil {
+		return state
+	}
+	return fr.RedactFinishedState(state)
+}
+
+// RedactFinishedMovePayload applies the game's FinishedRedactor (if any) to a
+// move payload served from a finished session. Games without one return
+// payload unchanged.
+func (svc *Service) RedactFinishedMovePayload(gameID string, payload map[string]any) map[string]any {
+	fr := svc.finishedRedactor(gameID)
+	if fr == nil {
+		return payload
+	}
+	return fr.RedactFinishedMovePayload(payload)
+}
+
 // GetSessionAndState returns the session, its deserialized state, and optionally
 // the game result if the session is finished.
 func (svc *Service) GetSessionAndState(ctx context.Context, sessionID uuid.UUID) (store.GameSession, engine.GameState, *store.GameResult, error) {

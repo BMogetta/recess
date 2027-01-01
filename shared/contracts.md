@@ -449,7 +449,15 @@ apply the same check while a session runs: seated players always, anyone
 else only when `spectators_allowed` would be true for them (403 otherwise,
 503 when user-service cannot answer, 500 when the room cannot be read). A
 finished session stays readable by every signed-in player, as replays are
-public (`docs/security.md`, "Session read routes").
+public (`docs/security.md`, "Session read routes"). A finished session's
+`/history` and `/events` serve every `state_after` and move payload as
+stored, and `GET /api/v1/sessions/{id}` the caller's filtered state, except
+for a game that implements `engine.FinishedRedactor`: every finished state
+and move payload of the three routes then goes through its redaction, for
+every reader. Forged Provenance uses it so a replay never says which crate a
+dealer lost (`last_appraisal.lost_tile` is empty, the hand and stack of a
+dealer who owns fewer than four crates are empty, every `tile` is removed
+from move payloads) and never carries `game_seed`.
 
 **GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
 of a room on connect. Returns the seated player IDs ordered by seat.

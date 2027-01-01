@@ -580,7 +580,11 @@ says so (instead of the room's active session).
   room's settings or blocks: replays (the replay viewer, opened from the
   game-over screen and from any player's match history) are public.
   `/history` and `/events` then return moves and events unfiltered;
-  `GET /sessions/{id}` still filters the state per caller.
+  `GET /sessions/{id}` still filters the state per caller. A game whose
+  secrets outlive the game (`engine.FinishedRedactor`, for example which
+  crate a Forged Provenance dealer lost) has every finished state and move
+  payload of the three routes passed through its redaction, for every
+  reader, players included.
 - Lookup errors fail closed: 503 when user-service cannot be read, 500 when
   the room cannot be read from Postgres.
 

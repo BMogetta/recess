@@ -57,6 +57,17 @@ type StateFilter interface {
 
 The engine calls this before sending state to each player, so opponents only see what they should. `runtime.BroadcastMove` and `runtime.BroadcastSessionStarted` both respect this — implementing it is all that's needed for per-player projection.
 
+**FinishedRedactor**: for secrets that stay secret after the game ends:
+
+```go
+type FinishedRedactor interface {
+    RedactFinishedState(state GameState) GameState
+    RedactFinishedMovePayload(payload map[string]any) map[string]any
+}
+```
+
+A finished session is a public replay: `/history` and `/events` serve every state and move payload as stored, hidden hands included. A game whose rules keep something hidden for good (which crate a Forged Provenance dealer lost, a seed that reproduces the server's random choices) implements this interface, and the platform passes every finished state and move payload of `GET /sessions/{id}`, `/history` and `/events` through it, for every reader, players included. `RedactFinishedState` gets either a stored state or a reader's `FilterState` view, so it must accept both. `RedactFinishedMovePayload` gets no state, so it removes whatever could name a secret at any point of the game. Remove everything the secret can be inferred from, not only the field that names it (Forged Provenance also empties the later hand and stack of a dealer who lost a crate). Neither may mutate its argument. Games without it replay unchanged. See `games/forgedprovenance`.
+
 **TurnTimeoutHandler** — custom behavior when a turn times out:
 
 ```go

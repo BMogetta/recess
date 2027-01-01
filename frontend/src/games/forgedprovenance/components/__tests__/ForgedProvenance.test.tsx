@@ -185,6 +185,39 @@ describe('ForgedProvenance', () => {
     expect(screen.getByTestId('fp-last-action')).not.toHaveTextContent(/Relic|Forgery\./)
   })
 
+  it('says only that a crate was lost once a finished game has hidden which', () => {
+    // A finished session serves lost_tile empty to every reader, the
+    // appraiser included, and the replay renders with no local player.
+    const f = forgedProvenanceFixture('mid')
+    f.state.last_appraisal = {
+      round: 2,
+      appraiser: f.localPlayerId,
+      bid: 3,
+      reveals: [{ owner: 'p-ada', tile: 'forgery' }],
+      success: false,
+      forgery_owner: 'p-ada',
+      lost: true,
+      lost_tile: '',
+      eliminated: false,
+    }
+    for (const viewer of [f.localPlayerId, '']) {
+      const { unmount } = render(
+        <ForgedProvenance
+          state={f.state}
+          currentPlayerId=''
+          localPlayerId={viewer}
+          onMove={vi.fn()}
+          disabled={true}
+          isOver={true}
+          players={f.players}
+        />,
+      )
+      expect(screen.getByTestId('fp-last-action')).toHaveTextContent(/lost a crate\./)
+      expect(screen.getByTestId('fp-last-action')).not.toHaveTextContent(/Relic|Only you know/)
+      unmount()
+    }
+  })
+
   it('lets an eliminated appraiser choose the next starter', async () => {
     const user = userEvent.setup()
     const { onMove } = renderFixture('myTurn', s => {
