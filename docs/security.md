@@ -175,6 +175,16 @@ and returns to the app once a retry succeeds. The GitHub callback's
 `/?error=signing_unavailable` shows the same message on the login page
 (`requireAuth` keeps the known sign-in error codes on its redirect there).
 
+Every other failure of the GitHub callback also redirects to `/?error=<code>`
+(never a bare error page), and the login page explains each code in English
+and Spanish (`LOGIN_ERROR_CODES` in `frontend/src/lib/authGuards.ts`):
+`invalid_state` (missing, expired or mismatched state cookie),
+`access_denied` (the player cancelled GitHub's consent screen),
+`github_unavailable` (GitHub refused the code or did not answer),
+`email_unverified` (no verified primary email on the GitHub account),
+`email_not_allowed` (not on the allow list, its own page), `account_banned`,
+`internal_error` and `signing_unavailable`.
+
 Monitoring: `recess_auth_token_signings_total{result}` counts every
 signature on sign-in and refresh by outcome: `signed`, `failed` (the signer
 returned an error) and `unavailable` (the pre-flight check refused). The
@@ -360,11 +370,21 @@ either way. Revoking also publishes
 `player.session.revoked` so ws-gateway closes the family's sockets (see
 "WebSocket Gateway").
 
-Logout (`POST /auth/logout`) revokes the family named by the access token's
-`sid` claim. The refresh cookie never reaches that path, so the claim is the
-only way to find the family. The access token only needs a valid signature:
-an expired one still logs out. Other tabs of the same browser share the
-cookies and so the family: they are signed out too. Other devices are not.
+Logout (`POST /auth/logout`, or `POST /auth/refresh/logout`, which the app
+calls) revokes the family named by the access token's `sid` claim. The
+access token only needs a valid signature: an expired one still logs out.
+When it does not verify at all (its key was rotated out of
+`JWT_PUBLIC_KEYS`, or the cookie is gone), logout finds the family through
+the refresh cookie instead. That cookie is scoped to `Path=/auth/refresh`,
+which is why the app posts to `/auth/refresh/logout`. A request with
+neither a verifiable token nor a refresh cookie gets 401 and changes
+nothing, so a cross-site post cannot log anyone out (it carries neither the
+Lax access cookie nor the Strict refresh cookie). A refresh cookie whose
+family is already gone still clears the cookies. A failure to revoke
+answers 500 and keeps the cookies; the app then stays signed in and says
+the logout failed instead of leaving a usable session behind. Other tabs of
+the same browser share the cookies and so the family: they are signed out
+too. Other devices are not.
 
 A ban revokes every family of the player, denylists them and disconnects
 all their WebSockets (`player.banned` -> auth-service ->
@@ -828,7 +848,7 @@ Layers:
 
    | Route | Why no per-caller limit |
    |---|---|
-   | auth-service `POST /auth/refresh`, `POST /auth/logout` | No authenticated caller in context; Traefik's per-IP auth limit applies |
+   | auth-service `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/refresh/logout` | No authenticated caller in context; Traefik's per-IP auth limit applies |
    | auth-service `POST /auth/bot-login` | Internal only, gated by the bot service secret |
    | game-server `POST .../debug/load-state`, `.../debug/load-scenario` | Mounted only with `TEST_MODE` or `ALLOW_DEBUG_SCENARIOS` |
    | match-service `DELETE /api/v1/queue/players/{id}/state` | Test-only reset, 404 unless `TEST_MODE=true` |

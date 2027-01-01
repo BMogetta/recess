@@ -12,9 +12,10 @@ import (
 // with the reason. Every other POST, PUT, PATCH or DELETE route must carry
 // an ActorLimiter middleware (docs/security.md, Rate Limiting).
 var rateLimitExempt = map[string]string{
-	"POST /auth/refresh":   "no authenticated caller yet (the access token may be expired); Traefik's per-IP auth limit applies",
-	"POST /auth/logout":    "no authenticated caller in context (it verifies the token itself); Traefik's per-IP auth limit applies",
-	"POST /auth/bot-login": "internal only (not routed by Traefik, refused through a proxy) and gated by the bot service secret",
+	"POST /auth/refresh":        "no authenticated caller yet (the access token may be expired); Traefik's per-IP auth limit applies",
+	"POST /auth/logout":         "no authenticated caller in context (it verifies the token itself); Traefik's per-IP auth limit applies",
+	"POST /auth/refresh/logout": "the same logout on the refresh cookie path; Traefik's per-IP auth limit applies",
+	"POST /auth/bot-login":      "internal only (not routed by Traefik, refused through a proxy) and gated by the bot service secret",
 }
 
 func TestWriteRoutesAreRateLimited(t *testing.T) {

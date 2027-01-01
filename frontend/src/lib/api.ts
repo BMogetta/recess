@@ -571,7 +571,21 @@ export const auth = {
       await authGet('/auth/me/capabilities'),
       '/auth/me/capabilities',
     ),
-  logout: () => fetch('/auth/logout', { method: 'POST', credentials: 'include' }),
+  /**
+   * Signs out and says whether it worked. Posted on the refresh cookie's
+   * path so the browser sends that cookie too: auth-service falls back to it
+   * when the access token no longer verifies (a rotated key). A 401 means
+   * there was no session to end, which also counts as signed out; a network
+   * error or a 5xx leaves the session in place.
+   */
+  logout: async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/auth/refresh/logout', { method: 'POST', credentials: 'include' })
+      return res.ok || res.status === 401
+    } catch {
+      return false
+    }
+  },
   loginUrl: '/auth/github',
 }
 

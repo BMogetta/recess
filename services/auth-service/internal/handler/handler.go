@@ -230,16 +230,46 @@ func (h *Handler) HandleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, githubAuthURL+"?"+q.Encode(), http.StatusTemporaryRedirect)
 }
 
-// HandleGitHubCallback handles the OAuth callback from GitHub.
+// Sign-in error codes the GitHub callback redirects with (/?error=<code>).
+// The login page explains each one (frontend LOGIN_ERROR_CODES), so a new
+// code needs its message there too.
+const (
+	// ErrCodeInvalidState: the state cookie is missing, expired, forged or
+	// does not match (a stale consent page, another browser).
+	ErrCodeInvalidState = "invalid_state"
+	// ErrCodeAccessDenied: the player cancelled GitHub's consent screen.
+	ErrCodeAccessDenied = "access_denied"
+	// ErrCodeGitHubUnavailable: GitHub refused the code or did not answer.
+	ErrCodeGitHubUnavailable = "github_unavailable"
+	// ErrCodeEmailUnverified: the GitHub account has no verified primary
+	// email, which the allow list needs.
+	ErrCodeEmailUnverified = "email_unverified"
+	// ErrCodeEmailNotAllowed: the email is not on the allow list.
+	ErrCodeEmailNotAllowed = "email_not_allowed"
+	// ErrCodeAccountBanned: the player has an active ban.
+	ErrCodeAccountBanned = "account_banned"
+	// ErrCodeInternal: a database or other internal failure.
+	ErrCodeInternal = "internal_error"
+)
+
+// redirectLoginError ends the browser sign-in flow on the login page with an
+// error code it explains.
+func redirectLoginError(w http.ResponseWriter, r *http.Request, code string) {
+	http.Redirect(w, r, "/?error="+code, http.StatusTemporaryRedirect)
+}
+
+// HandleGitHubCallback handles the OAuth callback from GitHub. Every failure
+// redirects to the login page with an error code (redirectLoginError), never
+// a bare error page: the player lands here in the browser.
 func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	stateCookie, err := r.Cookie(oauthStateCookie)
 	if err != nil {
-		http.Error(w, "invalid oauth state", http.StatusBadRequest)
+		redirectLoginError(w, r, ErrCodeInvalidState)
 		return
 	}
 	state, verifier, err := decodeOAuthState(h.keys.OAuthState, stateCookie.Value, time.Now())
 	if err != nil || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
-		http.Error(w, "invalid oauth state", http.StatusBadRequest)
+		redirectLoginError(w, r, ErrCodeInvalidState)
 		return
 	}
 	// Clear the state cookie with the same attributes it was set with.
@@ -252,44 +282,54 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 	})
 
+	ctx := r.Context()
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		http.Error(w, "missing code", http.StatusBadRequest)
+		// GitHub redirects with error=access_denied, and no code, when the
+		// player cancels the consent screen.
+		if r.URL.Query().Get("error") == ErrCodeAccessDenied {
+			redirectLoginError(w, r, ErrCodeAccessDenied)
+			return
+		}
+		slog.WarnContext(ctx, "auth: callback without code", "github_error", r.URL.Query().Get("error"))
+		redirectLoginError(w, r, ErrCodeGitHubUnavailable)
 		return
 	}
-
-	ctx := r.Context()
 
 	accessToken, err := exchangeCode(ctx, h.clientID, h.clientSecret, code, verifier)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: exchange code", "error", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
+		redirectLoginError(w, r, ErrCodeGitHubUnavailable)
 		return
 	}
 
 	ghUser, err := fetchGitHubUser(ctx, accessToken)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: fetch github user", "error", err)
-		http.Error(w, "failed to fetch user", http.StatusBadGateway)
+		redirectLoginError(w, r, ErrCodeGitHubUnavailable)
 		return
 	}
 
 	email, err := fetchPrimaryEmail(ctx, accessToken)
+	if errors.Is(err, errNoVerifiedEmail) {
+		redirectLoginError(w, r, ErrCodeEmailUnverified)
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: fetch email", "error", err)
-		http.Error(w, "failed to fetch email", http.StatusBadGateway)
+		redirectLoginError(w, r, ErrCodeGitHubUnavailable)
 		return
 	}
 
 	allowed, err := h.store.IsEmailAllowed(ctx, email)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: check email", "error", err)
-		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
+		redirectLoginError(w, r, ErrCodeInternal)
 		return
 	}
 	if !allowed {
 		slog.WarnContext(ctx, "auth: email not allowed", "email", maskEmail(email))
-		http.Redirect(w, r, "/?error=email_not_allowed", http.StatusTemporaryRedirect)
+		redirectLoginError(w, r, ErrCodeEmailNotAllowed)
 		return
 	}
 
@@ -306,14 +346,14 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: upsert identity", "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		redirectLoginError(w, r, ErrCodeInternal)
 		return
 	}
 
 	player, err := h.store.GetPlayer(ctx, identity.PlayerID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: get player", "player_id", identity.PlayerID, "error", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		redirectLoginError(w, r, ErrCodeInternal)
 		return
 	}
 
@@ -322,22 +362,22 @@ func (h *Handler) HandleGitHubCallback(w http.ResponseWriter, r *http.Request) {
 	banned, err := h.store.CheckActiveBan(ctx, player.ID)
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: check ban on login", "player_id", player.ID, "error", err)
-		http.Redirect(w, r, "/?error=internal_error", http.StatusTemporaryRedirect)
+		redirectLoginError(w, r, ErrCodeInternal)
 		return
 	}
 	if banned {
 		slog.WarnContext(ctx, "auth: login refused for banned player", "player_id", player.ID)
-		http.Redirect(w, r, "/?error=account_banned", http.StatusTemporaryRedirect)
+		redirectLoginError(w, r, ErrCodeAccountBanned)
 		return
 	}
 
 	if err := h.startFamily(w, r, player); err != nil {
 		slog.ErrorContext(ctx, "auth: start session", "player_id", player.ID, "error", err)
-		code := "internal_error"
+		code := ErrCodeInternal
 		if errors.Is(err, errSigningUnavailable) {
 			code = ErrCodeSigningUnavailable
 		}
-		http.Redirect(w, r, "/?error="+code, http.StatusTemporaryRedirect)
+		redirectLoginError(w, r, code)
 		return
 	}
 	http.Redirect(w, r, "/", http.StatusTemporaryRedirect)
@@ -416,40 +456,82 @@ func (h *Handler) HandleCapabilities(w http.ResponseWriter, r *http.Request) {
 
 // HandleLogout revokes the refresh token family and clears both cookies.
 //
-// POST /auth/logout: mounted without the auth middleware. The refresh cookie
-// is path-scoped to /auth/refresh, so the browser never sends it here: the
-// family to revoke comes from the access token's sid claim instead. The
-// token only needs a valid signature, not to be unexpired, so a player idle
-// past the access TTL can still log out. A request with no valid token gets
-// 401 and leaves the cookies alone, so a cross-site form post (which carries
-// no SameSite=Lax cookie) cannot log anyone out.
+// POST /auth/logout and POST /auth/refresh/logout: mounted without the auth
+// middleware. The family to revoke comes from the access token's sid claim.
+// The token only needs a valid signature, not to be unexpired, so a player
+// idle past the access TTL can still log out.
+//
+// When the access token cannot be verified (its key was rotated out of
+// JWT_PUBLIC_KEYS, or it is missing), the family comes from the refresh
+// cookie instead. That cookie is path-scoped to /auth/refresh, so the
+// browser sends it only to /auth/refresh/logout, which is the path the app
+// calls. A request with neither gets 401 and leaves the cookies alone, so a
+// cross-site form post cannot log anyone out: it carries no SameSite=Lax
+// access cookie on a POST and never the SameSite=Strict refresh cookie.
+//
+// A failure to revoke answers 500 and keeps the cookies, so the client
+// does not believe it signed out while the family stays usable.
 //
 // The family's access tokens go on the session denylist and its sockets are
 // closed (player.session.revoked), so other tabs of the same browser, which
 // share the cookies, are signed out too; other devices are not.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	c, err := r.Cookie(middleware.CookieName)
-	if err != nil {
+	fam, found, err := h.logoutFamily(r)
+	if errors.Is(err, errNoSession) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	claims, err := h.keys.Verifier.VerifyIgnoringExpiry(c.Value)
 	if err != nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		slog.ErrorContext(ctx, "auth: find family on logout", "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	if sessionID, err := uuid.Parse(claims.SessionID); err == nil {
-		revoked, err := h.store.RevokeFamily(ctx, sessionID, claims.PlayerID, RevokeReasonLogout)
+	if found {
+		revoked, err := h.store.RevokeFamily(ctx, fam.SessionID, fam.PlayerID, RevokeReasonLogout)
 		if err != nil {
-			slog.ErrorContext(ctx, "auth: revoke family on logout", "session_id", sessionID, "error", err)
+			slog.ErrorContext(ctx, "auth: revoke family on logout", "session_id", fam.SessionID, "error", err)
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
 		}
 		if revoked {
-			h.announceRevoked(ctx, claims.PlayerID, []uuid.UUID{sessionID}, RevokeReasonLogout)
+			h.announceRevoked(ctx, fam.PlayerID, []uuid.UUID{fam.SessionID}, RevokeReasonLogout)
 		}
 	}
 	authjwt.ClearAllCookies(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// errNoSession means a logout request names no session of this browser.
+var errNoSession = errors.New("no session to log out")
+
+// logoutFamily finds the family a logout revokes: the access token's sid,
+// else the refresh cookie's family. found is false when the request proves
+// a session (a valid token or a refresh cookie) but there is nothing active
+// to revoke (a token without sid, an unknown or already revoked family);
+// the cookies are still cleared then.
+func (h *Handler) logoutFamily(r *http.Request) (fam RefreshFamily, found bool, err error) {
+	if c, err := r.Cookie(middleware.CookieName); err == nil {
+		if claims, err := h.keys.Verifier.VerifyIgnoringExpiry(c.Value); err == nil {
+			sessionID, err := uuid.Parse(claims.SessionID)
+			if err != nil {
+				return RefreshFamily{}, false, nil
+			}
+			return RefreshFamily{SessionID: sessionID, PlayerID: claims.PlayerID}, true, nil
+		}
+	}
+	c, err := r.Cookie(middleware.RefreshCookieName)
+	if err != nil || c.Value == "" {
+		return RefreshFamily{}, false, errNoSession
+	}
+	fam, err = h.store.FindRefreshFamily(r.Context(), hashRefreshToken(c.Value))
+	if errors.Is(err, ErrRefreshTokenUnknown) || errors.Is(err, ErrFamilyInactive) {
+		return RefreshFamily{}, false, nil
+	}
+	if err != nil {
+		return RefreshFamily{}, false, err
+	}
+	return fam, true, nil
 }
 
 // HandleRefresh exchanges the refresh token for a new access + refresh pair

@@ -16,6 +16,10 @@ func (h *Handler) Mount(r chi.Router, authMW func(http.Handler) http.Handler, sc
 		r.Get("/github/callback", h.HandleGitHubCallback)
 		r.Post("/refresh", h.HandleRefresh) // No auth middleware — access token may be expired
 		r.Post("/logout", h.HandleLogout)   // Verifies the access token itself, expired or not
+		// The same logout on the refresh cookie's path, so the browser sends
+		// that cookie too: the fallback when the access token cannot be
+		// verified (key rotated out).
+		r.Post("/refresh/logout", h.HandleLogout)
 		r.With(authMW).Get("/me", h.HandleMe)
 		r.With(authMW).Get("/me/capabilities", h.HandleCapabilities)
 

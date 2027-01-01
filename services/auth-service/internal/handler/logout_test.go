@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -263,5 +265,104 @@ func TestLogout_DenylistsTheAccessToken(t *testing.T) {
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	if r.StatusCode != http.StatusUnauthorized || body["error"] != "session_revoked" {
 		t.Fatalf("/auth/me after logout: %d %v, want 401 session_revoked", r.StatusCode, body)
+	}
+}
+
+// After a key rotation the access token no longer verifies. Logout through
+// the refresh cookie path still finds and revokes the family, so the player
+// does not refresh straight back in.
+func TestLogout_FallsBackToRefreshFamilyAfterKeyRotation(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	sessID, refresh := st.newFamily(t, playerID)
+	srv, client, rdb := newAuthServerWithDenylist(t, st)
+
+	rotatedOut := tokentest.New(t).Sign(t, tokentest.Claims(playerID, "player"))
+	resp := post(t, client, srv.URL+"/auth/refresh/logout",
+		&http.Cookie{Name: middleware.CookieName, Value: rotatedOut},
+		&http.Cookie{Name: middleware.RefreshCookieName, Value: refresh})
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: got %d, want 204", resp.StatusCode)
+	}
+	if st.familyActive(sessID) {
+		t.Fatal("family still active after logout")
+	}
+	if ok, err := middleware.NewRedisDenylist(rdb).IsRevoked(context.Background(), sessID.String()); err != nil || !ok {
+		t.Errorf("family not denylisted (ok=%v err=%v)", ok, err)
+	}
+	if rec := refreshWith(newHandler(st), refresh); rec.Code != http.StatusUnauthorized {
+		t.Errorf("refresh after logout: got %d, want 401", rec.Code)
+	}
+}
+
+// The refresh path also accepts a valid access token, like /auth/logout.
+func TestLogout_RefreshPathWithValidAccessToken(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	sessID, _ := st.newFamily(t, playerID)
+	srv, client := newAuthServer(t, st)
+
+	resp := post(t, client, srv.URL+"/auth/refresh/logout",
+		&http.Cookie{Name: middleware.CookieName, Value: expiredToken(t, playerID, sessID)})
+	if resp.StatusCode != http.StatusNoContent || st.familyActive(sessID) {
+		t.Fatalf("logout: status %d, family active %v", resp.StatusCode, st.familyActive(sessID))
+	}
+}
+
+// A refresh cookie of a family that is already gone still signs the browser
+// out: there is nothing to revoke, and the cookies are cleared.
+func TestLogout_StaleRefreshCookieClearsCookies(t *testing.T) {
+	st := newMockStore()
+	srv, client := newAuthServer(t, st)
+
+	resp := post(t, client, srv.URL+"/auth/refresh/logout",
+		&http.Cookie{Name: middleware.RefreshCookieName, Value: "unknown-token"})
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: got %d, want 204", resp.StatusCode)
+	}
+	if len(resp.Cookies()) != 2 {
+		t.Fatalf("expected both cookies cleared, got %d", len(resp.Cookies()))
+	}
+}
+
+// A failure to find or revoke the family answers 500 and keeps the cookies,
+// so the client does not believe it signed out.
+func TestLogout_StoreErrorKeepsCookies(t *testing.T) {
+	dbDown := errors.New("conn refused")
+	for name, fail := range map[string]func(*mockStore){
+		"find family":   func(m *mockStore) { m.findErr = dbDown },
+		"revoke family": func(m *mockStore) { m.revokeErr = dbDown },
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := newMockStore()
+			playerID := uuid.New()
+			sessID, refresh := st.newFamily(t, playerID)
+			fail(st)
+			srv, client := newAuthServer(t, st)
+
+			resp := post(t, client, srv.URL+"/auth/refresh/logout",
+				&http.Cookie{Name: middleware.RefreshCookieName, Value: refresh})
+			if resp.StatusCode != http.StatusInternalServerError || len(resp.Cookies()) != 0 {
+				t.Fatalf("status %d, %d Set-Cookie; want 500 and none", resp.StatusCode, len(resp.Cookies()))
+			}
+			if !st.familyActive(sessID) {
+				t.Fatal("family revoked although logout failed")
+			}
+		})
+	}
+}
+
+// A token without a sid claim names no family: logout still clears cookies.
+func TestLogout_TokenWithoutSessionID(t *testing.T) {
+	st := newMockStore()
+	srv, client := newAuthServer(t, st)
+	claims := tokentest.Claims(uuid.New(), "player")
+	claims.SessionID = ""
+	tok := testIssuer.Sign(t, claims)
+
+	resp := post(t, client, srv.URL+"/auth/logout", &http.Cookie{Name: middleware.CookieName, Value: tok})
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: got %d, want 204", resp.StatusCode)
 	}
 }

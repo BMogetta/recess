@@ -53,7 +53,34 @@
     "signingUnavailableDesc": "Sign-in is temporarily unavailable. Try again in a few minutes.",
     "signingUnavailableResume": "Your session is still valid. This page keeps retrying and takes you back in once sign-in works again.",
     "signingUnavailableNotice": "Sign-in is temporarily unavailable. You are still signed in; retrying in the background.",
-    "signingRestored": "Sign-in is available again."
+    "signingRestored": "Sign-in is available again.",
+    "logoutFailed": "Could not log out. Check your connection and try again.",
+    "loginErrors": {
+      "invalid_state": {
+        "title": "SIGN-IN EXPIRED",
+        "desc": "The sign-in link expired or was opened in another browser. Start again from this page."
+      },
+      "access_denied": {
+        "title": "SIGN-IN CANCELLED",
+        "desc": "You cancelled the GitHub authorization. Continue with GitHub to try again."
+      },
+      "github_unavailable": {
+        "title": "GITHUB UNAVAILABLE",
+        "desc": "GitHub did not complete the sign-in. Try again in a few minutes."
+      },
+      "email_unverified": {
+        "title": "EMAIL NOT VERIFIED",
+        "desc": "Your GitHub account has no verified primary email. Verify it in your GitHub email settings, then try again."
+      },
+      "account_banned": {
+        "title": "ACCOUNT SUSPENDED",
+        "desc": "This account is suspended and cannot sign in while the suspension lasts."
+      },
+      "internal_error": {
+        "title": "SIGN-IN FAILED",
+        "desc": "Something went wrong on our side. Try again in a few minutes."
+      }
+    }
   },
   "settings": {
     "title": "Settings",

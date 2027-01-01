@@ -6,7 +6,16 @@ import type { PlayerRole } from './api'
  * Sign-in errors auth-service reports with a redirect to /?error=<code>. The
  * login page explains them, so the redirect to /login keeps the code.
  */
-export const LOGIN_ERROR_CODES = ['email_not_allowed', 'signing_unavailable'] as const
+export const LOGIN_ERROR_CODES = [
+  'email_not_allowed',
+  'signing_unavailable',
+  'invalid_state',
+  'access_denied',
+  'github_unavailable',
+  'email_unverified',
+  'account_banned',
+  'internal_error',
+] as const
 export type LoginErrorCode = (typeof LOGIN_ERROR_CODES)[number]
 
 export function isLoginErrorCode(value: unknown): value is LoginErrorCode {

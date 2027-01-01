@@ -70,6 +70,32 @@ describe('Login', () => {
     )
   })
 
+  it.each([
+    ['invalid_state', 'SIGN-IN EXPIRED', 'INICIO DE SESIÓN CADUCADO'],
+    ['access_denied', 'SIGN-IN CANCELLED', 'INICIO DE SESIÓN CANCELADO'],
+    ['github_unavailable', 'GITHUB UNAVAILABLE', 'GITHUB NO DISPONIBLE'],
+    ['email_unverified', 'EMAIL NOT VERIFIED', 'EMAIL SIN VERIFICAR'],
+    ['account_banned', 'ACCOUNT SUSPENDED', 'CUENTA SUSPENDIDA'],
+    ['internal_error', 'SIGN-IN FAILED', 'ERROR AL INICIAR SESIÓN'],
+  ])('explains error=%s in English and Spanish', async (code, en, es) => {
+    setLocation(`?error=${code}`)
+    const { unmount } = render(<Login />)
+    expect(screen.getByTestId('login-error')).toHaveTextContent(en)
+    expect(screen.queryByTestId('login-signing-unavailable')).toBeNull()
+    expect(screen.getByRole('button', { name: /Continue with GitHub/ })).toBeInTheDocument()
+    unmount()
+
+    await i18n.changeLanguage('es')
+    render(<Login />)
+    expect(screen.getByTestId('login-error')).toHaveTextContent(es)
+  })
+
+  it('shows nothing for an unknown error code', () => {
+    setLocation('?error=<script>')
+    render(<Login />)
+    expect(screen.queryByTestId('login-error')).toBeNull()
+  })
+
   it('keeps showing the access denied page for email_not_allowed', () => {
     setLocation('?error=email_not_allowed')
     render(<Login />)
