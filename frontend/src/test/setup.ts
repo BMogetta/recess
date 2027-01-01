@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import '@/lib/i18n'
 
 // Node 22+ ships its own experimental `localStorage` global. Without

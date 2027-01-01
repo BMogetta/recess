@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rooms } from '@/features/room/api'
 import { players } from '@/lib/api'
 import type { RoomMessage, RoomPlayer } from '@/lib/schema-generated.zod'
-import type { GatewaySocket, WsEvent } from '@/lib/ws'
+import type { GatewaySocket, WsEvent, WsPayloadChatMessage } from '@/lib/ws'
 import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { defaultAvatarSpec } from '@/ui/avatar'
@@ -59,6 +59,20 @@ vi.mock('@/ui/Toast', () => ({
 type Listener = (event: WsEvent) => void
 
 function message(overrides?: Partial<RoomMessage>): RoomMessage {
+  return {
+    message_id: 'msg-1',
+    room_id: 'room-1',
+    player_id: 'p1',
+    content: 'hello there',
+    reported: false,
+    hidden: false,
+    timestamp: new Date().toISOString(),
+    ...overrides,
+  }
+}
+
+// The WS payload carries no avatar and no null gif, unlike the REST message.
+function liveMessage(overrides?: Partial<WsPayloadChatMessage>): WsPayloadChatMessage {
   return {
     message_id: 'msg-1',
     room_id: 'room-1',
@@ -135,7 +149,7 @@ describe('ChatPopover own messages', () => {
     send('hello there')
 
     await waitFor(() => expect(playUiSound).toHaveBeenCalledWith('chat_send'))
-    emit({ type: 'chat_message', payload: message() })
+    emit({ type: 'chat_message', payload: liveMessage() })
     expect(playUiSound).toHaveBeenCalledTimes(1)
   })
 
@@ -145,7 +159,7 @@ describe('ChatPopover own messages', () => {
 
     send('hello there')
     await screen.findByText('hello there')
-    emit({ type: 'chat_message', payload: message() })
+    emit({ type: 'chat_message', payload: liveMessage() })
 
     expect(screen.getAllByText('hello there')).toHaveLength(1)
   })
@@ -178,7 +192,7 @@ describe('ChatPopover author avatars', () => {
     // Live messages carry no avatar; the author is in the room's list without one.
     emit({
       type: 'chat_message',
-      payload: message({ message_id: 'm-live', player_id: 'p3', content: 'live' }),
+      payload: liveMessage({ message_id: 'm-live', player_id: 'p3', content: 'live' }),
     })
     await screen.findByText('live')
     expect(screen.getByTestId('avatar-p3')).toHaveAttribute(
@@ -273,7 +287,7 @@ describe('ChatPopover resync on room subscription', () => {
     )
     emit({ type: 'room_subscribed', payload: { room_id: 'room-1', spectator: false } })
     await waitFor(() => expect(rooms.messages).toHaveBeenCalledTimes(2))
-    emit({ type: 'chat_message', payload: message({ content: 'live during resync' }) })
+    emit({ type: 'chat_message', payload: liveMessage({ content: 'live during resync' }) })
     await screen.findByText('live during resync')
 
     answer({ items: [], total: 0 })

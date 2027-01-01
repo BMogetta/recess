@@ -52,11 +52,14 @@ describe('useCaptures', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
 
+  type Props = { posts: Post[]; claim?: number }
+
   function setup(animate = true, lastClaim?: number) {
+    const initialProps: Props = { posts: board(), claim: lastClaim }
     return renderHook(
-      ({ posts, claim }: { posts: Post[]; claim?: number }) =>
+      ({ posts, claim }: Props) =>
         useCaptures(posts, { lastClaim: claim, animate, durationMs: 900 }),
-      { initialProps: { posts: board(), claim: lastClaim } },
+      { initialProps },
     )
   }
 
