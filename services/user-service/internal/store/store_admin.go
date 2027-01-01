@@ -299,7 +299,7 @@ func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole 
 // concurrent mass revocations of one player queue instead of deadlocking
 // on player_sessions rows.
 func revokeSessionsByEmail(ctx context.Context, tx pgx.Tx, email string) ([]RevokedSessions, error) {
-	rows, err := tx.Query(ctx,
+	players, err := queryRows(ctx, tx, pgx.RowTo[uuid.UUID],
 		`SELECT p.id FROM players p
 		 WHERE p.id IN (
 		     SELECT player_id FROM oauth_identities
@@ -312,28 +312,38 @@ func revokeSessionsByEmail(ctx context.Context, tx pgx.Tx, email string) ([]Revo
 	if err != nil {
 		return nil, fmt.Errorf("RemoveAllowedEmail: lock players: %w", err)
 	}
-	players, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	type family struct {
+		PlayerID  uuid.UUID
+		SessionID uuid.UUID
+	}
+	families, err := queryRows(ctx, tx, pgx.RowToStructByPos[family],
+		`UPDATE player_sessions SET revoked_at = NOW(), revoked_reason = 'invite_removed'
+		 WHERE player_id = ANY($1) AND revoked_at IS NULL
+		 RETURNING player_id, id`,
+		players,
+	)
 	if err != nil {
-		return nil, fmt.Errorf("RemoveAllowedEmail: lock players: %w", err)
+		return nil, fmt.Errorf("RemoveAllowedEmail: revoke sessions: %w", err)
 	}
 	var revoked []RevokedSessions
 	for _, playerID := range players {
-		rows, err := tx.Query(ctx,
-			`UPDATE player_sessions SET revoked_at = NOW(), revoked_reason = 'invite_removed'
-			 WHERE player_id = $1 AND revoked_at IS NULL
-			 RETURNING id`,
-			playerID,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("RemoveAllowedEmail: revoke sessions: %w", err)
+		rs := RevokedSessions{PlayerID: playerID}
+		for _, f := range families {
+			if f.PlayerID == playerID {
+				rs.SessionIDs = append(rs.SessionIDs, f.SessionID)
+			}
 		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-		if err != nil {
-			return nil, fmt.Errorf("RemoveAllowedEmail: revoke sessions: %w", err)
-		}
-		if len(ids) > 0 {
-			revoked = append(revoked, RevokedSessions{PlayerID: playerID, SessionIDs: ids})
+		if len(rs.SessionIDs) > 0 {
+			revoked = append(revoked, rs)
 		}
 	}
 	return revoked, nil
+}
+
+// queryRows runs a query and collects every row. pgx returns usable Rows
+// even when Query fails, carrying the error, so CollectRows reports a query
+// error and a row error alike.
+func queryRows[T any](ctx context.Context, tx pgx.Tx, fn pgx.RowToFunc[T], sql string, args ...any) ([]T, error) {
+	rows, _ := tx.Query(ctx, sql, args...)
+	return pgx.CollectRows(rows, fn)
 }

@@ -1618,6 +1618,36 @@ func TestRemoveAllowedEmail_RevokesHolderSessions(t *testing.T) {
 	}
 }
 
+// A failed revocation rolls the removal back: the invite never disappears
+// while its holder stays signed in.
+func TestRemoveAllowedEmail_RevocationFailureKeepsInvite(t *testing.T) {
+	for name, revoke := range map[string]string{
+		"lock players":    `REVOKE SELECT ON oauth_identities FROM svc_user`,
+		"revoke sessions": `REVOKE UPDATE ON player_sessions FROM svc_user`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t)
+			ctx := context.Background()
+			inviter := env.seedPlayer(t, "admin")
+			if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+				Email: "kept@example.com", Role: store.RolePlayer, InvitedBy: &inviter,
+			}, auditBy(inviter)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := env.pool.Exec(ctx, revoke); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := env.store.RemoveAllowedEmail(ctx, "kept@example.com", store.RolePlayer, auditBy(inviter)); err == nil {
+				t.Fatal("expected an error")
+			}
+			if emails, _ := env.store.ListAllowedEmails(ctx); len(emails) != 1 {
+				t.Errorf("the invite must stay after a failed revocation, got %+v", emails)
+			}
+		})
+	}
+}
+
 func TestRemoveAllowedEmailNotFound(t *testing.T) {
 	env := newTestEnv(t)
 	_, err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner, auditBy(uuid.New()))
