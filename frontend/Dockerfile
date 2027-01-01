@@ -14,6 +14,9 @@ ENV VITE_TEST_MODE=$VITE_TEST_MODE
 ARG VITE_APP_VERSION=
 ENV VITE_APP_VERSION=$VITE_APP_VERSION
 RUN npm run build
+# Pre-compress the hashed JS and CSS next to the originals (-k keeps them for
+# clients without gzip); nginx serves the .gz copies with gzip_static.
+RUN find dist/assets -type f \( -name '*.js' -o -name '*.css' \) -exec gzip -9 -k {} +
 
 FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 # The base digest lags Alpine security fixes; upgrade so Trivy sees patched packages.
