@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.6.0-alpha.1...ws-gateway-v0.6.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **shared:** check request origin, gate test mode by ENV and refuse NUL text ([#1004](https://github.com/BMogetta/recess/issues/1004)) ([0a0ade4](https://github.com/BMogetta/recess/commit/0a0ade4766814de3f6ca3da2f053a725dbfe6ab2))
+* **shared:** stop gRPC clients waiting on the DNS TXT lookup ([#1019](https://github.com/BMogetta/recess/issues/1019)) ([a91ec67](https://github.com/BMogetta/recess/commit/a91ec670792bc32f5d96a5ad76f995e49f7fa5cc))
+* **ws-gateway:** throttle client messages and tighten the CSP ([#1005](https://github.com/BMogetta/recess/issues/1005)) ([3e25091](https://github.com/BMogetta/recess/commit/3e250918e74a7822580ff05ec176dfbf74d9898b))
+
 ## [0.6.0-alpha.1](https://github.com/BMogetta/recess/compare/ws-gateway-v0.5.1-alpha.1...ws-gateway-v0.6.0-alpha.1) (2027-01-01)
 
 

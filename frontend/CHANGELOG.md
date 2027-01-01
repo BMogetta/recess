@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.11.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.10.0-alpha.1...frontend-v0.11.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **frontend:** add a private notepad to the game table ([#1001](https://github.com/BMogetta/recess/issues/1001)) ([6d547b8](https://github.com/BMogetta/recess/commit/6d547b831f62e1b694d304f79625a2c724bdf614))
+* **frontend:** pick target players by clicking their seat ([#1011](https://github.com/BMogetta/recess/issues/1011)) ([12050af](https://github.com/BMogetta/recess/commit/12050af458d028d8e9d920391de7b0ebbaebd990))
+* **game-server:** announce public guesses and declarations beside the seat ([#1008](https://github.com/BMogetta/recess/issues/1008)) ([f9ff77d](https://github.com/BMogetta/recess/commit/f9ff77d4de5826ccc162587c03c70ae9db69e0bd))
+* **game-server:** keep private reveals in a dialog until dismissed ([#1000](https://github.com/BMogetta/recess/issues/1000)) ([b43d1d4](https://github.com/BMogetta/recess/commit/b43d1d44ce8a0e3168f5e4ffa8431fe9b988b81e))
+
+
+### Bug Fixes
+
+* bound and validate chat, settings and report input ([#1016](https://github.com/BMogetta/recess/issues/1016)) ([74e53b4](https://github.com/BMogetta/recess/commit/74e53b4d0e2bc9f6b4046d944806158ab12631db))
+* **game-server:** return only what the caller may see and bound room and move input ([#1003](https://github.com/BMogetta/recess/issues/1003)) ([3d77f20](https://github.com/BMogetta/recess/commit/3d77f20416014db2daadaf4eebe494d3a32be82c))
+* **ws-gateway:** throttle client messages and tighten the CSP ([#1005](https://github.com/BMogetta/recess/issues/1005)) ([3e25091](https://github.com/BMogetta/recess/commit/3e250918e74a7822580ff05ec176dfbf74d9898b))
+
+
+### Refactors
+
+* **game-server:** derive card deals from a per-game secret ([#992](https://github.com/BMogetta/recess/issues/992)) ([4e0e213](https://github.com/BMogetta/recess/commit/4e0e213998d06f8a1d3d6e8d3a750c2b9ef11312))
+
 ## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.9.1-alpha.1...frontend-v0.10.0-alpha.1) (2027-01-01)
 
 

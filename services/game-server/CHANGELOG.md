@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.10.0-alpha.1...game-server-v0.11.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **game-server:** announce public guesses and declarations beside the seat ([#1008](https://github.com/BMogetta/recess/issues/1008)) ([f9ff77d](https://github.com/BMogetta/recess/commit/f9ff77d4de5826ccc162587c03c70ae9db69e0bd))
+* **game-server:** keep private reveals in a dialog until dismissed ([#1000](https://github.com/BMogetta/recess/issues/1000)) ([b43d1d4](https://github.com/BMogetta/recess/commit/b43d1d44ce8a0e3168f5e4ffa8431fe9b988b81e))
+* **game-server:** pace bot moves 5 to 10 s when a human is at the table ([#1002](https://github.com/BMogetta/recess/issues/1002)) ([d9a585c](https://github.com/BMogetta/recess/commit/d9a585c81dec445d19d039110c9e4fa73967dcb9))
+
+
+### Bug Fixes
+
+* **game-server:** return only what the caller may see and bound room and move input ([#1003](https://github.com/BMogetta/recess/issues/1003)) ([3d77f20](https://github.com/BMogetta/recess/commit/3d77f20416014db2daadaf4eebe494d3a32be82c))
+* **shared:** check request origin, gate test mode by ENV and refuse NUL text ([#1004](https://github.com/BMogetta/recess/issues/1004)) ([0a0ade4](https://github.com/BMogetta/recess/commit/0a0ade4766814de3f6ca3da2f053a725dbfe6ab2))
+* **shared:** stop gRPC clients waiting on the DNS TXT lookup ([#1019](https://github.com/BMogetta/recess/issues/1019)) ([a91ec67](https://github.com/BMogetta/recess/commit/a91ec670792bc32f5d96a5ad76f995e49f7fa5cc))
+
+
+### Refactors
+
+* **game-server:** derive card deals from a per-game secret ([#992](https://github.com/BMogetta/recess/issues/992)) ([4e0e213](https://github.com/BMogetta/recess/commit/4e0e213998d06f8a1d3d6e8d3a750c2b9ef11312))
+
 ## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.9.1-alpha.1...game-server-v0.10.0-alpha.1) (2027-01-01)
 
 

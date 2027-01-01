@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.9.0-alpha.1...user-service-v0.9.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* bound and validate chat, settings and report input ([#1016](https://github.com/BMogetta/recess/issues/1016)) ([74e53b4](https://github.com/BMogetta/recess/commit/74e53b4d0e2bc9f6b4046d944806158ab12631db))
+* **shared:** check request origin, gate test mode by ENV and refuse NUL text ([#1004](https://github.com/BMogetta/recess/issues/1004)) ([0a0ade4](https://github.com/BMogetta/recess/commit/0a0ade4766814de3f6ca3da2f053a725dbfe6ab2))
+* **shared:** stop gRPC clients waiting on the DNS TXT lookup ([#1019](https://github.com/BMogetta/recess/issues/1019)) ([a91ec67](https://github.com/BMogetta/recess/commit/a91ec670792bc32f5d96a5ad76f995e49f7fa5cc))
+
 ## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.8.2-alpha.1...user-service-v0.9.0-alpha.1) (2027-01-01)
 
 
