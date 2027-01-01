@@ -17,6 +17,7 @@ import (
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/grpcclient"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/shared/pgpool"
@@ -26,7 +27,6 @@ import (
 	"github.com/recess/shared/telemetry"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -69,10 +69,7 @@ func main() {
 
 	// ── user-service gRPC client ──────────────────────────────────────────────
 	userServiceAddr := config.Env("USER_SERVICE_ADDR", "user-service:9082")
-	userConn, err := grpc.NewClient(userServiceAddr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-	)
+	userConn, err := grpcclient.New(userServiceAddr)
 	if err != nil {
 		slog.Error("failed to connect to user-service", "error", err)
 		panic(err)

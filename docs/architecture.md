@@ -171,6 +171,18 @@ Synchronous calls where the caller needs a response. Proto definitions live in `
 | chat-service | user-service | `user.v1.UserService` | Decide whether a DM may be sent |
 | ws-gateway | game-server | `game.v1.GameService` | Check game participation |
 
+Every client connection is built with `grpcclient.New(addr)` (`shared/grpcclient`),
+never `grpc.NewClient` directly. It connects lazily (a peer that is down fails
+calls, not startup), traces and measures calls with otelgrpc, and turns off DNS
+service config: grpc-go otherwise looks up a `_grpc_config.<host>` TXT record
+before it reports the first addresses, every call waits for that report, and a
+DNS server that forwards the query upstream (Docker's embedded DNS) can leave it
+hanging for seconds, so the first call after startup or after an idle period
+missed its deadline. Calls that fail before gRPC starts tracking them (still
+waiting for name resolution) get a client span and an
+`rpc.client.call.duration` point from the helper, so no failed call is missing
+from traces and metrics.
+
 ### Async events
 
 Three transports, chosen by delivery semantics (see `CLAUDE.md`): Redis
@@ -861,6 +873,7 @@ The `shared/` directory contains code used by multiple services:
 | Path | Purpose |
 |------|---------|
 | `shared/proto/` | Protobuf definitions + generated Go stubs |
+| `shared/grpcclient/` | gRPC client connections (otelgrpc, no DNS service config, spans for calls that fail before resolution) |
 | `shared/events/` | Async event structs: Redis Streams payloads, Asynq task payloads and Pub/Sub messages |
 | `shared/domain/rating/` | ELO/MMR engine |
 | `shared/domain/matchmaking/` | Matchmaker algorithm |

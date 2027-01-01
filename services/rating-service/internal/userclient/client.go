@@ -8,10 +8,9 @@ import (
 	"fmt"
 
 	"github.com/recess/shared/avatar"
+	"github.com/recess/shared/grpcclient"
 	userv1 "github.com/recess/shared/proto/user/v1"
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 // Client wraps the generated user-service client.
@@ -24,10 +23,7 @@ type Client struct {
 // Dialing is lazy: a user-service that is down only fails calls, never
 // startup. The connection is not authenticated (internal network only).
 func New(addr string) (*Client, error) {
-	conn, err := grpc.NewClient(addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-	)
+	conn, err := grpcclient.New(addr)
 	if err != nil {
 		return nil, fmt.Errorf("userclient: dial %s: %w", addr, err)
 	}
