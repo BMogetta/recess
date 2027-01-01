@@ -2,9 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { NotificationPayloadFriendRequest } from '@/lib/api'
 import { keys } from '@/lib/queryClient'
-import type { GatewaySocket, WsEvent } from '@/lib/ws'
+import { notificationSchema } from '@/lib/schema-generated.zod'
+import type { GatewaySocket, WsEvent, WsPayloadNotificationReceived } from '@/lib/ws'
 import { useSocketStore } from '@/stores/socketStore'
+import { expectKnownKeys, type KeyList, wireEvent } from '@/test/wireFixtures'
+import notificationWire from '../../../../../../services/notification-service/internal/consumer/testdata/ws/notification_received.json' with {
+  type: 'json',
+}
 import { useNotificationEvents } from '../useNotificationEvents'
 
 type Listener = (event: WsEvent) => void
@@ -98,5 +104,47 @@ describe('useNotificationEvents', () => {
     expect(listeners.size).toBe(1)
     view.unmount()
     expect(listeners.size).toBe(0)
+  })
+})
+
+// The server's own encoding of the event, written by notification-service's
+// TestWSGolden. A field renamed there or in the frontend types fails here.
+describe('useNotificationEvents with the server wire format', () => {
+  const NOTIFICATION_KEYS: KeyList<WsPayloadNotificationReceived> = {
+    id: true,
+    player_id: true,
+    type: true,
+    payload: true,
+    read_at: true,
+    action_taken: true,
+    action_expires_at: true,
+    created_at: true,
+  }
+
+  afterEach(() => {
+    useSocketStore.setState({ gateway: null })
+  })
+
+  it('reads notification_received through the notification schema', () => {
+    const event = wireEvent(notificationWire, 'notification_received')
+    expectKnownKeys(event.payload, NOTIFICATION_KEYS, 'notification_received')
+    expect(notificationSchema.safeParse(event.payload).success, 'matches the schema').toBe(true)
+    // The schema leaves the inner payload untyped; the list renders its fields.
+    const FRIEND_REQUEST_KEYS: KeyList<NotificationPayloadFriendRequest> = {
+      from_player_id: true,
+      from_username: true,
+    }
+    const inner = event.payload.payload as NotificationPayloadFriendRequest
+    expectKnownKeys(inner, FRIEND_REQUEST_KEYS, 'notification_received.payload')
+    expect(inner.from_player_id).toBeTypeOf('string')
+    expect(inner.from_username).toBeTypeOf('string')
+
+    const { emit, invalidate } = setup(event.payload.player_id)
+    act(() => emit(event))
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: keys.notifications(event.payload.player_id),
+    })
+    // A friend request also refreshes the friends lists, keyed on its type.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.friends(event.payload.player_id) })
   })
 })

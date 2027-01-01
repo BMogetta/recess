@@ -518,6 +518,38 @@ jest-dom matchers (`toBeInTheDocument`, `toHaveAttribute`, ...) are typed
 through `import '@testing-library/jest-dom/vitest'` in `src/test/setup.ts`;
 the plain `@testing-library/jest-dom` entry declares them only for Jest.
 
+### Contracts shared by the frontend and the Go services
+
+Some payloads have no JSON Schema, so each side reads the other's fixtures
+and a field renamed on one side fails a test:
+
+- **Move payloads.** Each game keeps the moves its renderer sends in
+  `services/game-server/games/<game>/testdata/moves.json` (builder name,
+  arguments, payload). The game's `TestMoveFixtures_EngineAppliesThem`
+  (`arena.CheckMoveFixtures`) plays seeded random games until the bot
+  adapter lists each payload as a legal move, then applies it with
+  `ValidateMove` and `ApplyMove`; a failure names a payload of the same
+  shape the engine offers instead. The renderer's
+  `components/__tests__/moves.contract.test.ts` calls each named builder
+  with the arguments and requires exactly the payload, and fails on a
+  builder the test lists that has no fixture: add every new builder there.
+  Renderers build every payload with these builders, never inline. A fixture
+  whose values depend on the deal (a card, a post) can drop out of the
+  search after an unrelated engine change; pick a new one from the failure's
+  "same shape seen" payload.
+- **WebSocket events.** `TestWSGolden` in game-server
+  (`internal/domain/runtime`: `move_applied`, `game_over` with a team
+  result and with a winner and loser), match-service (`internal/queue`: `match_found`, `match_ready`)
+  and notification-service (`internal/consumer`: `notification_received`)
+  writes each event as the server encodes it to `testdata/ws/*.json`, and
+  fails when the encoding changes; rewrite them with
+  `go test -run TestWSGolden . -args -update` in that package. The
+  consuming hook's test (`useGameSocket`, `useQueueEvents`,
+  `useNotificationEvents`) feeds each file through the hook, parses it with
+  the Zod schema or guard where one exists, and checks its keys against the
+  frontend type (`KeyList` in `src/test/wireFixtures.ts`, which
+  `npm run typecheck:tests` keeps in step with the type).
+
 ### Layout fit (frontend)
 
 Every game renders into the `GameTable` layout (`frontend/src/ui/layout/`),

@@ -1,8 +1,15 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GatewaySocket, WsEvent } from '@/lib/ws'
+import type { GatewaySocket, WsEvent, WsPayloadMatchFound, WsPayloadMatchReady } from '@/lib/ws'
 import { QueueStatus, useQueueStore } from '@/stores/queueStore'
 import { useSocketStore } from '@/stores/socketStore'
+import { expectKnownKeys, type KeyList, wireEvent } from '@/test/wireFixtures'
+import matchFoundWire from '../../../../../../services/match-service/internal/queue/testdata/ws/match_found.json' with {
+  type: 'json',
+}
+import matchReadyWire from '../../../../../../services/match-service/internal/queue/testdata/ws/match_ready.json' with {
+  type: 'json',
+}
 import { useQueueEvents } from '../useQueueEvents'
 
 const navigate = vi.fn()
@@ -174,5 +181,42 @@ describe('useQueueEvents', () => {
     status.mockRejectedValue(new Error('offline'))
     await act(async () => emit({ type: 'ws_connected', payload: null }))
     expect(useQueueStore.getState().queueStatus).toBe(QueueStatus.MatchFound)
+  })
+})
+
+// The server's own encoding of these events, written by match-service's
+// TestWSGolden. A field renamed there or in the frontend types fails here.
+describe('useQueueEvents with the server wire format', () => {
+  const MATCH_FOUND_KEYS: KeyList<WsPayloadMatchFound> = {
+    match_id: true,
+    quality: true,
+    timeout: true,
+  }
+  const MATCH_READY_KEYS: KeyList<WsPayloadMatchReady> = { room_id: true, session_id: true }
+
+  beforeEach(() => {
+    navigate.mockReset()
+    status.mockReset()
+    status.mockResolvedValue({ status: 'idle' })
+    useQueueStore.getState().clearQueue()
+  })
+
+  it('reads match_found and match_ready', () => {
+    const found = wireEvent(matchFoundWire, 'match_found')
+    const ready = wireEvent(matchReadyWire, 'match_ready')
+    expectKnownKeys(found.payload, MATCH_FOUND_KEYS, 'match_found')
+    expectKnownKeys(ready.payload, MATCH_READY_KEYS, 'match_ready')
+    expect(found.payload.quality).toBeTypeOf('number')
+    expect(found.payload.timeout).toBeTypeOf('number')
+
+    const emit = setup()
+    act(() => emit(found))
+    expect(useQueueStore.getState().matchId).toBe(found.payload.match_id)
+    act(() => emit(ready))
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/game/$sessionId',
+      params: { sessionId: ready.payload.session_id },
+    })
+    expect(ready.payload.room_id).toBeTypeOf('string')
   })
 })

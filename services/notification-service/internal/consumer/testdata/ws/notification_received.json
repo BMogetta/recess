@@ -1,0 +1,14 @@
+{
+  "type": "notification_received",
+  "payload": {
+    "id": "66666666-6666-4666-8666-666666666666",
+    "player_id": "44444444-4444-4444-8444-444444444444",
+    "type": "friend_request",
+    "payload": {
+      "from_player_id": "33333333-3333-4333-8333-333333333333",
+      "from_username": "alice"
+    },
+    "action_expires_at": "2026-01-09T15:04:05Z",
+    "created_at": "2026-01-02T15:04:05Z"
+  }
+}

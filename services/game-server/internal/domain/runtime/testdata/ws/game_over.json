@@ -1,0 +1,35 @@
+{
+  "type": "game_over",
+  "payload": {
+    "session": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "room_id": "22222222-2222-4222-8222-222222222222",
+      "game_id": "containmentprotocol",
+      "ready_players": [],
+      "state": null,
+      "mode": "casual",
+      "move_count": 7,
+      "suspend_count": 0,
+      "turn_timeout_secs": 60,
+      "last_move_at": "2026-01-02T15:05:05Z",
+      "started_at": "2026-01-02T15:04:05Z",
+      "finished_at": "2026-01-02T16:04:05Z"
+    },
+    "state": {
+      "current_player_id": "33333333-3333-4333-8333-333333333333",
+      "data": {
+        "phase": "game_over"
+      }
+    },
+    "is_over": true,
+    "result": {
+      "status": "cooperative",
+      "ended_by": "win",
+      "team": {
+        "outcome": "victory",
+        "score": 25,
+        "max_score": 25
+      }
+    }
+  }
+}

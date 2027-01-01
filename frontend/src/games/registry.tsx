@@ -64,6 +64,7 @@ import {
   rootAccessSummary,
 } from './rootaccess'
 import {
+  cellPayload,
   TicTacToeBoard,
   TicTacToeLobbyPreview,
   TicTacToeRules,
@@ -134,7 +135,7 @@ const TicTacToeRenderer: RendererComponent = ({
     state={gameData.data as TicTacToeState}
     currentPlayerId={gameData.current_player_id}
     localPlayerId={localPlayerId}
-    onMove={cell => onMove({ cell })}
+    onMove={cell => onMove(cellPayload(cell))}
     disabled={disabled}
     players={players}
   />

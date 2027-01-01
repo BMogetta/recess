@@ -18,6 +18,7 @@ import { CardFace } from './CardFace'
 import { CentralDiscard } from './CentralDiscard'
 import { DebuggerModal } from './DebuggerModal'
 import { HandDisplay } from './HandDisplay'
+import { debuggerResolvePayload, playCardPayload } from './moves'
 import { PlayerBoard } from './PlayerBoard'
 import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
@@ -335,9 +336,7 @@ export function RootAccess({
     guess: CardName | null,
   ) {
     playSound(rootAccessSounds, 'play')
-    const payload: Record<string, unknown> = { card }
-    if (target) payload.target_player_id = target
-    if (guess) payload.guess = guess
+    const payload = playCardPayload(card, target, guess)
     const playedId = id ?? cardIds.hand.find(e => e.data === card)?.id ?? null
     if (playedId) setPending({ id: playedId, card })
     clearSelection()
@@ -392,11 +391,7 @@ export function RootAccess({
   }
 
   function handleDebuggerConfirm(keep: CardName, returnCards: CardName[]) {
-    onMove({
-      card: 'debugger_resolve',
-      keep,
-      return: returnCards,
-    })
+    onMove(debuggerResolvePayload(keep, returnCards))
   }
 
   // Confirm plays the selected card, like the overlay's play button.

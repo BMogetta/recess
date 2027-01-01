@@ -1,0 +1,22 @@
+[
+  {
+    "builder": "intentPayload",
+    "args": [{ "kind": "take_good", "slot": 0 }],
+    "payload": { "action": "take_good", "slot": 0 }
+  },
+  {
+    "builder": "intentPayload",
+    "args": [{ "kind": "take_guards" }],
+    "payload": { "action": "take_guards" }
+  },
+  {
+    "builder": "intentPayload",
+    "args": [{ "kind": "exchange", "takeSlots": [0, 1], "give": ["UTIL_GUARD", "UTIL_GUARD"] }],
+    "payload": { "action": "exchange", "take_slots": [0, 1], "give": ["UTIL_GUARD", "UTIL_GUARD"] }
+  },
+  {
+    "builder": "intentPayload",
+    "args": [{ "kind": "sell", "good": "GOOD_TEA", "count": 1 }],
+    "payload": { "action": "sell", "good": "GOOD_TEA", "count": 1 }
+  }
+]

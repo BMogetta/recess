@@ -1,0 +1,19 @@
+[
+  {
+    "builder": "offerPayload",
+    "args": [16, "p1", "subpoena"],
+    "payload": { "action": "offer", "card_id": 16, "to": "p1", "declared": "subpoena" }
+  },
+  {
+    "builder": "passOnPayload",
+    "args": ["p2", "subpoena"],
+    "payload": { "action": "pass_on", "to": "p2", "declared": "subpoena" }
+  },
+  { "builder": "judgePayload", "args": [true], "payload": { "action": "judge", "verdict": "true" } },
+  {
+    "builder": "judgePayload",
+    "args": [false],
+    "payload": { "action": "judge", "verdict": "false" }
+  },
+  { "builder": "LOOK_PAYLOAD", "args": [], "payload": { "action": "look" } }
+]

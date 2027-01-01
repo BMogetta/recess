@@ -1,0 +1,17 @@
+[
+  { "builder": "placePayload", "args": ["relic"], "payload": { "action": "place", "tile": "relic" } },
+  { "builder": "addPayload", "args": ["forgery"], "payload": { "action": "add", "tile": "forgery" } },
+  { "builder": "bidPayload", "args": [1], "payload": { "action": "bid", "amount": 1 } },
+  { "builder": "PASS_PAYLOAD", "args": [], "payload": { "action": "pass" } },
+  { "builder": "revealPayload", "args": ["p1"], "payload": { "action": "reveal", "owner": "p1" } },
+  {
+    "builder": "discardPayload",
+    "args": ["relic"],
+    "payload": { "action": "discard", "tile": "relic" }
+  },
+  {
+    "builder": "chooseStarterPayload",
+    "args": ["p1"],
+    "payload": { "action": "choose_starter", "player": "p1" }
+  }
+]

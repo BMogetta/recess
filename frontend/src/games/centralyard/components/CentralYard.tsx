@@ -236,7 +236,7 @@ export function CentralYard({
     },
     {
       hotkey: CENTRAL_YARD_HOTKEYS['centralyard.guards'],
-      run: () => submit({ action: 'take_guards' }),
+      run: () => submit(intentPayload({ kind: 'take_guards' })),
       enabled: isMyTurn && !pending && guardSlots.length > 0,
     },
   ])
@@ -448,7 +448,7 @@ export function CentralYard({
                 type='button'
                 className='btn btn-ghost btn-sm'
                 disabled={!isMyTurn || pending}
-                onClick={() => submit({ action: 'take_guards' })}
+                onClick={() => submit(intentPayload({ kind: 'take_guards' }))}
                 {...testId('cy-action-guards')}
               >
                 {t('centralyard.action.takeGuards', { count: guardSlots.length })}
