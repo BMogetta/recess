@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.9.1-alpha.1...auth-service-v0.10.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **shared:** trace HTTP requests end to end and make telemetry configurable ([#974](https://github.com/BMogetta/recess/issues/974)) ([05b76e1](https://github.com/BMogetta/recess/commit/05b76e14ab9d74593dfac49617d1d7679df12c79))
+* **telemetry:** export each service's readiness as a metric ([#985](https://github.com/BMogetta/recess/issues/985)) ([9ec18f5](https://github.com/BMogetta/recess/commit/9ec18f5bc25b62c7e541959c75c7f027c9294a4c))
+
+
+### Bug Fixes
+
+* **frontend:** keep the player signed in when /auth/me fails transiently on load ([#950](https://github.com/BMogetta/recess/issues/950)) ([2dee49d](https://github.com/BMogetta/recess/commit/2dee49d70aa53648fa69c705e1ce799d16b1d79c))
+
+
+### Refactors
+
+* **shared:** share event, channel and task names between services ([#957](https://github.com/BMogetta/recess/issues/957)) ([df2f8e6](https://github.com/BMogetta/recess/commit/df2f8e67a6c5795fbe1b3e25c6f1e5882e1ac61b))
+
 ## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.9.0-alpha.1...auth-service-v0.9.1-alpha.1) (2027-01-01)
 
 

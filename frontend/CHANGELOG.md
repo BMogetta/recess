@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.10.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.9.1-alpha.1...frontend-v0.10.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **frontend:** batch and scrub browser telemetry ([#986](https://github.com/BMogetta/recess/issues/986)) ([2673a83](https://github.com/BMogetta/recess/commit/2673a833556780bc83b139f2a860c8ca6772c654))
+* **shared:** trace HTTP requests end to end and make telemetry configurable ([#974](https://github.com/BMogetta/recess/issues/974)) ([05b76e1](https://github.com/BMogetta/recess/commit/05b76e14ab9d74593dfac49617d1d7679df12c79))
+
+
+### Bug Fixes
+
+* **frontend:** keep the player signed in when /auth/me fails transiently on load ([#950](https://github.com/BMogetta/recess/issues/950)) ([2dee49d](https://github.com/BMogetta/recess/commit/2dee49d70aa53648fa69c705e1ce799d16b1d79c))
+* **game-server:** describe room views in list_rooms.response ([#977](https://github.com/BMogetta/recess/issues/977)) ([49055a2](https://github.com/BMogetta/recess/commit/49055a2f1e72d4a6063d4ca862f33ac06f158766))
+
+
+### Performance
+
+* **frontend:** shrink the initial bundle ([#967](https://github.com/BMogetta/recess/issues/967)) ([236edd6](https://github.com/BMogetta/recess/commit/236edd6fa9d7bca557e362d87d6b202555850832))
+
 ## [0.9.1-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.9.0-alpha.1...frontend-v0.9.1-alpha.1) (2027-01-01)
 
 
