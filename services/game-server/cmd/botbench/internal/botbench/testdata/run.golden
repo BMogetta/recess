@@ -1,0 +1,13 @@
+tictactoe: 3 configurations, 6 games, 1 workers
+  1/6 games, 0s
+  2/6 games, 0s
+  3/6 games, 0s
+  4/6 games, 0s
+  5/6 games, 0s
+  6/6 games, 0s
+  random                                     0  [    0,     0]  0-0-4
+  greedy                                   404  [  111,   563]  2-2-0
+  easy                                     404  [  124,   576]  2-2-0
+wrote $TOP/benchmarks/bots/tictactoe/2026-01-02-0123456.json
+regenerated $TOP/services/game-server/internal/bot/strength/measured.json
+regenerated $TOP/benchmarks/bots/README.md

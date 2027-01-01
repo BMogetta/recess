@@ -1,0 +1,5 @@
+  random                                     0  [    0,     0]  0-0-4
+  hard                                     612  [  500,   701]  3-1-0
+  medium                               success  50.0% [ 25.0,  75.0]  score 3.2/5
+  mistakes (reference evaluator time 4 s, summed over workers):
+  hard                                 n=  42  agree  90.0%  mean   1.2%  p90   5.0%
