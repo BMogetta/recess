@@ -149,6 +149,22 @@ func TestRematchAfterWithdrawal_StartsWithPlayersLeft(t *testing.T) {
 	_ = s.SetRoomSetting(ctx, gs.RoomID, "rematch_first_mover_policy", "fixed")
 	_ = s.SetRoomSetting(ctx, gs.RoomID, "first_mover_seat", "1")
 
+	// The finished room still shows the leaver as withdrawn, not seated.
+	w = getJSON(t, router, "/api/v1/rooms/"+gs.RoomID.String(), ids[0])
+	requireStatus(t, w, http.StatusOK, "get finished room")
+	var view struct {
+		Players []struct {
+			ID        string `json:"id"`
+			Withdrawn bool   `json:"withdrawn"`
+		} `json:"players"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &view)
+	for _, p := range view.Players {
+		if want := p.ID == ids[0].String(); p.Withdrawn != want {
+			t.Errorf("finished room: player %s withdrawn = %v, want %v", p.ID, p.Withdrawn, want)
+		}
+	}
+
 	path := "/api/v1/sessions/" + gs.ID.String() + "/rematch"
 	if w := postJSONAs(t, router, path, ids[0], "player", map[string]any{}); w.Code < 400 {
 		t.Errorf("leaver's rematch vote: %d %s, want refused", w.Code, w.Body.String())
