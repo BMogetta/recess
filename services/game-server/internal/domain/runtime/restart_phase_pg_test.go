@@ -39,6 +39,25 @@ func registerSimBots(bots []uuid.UUID) func(*runtime.Service) {
 	}
 }
 
+// slowSimAdapter decides like simgame.Adapter after a second, so a bot turn is
+// still in flight while the one before it lands (bot pacing is off in tests).
+type slowSimAdapter struct{ simgame.Adapter }
+
+func (a slowSimAdapter) Decide(s bot.BotGameState, me engine.PlayerID) (bot.BotMove, error) {
+	time.Sleep(time.Second)
+	return a.Adapter.Decide(s, me)
+}
+
+// registerSlowSimBots is registerSimBots with slowSimAdapter.
+func registerSlowSimBots(bots []uuid.UUID) func(*runtime.Service) {
+	return func(svc *runtime.Service) {
+		cfg, _ := bot.ConfigFromProfile("easy")
+		for _, id := range bots {
+			svc.RegisterBot(&bot.BotPlayer{ID: id, GameID: simgame.ID, Adapter: slowSimAdapter{}, Config: cfg})
+		}
+	}
+}
+
 // seedPhaseGame seats humans, then bots, at a casual simgame session with no
 // turn timeout, so nothing but a bot turn can move a bot's commit.
 func seedPhaseGame(t *testing.T, st *store.PGStore, game simgame.Game, humans, bots int) (g restartGame, botIDs []uuid.UUID) {
@@ -131,12 +150,12 @@ func TestRestart_PhaseBotsResume(t *testing.T) {
 	a := startGameServerWith(t, roleDSN, opt, reg, nil)
 	g, bots := seedPhaseGame(t, a.st, game, 1, 2)
 	human := g.humans[0]
-	registerSimBots(bots)(a.svc)
+	registerSlowSimBots(bots)(a.svc)
 	a.svc.StartSession(ctx, g.session, a.hub, time.Minute)
 
 	// The last ready vote wakes both bots. They commit one after the other,
-	// each paced to at least a second, so the second is still thinking when
-	// the first commit lands.
+	// each thinking for a second, so the second is still thinking when the
+	// first commit lands.
 	readyUp(t, a, g, human)
 	first := waitCommits(t, a.st, g.session.ID, 0, 1, 10*time.Second)
 	// The second bot's turn is a replay claimed a few store calls after the
