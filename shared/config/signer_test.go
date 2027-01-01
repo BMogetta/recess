@@ -4,12 +4,13 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 )
 
 func clearSignerEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{EnvJWTSigner, EnvJWTSigningKey, EnvOpenBaoAddr, EnvOpenBaoTokenFile,
-		EnvOpenBaoCACertFile, EnvOpenBaoTransitMount, EnvOpenBaoTransitKey} {
+		EnvOpenBaoCACertFile, EnvOpenBaoTransitMount, EnvOpenBaoTransitKey, EnvOpenBaoCheckInterval} {
 		t.Setenv(k, "")
 	}
 }
@@ -46,10 +47,11 @@ func TestTokenSigner_Transit(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := OpenBaoTransitConfig{
-		Addr:      "https://openbao.openbao.svc:8200",
-		TokenFile: "/var/run/openbao/token",
-		Mount:     DefaultOpenBaoTransitMount,
-		Key:       DefaultOpenBaoTransitKey,
+		Addr:          "https://openbao.openbao.svc:8200",
+		TokenFile:     "/var/run/openbao/token",
+		Mount:         DefaultOpenBaoTransitMount,
+		Key:           DefaultOpenBaoTransitKey,
+		CheckInterval: DefaultOpenBaoCheckInterval,
 	}
 	if cfg.Kind != SignerOpenBaoTransit || cfg.Transit != want || cfg.LocalKey != nil {
 		t.Fatalf("cfg = %+v", cfg)
@@ -58,11 +60,13 @@ func TestTokenSigner_Transit(t *testing.T) {
 	t.Setenv(EnvOpenBaoTransitMount, "/platform/transit/")
 	t.Setenv(EnvOpenBaoTransitKey, "access-tokens")
 	t.Setenv(EnvOpenBaoCACertFile, "/etc/openbao/ca.pem")
+	t.Setenv(EnvOpenBaoCheckInterval, "2m")
 	cfg, err = tokenSigner()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Transit.Mount != "platform/transit" || cfg.Transit.Key != "access-tokens" || cfg.Transit.CACertFile != "/etc/openbao/ca.pem" {
+	if cfg.Transit.Mount != "platform/transit" || cfg.Transit.Key != "access-tokens" || cfg.Transit.CACertFile != "/etc/openbao/ca.pem" ||
+		cfg.Transit.CheckInterval != 2*time.Minute {
 		t.Fatalf("transit = %+v", cfg.Transit)
 	}
 }

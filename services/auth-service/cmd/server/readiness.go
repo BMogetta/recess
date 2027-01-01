@@ -15,7 +15,9 @@ import (
 // rotation, stopping /auth/me, logout and the JWKS too. While it cannot sign,
 // those two routes answer 503 signing_unavailable and
 // recess_auth_token_signings_total counts the failures (alert
-// AuthTokenSigningFailing). Unleash and the OTel exporter are optional and
+// AuthTokenSigningFailing), while a background check sets
+// recess_auth_signer_available even without traffic (alert
+// AuthTokenSignerUnavailable). Unleash and the OTel exporter are optional and
 // never fail readiness either.
 func readyChecks(db health.Pinger, rdb redis.UniversalClient) []health.Check {
 	return []health.Check{health.Postgres(db), health.Redis(rdb)}
