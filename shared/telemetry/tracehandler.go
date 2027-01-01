@@ -8,7 +8,7 @@ import (
 )
 
 // Log attribute keys for trace correlation. The stdout handler writes them
-// as `trace_id=<32 hex> span_id=<16 hex>` so Promtail/Loki can extract them
+// as `trace_id=<32 hex> span_id=<16 hex>` so a stdout log shipper can extract them
 // and Grafana can link a log line to its trace in Tempo.
 const (
 	LogKeyTraceID = "trace_id"
