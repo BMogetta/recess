@@ -1961,7 +1961,8 @@
       "help": "Mostrar u ocultar esta lista de atajos",
       "chat": "Abrir o cerrar tus mensajes",
       "friends": "Abrir o cerrar la lista de amigos",
-      "settings": "Abrir la configuración"
+      "settings": "Abrir la configuración",
+      "notepad": "Abrir o cerrar tus notas (en una partida)"
     }
   },
   "errors": {
@@ -2163,5 +2164,14 @@
     "play": "Reproducir GIF: {{title}}",
     "pause": "Pausar GIF: {{title}}",
     "preview": "GIF"
+  },
+  "notepad": {
+    "title": "Notas",
+    "open": "Notas",
+    "openTitle": "Notas ({{keys}})",
+    "close": "Cerrar notas",
+    "placeholder": "Cartas vistas, sospechas, planes...",
+    "privateHint": "Solo en este dispositivo: nadie más ve estas notas. Se borran cuando termina la partida.",
+    "endedHint": "La partida terminó: estas notas ya no se guardan y desaparecen al salir."
   }
 }

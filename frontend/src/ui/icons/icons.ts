@@ -25,6 +25,7 @@ import {
   MessageSquare,
   Minus,
   MousePointer2,
+  NotebookPen,
   Palette,
   Plus,
   Send,
@@ -71,6 +72,8 @@ export const ICONS = {
   message: MessageSquare,
   minus: Minus,
   more: Ellipsis,
+  /** The private table notepad (game top bar). */
+  notepad: NotebookPen,
   palette: Palette,
   plus: Plus,
   send: Send,

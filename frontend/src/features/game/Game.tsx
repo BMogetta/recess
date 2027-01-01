@@ -15,6 +15,7 @@ import { useSocketStore } from '@/stores/socketStore'
 import { useAppStore } from '@/stores/store'
 import { ErrorMessage } from '@/ui/ErrorMessage'
 import { HintsAllowed } from '@/ui/hints'
+import { NotepadRow, useTableNotepad } from '@/ui/notepad'
 import { ReactionPicker, SeatReactionsProvider } from '@/ui/reactions'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
@@ -22,6 +23,7 @@ import { testAttr, testId } from '@/utils/testId'
 import type { SessionCache } from './api/session-cache'
 import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
+import { NotepadButton } from './components/NotepadButton'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
 import { SessionLoadError } from './components/SessionLoadError'
 import { SurrenderModal } from './components/SurrenderModal'
@@ -130,6 +132,12 @@ export function Game({ sessionId }: { sessionId: string }) {
   }, [gameId, isSpectator])
 
   const pauseResume = usePauseResume({ sessionId })
+  // Private notes on this device; the stored copy goes once the session ends.
+  const notepad = useTableNotepad({
+    sessionId,
+    ended: gameOver.isOver || !!session?.finished_at,
+    enabled: !!session && !!gameData && !(pauseResume.isSuspended && !gameOver.isOver),
+  })
   const reactions = useQuickReactions({
     sessionId,
     gateway,
@@ -326,6 +334,7 @@ export function Game({ sessionId }: { sessionId: string }) {
               />
             ) : undefined
           }
+          notepad={notepad.enabled ? <NotepadButton notepad={notepad} /> : undefined}
           onLobby={() =>
             gameOver.isOver || isSpectator ? handleBackToLobby() : setShowSurrenderModal(true)
           }
@@ -359,44 +368,46 @@ export function Game({ sessionId }: { sessionId: string }) {
             onBackToLobby={handleBackToLobby}
           />
         ) : (
-          <div className={styles.boardWrapper}>
-            {Renderer ? (
-              <GameTopBarSlotContext.Provider value={topBarSlot}>
-                <SeatReactionsProvider value={reactions.shown}>
-                  {/* Move hints never show in ranked sessions. */}
-                  <HintsAllowed allowed={session.mode !== 'ranked'}>
-                    <Renderer
-                      gameId={session.game_id}
-                      gameData={gameData}
-                      localPlayerId={player.id}
-                      phase={phase}
-                      onMove={payload =>
-                        // onError above still surfaces the error; this only tells
-                        // the renderer whether the move went through. A commit
-                        // names the phase it was made for.
-                        move
-                          .mutateAsync({
-                            payload,
-                            phaseId: owesPhaseMove ? phase?.phase_id : undefined,
-                          })
-                          .then(
-                            () => true,
-                            () => false,
-                          )
-                      }
-                      disabled={isSpectator || !isMyTurn || move.isPending}
-                      isOver={gameOver.isOver}
-                      players={roomPlayers}
-                    />
-                  </HintsAllowed>
-                </SeatReactionsProvider>
-              </GameTopBarSlotContext.Provider>
-            ) : (
-              <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-                {t('game.noRenderer', { game: session.game_id })}
-              </p>
-            )}
-          </div>
+          <NotepadRow notepad={notepad}>
+            <div className={styles.boardWrapper}>
+              {Renderer ? (
+                <GameTopBarSlotContext.Provider value={topBarSlot}>
+                  <SeatReactionsProvider value={reactions.shown}>
+                    {/* Move hints never show in ranked sessions. */}
+                    <HintsAllowed allowed={session.mode !== 'ranked'}>
+                      <Renderer
+                        gameId={session.game_id}
+                        gameData={gameData}
+                        localPlayerId={player.id}
+                        phase={phase}
+                        onMove={payload =>
+                          // onError above still surfaces the error; this only tells
+                          // the renderer whether the move went through. A commit
+                          // names the phase it was made for.
+                          move
+                            .mutateAsync({
+                              payload,
+                              phaseId: owesPhaseMove ? phase?.phase_id : undefined,
+                            })
+                            .then(
+                              () => true,
+                              () => false,
+                            )
+                        }
+                        disabled={isSpectator || !isMyTurn || move.isPending}
+                        isOver={gameOver.isOver}
+                        players={roomPlayers}
+                      />
+                    </HintsAllowed>
+                  </SeatReactionsProvider>
+                </GameTopBarSlotContext.Provider>
+              ) : (
+                <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+                  {t('game.noRenderer', { game: session.game_id })}
+                </p>
+              )}
+            </div>
+          </NotepadRow>
         )}
 
         {moveError && <ErrorMessage error={moveError} />}

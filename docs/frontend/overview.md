@@ -30,7 +30,7 @@ frontend/src/
   games/              # pluggable game renderers
   stores/             # Zustand stores (split by domain)
   lib/                # API layer, i18n, schema validation
-  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, gif, reactions)
+  ui/                 # shared UI components (cards kit, avatar, popover, stage, emoji, gif, reactions, notepad)
   styles/             # global.css (design tokens, themes, utilities)
   utils/              # helpers (testId, etc.)
   locales/            # translation files (en.json, es.json)
@@ -191,6 +191,36 @@ until both lists have loaded (a failed list is refetched every 15 s). Spectators
 Reactions have no sound. The `/dev/games` stage has an "Opponents react"
 tool to preview the bubbles.
 
+### Table notepad
+
+A private notepad for the player's own notes during a game (cards seen,
+guesses). Nothing is written into it automatically. The game top bar has a
+notepad toggle (`NotepadButton`, `src/features/game/components/`) and the
+rebindable `global.notepad` key (`N` by default) toggles it too; the game
+screen registers that key, so it does nothing elsewhere. The state lives in
+`useTableNotepad` and the panel in `NotepadRow` (`src/ui/notepad/`), shared
+by every game without touching the renderers.
+
+- Storage: free text in `localStorage` under `recess:notepad:<sessionId>`,
+  every access in try/catch (without storage the notes last for the page's
+  lifetime). Notes survive a reload of the same session and are never sent to
+  the server or to other players.
+- End of the session: the stored entry is removed as soon as the game is over
+  (or the session loads already finished). The text stays in the open panel
+  until the player leaves the page, with a hint that it is no longer kept.
+  Entries untouched for seven days are pruned on the next game screen, for a
+  session that ended while the tab was closed. A rematch shows the new
+  session's (empty) notes.
+- Layout: the panel takes layout space instead of floating over the table, so
+  `GameTable` shrinks and the notepad never covers the board or the hand: a
+  column on the right of the table on wide screens and a strip between the top
+  bar and the table at 768px and below. `tests/fit/notepad.spec.ts` checks that
+  at desktop, tablet and phone sizes for every game.
+- Behaviour: opening moves focus into the text field, Escape (through the
+  shared escape stack) or the close button closes it and returns focus to the
+  toggle, which carries `aria-expanded` and `aria-controls`. The panel stays
+  open while the player plays; it is hidden while the game is paused.
+
 The hand sort setting (`hand_sort`) maps a card game id to how the player's
 own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only
 the sorts that fit it). `useHandOrder` in `src/ui/cards/` reads and saves it
@@ -254,6 +284,7 @@ scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta`.
 | global | Open or close messages | `C` |
 | global | Open or close the friends list | `F` |
 | global | Open settings | `,` |
+| global | Open or close the table notepad (game screen only) | `N` |
 | global (fixed) | Close the open dialog or panel | Escape |
 | hand | Pick the card at that position | `1` to `9` |
 | stage | Zoom in, zoom out, show the whole board | `+` or `=`, `-` or `_`, `0` |
@@ -271,7 +302,7 @@ game renderer (it activates the game's scope while mounted),
 stage keys in `BoardStage` (targeted at the board, so they fire only with
 focus inside it), help, messages and friends in `GlobalHotkeys` (root
 layout, which also renders the one `ShortcutsOverlay`), settings in
-`AppHeader`. `useActionHotkeys` keeps the library default
+`AppHeader`, the notepad in `useTableNotepad` (game screen). `useActionHotkeys` keeps the library default
 `ignoreInputs: 'auto'` (typing keys stay in text fields, Enter and Space on
 a focused button press it) and disables every action while a modal dialog is
 open, except `?` closing the help it opened. Keys without a rebindable action

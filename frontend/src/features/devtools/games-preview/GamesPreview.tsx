@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GameOverPanel } from '@/features/game/components/GameOverPanel'
 import { GameTopBar } from '@/features/game/components/GameTopBar'
+import { NotepadButton } from '@/features/game/components/NotepadButton'
 import gameStyles from '@/features/game/Game.module.css'
 import { ReplayView } from '@/features/game/Replay'
 import { teamSummary } from '@/features/game/team-result'
@@ -18,6 +19,7 @@ import type {
 } from '@/games/registry'
 import { GAME_CARD_GALLERIES, GAME_RENDERERS } from '@/games/registry'
 import type { QuickReactionKind } from '@/lib/schema-generated.zod'
+import { NotepadRow, useTableNotepad } from '@/ui/notepad'
 import {
   QUICK_REACTIONS,
   ReactionPicker,
@@ -340,6 +342,7 @@ function GameStage({
   // Quick reactions stay until the next one, so screenshots are stable.
   const [reactions, setReactions] = useState<ReadonlyMap<string, ShownReaction>>(() => new Map())
   const reactionSeq = useRef(0)
+  const notepad = useTableNotepad({ sessionId: `preview:${game}:${scenario}`, ended: false })
 
   function react(playerId: string, kind: QuickReactionKind) {
     reactionSeq.current += 1
@@ -586,27 +589,30 @@ function GameStage({
               />
             )
           }
+          notepad={<NotepadButton notepad={notepad} />}
           onLobby={() => {}}
           onPause={() => {}}
         />
-        <div className={gameStyles.boardWrapper}>
-          {Renderer && (
-            <GameTopBarSlotContext.Provider value={topBarSlot}>
-              <SeatReactionsProvider value={reactions}>
-                <Renderer
-                  gameId={game}
-                  gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
-                  localPlayerId={fixture.localPlayerId}
-                  onMove={handleMove}
-                  disabled={fixture.disabled}
-                  isOver={fixture.isOver}
-                  players={fixture.players}
-                  phase={fixture.phase}
-                />
-              </SeatReactionsProvider>
-            </GameTopBarSlotContext.Provider>
-          )}
-        </div>
+        <NotepadRow notepad={notepad}>
+          <div className={gameStyles.boardWrapper}>
+            {Renderer && (
+              <GameTopBarSlotContext.Provider value={topBarSlot}>
+                <SeatReactionsProvider value={reactions}>
+                  <Renderer
+                    gameId={game}
+                    gameData={{ current_player_id: fixture.currentPlayerId, data: fixture.state }}
+                    localPlayerId={fixture.localPlayerId}
+                    onMove={handleMove}
+                    disabled={fixture.disabled}
+                    isOver={fixture.isOver}
+                    players={fixture.players}
+                    phase={fixture.phase}
+                  />
+                </SeatReactionsProvider>
+              </GameTopBarSlotContext.Provider>
+            )}
+          </div>
+        </NotepadRow>
         {fixture.isOver && (
           <GameOverPanel
             gameId={game}
