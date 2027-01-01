@@ -135,16 +135,18 @@ func (s *pgStore) HideRoomMessage(ctx context.Context, roomID, messageID uuid.UU
 	return nil
 }
 
-func (s *pgStore) ReportRoomMessage(ctx context.Context, messageID uuid.UUID) error {
+// ReportRoomMessage flags a message of roomID. A message of another room is
+// ErrNotFound, so a participant of one room can only report its own messages.
+func (s *pgStore) ReportRoomMessage(ctx context.Context, roomID, messageID uuid.UUID) error {
 	tag, err := s.db.Exec(ctx,
-		`UPDATE room_messages SET reported = true WHERE id = $1`,
-		messageID,
+		`UPDATE room_messages SET reported = true WHERE id = $1 AND room_id = $2`,
+		messageID, roomID,
 	)
 	if err != nil {
 		return fmt.Errorf("ReportRoomMessage: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("ReportRoomMessage: message not found")
+		return ErrNotFound
 	}
 	return nil
 }

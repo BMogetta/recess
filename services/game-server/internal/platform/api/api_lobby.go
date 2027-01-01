@@ -183,7 +183,8 @@ func handleGetRoom(svc *lobby.Service) http.HandlerFunc {
 			writeLobbyError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, view)
+		playerID, _ := sharedmw.PlayerIDFromContext(r.Context())
+		writeJSON(w, http.StatusOK, view.ForViewer(playerID))
 	}
 }
 
@@ -219,9 +220,11 @@ func handleJoinRoom(svc *lobby.Service, hub *ws.Hub, st store.Store) http.Handle
 			writeLobbyError(w, err)
 			return
 		}
+		// The room channel also reaches spectators, so the broadcast carries
+		// no private join code; members already have it.
 		hub.Broadcast(r.Context(), view.Room.ID, ws.Event{
 			Type:    ws.EventPlayerJoined,
-			Payload: view,
+			Payload: view.WithoutPrivateCode(),
 		})
 		writeJSON(w, http.StatusOK, view)
 	}

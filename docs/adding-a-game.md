@@ -83,7 +83,7 @@ type TurnTimeoutHandler interface {
 }
 ```
 
-Without this, the platform applies its default timeout penalty.
+Without this, the platform applies its default timeout penalty. The runtime applies the returned move with `Move.FromTurnTimer` set; `ValidateMove` and `ApplyMove` must refuse the same payload without it, so a player cannot send a timeout move (see `games/tictactoe`).
 
 **LobbySettingsProvider** — declare custom pre-game settings the room owner can tune.
 

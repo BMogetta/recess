@@ -680,6 +680,15 @@ says so (instead of the room's active session).
 - Lookup errors fail closed: 503 when user-service cannot be read, 500 when
   the room cannot be read from Postgres.
 
+### Room join codes
+
+A private room's join code reaches only its owner and its seated players:
+`GET /api/v1/rooms/{id}` returns it to them (`lobby.RoomView.ForViewer`)
+and an empty `code` to anyone else. Room lists and the `player_joined`
+broadcast, which spectators also receive, never carry a private room's
+code (`RoomView.WithoutPrivateCode`). Public room codes are shown to
+everyone.
+
 ## Ownership Checks (Broken Access Control prevention)
 
 Every endpoint that takes `{playerID}` in the URL **must** verify the caller owns the resource:
@@ -725,7 +734,7 @@ All requests go through shared middleware (`shared/middleware/`):
 |-----------|---------|
 | `auth.go`, `token.go` | JWT verification (EdDSA only, `kid` selects one of `JWT_PUBLIC_KEYS`), session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Valkey is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
 | `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
-| `body_limit.go` | Request size limits via `http.MaxBytesReader` |
+| `body_limit.go` | Request size limits via `http.MaxBytesReader` (game-server: 1 MB per request, 16 KiB on the move route, `api.MaxMoveBodyBytes`, answered with 400 by the schema validator) |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
 
 ## Profiling endpoints

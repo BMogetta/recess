@@ -56,14 +56,16 @@ func (g *TicTacToe) Init(players []engine.Player) (engine.GameState, error) {
 
 // ValidateMove checks that the move is a valid cell selection.
 // The move payload must contain: {"cell": <0-8>}
-// Timeout moves ({"timeout_action": "..."}) are always valid for the current player.
+// Timeout moves ({"timeout_action": "..."}) are valid only when the runtime
+// applies them for the turn timer (move.FromTurnTimer).
 func (g *TicTacToe) ValidateMove(state engine.GameState, move engine.Move) error {
 	if move.PlayerID != state.CurrentPlayerID {
 		return errors.New("it is not your turn")
 	}
 
-	if _, ok := move.Payload["timeout_action"]; ok {
-		return nil
+	if raw, ok := move.Payload["timeout_action"]; ok {
+		_, err := timeoutAction(move, raw)
+		return err
 	}
 
 	cell, err := getCell(move)
@@ -90,7 +92,11 @@ func (g *TicTacToe) ValidateMove(state engine.GameState, move engine.Move) error
 func (g *TicTacToe) ApplyMove(state engine.GameState, move engine.Move) (engine.GameState, error) {
 	state.Data = engine.DeepCopyData(state.Data)
 
-	if action, ok := move.Payload["timeout_action"].(string); ok {
+	if raw, ok := move.Payload["timeout_action"]; ok {
+		action, err := timeoutAction(move, raw)
+		if err != nil {
+			return state, err
+		}
 		return g.applyTimeout(state, move.PlayerID, action)
 	}
 
@@ -225,6 +231,20 @@ func (g *TicTacToe) TimeoutMove(penalty string) map[string]any {
 }
 
 // --- Helpers -----------------------------------------------------------------
+
+// timeoutAction returns the penalty of a timeout move. Only the turn timer
+// may apply one: a player sending the same payload would skip a turn or
+// forfeit on demand.
+func timeoutAction(move engine.Move, raw any) (string, error) {
+	if !move.FromTurnTimer {
+		return "", errors.New("timeout moves come only from the turn timer")
+	}
+	action, ok := raw.(string)
+	if !ok {
+		return "", fmt.Errorf("timeout_action must be a string, got %T", raw)
+	}
+	return action, nil
+}
 
 func getCell(move engine.Move) (int, error) {
 	raw, ok := move.Payload["cell"]

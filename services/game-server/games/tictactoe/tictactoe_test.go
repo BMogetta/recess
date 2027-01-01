@@ -260,9 +260,10 @@ func TestTimeoutLoseGameDoesNotMutateCaller(t *testing.T) {
 	state := newGame(t)
 
 	m := engine.Move{
-		PlayerID:  p1.ID,
-		Payload:   map[string]any{"timeout_action": "lose_game"},
-		Timestamp: time.Now(),
+		PlayerID:      p1.ID,
+		Payload:       map[string]any{"timeout_action": "lose_game"},
+		Timestamp:     time.Now(),
+		FromTurnTimer: true,
 	}
 
 	next, err := g.ApplyMove(state, m)
@@ -275,5 +276,55 @@ func TestTimeoutLoseGameDoesNotMutateCaller(t *testing.T) {
 	}
 	if forfeit, ok := next.Data["forfeit"].(string); !ok || forfeit != string(p1.ID) {
 		t.Errorf("returned state missing forfeit=%s, got %v", p1.ID, next.Data["forfeit"])
+	}
+}
+
+// TestClientTimeoutMoveRejected checks that a player cannot send the turn
+// timer's payload: timeout moves are valid only with FromTurnTimer.
+func TestClientTimeoutMoveRejected(t *testing.T) {
+	g := &tictactoe.TicTacToe{}
+	state := newGame(t)
+
+	for name, action := range map[string]any{
+		"lose_turn":  "lose_turn",
+		"lose_game":  "lose_game",
+		"non-string": map[string]any{"x": 1.0},
+		"number":     3.0,
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := engine.Move{PlayerID: p1.ID, Payload: map[string]any{"timeout_action": action}, Timestamp: time.Now()}
+			if err := g.ValidateMove(state, m); err == nil {
+				t.Fatal("ValidateMove accepted a client timeout move")
+			}
+			if _, err := g.ApplyMove(state, m); err == nil {
+				t.Fatal("ApplyMove applied a client timeout move")
+			}
+		})
+	}
+}
+
+// TestTimerTimeoutMoveNonStringRejected checks that a malformed timeout
+// action is a validation error even from the timer.
+func TestTimerTimeoutMoveNonStringRejected(t *testing.T) {
+	g := &tictactoe.TicTacToe{}
+	state := newGame(t)
+	m := engine.Move{PlayerID: p1.ID, Payload: map[string]any{"timeout_action": 1.0}, Timestamp: time.Now(), FromTurnTimer: true}
+	if err := g.ValidateMove(state, m); err == nil {
+		t.Fatal("ValidateMove accepted a non-string timeout action")
+	}
+}
+
+// TestTimerTimeoutLoseTurn checks the timer's lose_turn passes the turn
+// without placing a mark.
+func TestTimerTimeoutLoseTurn(t *testing.T) {
+	g := &tictactoe.TicTacToe{}
+	state := newGame(t)
+	m := engine.Move{PlayerID: p1.ID, Payload: g.TimeoutMove("lose_turn"), Timestamp: time.Now(), FromTurnTimer: true}
+	next := applyMove(t, g, state, m)
+	if next.CurrentPlayerID != p2.ID {
+		t.Fatalf("turn did not pass: current %s", next.CurrentPlayerID)
+	}
+	if over, _ := g.IsOver(next); over {
+		t.Fatal("lose_turn ended the game")
 	}
 }

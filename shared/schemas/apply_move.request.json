@@ -5,7 +5,9 @@
   "type": "object",
   "properties": {
     "payload": {
-      "type": "object"
+      "type": "object",
+      "maxProperties": 16,
+      "description": "Game-specific move. The route also limits the request body to 16 KiB."
     },
     "phase": {
       "type": "integer",

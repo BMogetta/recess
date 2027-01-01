@@ -40,6 +40,13 @@ describe('RoomHeader', () => {
     expect(screen.getByText('1 player')).toBeInTheDocument()
   })
 
+  it('shows no code block when the server sends no code (private room, not a member)', () => {
+    render(<RoomHeader {...props} code='' isPrivate={true} isSpectator={true} />)
+    expect(screen.queryByTestId('room-code')).toBeNull()
+    expect(screen.queryByTestId('room-code-copy')).toBeNull()
+    expect(screen.getByTestId('room-visibility')).toHaveTextContent('Private')
+  })
+
   it('copies the code and confirms it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
