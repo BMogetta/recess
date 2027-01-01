@@ -10,6 +10,7 @@ import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
 import { RevealDialog, useRevealQueue } from '@/ui/reveal'
+import { SeatTarget, SeatTargetingProvider } from '@/ui/seats'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -207,7 +208,6 @@ export function ForgedProvenance({
       discarding={discarding && dialogHidden}
       onReopen={() => setDialogHidden(false)}
       choosing={choosing}
-      onChoose={p => send(chooseStarterPayload(p))}
       handEmpty={hand.length === 0}
     />
   )
@@ -240,123 +240,143 @@ export function ForgedProvenance({
 
   const seats = isSpectator ? state.players : othersOf(state.players, me)
 
+  // The eliminated appraiser picks the next starter at the table.
+  const targeting = choosing
+    ? {
+        seats: Object.fromEntries(
+          live.map(q => [
+            q,
+            {
+              available: true as const,
+              label: t('forgedprovenance.targetStarter', { name: name(q) }),
+            },
+          ]),
+        ),
+        selected: null,
+        onPick: (q: string) => send(chooseStarterPayload(q)),
+      }
+    : null
+
   return (
-    <SeatAnnouncements items={calls(state, t, name)}>
-      <GameTable
-        tid='fp-board'
-        top={
-          <section
-            className={styles.seats}
-            data-count={seats.length}
-            aria-label={t('forgedprovenance.rivals')}
-          >
-            {seats.map(p => (
-              <Seat
-                key={p}
+    <SeatTargetingProvider value={targeting}>
+      <SeatAnnouncements items={calls(state, t, name)}>
+        <GameTable
+          tid='fp-board'
+          top={
+            <section
+              className={styles.seats}
+              data-count={seats.length}
+              aria-label={t('forgedprovenance.rivals')}
+            >
+              {seats.map(p => (
+                <SeatTarget key={p} playerId={p}>
+                  <Seat
+                    t={t}
+                    state={state}
+                    playerId={p}
+                    info={players.find(i => i.id === p)}
+                    current={!gameOver && !opening && p === currentPlayerId}
+                    committed={opening && (phase?.committed.includes(p) ?? false)}
+                    name={name}
+                  />
+                </SeatTarget>
+              ))}
+            </section>
+          }
+          board={
+            <BoardStage
+              label={t('forgedprovenance.floor')}
+              maxFitScale={1.6}
+              maxZoom={3}
+              insets={{ bottom: statusHeight }}
+              tid='fp-stage'
+            >
+              <Floor
                 t={t}
                 state={state}
-                playerId={p}
-                info={players.find(i => i.id === p)}
-                current={!gameOver && !opening && p === currentPlayerId}
-                committed={opening && (phase?.committed.includes(p) ?? false)}
+                me={me}
                 name={name}
+                targets={targets}
+                hints={hints}
+                pending={pending}
+                reduced={reduced}
+                onReveal={owner => send(revealPayload(owner))}
               />
-            ))}
-          </section>
-        }
-        board={
-          <BoardStage
-            label={t('forgedprovenance.floor')}
-            maxFitScale={1.6}
-            maxZoom={3}
-            insets={{ bottom: statusHeight }}
-            tid='fp-stage'
-          >
-            <Floor
-              t={t}
-              state={state}
-              me={me}
-              name={name}
-              targets={targets}
-              hints={hints}
-              pending={pending}
-              reduced={reduced}
-              onReveal={owner => send(revealPayload(owner))}
-            />
-          </BoardStage>
-        }
-        bottom={
-          isSpectator ? (
-            <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
-              <div className={styles.seatInfo}>{statusBar}</div>
-            </section>
-          ) : (
-            <section
-              className={styles.seat}
-              data-current={isOwnTurn || undefined}
-              aria-label={t('forgedprovenance.yourSeat')}
-              {...testId('fp-own-seat')}
-            >
-              <div className={styles.seatInfo}>
-                {statusBar}
-                <div className={styles.plate}>
-                  <SeatAnnouncement playerId={me} standalone={true} />
-                  <span className={styles.playerName}>
-                    {isOwnTurn && (
-                      <span className={styles.turnMarker} aria-hidden='true'>
-                        ▶
-                      </span>
-                    )}
-                    <IdentityBadge t={t} identity={state.identities[me]} />
-                  </span>
-                  <span className={styles.plateRow}>
-                    <TileTrack
-                      owned={state.tile_counts[me] ?? 0}
-                      label={t('forgedprovenance.tilesOwned', {
-                        count: state.tile_counts[me] ?? 0,
-                      })}
-                    />
-                    <SealTrack
-                      count={state.seals[me] ?? 0}
-                      label={t('forgedprovenance.sealsOf', { count: state.seals[me] ?? 0 })}
-                    />
-                  </span>
+            </BoardStage>
+          }
+          bottom={
+            isSpectator ? (
+              <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
+                <div className={styles.seatInfo}>{statusBar}</div>
+              </section>
+            ) : (
+              <section
+                className={styles.seat}
+                data-current={isOwnTurn || undefined}
+                aria-label={t('forgedprovenance.yourSeat')}
+                {...testId('fp-own-seat')}
+              >
+                <div className={styles.seatInfo}>
+                  {statusBar}
+                  <div className={styles.plate}>
+                    <SeatAnnouncement playerId={me} standalone={true} />
+                    <span className={styles.playerName}>
+                      {isOwnTurn && (
+                        <span className={styles.turnMarker} aria-hidden='true'>
+                          ▶
+                        </span>
+                      )}
+                      <IdentityBadge t={t} identity={state.identities[me]} />
+                    </span>
+                    <span className={styles.plateRow}>
+                      <TileTrack
+                        owned={state.tile_counts[me] ?? 0}
+                        label={t('forgedprovenance.tilesOwned', {
+                          count: state.tile_counts[me] ?? 0,
+                        })}
+                      />
+                      <SealTrack
+                        count={state.seals[me] ?? 0}
+                        label={t('forgedprovenance.sealsOf', { count: state.seals[me] ?? 0 })}
+                      />
+                    </span>
+                  </div>
                 </div>
-              </div>
-              <div className={styles.handArea}>
-                <Hand
-                  t={t}
-                  held={held}
-                  placing={placing}
-                  pending={pending}
-                  chosen={chosen}
-                  hints={hints}
-                  eliminated={state.eliminated.includes(me)}
-                  onPick={tile => setPick(chosen === tile ? null : tile)}
-                />
-              </div>
-            </section>
-          )
-        }
-      />
-      {discarding && !dialogHidden && (
-        <LostCrateDialog
-          held={held}
-          pending={pending}
-          onLose={tile => send(discardPayload(tile))}
-          onClose={() => setDialogHidden(true)}
+                <div className={styles.handArea}>
+                  <Hand
+                    t={t}
+                    held={held}
+                    placing={placing}
+                    pending={pending}
+                    chosen={chosen}
+                    hints={hints}
+                    eliminated={state.eliminated.includes(me)}
+                    onPick={tile => setPick(chosen === tile ? null : tile)}
+                  />
+                </div>
+              </section>
+            )
+          }
         />
-      )}
-      {shownReveal && (
-        <RevealDialog
-          title={t('forgedprovenance.lostReveal.title', { name: name(shownReveal.forgeryOwner) })}
-          art={<Crate state={shownReveal.tile} />}
-          caption={t(`forgedprovenance.youLost.${shownReveal.tile}`)}
-          waiting={reveals.waiting}
-          onClose={reveals.dismiss}
-        />
-      )}
-    </SeatAnnouncements>
+        {discarding && !dialogHidden && (
+          <LostCrateDialog
+            held={held}
+            pending={pending}
+            onLose={tile => send(discardPayload(tile))}
+            onClose={() => setDialogHidden(true)}
+          />
+        )}
+        {shownReveal && (
+          <RevealDialog
+            title={t('forgedprovenance.lostReveal.title', { name: name(shownReveal.forgeryOwner) })}
+            art={<Crate state={shownReveal.tile} />}
+            caption={t(`forgedprovenance.youLost.${shownReveal.tile}`)}
+            waiting={reveals.waiting}
+            onClose={reveals.dismiss}
+          />
+        )}
+      </SeatAnnouncements>
+    </SeatTargetingProvider>
   )
 }
 
@@ -660,28 +680,16 @@ function Controls(p: {
   discarding: boolean
   onReopen: () => void
   choosing: boolean
-  onChoose: (player: string) => void
   handEmpty: boolean
 }) {
   const { t, state } = p
   const amountId = useId()
   if (p.choosing) {
-    const live = livePlayers(state)
+    // The seats are the choice (SeatTarget); this only says so.
     return (
-      <fieldset className={styles.actions} aria-label={t('forgedprovenance.chooseStarter')}>
-        {live.map(q => (
-          <button
-            key={q}
-            type='button'
-            className='btn btn-secondary btn-sm'
-            disabled={p.pending}
-            onClick={() => p.onChoose(q)}
-            {...testId(`fp-starter-${q}`)}
-          >
-            {p.name(q)}
-          </button>
-        ))}
-      </fieldset>
+      <p className={styles.actions} {...testId('fp-pick-starter')}>
+        {t('forgedprovenance.pickStarter')}
+      </p>
     )
   }
   if (p.discarding) {

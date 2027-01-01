@@ -980,12 +980,9 @@
     "earnedToken": "{{name}} earned +1 token",
     "tokenCount": "{{current}}/{{total}}",
     "continue": "Continue",
-    "chooseTarget": "Choose target",
-    "noTargets": "All opponents are protected or eliminated — no effect.",
     "protected": "Protected",
     "eliminated": "Eliminated",
     "guessCard": "Guess their card",
-    "selectCard": "Select a card...",
     "shielded": "Shielded",
     "backdoor": "Backdoor",
     "tokensLabel": "Access Tokens: {{current}} of {{total}}",
@@ -1066,7 +1063,21 @@
     "sniffedTitle": "You sniffed {{name}}'s card",
     "announce": {
       "ping": "Ping {{target}}: I guess {{card}}"
-    }
+    },
+    "targetAction": {
+      "ping": "Ping {{name}}",
+      "sniffer": "Sniff {{name}}",
+      "buffer_overflow": "Compare with {{name}}",
+      "swap": "Swap with {{name}}",
+      "reboot": "Reboot {{name}}"
+    },
+    "seatProtected": "{{name}}: protected by a Firewall",
+    "seatOut": "{{name}}: eliminated",
+    "pickSeat": "Pick a player at the table",
+    "guessCardOf": "Guess {{name}}'s card",
+    "playOn": "Play {{card}} on {{name}}",
+    "playPing": "Ping {{name}}: {{guess}}",
+    "rebootSelf": "Reboot yourself"
   },
   "centralyard": {
     "cards": {
@@ -1246,8 +1257,6 @@
     "handOf": "{{name}}'s hand",
     "yourHand": "Your hand",
     "ownHandHint": "You cannot see your own cards. Clues tell you what they are.",
-    "clueTo": "Clue {{name}}",
-    "cancelClue": "Cancel clue",
     "cluePanel": "Clue for {{name}}",
     "pickClue": "Pick a color or a value",
     "giveClueTouching_one": "Give clue (points at {{count}} card)",
@@ -1350,7 +1359,8 @@
     },
     "announce": {
       "clue": "Scan {{target}}: {{what}}"
-    }
+    },
+    "targetClue": "Scan {{name}}"
   },
   "bureaucracy": {
     "you": "You",
@@ -1382,11 +1392,9 @@
     "look": "Look and pass on",
     "mustJudge": "Everyone else is involved: you must judge.",
     "pickCard": "Pick a dossier from your hand.",
-    "pickTarget": "Choose who gets it and what you declare.",
     "composeOffer": "Pass a dossier",
     "composePass": "Pass the dossier on",
     "youLooked": "You looked: it is a {{type}}. Pass it on.",
-    "passTo": "To",
     "declare": "Declare",
     "sendTo": "Pass to {{name}} as {{type}}",
     "send": "Pass",
@@ -1479,7 +1487,10 @@
       "pass": "To {{name}}: it's a {{type}}",
       "true": "{{type}}? It's true",
       "false": "{{type}}? It's false"
-    }
+    },
+    "targetAction": "Pass to {{name}}",
+    "seatInvolved": "{{name}}: already had this dossier",
+    "pickSeat": "Pick who gets it at the table and what you declare."
   },
   "forgedprovenance": {
     "you": "You",
@@ -1532,7 +1543,6 @@
     "hints": {
       "legal": "You can place it"
     },
-    "chooseStarter": "Choose who starts the next round",
     "chooseLost": "Choose the crate you lose",
     "pickStack_one": "Pick a rival stack: {{count}} more crate to reveal.",
     "pickStack_other": "Pick a rival stack: {{count}} more crates to reveal.",
@@ -1653,7 +1663,9 @@
     "announce": {
       "bid": "I bid {{n}}",
       "pass": "Pass"
-    }
+    },
+    "targetStarter": "{{name}} starts the next round",
+    "pickStarter": "Pick who starts the next round at the table"
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",

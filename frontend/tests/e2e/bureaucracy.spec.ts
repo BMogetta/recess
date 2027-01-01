@@ -81,7 +81,11 @@ test.describe('Bureaucracy', () => {
       const done = await act(composer, async () => {
         // The top card of the fan is the only one nothing covers.
         await handCards.last().locator('button').first().click({ timeout: 5000 })
-        await composer.locator('[data-testid^="bu-target-"]').first().click({ timeout: 5000 })
+        // The recipient is picked at their seat (already picked with one).
+        await p1
+          .locator('[data-testid^="seat-target-"]:not([disabled])')
+          .first()
+          .click({ timeout: 5000 })
         await p1.getByTestId('bu-declare-tax_audit').click({ timeout: 5000 })
         await p1.getByTestId('bu-send').click({ timeout: 5000 })
       })

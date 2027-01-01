@@ -249,7 +249,6 @@
   color: var(--color-text-primary);
 }
 
-.composerRow,
 .declareGrid {
   min-width: 0;
   margin: 0;
@@ -257,21 +256,6 @@
   border: none;
 }
 
-.composerRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.composerLabel {
-  font-size: var(--text-xs);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
-}
-
-.choice,
 .declareChoice {
   --bu-tint: var(--color-border-bright);
   min-height: 32px;
@@ -306,23 +290,16 @@
   color: var(--bu-tint);
 }
 
-.choice[aria-pressed="true"],
 .declareChoice[aria-pressed="true"] {
   background: color-mix(in srgb, var(--bu-tint) 25%, var(--color-bg-elevated));
   box-shadow: 0 0 0 2px var(--color-focus-ring);
 }
 
-.choice[aria-pressed="true"] {
-  --bu-tint: var(--color-interactive);
-}
-
-.choice:disabled,
 .declareChoice:disabled {
   cursor: var(--cursor-not-allowed);
   opacity: 0.4;
 }
 
-.choice:focus-visible,
 .declareChoice:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px var(--color-focus-ring);

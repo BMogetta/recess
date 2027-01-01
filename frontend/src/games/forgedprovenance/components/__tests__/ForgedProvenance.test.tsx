@@ -252,7 +252,10 @@ describe('ForgedProvenance', () => {
       s.eliminated = ['p-local']
       s.hands['p-local'] = []
     })
-    await user.click(screen.getByTestId('fp-starter-p-lin'))
+    expect(screen.getByTestId('fp-pick-starter')).toHaveTextContent(
+      'Pick who starts the next round at the table',
+    )
+    await user.click(screen.getByRole('button', { name: 'lin starts the next round' }))
     expect(onMove).toHaveBeenCalledWith({ action: 'choose_starter', player: 'p-lin' })
   })
 

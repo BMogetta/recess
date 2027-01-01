@@ -17,6 +17,7 @@ import {
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
+import { SeatTarget, SeatTargetingProvider, type SeatTargetOption } from '@/ui/seats'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -128,14 +129,12 @@ export function Bureaucracy({
   const hand = state.hands[localPlayerId] ?? []
   const selectedCard = hand.find(c => entryId(c) === selected) ?? null
   const sendCard: Dossier | null = offering ? selectedCard : passing ? (round?.card ?? null) : null
-  // A target who left since it was picked no longer counts.
+  // A target who left since it was picked no longer counts, and the only
+  // possible recipient is picked already.
+  const recipient =
+    target !== null && targets.includes(target) ? target : targets.length === 1 ? targets[0] : null
   const canSend =
-    composing &&
-    !pending &&
-    sendCard !== null &&
-    target !== null &&
-    targets.includes(target) &&
-    declared !== null
+    composing && !pending && sendCard !== null && recipient !== null && declared !== null
 
   async function send(payload: Record<string, unknown>) {
     if (!canAct || pending) return
@@ -144,8 +143,12 @@ export function Bureaucracy({
     if (ok === false) setPending(false)
   }
   function submit() {
-    if (!canSend || !sendCard || !target || !declared) return
-    send(offering ? offerPayload(sendCard.id, target, declared) : passOnPayload(target, declared))
+    if (!canSend || !sendCard || !recipient || !declared) return
+    send(
+      offering
+        ? offerPayload(sendCard.id, recipient, declared)
+        : passOnPayload(recipient, declared),
+    )
   }
 
   // Hints: a hand card whose type would sanction an opponent, a recipient one
@@ -248,7 +251,7 @@ export function Bureaucracy({
     </div>
   ) : composing ? (
     <p className={styles.hint}>
-      {offering && !selectedCard ? t('bureaucracy.pickCard') : t('bureaucracy.pickTarget')}
+      {offering && !selectedCard ? t('bureaucracy.pickCard') : t('bureaucracy.pickSeat')}
     </p>
   ) : undefined
 
@@ -286,36 +289,6 @@ export function Bureaucracy({
           ? t('bureaucracy.youLooked', { type: typeName(round.card.type) })
           : t('bureaucracy.composeOffer')}
       </legend>
-      <fieldset className={styles.composerRow} aria-label={t('bureaucracy.passTo')}>
-        <span className={styles.composerLabel} aria-hidden='true'>
-          {t('bureaucracy.passTo')}
-        </span>
-        {targets.map(p => {
-          const card = sendCard
-          const lethal = hints && card !== null && oneAway(state, p, card.type)
-          return (
-            <span
-              key={p}
-              className={lethal ? `${styles.hinted} ${hintTargetClass}` : styles.hinted}
-            >
-              <button
-                type='button'
-                className={styles.choice}
-                aria-pressed={target === p}
-                aria-label={
-                  lethal ? `${name(p)}. ${t('bureaucracy.hints.wouldSanction')}` : undefined
-                }
-                disabled={pending}
-                onClick={() => setTarget(target === p ? null : p)}
-                {...testId(`bu-target-${p}`)}
-              >
-                {name(p)}
-              </button>
-              {lethal && <HintMarker kind='win' />}
-            </span>
-          )
-        })}
-      </fieldset>
       <fieldset className={styles.declareGrid} aria-label={t('bureaucracy.declare')}>
         {DOSSIER_TYPES.map(type => (
           <button
@@ -342,138 +315,184 @@ export function Bureaucracy({
         onClick={submit}
         {...testId('bu-send')}
       >
-        {target && declared
-          ? t('bureaucracy.sendTo', { name: name(target), type: typeName(declared) })
+        {recipient && declared
+          ? t('bureaucracy.sendTo', { name: name(recipient), type: typeName(declared) })
           : t('bureaucracy.send')}
       </button>
     </fieldset>
   ) : null
 
+  // The recipient is picked at the table: every opponent's seat, the ones
+  // the card already went through blocked when it is passed on.
+  const targeting = composing
+    ? {
+        seats: Object.fromEntries(
+          seats.map((p): [string, SeatTargetOption] => {
+            if (!targets.includes(p)) {
+              return [
+                p,
+                {
+                  available: false,
+                  reason: 'out',
+                  label: t('bureaucracy.seatInvolved', { name: name(p) }),
+                },
+              ]
+            }
+            const lethal = hints && sendCard !== null && oneAway(state, p, sendCard.type)
+            const action = t('bureaucracy.targetAction', { name: name(p) })
+            return [
+              p,
+              lethal
+                ? {
+                    available: true,
+                    hint: 'win',
+                    label: `${action}. ${t('bureaucracy.hints.wouldSanction')}`,
+                  }
+                : { available: true, label: action },
+            ]
+          }),
+        ),
+        selected: recipient,
+        onPick: (p: string) => {
+          if (!pending) setTarget(p === target ? null : p)
+        },
+      }
+    : null
+
   return (
     <CardTable>
-      <SeatAnnouncements
-        items={declarations(
-          state,
-          t,
-          id => (id === localPlayerId ? t('game.announce.you') : name(id)),
-          name,
-          typeName,
-        )}
-      >
-        <GameTable
-          tid='bu-board'
-          material={CITY_LEDGER}
-          top={
-            <section
-              className={styles.seats}
-              data-count={seats.length}
-              aria-label={t('bureaucracy.opponents')}
-            >
-              {seats.map(p => (
-                <Seat
-                  key={p}
-                  t={t}
-                  state={state}
-                  playerId={p}
-                  info={players.find(i => i.id === p)}
-                  current={p === currentPlayerId && !gameOver}
-                  targeted={target === p}
-                  name={name}
-                />
-              ))}
-            </section>
-          }
-          board={
-            <BoardStage
-              label={t('bureaucracy.desk')}
-              maxFitScale={1.6}
-              maxZoom={3}
-              insets={{ bottom: statusHeight }}
-              tid='bu-stage'
-            >
-              <Desk t={t} state={state} name={name} typeName={typeName} />
-            </BoardStage>
-          }
-          overlay={composer}
-          objects={
-            state.removed_count > 0 ? (
-              <div>
-                <div className={styles.removed} {...testId('bu-removed')}>
-                  <span aria-hidden='true'>
-                    <CardPile count={state.removed_count} size='sm' renderBack={renderBack} />
-                  </span>
-                  <span className={styles.removedLabel}>
-                    {t('bureaucracy.removed', { count: state.removed_count })}
-                  </span>
-                </div>
-              </div>
-            ) : undefined
-          }
-          bottom={
-            self === null ? (
-              <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
-                <div className={styles.seatInfo}>{statusBar}</div>
-              </section>
-            ) : (
+      <SeatTargetingProvider value={targeting}>
+        <SeatAnnouncements
+          items={declarations(
+            state,
+            t,
+            id => (id === localPlayerId ? t('game.announce.you') : name(id)),
+            name,
+            typeName,
+          )}
+        >
+          <GameTable
+            tid='bu-board'
+            material={CITY_LEDGER}
+            top={
               <section
-                className={styles.seat}
-                data-current={(currentPlayerId === self && !gameOver) || undefined}
-                aria-label={t('bureaucracy.yourDesk')}
-                {...testId('bu-own-seat')}
+                className={styles.seats}
+                data-count={seats.length}
+                aria-label={t('bureaucracy.opponents')}
               >
-                <div className={styles.seatInfo}>
-                  {statusBar}
-                  <div className={styles.plate}>
-                    <SeatAnnouncement playerId={self} standalone={true} />
-                    <span className={styles.playerName}>
-                      {currentPlayerId === self && !gameOver && (
-                        <span className={styles.turnMarker} aria-hidden='true'>
-                          ▶
-                        </span>
-                      )}
-                      {t('bureaucracy.yourTray')}
-                    </span>
-                    <LiabilityTray
-                      cards={state.trays[self] ?? []}
-                      owner={t('bureaucracy.yourOwner')}
-                      tid='bu-tray-self'
+                {seats.map(p => (
+                  <SeatTarget key={p} playerId={p}>
+                    <Seat
+                      t={t}
+                      state={state}
+                      playerId={p}
+                      info={players.find(i => i.id === p)}
+                      current={p === currentPlayerId && !gameOver}
+                      targeted={recipient === p}
+                      name={name}
                     />
+                  </SeatTarget>
+                ))}
+              </section>
+            }
+            board={
+              <BoardStage
+                label={t('bureaucracy.desk')}
+                maxFitScale={1.6}
+                maxZoom={3}
+                insets={{ bottom: statusHeight }}
+                tid='bu-stage'
+              >
+                <Desk t={t} state={state} name={name} typeName={typeName} />
+              </BoardStage>
+            }
+            overlay={composer}
+            objects={
+              state.removed_count > 0 ? (
+                <div>
+                  <div className={styles.removed} {...testId('bu-removed')}>
+                    <span aria-hidden='true'>
+                      <CardPile count={state.removed_count} size='sm' renderBack={renderBack} />
+                    </span>
+                    <span className={styles.removedLabel}>
+                      {t('bureaucracy.removed', { count: state.removed_count })}
+                    </span>
                   </div>
                 </div>
-                <div className={styles.handArea}>
-                  <CardHand
-                    cards={handOrder.cards}
-                    renderCard={(c, entry) => (
-                      <DossierFace type={c.type} selected={entry.id === selected} />
-                    )}
-                    renderBack={renderBack}
-                    label={t('bureaucracy.yourHand', { count: hand.length })}
-                    selectedId={offering ? selected : null}
-                    onSelect={entry => {
-                      if (!offering) return
-                      setSelected(entry && entry.id !== selected ? entry.id : null)
-                    }}
-                    inactive={!offering || pending}
-                    anchorName={handAnchor(self)}
-                    emptyLabel={t('bureaucracy.handEmpty')}
-                    onReorder={handOrder.reorder}
-                    movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
-                    reorderHint={t('game.handSort.reorderNote')}
-                    toolbar={
-                      <HandSortMenu
-                        mode={handOrder.mode}
-                        modes={handOrder.modes}
-                        onChange={handOrder.setMode}
-                        labels={{ drawn: t('bureaucracy.sortFiled') }}
+              ) : undefined
+            }
+            bottom={
+              self === null ? (
+                <section
+                  className={styles.seat}
+                  data-spectator=''
+                  aria-label={t('game.spectating')}
+                >
+                  <div className={styles.seatInfo}>{statusBar}</div>
+                </section>
+              ) : (
+                <section
+                  className={styles.seat}
+                  data-current={(currentPlayerId === self && !gameOver) || undefined}
+                  aria-label={t('bureaucracy.yourDesk')}
+                  {...testId('bu-own-seat')}
+                >
+                  <div className={styles.seatInfo}>
+                    {statusBar}
+                    <div className={styles.plate}>
+                      <SeatAnnouncement playerId={self} standalone={true} />
+                      <span className={styles.playerName}>
+                        {currentPlayerId === self && !gameOver && (
+                          <span className={styles.turnMarker} aria-hidden='true'>
+                            ▶
+                          </span>
+                        )}
+                        {t('bureaucracy.yourTray')}
+                      </span>
+                      <LiabilityTray
+                        cards={state.trays[self] ?? []}
+                        owner={t('bureaucracy.yourOwner')}
+                        tid='bu-tray-self'
                       />
-                    }
-                  />
-                </div>
-              </section>
-            )
-          }
-        />
-      </SeatAnnouncements>
+                    </div>
+                  </div>
+                  <div className={styles.handArea}>
+                    <CardHand
+                      cards={handOrder.cards}
+                      renderCard={(c, entry) => (
+                        <DossierFace type={c.type} selected={entry.id === selected} />
+                      )}
+                      renderBack={renderBack}
+                      label={t('bureaucracy.yourHand', { count: hand.length })}
+                      selectedId={offering ? selected : null}
+                      onSelect={entry => {
+                        if (!offering) return
+                        setSelected(entry && entry.id !== selected ? entry.id : null)
+                      }}
+                      inactive={!offering || pending}
+                      anchorName={handAnchor(self)}
+                      emptyLabel={t('bureaucracy.handEmpty')}
+                      onReorder={handOrder.reorder}
+                      movedLabel={(position, count) =>
+                        t('game.handSort.moved', { position, count })
+                      }
+                      reorderHint={t('game.handSort.reorderNote')}
+                      toolbar={
+                        <HandSortMenu
+                          mode={handOrder.mode}
+                          modes={handOrder.modes}
+                          onChange={handOrder.setMode}
+                          labels={{ drawn: t('bureaucracy.sortFiled') }}
+                        />
+                      }
+                    />
+                  </div>
+                </section>
+              )
+            }
+          />
+        </SeatAnnouncements>
+      </SeatTargetingProvider>
     </CardTable>
   )
 }

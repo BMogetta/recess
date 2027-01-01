@@ -70,7 +70,7 @@ describe('ContainmentProtocol', () => {
   it('gives a clue: legal options only, preview of touched cards, then the move', async () => {
     const user = userEvent.setup()
     const { onMove } = renderScenario('mid')
-    await user.click(screen.getByTestId('cp-clue-target-p-lin'))
+    await user.click(screen.getByRole('button', { name: 'Scan lin' }))
     // Lin holds G3, W4, Y2 and B5: no red card, no 1.
     expect(screen.getByTestId('cp-clue-RED')).toBeDisabled()
     expect(screen.getByTestId('cp-clue-1')).toBeDisabled()
@@ -152,7 +152,7 @@ describe('ContainmentProtocol', () => {
   it('shows spectators every hand face down, without actions', () => {
     renderScenario('spectator')
     expect(screen.queryByTestId('cp-own-hand')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('cp-clue-target-p-ada')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('seat-target-p-ada')).not.toBeInTheDocument()
     const ada = within(screen.getByTestId('cp-hand-p-ada'))
     expect(ada.getAllByRole('img', { name: /^Card \d/ })).toHaveLength(4)
   })

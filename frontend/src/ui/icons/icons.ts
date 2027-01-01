@@ -13,6 +13,7 @@ import {
   Clipboard,
   Clock,
   Copy,
+  Crosshair,
   Dices,
   Ellipsis,
   Eye,
@@ -81,6 +82,8 @@ export const ICONS = {
   'shield-check': ShieldCheck,
   smile: Smile,
   sort: ArrowDownUp,
+  /** A player that can be picked as the target of an action. */
+  target: Crosshair,
   /** The operating system's own mouse cursor (Settings > Appearance). */
   'system-cursor': MousePointer2,
   trash: Trash2,

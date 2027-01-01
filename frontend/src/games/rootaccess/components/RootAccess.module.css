@@ -285,6 +285,15 @@
   justify-content: center;
 }
 
+/* Said while a card waits for its target: the seats themselves are the
+   picker. */
+.pickHint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
 /* --- Compact tables ------------------------------------------------------- */
 
 @container game-table (max-width: 768px) {

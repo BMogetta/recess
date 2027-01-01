@@ -1,0 +1,75 @@
+/* SeatTarget: the layer a pick draws over a seat's plate. It covers the
+   plate without changing its size, so the table never moves while a player
+   chooses whom to target. */
+
+.seat {
+  position: relative;
+  min-width: 0;
+}
+
+.target,
+.blocked {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  font: inherit;
+  appearance: none;
+}
+
+.target {
+  cursor: var(--cursor-pointer);
+  transition:
+    background var(--transition),
+    box-shadow var(--transition);
+}
+
+.target:hover {
+  background: var(--color-interactive-glow);
+}
+
+.target:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.target[aria-pressed="true"] {
+  outline-style: solid;
+  outline-width: 3px;
+  background: var(--color-interactive-glow);
+}
+
+.blocked {
+  background: var(--color-bg-overlay);
+  cursor: var(--cursor-not-allowed);
+}
+
+/* The corner glyph: a crosshair on a seat that can be picked, a check on
+   the picked one, a shield or a barred circle on a seat that cannot. It sits
+   inside the plate: the far seats touch the top edge of the table. */
+.badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: calc(var(--text-xs) * 2);
+  height: calc(var(--text-xs) * 2);
+  border: 1px solid var(--color-interactive);
+  border-radius: 50%;
+  background: var(--color-bg-elevated);
+  color: var(--color-interactive);
+}
+
+.badge[data-selected] {
+  background: var(--color-interactive);
+  color: var(--color-bg-base);
+}
+
+.badge[data-reason] {
+  border-color: var(--color-border-bright);
+  color: var(--color-text-secondary);
+}
