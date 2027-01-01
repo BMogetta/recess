@@ -46,7 +46,8 @@ export function useTableNotepad({
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const panelRef = useRef<HTMLElement | null>(null)
 
-  // A rematch moves the screen to a new session: show that session's notes.
+  // The game screen remounts per session, but a caller that keeps this hook
+  // mounted across sessions must not show one session's notes in another.
   let text = notes.text
   if (notes.sessionId !== sessionId) {
     text = loadNotes(sessionId)
@@ -54,6 +55,12 @@ export function useTableNotepad({
   }
 
   useEffect(() => pruneNotes(), [])
+
+  // A pause hides the board: close the notepad, so it does not reopen and
+  // take focus on its own when the game resumes.
+  useEffect(() => {
+    if (!enabled) setOpen(false)
+  }, [enabled])
 
   useEffect(() => {
     if (ended) clearNotes(sessionId)

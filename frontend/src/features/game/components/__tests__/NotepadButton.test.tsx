@@ -140,5 +140,17 @@ describe('table notepad', () => {
     expect(screen.queryByRole('button', { name: 'Notes' })).not.toBeInTheDocument()
     await user.keyboard('n')
     expect(screen.queryByTestId('notepad')).not.toBeInTheDocument()
+    // Back from the pause, it stays closed until the player opens it.
+    view.rerenderWith({ enabled: true })
+    expect(screen.queryByTestId('notepad')).not.toBeInTheDocument()
+  })
+
+  it('leaves Escape outside the notepad to the game', async () => {
+    const user = userEvent.setup()
+    renderScreen()
+    await user.click(screen.getByRole('button', { name: 'Notes' }))
+    await user.click(screen.getByRole('button', { name: 'board' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByTestId('notepad')).toBeInTheDocument()
   })
 })

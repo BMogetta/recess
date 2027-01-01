@@ -41,7 +41,9 @@ async function measure(page: Page) {
       const r = el.getBoundingClientRect()
       return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, height: r.height }
     }
+    const board = document.querySelector<HTMLElement>('[data-testid="gv-board"]')
     return {
+      boardOverflow: board ? board.scrollHeight - board.clientHeight : 0,
       scrollHeight: document.documentElement.scrollHeight,
       scrollWidth: document.documentElement.scrollWidth,
       innerHeight: window.innerHeight,
@@ -56,7 +58,9 @@ async function measure(page: Page) {
 
 function overlaps(a: Rect, b: Rect) {
   // One pixel of tolerance for subpixel borders.
-  return a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+  return (
+    a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+  )
 }
 
 function onScreen(r: Rect | null, innerHeight: number) {
@@ -76,6 +80,7 @@ for (const [game, scenario] of Object.entries(GAMES)) {
       expect(m.scrollWidth, 'page scrolls horizontally').toBeLessThanOrEqual(m.innerWidth)
       if (width >= 1024) {
         expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
+        expect(m.boardOverflow, 'board needs internal scroll').toBeLessThanOrEqual(1)
       }
       expect(m.notepad && m.board).toBeTruthy()
       if (!m.notepad || !m.board) return

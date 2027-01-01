@@ -209,17 +209,19 @@ by every game without touching the renderers.
   (or the session loads already finished). The text stays in the open panel
   until the player leaves the page, with a hint that it is no longer kept.
   Entries untouched for seven days are pruned on the next game screen, for a
-  session that ended while the tab was closed. A rematch shows the new
-  session's (empty) notes.
+  session that ended while the tab was closed. A rematch is a new session,
+  so it starts with empty notes.
 - Layout: the panel takes layout space instead of floating over the table, so
   `GameTable` shrinks and the notepad never covers the board or the hand: a
   column on the right of the table on wide screens and a strip between the top
   bar and the table at 768px and below. `tests/fit/notepad.spec.ts` checks that
   at desktop, tablet and phone sizes for every game.
-- Behaviour: opening moves focus into the text field, Escape (through the
-  shared escape stack) or the close button closes it and returns focus to the
-  toggle, which carries `aria-expanded` and `aria-controls`. The panel stays
-  open while the player plays; it is hidden while the game is paused.
+- Behaviour: opening moves focus into the text field (not on touch screens,
+  where that would raise the keyboard over the hand). Escape with focus inside
+  or the close button closes it and returns focus to the toggle, which carries
+  `aria-expanded` and `aria-controls`. It is not an Escape stack layer: it
+  sits beside the table, so a game's own Escape keeps working. The panel stays
+  open while the player plays; a pause closes it.
 
 The hand sort setting (`hand_sort`) maps a card game id to how the player's
 own hand is sorted (`drawn`, `value`, `suit` or `type`; each game offers only

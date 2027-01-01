@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useEscapeLayer } from '@/ui/escapeStack'
 import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
 import { MAX_NOTES_LENGTH } from './storage'
@@ -15,9 +14,11 @@ import type { TableNotepad } from './useTableNotepad'
  */
 export function NotepadRow({ notepad, children }: { notepad: TableNotepad; children: ReactNode }) {
   return (
-    <div className={styles.row} data-notepad-open={notepad.open || undefined}>
-      {children}
+    <div className={styles.row}>
+      {/* First in the DOM, so focus order matches the strip above the table
+          on narrow screens; CSS moves it to the right on wide ones. */}
       {notepad.open && <NotepadPanel notepad={notepad} />}
+      {children}
     </div>
   )
 }
@@ -28,12 +29,11 @@ function NotepadPanel({ notepad }: { notepad: TableNotepad }) {
   const fieldId = useId()
   const fieldRef = useRef<HTMLTextAreaElement | null>(null)
 
-  useEscapeLayer(notepad.close)
-
-  // Opening the notepad is asking to write in it.
+  // Opening the notepad is asking to write in it. Not on touch screens,
+  // where focus raises the on-screen keyboard over the hand: a tap does.
   useEffect(() => {
     const field = fieldRef.current
-    if (!field) return
+    if (!field || window.matchMedia?.('(pointer: coarse)').matches) return
     field.focus()
     field.setSelectionRange(field.value.length, field.value.length)
   }, [])
@@ -44,6 +44,15 @@ function NotepadPanel({ notepad }: { notepad: TableNotepad }) {
       ref={notepad.panelRef}
       className={styles.panel}
       aria-labelledby={titleId}
+      // The notepad sits beside the table, not over it, so it is not an
+      // Escape stack layer: Escape closes it only from inside, and the
+      // game's own Escape (cancel a move) keeps working elsewhere.
+      onKeyDown={e => {
+        if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          notepad.close()
+        }
+      }}
       {...testId('notepad')}
     >
       <div className={styles.head}>
@@ -73,7 +82,7 @@ function NotepadPanel({ notepad }: { notepad: TableNotepad }) {
         aria-describedby={`${fieldId}-hint`}
         {...testId('notepad-text')}
       />
-      <p id={`${fieldId}-hint`} className={styles.hint}>
+      <p id={`${fieldId}-hint`} className={styles.hint} aria-live='polite'>
         {notepad.ended ? t('notepad.endedHint') : t('notepad.privateHint')}
       </p>
     </aside>
