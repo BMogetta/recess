@@ -829,6 +829,7 @@ Defined in `infra/traefik/config/security.yml`:
 - HSTS with preload
 - X-Frame-Options: DENY
 - X-Content-Type-Options: nosniff
+- X-XSS-Protection: 0 (the legacy XSS auditor is switched off explicitly; the CSP is the protection)
 - Referrer-Policy: strict-origin-when-cross-origin
 - Robots: noindex, nofollow
 

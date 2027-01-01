@@ -24,7 +24,10 @@ http:
       headers:
         # -- Standard security headers --
         contentTypeNosniff: true
-        browserXssFilter: true
+        # Legacy XSS auditor off: where a browser still has one it can be abused;
+        # the content security policy is the real protection. Sends
+        # "X-XSS-Protection: 0".
+        customBrowserXSSValue: "0"
         frameDeny: true
         referrerPolicy: "strict-origin-when-cross-origin"
         permissionsPolicy: "camera=(), microphone=(), geolocation=()"
