@@ -7,6 +7,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/recess/auth-service/internal/handler"
+	"github.com/recess/shared/config"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 )
@@ -20,6 +21,8 @@ func newRouter(serviceName string, h *handler.Handler, authMW func(http.Handler)
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
 	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
+	r.Use(sharedmw.SameOrigin(config.AllowedOrigins()))
+	r.Use(sharedmw.RejectNUL)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))

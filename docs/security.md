@@ -395,6 +395,52 @@ login, bot login, refresh and the WebSocket handshake all refuse the player.
 There is no single-active-session rule: a player can hold any number of
 families (devices, browsers) at once.
 
+### Cross-site requests
+
+The session cookie is `SameSite=Lax`, which keeps other sites from sending
+it on a write but not sibling subdomains of the app's domain (a Grafana or
+Unleash host next to it): those are the same site. So every service also
+checks where a state-changing request comes from, with
+`sharedmw.SameOrigin` mounted on its main router (`cmd/server/router.go`;
+ws-gateway has only GET routes today and checks the handshake `Origin`
+itself, see "WebSocket Gateway"):
+
+1. `GET`, `HEAD` and `OPTIONS` pass.
+2. `Sec-Fetch-Site: same-origin` or `none` passes.
+3. Otherwise the `Origin` header decides: it passes when its host (port
+   included) equals the request's `Host`, or when the whole origin is listed
+   in `ALLOWED_ORIGINS`. `null` and every other origin get 403
+   `{"error":"forbidden"}`.
+4. `Sec-Fetch-Site` (`same-site`, `cross-site`) without `Origin` gets 403.
+5. A request with neither header passes. Browsers send `Origin` on every
+   cross-origin request that is not `GET` or `HEAD`, so only non-browser
+   clients lack both (bot-runner, curl, Playwright API request contexts,
+   server-to-server tools), and none of them rides a visitor's cookie.
+
+The host comparison ignores the scheme because TLS ends at the proxy, so the
+service never sees the scheme the browser used. Local play over a LAN address
+works with no configuration, since the page and the API share the host.
+`ALLOWED_ORIGINS` (comma separated, parsed by `config.AllowedOrigins`, the
+same list ws-gateway checks handshakes against) is optional for these
+services; it is only needed when a page on another origin must call the API.
+Each service's `router_test.go` sends cross-site writes to its main router
+and expects 403, and same-origin writes and expects anything else
+(`sharedmw/sameorigintest`). In chat-service, game-server and user-service
+the check wraps the API router from outside, so a refusal there has no
+trace span; the WARN log line records it.
+
+### Test mode
+
+`TEST_MODE=true` mounts `/auth/test-login` (sign in as any player), the
+match-service queue reset and game-server's debug scenarios, and lets
+game-server run without `JWT_PUBLIC_KEYS`. Every service calls
+`config.MustCheckTestMode` at the start of `main` and exits when `TEST_MODE`
+is true and `ENV` is not `development` or `test` (an unset `ENV` is refused
+too). Compose sets `ENV=${ENV:-development}` on every service that receives
+`TEST_MODE`, so `make up-test` and the E2E workflow keep starting.
+`ALLOW_DEBUG_SCENARIOS=true` mounts game-server's debug scenarios on its own,
+without this check.
+
 ## Roles and Admin Access
 
 `players.role` is an ordered enum: `player < manager < owner`. Bots are
@@ -714,6 +760,11 @@ WHERE id = $1
 ## Injection Prevention
 
 - **SQL**: always parameterized queries (`$1`, `$2`). Never `fmt.Sprintf` for SQL.
+- **NUL characters**: Postgres text cannot hold NUL, so a string with one
+  would fail the query with a 500. `ValidateBody` refuses a JSON body with
+  NUL in any key or string (the `\u0000` escape included) and
+  `sharedmw.RejectNUL`, on every main router, refuses one in the URL path or
+  query, both with 400 `validation failed`.
 - **Redis**: build keys via helper functions (`RoomChannelKey`, `PlayerChannelKey`), never from raw user input.
 - **Error responses**: generic messages ("forbidden", "not found"). Never reflect user input or internal details.
 
@@ -724,8 +775,10 @@ All requests go through shared middleware (`shared/middleware/`):
 | Middleware | Purpose |
 |-----------|---------|
 | `auth.go`, `token.go` | JWT verification (EdDSA only, `kid` selects one of `JWT_PUBLIC_KEYS`), session denylist check (`session:revoked:{sid}`, 401 `session_revoked`, 503 when Valkey is unreadable), context injection (PlayerID, Username, Role, session ID, token expiry) |
-| `validate.go` | JSON Schema request validation (returns 400 with structured errors) |
+| `validate.go` | JSON Schema request validation, NUL characters refused first (returns 400 with structured errors) |
 | `body_limit.go` | Request size limits via `http.MaxBytesReader` |
+| `same_origin.go` | Refuses state-changing requests from another origin with 403 (see "Cross-site requests") |
+| `nul.go` | `RejectNUL`: 400 on a NUL character in the URL path or query |
 | `recoverer.go` | Panic recovery, logs stack trace, returns generic 500 |
 
 ## Profiling endpoints

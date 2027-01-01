@@ -32,7 +32,9 @@ The `.env` file controls all secrets and configuration. Required values:
 
 The GitHub OAuth pair is optional in test mode (`make up-test`, or
 `TEST_MODE=true`): auth-service starts without it, GitHub login answers 503
-and players sign in through `/auth/test-login`.
+and players sign in through `/auth/test-login`. Test mode needs `ENV` set to
+`development` (the `.env.example` value) or `test`: with any other `ENV`,
+every service refuses to start.
 
 All other variables have sensible defaults for local development. See `.env.example` for the full list with comments.
 
