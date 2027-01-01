@@ -304,6 +304,25 @@ switch relabels the lines on screen. Root Access needs `last_play.guess` from
 the server for this; the other games already keep their declarations in
 their state.
 
+### Picking a player at the table
+
+A move that targets a player picks them where they sit, never from a list of
+names: Root Access Ping, Sniffer, Buffer Overflow, Swap and Reboot (the own
+seat too), the Bureaucracy recipient, the Forged Provenance next starter and
+the Containment Protocol clue receiver. A game wraps each seat's plate in
+`SeatTarget` (`src/ui/seats/`) and provides the pick under way through
+`SeatTargetingProvider`: for each seat in it, either a button named after the
+action ("Sniff sentinel"), drawn with the dashed target outline and a
+crosshair badge and pressed once picked, or a disabled button dimming the seat
+with a glyph that says why it cannot be picked (a shield for protected, a
+barred circle for out) and the reason in words. Tab reaches every open seat;
+number keys stay with the hand. A follow-up choice (the Ping guess) opens in a
+`Popover` anchored to the picked seat. When exactly one seat can be picked
+(`soleTarget`: one opponent left and no self target) it is picked already and
+the play button names it, so no click is needed; Reboot lists the own seat,
+so it still asks. Forged Provenance crate reveals stay on the stacks of the
+auction floor, which are board objects, not seats.
+
 ### Keyboard shortcuts
 
 Every rebindable action is declared once with `defineAppHotkeys` from

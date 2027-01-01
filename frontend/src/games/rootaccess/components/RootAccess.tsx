@@ -12,6 +12,7 @@ import { Icon } from '@/ui/icons'
 import { GameTable } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
 import { RevealDialog, useRevealQueue } from '@/ui/reveal'
+import { SeatTarget, SeatTargetingProvider, type SeatTargetOption, soleTarget } from '@/ui/seats'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -22,11 +23,11 @@ import { CentralDiscard } from './CentralDiscard'
 import { DebuggerModal } from './DebuggerModal'
 import { HandDisplay } from './HandDisplay'
 import { debuggerResolvePayload, playCardPayload } from './moves'
+import { PingGuess } from './PingGuess'
 import { PlayerBoard } from './PlayerBoard'
 import styles from './RootAccess.module.css'
 import { RoundSummary } from './RoundSummary'
 import { rootAccessSounds } from './sounds'
-import { TargetPicker } from './TargetPicker'
 import { CIRCUIT_BOARD } from './tableMaterial'
 import { tokensToWinFor } from './tokens'
 import { DECK_ANCHOR, type DiscardItem, handAnchor, useRootAccessCardIds } from './useCardIds'
@@ -159,6 +160,17 @@ export function snifferRevealOf(state: RootAccessState, viewerId: string): Sniff
 
 const CARDS_REQUIRING_TARGET: CardName[] = ['ping', 'sniffer', 'buffer_overflow', 'swap']
 
+type TargetCard = 'ping' | 'sniffer' | 'buffer_overflow' | 'swap' | 'reboot'
+
+/** A seat's name while a card waits for its target: the action in words. */
+const TARGET_ACTION_KEYS: Record<TargetCard, string> = {
+  ping: 'rootaccess.targetAction.ping',
+  sniffer: 'rootaccess.targetAction.sniffer',
+  buffer_overflow: 'rootaccess.targetAction.buffer_overflow',
+  swap: 'rootaccess.targetAction.swap',
+  reboot: 'rootaccess.targetAction.reboot',
+}
+
 function requiresTarget(card: CardName): boolean {
   return CARDS_REQUIRING_TARGET.includes(card)
 }
@@ -230,6 +242,9 @@ export function RootAccess({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null)
   const [selectedGuess, setSelectedGuess] = useState<CardName | null>(null)
+  // The Ping guess popover beside the picked seat; closing it keeps the
+  // pick, and activating the seat again reopens it.
+  const [guessOpen, setGuessOpen] = useState(false)
   const [showRoundSummary, setShowRoundSummary] = useState(false)
   const [lastSeenRound, setLastSeenRound] = useState(state.round)
   const [showSetAside, setShowSetAside] = useState(false)
@@ -372,9 +387,9 @@ export function RootAccess({
   }
 
   // A target-requiring card resolves as a no-op when every opponent is
-  // firewalled or eliminated. In that case, skip the TargetPicker and let
-  // the play button submit immediately — the server accepts the move with
-  // no target_player_id (and, for Ping, no guess).
+  // firewalled or eliminated. In that case no seat is picked and the play
+  // button submits at once: the server accepts the move with no
+  // target_player_id (and, for Ping, no guess).
   const hasValidTargets = opponents.some(
     o => !state.eliminated.includes(o.id) && !state.protected.includes(o.id),
   )
@@ -383,11 +398,41 @@ export function RootAccess({
     ? (requiresTarget(selectedCard) || canTargetSelf(selectedCard)) && hasValidTargets
     : false
 
+  /**
+   * Every seat in the pick for `card`: opponents who can be targeted, the
+   * ones who cannot (protected, eliminated) and the own seat when the card
+   * can target its player.
+   */
+  function targetSeats(card: CardName): Record<string, SeatTargetOption> {
+    const seats: Record<string, SeatTargetOption> = {}
+    for (const id of state.players) {
+      const name = getUsername(id)
+      if (id === localPlayerId) {
+        if (canTargetSelf(card) && !state.eliminated.includes(id)) {
+          seats[id] = { available: true, label: t('rootaccess.rebootSelf') }
+        }
+      } else if (state.eliminated.includes(id)) {
+        seats[id] = { available: false, reason: 'out', label: t('rootaccess.seatOut', { name }) }
+      } else if (state.protected.includes(id)) {
+        seats[id] = {
+          available: false,
+          reason: 'protected',
+          label: t('rootaccess.seatProtected', { name }),
+        }
+      } else {
+        const action = card as TargetCard
+        seats[id] = { available: true, label: t(TARGET_ACTION_KEYS[action], { name }) }
+      }
+    }
+    return seats
+  }
+
   function clearSelection() {
     setSelectedCard(null)
     setSelectedId(null)
     setSelectedTarget(null)
     setSelectedGuess(null)
+    setGuessOpen(false)
   }
 
   function isReadyFor(card: CardName | null, target: string | null, guess: CardName | null) {
@@ -431,22 +476,35 @@ export function RootAccess({
   }
 
   function handleSelect(card: CardName, id: string) {
+    // With a single seat to pick (one opponent left and no self target),
+    // it is picked already: the play button names it.
+    const sole = pickerRequired(card) ? soleTarget(targetSeats(card)) : null
     setSelectedCard(card)
     setSelectedId(id)
-    setSelectedTarget(null)
+    setSelectedTarget(sole)
     setSelectedGuess(null)
+    setGuessOpen(card === 'ping' && sole !== null)
   }
 
-  /** Second activation of the selected card, or a drop on the pile. */
-  /** Whether the picker must be used before this card can be played. */
+  function handlePickSeat(id: string) {
+    if (selectedCard === 'ping') {
+      setSelectedTarget(id)
+      setGuessOpen(true)
+      return
+    }
+    setSelectedTarget(current => (current === id ? null : id))
+  }
+
+  /** Whether a seat must be picked before this card can be played. */
   function pickerRequired(card: CardName): boolean {
     return (requiresTarget(card) || canTargetSelf(card)) && hasValidTargets
   }
 
   /**
-   * Returns true when the card was played. Cards that take a target (Reboot
-   * included, which would otherwise default to yourself) are only selected,
-   * so the picker opens and nothing is sent by accident.
+   * Second activation of the selected card, or a drop on the pile. Returns
+   * true when the card was played. Cards that take a target (Reboot
+   * included, which would otherwise default to yourself) are only selected
+   * until a seat is picked, so nothing is sent by accident.
    */
   function handleQuickPlay(card: CardName, id: string): boolean {
     const isSelected = card === selectedCard && id === selectedId
@@ -596,215 +654,256 @@ export function RootAccess({
     />
   )
 
+  const targeting =
+    isMyTurn && selectedCard && needsTarget && !pending
+      ? {
+          seats: targetSeats(selectedCard),
+          selected: selectedTarget,
+          onPick: handlePickSeat,
+          followUp:
+            selectedCard === 'ping' && selectedTarget && guessOpen
+              ? {
+                  label: t('rootaccess.guessCardOf', { name: getUsername(selectedTarget) }),
+                  content: (
+                    <PingGuess
+                      selected={selectedGuess}
+                      onGuess={card => {
+                        setSelectedGuess(card)
+                        setGuessOpen(false)
+                      }}
+                    />
+                  ),
+                  onClose: () => setGuessOpen(false),
+                }
+              : null,
+        }
+      : null
+
+  const targetName = selectedTarget
+    ? selectedTarget === localPlayerId
+      ? t('game.announce.you')
+      : getUsername(selectedTarget)
+    : null
+  let playLabel = selectedCard ? t('rootaccess.play', { card: selectedCard }) : ''
+  if (selectedCard && targetName) {
+    playLabel =
+      selectedCard === 'ping' && selectedGuess
+        ? t('rootaccess.playPing', {
+            name: targetName,
+            guess: CARD_META[selectedGuess]?.label ?? selectedGuess,
+          })
+        : t('rootaccess.playOn', { card: selectedCard, name: targetName })
+  }
+
   return (
     <CardTable>
-      <SeatAnnouncements items={pingAnnouncements(state, t, getUsername, localPlayerId)}>
-        {topBarSlot && createPortal(topBarExtras, topBarSlot)}
-        <GameTable
-          tid='ra-root'
-          material={CIRCUIT_BOARD}
-          top={
-            <div className={styles.opponents}>
-              {opponents.map(({ id }) => {
-                const p = players.find(pl => pl.id === id)
-                const isBot = p?.is_bot ?? false
-                const isBotThinking = id === currentPlayerId && isBot && !isOver
-                // Presence dot only for human opponents: bots are always "there".
-                const isOnline = isBot ? undefined : (presenceMap[id] ?? false)
-                const handSize = opponentHandSize(id)
-                const eliminated = state.eliminated.includes(id)
-                return (
-                  <div key={id} className={styles.oppSeat}>
-                    <PlayerBoard
-                      playerId={id}
-                      username={getUsername(id)}
-                      avatar={avatarFromList(p)}
-                      tokens={state.tokens[id] ?? 0}
-                      tokensToWin={target}
-                      isEliminated={eliminated}
-                      isProtected={state.protected.includes(id)}
-                      hasPlayedBackdoor={state.backdoor_played_by.includes(id)}
-                      isLocal={false}
-                      isCurrentTurn={id === currentPlayerId}
-                      isBotThinking={isBotThinking}
-                      isBot={isBot}
-                      botProfile={p?.bot_profile}
-                      isOnline={isOnline}
-                      dimProtected={selectedCard !== null && needsTarget}
-                    />
-                    {/* The hidden hand dips over the rail, below the plate. */}
-                    {handSize > 0 && !eliminated && (
-                      // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome
-                      <div
-                        className={styles.oppHand}
-                        role='group'
-                        aria-label={t('rootaccess.opponentHand', { name: getUsername(id) })}
-                      >
-                        <OpponentHand
-                          count={handSize}
-                          anchorName={handAnchor(id)}
-                          enterFrom={DECK_ANCHOR}
+      <SeatTargetingProvider value={targeting}>
+        <SeatAnnouncements items={pingAnnouncements(state, t, getUsername, localPlayerId)}>
+          {topBarSlot && createPortal(topBarExtras, topBarSlot)}
+          <GameTable
+            tid='ra-root'
+            material={CIRCUIT_BOARD}
+            top={
+              <div className={styles.opponents}>
+                {opponents.map(({ id }) => {
+                  const p = players.find(pl => pl.id === id)
+                  const isBot = p?.is_bot ?? false
+                  const isBotThinking = id === currentPlayerId && isBot && !isOver
+                  // Presence dot only for human opponents: bots are always "there".
+                  const isOnline = isBot ? undefined : (presenceMap[id] ?? false)
+                  const handSize = opponentHandSize(id)
+                  const eliminated = state.eliminated.includes(id)
+                  return (
+                    <div key={id} className={styles.oppSeat}>
+                      <SeatTarget playerId={id}>
+                        <PlayerBoard
+                          playerId={id}
+                          username={getUsername(id)}
+                          avatar={avatarFromList(p)}
+                          tokens={state.tokens[id] ?? 0}
+                          tokensToWin={target}
+                          isEliminated={eliminated}
+                          isProtected={state.protected.includes(id)}
+                          hasPlayedBackdoor={state.backdoor_played_by.includes(id)}
+                          isLocal={false}
+                          isCurrentTurn={id === currentPlayerId}
+                          isBotThinking={isBotThinking}
+                          isBot={isBot}
+                          botProfile={p?.bot_profile}
+                          isOnline={isOnline}
                         />
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          }
-          board={
-            <BoardStage
-              label={t('rootaccess.centralDiscard')}
-              maxFitScale={1.6}
-              maxZoom={2.5}
-              tid='ra-stage'
-            >
-              <div className={styles.discardSlot}>
-                <CentralDiscard
-                  entries={shownDiscard}
-                  discardPiles={discardPilesTyped}
-                  getUsername={getUsername}
-                  anchorName={DISCARD_ANCHOR}
-                  acceptDrop={isMyTurn}
-                />
-                <span className={styles.slotLabel}>{t('rootaccess.discards')}</span>
-              </div>
-            </BoardStage>
-          }
-          objects={objects}
-          bottom={
-            <div className={styles.seat}>
-              <div className={styles.seatInfo}>
-                <div className={styles.plate}>{localPlate}</div>
-              </div>
-              <div className={styles.handArea}>
-                {localHand.length > 0 && (
-                  <HandDisplay
-                    cards={shownHand.map(e => e.data)}
-                    ids={shownHand.map(e => e.id)}
-                    selectedCard={selectedCard}
-                    selectedId={selectedId}
-                    disabled={!isMyTurn || pending !== null}
-                    onSelect={handleSelect}
-                    onPlay={handleQuickPlay}
-                    onDeselect={clearSelection}
-                    blockedCards={blockedCards}
-                    dropTarget={DISCARD_ANCHOR}
-                  />
-                )}
-
-                {/* Floating action overlay: picker + play button, anchored above
-                  the hand so it never pushes the layout. */}
-                {isMyTurn && selectedCard && !pending && (
-                  <div
-                    className={styles.actionOverlay}
-                    role='dialog'
-                    aria-label={t('rootaccess.play', { card: selectedCard })}
-                  >
-                    {needsTarget && (
-                      <TargetPicker
-                        opponents={opponents}
-                        eliminatedIds={state.eliminated}
-                        protectedIds={state.protected}
-                        selectedTarget={selectedTarget}
-                        cardBeingPlayed={selectedCard}
-                        selectedGuess={selectedGuess}
-                        onSelectTarget={setSelectedTarget}
-                        onSelectGuess={setSelectedGuess}
-                      />
-                    )}
-                    <div className={styles.actions}>
-                      <button type='button' className='btn btn-ghost' onClick={clearSelection}>
-                        {t('common.cancel')}
-                      </button>
-                      <button
-                        type='button'
-                        className='btn btn-primary'
-                        onClick={handleSubmit}
-                        disabled={!isReadyToSubmit()}
-                      >
-                        {t('rootaccess.play', { card: selectedCard })}
-                      </button>
+                      </SeatTarget>
+                      {/* The hidden hand dips over the rail, below the plate. */}
+                      {handSize > 0 && !eliminated && (
+                        // biome-ignore lint/a11y/useSemanticElements: a fieldset would add form chrome
+                        <div
+                          className={styles.oppHand}
+                          role='group'
+                          aria-label={t('rootaccess.opponentHand', { name: getUsername(id) })}
+                        >
+                          <OpponentHand
+                            count={handSize}
+                            anchorName={handAnchor(id)}
+                            enterFrom={DECK_ANCHOR}
+                          />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  )
+                })}
               </div>
-            </div>
-          }
-        />
+            }
+            board={
+              <BoardStage
+                label={t('rootaccess.centralDiscard')}
+                maxFitScale={1.6}
+                maxZoom={2.5}
+                tid='ra-stage'
+              >
+                <div className={styles.discardSlot}>
+                  <CentralDiscard
+                    entries={shownDiscard}
+                    discardPiles={discardPilesTyped}
+                    getUsername={getUsername}
+                    anchorName={DISCARD_ANCHOR}
+                    acceptDrop={isMyTurn}
+                  />
+                  <span className={styles.slotLabel}>{t('rootaccess.discards')}</span>
+                </div>
+              </BoardStage>
+            }
+            objects={objects}
+            bottom={
+              <div className={styles.seat}>
+                <div className={styles.seatInfo}>
+                  <div className={styles.plate}>
+                    {isSpectator ? (
+                      localPlate
+                    ) : (
+                      <SeatTarget playerId={localPlayerId}>{localPlate}</SeatTarget>
+                    )}
+                  </div>
+                </div>
+                <div className={styles.handArea}>
+                  {localHand.length > 0 && (
+                    <HandDisplay
+                      cards={shownHand.map(e => e.data)}
+                      ids={shownHand.map(e => e.id)}
+                      selectedCard={selectedCard}
+                      selectedId={selectedId}
+                      disabled={!isMyTurn || pending !== null}
+                      onSelect={handleSelect}
+                      onPlay={handleQuickPlay}
+                      onDeselect={clearSelection}
+                      blockedCards={blockedCards}
+                      dropTarget={DISCARD_ANCHOR}
+                    />
+                  )}
 
-        {/* Debugger modal */}
-        {state.phase === 'debugger_pending' &&
-          currentPlayerId === localPlayerId &&
-          state.debugger_choices && (
-            <DebuggerModal
-              choices={state.debugger_choices as CardName[]}
-              onConfirm={handleDebuggerConfirm}
+                  {/* Floating action overlay: picker + play button, anchored above
+                  the hand so it never pushes the layout. */}
+                  {isMyTurn && selectedCard && !pending && (
+                    <div
+                      className={styles.actionOverlay}
+                      role='dialog'
+                      aria-label={t('rootaccess.play', { card: selectedCard })}
+                    >
+                      {needsTarget && !selectedTarget && (
+                        <p className={styles.pickHint}>{t('rootaccess.pickSeat')}</p>
+                      )}
+                      <div className={styles.actions}>
+                        <button type='button' className='btn btn-ghost' onClick={clearSelection}>
+                          {t('common.cancel')}
+                        </button>
+                        <button
+                          type='button'
+                          className='btn btn-primary'
+                          onClick={handleSubmit}
+                          disabled={!isReadyToSubmit()}
+                        >
+                          {playLabel}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            }
+          />
+
+          {/* Debugger modal */}
+          {state.phase === 'debugger_pending' &&
+            currentPlayerId === localPlayerId &&
+            state.debugger_choices && (
+              <DebuggerModal
+                choices={state.debugger_choices as CardName[]}
+                onConfirm={handleDebuggerConfirm}
+              />
+            )}
+
+          {shownReveal && (
+            <RevealDialog
+              title={
+                shownReveal.targetId
+                  ? t('rootaccess.sniffedTitle', { name: getUsername(shownReveal.targetId) })
+                  : t('rootaccess.youSniffed')
+              }
+              art={<Card size='md' front={<CardFace card={shownReveal.card} />} />}
+              caption={CARD_META[shownReveal.card]?.label ?? shownReveal.card}
+              waiting={reveals.waiting}
+              onClose={reveals.dismiss}
             />
           )}
 
-        {shownReveal && (
-          <RevealDialog
-            title={
-              shownReveal.targetId
-                ? t('rootaccess.sniffedTitle', { name: getUsername(shownReveal.targetId) })
-                : t('rootaccess.youSniffed')
-            }
-            art={<Card size='md' front={<CardFace card={shownReveal.card} />} />}
-            caption={CARD_META[shownReveal.card]?.label ?? shownReveal.card}
-            waiting={reveals.waiting}
-            onClose={reveals.dismiss}
-          />
-        )}
+          {/* The last round of a match shows in the platform's match summary instead. */}
+          {showRoundSummary && !isOver && state.phase !== 'game_over' && (
+            <RoundSummary
+              round={state.round - 1}
+              winnerId={state.round_winner_id}
+              players={roundSummaryPlayers}
+              localPlayerId={localPlayerId}
+              onDismiss={() => setShowRoundSummary(false)}
+            />
+          )}
 
-        {/* The last round of a match shows in the platform's match summary instead. */}
-        {showRoundSummary && !isOver && state.phase !== 'game_over' && (
-          <RoundSummary
-            round={state.round - 1}
-            winnerId={state.round_winner_id}
-            players={roundSummaryPlayers}
-            localPlayerId={localPlayerId}
-            onDismiss={() => setShowRoundSummary(false)}
-          />
-        )}
-
-        {/* Set-aside reveal modal — matches the discard history modal style. */}
-        {showSetAside && state.set_aside_visible.length > 0 && (
-          <ModalOverlay onClose={() => setShowSetAside(false)}>
-            <div
-              className={styles.setAsideModal}
-              role='dialog'
-              aria-modal='true'
-              aria-labelledby='set-aside-title'
-            >
-              <header className={styles.setAsideHeader}>
-                <h2 id='set-aside-title' className={styles.setAsideTitle}>
-                  {t('rootaccess.setAsideLabel')}
-                </h2>
-                <button
-                  type='button'
-                  className='btn btn-ghost btn-sm'
-                  onClick={() => setShowSetAside(false)}
-                  aria-label={t('common.closeDialog')}
-                >
-                  <Icon name='close' />
-                </button>
-              </header>
-              <div className={styles.setAsideBody}>
-                {state.set_aside_visible.map((card, i) => (
-                  <div
-                    // biome-ignore lint/suspicious/noArrayIndexKey: set-aside cards are fixed for the round
-                    key={`${card}-${i}`}
-                    className={styles.setAsideRevealCard}
+          {/* Set-aside reveal modal — matches the discard history modal style. */}
+          {showSetAside && state.set_aside_visible.length > 0 && (
+            <ModalOverlay onClose={() => setShowSetAside(false)}>
+              <div
+                className={styles.setAsideModal}
+                role='dialog'
+                aria-modal='true'
+                aria-labelledby='set-aside-title'
+              >
+                <header className={styles.setAsideHeader}>
+                  <h2 id='set-aside-title' className={styles.setAsideTitle}>
+                    {t('rootaccess.setAsideLabel')}
+                  </h2>
+                  <button
+                    type='button'
+                    className='btn btn-ghost btn-sm'
+                    onClick={() => setShowSetAside(false)}
+                    aria-label={t('common.closeDialog')}
                   >
-                    <CardFace card={card as CardName} />
-                  </div>
-                ))}
+                    <Icon name='close' />
+                  </button>
+                </header>
+                <div className={styles.setAsideBody}>
+                  {state.set_aside_visible.map((card, i) => (
+                    <div
+                      // biome-ignore lint/suspicious/noArrayIndexKey: set-aside cards are fixed for the round
+                      key={`${card}-${i}`}
+                      className={styles.setAsideRevealCard}
+                    >
+                      <CardFace card={card as CardName} />
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          </ModalOverlay>
-        )}
-      </SeatAnnouncements>
+            </ModalOverlay>
+          )}
+        </SeatAnnouncements>
+      </SeatTargetingProvider>
     </CardTable>
   )
 }

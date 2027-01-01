@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Avatar, type AvatarSpec } from '@/ui/avatar'
 import { OpponentHand } from '@/ui/cards'
-import { DimOverlay, useHintsEnabled } from '@/ui/hints'
 import { SeatReaction } from '@/ui/reactions'
 import { testId } from '@/utils/testId'
 import { AccessTokenTrack } from './AccessToken'
@@ -25,8 +24,6 @@ interface Props {
   hasPlayedBackdoor: boolean
   isLocal: boolean
   isCurrentTurn: boolean
-  /** When true and hints are enabled, dim this player (FIREWALL active, not targetable). */
-  dimProtected?: boolean
   /** Render a subtle "thinking..." indicator — used for bot opponents during their turn. */
   isBotThinking?: boolean
   /**
@@ -53,114 +50,110 @@ export function PlayerBoard({
   hasPlayedBackdoor,
   isLocal,
   isCurrentTurn,
-  dimProtected = false,
   isBotThinking = false,
   isOnline,
   isBot = false,
   botProfile,
 }: Props) {
   const { t } = useTranslation()
-  const hintsEnabled = useHintsEnabled()
 
   return (
-    <DimOverlay dimmed={dimProtected && hintsEnabled && isProtected && !isLocal}>
-      <div
-        className={[
-          styles.root,
-          isEliminated ? styles.eliminated : '',
-          isCurrentTurn ? styles.activeTurn : '',
-          isLocal ? styles.local : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <div className={styles.header}>
-          <div className={styles.nameRow}>
-            {isCurrentTurn && <span className={styles.turnIndicator}>▶</span>}
-            {isOnline !== undefined && (
-              <span
-                className={styles.presenceDot}
-                data-online={String(isOnline)}
-                role='img'
-                aria-label={isOnline ? t('game.opponentOnline') : t('game.opponentOffline')}
-                {...testId('opponent-presence-dot')}
-              />
-            )}
-            <SeatReaction playerId={playerId}>
-              <Avatar playerId={playerId} spec={avatar} size='sm' />
-            </SeatReaction>
-            <span className={styles.username}>{username}</span>
-            {isBot && (
-              <span className={styles.botBadge}>
-                {t('room.bot')}
-                {botProfile && (
-                  <>
-                    <span className={styles.botBadgeSep} aria-hidden='true'>
-                      ·
-                    </span>
-                    <span className={styles.botBadgeProfile}>{botProfile}</span>
-                  </>
-                )}
-              </span>
-            )}
-            {isLocal && <span className={styles.youBadge}>{t('common.you')}</span>}
-            {isBotThinking && (
-              <span
-                className={styles.thinking}
-                role='status'
-                aria-label={t('rootaccess.botThinking')}
-              >
-                <span className={styles.dot} />
-                <span className={styles.dot} />
-                <span className={styles.dot} />
-              </span>
-            )}
-          </div>
-          <div className={styles.badges}>
-            {isProtected && (
-              <span className={styles.badge} data-variant='protected'>
-                {t('rootaccess.shielded')}
-              </span>
-            )}
-            {isEliminated && (
-              <span className={styles.badge} data-variant='eliminated'>
-                {t('rootaccess.eliminated')}
-              </span>
-            )}
-            {hasPlayedBackdoor && (
-              <span className={styles.badge} data-variant='backdoor'>
-                {t('rootaccess.backdoor')}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className={styles.tokens} {...testId(`ra-tokens-${playerId}`)}>
-          <AccessTokenTrack
-            count={tokens}
-            total={tokensToWin}
-            label={t('rootaccess.tokensLabel', { current: tokens, total: tokensToWin })}
-          />
-          <span className={styles.tokenCount} aria-hidden='true'>
-            {t('rootaccess.tokenCount', { current: tokens, total: tokensToWin })}
-          </span>
-        </div>
-
-        {!isLocal && handSize > 0 && !isEliminated && (
-          // biome-ignore lint/a11y/useSemanticElements: fieldset would break layout
-          <div
-            className={styles.opponentHand}
-            role='group'
-            aria-label={t('rootaccess.opponentHand', { name: username })}
-          >
-            <OpponentHand
-              count={handSize}
-              anchorName={handAnchor(playerId)}
-              enterFrom={DECK_ANCHOR}
+    <div
+      className={[
+        styles.root,
+        isEliminated ? styles.eliminated : '',
+        isCurrentTurn ? styles.activeTurn : '',
+        isLocal ? styles.local : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div className={styles.header}>
+        <div className={styles.nameRow}>
+          {isCurrentTurn && <span className={styles.turnIndicator}>▶</span>}
+          {isOnline !== undefined && (
+            <span
+              className={styles.presenceDot}
+              data-online={String(isOnline)}
+              role='img'
+              aria-label={isOnline ? t('game.opponentOnline') : t('game.opponentOffline')}
+              {...testId('opponent-presence-dot')}
             />
-          </div>
-        )}
+          )}
+          <SeatReaction playerId={playerId}>
+            <Avatar playerId={playerId} spec={avatar} size='sm' />
+          </SeatReaction>
+          <span className={styles.username}>{username}</span>
+          {isBot && (
+            <span className={styles.botBadge}>
+              {t('room.bot')}
+              {botProfile && (
+                <>
+                  <span className={styles.botBadgeSep} aria-hidden='true'>
+                    ·
+                  </span>
+                  <span className={styles.botBadgeProfile}>{botProfile}</span>
+                </>
+              )}
+            </span>
+          )}
+          {isLocal && <span className={styles.youBadge}>{t('common.you')}</span>}
+          {isBotThinking && (
+            <span
+              className={styles.thinking}
+              role='status'
+              aria-label={t('rootaccess.botThinking')}
+            >
+              <span className={styles.dot} />
+              <span className={styles.dot} />
+              <span className={styles.dot} />
+            </span>
+          )}
+        </div>
+        <div className={styles.badges}>
+          {isProtected && (
+            <span className={styles.badge} data-variant='protected'>
+              {t('rootaccess.shielded')}
+            </span>
+          )}
+          {isEliminated && (
+            <span className={styles.badge} data-variant='eliminated'>
+              {t('rootaccess.eliminated')}
+            </span>
+          )}
+          {hasPlayedBackdoor && (
+            <span className={styles.badge} data-variant='backdoor'>
+              {t('rootaccess.backdoor')}
+            </span>
+          )}
+        </div>
       </div>
-    </DimOverlay>
+
+      <div className={styles.tokens} {...testId(`ra-tokens-${playerId}`)}>
+        <AccessTokenTrack
+          count={tokens}
+          total={tokensToWin}
+          label={t('rootaccess.tokensLabel', { current: tokens, total: tokensToWin })}
+        />
+        <span className={styles.tokenCount} aria-hidden='true'>
+          {t('rootaccess.tokenCount', { current: tokens, total: tokensToWin })}
+        </span>
+      </div>
+
+      {!isLocal && handSize > 0 && !isEliminated && (
+        // biome-ignore lint/a11y/useSemanticElements: fieldset would break layout
+        <div
+          className={styles.opponentHand}
+          role='group'
+          aria-label={t('rootaccess.opponentHand', { name: username })}
+        >
+          <OpponentHand
+            count={handSize}
+            anchorName={handAnchor(playerId)}
+            enterFrom={DECK_ANCHOR}
+          />
+        </div>
+      )}
+    </div>
   )
 }

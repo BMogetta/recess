@@ -60,7 +60,9 @@ describe('Bureaucracy', () => {
     expect(screen.getByTestId('bu-send')).toBeDisabled()
     const hand = screen.getByRole('group', { name: /Your hand, 10 dossiers/ })
     await user.click(within(hand).getAllByRole('button', { name: /Tax Audit/ })[0])
-    await user.click(screen.getByTestId('bu-target-p-ada'))
+    // The recipient is picked at their seat.
+    await user.click(screen.getByRole('button', { name: 'Pass to ada' }))
+    expect(screen.getByTestId('seat-target-p-ada')).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByTestId('bu-declare-asset_seizure'))
     expect(screen.getByTestId('bu-send')).toHaveTextContent('Pass to ada as Asset Seizure')
     await user.click(screen.getByTestId('bu-send'))
@@ -82,9 +84,26 @@ describe('Bureaucracy', () => {
       }
     })
     expect(screen.getByTestId('bu-composer')).toHaveTextContent('You looked: it is a Subpoena')
-    expect(screen.queryByTestId('bu-target-p-ada')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('bu-target-p-bot')).not.toBeInTheDocument()
-    await user.click(screen.getByTestId('bu-target-p-lin'))
+    // Seats the card already went through are blocked, and say why.
+    expect(screen.getByRole('button', { name: 'ada: already had this dossier' })).toBeDisabled()
+    expect(screen.getByTestId('seat-target-p-bot')).toBeDisabled()
+    await user.click(screen.getByTestId('seat-target-p-lin'))
+    await user.click(screen.getByTestId('bu-declare-tax_audit'))
+    await user.click(screen.getByTestId('bu-send'))
+    expect(onMove).toHaveBeenCalledWith({ action: 'pass_on', to: 'p-lin', declared: 'tax_audit' })
+  })
+
+  it('picks the only player the card can still go to', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderFixture('mid', s => {
+      s.phase = 'pass_on'
+      if (s.round) {
+        s.round.card = { id: 39, type: 'subpoena' }
+        s.round.seen_by = [...s.round.seen_by, 'p-local']
+        s.round.involved = [...s.round.involved, 'p-moe']
+      }
+    })
+    expect(screen.getByTestId('seat-target-p-lin')).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByTestId('bu-declare-tax_audit'))
     await user.click(screen.getByTestId('bu-send'))
     expect(onMove).toHaveBeenCalledWith({ action: 'pass_on', to: 'p-lin', declared: 'tax_audit' })

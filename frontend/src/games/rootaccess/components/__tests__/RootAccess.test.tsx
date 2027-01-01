@@ -69,6 +69,33 @@ function renderGame(state: RootAccessState, onMove = vi.fn(), disabled = false) 
   return { ...utils, onMove, rerenderWith }
 }
 
+const LIN = 'lin-1'
+
+/** Three seats, the local player's turn, with the given hands. */
+function renderThree(hands: Record<string, string[]>, extra: Partial<RootAccessState> = {}) {
+  const onMove = vi.fn()
+  const state: RootAccessState = {
+    ...baseState(LOCAL, OPP),
+    players: [LOCAL, OPP, LIN],
+    tokens: { [LOCAL]: 0, [OPP]: 0, [LIN]: 0 },
+    discard_piles: { [LOCAL]: [], [OPP]: [], [LIN]: [] },
+    hands: { [OPP]: [], [LIN]: [], ...hands },
+    ...extra,
+  }
+  render(
+    <RootAccess
+      state={state}
+      currentPlayerId={LOCAL}
+      localPlayerId={LOCAL}
+      onMove={onMove}
+      disabled={false}
+      isOver={false}
+      players={[...PLAYERS, { id: LIN, username: 'lin' }]}
+    />,
+  )
+  return { onMove }
+}
+
 function handCard(label: string): HTMLElement {
   const hand = screen.getByRole('group', { name: 'Your hand' })
   const match = within(hand)
@@ -88,7 +115,6 @@ describe('RootAccess optimistic play', () => {
     const { onMove } = renderGame(baseState(LOCAL, OPP))
 
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
 
     expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
@@ -101,7 +127,6 @@ describe('RootAccess optimistic play', () => {
     const state = baseState(LOCAL, OPP)
     const { rerenderWith } = renderGame(state)
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
 
     const optimistic = within(discard()).getByText('BUFFER_OVERFLOW').closest('[data-enter]')
@@ -126,7 +151,6 @@ describe('RootAccess optimistic play', () => {
     const onMove = vi.fn(() => Promise.resolve(false))
     renderGame(baseState(LOCAL, OPP), onMove)
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
     await vi.waitFor(() =>
       expect(within(discard()).queryByText('BUFFER_OVERFLOW')).not.toBeInTheDocument(),
@@ -140,7 +164,6 @@ describe('RootAccess optimistic play', () => {
     const onMove = vi.fn(() => Promise.resolve(true))
     renderGame(baseState(LOCAL, OPP), onMove)
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
     await act(async () => {
       vi.advanceTimersByTime(3000)
@@ -155,7 +178,6 @@ describe('RootAccess optimistic play', () => {
     const state = baseState(LOCAL, OPP)
     const { rerenderWith } = renderGame(state)
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
 
     // onMove returns nothing (lost response): only the fallback applies.
@@ -195,14 +217,18 @@ describe('RootAccess optimistic play', () => {
     expect(onMove).toHaveBeenCalledWith({ card: 'firewall' })
   })
 
-  // A targeted card must name an opponent while one can be targeted.
-  it('requires a target for Swap while an opponent can be targeted', async () => {
+  // With one opponent left the target is picked already: no seat click.
+  it('plays Swap on the only opponent without a target click', async () => {
     const user = userEvent.setup()
     const { onMove } = renderGame(baseState(LOCAL, OPP))
     await user.click(handCard('SWAP'))
+    expect(screen.getByRole('button', { name: 'Play swap on them' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Swap with them' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     await user.click(handCard('SWAP'))
-    expect(onMove).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /play/i })).toBeDisabled()
+    expect(onMove).toHaveBeenCalledWith({ card: 'swap', target_player_id: OPP })
   })
 
   it('plays Swap with no target when every opponent is protected', async () => {
@@ -257,17 +283,27 @@ describe('RootAccess opponent hand size', () => {
 describe('RootAccess keyboard shortcuts', () => {
   afterEach(() => HotkeyManager.resetInstance())
 
-  it('picks a card by number, then plays it with Enter once a target is chosen', async () => {
+  it('picks a card by number, then plays it with Enter on the preselected target', async () => {
     const user = userEvent.setup()
     const { onMove } = renderGame(baseState(LOCAL, OPP))
     await user.keyboard('1')
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    await user.keyboard('{Enter}')
-    expect(onMove).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'them' }))
     act(() => (document.activeElement as HTMLElement | null)?.blur())
     await user.keyboard('{Enter}')
     expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
+  })
+
+  it('waits for a seat pick before Enter plays with several opponents', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderThree({ [LOCAL]: ['buffer_overflow', 'swap'] })
+    await user.keyboard('1')
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Compare with lin' }))
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    await user.keyboard('{Enter}')
+    expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: LIN })
   })
 })
 
@@ -297,7 +333,6 @@ describe('RootAccess sounds', () => {
     )
     vi.mocked(sfx.play).mockClear()
     await user.click(handCard('BUFFER_OVERFLOW'))
-    await user.click(screen.getByRole('button', { name: 'them' }))
     await user.click(screen.getByRole('button', { name: /play/i }))
     expect(played()).toContain('card.play')
   })
@@ -471,5 +506,71 @@ describe('RootAccess - Ping guess announcement', () => {
     expect(screen.getByTestId(`seat-announcement-${LOCAL}`)).toHaveTextContent(
       'Ping them: I guess SWAP',
     )
+  })
+})
+
+describe('RootAccess - picking a target at the table', () => {
+  it('offers the open seats and says why a seat cannot be picked', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderThree({ [LOCAL]: ['sniffer', 'swap'] }, { protected: [OPP] })
+    await user.click(handCard('SNIFFER'))
+    expect(screen.getByRole('button', { name: 'them: protected by a Firewall' })).toBeDisabled()
+    // Lin is the only open seat: picked already.
+    const lin = screen.getByRole('button', { name: 'Sniff lin' })
+    expect(lin).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Play sniffer on lin' }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'sniffer', target_player_id: LIN })
+  })
+
+  it('asks for a seat when several can be picked', async () => {
+    const user = userEvent.setup()
+    renderThree({ [LOCAL]: ['sniffer', 'swap'] })
+    await user.click(handCard('SNIFFER'))
+    expect(screen.getByText('Pick a player at the table')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play sniffer' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Sniff them' }))
+    expect(screen.getByRole('button', { name: 'Play sniffer on them' })).toBeEnabled()
+    // Activating the picked seat again clears the pick.
+    await user.click(screen.getByRole('button', { name: 'Sniff them' }))
+    expect(screen.getByRole('button', { name: 'Play sniffer' })).toBeDisabled()
+  })
+
+  it('opens the Ping guess beside the picked seat', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderThree({ [LOCAL]: ['ping', 'swap'] })
+    await user.click(handCard('PING'))
+    await user.click(screen.getByRole('button', { name: 'Ping lin' }))
+    const guess = screen.getByRole('dialog', { name: "Guess lin's card" })
+    await user.click(within(guess).getByRole('button', { name: /FIREWALL/ }))
+    expect(screen.queryByRole('dialog', { name: "Guess lin's card" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ping lin: FIREWALL' }))
+    expect(onMove).toHaveBeenCalledWith({
+      card: 'ping',
+      target_player_id: LIN,
+      guess: 'firewall',
+    })
+  })
+
+  it('opens the Ping guess at once against the only opponent', async () => {
+    const user = userEvent.setup()
+    renderGame({ ...baseState(LOCAL, OPP), hands: { [LOCAL]: ['ping', 'swap'], [OPP]: [] } })
+    await user.click(handCard('PING'))
+    expect(screen.getByRole('dialog', { name: "Guess them's card" })).toBeInTheDocument()
+  })
+
+  it('lets Reboot pick the own seat, so one opponent still needs a pick', async () => {
+    const user = userEvent.setup()
+    const { onMove } = renderGame({
+      ...baseState(LOCAL, OPP),
+      hands: { [LOCAL]: ['reboot', 'ping'], [OPP]: [] },
+    })
+    await user.click(handCard('REBOOT'))
+    expect(screen.getByRole('button', { name: 'Reboot them' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await user.click(screen.getByRole('button', { name: 'Reboot yourself' }))
+    await user.click(screen.getByRole('button', { name: 'Play reboot on you' }))
+    expect(onMove).toHaveBeenCalledWith({ card: 'reboot', target_player_id: LOCAL })
   })
 })

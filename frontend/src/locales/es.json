@@ -980,12 +980,9 @@
     "earnedToken": "{{name}} ganó +1 token",
     "tokenCount": "{{current}}/{{total}}",
     "continue": "Continuar",
-    "chooseTarget": "Elegí objetivo",
-    "noTargets": "Todos los oponentes están protegidos o eliminados — sin efecto.",
     "protected": "Protegido",
     "eliminated": "Eliminado",
     "guessCard": "Adivinar carta",
-    "selectCard": "Seleccionar carta...",
     "shielded": "Protegido",
     "backdoor": "Backdoor",
     "tokensLabel": "Access Tokens: {{current}} de {{total}}",
@@ -1066,7 +1063,21 @@
     "sniffedTitle": "Interceptaste la carta de {{name}}",
     "announce": {
       "ping": "Ping a {{target}}: digo {{card}}"
-    }
+    },
+    "targetAction": {
+      "ping": "Hacer ping a {{name}}",
+      "sniffer": "Interceptar a {{name}}",
+      "buffer_overflow": "Comparar con {{name}}",
+      "swap": "Intercambiar con {{name}}",
+      "reboot": "Reiniciar a {{name}}"
+    },
+    "seatProtected": "{{name}}: protegido por un Firewall",
+    "seatOut": "{{name}}: eliminado",
+    "pickSeat": "Elegí un jugador en la mesa",
+    "guessCardOf": "Adiviná la carta de {{name}}",
+    "playOn": "Jugar {{card}} sobre {{name}}",
+    "playPing": "Ping a {{name}}: {{guess}}",
+    "rebootSelf": "Reiniciarte"
   },
   "centralyard": {
     "cards": {
@@ -1246,8 +1257,6 @@
     "handOf": "Mano de {{name}}",
     "yourHand": "Tu mano",
     "ownHandHint": "No podés ver tus propias cartas. Los escaneos te dicen qué son.",
-    "clueTo": "Escanear a {{name}}",
-    "cancelClue": "Cancelar escaneo",
     "cluePanel": "Escaneo para {{name}}",
     "pickClue": "Elegí un color o un valor",
     "giveClueTouching_one": "Dar escaneo (señala {{count}} carta)",
@@ -1350,7 +1359,8 @@
     },
     "announce": {
       "clue": "Escaneo a {{target}}: {{what}}"
-    }
+    },
+    "targetClue": "Escanear a {{name}}"
   },
   "bureaucracy": {
     "you": "Vos",
@@ -1382,11 +1392,9 @@
     "look": "Mirar y pasar",
     "mustJudge": "Todos los demás ya participaron: tenés que juzgar.",
     "pickCard": "Elegí un expediente de tu mano.",
-    "pickTarget": "Elegí a quién se lo pasás y qué declarás.",
     "composeOffer": "Pasar un expediente",
     "composePass": "Pasar el expediente",
     "youLooked": "Lo miraste: es {{type}}. Pasalo.",
-    "passTo": "Para",
     "declare": "Declarar",
     "sendTo": "Pasar a {{name}} como {{type}}",
     "send": "Pasar",
@@ -1479,7 +1487,10 @@
       "pass": "Para {{name}}: es {{type}}",
       "true": "¿{{type}}? Es verdad",
       "false": "¿{{type}}? Es mentira"
-    }
+    },
+    "targetAction": "Pasarle a {{name}}",
+    "seatInvolved": "{{name}}: ya tuvo este expediente",
+    "pickSeat": "Elegí en la mesa a quién se lo pasás y qué declarás."
   },
   "forgedprovenance": {
     "you": "Vos",
@@ -1532,7 +1543,6 @@
     "hints": {
       "legal": "Podés colocarla"
     },
-    "chooseStarter": "Elegí quién empieza la próxima ronda",
     "chooseLost": "Elegí la caja que perdés",
     "pickStack_one": "Elegí una pila rival: falta revelar {{count}} caja.",
     "pickStack_other": "Elegí una pila rival: faltan revelar {{count}} cajas.",
@@ -1653,7 +1663,9 @@
     "announce": {
       "bid": "Pujo {{n}}",
       "pass": "Paso"
-    }
+    },
+    "targetStarter": "{{name}} empieza la próxima ronda",
+    "pickStarter": "Elegí en la mesa quién empieza la próxima ronda"
   },
   "borderwatch": {
     "troopName": "{{faction}} {{value}}",
