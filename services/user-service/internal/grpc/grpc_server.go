@@ -74,6 +74,28 @@ func (s *Server) AcceptFriendRequest(ctx context.Context, req *userv1.AcceptFrie
 	return &userv1.AcceptFriendRequestResponse{}, nil
 }
 
+// DeclineFriendRequest is called by notification-service when a
+// friend_request notification action is declined.
+func (s *Server) DeclineFriendRequest(ctx context.Context, req *userv1.DeclineFriendRequestRequest) (*userv1.DeclineFriendRequestResponse, error) {
+	requesterID, err := uuid.Parse(req.RequesterId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid requester_id: %v", err)
+	}
+	addresseeID, err := uuid.Parse(req.AddresseeId)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid addressee_id: %v", err)
+	}
+
+	if err := s.store.DeclineFriendRequest(ctx, requesterID, addresseeID); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, status.Error(codes.NotFound, "friend request not found")
+		}
+		return nil, status.Errorf(codes.Internal, "decline friend request: %v", err)
+	}
+
+	return &userv1.DeclineFriendRequestResponse{}, nil
+}
+
 // MaxPresenceVisibilityIDs caps one GetPresenceVisibility call.
 const MaxPresenceVisibilityIDs = 200
 

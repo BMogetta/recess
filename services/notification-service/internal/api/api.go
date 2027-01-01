@@ -49,6 +49,8 @@ type NotificationStore interface {
 type ActionExecutor interface {
 	// AcceptFriendRequest accepts a pending friend request on behalf of the addressee.
 	AcceptFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error
+	// DeclineFriendRequest declines a pending friend request on behalf of the addressee.
+	DeclineFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error
 }
 
 // Handler holds the API dependencies.
@@ -202,19 +204,20 @@ func (h *Handler) takeAction(w http.ResponseWriter, r *http.Request, action stri
 	_ = h.store.MarkRead(r.Context(), notificationID)
 
 	// Execute domain side effects for the action.
-	if action == "accepted" {
-		if err := h.executeAcceptSideEffect(r.Context(), n); err != nil {
-			h.log.ErrorContext(r.Context(), "execute accept side effect", "notification_id", notificationID, "type", n.Type, "error", err)
-			// Side effect failed but the action was already recorded.
-			// Don't fail the request — the friendship can be created manually.
-		}
+	if err := h.executeSideEffect(r.Context(), n, action); err != nil {
+		h.log.ErrorContext(r.Context(), "execute notification side effect", "notification_id", notificationID, "type", n.Type, "action", action, "error", err)
+		// Side effect failed but the action was already recorded. Don't fail
+		// the request: the player can still answer the request from the
+		// friends panel.
 	}
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// executeAcceptSideEffect runs the domain mutation for an accepted notification.
-func (h *Handler) executeAcceptSideEffect(ctx context.Context, n store.Notification) error {
+// executeSideEffect runs the domain mutation for an accepted or declined
+// notification. SetAction lets only one action through per notification, so
+// it runs at most once per notification.
+func (h *Handler) executeSideEffect(ctx context.Context, n store.Notification, action string) error {
 	switch n.Type {
 	case store.NotificationTypeFriendRequest:
 		var payload store.PayloadFriendRequest
@@ -225,7 +228,10 @@ func (h *Handler) executeAcceptSideEffect(ctx context.Context, n store.Notificat
 		if err != nil {
 			return fmt.Errorf("invalid from_player_id: %w", err)
 		}
-		return h.executor.AcceptFriendRequest(ctx, requesterID, n.PlayerID)
+		if action == "accepted" {
+			return h.executor.AcceptFriendRequest(ctx, requesterID, n.PlayerID)
+		}
+		return h.executor.DeclineFriendRequest(ctx, requesterID, n.PlayerID)
 	default:
 		return nil
 	}

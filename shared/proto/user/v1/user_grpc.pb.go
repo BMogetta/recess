@@ -1,5 +1,6 @@
 // UserService — owned by user-service.
-// Used by: notification-service (accept friend request on notification action)
+// Used by: notification-service (accept or decline a friend request on a
+//                               notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame; none yet)
 //          chat-service (DM permission, CanSendDirectMessage)
@@ -35,6 +36,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	UserService_CheckBan_FullMethodName              = "/user.v1.UserService/CheckBan"
 	UserService_AcceptFriendRequest_FullMethodName   = "/user.v1.UserService/AcceptFriendRequest"
+	UserService_DeclineFriendRequest_FullMethodName  = "/user.v1.UserService/DeclineFriendRequest"
 	UserService_GetPresenceVisibility_FullMethodName = "/user.v1.UserService/GetPresenceVisibility"
 	UserService_CanInviteToGame_FullMethodName       = "/user.v1.UserService/CanInviteToGame"
 	UserService_CanSendDirectMessage_FullMethodName  = "/user.v1.UserService/CanSendDirectMessage"
@@ -53,6 +55,11 @@ type UserServiceClient interface {
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
 	AcceptFriendRequest(ctx context.Context, in *AcceptFriendRequestRequest, opts ...grpc.CallOption) (*AcceptFriendRequestResponse, error)
+	// DeclineFriendRequest declines (deletes) a pending friend request on
+	// behalf of the addressee. Called by notification-service when a
+	// friend_request notification action is declined. NotFound when no pending
+	// request exists, so a repeat call changes nothing.
+	DeclineFriendRequest(ctx context.Context, in *DeclineFriendRequestRequest, opts ...grpc.CallOption) (*DeclineFriendRequestResponse, error)
 	// GetPresenceVisibility reports, per player, whether others may see them
 	// online (the show_online_status setting; true when never set). Called by
 	// ws-gateway before it exposes presence. Unknown player IDs are reported
@@ -109,6 +116,16 @@ func (c *userServiceClient) AcceptFriendRequest(ctx context.Context, in *AcceptF
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AcceptFriendRequestResponse)
 	err := c.cc.Invoke(ctx, UserService_AcceptFriendRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *userServiceClient) DeclineFriendRequest(ctx context.Context, in *DeclineFriendRequestRequest, opts ...grpc.CallOption) (*DeclineFriendRequestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeclineFriendRequestResponse)
+	err := c.cc.Invoke(ctx, UserService_DeclineFriendRequest_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -176,6 +193,11 @@ type UserServiceServer interface {
 	// addressee. Called by notification-service when a friend_request
 	// notification action is accepted.
 	AcceptFriendRequest(context.Context, *AcceptFriendRequestRequest) (*AcceptFriendRequestResponse, error)
+	// DeclineFriendRequest declines (deletes) a pending friend request on
+	// behalf of the addressee. Called by notification-service when a
+	// friend_request notification action is declined. NotFound when no pending
+	// request exists, so a repeat call changes nothing.
+	DeclineFriendRequest(context.Context, *DeclineFriendRequestRequest) (*DeclineFriendRequestResponse, error)
 	// GetPresenceVisibility reports, per player, whether others may see them
 	// online (the show_online_status setting; true when never set). Called by
 	// ws-gateway before it exposes presence. Unknown player IDs are reported
@@ -223,6 +245,9 @@ func (UnimplementedUserServiceServer) CheckBan(context.Context, *CheckBanRequest
 }
 func (UnimplementedUserServiceServer) AcceptFriendRequest(context.Context, *AcceptFriendRequestRequest) (*AcceptFriendRequestResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AcceptFriendRequest not implemented")
+}
+func (UnimplementedUserServiceServer) DeclineFriendRequest(context.Context, *DeclineFriendRequestRequest) (*DeclineFriendRequestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeclineFriendRequest not implemented")
 }
 func (UnimplementedUserServiceServer) GetPresenceVisibility(context.Context, *GetPresenceVisibilityRequest) (*GetPresenceVisibilityResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPresenceVisibility not implemented")
@@ -292,6 +317,24 @@ func _UserService_AcceptFriendRequest_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(UserServiceServer).AcceptFriendRequest(ctx, req.(*AcceptFriendRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UserService_DeclineFriendRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeclineFriendRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserServiceServer).DeclineFriendRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserService_DeclineFriendRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserServiceServer).DeclineFriendRequest(ctx, req.(*DeclineFriendRequestRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -400,6 +443,10 @@ var UserService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AcceptFriendRequest",
 			Handler:    _UserService_AcceptFriendRequest_Handler,
+		},
+		{
+			MethodName: "DeclineFriendRequest",
+			Handler:    _UserService_DeclineFriendRequest_Handler,
 		},
 		{
 			MethodName: "GetPresenceVisibility",

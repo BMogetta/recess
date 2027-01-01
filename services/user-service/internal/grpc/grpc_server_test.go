@@ -21,8 +21,11 @@ type mockStore struct {
 	ban         *store.Ban
 	friendship  store.Friendship
 	acceptErr   error
-	username    string
-	hidden      map[uuid.UUID]bool
+	// declineErr fails DeclineFriendRequest; declined records its calls.
+	declineErr error
+	declined   [][2]uuid.UUID
+	username   string
+	hidden     map[uuid.UUID]bool
 	// allowInvites is the invitee's stored allow_game_invites; "" = never set.
 	allowInvites string
 	// allowDMs is the recipient's stored allow_dms; "" = never set.

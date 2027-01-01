@@ -260,6 +260,7 @@ proposal and make no call.
 |---|---|
 | `CheckBan` | ws-gateway |
 | `AcceptFriendRequest` | notification-service |
+| `DeclineFriendRequest` | notification-service |
 | `GetPresenceVisibility` | ws-gateway |
 | `CanInviteToGame` | none yet, reserved (see below) |
 | `CanSendDirectMessage` | chat-service |
@@ -269,12 +270,24 @@ proposal and make no call.
 ```protobuf
 rpc CheckBan(CheckBanRequest)       returns (CheckBanResponse)
 rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse)
+rpc DeclineFriendRequest(DeclineFriendRequestRequest) returns (DeclineFriendRequestResponse)
 rpc GetPresenceVisibility(GetPresenceVisibilityRequest) returns (GetPresenceVisibilityResponse)
 rpc CanInviteToGame(CanInviteToGameRequest) returns (CanInviteToGameResponse)
 rpc CanSendDirectMessage(CanSendDirectMessageRequest) returns (CanSendDirectMessageResponse)
 rpc GetAvatars(GetAvatarsRequest)   returns (GetAvatarsResponse)
 rpc ListActivityFriends(ListActivityFriendsRequest) returns (ListActivityFriendsResponse)
 ```
+
+**AcceptFriendRequest / DeclineFriendRequest.** Called by notification-service
+when the addressee accepts or declines a `friend_request` notification, with
+`requester_id` from the notification payload and the notification's owner as
+`addressee_id` (an invalid UUID is `InvalidArgument`). Accept marks the
+pending request accepted and publishes `friendship.accepted`; decline deletes
+it. Both answer `NotFound` when no pending request exists and `Internal` on a
+database failure. The notification claims the action before the call, so
+each notification triggers at most one call; a failed call is logged and the
+action stays recorded, and the player can still answer from the friends
+panel.
 
 **ListActivityFriends.** Called by game-server for
 `GET /api/v1/players/{id}/friend-games` (the friends panel's "Playing" line

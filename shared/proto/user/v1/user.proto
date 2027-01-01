@@ -1,5 +1,6 @@
 // UserService — owned by user-service.
-// Used by: notification-service (accept friend request on notification action)
+// Used by: notification-service (accept or decline a friend request on a
+//                               notification action)
 //          ws-gateway (ban check on WS connect, presence visibility)
 //          any service that creates game invites (CanInviteToGame; none yet)
 //          chat-service (DM permission, CanSendDirectMessage)
@@ -25,6 +26,12 @@ service UserService {
   // addressee. Called by notification-service when a friend_request
   // notification action is accepted.
   rpc AcceptFriendRequest(AcceptFriendRequestRequest) returns (AcceptFriendRequestResponse);
+
+  // DeclineFriendRequest declines (deletes) a pending friend request on
+  // behalf of the addressee. Called by notification-service when a
+  // friend_request notification action is declined. NotFound when no pending
+  // request exists, so a repeat call changes nothing.
+  rpc DeclineFriendRequest(DeclineFriendRequestRequest) returns (DeclineFriendRequestResponse);
 
   // GetPresenceVisibility reports, per player, whether others may see them
   // online (the show_online_status setting; true when never set). Called by
@@ -84,6 +91,13 @@ message AcceptFriendRequestRequest {
 }
 
 message AcceptFriendRequestResponse {}
+
+message DeclineFriendRequestRequest {
+  string requester_id = 1; // UUID, player who sent the request
+  string addressee_id = 2; // UUID, player who is declining
+}
+
+message DeclineFriendRequestResponse {}
 
 // --- Presence visibility -----------------------------------------------------
 
