@@ -340,6 +340,14 @@ export const roomPlayerSchema = z.object({
 })
 export type RoomPlayer = z.infer<typeof roomPlayerSchema>
 
+export const roomViewSchema = z.object({
+  "room": roomSchema,
+  "players": z.array(roomPlayerSchema),
+  "settings": z.record(z.string(), z.string()),
+  "active_session_id": z.string().optional()
+})
+export type RoomView = z.infer<typeof roomViewSchema>
+
 export const simultaneousCommitEventSchema = z.object({
   "session_id": z.string(),
   "player_id": z.string(),
@@ -454,12 +462,7 @@ export const getRatingHistoryResponseSchema = z.object({
 })
 export type GetRatingHistoryResponse = z.infer<typeof getRatingHistoryResponseSchema>
 
-export const getRoomResponseSchema = z.object({
-  "room": roomSchema,
-  "players": z.array(roomPlayerSchema),
-  "settings": z.record(z.string(), z.string()),
-  "active_session_id": z.string().optional()
-})
+export const getRoomResponseSchema = roomViewSchema
 export type GetRoomResponse = z.infer<typeof getRoomResponseSchema>
 
 export const getRoomMessagesResponseSchema = z.object({
@@ -544,7 +547,7 @@ export const listPlayerMatchesResponseSchema = z.object({
 export type ListPlayerMatchesResponse = z.infer<typeof listPlayerMatchesResponseSchema>
 
 export const listRoomsResponseSchema = z.object({
-  "items": z.array(roomSchema),
+  "items": z.array(roomViewSchema),
   "total": z.number().int()
 })
 export type ListRoomsResponse = z.infer<typeof listRoomsResponseSchema>

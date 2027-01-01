@@ -2,22 +2,5 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "get_room.response.json",
   "title": "GetRoomResponse",
-  "type": "object",
-  "properties": {
-    "room": { "$ref": "defs/room.json" },
-    "players": {
-      "type": "array",
-      "items": { "$ref": "defs/room_player.json" }
-    },
-    "settings": {
-      "type": "object",
-      "additionalProperties": { "type": "string" }
-    },
-    "active_session_id": {
-      "type": "string",
-      "format": "uuid",
-      "description": "Present when room status is in_progress — the active game session ID."
-    }
-  },
-  "required": ["room", "players", "settings"]
+  "$ref": "defs/room_view.json"
 }

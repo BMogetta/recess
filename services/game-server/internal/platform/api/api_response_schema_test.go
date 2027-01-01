@@ -126,26 +126,19 @@ func TestResponses_MatchSchemas(t *testing.T) {
 		getJSON(t, router, "/api/v1/players/"+guest.ID.String()+"/friend-games", guest.ID))
 }
 
-// checkRoomList validates GET /rooms the way the frontend does: each item is
-// a room view (get_room.response). list_rooms.response describes items as
-// bare rooms, which the handler has never returned, so the frontend does not
-// use it and shared/schemas lists it as a known mismatch.
+// checkRoomList validates GET /rooms against list_rooms.response after
+// making sure the page has at least one room view to check.
 func checkRoomList(t *testing.T, rec *httptest.ResponseRecorder) {
 	t.Helper()
 	requireStatus(t, rec, http.StatusOK, "list rooms")
 	var page struct {
 		Items []json.RawMessage `json:"items"`
-		Total *int              `json:"total"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
-	if page.Items == nil || page.Total == nil || len(page.Items) == 0 {
-		t.Fatalf("list rooms: want items and total, got %s", rec.Body.String())
+	if len(page.Items) == 0 {
+		t.Fatalf("list rooms: want at least one item, got %s", rec.Body.String())
 	}
-	for _, item := range page.Items {
-		itemRec := httptest.NewRecorder()
-		_, _ = itemRec.Write(item)
-		testutil.CheckResponseSchema(t, "get_room.response", itemRec)
-	}
+	testutil.CheckResponseSchema(t, "list_rooms.response", rec)
 }
