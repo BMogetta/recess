@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -11,11 +12,13 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/testutil"
+	"github.com/recess/game-server/internal/testutil/simgame"
 	sharedtestutil "github.com/recess/shared/testutil"
 )
 
@@ -25,11 +28,22 @@ var errConnReset = errors.New("connection reset by peer")
 // then behaves like the wrapped store.
 type flakyStore struct {
 	store.Store
-	mu             sync.Mutex
-	sessionFails   int
-	configFails    int
-	playersFails   int
+	mu           sync.Mutex
+	sessionFails int
+	configFails  int
+	playersFails int
+	commitsFails int
+	// commitsPass is how many commit lookups succeed before commitsFails
+	// starts counting.
+	commitsPass    int
 	sessionLookups atomic.Int32
+}
+
+func (s *flakyStore) ListSimultaneousCommits(ctx context.Context, sessionID uuid.UUID, phaseID int) ([]store.SimultaneousCommit, error) {
+	if !s.take(&s.commitsPass) && s.take(&s.commitsFails) {
+		return nil, errConnReset
+	}
+	return s.Store.ListSimultaneousCommits(ctx, sessionID, phaseID)
 }
 
 func (s *flakyStore) take(n *int) bool {
@@ -168,6 +182,75 @@ func TestMaybeFireBot_GivesUpAfterMaxRetries(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if got := st.sessionLookups.Load(); got != want {
 		t.Fatalf("bot turn attempts = %d, want %d", got, want)
+	}
+}
+
+// A commit lookup that fails while waking a phase's bots (the first lookup)
+// or during a bot's turn (the second) wakes them again, so the bots still
+// commit and the phase reveals.
+func TestPhaseBot_RetriesAfterTransientError(t *testing.T) {
+	for _, pass := range []int{0, 1} {
+		t.Run(fmt.Sprintf("lookup %d fails", pass+1), func(t *testing.T) {
+			phaseBotsRecover(t, pass)
+		})
+	}
+}
+
+func phaseBotsRecover(t *testing.T, pass int) {
+	runtime.SetBotTurnRetryDelay(t, 10*time.Millisecond)
+	e := newSimEnv(t, simgame.Game{Rounds: 1}, 0, 2)
+	st := &flakyStore{Store: e.fs, commitsFails: 1, commitsPass: pass}
+	svc := runtime.New(st, &fakeRegistry{game: e.game}, nil, nil, nil)
+	svc.SetTimer(e.timer)
+	cfg, _ := bot.ConfigFromProfile("easy")
+	for _, id := range e.players {
+		svc.RegisterBot(&bot.BotPlayer{ID: id, GameID: simgame.ID, Adapter: simgame.Adapter{}, Config: cfg})
+	}
+
+	svc.WakeBot(context.Background(), nil, e.session.ID)
+
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		gs, _ := e.state(t)
+		if gs.FinishedAt != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the phase never revealed after a transient error: move_count %d", gs.MoveCount)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	waitPhaseBotsIdle(t, svc, e.session.ID)
+}
+
+// nowhereGame hands the turn to a player id that is not a uuid, so the bot
+// that moved has no next player to wake.
+type nowhereGame struct{ stubTicTacToe }
+
+func (*nowhereGame) ApplyMove(s engine.GameState, _ engine.Move) (engine.GameState, error) {
+	s.CurrentPlayerID = "nobody"
+	return s, nil
+}
+
+func TestMaybeFireBot_NextPlayerNotAUUIDStops(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	st := &flakyStore{Store: fs}
+	svc := runtime.New(st, &fakeRegistry{game: &nowhereGame{}}, nil, nil, nil)
+	botID := uuid.New()
+	session := makeActiveSession(t, fs, botID)
+	svc.RegisterBot(makeBotPlayer(t, botID))
+
+	svc.MaybeFireBot(context.Background(), nil, session.ID, botID)
+	if got := waitForMoves(fs, session.ID, 1, 5*time.Second); got != 1 {
+		t.Fatalf("moves = %d, want 1", got)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.BotTurnInFlight(svc, session.ID) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got := waitForMoves(fs, session.ID, 2, 0); got != 1 {
+		t.Fatalf("moves = %d, want the bot to stop after one", got)
 	}
 }
 
