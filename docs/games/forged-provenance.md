@@ -105,7 +105,7 @@ Eliminated dealers take no part in any phase.
 - **Failure:** the appraiser permanently loses one of their crates:
   - **Their own Cursed Forgery** stopped the appraisal: they secretly choose which crate to lose (a dialog only they see). With a single kind of crate left there is nothing to choose and it is lost at once.
   - **A rival's Cursed Forgery** stopped it: one of the appraiser's crates is lost at random, drawn on the server.
-  - Only the appraiser learns which crate was lost; everyone else learns only that a crate was lost. Once the game is over nobody is told, the appraiser included.
+  - Only the appraiser learns which crate was lost; everyone else learns only that a crate was lost. Once the game is over nobody is told, the appraiser included. A crate lost at random is shown to its loser in a dialog that stays until they close it.
 - Every other crate (stacked or revealed) returns to its owner's hand.
 - A dealer with no crate left is **eliminated**.
 

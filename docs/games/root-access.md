@@ -120,7 +120,7 @@ Every played card first goes to the player's discard pile, then its effect resol
 
 - **Backdoor (0):** no direct effect. The player is recorded as having played a Backdoor this round (bonus in section 7).
 - **Ping (1):** if the target's card equals the named card, the target is eliminated. A wrong guess changes nothing. Ping with no valid target does nothing.
-- **Sniffer (2):** the actor privately learns the target's card. Only the actor receives the reveal; it is cleared by the next standard (non-Debugger-resolution) move.
+- **Sniffer (2):** the actor privately learns the target's card. Only the actor receives the reveal; it is cleared by the next standard (non-Debugger-resolution) move. The client keeps it in a dialog (`RevealDialog`) until the player closes it, so a fast next move (a bot's, a second later) does not take it away.
 - **Buffer Overflow (3):** compare the actor's remaining card with the target's card. The lower value is eliminated. A tie eliminates nobody.
 - **Firewall (4):** the player becomes protected. Protected players cannot be targeted by Ping, Sniffer, Buffer Overflow, Reboot (by others) or Swap. Protection ends when that player's next turn begins.
 - **Reboot (5):** the target discards their card (it goes to their discard pile, face-up) and draws a replacement.
@@ -194,7 +194,7 @@ How the code handles views and bots. These describe current behaviour; they are 
 
 ### Hidden information and views
 1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes (`hand_counts`) and the deck size (`deck_count`) like players.
-2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards and tokens. The deck order, the set-aside face-down card and the deal secret are hidden from everyone, because a client could rebuild every hand from them by elimination.
+2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards, tokens and the latest play (`last_play`: round, position in that round's discard order, player, card and target, kept across the round change; it is said at the table, so it is public). The deck order, the set-aside face-down card and the deal secret are hidden from everyone, because a client could rebuild every hand from them by elimination.
 3. **Debugger moves:** the kept card and the two returned cards of a Debugger resolution are removed from the move shown to every viewer except the mover.
 
 ### Bots

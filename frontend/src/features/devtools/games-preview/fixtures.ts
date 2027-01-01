@@ -233,14 +233,22 @@ function rootAccessFixtureRaw(scenario: CommonScenario): PreviewFixture<RootAcce
         ...rootAccessBase(PLAYERS_2P),
         round: 2,
         tokens: { [LOCAL_ID]: 1, [BOT]: 2 },
-        protected: [LOCAL_ID],
         set_aside_visible: ['debugger', 'ping', 'backdoor'],
         ...hiddenDeck(7),
         hands: { [LOCAL_ID]: ['reboot'], [BOT]: [] },
+        // The local player just sniffed the bot: the reveal dialog is up.
+        private_reveals: { [LOCAL_ID]: 'swap' },
+        last_play: {
+          round: 2,
+          index: 1,
+          player_id: LOCAL_ID,
+          card: 'sniffer',
+          target_player_id: BOT,
+        },
       }
       const state = withDiscards(base, [
-        { player_id: BOT, card: 'sniffer' },
-        { player_id: LOCAL_ID, card: 'firewall' },
+        { player_id: BOT, card: 'ping' },
+        { player_id: LOCAL_ID, card: 'sniffer' },
       ])
       return {
         state,

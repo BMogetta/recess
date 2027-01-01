@@ -176,34 +176,8 @@
   user-select: none;
 }
 
-/* Sniffer reveal notification */
-
-.snifferReveal {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-interactive-glow);
-  border: 1px solid color-mix(in srgb, var(--color-interactive) 20%, transparent);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card-raised);
-  backdrop-filter: blur(6px);
-}
-
-.snifferLabel {
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-
-.snifferCard {
-  font-size: var(--text-sm);
-  color: var(--color-interactive);
-  font-weight: var(--font-weight-medium);
-}
-
-/* Own seat: the hand centered on the rail, the plate (and a sniffer
-   reveal over it) to its left. The side columns mirror each other so the
-   hand stays centered. */
+/* Own seat: the hand centered on the rail, the plate to its left. The side
+   columns mirror each other so the hand stays centered. */
 
 .seat {
   position: relative;
@@ -244,14 +218,6 @@
 /* Wrapped "must play" captions hang below the cards; keep them on screen. */
 .handArea:has([data-captions]) {
   padding-bottom: var(--space-5);
-}
-
-.status {
-  display: flex;
-}
-
-.status:empty {
-  display: none;
 }
 
 .spectatorStrip {
@@ -349,13 +315,6 @@
   .objects {
     flex-direction: row;
     align-items: flex-start;
-  }
-
-  .status {
-    position: absolute;
-    left: var(--space-2);
-    bottom: calc(100% + var(--space-2));
-    max-width: calc(100% - var(--space-4));
   }
 }
 

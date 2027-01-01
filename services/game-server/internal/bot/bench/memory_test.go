@@ -56,6 +56,10 @@ func worldsHash(t *testing.T, g bench.Game, values bench.Values, seed int64, sta
 	for _, st := range states {
 		for i := 0; i < n; i++ {
 			w := a.Determinize(bot.NewBotState(st), st.CurrentPlayerID).EngineState()
+			// Root Access's public last_play was added to the state after
+			// these hashes were recorded. It is copied from the observed
+			// state, never sampled, so it is left out of the hash.
+			delete(w.Data, "last_play")
 			b, err := json.Marshal(w)
 			if err != nil {
 				t.Fatal(err)

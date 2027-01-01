@@ -8,6 +8,7 @@ import { Avatar, avatarFromList } from '@/ui/avatar'
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
 import { SeatReaction } from '@/ui/reactions'
+import { RevealDialog, useRevealQueue } from '@/ui/reveal'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -114,6 +115,11 @@ export function ForgedProvenance({
   useEffect(() => {
     if (placedTile) setPending(false)
   }, [placedTile])
+
+  // A crate lost at random (a rival's Cursed Forgery stopped the appraisal)
+  // is news only to its loser: it is kept until they close it.
+  const reveals = useRevealQueue(isSpectator ? null : lostCrateRevealOf(state, me))
+  const shownReveal = reveals.current
 
   const name: Name = id =>
     id === me
@@ -337,6 +343,15 @@ export function ForgedProvenance({
           pending={pending}
           onLose={tile => send(discardPayload(tile))}
           onClose={() => setDialogHidden(true)}
+        />
+      )}
+      {shownReveal && (
+        <RevealDialog
+          title={t('forgedprovenance.lostReveal.title', { name: name(shownReveal.forgeryOwner) })}
+          art={<Crate state={shownReveal.tile} />}
+          caption={t(`forgedprovenance.youLost.${shownReveal.tile}`)}
+          waiting={reveals.waiting}
+          onClose={reveals.dismiss}
         />
       )}
     </>
@@ -854,6 +869,31 @@ function LastEvent({
       {line}
     </span>
   )
+}
+
+/** A crate the viewer lost at random, not yet closed. @package */
+export interface LostCrateReveal {
+  key: string
+  tile: Tile
+  /** Whose Cursed Forgery stopped the appraisal. */
+  forgeryOwner: string
+}
+
+/**
+ * The crate the viewer lost at random in the last appraisal, or null. A loss
+ * the viewer chose themselves (their own Cursed Forgery) reveals nothing new.
+ * @package
+ */
+export function lostCrateRevealOf(
+  state: ForgedProvenanceState,
+  viewerId: string,
+): LostCrateReveal | null {
+  const last = state.last_appraisal
+  if (!last?.lost || last.appraiser !== viewerId || !last.forgery_owner) return null
+  if (last.forgery_owner === viewerId) return null
+  const tile = last.lost_tile
+  if (tile !== 'relic' && tile !== 'forgery') return null
+  return { key: `lost:${last.round}`, tile, forgeryOwner: last.forgery_owner }
 }
 
 /** How an appraisal ended, in words. The lost tile is named only to its loser. @package */

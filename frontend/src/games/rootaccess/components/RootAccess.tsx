@@ -7,8 +7,9 @@ import { useRoomStore } from '@/stores/roomStore'
 import { type AvatarSpec, avatarFromList } from '@/ui/avatar'
 import { Card, CardPile, CardTable, OpponentHand } from '@/ui/cards'
 import { Icon } from '@/ui/icons'
-import { GameTable, useFloatingHeight } from '@/ui/layout'
+import { GameTable } from '@/ui/layout'
 import { ModalOverlay } from '@/ui/ModalOverlay'
+import { RevealDialog, useRevealQueue } from '@/ui/reveal'
 import { useGameHotkeys } from '@/ui/shortcuts'
 import { BoardStage } from '@/ui/stage'
 import { testId } from '@/utils/testId'
@@ -74,7 +75,50 @@ export interface RootAccessState {
   last_round_backdoor_bonus_by?: string[]
   game_winner_id: string | null
   debugger_choices?: string[]
+  /** The Sniffer result addressed to the viewer. Dropped on the next move. */
   private_reveals?: Record<string, string>
+  /** Public facts of the latest card played. Absent from older servers. */
+  last_play?: RootAccessLastPlay
+}
+
+/** @package */
+export interface RootAccessLastPlay {
+  round: number
+  /** Position of the card in that round's discard order. */
+  index: number
+  player_id: string
+  card: string
+  target_player_id?: string
+}
+
+/** A Sniffer result the local player has not closed yet. @package */
+export interface SnifferReveal {
+  key: string
+  card: CardName
+  /** Whose card it was; null when the server did not say. */
+  targetId: string | null
+}
+
+/**
+ * The Sniffer result the state carries for the viewer, with an identity that
+ * stays the same while the same reveal is seen again.
+ * @package
+ */
+export function snifferRevealOf(state: RootAccessState, viewerId: string): SnifferReveal | null {
+  const card = state.private_reveals?.[viewerId]
+  if (!card) return null
+  const play = state.last_play
+  if (play && play.player_id === viewerId && play.card === 'sniffer') {
+    return {
+      key: `${play.round}:${play.index}`,
+      card: card as CardName,
+      targetId: play.target_player_id ?? null,
+    }
+  }
+  // Older servers send no last_play: the round and pile size still tell
+  // one reveal from the next.
+  const discards = state.discard_order?.length ?? Object.values(state.discard_piles).flat().length
+  return { key: `${state.round}:${discards}`, card: card as CardName, targetId: null }
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +201,6 @@ export function RootAccess({
   const [showRoundSummary, setShowRoundSummary] = useState(false)
   const [lastSeenRound, setLastSeenRound] = useState(state.round)
   const [showSetAside, setShowSetAside] = useState(false)
-  const [statusRef, statusHeight] = useFloatingHeight<HTMLDivElement>()
 
   // Optimistic play: the card is shown on the discard pile as soon as the
   // move is sent, and flies back if the server never confirms it.
@@ -403,7 +446,10 @@ export function RootAccess({
     },
   ])
 
-  const snifferReveal = state.private_reveals?.[localPlayerId]
+  // The server drops the reveal on the next move (a second later against a
+  // bot), so it is captured on arrival and kept until the player closes it.
+  const reveals = useRevealQueue(isSpectator ? null : snifferRevealOf(state, localPlayerId))
+  const shownReveal = reveals.current
 
   const backdoorBonusRecipients = state.last_round_backdoor_bonus_by ?? []
   const roundSummaryPlayers = state.players.map(id => ({
@@ -578,7 +624,6 @@ export function RootAccess({
             label={t('rootaccess.centralDiscard')}
             maxFitScale={1.6}
             maxZoom={2.5}
-            insets={{ bottom: statusHeight }}
             tid='ra-stage'
           >
             <div className={styles.discardSlot}>
@@ -597,16 +642,6 @@ export function RootAccess({
         bottom={
           <div className={styles.seat}>
             <div className={styles.seatInfo}>
-              <div ref={statusRef} className={styles.status} role='status'>
-                {snifferReveal && (
-                  <div className={styles.snifferReveal}>
-                    <span className={styles.snifferLabel}>{t('rootaccess.youSniffed')}</span>
-                    <span className={styles.snifferCard}>
-                      {CARD_META[snifferReveal as CardName]?.label ?? snifferReveal}
-                    </span>
-                  </div>
-                )}
-              </div>
               <div className={styles.plate}>{localPlate}</div>
             </div>
             <div className={styles.handArea}>
@@ -674,6 +709,20 @@ export function RootAccess({
             onConfirm={handleDebuggerConfirm}
           />
         )}
+
+      {shownReveal && (
+        <RevealDialog
+          title={
+            shownReveal.targetId
+              ? t('rootaccess.sniffedTitle', { name: getUsername(shownReveal.targetId) })
+              : t('rootaccess.youSniffed')
+          }
+          art={<Card size='md' front={<CardFace card={shownReveal.card} />} />}
+          caption={CARD_META[shownReveal.card]?.label ?? shownReveal.card}
+          waiting={reveals.waiting}
+          onClose={reveals.dismiss}
+        />
+      )}
 
       {/* The last round of a match shows in the platform's match summary instead. */}
       {showRoundSummary && !isOver && state.phase !== 'game_over' && (

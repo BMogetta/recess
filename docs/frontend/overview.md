@@ -269,6 +269,22 @@ modified click opens a new tab and keeps it), and an
 options menu whose block item asks through `ConfirmDialog`. The menu is gone
 once the player is blocked, and focus moves to the back button.
 
+### Private reveals
+
+Something only the local player learns during a game (Root Access Sniffer:
+the target's card; Forged Provenance: the crate a rival's Cursed Forgery cost
+them at random) shows in `RevealDialog` (`src/ui/reveal/`), a small modal on
+`ModalOverlay` with the reveal drawn and named in words. Servers drop a reveal
+on the next move, which against a bot is a second later, so the game passes
+the reveal its state carries to `useRevealQueue` with a stable `key`; the hook
+captures it on arrival, queues it behind any reveal still open and keeps it
+until the player closes it (button, Escape or backdrop). A key seen before is
+never queued again. While the dialog is open the hand and the game shortcuts
+wait (they skip while a modal is open); the other players keep playing
+underneath. Reveals that stay in the state while they matter (the card a
+Bureaucracy player looked at, Containment Protocol clues) keep their place on
+the table instead.
+
 ### Keyboard shortcuts
 
 Every rebindable action is declared once with `defineAppHotkeys` from

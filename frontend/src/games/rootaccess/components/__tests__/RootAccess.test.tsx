@@ -3,7 +3,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sfx } from '@/lib/sfx'
-import { RootAccess, type RootAccessState } from '../RootAccess'
+import { RootAccess, type RootAccessState, snifferRevealOf } from '../RootAccess'
 
 vi.mock('@/lib/sfx/engine', () => ({
   sfx: { play: vi.fn(), preload: vi.fn() },
@@ -353,5 +353,73 @@ describe('RootAccess sounds', () => {
     vi.mocked(sfx.play).mockClear()
     rerenderWith({ ...state, round: 2, discard_order: [{ player_id: OPP, card: 'ping' }] })
     expect(played()).toContain('card.discard')
+  })
+})
+
+describe('RootAccess - Sniffer reveal', () => {
+  function sniffed(): RootAccessState {
+    const state = baseState(LOCAL, OPP)
+    return {
+      ...state,
+      hands: { [LOCAL]: ['ping'], [OPP]: [] },
+      discard_piles: { [LOCAL]: ['sniffer'], [OPP]: [] },
+      discard_order: [{ player_id: LOCAL, card: 'sniffer' }],
+      private_reveals: { [LOCAL]: 'swap' },
+      last_play: { round: 1, index: 0, player_id: LOCAL, card: 'sniffer', target_player_id: OPP },
+    }
+  }
+
+  it('keeps the reveal on screen after the next move drops it', async () => {
+    const user = userEvent.setup()
+    const state = sniffed()
+    const { rerenderWith } = renderGame(state)
+    const dialog = screen.getByRole('dialog', { name: "You sniffed them's card" })
+    expect(dialog).toHaveAccessibleDescription('SWAP')
+
+    // The bot plays at once: the state no longer carries the reveal.
+    const { private_reveals: _, ...after } = state
+    rerenderWith(
+      {
+        ...after,
+        discard_order: [...(state.discard_order ?? []), { player_id: OPP, card: 'firewall' }],
+        last_play: { round: 1, index: 1, player_id: OPP, card: 'firewall' },
+      },
+      true,
+      OPP,
+    )
+    expect(screen.getByRole('dialog', { name: "You sniffed them's card" })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByTestId('reveal-dialog')).not.toBeInTheDocument()
+    // Seeing the same reveal again does not reopen it.
+    rerenderWith(state)
+    expect(screen.queryByTestId('reveal-dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows no reveal to a spectator', () => {
+    render(
+      <RootAccess
+        state={sniffed()}
+        currentPlayerId={OPP}
+        localPlayerId='watcher'
+        onMove={vi.fn()}
+        disabled={true}
+        isOver={false}
+        players={PLAYERS}
+      />,
+    )
+    expect(screen.queryByTestId('reveal-dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('snifferRevealOf', () => {
+  it('falls back to the pile size when the server sends no last_play', () => {
+    const state: RootAccessState = {
+      ...baseState(LOCAL, OPP),
+      discard_piles: { [LOCAL]: ['sniffer'], [OPP]: [] },
+      private_reveals: { [LOCAL]: 'root' },
+    }
+    expect(snifferRevealOf(state, LOCAL)).toEqual({ key: '1:1', card: 'root', targetId: null })
+    expect(snifferRevealOf(state, OPP)).toBeNull()
   })
 })

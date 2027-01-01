@@ -98,7 +98,20 @@
     },
     "private_reveals": {
       "type": "object",
+      "description": "The Sniffer result addressed to the viewer, keyed by the viewer's id. Cleared by the next standard move, so clients keep it until the player dismisses it.",
       "additionalProperties": { "type": "string" }
+    },
+    "last_play": {
+      "type": "object",
+      "description": "Public facts of the latest card played: who played it, which card and at whom. Kept across the round change. round and index (the card's position in that round's discard order) tell one play from another.",
+      "properties": {
+        "round": { "type": "integer", "minimum": 1 },
+        "index": { "type": "integer", "minimum": 0 },
+        "player_id": { "type": "string" },
+        "card": { "type": "string" },
+        "target_player_id": { "type": "string" }
+      },
+      "required": ["round", "index", "player_id", "card"]
     }
   },
   "required": [
