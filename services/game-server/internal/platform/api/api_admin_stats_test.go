@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/platform/store"
 )
 
@@ -48,6 +49,20 @@ func TestSystemStats_StoreFailureAnswers500(t *testing.T) {
 				t.Fatalf("error = %q, want the generic message", body["error"])
 			}
 		})
+	}
+}
+
+// activeFailStore fails the active session lookup.
+type activeFailStore struct{ store.Store }
+
+func (activeFailStore) ListActiveSessions(context.Context, uuid.UUID) ([]store.GameSession, error) {
+	return nil, errors.New("db down")
+}
+
+// A failed lookup does not block the player: it reads as no active session.
+func TestHasActiveSession_LookupFailureReadsAsNone(t *testing.T) {
+	if active, id := hasActiveSession(context.Background(), activeFailStore{}, uuid.New()); active || id != "" {
+		t.Fatalf("hasActiveSession = %v, %q; want false, \"\"", active, id)
 	}
 }
 
