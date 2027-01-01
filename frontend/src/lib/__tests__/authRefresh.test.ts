@@ -291,6 +291,31 @@ describe('signing outage', () => {
     expect(mockFetch).toHaveBeenCalledTimes(3)
   })
 
+  it('retries an unknown outcome inside the grace window, then backs off', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    stubLocks(fakeLocks())
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await refreshSessionResult()
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    // Only one quick retry per outage: the next one backs off from 5 s.
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([400, 404])('reports a %i as a lost session, not a transient failure', async status => {
+    stubLocks(fakeLocks())
+    mockFetch.mockResolvedValue({ ok: false, status })
+    expect(await refreshSessionResult()).toBe('failed')
+    expect(isSigningUnavailable()).toBe(false)
+  })
+
   it('caps the retry delay', async () => {
     vi.useFakeTimers()
     vi.spyOn(Math, 'random').mockReturnValue(0)

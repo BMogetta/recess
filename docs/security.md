@@ -155,15 +155,22 @@ families"), so the same token works on a retry whenever it comes. A sign-in
 that fails to sign leaves an unused family behind that expires on its own.
 
 In the browser, a silent refresh that fails for a transient reason does not
-sign the player out (`frontend/src/lib/authRefresh.ts`): only 401 and 403
-from `/auth/refresh` mean the session is gone. `signing_unavailable`, any
-other 5xx (a rollout, a database error), a network error and the 10 s client
-timeout all leave the refresh token valid, so the call that needed the
-refresh fails with 503, a toast says sign-in is temporarily unavailable, and
-the refresh is retried with capped exponential backoff (5 s doubling to 60 s,
-with jitter). The gateway socket waits for that retry instead of spending its
-reconnect attempts. A successful retry toasts that sign-in is back; a refused
-one (401 or 403) sends the player to `/login`. When the outage hits the first load, the login page explains it
+sign the player out (`frontend/src/lib/authRefresh.ts`): 408, 429, any 5xx
+(`signing_unavailable`, a rollout, a database error), a network error and the
+10 s client timeout are transient; any other failure (401, 403) means the
+session is gone. On a transient failure the call that needed the refresh
+fails with 503, a toast says sign-in is temporarily unavailable, and the
+refresh is retried with capped exponential backoff (5 s doubling to 60 s,
+with jitter). A failure the server reports before rotating
+(`signing_unavailable`, a 500 from a failed read) leaves the token valid for
+any later retry. A lost answer (the client timeout, a network error, a proxy
+502/504, or a commit whose error hid that it landed) may hide a rotation that
+did happen, and the old token then only works within the 10 s grace window:
+the first retry after such a failure comes after 2 s (with jitter), and if
+that one is lost too, a later retry can be answered as reuse. The gateway
+socket waits for the retries instead of spending its reconnect attempts. A
+successful retry toasts that sign-in is back; a refused one sends the player
+to `/login`. When the outage hits the first load, the login page explains it
 and returns to the app once a retry succeeds. The GitHub callback's
 `/?error=signing_unavailable` shows the same message on the login page
 (`requireAuth` keeps the known sign-in error codes on its redirect there).
@@ -317,7 +324,8 @@ failure before it (signing, a database error) answers 503 or 500, leaves the
 cookies alone and the token unexchanged, so a retry with the same token after
 any delay succeeds; presenting an exchanged token again after the grace
 window is reuse, so rotating first would turn a transient failure into a
-revoked family. Only a missing token, an inactive family, reuse, a ban or a
+revoked family. A rotation whose answer is lost (see the browser retries
+above) is covered only by the grace window. Only a missing token, an inactive family, reuse, a ban or a
 deleted player answer 401/403 and clear the cookies. `/auth/me` likewise
 answers 404 only for a missing player and 500 for a database error.
 
