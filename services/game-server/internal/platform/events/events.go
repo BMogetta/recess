@@ -57,6 +57,13 @@ func streamKey(sessionID uuid.UUID) string {
 	return "events:session:" + sessionID.String()
 }
 
+// Bounds for the detached writes, so a hung Redis or database cannot hold
+// the caller.
+const (
+	writeTimeout   = 5 * time.Second
+	persistTimeout = 30 * time.Second
+)
+
 // Store handles appending and persisting session events.
 type Store struct {
 	rdb *redis.Client
@@ -70,8 +77,12 @@ func New(rdb *redis.Client, st store.Store) *Store {
 
 // Append writes an event to the Redis Stream for the session.
 // It is a fire-and-forget operation — errors are logged but not returned
-// to avoid interrupting game flow.
+// to avoid interrupting game flow. It runs after the move it records has
+// committed, so it drops ctx's cancellation: a client that disconnects
+// right after its move must not leave a gap in the session's log.
 func (s *Store) Append(ctx context.Context, sessionID uuid.UUID, eventType Type, playerID *uuid.UUID, payload any) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	defer cancel()
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
 		slog.Error("events: marshal payload failed", "session_id", sessionID, "event_type", eventType, "error", err)
@@ -97,8 +108,12 @@ func (s *Store) Append(ctx context.Context, sessionID uuid.UUID, eventType Type,
 }
 
 // Persist reads all events from the Redis Stream, writes them to Postgres,
-// and deletes the stream. Call this when a session ends.
+// and deletes the stream. Call this when a session ends. Like Append it drops
+// ctx's cancellation: the session is already finished, and a replay lost to
+// a cancelled request would never be written.
 func (s *Store) Persist(ctx context.Context, sessionID uuid.UUID) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), persistTimeout)
+	defer cancel()
 	key := streamKey(sessionID)
 
 	entries, err := s.rdb.XRange(ctx, key, "-", "+").Result()

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"time"
@@ -455,7 +456,8 @@ func (f *FakeStore) GetGameSession(_ context.Context, id uuid.UUID) (store.GameS
 	defer f.mu.Unlock()
 	gs, ok := f.Sessions[id]
 	if !ok {
-		return store.GameSession{}, ErrNotFound
+		// Also pgx.ErrNoRows, as PGStore answers a missing session.
+		return store.GameSession{}, fmt.Errorf("%w: %w", ErrNotFound, pgx.ErrNoRows)
 	}
 	return gs, nil
 }

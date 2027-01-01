@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	"github.com/jackc/pgx/v5"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
@@ -36,7 +37,11 @@ func (h *TimerHandlers) HandleTurnTimeout(ctx context.Context, task *asynq.Task)
 	if err != nil {
 		return fmt.Errorf("turn timeout: %w", err)
 	}
-	h.onTimeout(ctx, sessionID, p.MoveCount)
+	// A returned error makes Asynq retry the task (MaxRetry in
+	// AsynqTimer.enqueue); a retry that finds the turn over is a no-op.
+	if err := h.onTimeout(ctx, sessionID, p.MoveCount); err != nil {
+		return fmt.Errorf("turn timeout %s: %w", sessionID, err)
+	}
 	return nil
 }
 
@@ -46,8 +51,15 @@ func (h *TimerHandlers) HandleReadyTimeout(ctx context.Context, task *asynq.Task
 	if err != nil {
 		return fmt.Errorf("ready timeout: %w", err)
 	}
-	h.onReadyTimeout(ctx, sessionID)
+	if err := h.onReadyTimeout(ctx, sessionID); err != nil {
+		return fmt.Errorf("ready timeout %s: %w", sessionID, err)
+	}
 	return nil
+}
+
+// isNotFound reports whether err is a store lookup that found no row.
+func isNotFound(err error) bool {
+	return errors.Is(err, pgx.ErrNoRows)
 }
 
 func parseTimerPayload(task *asynq.Task) (timerPayload, uuid.UUID, error) {
@@ -66,25 +78,35 @@ func parseTimerPayload(task *asynq.Task) (timerPayload, uuid.UUID, error) {
 // moveCount is nil only for tasks enqueued before turn timers carried it.
 // It drops ctx's cancellation: a penalty half applied when the task or the
 // startup context ends would leave the session inconsistent.
-func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, moveCount *int) {
+//
+// It returns an error only for a transient failure (a store call), so the
+// timeout is tried again. A session that is gone, finished or paused, a
+// stale turn, and failures a retry cannot fix (a corrupt state, an unknown
+// game) return nil.
+func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, moveCount *int) error {
 	ctx = context.WithoutCancel(ctx)
 	session, err := h.st.GetGameSession(ctx, sessionID)
-	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
-		return
+	if err != nil {
+		if isNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get session: %w", err)
+	}
+	if session.FinishedAt != nil || session.SuspendedAt != nil {
+		return nil
 	}
 	if isStaleTurnTimeout(session, moveCount, time.Now()) {
 		slog.Debug("turn timer: ignoring stale timeout", "session_id", sessionID, "move_count", session.MoveCount)
-		return
+		return nil
 	}
 	cfg, err := h.st.GetGameConfig(ctx, session.GameID)
 	if err != nil {
-		slog.Error("turn timer: get game config failed", "game_id", session.GameID, "error", err)
-		return
+		return fmt.Errorf("get game config %s: %w", session.GameID, err)
 	}
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		slog.Error("turn timer: unmarshal state failed", "session_id", sessionID, "error", err)
-		return
+		return nil
 	}
 
 	timedOutPlayerID := state.CurrentPlayerID
@@ -92,7 +114,7 @@ func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, move
 	game, err := h.reg.Get(session.GameID)
 	if err != nil {
 		slog.Error("turn timer: game not found", "game_id", session.GameID, "error", err)
-		return
+		return nil
 	}
 
 	penalty := string(cfg.TimeoutPenalty)
@@ -100,8 +122,7 @@ func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, move
 	// In a simultaneous phase the turn timer is the phase deadline: every
 	// player who has not committed gets the game's default move.
 	if len(engine.SimultaneousPlayers(game, state)) > 0 {
-		h.applyPhaseDeadline(ctx, session, penalty)
-		return
+		return h.applyPhaseDeadline(ctx, session, penalty)
 	}
 
 	// All timeouts go through the engine. Games that implement
@@ -110,9 +131,24 @@ func (h *TimerHandlers) onTimeout(ctx context.Context, sessionID uuid.UUID, move
 	th, ok := game.(engine.TurnTimeoutHandler)
 	if !ok {
 		slog.Error("turn timer: game does not implement TurnTimeoutHandler", "game_id", session.GameID)
-		return
+		return nil
 	}
-	h.applyEngineTimeout(ctx, session, timedOutPlayerID, th.TimeoutMove(penalty))
+	return h.applyEngineTimeout(ctx, session, timedOutPlayerID, th.TimeoutMove(penalty))
+}
+
+// retryableMoveError reports whether a failed move may succeed when tried
+// again. The turn having ended, the game being over, gone or paused, and a
+// move the game refuses are final.
+func retryableMoveError(err error) bool {
+	switch {
+	case errors.Is(err, errStaleTurn), errors.Is(err, ErrGameOver),
+		errors.Is(err, ErrSessionNotFound), errors.Is(err, ErrSuspended),
+		errors.Is(err, ErrInvalidMove), errors.Is(err, ErrNotYourTurn),
+		errors.Is(err, ErrAlreadyCommitted), errors.Is(err, ErrGameNotFound),
+		errors.Is(err, store.ErrSessionFinished):
+		return false
+	}
+	return true
 }
 
 // isStaleTurnTimeout reports whether a turn timer fired for a turn that has
@@ -131,11 +167,11 @@ func isStaleTurnTimeout(session store.GameSession, moveCount *int, now time.Time
 
 // applyEngineTimeout delegates a timeout to the engine by calling ApplyMove
 // with the game-provided timeout payload.
-func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.GameSession, timedOutPlayer engine.PlayerID, payload map[string]any) {
+func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.GameSession, timedOutPlayer engine.PlayerID, payload map[string]any) error {
 	playerUUID, err := uuid.Parse(string(timedOutPlayer))
 	if err != nil {
 		slog.Error("turn timer: engine timeout invalid player id", "player_id", timedOutPlayer, "error", err)
-		return
+		return nil
 	}
 
 	expected := session.MoveCount
@@ -147,11 +183,14 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	})
 	if errors.Is(err, errStaleTurn) {
 		slog.Debug("turn timer: turn ended before timeout applied", "session_id", session.ID)
-		return
+		return nil
 	}
 	if err != nil {
+		if retryableMoveError(err) {
+			return fmt.Errorf("apply timeout move: %w", err)
+		}
 		slog.Error("turn timer: engine timeout apply move failed", "session_id", session.ID, "error", err)
-		return
+		return nil
 	}
 
 	eventType := ws.EventMoveApplied
@@ -167,19 +206,23 @@ func (h *TimerHandlers) applyEngineTimeout(ctx context.Context, session store.Ga
 	h.svc.FireBots(ctx, h.hub, result)
 
 	slog.Info("turn timer: engine timeout applied", "session_id", session.ID, "timed_out_player", timedOutPlayer, "is_over", result.IsOver)
+	return nil
 }
 
 // applyPhaseDeadline applies the phase deadline of a session in a
 // simultaneous phase and broadcasts the reveal.
-func (h *TimerHandlers) applyPhaseDeadline(ctx context.Context, session store.GameSession, penalty string) {
+func (h *TimerHandlers) applyPhaseDeadline(ctx context.Context, session store.GameSession, penalty string) error {
 	result, err := h.svc.applyPhaseDeadline(ctx, session.ID, session.MoveCount, penalty)
 	if errors.Is(err, errStaleTurn) || errors.Is(err, ErrGameOver) {
 		slog.Debug("turn timer: phase ended before its deadline applied", "session_id", session.ID)
-		return
+		return nil
 	}
 	if err != nil {
+		if retryableMoveError(err) {
+			return fmt.Errorf("apply phase deadline: %w", err)
+		}
 		slog.Error("turn timer: phase deadline failed", "session_id", session.ID, "error", err)
-		return
+		return nil
 	}
 	eventType := ws.EventMoveApplied
 	if result.IsOver {
@@ -189,24 +232,32 @@ func (h *TimerHandlers) applyPhaseDeadline(ctx context.Context, session store.Ga
 	h.svc.BroadcastMove(ctx, h.hub, result, eventType, players)
 	h.svc.FireBots(ctx, h.hub, result)
 	slog.Info("turn timer: phase deadline applied", "session_id", session.ID, "phase_id", session.MoveCount, "is_over", result.IsOver)
+	return nil
 }
 
-// onReadyTimeout drops ctx's cancellation for the same reason as onTimeout.
-func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID) {
+// onReadyTimeout drops ctx's cancellation for the same reason as onTimeout,
+// and like it returns an error only for a transient failure. The finish runs
+// in one transaction, so a retry after a failed one starts clean.
+func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID) error {
 	ctx = context.WithoutCancel(ctx)
 	session, err := h.st.GetGameSession(ctx, sessionID)
-	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
-		return
+	if err != nil {
+		if isNotFound(err) {
+			return nil
+		}
+		return fmt.Errorf("get session: %w", err)
+	}
+	if session.FinishedAt != nil || session.SuspendedAt != nil {
+		return nil
 	}
 
 	players, err := h.st.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
-		slog.Error("turn timer: ready timeout list players failed", "session_id", sessionID, "error", err)
-		return
+		return fmt.Errorf("list room players: %w", err)
 	}
 
 	if len(readyTimeoutOutcome(players, session.ReadyPlayers).notReady) == 0 {
-		return
+		return nil
 	}
 
 	var (
@@ -253,14 +304,13 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
 			// Another finish path (surrender, admin close) won the race.
-			return
+			return nil
 		}
 		if errors.Is(err, errEveryoneReady) {
 			slog.Info("turn timer: ready timeout lost the race to the last ready vote", "session_id", sessionID)
-			return
+			return nil
 		}
-		slog.Error("turn timer: ready timeout end session failed", "session_id", sessionID, "error", err)
-		return
+		return fmt.Errorf("end session: %w", err)
 	}
 	winnerID, isDraw, notReady := out.winnerID, out.isDraw, out.notReady
 
@@ -303,6 +353,7 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 	})
 
 	slog.Info("turn timer: ready timeout ended session", "session_id", sessionID, "is_draw", isDraw, "not_ready_count", len(notReady))
+	return nil
 }
 
 // cooperativeReadyTimeout rewrites a ready-timeout outcome for a session
@@ -389,6 +440,21 @@ func readyTimeoutOutcome(players []store.RoomPlayer, readyPlayers []string) read
 	return out
 }
 
+// expiredTurnRetryDelay is how long ReschedulePending waits before it tries
+// again a turn timeout that failed on a transient error.
+const expiredTurnRetryDelay = 5 * time.Second
+
+// expiredTurnTimeout applies the timeout of s's turn, which ran out while the
+// server was down. A transient failure re-arms the timer, so Asynq retries it
+// like any other turn timeout.
+func (h *TimerHandlers) expiredTurnTimeout(ctx context.Context, s store.GameSession) {
+	moveCount := s.MoveCount
+	if err := h.onTimeout(ctx, s.ID, &moveCount); err != nil {
+		slog.Warn("turn timer: expired turn timeout failed, re-arming", "session_id", s.ID, "error", err)
+		h.timer.ScheduleIn(s, expiredTurnRetryDelay)
+	}
+}
+
 // ReschedulePending re-arms timers for sessions that were active when the server
 // last shut down. Acts as a safety net on startup — Asynq tasks persist in Redis,
 // but this handles edge cases like Redis data loss or first deploy migration.
@@ -418,8 +484,7 @@ func (h *TimerHandlers) ReschedulePending(ctx context.Context) {
 		remaining := time.Until(s.LastMoveAt.Add(time.Duration(*s.TurnTimeoutSecs) * time.Second))
 		if remaining <= 0 {
 			immediate++
-			moveCount := s.MoveCount
-			go h.onTimeout(ctx, s.ID, &moveCount)
+			go h.expiredTurnTimeout(ctx, s)
 			continue
 		}
 		// Re-arm with what is left of the turn. The full timeout would give

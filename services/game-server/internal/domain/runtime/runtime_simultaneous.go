@@ -678,7 +678,11 @@ func (svc *Service) fireBots(ctx context.Context, hub *ws.Hub, session store.Gam
 func (svc *Service) firePhaseBots(ctx context.Context, hub *ws.Hub, sessionID uuid.UUID, phaseID int, order []engine.PlayerID) {
 	commits, err := svc.store.ListSimultaneousCommits(ctx, sessionID, phaseID)
 	if err != nil {
+		// Nothing else wakes the phase's bots: try again shortly. The wake
+		// re-reads the session, so a phase that moved on makes it a no-op.
 		svc.log.ErrorContext(ctx, "simultaneous: list commits", "session_id", sessionID, "error", err)
+		wakeCtx := context.WithoutCancel(ctx)
+		time.AfterFunc(botTurnRetryDelay, func() { svc.WakeBot(wakeCtx, hub, sessionID) })
 		return
 	}
 	for _, pid := range order {

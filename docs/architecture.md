@@ -351,7 +351,9 @@ bot without a commit), since a bot turn is a goroutine that a restart loses.
 "Started" means every human seat has confirmed ready, the same rule the ready
 vote uses (bot confirmations never stand in for a human). A bot or timer move
 applies only on the turn it was computed for, so a turn picked up twice (two
-replicas, or a timer and a restart) lands once.
+replicas, or a timer and a restart) lands once. A bot turn that fails on a
+transient error (a store call, a refused move) is played again after a short
+delay, at most five times.
 The restart tests (`restart_pg_test.go` and `restart_phase_pg_test.go` in the
 runtime package) stop one service mid-game and check every kind of game on a
 fresh one.
@@ -743,5 +745,5 @@ The monorepo uses a Go workspace (`go.work`). The repo root is not a module, so 
 
 Both use **Asynq**, a distributed task queue backed by Redis. Tasks are persisted and each one is handed to a single worker at a time, so horizontal scaling is safe. Delivery is at-least-once: a task is retried after a handler error, a timeout or a crash before the ack, so every task handler must be idempotent.
 
-- **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause. A session without a turn timeout (every solo session) never schedules one.
+- **Turn timers** (game-server): scheduled when a turn starts, cancelled on move or pause. A session without a turn timeout (every solo session) never schedules one. The turn and ready timeout handlers return an error on a transient failure (a store call), so Asynq retries the task (up to 3 times); a session that is gone, finished or paused, and a turn that already ended, complete the task as a no-op. A session's event log (`events:session:*`) is appended and persisted detached from the request context, so a client that disconnects after the final move does not lose the `game_over` event or the replay.
 - **Match expiry** (match-service): scheduled when a match is proposed, cancelled when it is accepted or declined.

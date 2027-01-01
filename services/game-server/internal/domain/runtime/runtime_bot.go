@@ -34,6 +34,13 @@ const (
 // guard (botTurns) and silence the bot until a restart.
 const botTurnTimeout = time.Minute
 
+// A bot turn that fails on a transient error is played again after
+// botTurnRetryDelay times the attempt number, at most botTurnMaxRetries
+// times. A variable so tests can shorten it.
+var botTurnRetryDelay = 2 * time.Second
+
+const botTurnMaxRetries = 5
+
 // botRegistry holds the in-memory map of active bot players keyed by their
 // store.Player UUID. It is safe for concurrent use.
 // It is a cache: a replica that never saw the add (a restart, or another
@@ -254,8 +261,15 @@ func (svc *Service) sessionStarted(ctx context.Context, session store.GameSessio
 // The goroutine re-checks session state before acting to handle races with
 // surrender, timeout, and other concurrent operations. Only one bot turn
 // runs per session at a time; a call made while one is in flight is replayed
-// once it ends (see botTurns).
+// once it ends (see botTurns). A turn that fails on a transient error (a
+// store call, a failed move) is tried again after a short delay, up to
+// botTurnMaxRetries times.
 func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uuid.UUID, currentPlayerID uuid.UUID) {
+	svc.fireBot(ctx, hub, sessionID, currentPlayerID, 0)
+}
+
+// fireBot is MaybeFireBot for the attempt-th retry of the same turn.
+func (svc *Service) fireBot(ctx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, attempt int) {
 	bp, ok := svc.bots.get(currentPlayerID)
 	var botRow store.Player
 	if !ok {
@@ -268,12 +282,12 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		return
 	}
 
-	go func() { //nolint:gosec // G118: the turn drops only cancellation; the follow-up wake starts a fresh root on purpose
+	go func() { //nolint:gosec,contextcheck // G118: the turn drops only cancellation; the follow-up wake and retries start a fresh root on purpose
 		// Drop the caller's cancellation: the HTTP request context that
 		// triggered the human move may already be cancelled by the time
 		// the bot finishes thinking.
 		turnCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), botTurnTimeout)
-		next, fireNext, wake := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
+		next, fireNext, wake, retry := svc.playBotTurn(turnCtx, hub, sessionID, currentPlayerID, bp, botRow)
 		cancel()
 		// The follow-up wake runs even when the turn timed out. It starts a
 		// fresh context so each bot turn gets its own trace instead of one
@@ -286,6 +300,19 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 		// the bots of whatever followed the reveal, come from that state.
 		if svc.botTurns.release(sessionID) || wake {
 			svc.WakeBot(botCtx, hub, sessionID) //nolint:contextcheck // fresh root per bot turn, see botCtx
+			return
+		}
+		// Nothing else wakes a bot whose turn failed: the human is waiting
+		// for it. The retry re-reads the session, so a turn that ended in
+		// the meantime makes it a no-op.
+		if retry {
+			if attempt >= botTurnMaxRetries {
+				slog.Error("bot: turn failed, giving up", "session_id", sessionID, "player_id", currentPlayerID, "attempts", attempt+1)
+				return
+			}
+			time.AfterFunc(botTurnRetryDelay*time.Duration(attempt+1), func() {
+				svc.fireBot(botCtx, hub, sessionID, currentPlayerID, attempt+1) //nolint:contextcheck // fresh root per bot turn, see botCtx
+			})
 			return
 		}
 		// Re-fire if the new current player is also a bot. In rootaccess,
@@ -306,17 +333,26 @@ func (svc *Service) MaybeFireBot(ctx context.Context, hub *ws.Hub, sessionID uui
 // player to move next and whether that player should be fired, which is true
 // only when a move was applied and the game goes on. wake is true instead
 // when the move went to a simultaneous phase: the caller then wakes the
-// session's bots from its current state (WakeBot).
-func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, bp *bot.BotPlayer, botRow store.Player) (next uuid.UUID, fireNext, wake bool) {
+// session's bots from its current state (WakeBot). retry is true when the
+// turn failed on an error that may pass (a store call, a failed move): the
+// caller plays the turn again after a delay.
+func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, currentPlayerID uuid.UUID, bp *bot.BotPlayer, botRow store.Player) (next uuid.UUID, fireNext, wake, retry bool) {
 	// Re-fetch session to guard against races (surrender, timeout, etc.)
 	session, err := svc.store.GetGameSession(botCtx, sessionID)
-	if err != nil || session.FinishedAt != nil || session.SuspendedAt != nil {
-		return uuid.Nil, false, false
+	if err != nil {
+		if isNotFound(err) {
+			return uuid.Nil, false, false, false
+		}
+		slog.Error("bot: get session failed", "session_id", sessionID, "error", err)
+		return uuid.Nil, false, false, true
+	}
+	if session.FinishedAt != nil || session.SuspendedAt != nil {
+		return uuid.Nil, false, false, false
 	}
 
 	if bp == nil {
 		if bp = svc.rebuildBot(session, botRow); bp == nil {
-			return uuid.Nil, false, false
+			return uuid.Nil, false, false, false
 		}
 		svc.bots.register(bp)
 	}
@@ -324,7 +360,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
 		slog.Error("bot: decode state failed", "session_id", sessionID, "error", err)
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 
 	// Guard: only act when it is actually this bot's turn: it is the player
@@ -340,23 +376,23 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	inPhase := len(order) > 0
 	if inPhase {
 		if !slices.Contains(order, me) {
-			return uuid.Nil, false, false
+			return uuid.Nil, false, false, false
 		}
 		commits, err := svc.store.ListSimultaneousCommits(botCtx, sessionID, session.MoveCount)
 		if err != nil {
 			slog.Error("bot: list phase commits failed", "session_id", sessionID, "error", err)
-			return uuid.Nil, false, false
+			return uuid.Nil, false, false, true
 		}
 		if hasCommit(commits, me) {
-			return uuid.Nil, false, false
+			return uuid.Nil, false, false, false
 		}
 	} else if state.CurrentPlayerID != me {
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 
 	// Guard: don't call DecideMove on a terminal state.
 	if bp.Adapter.IsTerminal(bot.NewBotState(state)) {
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 
 	// The turn the move is computed for. The move is applied only if the
@@ -371,10 +407,10 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	payload, err := bp.DecideMove(botCtx, state)
 	if err != nil {
 		if errors.Is(err, bot.ErrNoMoves) {
-			return uuid.Nil, false, false
+			return uuid.Nil, false, false, false
 		}
 		slog.Error("bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, true
 	}
 
 	// Pace the bot to at least botMinMoveDelay + random jitter so humans
@@ -388,17 +424,19 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	result, err := svc.applyMove(botCtx, sessionID, bp.ID, payload, applyOpts{expectedMoveCount: &thinkTurn})
 	if errors.Is(err, errStaleTurn) {
 		slog.Info("bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 	if errors.Is(err, ErrAlreadyCommitted) {
 		// Another replica's turn for this bot committed first.
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 	if err != nil {
 		// ErrGameOver and ErrSessionNotFound are normal races (the game
-		// ended between DecideMove and ApplyMove), not bugs.
+		// ended between DecideMove and ApplyMove), not bugs. A refused move
+		// is retried too: the bot decides again, and the retries are bounded.
 		slog.Error("bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
-		return uuid.Nil, false, false
+		retryable := retryableMoveError(err) || errors.Is(err, ErrInvalidMove)
+		return uuid.Nil, false, false, retryable
 	}
 
 	eventType := ws.EventMoveApplied
@@ -410,18 +448,18 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 	svc.BroadcastMove(botCtx, hub, result, eventType, players)
 
 	if result.IsOver {
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
 	// A phase move, or a move that opened a phase: a phase has no single
 	// player on the move. Phase is always nil for games without phases.
 	if inPhase || result.Phase != nil {
-		return uuid.Nil, false, true
+		return uuid.Nil, false, true, false
 	}
 	next, err = uuid.Parse(string(result.State.CurrentPlayerID))
 	if err != nil {
-		return uuid.Nil, false, false
+		return uuid.Nil, false, false, false
 	}
-	return next, true, false
+	return next, true, false, false
 }
 
 // rebuildBot recreates the BotPlayer of a room bot that is not in this
