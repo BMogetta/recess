@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 	"github.com/recess/game-server/internal/platform/events"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
@@ -184,17 +185,21 @@ func (svc *Service) BroadcastMove(
 		svc.broadcastCommit(ctx, hub, result)
 		return
 	}
-	// Session.State is the raw server state (every hand, the shuffle seed).
+	// Session.State is the raw server state (every hand, the deal secret).
 	// Clients get the state through result.State, filtered per viewer below.
 	result.Session = publicSession(result.Session)
 	game, err := svc.registry.Get(result.Session.GameID)
 	if err != nil {
+		// No game filters the state, so it is not sent: clients reload the
+		// session, which goes through the filter.
+		result.State = engine.GameState{CurrentPlayerID: result.State.CurrentPlayerID}
 		hub.Broadcast(ctx, result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
 		return
 	}
 
 	sf, ok := game.(engine.StateFilter)
 	if !ok {
+		result.State = dealrand.Strip(result.State)
 		hub.Broadcast(ctx, result.Session.RoomID, ws.Event{Type: eventType, Payload: result})
 		return
 	}
@@ -213,14 +218,14 @@ func (svc *Service) BroadcastMove(
 	}
 
 	spectatorResult := result
-	spectatorResult.State = sf.FilterState(result.State, engine.PlayerID(""))
+	spectatorResult.State = dealrand.Strip(sf.FilterState(result.State, engine.PlayerID("")))
 
 	hub.BroadcastToRoom(ctx,
 		result.Session.RoomID,
 		playerIDs,
 		func(playerID uuid.UUID) ws.Event {
 			filtered := result
-			filtered.State = sf.FilterState(result.State, engine.PlayerID(playerID.String()))
+			filtered.State = dealrand.Strip(sf.FilterState(result.State, engine.PlayerID(playerID.String())))
 			return ws.Event{Type: eventType, Payload: filtered}
 		},
 		ws.Event{Type: eventType, Payload: spectatorResult},
@@ -232,42 +237,40 @@ func (svc *Service) BroadcastMove(
 // receives only their own view; the room-channel (spectator) copy has private
 // information stripped (playerID == "").
 //
-// Falls back to an unfiltered broadcast when any prerequisite is missing
-// (room players unavailable, game not registered, game has no StateFilter,
-// or state cannot be unmarshaled) — those paths either run in tests or
-// involve games that don't hide information, so the fallback is safe.
+// A game without StateFilter sends every viewer the same state, without the
+// deal secret. When a prerequisite is missing (room players unavailable, game
+// not registered, or state cannot be unmarshaled) the room gets the session
+// without any state: clients load it through the filtered session endpoint.
 func (svc *Service) BroadcastSessionStarted(ctx context.Context, hub *ws.Hub, session store.GameSession) {
-	event := ws.Event{Type: ws.EventGameStarted, Payload: map[string]any{"session": session}}
+	stateless := ws.Event{Type: ws.EventGameStarted, Payload: map[string]any{"session": publicSession(session)}}
 
 	players, err := svc.store.ListRoomPlayers(ctx, session.RoomID)
 	if err != nil {
-		hub.Broadcast(ctx, session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, stateless)
 		return
 	}
 
 	game, err := svc.registry.Get(session.GameID)
 	if err != nil {
-		hub.Broadcast(ctx, session.RoomID, event)
-		return
-	}
-
-	sf, ok := game.(engine.StateFilter)
-	if !ok {
-		hub.Broadcast(ctx, session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, stateless)
 		return
 	}
 
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
-		hub.Broadcast(ctx, session.RoomID, event)
+		hub.Broadcast(ctx, session.RoomID, stateless)
 		return
 	}
 
+	view := func(engine.PlayerID) engine.GameState { return dealrand.Strip(state) }
+	if sf, ok := game.(engine.StateFilter); ok {
+		view = func(pid engine.PlayerID) engine.GameState { return dealrand.Strip(sf.FilterState(state, pid)) }
+	}
+
 	projectSession := func(pid engine.PlayerID) store.GameSession {
-		filtered := sf.FilterState(state, pid)
-		raw, err := json.Marshal(filtered)
+		raw, err := json.Marshal(view(pid))
 		if err != nil {
-			return session
+			return publicSession(session)
 		}
 		cp := session
 		cp.State = raw
@@ -600,17 +603,19 @@ func finishInTx(ctx context.Context, tx store.Store, session store.GameSession, 
 
 // FilterState applies the game's StateFilter (if any) to produce a view of the
 // state safe to send to the given player. Games without StateFilter return the
-// state unchanged. This should be called before writing state to HTTP responses.
+// state unchanged, and an unknown game returns no data. The deal secret
+// (dealrand.StateKey) is removed in every case. This should be called before
+// writing state to HTTP responses.
 func (svc *Service) FilterState(gameID string, state engine.GameState, playerID uuid.UUID) engine.GameState {
 	game, err := svc.registry.Get(gameID)
 	if err != nil {
-		return state
+		return engine.GameState{CurrentPlayerID: state.CurrentPlayerID}
 	}
 	sf, ok := game.(engine.StateFilter)
 	if !ok {
-		return state
+		return dealrand.Strip(state)
 	}
-	return sf.FilterState(state, engine.PlayerID(playerID.String()))
+	return dealrand.Strip(sf.FilterState(state, engine.PlayerID(playerID.String())))
 }
 
 // FilterMovePayload applies the game's MovePayloadFilter (if any) to a move
@@ -638,21 +643,15 @@ func (svc *Service) finishedRedactor(gameID string) engine.FinishedRedactor {
 	return fr
 }
 
-// RedactsFinished reports whether the game redacts what a finished session
-// serves (engine.FinishedRedactor). When it does not, finished states and
-// payloads are served exactly as stored.
-func (svc *Service) RedactsFinished(gameID string) bool {
-	return svc.finishedRedactor(gameID) != nil
-}
-
 // RedactFinishedState applies the game's FinishedRedactor (if any) to a state
-// served from a finished session. Games without one return state unchanged.
+// served from a finished session and removes the deal secret
+// (dealrand.StateKey). Games without one otherwise return state unchanged.
 func (svc *Service) RedactFinishedState(gameID string, state engine.GameState) engine.GameState {
 	fr := svc.finishedRedactor(gameID)
 	if fr == nil {
-		return state
+		return dealrand.Strip(state)
 	}
-	return fr.RedactFinishedState(state)
+	return dealrand.Strip(fr.RedactFinishedState(state))
 }
 
 // RedactFinishedMovePayload applies the game's FinishedRedactor (if any) to a

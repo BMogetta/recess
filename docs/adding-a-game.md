@@ -42,8 +42,15 @@ type Game interface {
 **Rules the engine relies on:**
 
 - `ApplyMove` must be pure: same state + same move → same new state, no internal `rand`, no `time.Now()`, no map iteration where order affects output. Deep-copy `state.Data` at entry (use `engine.DeepCopyData` — see `rootaccess.go` and `tictactoe.go`).
-- Any randomness must be seeded once in `Init` and stored in state (see RootAccess's `game_seed`).
+- Any randomness comes from a deal secret drawn once in `Init` and stored in state (see "Deal randomness" below).
 - Move validation lives in `ValidateMove`; `ApplyMove` is only called after it passes. The runtime enforces the current player's turn before either (in a simultaneous phase, membership in the phase instead; see `SimultaneousGame` below).
+
+**Deal randomness.** Every shuffle and random choice of a game comes from `internal/domain/engine/dealrand`:
+
+- `Init` calls `dealrand.NewSecret()` (256 bits from `crypto/rand`) and stores the secret in state under `dealrand.StateKey` (`deal_secret`).
+- A shuffle reads `dealrand.Rand(secret, purpose, round)`: a `math/rand/v2` ChaCha8 stream keyed by HMAC-SHA256 of the secret, a purpose label (`"deal"`, `"round"`, `"timeout"`, ...) and a round number. Use one purpose per kind of choice and derive later rounds by round number; never do arithmetic on the secret.
+- The stored initial state and the move log replay every deal. Tests, the benchmark and tools build a fixed secret with `dealrand.SecretFromSeed(seed)`; production code never does.
+- The secret never leaves the server. `FilterState` removes it for every viewer (spectators and outsiders included), and the runtime strips `dealrand.StateKey` again from every state it serves: WebSocket broadcasts, `GET /sessions/{id}`, `/history` (live and finished) and the game-started event. A bot adapter's `Determinize` replaces it with a sampled secret. `games/dealsecret_test.go` checks every game that stores one; add a new card game to its list.
 
 ### 2. Optional Interfaces
 
@@ -66,7 +73,7 @@ type FinishedRedactor interface {
 }
 ```
 
-A finished session is a public replay: `/history` and `/events` serve every state and move payload as stored, hidden hands included. A game whose rules keep something hidden for good (which crate a Forged Provenance dealer lost, a seed that reproduces the server's random choices) implements this interface, and the platform passes every finished state and move payload of `GET /sessions/{id}`, `/history` and `/events` through it, for every reader, players included. `RedactFinishedState` gets either a stored state or a reader's `FilterState` view, so it must accept both. `RedactFinishedMovePayload` gets no state, so it removes whatever could name a secret at any point of the game. Remove everything the secret can be inferred from, not only the field that names it (Forged Provenance also empties the later hand and stack of a dealer who lost a crate). Neither may mutate its argument. Games without it replay unchanged. See `games/forgedprovenance`.
+A finished session is a public replay: `/history` and `/events` serve every state and move payload as stored, hidden hands included. A game whose rules keep something hidden for good (which crate a Forged Provenance dealer lost) implements this interface, and the platform passes every finished state and move payload of `GET /sessions/{id}`, `/history` and `/events` through it, for every reader, players included. `RedactFinishedState` gets either a stored state or a reader's `FilterState` view, so it must accept both. `RedactFinishedMovePayload` gets no state, so it removes whatever could name a secret at any point of the game. Remove everything the secret can be inferred from, not only the field that names it (Forged Provenance also empties the later hand and stack of a dealer who lost a crate). Neither may mutate its argument. Games without it replay unchanged, apart from the deal secret, which the platform always removes. See `games/forgedprovenance`.
 
 **TurnTimeoutHandler** — custom behavior when a turn times out:
 
@@ -195,7 +202,7 @@ Because the adapter lives in the same package as the engine, the blank import in
 
 See `games/rootaccess/adapter.go`, `games/centralyard/adapter.go` and `games/tictactoe/adapter.go` for working examples. The search is IS-MCTS (`internal/bot/mcts/`) and the personality profiles live in `internal/bot/config.go`. What the engine expects from an adapter:
 
-- `Determinize` reads only what the observer may see. The room bot passes the full server state and bot-runner the filtered one; both must sample worlds of the same shape (hand sizes, deck length), and no real hidden value (opponent cards, deck order, shuffle seed) may survive.
+- `Determinize` reads only what the observer may see. The room bot passes the full server state and bot-runner the filtered one; both must sample worlds of the same shape (hand sizes, deck length), and no real hidden value (opponent cards, deck order, deal secret) may survive.
 - One search tree is shared by every sampled world. The engine only walks into children whose move is in `ValidMoves` for the current world, so `ApplyMove` is never handed a move illegal in its state.
 - `ApplyMove` and `Determinize` must not mutate their input, and `Clone` must share nothing: concurrent searches share one adapter and one root state.
 - `Clone` runs thousands of times per decision, so never JSON round-trip in it. An engine-backed state gets `engine.DeepCopyData` (a hand-written copy that returns exactly what the JSON round-trip would) through `bot.NewBotState`; a simulation state copies its own fields. Prove it with `arena.CheckEngineClone` / `arena.CheckSimClone` on random reachable states.
@@ -222,9 +229,10 @@ To rate the bot with `make bench-bots GAME=mygame` (see "Bot benchmark" in `docs
 func init() {
     bench.Register(bench.Game{
         Game: &MyGame{},
-        // Build the starting state from seed, deterministically.
+        // Build the starting state from seed, deterministically: the deal
+        // secret comes from dealrand.SecretFromSeed(seed).
         Deal: func(seed int64, players []engine.Player, settings map[string]string) (engine.GameState, error) {
-            return newGame(players, settings, seed)
+            return newGame(players, settings, dealrand.SecretFromSeed(seed))
         },
         // A fresh adapter whose every random choice comes from seed.
         NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {

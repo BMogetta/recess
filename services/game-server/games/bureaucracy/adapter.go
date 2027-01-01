@@ -217,7 +217,7 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 		}
 	}
 	w.Removed = take(w.RemovedCount)
-	w.GameSeed = 0
+	w.DealSecret = ""
 	return bot.NewBotState(engine.GameState{CurrentPlayerID: es.CurrentPlayerID, Data: encodeWire(&w)})
 }
 

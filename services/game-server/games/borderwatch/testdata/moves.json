@@ -35,13 +35,13 @@
   },
   {
     "builder": "defectorPayload",
-    "args": [2, "PURPLE_7", 4],
+    "args": [0, "PURPLE_6", 1],
     "payload": {
       "action": "play",
       "card": "ORD_DEFECTOR",
-      "post": 2,
-      "target": "PURPLE_7",
-      "to_post": 4
+      "post": 0,
+      "target": "PURPLE_6",
+      "to_post": 1
     }
   },
   { "builder": "passPayload", "args": [], "payload": { "action": "pass" } },
@@ -57,7 +57,7 @@
   },
   {
     "builder": "scoutReturnPayload",
-    "args": [["ORD_DEFECTOR", "ORD_SQUIRE"]],
-    "payload": { "action": "scout_return", "cards": ["ORD_DEFECTOR", "ORD_SQUIRE"] }
+    "args": [["ORD_CHAMPION", "EMERALD_6"]],
+    "payload": { "action": "scout_return", "cards": ["ORD_CHAMPION", "EMERALD_6"] }
   }
 ]

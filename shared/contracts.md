@@ -484,7 +484,8 @@ and move payload of the three routes then goes through its redaction, for
 every reader. Forged Provenance uses it so a replay never says which crate a
 dealer lost (`last_appraisal.lost_tile` is empty, the hand and stack of a
 dealer who owns fewer than four crates are empty, every `tile` is removed
-from move payloads) and never carries `game_seed`.
+from move payloads). No state a route or a broadcast serves, live or
+finished, carries a game's deal secret (`deal_secret`).
 
 **GetRoomPlayers, when:** ws-gateway builds the initial presence snapshot
 of a room on connect. Returns the seated player IDs ordered by seat.

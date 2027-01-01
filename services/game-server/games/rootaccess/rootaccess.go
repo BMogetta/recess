@@ -3,11 +3,11 @@ package rootaccess
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 	"slices"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 	"github.com/recess/shared/platform/randutil"
 )
 
@@ -38,6 +38,11 @@ func (g *RootAccess) MaxPlayers() int { return 5 }
 
 // Init sets up the first round of a new Root Access game.
 func (g *RootAccess) Init(players []engine.Player) (engine.GameState, error) {
+	return newGame(players, dealrand.NewSecret())
+}
+
+// newGame builds the initial state deterministically from the deal secret.
+func newGame(players []engine.Player, secret string) (engine.GameState, error) {
 	if len(players) < 2 || len(players) > 5 {
 		return engine.GameState{}, fmt.Errorf("rootaccess requires 2–5 players, got %d", len(players))
 	}
@@ -57,18 +62,13 @@ func (g *RootAccess) Init(players []engine.Player) (engine.GameState, error) {
 		Data:            map[string]any{},
 	}
 
-	// game_seed: stored once, used to derive per-round deterministic shuffles
-	// so that replaying Init + moves produces identical state.
-	gameSeed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		gameSeed = 0
-	}
-
 	state.Data["players"] = playerIDs
 	state.Data["tokens"] = tokens
 	state.Data["round"] = 1
 	state.Data["phase"] = phasePlaying
-	state.Data["game_seed"] = gameSeed
+	// The deal secret is stored once; every round's shuffle derives from it,
+	// so replaying Init plus the moves produces identical state.
+	state.Data[dealrand.StateKey] = secret
 	state.Data["tokens_to_win"] = tokensToWin(len(players))
 
 	state = dealRound(state, playerIDs, players[0].ID)
@@ -821,7 +821,7 @@ func (g *RootAccess) FilterState(state engine.GameState, playerID engine.PlayerI
 	}
 	filtered.Data["hand_counts"] = handCounts
 
-	// The draw order, the face-down set-aside card and the shuffle seed let a
+	// The draw order, the face-down set-aside card and the deal secret let a
 	// client reconstruct every hand by elimination, so no viewer gets them.
 	// deck keeps its length with blank entries because clients size the draw
 	// pile from it; deck_count carries the same number explicitly.
@@ -829,7 +829,7 @@ func (g *RootAccess) FilterState(state engine.GameState, playerID engine.PlayerI
 	filtered.Data["deck"] = make([]string, len(deck))
 	filtered.Data["deck_count"] = len(deck)
 	delete(filtered.Data, "set_aside_face_down")
-	delete(filtered.Data, "game_seed")
+	delete(filtered.Data, dealrand.StateKey)
 
 	// debugger_choices only visible to the active player.
 	if playerID == "" || playerID != state.CurrentPlayerID {
@@ -879,12 +879,10 @@ func (g *RootAccess) FilterMovePayload(payload map[string]any, mover, viewer eng
 func dealRound(state engine.GameState, players []string, firstPlayer engine.PlayerID) engine.GameState {
 	unshuffled := buildDeck()
 
-	// Derive a per-round PRNG from game_seed + round so every shuffle is
-	// deterministic and reproducible via replay.
-	gameSeed := int64(getInt(state.Data, "game_seed"))
-	round := int64(getInt(state.Data, "round"))
-	rng := rand.New(rand.NewSource(gameSeed*1000 + round))
-	deck := randutil.ShuffleWith(unshuffled, rng.Intn)
+	// Each round shuffles from its own stream of the deal secret, so every
+	// shuffle is reproducible via replay.
+	rng := dealrand.Rand(getString(state.Data, dealrand.StateKey), "round", getInt(state.Data, "round"))
+	deck := randutil.ShuffleWith(unshuffled, rng.IntN)
 
 	// Set aside one card face-down.
 	faceDown := deck[0]

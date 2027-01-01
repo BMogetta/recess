@@ -5,6 +5,7 @@ import (
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/bench"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // The bot is a heuristic policy (bot.Decider) that reads only the two
@@ -15,7 +16,7 @@ func init() {
 	bench.Register(bench.Game{
 		Game: &Bureaucracy{},
 		Deal: func(seed int64, players []engine.Player, _ map[string]string) (engine.GameState, error) {
-			return newGame(players, seed)
+			return newGame(players, dealrand.SecretFromSeed(seed))
 		},
 		NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return newSeededAdapter(cfg.Personality, seed)

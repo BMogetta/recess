@@ -13,7 +13,7 @@
 //     opponent's hand to its public size.
 //  4. Then the deck, to its public length, in shuffled order.
 //  5. The card left over, if any, is the face-down set-aside card.
-//  6. The shuffle seed is replaced, so rollouts that cross into the next
+//  6. The deal secret is replaced, so rollouts that cross into the next
 //     round deal a random one instead of the real one.
 //
 // A forgetful bot (bot.PersonalityProfile.Forgetting above zero) leaves each
@@ -35,6 +35,7 @@ import (
 	botadapter "github.com/recess/game-server/internal/bot/adapter"
 	"github.com/recess/game-server/internal/bot/mcts"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 	"github.com/recess/shared/platform/randutil"
 )
 
@@ -90,6 +91,16 @@ func (a *Adapter) intn(n int) int {
 	return a.rng.Intn(n)
 }
 
+// sampleSecret returns the deal secret of a sampled world: drawn from the
+// seeded source when the adapter has one, so the benchmark replays, and
+// from crypto/rand otherwise.
+func (a *Adapter) sampleSecret() string {
+	if a.rng != nil {
+		return dealrand.SecretFromSeed(int64(a.intn(1 << 31)))
+	}
+	return dealrand.NewSecret()
+}
+
 func (a *Adapter) float() float64 {
 	if a.rng == nil {
 		return rand.Float64()
@@ -111,7 +122,7 @@ func (a *Adapter) CurrentPlayer(s bot.BotGameState) engine.PlayerID {
 // ---------------------------------------------------------------------------
 
 // Determinize replaces hidden information (opponent hands, deck order, the
-// face-down set-aside card and the shuffle seed) with a plausible sample
+// face-down set-aside card and the deal secret) with a plausible sample
 // consistent with the bot's observations. It reads only what observer may
 // see, so the full server state (room bots) and the filtered state (the
 // bot-runner) sample from the same distribution.
@@ -174,16 +185,8 @@ func (a *Adapter) Determinize(state bot.BotGameState, playerID engine.PlayerID) 
 		cs.Data["set_aside_face_down"] = pool[0]
 	}
 
-	// The real seed would let rollouts deal the actual next rounds.
-	var seed int
-	if a.rng != nil {
-		seed = a.intn(1 << 31)
-	} else if n, err := randutil.Intn(1 << 31); err == nil {
-		seed = n
-	} else {
-		seed = rand.Intn(1 << 31)
-	}
-	cs.Data["game_seed"] = seed
+	// The real secret would let rollouts deal the actual next rounds.
+	cs.Data[dealrand.StateKey] = a.sampleSecret()
 
 	// Reveals addressed to other players are not the observer's to read.
 	delete(cs.Data, "private_reveals")

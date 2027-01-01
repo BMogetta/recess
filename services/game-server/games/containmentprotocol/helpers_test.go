@@ -6,9 +6,15 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 var game = &Protocol{}
+
+// newSeededGame deals the game whose secret is fixed by seed.
+func newSeededGame(p []engine.Player, variant string, seed int64) (engine.GameState, error) {
+	return newGame(p, variant, dealrand.SecretFromSeed(seed))
+}
 
 // pid returns the player ID of seat i.
 func pid(i int) engine.PlayerID { return engine.PlayerID(fmt.Sprintf("p%d", i)) }
@@ -94,7 +100,7 @@ func stateOf(t *table) engine.GameState {
 	if t.NumColors == 6 {
 		variant = VariantAdvanced
 	}
-	w := wireState{Players: ids(len(t.Hands)), Variant: variant, GameSeed: 42}
+	w := wireState{Players: ids(len(t.Hands)), Variant: variant, DealSecret: dealrand.SecretFromSeed(42)}
 	writeTable(&w, t)
 	return engine.GameState{CurrentPlayerID: pid(t.Current), Data: encodeWire(&w)}
 }
@@ -169,7 +175,7 @@ func simulate(t testing.TB, n, colors int, seed int64) *table {
 	if colors == 6 {
 		variant = VariantAdvanced
 	}
-	st, err := newGame(players(n), variant, seed)
+	st, err := newSeededGame(players(n), variant, seed)
 	if err != nil {
 		t.Fatalf("newGame: %v", err)
 	}

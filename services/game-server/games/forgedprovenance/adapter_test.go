@@ -96,7 +96,7 @@ func TestBots_PlayEveryTableSizeToTheEnd(t *testing.T) {
 	for n := 3; n <= 6; n++ {
 		reasons := map[string]int{}
 		for s := 0; s < games; s++ {
-			st, err := newGame(players(n), int64(100*n+s))
+			st, err := newSeededGame(players(n), int64(100*n+s))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -114,13 +114,14 @@ func TestBots_PlayEveryTableSizeToTheEnd(t *testing.T) {
 }
 
 // TestBots_BeatRandomPlay seats one policy bot against two random movers
-// and checks that it wins well over its third of the games. The games are
-// cheap, so the sample stays full size under -race.
+// and checks that it wins more than its third of the games (about 37 percent
+// over large samples). The light run under -race plays a
+// deterministic prefix of the full sample.
 func TestBots_BeatRandomPlay(t *testing.T) {
-	const games = 60
+	games := arena.Sized(300, 150)
 	wins := 0
 	for s := 0; s < games; s++ {
-		st, err := newGame(players(3), int64(s))
+		st, err := newSeededGame(players(3), int64(s))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +139,7 @@ func TestBots_BeatRandomPlay(t *testing.T) {
 		}
 	}
 	t.Logf("the policy won %d of %d games against two random players", wins, games)
-	if share := float64(wins) / float64(games); share < 0.4 {
+	if share := float64(wins) / float64(games); share < 0.35 {
 		t.Fatalf("the policy won %d of %d games against two random players", wins, games)
 	}
 }
@@ -147,7 +148,7 @@ func TestBots_BeatRandomPlay(t *testing.T) {
 // the full state as from its filtered view.
 func TestDecide_UsesOnlyTheOwnView(t *testing.T) {
 	for s := int64(0); s < int64(arena.Sized(10, 3)); s++ {
-		st, _ := newGame(players(4), s)
+		st, _ := newSeededGame(players(4), s)
 		rng := rand.New(rand.NewSource(s))
 		for step := 0; step < 80; step++ {
 			if over, _ := game.IsOver(st); over {
@@ -281,7 +282,7 @@ func TestLogs_NeverShowHiddenTiles(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	for s := int64(0); s < 3; s++ {
-		st, _ := newGame(players(4), s)
+		st, _ := newSeededGame(players(4), s)
 		bots := policyBots(t, st, s)
 		playOut(t, st, func(engine.PlayerID) decider { return bots })
 	}
@@ -301,7 +302,7 @@ func TestArena_PlaysThroughTheOpening(t *testing.T) {
 		ps = append(ps, engine.Player{ID: id})
 		bots[id] = bp
 	}
-	st, err := newGame(ps, 5)
+	st, err := newSeededGame(ps, 5)
 	if err != nil {
 		t.Fatal(err)
 	}

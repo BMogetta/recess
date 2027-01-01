@@ -61,7 +61,7 @@ func TestBots_PlayEveryTableSizeToTheEnd(t *testing.T) {
 	for n := 2; n <= 6; n++ {
 		reasons := map[string]int{}
 		for s := 0; s < games; s++ {
-			st, err := newGame(players(n), int64(100*n+s))
+			st, err := newSeededGame(players(n), int64(100*n+s))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +84,7 @@ func TestBots_PlayEveryTableSizeToTheEnd(t *testing.T) {
 // view gives the same move for the same random stream.
 func TestBots_NeverUseHiddenCards(t *testing.T) {
 	for n := 2; n <= 6; n += 2 {
-		st, _ := newGame(players(n), int64(n))
+		st, _ := newSeededGame(players(n), int64(n))
 		driver := newSeededAdapter(bot.PersonalityProfile{Aggressiveness: 0.5, RiskAversion: 0.5}, 9)
 		for step := 0; step < 60; step++ {
 			if over, _ := game.IsOver(st); over {
@@ -111,7 +111,7 @@ func TestBots_BeatRandomPlay(t *testing.T) {
 	rng := rand.New(rand.NewSource(2))
 	losses := 0
 	for g := 0; g < games; g++ {
-		st, _ := newGame(players(2), int64(g))
+		st, _ := newSeededGame(players(2), int64(g))
 		smart := pid(g % 2)
 		for {
 			if over, _ := game.IsOver(st); over {
@@ -189,7 +189,7 @@ func TestPolicy_PersonalityMovesTheBluffRate(t *testing.T) {
 }
 
 func TestAdapter_DeterminizeHidesAndKeepsSizes(t *testing.T) {
-	st, _ := newGame(players(2), 4)
+	st, _ := newSeededGame(players(2), 4)
 	st = mustApply(t, st, pid(0), offer(wireOf(t, st).Hands["p0"][0].ID, pid(1), tax))
 	a := newSeededAdapter(bot.PersonalityProfile{}, 3)
 	real := wireOf(t, st)

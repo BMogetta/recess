@@ -7,6 +7,7 @@ import (
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/bench"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // Quick matches by default (one round) to keep runs short; bots see the
@@ -16,7 +17,7 @@ func init() {
 		Game:     &CentralYard{},
 		Settings: map[string]string{SettingMatchMode: ModeQuick},
 		Deal: func(seed int64, players []engine.Player, settings map[string]string) (engine.GameState, error) {
-			return newMatch(players, settings[SettingMatchMode], seed)
+			return newMatch(players, settings[SettingMatchMode], dealrand.SecretFromSeed(seed))
 		},
 		NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return newSeededAdapter(cfg.Personality, seed)

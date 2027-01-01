@@ -10,7 +10,7 @@ import (
 // The wire types are state Data as stored in Postgres and sent to clients
 // (shared/schemas/defs/forgedprovenance_state.json). Every key is always
 // present so clients see one stable shape; FilterState only blanks values
-// (and drops the shuffle seed).
+// (and drops the deal secret).
 
 // Phases of play.
 const (
@@ -96,9 +96,9 @@ type wireState struct {
 	Phase      string            `json:"phase"`
 	Round      int               `json:"round"`
 	Starter    string            `json:"starter"`
-	// GameSeed drives the server's random choices (the random tile loss,
-	// the timer's tile picks). FilterState drops it.
-	GameSeed int64 `json:"game_seed"`
+	// DealSecret drives the server's random choices (the random tile loss,
+	// the timer's tile picks) through dealrand. FilterState drops it.
+	DealSecret string `json:"deal_secret"`
 	// Hands and Stacks hold tiles; FilterState empties every player's but
 	// the viewer's. A stack lists its face-down tiles bottom to top.
 	Hands  map[string][]string `json:"hands"`

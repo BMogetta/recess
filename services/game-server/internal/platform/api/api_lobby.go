@@ -309,7 +309,7 @@ func handleStartGame(svc *lobby.Service, rt *runtime.Service, hub *ws.Hub) http.
 		// the human clicks Ready — the frontend is still on the ready screen,
 		// ignores the move event, then renders a stale "bot's turn" board.
 
-		writeJSON(w, http.StatusOK, session)
+		writeJSON(w, http.StatusOK, sessionToDTO(session))
 	}
 }
 

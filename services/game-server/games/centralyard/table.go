@@ -3,7 +3,7 @@ package centralyard
 import (
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"slices"
 
 	"github.com/recess/shared/platform/randutil"
@@ -85,7 +85,7 @@ func newRoundTable(rng *rand.Rand) table {
 			deck = append(deck, c)
 		}
 	}
-	deck = randutil.ShuffleWith(deck, rng.Intn)
+	deck = randutil.ShuffleWith(deck, rng.IntN)
 
 	// Step 3 and 5: deal five cards each, Guards go to the Favors zone.
 	for p := 0; p < 2; p++ {
@@ -114,7 +114,7 @@ func newRoundTable(rng *rand.Rand) table {
 
 	// Step 7: shuffle each bonus tier separately.
 	for i := 0; i < numTiers; i++ {
-		t.Bonus[i] = randutil.ShuffleWith(append([]int8(nil), bonusTokenValues[i]...), rng.Intn)
+		t.Bonus[i] = randutil.ShuffleWith(append([]int8(nil), bonusTokenValues[i]...), rng.IntN)
 	}
 	return t
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/recess/game-server/internal/bot/arena"
 	"github.com/recess/game-server/internal/bot/bench"
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 // The bot is a convention policy (bot.Decider) that reads no search
@@ -20,7 +21,7 @@ func init() {
 		TableSize:   3,
 		Settings:    map[string]string{SettingVariant: VariantBase},
 		Deal: func(seed int64, players []engine.Player, settings map[string]string) (engine.GameState, error) {
-			return newGame(players, settings[SettingVariant], seed)
+			return newGame(players, settings[SettingVariant], dealrand.SecretFromSeed(seed))
 		},
 		NewAdapter: func(_ bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return &Adapter{game: &Protocol{}, rng: rand.New(rand.NewSource(seed))}

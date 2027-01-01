@@ -3,7 +3,7 @@ package borderwatch
 import (
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 
 	"github.com/recess/shared/platform/randutil"
 )
@@ -239,9 +239,9 @@ func newTable(orders bool, rng *rand.Rand) table {
 	for i := range troops {
 		troops[i] = Card(i)
 	}
-	troops = randutil.ShuffleWith(troops, rng.Intn)
+	troops = randutil.ShuffleWith(troops, rng.IntN)
 	if orders {
-		t.decks[deckOrder] = randutil.ShuffleWith(append([]Card(nil), orderDeckComposition[:]...), rng.Intn)
+		t.decks[deckOrder] = randutil.ShuffleWith(append([]Card(nil), orderDeckComposition[:]...), rng.IntN)
 	} else {
 		t.decks[deckOrder] = []Card{}
 	}

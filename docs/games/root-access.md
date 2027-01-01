@@ -9,7 +9,7 @@
   - Everyone sees every **discarded or played card** (face-up, per player), the **face-up set-aside cards** (2-player only), each player's **hand size**, the **deck size**, **Access Tokens**, who is **protected** (Firewall), who is **eliminated** and who has played a **Backdoor** this round.
   - Nobody sees the **draw order of the deck** or the **face-down set-aside card**.
   - Some effects reveal one card privately (Sniffer, Debugger choices; see section 6).
-- **Randomness:** the 21-card deck is shuffled at the start of every round. The shuffle is derived from a per-game seed plus the round number, so replaying the same moves reproduces the same game.
+- **Randomness:** the 21-card deck is shuffled at the start of every round. The shuffle is derived from the per-game deal secret and the round number, so replaying the same moves reproduces the same game.
 
 ---
 
@@ -194,11 +194,11 @@ How the code handles views and bots. These describe current behaviour; they are 
 
 ### Hidden information and views
 1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes (`hand_counts`) and the deck size (`deck_count`) like players.
-2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards and tokens. The deck order, the set-aside face-down card and the shuffle seed are hidden from everyone, because a client could rebuild every hand from them by elimination.
+2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards and tokens. The deck order, the set-aside face-down card and the deal secret are hidden from everyone, because a client could rebuild every hand from them by elimination.
 3. **Debugger moves:** the kept card and the two returned cards of a Debugger resolution are removed from the move shown to every viewer except the mover.
 
 ### Bots
-4. **IS-MCTS adapter:** bots search with information-set MCTS. Before each search the hidden state is re-sampled (determinization) from public information only: the bot's own hand, all discard piles, the face-up set-aside cards and, for the active bot, its own Debugger choices. The unknown pool is the 21-card composition minus those cards. It refills each active opponent's hand to its public size, then the deck to its public length, and the card left over becomes the face-down set-aside card. The shuffle seed is replaced so rollouts into later rounds deal random cards. The bot reads the filtered state, the same one a player sees.
+4. **IS-MCTS adapter:** bots search with information-set MCTS. Before each search the hidden state is re-sampled (determinization) from public information only: the bot's own hand, all discard piles, the face-up set-aside cards and, for the active bot, its own Debugger choices. The unknown pool is the 21-card composition minus those cards. It refills each active opponent's hand to its public size, then the deck to its public length, and the card left over becomes the face-down set-aside card. The deal secret is replaced so rollouts into later rounds deal random cards. The bot reads the filtered state, the same one a player sees.
    - **Memory:** a profile's `Forgetting` (0.5 in `easy`, 0 in the other built-in profiles; the benchmark's `memory` is 1 - Forgetting) leaves each discarded card out of the visible cards with that probability, drawn afresh for every sampled world. The card stays in its discard pile but may also be dealt to an opponent's hand, the deck or the set-aside slot, so the bot plays as if it had not noticed it.
 5. **Profiles:** `easy`, `medium`, `hard` and `aggressive` differ in search budget, move temperature, memory, tilt and style (docs/architecture.md, "Bot profiles"); harder profiles beat easier ones in a tournament test.
    - **Personality weights:** Aggressiveness and RiskAversion only shape rollouts; the search tree, the move list and the evaluation ignore them. A personality with either weight above zero (every built-in profile) makes rollouts epsilon-greedy: 30% of rollout moves are random, the rest take the best-scoring move. Aggressiveness raises the score of every move with a target (+0.5 at 1.0) and lowers targetless plays (-0.3). RiskAversion raises Firewall (+0.4) and lowers Encrypted Key (-0.4). The rollout plays every seat with the bot's own weights, so an aggressive bot also expects aggressive opponents. Zero personality gives uniform random rollouts.

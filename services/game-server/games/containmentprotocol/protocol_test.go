@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func TestInit_DealsBySeatCount(t *testing.T) {
@@ -49,7 +50,7 @@ func TestInit_DealsBySeatCount(t *testing.T) {
 }
 
 func TestInit_DeckDistribution(t *testing.T) {
-	st, err := newGame(players(2), VariantAdvanced, 7)
+	st, err := newSeededGame(players(2), VariantAdvanced, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +98,8 @@ func TestFilterState_HidesOwnHandOnly(t *testing.T) {
 	st = mustApply(t, st, pid(1), colorClue(pid(0), "RED"))
 
 	view := roundtrip(t, game.FilterState(st, pid(0)))
-	if _, ok := view.Data["game_seed"]; ok {
-		t.Error("game_seed leaked")
+	if _, ok := view.Data[dealrand.StateKey]; ok {
+		t.Error("deal secret leaked")
 	}
 	if deck := view.Data["deck"].([]any); len(deck) != 0 {
 		t.Errorf("deck leaked: %v", deck)
@@ -416,8 +417,8 @@ func TestApplyMove_DoesNotMutateInput(t *testing.T) {
 }
 
 func TestAbandonedResult(t *testing.T) {
-	base, _ := newGame(players(3), VariantBase, 1)
-	adv, _ := newGame(players(3), VariantAdvanced, 1)
+	base, _ := newSeededGame(players(3), VariantBase, 1)
+	adv, _ := newSeededGame(players(3), VariantAdvanced, 1)
 	if r := game.AbandonedResult(base); r != (engine.TeamResult{Outcome: engine.TeamDefeat, MaxScore: 25}) {
 		t.Errorf("base = %+v", r)
 	}

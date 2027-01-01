@@ -24,7 +24,7 @@ func TestClone_MatchesJSONAndSharesNothing(t *testing.T) {
 		if seed%2 == 1 {
 			variant = VariantAdvanced
 		}
-		st, err := newGame(players(n), variant, seed)
+		st, err := newSeededGame(players(n), variant, seed)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func TestClone_MatchesJSONAndSharesNothing(t *testing.T) {
 }
 
 func BenchmarkClone(b *testing.B) {
-	st, err := newGame(players(4), VariantAdvanced, 1)
+	st, err := newSeededGame(players(4), VariantAdvanced, 1)
 	if err != nil {
 		b.Fatal(err)
 	}

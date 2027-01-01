@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 const (
@@ -21,7 +22,7 @@ func twoPlayers() []engine.Player {
 
 func mustNewMatch(t *testing.T, mode string, seed int64) engine.GameState {
 	t.Helper()
-	st, err := newMatch(twoPlayers(), mode, seed)
+	st, err := newMatch(twoPlayers(), mode, dealrand.SecretFromSeed(seed))
 	if err != nil {
 		t.Fatalf("newMatch: %v", err)
 	}
@@ -95,7 +96,7 @@ func stateWith(t *testing.T, tb table, sc scenario) engine.GameState {
 		Seals:        map[string]int{alice: sc.seals[0], bob: sc.seals[1]},
 		Round:        sc.round,
 		Phase:        phasePlaying,
-		GameSeed:     42,
+		DealSecret:   dealrand.SecretFromSeed(42),
 		RoundStarter: []string{alice, bob}[sc.starter],
 		Rounds:       []wireRound{},
 	}

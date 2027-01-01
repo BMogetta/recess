@@ -7,12 +7,11 @@ package bureaucracy
 import (
 	"errors"
 	"fmt"
-	"math/rand"
 	"slices"
 
 	"github.com/recess/game-server/games"
 	"github.com/recess/game-server/internal/domain/engine"
-	"github.com/recess/shared/platform/randutil"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 func init() {
@@ -55,15 +54,12 @@ func (g *Bureaucracy) MaxPlayers() int { return maxPlayers }
 // already resolved first_mover_policy, whose default is random (section 3
 // step 4).
 func (g *Bureaucracy) Init(players []engine.Player) (engine.GameState, error) {
-	seed, err := randutil.Intn(1 << 31)
-	if err != nil {
-		seed = 0
-	}
-	return newGame(players, int64(seed))
+	return newGame(players, dealrand.NewSecret())
 }
 
-// newGame builds the initial state deterministically from seed (section 3).
-func newGame(players []engine.Player, seed int64) (engine.GameState, error) {
+// newGame builds the initial state deterministically from the deal secret
+// (section 3).
+func newGame(players []engine.Player, secret string) (engine.GameState, error) {
 	if len(players) < minPlayers || len(players) > maxPlayers {
 		return engine.GameState{}, fmt.Errorf("bureaucracy needs %d to %d players, got %d", minPlayers, maxPlayers, len(players))
 	}
@@ -74,13 +70,13 @@ func newGame(players []engine.Player, seed int64) (engine.GameState, error) {
 		}
 		ids[i] = string(p.ID)
 	}
-	deck := shuffledDeck(rand.New(rand.NewSource(seed)))
+	deck := shuffledDeck(dealrand.Rand(secret, "deal", 0))
 	w := wireState{
-		Players:  ids,
-		Phase:    phaseOffer,
-		GameSeed: seed,
-		Hands:    map[string][]wireCard{},
-		Trays:    map[string][]wireCard{},
+		Players:    ids,
+		Phase:      phaseOffer,
+		DealSecret: secret,
+		Hands:      map[string][]wireCard{},
+		Trays:      map[string][]wireCard{},
 	}
 	if len(ids) == 2 {
 		for _, id := range deck[:twoPlayerRemoved] {
@@ -336,7 +332,7 @@ func (w *wireState) end(loser, reason string) {
 
 // timeoutAction is the action the turn timer plays for p (section 10): a
 // card of the hand to the next seat, declaring a type, both drawn from the
-// game seed (a fixed card would follow id order and so type order, and a
+// deal secret (a fixed card would follow id order and so type order, and a
 // fixed truthful declaration would tell every player the verdict); a
 // verdict of true; a pass to the next uninvolved seat with the same
 // declaration.
@@ -347,9 +343,9 @@ func (w *wireState) timeoutAction(p string) action {
 			return action{kind: ActionTimeout}
 		}
 		hand := w.Hands[p]
-		rng := rand.New(rand.NewSource(w.GameSeed + int64(w.RoundsPlayed)))
-		c := hand[rng.Intn(len(hand))]
-		declared := typeNames[rng.Intn(numTypes)]
+		rng := dealrand.Rand(w.DealSecret, "timeout", w.RoundsPlayed)
+		c := hand[rng.IntN(len(hand))]
+		declared := typeNames[rng.IntN(numTypes)]
 		return action{kind: ActionOffer, cardID: c.ID, to: seatsAfter(w.Players, p)[0], declared: declared}
 	case phasePassOn:
 		if next := w.uninvolved(p); len(next) > 0 {
@@ -447,7 +443,7 @@ func (g *Bureaucracy) Withdraw(state engine.GameState, playerID engine.PlayerID)
 }
 
 // FilterState hides what section 1 says a player cannot see: the other
-// hands (counts stay), the cards out of play, the shuffle seed and the card
+// hands (counts stay), the cards out of play, the deal secret and the card
 // in flight unless the viewer chose it or looked at it. Spectators
 // (playerID == "") see no hand and no card in flight.
 func (g *Bureaucracy) FilterState(state engine.GameState, playerID engine.PlayerID) engine.GameState {
@@ -462,12 +458,12 @@ func (g *Bureaucracy) FilterState(state engine.GameState, playerID engine.Player
 		}
 	}
 	w.Removed = []wireCard{}
-	w.GameSeed = 0
+	w.DealSecret = ""
 	if r := w.Round; r != nil && (viewer == "" || !slices.Contains(r.SeenBy, viewer)) {
 		r.Card = nil
 	}
 	data := encodeWire(&w)
-	delete(data, "game_seed")
+	delete(data, dealrand.StateKey)
 	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
 }
 

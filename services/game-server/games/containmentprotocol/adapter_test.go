@@ -68,7 +68,7 @@ func TestBots_NeverUseOwnHiddenCards(t *testing.T) {
 	checked := 0
 	for seed := int64(0); seed < int64(arena.Sized(30, 12)); seed++ {
 		for n := 2; n <= 5; n++ {
-			st, _ := newGame(players(n), VariantBase, seed)
+			st, _ := newSeededGame(players(n), VariantBase, seed)
 			w, _ := decodeWire(st.Data)
 			tb, _ := tableFromWire(&w, string(st.CurrentPlayerID))
 			stop := rng.Intn(40)
@@ -195,7 +195,7 @@ func TestBots_MixedTableWithUnpredictablePlayer(t *testing.T) {
 	a := NewAdapter()
 	for seed := int64(0); seed < int64(arena.Sized(40, 8)); seed++ {
 		n := 2 + int(seed%4)
-		st, _ := newGame(players(n), VariantAdvanced, seed)
+		st, _ := newSeededGame(players(n), VariantAdvanced, seed)
 		var s bot.BotGameState = &simState{es: st}
 		for steps := 0; !a.IsTerminal(s); steps++ {
 			if steps > 500 {
@@ -226,7 +226,7 @@ func TestBots_MixedTableWithUnpredictablePlayer(t *testing.T) {
 }
 
 func TestAdapter_DeterminizeKeepsKnowledge(t *testing.T) {
-	st, _ := newGame(players(3), VariantBase, 3)
+	st, _ := newSeededGame(players(3), VariantBase, 3)
 	st = mustApply(t, st, pid(0), valueClue(pid(1), int(tableOf(t, st).Hands[1][0].Value)))
 	a := NewAdapter()
 	for i := 0; i < 20; i++ {

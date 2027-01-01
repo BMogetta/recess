@@ -78,7 +78,7 @@ type wireState struct {
 	Seals        map[string]int        `json:"seals"`
 	Round        int                   `json:"round"`
 	Phase        string                `json:"phase"`
-	GameSeed     int64                 `json:"game_seed"`
+	DealSecret   string                `json:"deal_secret"`
 	RoundStarter string                `json:"round_starter"`
 	RoundTurns   int                   `json:"round_turns"`
 	NoProgress   int                   `json:"no_progress_turns"` // table.Idle

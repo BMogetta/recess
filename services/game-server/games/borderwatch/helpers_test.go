@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/recess/game-server/internal/domain/engine"
+	"github.com/recess/game-server/internal/domain/engine/dealrand"
 )
 
 const (
@@ -21,7 +22,7 @@ func twoPlayers() []engine.Player {
 
 func mustNewGame(t *testing.T, mode string, seed int64) engine.GameState {
 	t.Helper()
-	st, err := newGame(twoPlayers(), mode, seed)
+	st, err := newGame(twoPlayers(), mode, dealrand.SecretFromSeed(seed))
 	if err != nil {
 		t.Fatalf("newGame: %v", err)
 	}
@@ -114,7 +115,7 @@ func fillDeck(tb *table) {
 // stateOf wraps tb in a full engine state.
 func stateOf(t *testing.T, tb table) engine.GameState {
 	t.Helper()
-	w := wireState{Players: []string{alice, bob}, GameSeed: 42}
+	w := wireState{Players: []string{alice, bob}, DealSecret: dealrand.SecretFromSeed(42)}
 	writeTable(&w, &tb)
 	return engine.GameState{CurrentPlayerID: engine.PlayerID(w.Players[tb.current]), Data: encodeWire(&w)}
 }
