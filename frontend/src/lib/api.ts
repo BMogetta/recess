@@ -40,6 +40,7 @@ import {
 } from './schema-generated.zod'
 import { FontSize, SkinId } from './skins'
 import { tracer } from './telemetry'
+import { pathTemplate } from './telemetryScrub'
 
 // =============================================================================
 // CONSTANTS — avoids magic strings across the codebase.
@@ -339,8 +340,11 @@ function retryAfterMs(res: Response): number {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase()
   const url = BASE + path
+  // The route template, never the concrete path: ids and query values stay
+  // out of span names and attributes.
+  const route = BASE + pathTemplate(path)
 
-  return tracer.startActiveSpan(`${method} ${url}`, { kind: SpanKind.CLIENT }, async span => {
+  return tracer.startActiveSpan(`${method} ${route}`, { kind: SpanKind.CLIENT }, async span => {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       ...(init?.headers as Record<string, string>),
@@ -387,7 +391,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
       span.setAttributes({
         'http.method': method,
-        'http.url': url,
+        'http.route': route,
         'http.status_code': res.status,
       })
 

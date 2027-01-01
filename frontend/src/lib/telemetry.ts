@@ -1,4 +1,4 @@
-import { context, propagation, SeverityNumber, type Tracer, trace } from '@opentelemetry/api'
+import { context, propagation, type Tracer, trace } from '@opentelemetry/api'
 import { isDev } from '@/lib/env'
 import { FRONTEND_SERVICE_NAME, frontendResourceAttributes } from '@/lib/telemetryResource'
 
@@ -53,11 +53,10 @@ if (!TELEMETRY_DISABLED) {
   const { MeterProvider, PeriodicExportingMetricReader } = await import(
     '@opentelemetry/sdk-metrics'
   )
-  const { LoggerProvider, SimpleLogRecordProcessor } = await import('@opentelemetry/sdk-logs')
+  const { LoggerProvider } = await import('@opentelemetry/sdk-logs')
+  const { bridgeConsole, createLogProcessor, emitScrubbedError } = await import('./telemetryLogs')
   const { resourceFromAttributes } = await import('@opentelemetry/resources')
   const { W3CTraceContextPropagator } = await import('@opentelemetry/core')
-  const { registerInstrumentations } = await import('@opentelemetry/instrumentation')
-  const { FetchInstrumentation } = await import('@opentelemetry/instrumentation-fetch')
   const { onCLS, onFCP, onLCP, onTTFB, onINP } = await import('web-vitals')
 
   const resource = resourceFromAttributes(
@@ -78,15 +77,9 @@ if (!TELEMETRY_DISABLED) {
   trace.setGlobalTracerProvider(tracerProvider)
   context.setGlobalContextManager(new StackContextManager().enable())
   propagation.setGlobalPropagator(new W3CTraceContextPropagator())
-  registerInstrumentations({
-    instrumentations: [
-      new FetchInstrumentation({
-        propagateTraceHeaderCorsUrls: [],
-        ignoreUrls: [/\/auth\//, /\/otlp\//],
-      }),
-    ],
-    tracerProvider,
-  })
+  // No fetch instrumentation: request() in api.ts opens the one client span
+  // per API call (named by its route template) and injects traceparent, so
+  // an instrumentation span would only duplicate it.
   tracer = tracerProvider.getTracer(FRONTEND_SERVICE_NAME)
 
   // --- Metrics ---
@@ -110,44 +103,18 @@ if (!TELEMETRY_DISABLED) {
   const logExporter = new OTLPLogExporter({ url: `${COLLECTOR_BASE}/v1/logs` })
   const loggerProvider = new LoggerProvider({
     resource,
-    processors: [new SimpleLogRecordProcessor({ exporter: logExporter })],
+    processors: [createLogProcessor(logExporter)],
   })
   const logger = loggerProvider.getLogger(FRONTEND_SERVICE_NAME)
 
   // --- Override exported functions with real implementations ---
 
   emitErrorLog = (message: string, attrs: Record<string, string>) => {
-    logger.emit({
-      severityNumber: SeverityNumber.ERROR,
-      severityText: 'ERROR',
-      body: message,
-      attributes: { 'app.source': 'window', ...attrs },
-    })
+    emitScrubbedError(logger, message, attrs)
   }
 
   initConsoleBridge = () => {
-    const originalError = console.error.bind(console)
-    const originalWarn = console.warn.bind(console)
-
-    console.error = (...args) => {
-      originalError(...args)
-      logger.emit({
-        severityNumber: SeverityNumber.ERROR,
-        severityText: 'ERROR',
-        body: args.map(String).join(' '),
-        attributes: { 'app.source': 'console' },
-      })
-    }
-
-    console.warn = (...args) => {
-      originalWarn(...args)
-      logger.emit({
-        severityNumber: SeverityNumber.WARN,
-        severityText: 'WARN',
-        body: args.map(String).join(' '),
-        attributes: { 'app.source': 'console' },
-      })
-    }
+    bridgeConsole(console, logger)
   }
 
   initWebVitals = () => {
