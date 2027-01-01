@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.10.1-alpha.1...auth-service-v0.10.2-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **shared:** send request logs to Loki and add make mcp-setup ([#1029](https://github.com/BMogetta/recess/issues/1029)) ([572fd2b](https://github.com/BMogetta/recess/commit/572fd2b9cfadfcde18b2ebd8275d34ebdfd5bb5e))
+
 ## [0.10.1-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.10.0-alpha.1...auth-service-v0.10.1-alpha.1) (2027-01-01)
 
 

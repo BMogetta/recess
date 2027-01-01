@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.2-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.7.1-alpha.1...match-service-v0.7.2-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **game-server:** free a withdrawn player from the room and end bot-only sessions ([#1034](https://github.com/BMogetta/recess/issues/1034)) ([fd632d0](https://github.com/BMogetta/recess/commit/fd632d032dc02f5caa411675b714d4d73f30a190))
+* **shared:** send request logs to Loki and add make mcp-setup ([#1029](https://github.com/BMogetta/recess/issues/1029)) ([572fd2b](https://github.com/BMogetta/recess/commit/572fd2b9cfadfcde18b2ebd8275d34ebdfd5bb5e))
+
 ## [0.7.1-alpha.1](https://github.com/BMogetta/recess/compare/match-service-v0.7.0-alpha.1...match-service-v0.7.1-alpha.1) (2027-01-01)
 
 
