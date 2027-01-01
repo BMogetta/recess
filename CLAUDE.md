@@ -15,6 +15,7 @@ make up-openbao  # make up-app with auth-service signing in a local OpenBao (tra
 make up-test     # Start with TEST_MODE=true for e2e tests
 make up-test SERVICES="frontend user-service"  # Rebuild and restart only these (keeps build metadata)
 make down        # Stop all services
+make migrate     # Apply pending migrations to the running local Postgres (keeps data)
 make reset       # Hard reset — wipes volumes, images, and networks
 ```
 
@@ -50,7 +51,8 @@ cd services/game-server && go run ./cmd/server
 # Exits non-zero on any finding. The root .golangci.yml (shared by every
 # module) adds gosec, bodyclose, noctx, errorlint, contextcheck,
 # sqlclosecheck, rowserrcheck and sloglint to the defaults; suppress a finding only
-# with `//nolint:<linter> // <reason>`.
+# with `//nolint:<linter> // <reason>`. It also runs `make check-compose-ports`
+# (published compose ports must bind to loopback).
 make lint
 
 # Apply the full DB migration chain on fresh Postgres (needs Docker)
@@ -192,7 +194,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/logsafe/`: `logsafe.Value(s)` / `logsafe.Err(err)` escape line breaks and control characters. Wrap every request- or peer-derived value (URL path, body fields, URL params, a peer's reply or an error that embeds one) before it goes into a log call; CodeQL's `go/log-injection` recognises it as a sanitizer
 - `shared/profiling/`: internal pprof listener (`profiling.Start(ctx, config.LoadProfiling("127.0.0.1:608x"))` in each `main`) for Pyroscope to scrape
 - `shared/config/` — Environment variable loader
-- `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, up only). In k8s the `db-migrations` ArgoCD Job applies them with `migrate up` from the `recess-db-migrate` image. In docker-compose the directory is mounted as the postgres `/docker-entrypoint-initdb.d`, which runs only on the first boot of an empty volume, so a new migration needs `make reset` locally; the `000_init-databases.sh` and `999_apply_dev_seed.sh` scripts there run only in that compose path. `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split. Each service has a Postgres group role (`svc_game`, `svc_auth`, ...) granted only the tables it uses; services never own objects. A migration that adds a table grants it to the services that use it, and a query that needs a new table or verb needs a grant migration; both update the grants table in `shared/db/README.md` (`shared/db/roles_test.go` compares it with the database). Store tests run as the service role (`testutil.NewServiceDSN`).
+- `shared/db/migrations/` — SQL migrations as `NNN_name.up.sql` (golang-migrate format, up only). In k8s the `db-migrations` ArgoCD Job applies them with `migrate up` from the `recess-db-migrate` image. In docker-compose the directory is mounted as the postgres `/docker-entrypoint-initdb.d`, which runs only on the first boot of an empty volume, so a new migration on an existing volume is applied with `make migrate` (`make reset` only when the init scripts themselves changed); the `000_init-databases.sh`, `997_record_migrations.sh`, `998_grant_permissions.sh` and `999_apply_dev_seed.sh` scripts there run only in that compose path. `shared/db/seeds/dev.sql` (test fixtures) and `prod.sql` (real owners) are split. Each service has a Postgres group role (`svc_game`, `svc_auth`, ...) granted only the tables it uses; services never own objects. A migration that adds a table grants it to the services that use it, and a query that needs a new table or verb needs a grant migration; both update the grants table in `shared/db/README.md` (`shared/db/roles_test.go` compares it with the database). Store tests run as the service role (`testutil.NewServiceDSN`).
 - `shared/errors/` — Shared API error types
 
 ### Frontend (`frontend/`)
