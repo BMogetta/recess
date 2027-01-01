@@ -104,7 +104,7 @@ Mean is the clipped mistake; Unclipped keeps the negative differences of near ti
 
 ## bureaucracy
 
-Latest run: `bureaucracy/2026-12-31-3ce7467.json` (2026-12-31, commit `3ce7467`), 80 games, 4 deals per pairing, seed 1, 7 min. 1 run(s) on record.
+Latest run: `bureaucracy/2027-01-01-1b0fc1d.json` (2027-01-01, commit `1b0fc1d`), 120 games, 4 deals per pairing, seed 1, 5 min. 2 run(s) on record.
 
 ![Rating over commits](bureaucracy/history.svg)
 
@@ -112,23 +112,25 @@ Latest run: `bureaucracy/2026-12-31-3ce7467.json` (2026-12-31, commit `3ce7467`)
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `easy` (easy: 100 it, 5 det, C 2) | 144 | 0 to 313 | 19 | 0 | 13 | 59.4% | 0.12 ms |
-| `greedy` (anchor) | 129 | -16 to 292 | 18 | 0 | 14 | 56.2% | 1.68 s |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 113 | -16 to 273 | 17 | 0 | 15 | 53.1% | 0.12 ms |
-| `hard` (hard: 2000 it, 30 det, C 1) | 97 | -52 to 253 | 16 | 0 | 16 | 50.0% | 0.10 ms |
-| `random` (anchor) | 0 | 0 to 0 | 10 | 0 | 22 | 31.2% | 0.09 ms |
+| `aggressive` (aggressive: 1000 it, 20 det, C 1, style 0.04 (A 1, R 0.2)) | 190 | 76 to 328 | 26 | 0 | 14 | 65.0% | 0.07 ms |
+| `easy` (easy: 100 it, 10 det, C 1.4, T 0.05) | 149 | 14 to 291 | 23 | 0 | 17 | 57.5% | 0.08 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4, T 0.03) | 136 | 14 to 268 | 22 | 0 | 18 | 55.0% | 0.07 ms |
+| `hard` (hard: 2000 it, 10 det, C 1.4) | 96 | -28 to 228 | 19 | 0 | 21 | 47.5% | 0.07 ms |
+| `greedy` (anchor) | 83 | -42 to 212 | 18 | 0 | 22 | 45.0% | 989 ms |
+| `random` (anchor) | 0 | 0 to 0 | 12 | 0 | 28 | 30.0% | 0.06 ms |
 
 Draw parameter (Davidson nu): 0.000.
 
 <details><summary>Head-to-head: row's score against column (wins-draws-losses)</summary>
 
-| | `random` | `greedy` | `easy` | `medium` | `hard` |
-|---|---:|---:|---:|---:|---:|
-| `random` | | 12% (1-0-7) | 50% (4-0-4) | 25% (2-0-6) | 38% (3-0-5) |
-| `greedy` | 88% (7-0-1) | | 12% (1-0-7) | 50% (4-0-4) | 75% (6-0-2) |
-| `easy` | 50% (4-0-4) | 88% (7-0-1) | | 50% (4-0-4) | 50% (4-0-4) |
-| `medium` | 75% (6-0-2) | 50% (4-0-4) | 50% (4-0-4) | | 38% (3-0-5) |
-| `hard` | 62% (5-0-3) | 25% (2-0-6) | 50% (4-0-4) | 62% (5-0-3) | |
+| | `random` | `greedy` | `easy` | `medium` | `hard` | `aggressive` |
+|---|---:|---:|---:|---:|---:|---:|
+| `random` | | 12% (1-0-7) | 25% (2-0-6) | 25% (2-0-6) | 50% (4-0-4) | 38% (3-0-5) |
+| `greedy` | 88% (7-0-1) | | 25% (2-0-6) | 50% (4-0-4) | 50% (4-0-4) | 12% (1-0-7) |
+| `easy` | 75% (6-0-2) | 75% (6-0-2) | | 62% (5-0-3) | 25% (2-0-6) | 50% (4-0-4) |
+| `medium` | 75% (6-0-2) | 50% (4-0-4) | 38% (3-0-5) | | 62% (5-0-3) | 50% (4-0-4) |
+| `hard` | 50% (4-0-4) | 50% (4-0-4) | 75% (6-0-2) | 38% (3-0-5) | | 25% (2-0-6) |
+| `aggressive` | 62% (5-0-3) | 88% (7-0-1) | 50% (4-0-4) | 50% (4-0-4) | 75% (6-0-2) | |
 
 </details>
 
@@ -136,11 +138,12 @@ Draw parameter (Davidson nu): 0.000.
 
 | Configuration | Bluffs among declarations | Pass-ons among responses | Correct verdicts | Rounds started per seat per game |
 |---|---:|---:|---:|---:|
-| `random` | 82.8% | 0.0% | 51.2% | 7.47 |
-| `greedy` | 86.3% | 0.0% | 55.4% | 7.53 |
-| `easy` | 44.3% | 0.0% | 51.3% | 5.78 |
-| `medium` | 50.9% | 0.0% | 50.8% | 6.69 |
-| `hard` | 57.0% | 0.0% | 50.0% | 5.59 |
+| `random` | 84.0% | 0.0% | 50.8% | 8.28 |
+| `greedy` | 86.0% | 0.0% | 52.6% | 8.03 |
+| `easy` | 47.9% | 0.0% | 51.1% | 6.05 |
+| `medium` | 51.4% | 0.0% | 51.3% | 6.38 |
+| `hard` | 50.9% | 0.0% | 49.8% | 5.65 |
+| `aggressive` | 62.1% | 0.0% | 55.9% | 6.20 |
 
 
 ## centralyard
@@ -235,7 +238,7 @@ Tables of 3 seats, all played by the same configuration.
 
 ## forgedprovenance
 
-Latest run: `forgedprovenance/2026-12-31-d78c275.json` (2026-12-31, commit `d78c275`), 160 games, 8 deals per pairing, seed 1, 38 s. 1 run(s) on record.
+Latest run: `forgedprovenance/2027-01-01-1b0fc1d.json` (2027-01-01, commit `1b0fc1d`), 240 games, 8 deals per pairing, seed 1, 53 s. 2 run(s) on record.
 
 ![Rating over commits](forgedprovenance/history.svg)
 
@@ -243,23 +246,25 @@ Latest run: `forgedprovenance/2026-12-31-d78c275.json` (2026-12-31, commit `d78c
 
 | Configuration | Rating | 95% interval | W | D | L | Score | Avg think |
 |---|---:|---|---:|---:|---:|---:|---:|
-| `greedy` (anchor) | 220 | 110 to 332 | 46 | 0 | 18 | 71.9% | 44 ms |
-| `easy` (easy: 100 it, 5 det, C 2) | 104 | -1 to 204 | 33 | 0 | 31 | 51.6% | 0.05 ms |
-| `hard` (hard: 2000 it, 30 det, C 1) | 96 | -12 to 202 | 32 | 0 | 32 | 50.0% | 0.05 ms |
-| `medium` (medium: 500 it, 10 det, C 1.4) | 62 | -43 to 171 | 28 | 0 | 36 | 43.8% | 0.06 ms |
-| `random` (anchor) | 0 | 0 to 0 | 21 | 0 | 43 | 32.8% | 0.02 ms |
+| `greedy` (anchor) | 182 | 89 to 284 | 58 | 0 | 22 | 72.5% | 48 ms |
+| `hard` (hard: 2000 it, 10 det, C 1.4) | 71 | -28 to 156 | 43 | 0 | 37 | 53.8% | 0.05 ms |
+| `easy` (easy: 100 it, 10 det, C 1.4, T 0.05) | 35 | -56 to 136 | 38 | 0 | 42 | 47.5% | 0.05 ms |
+| `medium` (medium: 500 it, 10 det, C 1.4, T 0.03) | 14 | -85 to 102 | 35 | 0 | 45 | 43.8% | 0.05 ms |
+| `random` (anchor) | 0 | 0 to 0 | 33 | 0 | 47 | 41.2% | 0.02 ms |
+| `aggressive` (aggressive: 1000 it, 20 det, C 1, style 0.04 (A 1, R 0.2)) | -0 | -99 to 107 | 33 | 0 | 47 | 41.2% | 0.06 ms |
 
 Draw parameter (Davidson nu): 0.000.
 
 <details><summary>Head-to-head: row's score against column (wins-draws-losses)</summary>
 
-| | `random` | `greedy` | `easy` | `medium` | `hard` |
-|---|---:|---:|---:|---:|---:|
-| `random` | | 19% (3-0-13) | 38% (6-0-10) | 44% (7-0-9) | 31% (5-0-11) |
-| `greedy` | 81% (13-0-3) | | 75% (12-0-4) | 81% (13-0-3) | 50% (8-0-8) |
-| `easy` | 62% (10-0-6) | 25% (4-0-12) | | 56% (9-0-7) | 62% (10-0-6) |
-| `medium` | 56% (9-0-7) | 19% (3-0-13) | 44% (7-0-9) | | 56% (9-0-7) |
-| `hard` | 69% (11-0-5) | 50% (8-0-8) | 38% (6-0-10) | 44% (7-0-9) | |
+| | `random` | `greedy` | `easy` | `medium` | `hard` | `aggressive` |
+|---|---:|---:|---:|---:|---:|---:|
+| `random` | | 19% (3-0-13) | 38% (6-0-10) | 44% (7-0-9) | 44% (7-0-9) | 62% (10-0-6) |
+| `greedy` | 81% (13-0-3) | | 75% (12-0-4) | 81% (13-0-3) | 56% (9-0-7) | 69% (11-0-5) |
+| `easy` | 62% (10-0-6) | 25% (4-0-12) | | 69% (11-0-5) | 38% (6-0-10) | 44% (7-0-9) |
+| `medium` | 56% (9-0-7) | 19% (3-0-13) | 31% (5-0-11) | | 56% (9-0-7) | 56% (9-0-7) |
+| `hard` | 56% (9-0-7) | 44% (7-0-9) | 62% (10-0-6) | 44% (7-0-9) | | 62% (10-0-6) |
+| `aggressive` | 38% (6-0-10) | 31% (5-0-11) | 56% (9-0-7) | 44% (7-0-9) | 38% (6-0-10) | |
 
 </details>
 
@@ -267,11 +272,12 @@ Draw parameter (Davidson nu): 0.000.
 
 | Configuration | Forgeries among crates placed | Placement turns that open the bidding | Raises among bidding turns | Relics among chosen reveals |
 |---|---:|---:|---:|---:|
-| `random` | 32.9% | 78.1% | 53.6% | 65.8% |
-| `greedy` | 28.0% | 74.7% | 67.3% | 68.7% |
-| `easy` | 27.1% | 36.8% | 48.7% | 80.7% |
-| `medium` | 29.3% | 36.5% | 50.1% | 70.0% |
-| `hard` | 29.3% | 35.2% | 51.5% | 76.8% |
+| `random` | 32.1% | 78.1% | 53.4% | 65.7% |
+| `greedy` | 29.7% | 73.7% | 65.7% | 66.8% |
+| `easy` | 28.1% | 35.5% | 50.8% | 72.1% |
+| `medium` | 28.4% | 36.5% | 50.5% | 71.2% |
+| `hard` | 28.3% | 32.9% | 50.9% | 79.7% |
+| `aggressive` | 31.0% | 31.0% | 45.5% | 78.1% |
 
 
 ## rootaccess
