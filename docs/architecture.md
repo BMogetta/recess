@@ -363,7 +363,9 @@ fresh one.
 ### Bot profiles
 
 The built-in profiles are points picked from a sampled sweep of the axes
-(issue #835; results, configs and charts in `benchmarks/bots/sweeps/835`).
+(issue #835; results, configs and charts in `benchmarks/bots/sweeps/835`),
+checked by a second round (issue #893, `benchmarks/bots/sweeps/893`) that
+swept Root Access and measured the chosen points with more deals.
 
 **Method.** 34 configurations per card game (20 for TicTacToe, which has no
 memory or style axes), seed 835, `WORKERS=2`, run with the benchmark's
@@ -375,7 +377,7 @@ worlds and exploration constant 1.41, with neutral weights; on top of it
 the sweep varies temperature (0, 0.03, 0.05, 0.1, 0.2), memory (1, 0.5,
 0), tilt (0, 0.5, 1), root-level style (attack or safe at margin 0.04)
 and a few combinations, plus the old easy and hard profiles. Root Access
-was not swept (time budget); its profiles rest on the other games.
+was swept in the second round (below).
 
 **What the sweep showed** (ratings with random = 0; 95% intervals are
 about 150 points either side at 24 games per configuration):
@@ -406,8 +408,60 @@ strongest point (2000 iterations, T 0, no tilt) is left for a named boss
 bot. aggressive: 1000 iterations over 20 worlds, Aggressiveness 1,
 RiskAversion 0.2, style margin 0.04, T 0. The ratings of the chosen
 profiles are the latest run per game in `benchmarks/bots/README.md` (and
-`measured.json`). Root Access separates the profiles weakly, as before
-(2 deals per pairing; intervals overlap).
+`measured.json`). Root Access separates the profiles weakly there (2
+deals per pairing; intervals overlap).
+
+**Second round (#893).** Same seed (835), panel and `WORKERS=2`. The 835
+configs leave out every axis they hold fixed, so run on today's profiles
+they inherit medium's temperature 0.03 and tilt 0.5; the 893 configs pin
+`temperature` and `tilt` to 0 so each configuration means what it meant in
+835.
+
+- Root Access sweep (the 835 config, pinned; 36 configurations, 816
+  games): no trend in budget, temperature up to 0.1, memory, tilt or style.
+  Everything from 100 to 2000 iterations rates between about 110 and 500
+  (`greedy` 129, the 500 iteration panel member 289), with intervals of
+  about 140 points either side; only temperature 0.2 falls to `greedy` or
+  below (21 at 100 iterations, 81 at 500). Style changes behaviour (plays
+  that target an opponent: 64% attack, 54% safe, 59% neutral). Hidden
+  hands and the draw leave search little to gain over 24 games per
+  configuration.
+- Near the chosen points (`sweeps/893/near`): the four profiles, memory 0.5
+  and 0.75 on medium, and the panel's 500 and 2000 iteration points at T 0,
+  against the same panel, with more deals (Root Access 12, Central Yard 8,
+  Borderwatch 4, since its games are the slowest) and a mistake sample on a
+  quarter of the games (35 to 76 decisions per profile in Root Access and
+  Central Yard, 2 to 10 times the rating runs; about the same as the rating
+  run in Borderwatch).
+
+| Profile | Root Access | Central Yard | Borderwatch |
+|---|---|---|---|
+| greedy (anchor) | 209 [138, 286] | 401 [304, 500] | 281 [166, 389] |
+| easy | 261 [162, 366] | 426 [302, 553] | 352 [202, 513] |
+| medium | 344 [242, 458] | 738 [598, 897] | 532 [379, 695] |
+| medium, memory 0.75 | 308 [212, 412] | 629 [499, 771] | 310 [156, 454] |
+| medium, memory 0.5 | 369 [273, 470] | 656 [515, 797] | 485 [335, 661] |
+| hard | 436 [333, 550] | 890 [738, 1087] | 685 [528, 876] |
+| aggressive | 344 [250, 443] | 825 [679, 1008] | 632 [473, 817] |
+| 500 it, T 0 (panel) | 402 [328, 482] | 804 [699, 925] | 687 [586, 807] |
+| 2000 it, T 0 | 369 [269, 468] | 825 [683, 990] | 685 [525, 882] |
+
+Mean mistake (share of decisions that agree with the reference): Root
+Access easy 2.3% (42%), medium 1.0% (45%), hard 1.1% (66%); Central Yard
+easy 3.0% (27%), medium 1.9% (23%), hard 0.6% (48%); Borderwatch easy 2.6%,
+medium 1.3%, hard 1.4% (28 to 32 decisions each, too few to rank medium and
+hard).
+
+**Result.** The ladder is confirmed in all three games: easy below medium
+below hard in every one, with easy and hard apart by more than their
+intervals in Central Yard and Borderwatch and by nearly so in Root Access
+(in the 835 rating run, with 2 deals, medium had rated below easy there).
+Medium sits below the 500 iteration T 0 point, as its temperature intends.
+Memory 0.75 is not stronger than 0.5 or full memory at medium in any game
+(all within the intervals), so memory stays a character axis and the
+profiles are unchanged. Root Access stays the game where the profiles
+differ least: its sweep shows the budget and temperature below 0.2 do not
+separate configurations at this sample size.
 
 ## Rematch votes
 

@@ -1,0 +1,11632 @@
+{
+ "schema_version": 2,
+ "game": "borderwatch",
+ "started_at": "2027-01-01T09:10:39Z",
+ "commit": "3afe612f651dd9e3f744db3ee7304e795a7120be",
+ "dirty": true,
+ "go_version": "go1.27.5",
+ "seed": 835,
+ "deals": 4,
+ "table_size": 2,
+ "panel": [
+  "random",
+  "greedy",
+  "neutral@iterations=500"
+ ],
+ "settings": {
+  "game_mode": "orders"
+ },
+ "workers": 2,
+ "duration_seconds": 1377,
+ "model": {
+  "name": "davidson",
+  "scale": "elo",
+  "anchor": "random",
+  "prior_games": 1,
+  "bootstrap": 1000,
+  "ci_level": 0.95
+ },
+ "configurations": [
+  {
+   "name": "random",
+   "kind": "random"
+  },
+  {
+   "name": "greedy",
+   "kind": "greedy"
+  },
+  {
+   "name": "neutral@iterations=500",
+   "kind": "bot",
+   "group": "neutral",
+   "profile": "medium",
+   "params": {
+    "aggressiveness": 0.5,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "iterations": 500,
+    "risk_aversion": 0.5,
+    "temperature": 0,
+    "tilt": 0
+   },
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "neutral@iterations=2000",
+   "kind": "bot",
+   "group": "neutral",
+   "profile": "medium",
+   "params": {
+    "aggressiveness": 0.5,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "iterations": 2000,
+    "risk_aversion": 0.5,
+    "temperature": 0,
+    "tilt": 0
+   },
+   "effective": {
+    "iterations": 2000,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5
+   }
+  },
+  {
+   "name": "easy",
+   "kind": "bot",
+   "group": "easy",
+   "profile": "easy",
+   "effective": {
+    "iterations": 100,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5,
+    "temperature": 0.05,
+    "forgetting": 0.5,
+    "tilt_sensitivity": 0.5
+   }
+  },
+  {
+   "name": "medium",
+   "kind": "bot",
+   "group": "medium",
+   "profile": "medium",
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5,
+    "temperature": 0.03,
+    "tilt_sensitivity": 0.5
+   }
+  },
+  {
+   "name": "medium-mem@memory=0.5",
+   "kind": "bot",
+   "group": "medium-mem",
+   "profile": "medium",
+   "params": {
+    "memory": 0.5
+   },
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5,
+    "temperature": 0.03,
+    "forgetting": 0.5,
+    "tilt_sensitivity": 0.5
+   }
+  },
+  {
+   "name": "medium-mem@memory=0.75",
+   "kind": "bot",
+   "group": "medium-mem",
+   "profile": "medium",
+   "params": {
+    "memory": 0.75
+   },
+   "effective": {
+    "iterations": 500,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5,
+    "temperature": 0.03,
+    "forgetting": 0.25,
+    "tilt_sensitivity": 0.5
+   }
+  },
+  {
+   "name": "hard",
+   "kind": "bot",
+   "group": "hard",
+   "profile": "hard",
+   "effective": {
+    "iterations": 2000,
+    "determinizations": 10,
+    "exploration_c": 1.41,
+    "aggressiveness": 0.5,
+    "risk_aversion": 0.5,
+    "tilt_sensitivity": 0.5
+   }
+  },
+  {
+   "name": "aggressive",
+   "kind": "bot",
+   "group": "aggressive",
+   "profile": "aggressive",
+   "effective": {
+    "iterations": 1000,
+    "determinizations": 20,
+    "exploration_c": 1,
+    "aggressiveness": 1,
+    "risk_aversion": 0.2,
+    "style_margin": 0.04
+   }
+  }
+ ],
+ "games": [
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 51,
+   "think_ms": [
+    44.03500000000002,
+    935.9480000000001
+   ],
+   "decisions": [
+    25,
+    26
+   ],
+   "counters": [
+    {
+     "draws": 11,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 14,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 13
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 74,
+   "think_ms": [
+    1416.3980000000006,
+    3.648999999999999
+   ],
+   "decisions": [
+    39,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 52,
+   "think_ms": [
+    2.181,
+    969.7249999999999
+   ],
+   "decisions": [
+    25,
+    27
+   ],
+   "counters": [
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 16,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 15,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    1311.1810000000003,
+    3.001
+   ],
+   "decisions": [
+    33,
+    30
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 83,
+   "think_ms": [
+    4.111000000000001,
+    1155.18
+   ],
+   "decisions": [
+    41,
+    42
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5132,
+     "chosen": 0.5132
+    },
+    {
+     "seat": 0,
+     "ply": 8,
+     "moves": 12,
+     "best": 0.4005,
+     "chosen": 0.4182
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4528,
+     "chosen": 0.4528
+    },
+    {
+     "seat": 0,
+     "ply": 24,
+     "moves": 12,
+     "outside": true,
+     "best": 0.5502,
+     "chosen": 0.3549
+    },
+    {
+     "seat": 0,
+     "ply": 38,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3354,
+     "chosen": 0.3354
+    },
+    {
+     "seat": 1,
+     "ply": 40,
+     "moves": 12,
+     "best": 0.4644,
+     "chosen": 0.3361
+    },
+    {
+     "seat": 0,
+     "ply": 55,
+     "moves": 12,
+     "agree": true,
+     "best": 0.4041,
+     "chosen": 0.4041
+    },
+    {
+     "seat": 1,
+     "ply": 56,
+     "moves": 12,
+     "best": 0.6142,
+     "chosen": 0.5542
+    },
+    {
+     "seat": 1,
+     "ply": 71,
+     "moves": 12,
+     "best": 0.9108,
+     "chosen": 0.859
+    },
+    {
+     "seat": 0,
+     "ply": 72,
+     "moves": 12,
+     "best": 0.3885,
+     "chosen": 0.2623
+    }
+   ],
+   "eval_ms": 20326.79,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    1213.1900000000003,
+    4.668
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 6,
+     "moves": 12,
+     "best": 0.5719,
+     "chosen": 0.6049
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "best": 0.45,
+     "chosen": 0.3994
+    },
+    {
+     "seat": 1,
+     "ply": 22,
+     "moves": 12,
+     "best": 0.5233,
+     "chosen": 0.2669
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5805,
+     "chosen": 0.5805
+    },
+    {
+     "seat": 1,
+     "ply": 38,
+     "moves": 12,
+     "best": 0.4076,
+     "chosen": 0.3706
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3227,
+     "chosen": 0.3227
+    },
+    {
+     "seat": 1,
+     "ply": 55,
+     "moves": 12,
+     "best": 0.3989,
+     "chosen": 0.39
+    },
+    {
+     "seat": 0,
+     "ply": 56,
+     "moves": 12,
+     "best": 0.618,
+     "chosen": 0.517
+    },
+    {
+     "seat": 0,
+     "ply": 70,
+     "moves": 12,
+     "best": 0.9995,
+     "chosen": 1
+    }
+   ],
+   "eval_ms": 24598.170000000002,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "greedy"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 64,
+   "think_ms": [
+    2.707,
+    1155.5720000000001
+   ],
+   "decisions": [
+    31,
+    33
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 23,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 60,
+   "think_ms": [
+    1287.574,
+    2.983
+   ],
+   "decisions": [
+    33,
+    27
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "draws": 5,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 75,
+   "think_ms": [
+    3.8060000000000005,
+    4896.224999999999
+   ],
+   "decisions": [
+    36,
+    39
+   ],
+   "counters": [
+    {
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 22,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 13,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    4439.789000000002,
+    2.691
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 61,
+   "think_ms": [
+    2.733,
+    4059.353
+   ],
+   "decisions": [
+    30,
+    31
+   ],
+   "counters": [
+    {
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 3,
+     "plays": 18,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 2,
+     "plays": 17,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    3098.8369999999995,
+    2.4930000000000008
+   ],
+   "decisions": [
+    37,
+    33
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    2.7799999999999994,
+    4648.955999999999
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "counters": [
+    {
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 69,
+   "think_ms": [
+    4101.596,
+    2.737
+   ],
+   "decisions": [
+    36,
+    33
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 23
+    },
+    {
+     "claims": 1,
+     "draws": 9,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 83,
+   "think_ms": [
+    3.3289999999999997,
+    5584.958
+   ],
+   "decisions": [
+    41,
+    42
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 17,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    6724.442999999999,
+    2.8170000000000006
+   ],
+   "decisions": [
+    41,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 17,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "draws": 17,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=2000"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 53,
+   "think_ms": [
+    1.9230000000000003,
+    11348.545000000002
+   ],
+   "decisions": [
+    26,
+    27
+   ],
+   "counters": [
+    {
+     "draws": 13,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 13,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 12,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 61,
+   "think_ms": [
+    15926.119,
+    2.770000000000001
+   ],
+   "decisions": [
+    32,
+    29
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 15,
+     "wild": 2
+    },
+    {
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 15,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=2000"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 50,
+   "think_ms": [
+    2.207,
+    13490.702000000003
+   ],
+   "decisions": [
+    25,
+    25
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 15,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 8,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 14,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 71,
+   "think_ms": [
+    17712.468,
+    2.7600000000000002
+   ],
+   "decisions": [
+    37,
+    34
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 14,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=2000"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    2.938,
+    22000.857999999993
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2846,
+     "chosen": 0.2846
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5877,
+     "chosen": 0.5877
+    },
+    {
+     "seat": 0,
+     "ply": 29,
+     "moves": 2,
+     "best": 0.1455,
+     "chosen": 0.1172
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 2,
+     "best": 0.7279,
+     "chosen": 0.6877
+    },
+    {
+     "seat": 0,
+     "ply": 46,
+     "moves": 9,
+     "best": 0.2125,
+     "chosen": 0.2021
+    },
+    {
+     "seat": 1,
+     "ply": 47,
+     "moves": 12,
+     "agree": true,
+     "best": 0.8931,
+     "chosen": 0.8931
+    },
+    {
+     "seat": 1,
+     "ply": 62,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.999
+    },
+    {
+     "seat": 0,
+     "ply": 63,
+     "moves": 12,
+     "best": 0.0148,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 20139.986000000004,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    23561.634000000002,
+    3.1
+   ],
+   "decisions": [
+    38,
+    32
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5151,
+     "chosen": 0.5151
+    },
+    {
+     "seat": 0,
+     "ply": 12,
+     "moves": 12,
+     "best": 0.3286,
+     "chosen": 0.3389
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "best": 0.1894,
+     "chosen": 0.154
+    },
+    {
+     "seat": 0,
+     "ply": 28,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7301,
+     "chosen": 0.7301
+    },
+    {
+     "seat": 1,
+     "ply": 45,
+     "moves": 12,
+     "best": 0.0785,
+     "chosen": 0.0816
+    },
+    {
+     "seat": 0,
+     "ply": 57,
+     "moves": 12,
+     "best": 0.9635,
+     "chosen": 0.9646
+    },
+    {
+     "seat": 1,
+     "ply": 64,
+     "moves": 12,
+     "best": 0.01,
+     "chosen": 0.015
+    }
+   ],
+   "eval_ms": 19021.209000000003,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "neutral@iterations=2000"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    3.5410000000000004,
+    22414.504999999997
+   ],
+   "decisions": [
+    35,
+    36
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 3,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4387,
+     "chosen": 0.4387
+    },
+    {
+     "seat": 0,
+     "ply": 4,
+     "moves": 12,
+     "best": 0.4977,
+     "chosen": 0.4922
+    },
+    {
+     "seat": 1,
+     "ply": 19,
+     "moves": 2,
+     "best": 0.6564,
+     "chosen": 0.6152
+    },
+    {
+     "seat": 0,
+     "ply": 20,
+     "moves": 12,
+     "outside": true,
+     "best": 0.3669,
+     "chosen": 0.362
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5313,
+     "chosen": 0.5313
+    },
+    {
+     "seat": 0,
+     "ply": 36,
+     "moves": 12,
+     "best": 0.5168,
+     "chosen": 0.5196
+    },
+    {
+     "seat": 0,
+     "ply": 51,
+     "moves": 12,
+     "best": 0.61,
+     "chosen": 0.4634
+    },
+    {
+     "seat": 0,
+     "ply": 69,
+     "moves": 12,
+     "agree": true,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 21762.582000000002,
+   "counters": [
+    {
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 62,
+   "think_ms": [
+    23449.023000000005,
+    2.972000000000001
+   ],
+   "decisions": [
+    33,
+    29
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "best": 0.686,
+     "chosen": 0.6512
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2654,
+     "chosen": 0.2654
+    },
+    {
+     "seat": 0,
+     "ply": 30,
+     "moves": 12,
+     "best": 0.769,
+     "chosen": 0.7344
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 9,
+     "best": 0.3226,
+     "chosen": 0.3166
+    },
+    {
+     "seat": 0,
+     "ply": 46,
+     "moves": 12,
+     "agree": true,
+     "best": 0.9694,
+     "chosen": 0.9694
+    },
+    {
+     "seat": 1,
+     "ply": 47,
+     "moves": 12,
+     "best": 0.0485,
+     "chosen": 0.0784
+    },
+    {
+     "seat": 0,
+     "ply": 59,
+     "moves": 12,
+     "best": 1,
+     "chosen": 1
+    }
+   ],
+   "eval_ms": 27609.909,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 7,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 21,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    3.9710000000000014,
+    1240.0759999999998
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 7,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    1123.4640000000002,
+    3.3280000000000007
+   ],
+   "decisions": [
+    41,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    3.214,
+    882.5510000000002
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 69,
+   "think_ms": [
+    1269.3009999999995,
+    3.509999999999999
+   ],
+   "decisions": [
+    37,
+    32
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 8,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    3.8770000000000007,
+    1235.523
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 1,
+     "moves": 2,
+     "best": 0.4278,
+     "chosen": 0.4273
+    },
+    {
+     "seat": 1,
+     "ply": 14,
+     "moves": 12,
+     "best": 0.4083,
+     "chosen": 0.3754
+    },
+    {
+     "seat": 0,
+     "ply": 17,
+     "moves": 2,
+     "best": 0.5473,
+     "chosen": 0.5129
+    },
+    {
+     "seat": 1,
+     "ply": 30,
+     "moves": 12,
+     "agree": true,
+     "best": 0.6615,
+     "chosen": 0.6615
+    },
+    {
+     "seat": 0,
+     "ply": 33,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2859,
+     "chosen": 0.2859
+    },
+    {
+     "seat": 1,
+     "ply": 46,
+     "moves": 12,
+     "agree": true,
+     "best": 0.8325,
+     "chosen": 0.8325
+    },
+    {
+     "seat": 0,
+     "ply": 50,
+     "moves": 12,
+     "best": 0.1513,
+     "chosen": 0.1358
+    },
+    {
+     "seat": 1,
+     "ply": 62,
+     "moves": 12,
+     "best": 0.9515,
+     "chosen": 0.919
+    },
+    {
+     "seat": 0,
+     "ply": 65,
+     "moves": 8,
+     "agree": true,
+     "best": 0.315,
+     "chosen": 0.315
+    }
+   ],
+   "eval_ms": 20145.127,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 80,
+   "think_ms": [
+    1363.3969999999995,
+    4.5920000000000005
+   ],
+   "decisions": [
+    41,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 3,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5428,
+     "chosen": 0.5428
+    },
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4279,
+     "chosen": 0.4279
+    },
+    {
+     "seat": 1,
+     "ply": 19,
+     "moves": 2,
+     "best": 0.3855,
+     "chosen": 0.3531
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "best": 0.3308,
+     "chosen": 0.3841
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 2,
+     "best": 0.6555,
+     "chosen": 0.6476
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3487,
+     "chosen": 0.3487
+    },
+    {
+     "seat": 1,
+     "ply": 52,
+     "moves": 12,
+     "outside": true,
+     "best": 0.5946,
+     "chosen": 0.6641
+    },
+    {
+     "seat": 0,
+     "ply": 53,
+     "moves": 12,
+     "agree": true,
+     "best": 0.3453,
+     "chosen": 0.3453
+    },
+    {
+     "seat": 1,
+     "ply": 67,
+     "moves": 12,
+     "best": 0.8751,
+     "chosen": 0.6538
+    },
+    {
+     "seat": 0,
+     "ply": 69,
+     "moves": 12,
+     "best": 0.475,
+     "chosen": 0.4053
+    }
+   ],
+   "eval_ms": 21825.806999999997,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 12,
+     "maneuvers": 3,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25
+    },
+    {
+     "claims": 2,
+     "draws": 12,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "easy"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 79,
+   "think_ms": [
+    3.245,
+    1172.6560000000002
+   ],
+   "decisions": [
+    39,
+    40
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4748,
+     "chosen": 0.4748
+    },
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "best": 0.4574,
+     "chosen": 0.4369
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "best": 0.5951,
+     "chosen": 0.525
+    },
+    {
+     "seat": 0,
+     "ply": 29,
+     "moves": 2,
+     "agree": true,
+     "best": 0.505,
+     "chosen": 0.505
+    },
+    {
+     "seat": 1,
+     "ply": 43,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5607,
+     "chosen": 0.5607
+    },
+    {
+     "seat": 0,
+     "ply": 45,
+     "moves": 2,
+     "best": 0.4791,
+     "chosen": 0.4509
+    },
+    {
+     "seat": 1,
+     "ply": 60,
+     "moves": 12,
+     "best": 0.7193,
+     "chosen": 0.6579
+    },
+    {
+     "seat": 0,
+     "ply": 61,
+     "moves": 6,
+     "best": 0.4584,
+     "chosen": 0.1853
+    },
+    {
+     "seat": 1,
+     "ply": 73,
+     "moves": 12,
+     "best": 1,
+     "chosen": 1
+    }
+   ],
+   "eval_ms": 27213.061999999998,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 22
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    1169.5800000000002,
+    2.714
+   ],
+   "decisions": [
+    34,
+    29
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.3887,
+     "chosen": 0.3789
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4145,
+     "chosen": 0.4145
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.1661,
+     "chosen": 0.1661
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.781,
+     "chosen": 0.781
+    },
+    {
+     "seat": 1,
+     "ply": 40,
+     "moves": 9,
+     "best": 0.1439,
+     "chosen": 0.1346
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.9102,
+     "chosen": 0.9013
+    },
+    {
+     "seat": 1,
+     "ply": 59,
+     "moves": 12,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 22150.599,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 7,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 22,
+     "wild": 1
+    },
+    {
+     "draws": 7,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 65,
+   "think_ms": [
+    3.7960000000000003,
+    5169.808000000001
+   ],
+   "decisions": [
+    32,
+    33
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 8,
+     "moves": 12,
+     "best": 0.27,
+     "chosen": 0.2878
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "best": 0.8515,
+     "chosen": 0.7719
+    },
+    {
+     "seat": 0,
+     "ply": 24,
+     "moves": 12,
+     "best": 0.2031,
+     "chosen": 0.1647
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 2,
+     "best": 0.7347,
+     "chosen": 0.6474
+    },
+    {
+     "seat": 0,
+     "ply": 39,
+     "moves": 12,
+     "best": 0.2443,
+     "chosen": 0.2509
+    },
+    {
+     "seat": 1,
+     "ply": 48,
+     "moves": 12,
+     "best": 0.8751,
+     "chosen": 0.8776
+    },
+    {
+     "seat": 0,
+     "ply": 55,
+     "moves": 12,
+     "best": 0.1909,
+     "chosen": 0.0521
+    },
+    {
+     "seat": 1,
+     "ply": 62,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.9963
+    }
+   ],
+   "eval_ms": 29865.088999999996,
+   "counters": [
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 66,
+   "think_ms": [
+    4678.699999999999,
+    3.055000000000001
+   ],
+   "decisions": [
+    35,
+    31
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "agree": true,
+     "best": 0.3835,
+     "chosen": 0.3835
+    },
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.6056,
+     "chosen": 0.5964
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "agree": true,
+     "best": 0.458,
+     "chosen": 0.458
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "best": 0.5915,
+     "chosen": 0.4817
+    },
+    {
+     "seat": 0,
+     "ply": 30,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4801,
+     "chosen": 0.4801
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 12,
+     "best": 0.5732,
+     "chosen": 0.1485
+    },
+    {
+     "seat": 0,
+     "ply": 46,
+     "moves": 12,
+     "best": 0.8325,
+     "chosen": 0.8038
+    },
+    {
+     "seat": 1,
+     "ply": 51,
+     "moves": 9,
+     "best": 0.1931,
+     "chosen": 0.1119
+    },
+    {
+     "seat": 0,
+     "ply": 61,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.9973
+    }
+   ],
+   "eval_ms": 23349.442,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 11,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    5.068,
+    4324.699
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 88,
+   "think_ms": [
+    4293.374,
+    3.2479999999999998
+   ],
+   "decisions": [
+    45,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 17,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 80,
+   "think_ms": [
+    3.1920000000000015,
+    5156.242000000002
+   ],
+   "decisions": [
+    39,
+    41
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.3277,
+     "chosen": 0.3754
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.5493,
+     "chosen": 0.5534
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "agree": true,
+     "best": 0.1874,
+     "chosen": 0.1874
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "best": 0.7763,
+     "chosen": 0.7803
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "best": 0.097,
+     "chosen": 0.0868
+    },
+    {
+     "seat": 1,
+     "ply": 39,
+     "moves": 2,
+     "agree": true,
+     "best": 0.9012,
+     "chosen": 0.9012
+    },
+    {
+     "seat": 0,
+     "ply": 54,
+     "moves": 6,
+     "best": 0.1102,
+     "chosen": 0.157
+    },
+    {
+     "seat": 1,
+     "ply": 55,
+     "moves": 12,
+     "best": 0.8896,
+     "chosen": 0.889
+    },
+    {
+     "seat": 0,
+     "ply": 70,
+     "moves": 9,
+     "best": 0.0005,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 26997.548000000003,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 13,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 61,
+   "think_ms": [
+    5546.188,
+    3.2360000000000007
+   ],
+   "decisions": [
+    32,
+    29
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.544,
+     "chosen": 0.5216
+    },
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.5699,
+     "chosen": 0.5581
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.3715,
+     "chosen": 0.3517
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "best": 0.66,
+     "chosen": 0.5142
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "best": 0.6768,
+     "chosen": 0.676
+    },
+    {
+     "seat": 1,
+     "ply": 33,
+     "moves": 6,
+     "best": 0.1916,
+     "chosen": 0.1863
+    },
+    {
+     "seat": 0,
+     "ply": 48,
+     "moves": 12,
+     "best": 0.9558,
+     "chosen": 0.958
+    },
+    {
+     "seat": 1,
+     "ply": 49,
+     "moves": 6,
+     "best": 0.0566,
+     "chosen": 0.0597
+    }
+   ],
+   "eval_ms": 30345.6,
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 21,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 67,
+   "think_ms": [
+    2.765,
+    4754.802000000001
+   ],
+   "decisions": [
+    33,
+    34
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 4,
+     "moves": 12,
+     "best": 0.4539,
+     "chosen": 0.4473
+    },
+    {
+     "seat": 1,
+     "ply": 14,
+     "moves": 12,
+     "best": 0.5995,
+     "chosen": 0.6036
+    },
+    {
+     "seat": 0,
+     "ply": 20,
+     "moves": 12,
+     "best": 0.5116,
+     "chosen": 0.4736
+    },
+    {
+     "seat": 1,
+     "ply": 30,
+     "moves": 12,
+     "best": 0.26,
+     "chosen": 0.2449
+    },
+    {
+     "seat": 0,
+     "ply": 36,
+     "moves": 12,
+     "best": 0.6586,
+     "chosen": 0.4218
+    },
+    {
+     "seat": 1,
+     "ply": 46,
+     "moves": 12,
+     "best": 0.4708,
+     "chosen": 0.5256
+    },
+    {
+     "seat": 0,
+     "ply": 51,
+     "moves": 12,
+     "agree": true,
+     "best": 0.2856,
+     "chosen": 0.2856
+    }
+   ],
+   "eval_ms": 24481.178999999996,
+   "counters": [
+    {
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 19,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 72,
+   "think_ms": [
+    6280.566999999998,
+    3.547
+   ],
+   "decisions": [
+    38,
+    34
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5123,
+     "chosen": 0.5123
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "best": 0.4512,
+     "chosen": 0.4329
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.6454,
+     "chosen": 0.6454
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 2,
+     "best": 0.307,
+     "chosen": 0.2078
+    },
+    {
+     "seat": 0,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.6104,
+     "chosen": 0.5937
+    },
+    {
+     "seat": 1,
+     "ply": 48,
+     "moves": 12,
+     "best": 0.5512,
+     "chosen": 0.4212
+    },
+    {
+     "seat": 1,
+     "ply": 66,
+     "moves": 12,
+     "best": 0,
+     "chosen": 0.005
+    }
+   ],
+   "eval_ms": 23556.313,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    2.5420000000000007,
+    4597.920000000001
+   ],
+   "decisions": [
+    36,
+    35
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 4,
+     "moves": 12,
+     "best": 0.3127,
+     "chosen": 0.2873
+    },
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5299,
+     "chosen": 0.5299
+    },
+    {
+     "seat": 0,
+     "ply": 20,
+     "moves": 12,
+     "best": 0.2467,
+     "chosen": 0.2909
+    },
+    {
+     "seat": 1,
+     "ply": 26,
+     "moves": 12,
+     "best": 0.7456,
+     "chosen": 0.5918
+    },
+    {
+     "seat": 0,
+     "ply": 36,
+     "moves": 12,
+     "best": 0.1394,
+     "chosen": 0.1276
+    },
+    {
+     "seat": 1,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.9198,
+     "chosen": 0.8415
+    },
+    {
+     "seat": 0,
+     "ply": 52,
+     "moves": 12,
+     "best": 0.187,
+     "chosen": 0.1827
+    },
+    {
+     "seat": 1,
+     "ply": 57,
+     "moves": 12,
+     "best": 0.9045,
+     "chosen": 0.8407
+    }
+   ],
+   "eval_ms": 23830.616,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 58,
+   "think_ms": [
+    3993.6149999999993,
+    2.423
+   ],
+   "decisions": [
+    30,
+    28
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.2704,
+     "chosen": 0.2884
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.569,
+     "chosen": 0.5433
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "best": 0.3885,
+     "chosen": 0.3769
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5049,
+     "chosen": 0.5049
+    },
+    {
+     "seat": 1,
+     "ply": 38,
+     "moves": 12,
+     "best": 0.1158,
+     "chosen": 0.069
+    },
+    {
+     "seat": 0,
+     "ply": 53,
+     "moves": 12,
+     "best": 0.9998,
+     "chosen": 1
+    },
+    {
+     "seat": 1,
+     "ply": 56,
+     "moves": 12,
+     "best": 0.045,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 15927.115999999998,
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 75,
+   "think_ms": [
+    3.4679999999999995,
+    4352.120000000001
+   ],
+   "decisions": [
+    37,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 82,
+   "think_ms": [
+    5156.797999999998,
+    3.821000000000001
+   ],
+   "decisions": [
+    43,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 83,
+   "think_ms": [
+    3.696000000000001,
+    5977.087000000001
+   ],
+   "decisions": [
+    40,
+    43
+   ],
+   "counters": [
+    {
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 83,
+   "think_ms": [
+    5593.5380000000005,
+    4.801
+   ],
+   "decisions": [
+    44,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 75,
+   "think_ms": [
+    3.0450000000000004,
+    4099.508
+   ],
+   "decisions": [
+    37,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    4708.543999999999,
+    2.412000000000001
+   ],
+   "decisions": [
+    37,
+    33
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 80,
+   "think_ms": [
+    3.136999999999999,
+    4918.913999999998
+   ],
+   "decisions": [
+    39,
+    41
+   ],
+   "counters": [
+    {
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    3448.1629999999996,
+    1.8920000000000006
+   ],
+   "decisions": [
+    31,
+    28
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "order_draws": 4,
+     "orders": 1,
+     "plays": 18,
+     "wild": 1
+    },
+    {
+     "draws": 10,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 18,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 83,
+   "think_ms": [
+    4.43,
+    6309.9760000000015
+   ],
+   "decisions": [
+    42,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 75,
+   "think_ms": [
+    5132.425000000001,
+    3.0269999999999997
+   ],
+   "decisions": [
+    40,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 11,
+     "order_draws": 4,
+     "orders": 1,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "draws": 11,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 66,
+   "think_ms": [
+    2.8950000000000005,
+    4655.946999999999
+   ],
+   "decisions": [
+    32,
+    34
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 1,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4561,
+     "chosen": 0.4561
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.4781,
+     "chosen": 0.4922
+    },
+    {
+     "seat": 0,
+     "ply": 17,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2803,
+     "chosen": 0.2803
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5143,
+     "chosen": 0.5143
+    },
+    {
+     "seat": 0,
+     "ply": 33,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3252,
+     "chosen": 0.3252
+    },
+    {
+     "seat": 1,
+     "ply": 39,
+     "moves": 12,
+     "best": 0.7767,
+     "chosen": 0.6669
+    },
+    {
+     "seat": 0,
+     "ply": 51,
+     "moves": 12,
+     "best": 0.3695,
+     "chosen": 0.2947
+    },
+    {
+     "seat": 1,
+     "ply": 54,
+     "moves": 12,
+     "best": 0.9971,
+     "chosen": 0.9879
+    }
+   ],
+   "eval_ms": 17470.504,
+   "counters": [
+    {
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 78,
+   "think_ms": [
+    4444.046999999999,
+    3.209
+   ],
+   "decisions": [
+    40,
+    38
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5917,
+     "chosen": 0.5917
+    },
+    {
+     "seat": 0,
+     "ply": 12,
+     "moves": 12,
+     "best": 0.4401,
+     "chosen": 0.4407
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5446,
+     "chosen": 0.5446
+    },
+    {
+     "seat": 0,
+     "ply": 28,
+     "moves": 12,
+     "agree": true,
+     "best": 0.337,
+     "chosen": 0.337
+    },
+    {
+     "seat": 1,
+     "ply": 40,
+     "moves": 12,
+     "best": 0.2088,
+     "chosen": 0.1586
+    },
+    {
+     "seat": 0,
+     "ply": 42,
+     "moves": 12,
+     "agree": true,
+     "best": 0.8393,
+     "chosen": 0.8393
+    },
+    {
+     "seat": 0,
+     "ply": 57,
+     "moves": 12,
+     "best": 0.9416,
+     "chosen": 0.9132
+    },
+    {
+     "seat": 1,
+     "ply": 58,
+     "moves": 12,
+     "agree": true,
+     "best": 0.0731,
+     "chosen": 0.0731
+    },
+    {
+     "seat": 1,
+     "ply": 72,
+     "moves": 12,
+     "best": 0.038,
+     "chosen": 0.038
+    }
+   ],
+   "eval_ms": 14376.734,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 74,
+   "think_ms": [
+    2.7130000000000005,
+    4499.911999999999
+   ],
+   "decisions": [
+    37,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    3614.775,
+    2.358000000000001
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 59,
+   "think_ms": [
+    2.3890000000000002,
+    13798.390000000001
+   ],
+   "decisions": [
+    29,
+    30
+   ],
+   "counters": [
+    {
+     "draws": 11,
+     "order_draws": 5,
+     "orders": 1,
+     "plays": 18,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 17,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 57,
+   "think_ms": [
+    10806.22,
+    1.8330000000000004
+   ],
+   "decisions": [
+    30,
+    27
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 14,
+     "wild": 2
+    },
+    {
+     "draws": 13,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 14,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 76,
+   "think_ms": [
+    2.743,
+    14780.066000000003
+   ],
+   "decisions": [
+    37,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    15155.367999999997,
+    2.7130000000000005
+   ],
+   "decisions": [
+    38,
+    32
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 9,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 58,
+   "think_ms": [
+    2.5209999999999995,
+    18915.027000000002
+   ],
+   "decisions": [
+    28,
+    30
+   ],
+   "counters": [
+    {
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 7,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 62,
+   "think_ms": [
+    18315,
+    2.85
+   ],
+   "decisions": [
+    33,
+    29
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 13,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 17,
+     "wild": 1
+    },
+    {
+     "draws": 12,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 17,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 68,
+   "think_ms": [
+    2.6060000000000003,
+    16833.269
+   ],
+   "decisions": [
+    33,
+    35
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.5495,
+     "chosen": 0.5853
+    },
+    {
+     "seat": 1,
+     "ply": 14,
+     "moves": 12,
+     "best": 0.474,
+     "chosen": 0.4342
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.5359,
+     "chosen": 0.4429
+    },
+    {
+     "seat": 1,
+     "ply": 30,
+     "moves": 12,
+     "best": 0.509,
+     "chosen": 0.5024
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "best": 0.5797,
+     "chosen": 0.4046
+    },
+    {
+     "seat": 0,
+     "ply": 49,
+     "moves": 12,
+     "best": 0.1558,
+     "chosen": 0.1074
+    },
+    {
+     "seat": 1,
+     "ply": 59,
+     "moves": 12,
+     "best": 0.9801,
+     "chosen": 0.9802
+    },
+    {
+     "seat": 0,
+     "ply": 66,
+     "moves": 12,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 21465.793,
+   "counters": [
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 72,
+   "think_ms": [
+    18361.007,
+    2.9480000000000004
+   ],
+   "decisions": [
+    38,
+    34
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 4,
+     "moves": 12,
+     "best": 0.4857,
+     "chosen": 0.5002
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.4592,
+     "chosen": 0.454
+    },
+    {
+     "seat": 0,
+     "ply": 20,
+     "moves": 12,
+     "best": 0.7835,
+     "chosen": 0.8057
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.1812,
+     "chosen": 0.1812
+    },
+    {
+     "seat": 0,
+     "ply": 34,
+     "moves": 2,
+     "agree": true,
+     "best": 0.7325,
+     "chosen": 0.7325
+    },
+    {
+     "seat": 1,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.0449,
+     "chosen": 0.0383
+    },
+    {
+     "seat": 0,
+     "ply": 51,
+     "moves": 12,
+     "best": 0.9012,
+     "chosen": 0.9201
+    },
+    {
+     "seat": 1,
+     "ply": 56,
+     "moves": 12,
+     "best": 0.0928,
+     "chosen": 0.0474
+    },
+    {
+     "seat": 0,
+     "ply": 66,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.9968
+    }
+   ],
+   "eval_ms": 21594.837000000003,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "aggressive"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    2.935,
+    11438.091
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 26,
+     "wild": 3
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 3,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 25
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "random"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 77,
+   "think_ms": [
+    9584.720000000001,
+    3.436000000000001
+   ],
+   "decisions": [
+    40,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "aggressive"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 68,
+   "think_ms": [
+    1.6630000000000003,
+    6354.002
+   ],
+   "decisions": [
+    33,
+    35
+   ],
+   "counters": [
+    {
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "random"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    6105.283999999999,
+    1.926
+   ],
+   "decisions": [
+    36,
+    34
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "aggressive"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 59,
+   "think_ms": [
+    1.669,
+    5630.263
+   ],
+   "decisions": [
+    29,
+    30
+   ],
+   "counters": [
+    {
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 20,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 19,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "random"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 87,
+   "think_ms": [
+    8861.476999999997,
+    2.7870000000000004
+   ],
+   "decisions": [
+    46,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "random",
+    "aggressive"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 74,
+   "think_ms": [
+    2.1020000000000003,
+    7174.439999999999
+   ],
+   "decisions": [
+    37,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "random"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 75,
+   "think_ms": [
+    6987.450000000001,
+    1.97
+   ],
+   "decisions": [
+    39,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 54,
+   "think_ms": [
+    538.6669999999999,
+    2567.7180000000003
+   ],
+   "decisions": [
+    26,
+    28
+   ],
+   "counters": [
+    {
+     "draws": 10,
+     "order_draws": 5,
+     "orders": 1,
+     "plays": 16,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 15,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 103,
+   "think_ms": [
+    3413.074999999999,
+    682.3740000000003
+   ],
+   "decisions": [
+    52,
+    51
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 19,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 20,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 89,
+   "think_ms": [
+    761.6640000000001,
+    3666.2120000000004
+   ],
+   "decisions": [
+    43,
+    46
+   ],
+   "counters": [
+    {
+     "draws": 17,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 26,
+     "wild": 3
+    },
+    {
+     "claims": 4,
+     "draws": 17,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 25
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 72,
+   "think_ms": [
+    2965.6720000000005,
+    642.898
+   ],
+   "decisions": [
+    37,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    481.59000000000003,
+    3122.7479999999996
+   ],
+   "decisions": [
+    39,
+    38
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 8,
+     "moves": 12,
+     "best": 0.3328,
+     "chosen": 0.2676
+    },
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "best": 0.5301,
+     "chosen": 0.5475
+    },
+    {
+     "seat": 0,
+     "ply": 24,
+     "moves": 6,
+     "best": 0.1264,
+     "chosen": 0.1307
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "agree": true,
+     "best": 0.7608,
+     "chosen": 0.7608
+    },
+    {
+     "seat": 0,
+     "ply": 39,
+     "moves": 3,
+     "best": 0.0777,
+     "chosen": 0.0763
+    },
+    {
+     "seat": 1,
+     "ply": 43,
+     "moves": 12,
+     "best": 0.9788,
+     "chosen": 0.9808
+    },
+    {
+     "seat": 0,
+     "ply": 56,
+     "moves": 6,
+     "best": 0.0565,
+     "chosen": 0.0325
+    },
+    {
+     "seat": 1,
+     "ply": 59,
+     "moves": 12,
+     "best": 0.9083,
+     "chosen": 0.9323
+    },
+    {
+     "seat": 0,
+     "ply": 72,
+     "moves": 2,
+     "agree": true,
+     "best": 0.0198,
+     "chosen": 0.0198
+    }
+   ],
+   "eval_ms": 17869.908999999996,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 8,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 2,
+     "plays": 26,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    3567.991,
+    850.7360000000001
+   ],
+   "decisions": [
+    36,
+    34
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5362,
+     "chosen": 0.5362
+    },
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3712,
+     "chosen": 0.3712
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 12,
+     "best": 0.2675,
+     "chosen": 0.2005
+    },
+    {
+     "seat": 0,
+     "ply": 29,
+     "moves": 12,
+     "best": 0.7081,
+     "chosen": 0.6498
+    },
+    {
+     "seat": 1,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.2684,
+     "chosen": 0.2571
+    },
+    {
+     "seat": 0,
+     "ply": 45,
+     "moves": 12,
+     "best": 0.8838,
+     "chosen": 0.9065
+    },
+    {
+     "seat": 1,
+     "ply": 59,
+     "moves": 12,
+     "best": 0.1492,
+     "chosen": 0.0851
+    },
+    {
+     "seat": 0,
+     "ply": 60,
+     "moves": 12,
+     "best": 0.9277,
+     "chosen": 0.8663
+    }
+   ],
+   "eval_ms": 16074.776,
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 76,
+   "think_ms": [
+    731.8950000000002,
+    2806.787
+   ],
+   "decisions": [
+    38,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 95,
+   "think_ms": [
+    5146.189999999999,
+    1081.407
+   ],
+   "decisions": [
+    49,
+    46
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 30,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 29,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=2000"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 84,
+   "think_ms": [
+    885.1929999999999,
+    17055.620000000003
+   ],
+   "decisions": [
+    41,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 16,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 87,
+   "think_ms": [
+    13905.791000000001,
+    752.024
+   ],
+   "decisions": [
+    44,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 29,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=2000"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 88,
+   "think_ms": [
+    838.8040000000001,
+    16759.773000000005
+   ],
+   "decisions": [
+    43,
+    45
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 71,
+   "think_ms": [
+    11399.422999999997,
+    661.1969999999998
+   ],
+   "decisions": [
+    38,
+    33
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=2000"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    729.0959999999999,
+    13710.538999999999
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 88,
+   "think_ms": [
+    13727.48,
+    786.4140000000003
+   ],
+   "decisions": [
+    45,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 29,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "neutral@iterations=2000"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 82,
+   "think_ms": [
+    797.723,
+    14303.026000000002
+   ],
+   "decisions": [
+    40,
+    42
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 83,
+   "think_ms": [
+    19760.99,
+    937.9980000000002
+   ],
+   "decisions": [
+    43,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    895.9440000000001,
+    975.2019999999998
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.2696,
+     "chosen": 0.2972
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.4536,
+     "chosen": 0.4272
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2816,
+     "chosen": 0.2816
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5274,
+     "chosen": 0.5274
+    },
+    {
+     "seat": 0,
+     "ply": 38,
+     "moves": 2,
+     "best": 0.1204,
+     "chosen": 0.1278
+    },
+    {
+     "seat": 1,
+     "ply": 39,
+     "moves": 12,
+     "best": 0.607,
+     "chosen": 0.6516
+    },
+    {
+     "seat": 1,
+     "ply": 54,
+     "moves": 12,
+     "best": 0.8359,
+     "chosen": 0.7173
+    },
+    {
+     "seat": 0,
+     "ply": 55,
+     "moves": 12,
+     "best": 0.3861,
+     "chosen": 0.313
+    },
+    {
+     "seat": 1,
+     "ply": 69,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.8019
+    },
+    {
+     "seat": 0,
+     "ply": 72,
+     "moves": 3,
+     "best": 0.135,
+     "chosen": 0.1269
+    }
+   ],
+   "eval_ms": 20139.732,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 89,
+   "think_ms": [
+    1093.8309999999997,
+    1082.6579999999997
+   ],
+   "decisions": [
+    46,
+    43
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.2583,
+     "chosen": 0.2285
+    },
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "best": 0.5983,
+     "chosen": 0.5329
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "best": 0.3722,
+     "chosen": 0.4104
+    },
+    {
+     "seat": 1,
+     "ply": 26,
+     "moves": 12,
+     "best": 0.4441,
+     "chosen": 0.2882
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3587,
+     "chosen": 0.3587
+    },
+    {
+     "seat": 1,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.6394,
+     "chosen": 0.619
+    },
+    {
+     "seat": 0,
+     "ply": 53,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3798,
+     "chosen": 0.3798
+    },
+    {
+     "seat": 1,
+     "ply": 58,
+     "moves": 12,
+     "best": 0.6616,
+     "chosen": 0.5518
+    },
+    {
+     "seat": 0,
+     "ply": 69,
+     "moves": 12,
+     "best": 0.8891,
+     "chosen": 0.7959
+    },
+    {
+     "seat": 1,
+     "ply": 75,
+     "moves": 12,
+     "best": 0.459,
+     "chosen": 0.2709
+    },
+    {
+     "seat": 0,
+     "ply": 84,
+     "moves": 10,
+     "agree": true,
+     "best": 0.1505,
+     "chosen": 0.1505
+    }
+   ],
+   "eval_ms": 22542.230000000003,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 71,
+   "think_ms": [
+    664.4390000000001,
+    655.0359999999998
+   ],
+   "decisions": [
+    37,
+    34
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 12,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    744.595,
+    857.2100000000002
+   ],
+   "decisions": [
+    38,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 89,
+   "think_ms": [
+    1142.2109999999996,
+    1065.1450000000002
+   ],
+   "decisions": [
+    44,
+    45
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 3,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 13,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 84,
+   "think_ms": [
+    1054.497,
+    1024.8679999999997
+   ],
+   "decisions": [
+    43,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "easy"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 92,
+   "think_ms": [
+    1069.828,
+    1181.5780000000007
+   ],
+   "decisions": [
+    46,
+    46
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 17,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 16,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 25
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 72,
+   "think_ms": [
+    1148.1369999999997,
+    1339.5059999999996
+   ],
+   "decisions": [
+    36,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 7,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 75,
+   "think_ms": [
+    1272.3109999999997,
+    5250.923
+   ],
+   "decisions": [
+    36,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 72,
+   "think_ms": [
+    4608.338000000001,
+    1204.097
+   ],
+   "decisions": [
+    35,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    1016.786,
+    4095.0769999999984
+   ],
+   "decisions": [
+    39,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 80,
+   "think_ms": [
+    4889.105999999999,
+    806.3689999999998
+   ],
+   "decisions": [
+    41,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 12,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 74,
+   "think_ms": [
+    1140.582,
+    4771.734999999999
+   ],
+   "decisions": [
+    37,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 13,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 88,
+   "think_ms": [
+    4612.694000000001,
+    1122.571
+   ],
+   "decisions": [
+    44,
+    44
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 28,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    1193.8430000000003,
+    4981.052000000001
+   ],
+   "decisions": [
+    39,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 3
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 61,
+   "think_ms": [
+    3423.0589999999997,
+    875.7479999999998
+   ],
+   "decisions": [
+    32,
+    29
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 7,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 21,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 6,
+     "order_draws": 4,
+     "orders": 1,
+     "plays": 21,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    1287.289,
+    6218.1320000000005
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "counters": [
+    {
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 94,
+   "think_ms": [
+    5483.338999999999,
+    1243.4809999999995
+   ],
+   "decisions": [
+    48,
+    46
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 3
+    },
+    {
+     "claims": 3,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 28,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 51,
+   "think_ms": [
+    655.585,
+    2952.867
+   ],
+   "decisions": [
+    25,
+    26
+   ],
+   "counters": [
+    {
+     "draws": 10,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 15,
+     "wild": 3
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 14,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 83,
+   "think_ms": [
+    3911.0379999999986,
+    891.8100000000001
+   ],
+   "decisions": [
+    40,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 14,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 74,
+   "think_ms": [
+    1089.5810000000001,
+    5217.610999999999
+   ],
+   "decisions": [
+    38,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 9,
+     "order_draws": 4,
+     "orders": 1,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 74,
+   "think_ms": [
+    5002.005,
+    1179.058
+   ],
+   "decisions": [
+    38,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 75,
+   "think_ms": [
+    1390.3619999999999,
+    6471.022000000001
+   ],
+   "decisions": [
+    39,
+    36
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.5734,
+     "chosen": 0.5568
+    },
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3717,
+     "chosen": 0.3717
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.5323,
+     "chosen": 0.4466
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "best": 0.4262,
+     "chosen": 0.3595
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "best": 0.4838,
+     "chosen": 0.3783
+    },
+    {
+     "seat": 1,
+     "ply": 43,
+     "moves": 12,
+     "best": 0.74,
+     "chosen": 0.5915
+    },
+    {
+     "seat": 0,
+     "ply": 48,
+     "moves": 12,
+     "best": 0.4532,
+     "chosen": 0.4922
+    },
+    {
+     "seat": 1,
+     "ply": 58,
+     "moves": 12,
+     "agree": true,
+     "best": 0.2729,
+     "chosen": 0.2729
+    }
+   ],
+   "eval_ms": 28350.657,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 8,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26,
+     "wild": 3
+    },
+    {
+     "claims": 2,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    5365.1320000000005,
+    1236.3100000000002
+   ],
+   "decisions": [
+    40,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.447,
+     "chosen": 0.4781
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4701,
+     "chosen": 0.4701
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "best": 0.4685,
+     "chosen": 0.3711
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.8907,
+     "chosen": 0.8907
+    },
+    {
+     "seat": 1,
+     "ply": 34,
+     "moves": 12,
+     "best": 0.0976,
+     "chosen": 0.0348
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.8956,
+     "chosen": 0.8537
+    },
+    {
+     "seat": 1,
+     "ply": 50,
+     "moves": 12,
+     "best": 0.0739,
+     "chosen": 0.0564
+    },
+    {
+     "seat": 0,
+     "ply": 56,
+     "moves": 12,
+     "agree": true,
+     "best": 0.9575,
+     "chosen": 0.9575
+    },
+    {
+     "seat": 0,
+     "ply": 74,
+     "moves": 12,
+     "best": 1,
+     "chosen": 0.8698
+    }
+   ],
+   "eval_ms": 19484.708,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 80,
+   "think_ms": [
+    1258.2140000000004,
+    5024.858
+   ],
+   "decisions": [
+    41,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 3,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 27,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 8,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 27,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 70,
+   "think_ms": [
+    6349.683,
+    1265.073
+   ],
+   "decisions": [
+    34,
+    36
+   ],
+   "counters": [
+    {
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 81,
+   "think_ms": [
+    1168.8780000000002,
+    4554.241000000001
+   ],
+   "decisions": [
+    41,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 62,
+   "think_ms": [
+    3804.879,
+    937.9220000000001
+   ],
+   "decisions": [
+    32,
+    30
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 22
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 72,
+   "think_ms": [
+    1225.01,
+    4777.828
+   ],
+   "decisions": [
+    35,
+    37
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.3853,
+     "chosen": 0.3872
+    },
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "best": 0.3949,
+     "chosen": 0.4109
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4068,
+     "chosen": 0.4068
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "best": 0.6508,
+     "chosen": 0.6069
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "best": 0.2453,
+     "chosen": 0.266
+    },
+    {
+     "seat": 1,
+     "ply": 43,
+     "moves": 2,
+     "agree": true,
+     "best": 0.7517,
+     "chosen": 0.7517
+    },
+    {
+     "seat": 0,
+     "ply": 56,
+     "moves": 12,
+     "agree": true,
+     "best": 0.0146,
+     "chosen": 0.0146
+    },
+    {
+     "seat": 1,
+     "ply": 57,
+     "moves": 12,
+     "agree": true,
+     "best": 1,
+     "chosen": 1
+    }
+   ],
+   "eval_ms": 18601.180999999997,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 83,
+   "think_ms": [
+    4958.089999999998,
+    1174.065
+   ],
+   "decisions": [
+    42,
+    41
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.5056,
+     "chosen": 0.4957
+    },
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.5479,
+     "chosen": 0.5822
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.3205,
+     "chosen": 0.3938
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "best": 0.5517,
+     "chosen": 0.5371
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "best": 0.3493,
+     "chosen": 0.3047
+    },
+    {
+     "seat": 1,
+     "ply": 34,
+     "moves": 12,
+     "best": 0.623,
+     "chosen": 0.5592
+    },
+    {
+     "seat": 0,
+     "ply": 48,
+     "moves": 12,
+     "best": 0.4536,
+     "chosen": 0.3917
+    },
+    {
+     "seat": 1,
+     "ply": 49,
+     "moves": 12,
+     "outside": true,
+     "best": 0.6842,
+     "chosen": 0.5171
+    },
+    {
+     "seat": 0,
+     "ply": 63,
+     "moves": 12,
+     "best": 0.9725,
+     "chosen": 0.9342
+    },
+    {
+     "seat": 1,
+     "ply": 66,
+     "moves": 12,
+     "best": 0.3015,
+     "chosen": 0.1732
+    },
+    {
+     "seat": 0,
+     "ply": 78,
+     "moves": 10,
+     "agree": true,
+     "best": 1,
+     "chosen": 1
+    },
+    {
+     "seat": 1,
+     "ply": 81,
+     "moves": 6,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 32883.075000000004,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 70,
+   "think_ms": [
+    1023.436,
+    3896.596
+   ],
+   "decisions": [
+    35,
+    35
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.4989,
+     "chosen": 0.4913
+    },
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4455,
+     "chosen": 0.4455
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "agree": true,
+     "best": 0.6914,
+     "chosen": 0.6914
+    },
+    {
+     "seat": 0,
+     "ply": 30,
+     "moves": 2,
+     "best": 0.2074,
+     "chosen": 0.1679
+    },
+    {
+     "seat": 1,
+     "ply": 32,
+     "moves": 2,
+     "agree": true,
+     "best": 0.6866,
+     "chosen": 0.6866
+    },
+    {
+     "seat": 0,
+     "ply": 46,
+     "moves": 12,
+     "outside": true,
+     "best": 0.5608,
+     "chosen": 0.2952
+    },
+    {
+     "seat": 1,
+     "ply": 49,
+     "moves": 12,
+     "best": 0.7745,
+     "chosen": 0.7638
+    },
+    {
+     "seat": 0,
+     "ply": 62,
+     "moves": 12,
+     "best": 0.2003,
+     "chosen": 0.2037
+    },
+    {
+     "seat": 1,
+     "ply": 65,
+     "moves": 12,
+     "agree": true,
+     "best": 0.8743,
+     "chosen": 0.8743
+    }
+   ],
+   "eval_ms": 17477.994,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 92,
+   "think_ms": [
+    3932.0340000000006,
+    807.2289999999999
+   ],
+   "decisions": [
+    46,
+    46
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 3,
+     "moves": 2,
+     "best": 0.4094,
+     "chosen": 0.3911
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "best": 0.5236,
+     "chosen": 0.5355
+    },
+    {
+     "seat": 1,
+     "ply": 19,
+     "moves": 2,
+     "best": 0.4195,
+     "chosen": 0.425
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5273,
+     "chosen": 0.5273
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4879,
+     "chosen": 0.4879
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 2,
+     "agree": true,
+     "best": 0.412,
+     "chosen": 0.412
+    },
+    {
+     "seat": 1,
+     "ply": 51,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3788,
+     "chosen": 0.3788
+    },
+    {
+     "seat": 0,
+     "ply": 57,
+     "moves": 9,
+     "agree": true,
+     "best": 0.5262,
+     "chosen": 0.5262
+    },
+    {
+     "seat": 1,
+     "ply": 69,
+     "moves": 12,
+     "best": 0.0747,
+     "chosen": 0.0485
+    },
+    {
+     "seat": 0,
+     "ply": 71,
+     "moves": 12,
+     "best": 0.9764,
+     "chosen": 0.9819
+    },
+    {
+     "seat": 1,
+     "ply": 83,
+     "moves": 12,
+     "best": 0.7873,
+     "chosen": 0.2153
+    },
+    {
+     "seat": 0,
+     "ply": 89,
+     "moves": 2,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 13124.926999999998,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 28,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 27,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 81,
+   "think_ms": [
+    914.7289999999997,
+    21111.162
+   ],
+   "decisions": [
+    39,
+    42
+   ],
+   "counters": [
+    {
+     "draws": 13,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 3
+    },
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 3,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 85,
+   "think_ms": [
+    14530.794,
+    699.2130000000001
+   ],
+   "decisions": [
+    44,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 17,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 57,
+   "think_ms": [
+    349.7159999999999,
+    7726.762000000001
+   ],
+   "decisions": [
+    28,
+    29
+   ],
+   "counters": [
+    {
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 2,
+     "plays": 18,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 1,
+     "plays": 17
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 59,
+   "think_ms": [
+    10988.687,
+    579.754
+   ],
+   "decisions": [
+    31,
+    28
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 11,
+     "order_draws": 4,
+     "orders": 1,
+     "plays": 17,
+     "wild": 1
+    },
+    {
+     "draws": 11,
+     "order_draws": 6,
+     "orders": 2,
+     "plays": 17,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 63,
+   "think_ms": [
+    583.3130000000001,
+    10434.378999999999
+   ],
+   "decisions": [
+    31,
+    32
+   ],
+   "counters": [
+    {
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 18,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 17,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 75,
+   "think_ms": [
+    12466.772,
+    633.8910000000002
+   ],
+   "decisions": [
+    39,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 14,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 22,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 56,
+   "think_ms": [
+    595.839,
+    11248.713000000002
+   ],
+   "decisions": [
+    27,
+    29
+   ],
+   "counters": [
+    {
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 17,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 16,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 88,
+   "think_ms": [
+    18004.998000000003,
+    813.286
+   ],
+   "decisions": [
+    46,
+    42
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "aggressive"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 95,
+   "think_ms": [
+    913.3910000000002,
+    9273.847000000002
+   ],
+   "decisions": [
+    48,
+    47
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 27,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "greedy"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 70,
+   "think_ms": [
+    7466.225,
+    960.678
+   ],
+   "decisions": [
+    36,
+    34
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    },
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "aggressive"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 81,
+   "think_ms": [
+    811.934,
+    6356.268999999998
+   ],
+   "decisions": [
+    40,
+    41
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "best": 0.677,
+     "chosen": 0.6902
+    },
+    {
+     "seat": 0,
+     "ply": 12,
+     "moves": 12,
+     "best": 0.3657,
+     "chosen": 0.3424
+    },
+    {
+     "seat": 1,
+     "ply": 26,
+     "moves": 9,
+     "best": 0.7109,
+     "chosen": 0.5877
+    },
+    {
+     "seat": 0,
+     "ply": 28,
+     "moves": 12,
+     "best": 0.3416,
+     "chosen": 0.3207
+    },
+    {
+     "seat": 1,
+     "ply": 42,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5488,
+     "chosen": 0.5488
+    },
+    {
+     "seat": 0,
+     "ply": 43,
+     "moves": 12,
+     "best": 0.4388,
+     "chosen": 0.4406
+    },
+    {
+     "seat": 1,
+     "ply": 57,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7708,
+     "chosen": 0.7708
+    },
+    {
+     "seat": 1,
+     "ply": 73,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7583,
+     "chosen": 0.7583
+    },
+    {
+     "seat": 0,
+     "ply": 77,
+     "moves": 8,
+     "agree": true,
+     "best": 0.0995,
+     "chosen": 0.0995
+    }
+   ],
+   "eval_ms": 13044.622,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 28
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 27,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "greedy"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 77,
+   "think_ms": [
+    7250.848999999998,
+    774.8100000000001
+   ],
+   "decisions": [
+    40,
+    37
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "agree": true,
+     "best": 0.6942,
+     "chosen": 0.6942
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.6391,
+     "chosen": 0.6391
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5397,
+     "chosen": 0.5397
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "best": 0.6361,
+     "chosen": 0.6365
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 12,
+     "best": 0.3508,
+     "chosen": 0.3206
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 12,
+     "agree": true,
+     "best": 0.6658,
+     "chosen": 0.6658
+    },
+    {
+     "seat": 1,
+     "ply": 50,
+     "moves": 12,
+     "best": 0.5571,
+     "chosen": 0.4921
+    },
+    {
+     "seat": 1,
+     "ply": 66,
+     "moves": 12,
+     "best": 0.4917,
+     "chosen": 0.2426
+    },
+    {
+     "seat": 0,
+     "ply": 72,
+     "moves": 12,
+     "agree": true,
+     "best": 0.9624,
+     "chosen": 0.9624
+    }
+   ],
+   "eval_ms": 12543.921999999999,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 11,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "aggressive"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 75,
+   "think_ms": [
+    843.8909999999998,
+    6082.690999999999
+   ],
+   "decisions": [
+    38,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 6,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 6,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 27,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "greedy"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 72,
+   "think_ms": [
+    7479.678999999999,
+    919.15
+   ],
+   "decisions": [
+    37,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 7,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 2,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "greedy",
+    "aggressive"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 70,
+   "think_ms": [
+    680.0219999999999,
+    5922.676
+   ],
+   "decisions": [
+    34,
+    36
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4303,
+     "chosen": 0.4303
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "agree": true,
+     "best": 0.6769,
+     "chosen": 0.6769
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "best": 0.3047,
+     "chosen": 0.2948
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 12,
+     "best": 0.6434,
+     "chosen": 0.6339
+    },
+    {
+     "seat": 0,
+     "ply": 42,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2678,
+     "chosen": 0.2678
+    },
+    {
+     "seat": 1,
+     "ply": 47,
+     "moves": 12,
+     "best": 0.6823,
+     "chosen": 0.6608
+    },
+    {
+     "seat": 0,
+     "ply": 59,
+     "moves": 12,
+     "outside": true,
+     "best": 0.1696,
+     "chosen": 0.2164
+    },
+    {
+     "seat": 1,
+     "ply": 62,
+     "moves": 12,
+     "best": 0.9238,
+     "chosen": 0.9046
+    }
+   ],
+   "eval_ms": 12227.606,
+   "counters": [
+    {
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 19,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "greedy"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    7336.048000000001,
+    899.7479999999998
+   ],
+   "decisions": [
+    33,
+    30
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "best": 0.5625,
+     "chosen": 0.6015
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4033,
+     "chosen": 0.4033
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4432,
+     "chosen": 0.4432
+    },
+    {
+     "seat": 0,
+     "ply": 26,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7344,
+     "chosen": 0.7344
+    },
+    {
+     "seat": 1,
+     "ply": 40,
+     "moves": 12,
+     "best": 0.4899,
+     "chosen": 0.2496
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.7251,
+     "chosen": 0.7842
+    },
+    {
+     "seat": 1,
+     "ply": 56,
+     "moves": 12,
+     "best": 0.2211,
+     "chosen": 0.1841
+    },
+    {
+     "seat": 0,
+     "ply": 57,
+     "moves": 12,
+     "best": 0.9346,
+     "chosen": 0.9548
+    }
+   ],
+   "eval_ms": 15854.890000000001,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 6,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 23,
+     "wild": 3
+    },
+    {
+     "claims": 1,
+     "draws": 6,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "neutral@iterations=2000"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 85,
+   "think_ms": [
+    3495.4390000000003,
+    15765.795
+   ],
+   "decisions": [
+    43,
+    42
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    },
+    {
+     "claims": 3,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 97,
+   "think_ms": [
+    15960.179000000002,
+    4125.837999999998
+   ],
+   "decisions": [
+    50,
+    47
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 29,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 29,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "neutral@iterations=2000"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 76,
+   "think_ms": [
+    3407.3520000000003,
+    14908.252999999999
+   ],
+   "decisions": [
+    38,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 75,
+   "think_ms": [
+    13704.26,
+    3390.8210000000013
+   ],
+   "decisions": [
+    39,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 3
+    },
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "neutral@iterations=2000"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 84,
+   "think_ms": [
+    2794.5890000000004,
+    10748.937999999998
+   ],
+   "decisions": [
+    43,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 2,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 74,
+   "think_ms": [
+    12949.610999999999,
+    2913.446000000001
+   ],
+   "decisions": [
+    39,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 7,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "neutral@iterations=2000"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 92,
+   "think_ms": [
+    3268.671,
+    13392.657000000001
+   ],
+   "decisions": [
+    47,
+    45
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 15,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=2000",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 80,
+   "think_ms": [
+    14128.445,
+    3318.039000000001
+   ],
+   "decisions": [
+    40,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 15,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 23,
+     "wild": 3
+    },
+    {
+     "claims": 4,
+     "draws": 14,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 22,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "easy"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    3117.056,
+    651.653
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 14,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 3
+    },
+    {
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 22,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 65,
+   "think_ms": [
+    587.5740000000001,
+    2503.8290000000006
+   ],
+   "decisions": [
+    32,
+    33
+   ],
+   "counters": [
+    {
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 19,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "easy"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    3278.007,
+    557.5079999999998
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 2,
+     "plays": 21,
+     "wild": 1
+    },
+    {
+     "draws": 15,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    728.941,
+    3434.0799999999995
+   ],
+   "decisions": [
+    38,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "easy"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 86,
+   "think_ms": [
+    3636.6760000000004,
+    739.51
+   ],
+   "decisions": [
+    44,
+    42
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 14,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 73,
+   "think_ms": [
+    714.864,
+    3134.6469999999995
+   ],
+   "decisions": [
+    36,
+    37
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 8,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "easy"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    3169.5359999999996,
+    650.8199999999998
+   ],
+   "decisions": [
+    41,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 13,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 3
+    },
+    {
+     "claims": 2,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "easy",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    1036.981,
+    5199.9130000000005
+   ],
+   "decisions": [
+    39,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 12,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    3133.2900000000004,
+    3163.600999999999
+   ],
+   "decisions": [
+    39,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    3364.296999999999,
+    3416.4979999999996
+   ],
+   "decisions": [
+    39,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 80,
+   "think_ms": [
+    3518.486,
+    3371.907999999999
+   ],
+   "decisions": [
+    41,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 22,
+     "wild": 1
+    },
+    {
+     "claims": 1,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 65,
+   "think_ms": [
+    2382.0150000000003,
+    2318.0660000000003
+   ],
+   "decisions": [
+    33,
+    32
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 8,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 86,
+   "think_ms": [
+    2997.227999999999,
+    3064.26
+   ],
+   "decisions": [
+    45,
+    41
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5505,
+     "chosen": 0.5505
+    },
+    {
+     "seat": 0,
+     "ply": 12,
+     "moves": 12,
+     "agree": true,
+     "best": 0.3907,
+     "chosen": 0.3907
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "agree": true,
+     "best": 0.621,
+     "chosen": 0.621
+    },
+    {
+     "seat": 0,
+     "ply": 28,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5046,
+     "chosen": 0.5046
+    },
+    {
+     "seat": 1,
+     "ply": 39,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7494,
+     "chosen": 0.7494
+    },
+    {
+     "seat": 1,
+     "ply": 54,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4751,
+     "chosen": 0.4751
+    },
+    {
+     "seat": 0,
+     "ply": 60,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5876,
+     "chosen": 0.5876
+    },
+    {
+     "seat": 1,
+     "ply": 72,
+     "moves": 12,
+     "agree": true,
+     "best": 0.0474,
+     "chosen": 0.0474
+    },
+    {
+     "seat": 0,
+     "ply": 74,
+     "moves": 12,
+     "agree": true,
+     "best": 0.9183,
+     "chosen": 0.9183
+    }
+   ],
+   "eval_ms": 5474.4169999999995,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 2,
+     "plays": 24
+    },
+    {
+     "claims": 2,
+     "draws": 15,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    2735.371,
+    2789.226000000001
+   ],
+   "decisions": [
+    37,
+    40
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.325,
+     "chosen": 0.325
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4662,
+     "chosen": 0.4662
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "best": 0.442,
+     "chosen": 0.3677
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 12,
+     "best": 0.6993,
+     "chosen": 0.6752
+    },
+    {
+     "seat": 0,
+     "ply": 42,
+     "moves": 2,
+     "agree": true,
+     "best": 0.1815,
+     "chosen": 0.1815
+    },
+    {
+     "seat": 1,
+     "ply": 46,
+     "moves": 12,
+     "best": 0.7607,
+     "chosen": 0.7227
+    },
+    {
+     "seat": 0,
+     "ply": 59,
+     "moves": 12,
+     "best": 0.0614,
+     "chosen": 0.0075
+    }
+   ],
+   "eval_ms": 9120.341999999999,
+   "counters": [
+    {
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 2,
+     "plays": 19,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 1,
+     "plays": 25
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 82,
+   "think_ms": [
+    3551.073000000001,
+    3918.844999999999
+   ],
+   "decisions": [
+    41,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 8,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 29,
+     "wild": 3
+    },
+    {
+     "claims": 5,
+     "draws": 8,
+     "maneuvers": 3,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 27,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 76,
+   "think_ms": [
+    4372.959000000001,
+    4150.780999999999
+   ],
+   "decisions": [
+    38,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 80,
+   "think_ms": [
+    4690.532999999999,
+    5908.539000000001
+   ],
+   "decisions": [
+    41,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3706,
+     "chosen": 0.3706
+    },
+    {
+     "seat": 1,
+     "ply": 14,
+     "moves": 12,
+     "best": 0.5077,
+     "chosen": 0.4961
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.321,
+     "chosen": 0.321
+    },
+    {
+     "seat": 1,
+     "ply": 30,
+     "moves": 12,
+     "best": 0.472,
+     "chosen": 0.431
+    },
+    {
+     "seat": 0,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.5325,
+     "chosen": 0.4619
+    },
+    {
+     "seat": 1,
+     "ply": 45,
+     "moves": 12,
+     "best": 0.605,
+     "chosen": 0.5755
+    },
+    {
+     "seat": 0,
+     "ply": 59,
+     "moves": 12,
+     "agree": true,
+     "best": 0.4095,
+     "chosen": 0.4095
+    },
+    {
+     "seat": 0,
+     "ply": 73,
+     "moves": 12,
+     "best": 0.929,
+     "chosen": 0.9534
+    },
+    {
+     "seat": 1,
+     "ply": 78,
+     "moves": 8,
+     "best": 0.0299,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 24835.496,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 99,
+   "think_ms": [
+    9184.277999999998,
+    7595.261000000002
+   ],
+   "decisions": [
+    50,
+    49
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 1,
+     "moves": 2,
+     "best": 0.3254,
+     "chosen": 0.3309
+    },
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.4609,
+     "chosen": 0.509
+    },
+    {
+     "seat": 0,
+     "ply": 17,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2807,
+     "chosen": 0.2807
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "best": 0.6194,
+     "chosen": 0.5355
+    },
+    {
+     "seat": 0,
+     "ply": 33,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5628,
+     "chosen": 0.5628
+    },
+    {
+     "seat": 1,
+     "ply": 34,
+     "moves": 12,
+     "agree": true,
+     "best": 0.4831,
+     "chosen": 0.4831
+    },
+    {
+     "seat": 0,
+     "ply": 49,
+     "moves": 2,
+     "best": 0.3949,
+     "chosen": 0.3808
+    },
+    {
+     "seat": 1,
+     "ply": 50,
+     "moves": 12,
+     "best": 0.5565,
+     "chosen": 0.5137
+    },
+    {
+     "seat": 0,
+     "ply": 65,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4311,
+     "chosen": 0.4311
+    },
+    {
+     "seat": 1,
+     "ply": 66,
+     "moves": 12,
+     "agree": true,
+     "best": 0.4101,
+     "chosen": 0.4101
+    },
+    {
+     "seat": 0,
+     "ply": 81,
+     "moves": 12,
+     "best": 0.9816,
+     "chosen": 0.9616
+    },
+    {
+     "seat": 1,
+     "ply": 83,
+     "moves": 12,
+     "agree": true,
+     "best": 0.1569,
+     "chosen": 0.1569
+    },
+    {
+     "seat": 0,
+     "ply": 97,
+     "moves": 12,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 30434.681,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 22,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 21,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    3486.8789999999995,
+    3556.5950000000003
+   ],
+   "decisions": [
+    41,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 81,
+   "think_ms": [
+    6714.060999999999,
+    5649.063999999999
+   ],
+   "decisions": [
+    42,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    7332.272,
+    6268.074999999999
+   ],
+   "decisions": [
+    36,
+    35
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 93,
+   "think_ms": [
+    6935.409,
+    5642.164
+   ],
+   "decisions": [
+    46,
+    47
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 19,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 19,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.5"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 69,
+   "think_ms": [
+    4414.415000000002,
+    5538.666999999999
+   ],
+   "decisions": [
+    36,
+    33
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 6,
+     "moves": 12,
+     "best": 0.5961,
+     "chosen": 0.5589
+    },
+    {
+     "seat": 0,
+     "ply": 8,
+     "moves": 12,
+     "best": 0.5182,
+     "chosen": 0.4773
+    },
+    {
+     "seat": 1,
+     "ply": 22,
+     "moves": 12,
+     "best": 0.1616,
+     "chosen": 0.146
+    },
+    {
+     "seat": 0,
+     "ply": 24,
+     "moves": 12,
+     "best": 0.8806,
+     "chosen": 0.7788
+    },
+    {
+     "seat": 1,
+     "ply": 38,
+     "moves": 12,
+     "agree": true,
+     "best": 0.2067,
+     "chosen": 0.2067
+    },
+    {
+     "seat": 0,
+     "ply": 40,
+     "moves": 12,
+     "best": 0.7455,
+     "chosen": 0.7048
+    },
+    {
+     "seat": 1,
+     "ply": 53,
+     "moves": 9,
+     "best": 0.3679,
+     "chosen": 0.299
+    },
+    {
+     "seat": 0,
+     "ply": 56,
+     "moves": 12,
+     "agree": true,
+     "best": 0.6642,
+     "chosen": 0.6642
+    }
+   ],
+   "eval_ms": 25376.109999999997,
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.5",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 84,
+   "think_ms": [
+    5081.4349999999995,
+    5834.023999999999
+   ],
+   "decisions": [
+    42,
+    42
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 2,
+     "moves": 12,
+     "best": 0.4488,
+     "chosen": 0.4223
+    },
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.5121,
+     "chosen": 0.4938
+    },
+    {
+     "seat": 1,
+     "ply": 18,
+     "moves": 12,
+     "agree": true,
+     "best": 0.3589,
+     "chosen": 0.3589
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "best": 0.4646,
+     "chosen": 0.4742
+    },
+    {
+     "seat": 1,
+     "ply": 34,
+     "moves": 12,
+     "best": 0.2567,
+     "chosen": 0.329
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "best": 0.5263,
+     "chosen": 0.5232
+    },
+    {
+     "seat": 1,
+     "ply": 49,
+     "moves": 12,
+     "best": 0.5504,
+     "chosen": 0.4847
+    },
+    {
+     "seat": 0,
+     "ply": 55,
+     "moves": 12,
+     "best": 0.6493,
+     "chosen": 0.6394
+    },
+    {
+     "seat": 1,
+     "ply": 64,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7439,
+     "chosen": 0.7439
+    },
+    {
+     "seat": 0,
+     "ply": 72,
+     "moves": 12,
+     "best": 0.3766,
+     "chosen": 0.3833
+    },
+    {
+     "seat": 1,
+     "ply": 80,
+     "moves": 12,
+     "best": 1,
+     "chosen": 1
+    }
+   ],
+   "eval_ms": 30115.006,
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 27,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 93,
+   "think_ms": [
+    3659.193,
+    4180.678000000001
+   ],
+   "decisions": [
+    47,
+    46
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 18,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 3
+    },
+    {
+     "claims": 3,
+     "draws": 18,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 72,
+   "think_ms": [
+    3778.7149999999997,
+    3836.6910000000003
+   ],
+   "decisions": [
+    36,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 21,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 20,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 73,
+   "think_ms": [
+    5418.909000000002,
+    6147.264
+   ],
+   "decisions": [
+    37,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 24,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 81,
+   "think_ms": [
+    7734.047000000001,
+    8410.548999999999
+   ],
+   "decisions": [
+    40,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 2,
+     "plays": 26
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 82,
+   "think_ms": [
+    6023.217,
+    6569.6810000000005
+   ],
+   "decisions": [
+    42,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 2,
+     "orders": 2,
+     "plays": 22
+    },
+    {
+     "claims": 2,
+     "draws": 16,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 80,
+   "think_ms": [
+    4268.047,
+    3956.3439999999987
+   ],
+   "decisions": [
+    39,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 25,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "medium-mem@memory=0.75"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    3820.8379999999993,
+    4150.743
+   ],
+   "decisions": [
+    40,
+    39
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 27,
+     "wild": 2
+    },
+    {
+     "claims": 2,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 27,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "medium-mem@memory=0.75",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 101,
+   "think_ms": [
+    4226.924000000001,
+    4405.216000000001
+   ],
+   "decisions": [
+    51,
+    50
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 17,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 30,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 16,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 29,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "hard"
+   ],
+   "deal": 0,
+   "winner": 0,
+   "moves": 78,
+   "think_ms": [
+    3458.2080000000014,
+    13670.612999999996
+   ],
+   "decisions": [
+    40,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 5,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    20436.119000000002,
+    5439.346
+   ],
+   "decisions": [
+    35,
+    36
+   ],
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 12,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 22,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 21,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "hard"
+   ],
+   "deal": 1,
+   "winner": 0,
+   "moves": 84,
+   "think_ms": [
+    7020.897000000001,
+    27365.585000000003
+   ],
+   "decisions": [
+    44,
+    40
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 17,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23,
+     "wild": 3
+    },
+    {
+     "claims": 1,
+     "draws": 16,
+     "maneuvers": 3,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 23
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 77,
+   "think_ms": [
+    16781.158,
+    3826.9439999999995
+   ],
+   "decisions": [
+    39,
+    38
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 8,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 8,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 5,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "hard"
+   ],
+   "deal": 2,
+   "winner": 1,
+   "moves": 84,
+   "think_ms": [
+    3574.5039999999995,
+    12893.439
+   ],
+   "decisions": [
+    42,
+    42
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 3,
+     "moves": 2,
+     "best": 0.5365,
+     "chosen": 0.563
+    },
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.4507,
+     "chosen": 0.4032
+    },
+    {
+     "seat": 1,
+     "ply": 19,
+     "moves": 2,
+     "agree": true,
+     "best": 0.7499,
+     "chosen": 0.7499
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "best": 0.2027,
+     "chosen": 0.2588
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 2,
+     "best": 0.7932,
+     "chosen": 0.7878
+    },
+    {
+     "seat": 0,
+     "ply": 38,
+     "moves": 6,
+     "agree": true,
+     "best": 0.4155,
+     "chosen": 0.4155
+    },
+    {
+     "seat": 1,
+     "ply": 51,
+     "moves": 12,
+     "best": 0.7803,
+     "chosen": 0.7212
+    },
+    {
+     "seat": 0,
+     "ply": 54,
+     "moves": 6,
+     "best": 0.1933,
+     "chosen": 0.2138
+    }
+   ],
+   "eval_ms": 21552.565000000002,
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 2,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 28,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 98,
+   "think_ms": [
+    18643.464999999993,
+    4551.005000000001
+   ],
+   "decisions": [
+    50,
+    48
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 6,
+     "moves": 12,
+     "best": 0.5719,
+     "chosen": 0.5331
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "agree": true,
+     "best": 0.36,
+     "chosen": 0.36
+    },
+    {
+     "seat": 1,
+     "ply": 22,
+     "moves": 12,
+     "best": 0.5043,
+     "chosen": 0.3898
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5366,
+     "chosen": 0.5366
+    },
+    {
+     "seat": 1,
+     "ply": 39,
+     "moves": 12,
+     "best": 0.6383,
+     "chosen": 0.5208
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 12,
+     "best": 0.4624,
+     "chosen": 0.4731
+    },
+    {
+     "seat": 0,
+     "ply": 58,
+     "moves": 12,
+     "best": 0.9629,
+     "chosen": 0.9204
+    },
+    {
+     "seat": 1,
+     "ply": 69,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4174,
+     "chosen": 0.4174
+    },
+    {
+     "seat": 0,
+     "ply": 75,
+     "moves": 12,
+     "best": 0.7271,
+     "chosen": 0.6011
+    },
+    {
+     "seat": 1,
+     "ply": 86,
+     "moves": 6,
+     "agree": true,
+     "best": 0.3074,
+     "chosen": 0.3074
+    }
+   ],
+   "eval_ms": 19452.135,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 19,
+     "order_draws": 3,
+     "orders": 2,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 18,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 3,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "hard"
+   ],
+   "deal": 3,
+   "winner": 1,
+   "moves": 78,
+   "think_ms": [
+    5640.140999999999,
+    21014.079
+   ],
+   "decisions": [
+    39,
+    39
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 3,
+     "moves": 2,
+     "best": 0.3976,
+     "chosen": 0.4314
+    },
+    {
+     "seat": 0,
+     "ply": 9,
+     "moves": 2,
+     "best": 0.5184,
+     "chosen": 0.4782
+    },
+    {
+     "seat": 1,
+     "ply": 19,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3254,
+     "chosen": 0.3254
+    },
+    {
+     "seat": 0,
+     "ply": 25,
+     "moves": 2,
+     "best": 0.5356,
+     "chosen": 0.5562
+    },
+    {
+     "seat": 1,
+     "ply": 35,
+     "moves": 2,
+     "agree": true,
+     "best": 0.2366,
+     "chosen": 0.2366
+    },
+    {
+     "seat": 0,
+     "ply": 41,
+     "moves": 2,
+     "agree": true,
+     "best": 0.354,
+     "chosen": 0.354
+    },
+    {
+     "seat": 1,
+     "ply": 51,
+     "moves": 12,
+     "best": 0.5187,
+     "chosen": 0.5195
+    },
+    {
+     "seat": 0,
+     "ply": 60,
+     "moves": 12,
+     "best": 0.307,
+     "chosen": 0.2918
+    },
+    {
+     "seat": 1,
+     "ply": 66,
+     "moves": 12,
+     "best": 0.6773,
+     "chosen": 0.6636
+    },
+    {
+     "seat": 0,
+     "ply": 74,
+     "moves": 12,
+     "best": 0.3755,
+     "chosen": 0.2225
+    }
+   ],
+   "eval_ms": 22194.402,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 13,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 24,
+     "wild": 2
+    },
+    {
+     "claims": 3,
+     "draws": 13,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "hard",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 79,
+   "think_ms": [
+    22460.407999999996,
+    4571.625
+   ],
+   "decisions": [
+    41,
+    38
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.5718,
+     "chosen": 0.5658
+    },
+    {
+     "seat": 1,
+     "ply": 7,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4889,
+     "chosen": 0.4889
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.4332,
+     "chosen": 0.4172
+    },
+    {
+     "seat": 1,
+     "ply": 23,
+     "moves": 2,
+     "best": 0.5261,
+     "chosen": 0.5397
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "agree": true,
+     "best": 0.552,
+     "chosen": 0.552
+    },
+    {
+     "seat": 1,
+     "ply": 40,
+     "moves": 6,
+     "best": 0.4913,
+     "chosen": 0.5585
+    },
+    {
+     "seat": 0,
+     "ply": 47,
+     "moves": 12,
+     "best": 0.8882,
+     "chosen": 0.8371
+    },
+    {
+     "seat": 1,
+     "ply": 56,
+     "moves": 12,
+     "agree": true,
+     "best": 0.5756,
+     "chosen": 0.5756
+    },
+    {
+     "seat": 0,
+     "ply": 63,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7669,
+     "chosen": 0.7669
+    },
+    {
+     "seat": 1,
+     "ply": 74,
+     "moves": 5,
+     "best": 0.0813,
+     "chosen": 0.0818
+    }
+   ],
+   "eval_ms": 24167.08,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 26,
+     "wild": 1
+    },
+    {
+     "claims": 3,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 25,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "aggressive"
+   ],
+   "deal": 0,
+   "winner": 1,
+   "moves": 91,
+   "think_ms": [
+    5095.008000000002,
+    12886.918
+   ],
+   "decisions": [
+    44,
+    47
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 5,
+     "moves": 2,
+     "best": 0.2666,
+     "chosen": 0.2255
+    },
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "best": 0.6232,
+     "chosen": 0.6391
+    },
+    {
+     "seat": 0,
+     "ply": 21,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3356,
+     "chosen": 0.3356
+    },
+    {
+     "seat": 1,
+     "ply": 26,
+     "moves": 12,
+     "agree": true,
+     "best": 0.7398,
+     "chosen": 0.7398
+    },
+    {
+     "seat": 0,
+     "ply": 37,
+     "moves": 2,
+     "best": 0.4758,
+     "chosen": 0.3958
+    },
+    {
+     "seat": 1,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.7417,
+     "chosen": 0.7139
+    },
+    {
+     "seat": 0,
+     "ply": 53,
+     "moves": 2,
+     "best": 0.2777,
+     "chosen": 0.2522
+    },
+    {
+     "seat": 1,
+     "ply": 58,
+     "moves": 12,
+     "best": 0.8637,
+     "chosen": 0.8166
+    },
+    {
+     "seat": 0,
+     "ply": 69,
+     "moves": 2,
+     "best": 0.3336,
+     "chosen": 0.2572
+    },
+    {
+     "seat": 1,
+     "ply": 74,
+     "moves": 12,
+     "agree": true,
+     "best": 0.8044,
+     "chosen": 0.8044
+    },
+    {
+     "seat": 0,
+     "ply": 89,
+     "moves": 12,
+     "best": 0,
+     "chosen": 0
+    }
+   ],
+   "eval_ms": 29509.189,
+   "counters": [
+    {
+     "draws": 20,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 24,
+     "wild": 3
+    },
+    {
+     "claims": 4,
+     "draws": 20,
+     "maneuvers": 3,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "neutral@iterations=500"
+   ],
+   "deal": 0,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 71,
+   "think_ms": [
+    9720.578000000001,
+    5382.13
+   ],
+   "decisions": [
+    34,
+    37
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "agree": true,
+     "best": 0.4221,
+     "chosen": 0.4221
+    },
+    {
+     "seat": 1,
+     "ply": 15,
+     "moves": 2,
+     "agree": true,
+     "best": 0.4527,
+     "chosen": 0.4527
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.3926,
+     "chosen": 0.3869
+    },
+    {
+     "seat": 1,
+     "ply": 31,
+     "moves": 2,
+     "agree": true,
+     "best": 0.8502,
+     "chosen": 0.8502
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 6,
+     "best": 0.1351,
+     "chosen": 0.1512
+    },
+    {
+     "seat": 1,
+     "ply": 46,
+     "moves": 12,
+     "agree": true,
+     "best": 0.953,
+     "chosen": 0.953
+    },
+    {
+     "seat": 0,
+     "ply": 50,
+     "moves": 3,
+     "best": 0.0347,
+     "chosen": 0.0451
+    },
+    {
+     "seat": 1,
+     "ply": 60,
+     "moves": 12,
+     "agree": true,
+     "best": 0.9942,
+     "chosen": 0.9942
+    },
+    {
+     "seat": 0,
+     "ply": 67,
+     "moves": 3,
+     "agree": true,
+     "best": 0.0568,
+     "chosen": 0.0568
+    }
+   ],
+   "eval_ms": 13846.993,
+   "counters": [
+    {
+     "claims": 1,
+     "draws": 10,
+     "maneuvers": 1,
+     "order_draws": 8,
+     "orders": 2,
+     "plays": 22,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 11,
+     "order_draws": 2,
+     "orders": 1,
+     "plays": 22,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "aggressive"
+   ],
+   "deal": 1,
+   "winner": 1,
+   "moves": 82,
+   "think_ms": [
+    3334.046,
+    6440.614
+   ],
+   "decisions": [
+    41,
+    41
+   ],
+   "counters": [
+    {
+     "claims": 3,
+     "draws": 10,
+     "maneuvers": 2,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    },
+    {
+     "claims": 5,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 3,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "neutral@iterations=500"
+   ],
+   "deal": 1,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 87,
+   "think_ms": [
+    7900.705999999999,
+    3537.1310000000008
+   ],
+   "decisions": [
+    44,
+    43
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 11,
+     "maneuvers": 2,
+     "order_draws": 4,
+     "orders": 4,
+     "plays": 28,
+     "wild": 1
+    },
+    {
+     "claims": 5,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 27,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "aggressive"
+   ],
+   "deal": 2,
+   "winner": 0,
+   "moves": 76,
+   "think_ms": [
+    2861.141,
+    5940.508000000002
+   ],
+   "decisions": [
+    40,
+    36
+   ],
+   "mistakes": [
+    {
+     "seat": 0,
+     "ply": 0,
+     "moves": 12,
+     "best": 0.5144,
+     "chosen": 0.4806
+    },
+    {
+     "seat": 1,
+     "ply": 11,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5087,
+     "chosen": 0.5087
+    },
+    {
+     "seat": 0,
+     "ply": 16,
+     "moves": 12,
+     "best": 0.4113,
+     "chosen": 0.3884
+    },
+    {
+     "seat": 1,
+     "ply": 27,
+     "moves": 2,
+     "agree": true,
+     "best": 0.5934,
+     "chosen": 0.5934
+    },
+    {
+     "seat": 0,
+     "ply": 32,
+     "moves": 12,
+     "best": 0.4301,
+     "chosen": 0.4217
+    },
+    {
+     "seat": 1,
+     "ply": 43,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3739,
+     "chosen": 0.3739
+    },
+    {
+     "seat": 0,
+     "ply": 47,
+     "moves": 12,
+     "best": 0.7471,
+     "chosen": 0.7052
+    },
+    {
+     "seat": 1,
+     "ply": 61,
+     "moves": 6,
+     "agree": true,
+     "best": 0.1879,
+     "chosen": 0.1879
+    },
+    {
+     "seat": 0,
+     "ply": 62,
+     "moves": 12,
+     "best": 0.8485,
+     "chosen": 0.848
+    }
+   ],
+   "eval_ms": 13315.927000000001,
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 12,
+     "order_draws": 3,
+     "orders": 1,
+     "plays": 23,
+     "wild": 1
+    },
+    {
+     "claims": 2,
+     "draws": 11,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 2,
+     "plays": 23,
+     "wild": 1
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "neutral@iterations=500"
+   ],
+   "deal": 2,
+   "mirror": 1,
+   "winner": 1,
+   "moves": 84,
+   "think_ms": [
+    10202.935,
+    5267.265000000002
+   ],
+   "decisions": [
+    42,
+    42
+   ],
+   "mistakes": [
+    {
+     "seat": 1,
+     "ply": 10,
+     "moves": 12,
+     "best": 0.5871,
+     "chosen": 0.5769
+    },
+    {
+     "seat": 0,
+     "ply": 13,
+     "moves": 2,
+     "best": 0.2851,
+     "chosen": 0.2793
+    },
+    {
+     "seat": 1,
+     "ply": 26,
+     "moves": 12,
+     "best": 0.3352,
+     "chosen": 0.322
+    },
+    {
+     "seat": 0,
+     "ply": 29,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3996,
+     "chosen": 0.3996
+    },
+    {
+     "seat": 1,
+     "ply": 42,
+     "moves": 12,
+     "best": 0.4043,
+     "chosen": 0.4192
+    },
+    {
+     "seat": 0,
+     "ply": 45,
+     "moves": 2,
+     "agree": true,
+     "best": 0.3607,
+     "chosen": 0.3607
+    },
+    {
+     "seat": 1,
+     "ply": 57,
+     "moves": 12,
+     "best": 0.6413,
+     "chosen": 0.6402
+    },
+    {
+     "seat": 0,
+     "ply": 62,
+     "moves": 12,
+     "agree": true,
+     "best": 0.241,
+     "chosen": 0.241
+    },
+    {
+     "seat": 0,
+     "ply": 79,
+     "moves": 12,
+     "agree": true,
+     "best": 0.2841,
+     "chosen": 0.2841
+    }
+   ],
+   "eval_ms": 19835.188,
+   "counters": [
+    {
+     "claims": 2,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 5,
+     "orders": 3,
+     "plays": 25,
+     "wild": 1
+    },
+    {
+     "claims": 4,
+     "draws": 14,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 4,
+     "plays": 24,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "neutral@iterations=500",
+    "aggressive"
+   ],
+   "deal": 3,
+   "winner": 0,
+   "moves": 99,
+   "think_ms": [
+    4645.615,
+    10201.062999999998
+   ],
+   "decisions": [
+    50,
+    49
+   ],
+   "counters": [
+    {
+     "claims": 5,
+     "draws": 19,
+     "order_draws": 3,
+     "orders": 3,
+     "plays": 25,
+     "wild": 2
+    },
+    {
+     "claims": 4,
+     "draws": 18,
+     "maneuvers": 1,
+     "order_draws": 7,
+     "orders": 4,
+     "plays": 26,
+     "wild": 2
+    }
+   ]
+  },
+  {
+   "seats": [
+    "aggressive",
+    "neutral@iterations=500"
+   ],
+   "deal": 3,
+   "mirror": 1,
+   "winner": 0,
+   "moves": 63,
+   "think_ms": [
+    7616.513000000001,
+    3569.122
+   ],
+   "decisions": [
+    33,
+    30
+   ],
+   "counters": [
+    {
+     "claims": 4,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 6,
+     "orders": 3,
+     "plays": 20,
+     "wild": 2
+    },
+    {
+     "claims": 1,
+     "draws": 9,
+     "maneuvers": 1,
+     "order_draws": 4,
+     "orders": 2,
+     "plays": 20,
+     "wild": 1
+    }
+   ]
+  }
+ ],
+ "ratings": [
+  {
+   "name": "random",
+   "rating": 0,
+   "low": 0,
+   "high": 0,
+   "w": 1,
+   "d": 0,
+   "l": 71,
+   "avg_think_ms": 0.105
+  },
+  {
+   "name": "greedy",
+   "rating": 280.7,
+   "low": 165.9,
+   "high": 389,
+   "w": 18,
+   "d": 0,
+   "l": 54,
+   "avg_think_ms": 25.164
+  },
+  {
+   "name": "neutral@iterations=500",
+   "rating": 687.3,
+   "low": 586.1,
+   "high": 807,
+   "w": 56,
+   "d": 0,
+   "l": 16,
+   "avg_think_ms": 103.553
+  },
+  {
+   "name": "neutral@iterations=2000",
+   "rating": 685.1,
+   "low": 525.3,
+   "high": 882.2,
+   "w": 20,
+   "d": 0,
+   "l": 4,
+   "avg_think_ms": 405.61
+  },
+  {
+   "name": "easy",
+   "rating": 351.9,
+   "low": 202.3,
+   "high": 512.6,
+   "w": 13,
+   "d": 0,
+   "l": 11,
+   "avg_think_ms": 24.644
+  },
+  {
+   "name": "medium",
+   "rating": 532.2,
+   "low": 378.9,
+   "high": 695.1,
+   "w": 17,
+   "d": 0,
+   "l": 7,
+   "avg_think_ms": 113.542
+  },
+  {
+   "name": "medium-mem@memory=0.5",
+   "rating": 485.1,
+   "low": 334.8,
+   "high": 660.8,
+   "w": 16,
+   "d": 0,
+   "l": 8,
+   "avg_think_ms": 136.913
+  },
+  {
+   "name": "medium-mem@memory=0.75",
+   "rating": 309.8,
+   "low": 155.8,
+   "high": 453.6,
+   "w": 12,
+   "d": 0,
+   "l": 12,
+   "avg_think_ms": 123.268
+  },
+  {
+   "name": "hard",
+   "rating": 685.1,
+   "low": 528.3,
+   "high": 875.6,
+   "w": 20,
+   "d": 0,
+   "l": 4,
+   "avg_think_ms": 435.03
+  },
+  {
+   "name": "aggressive",
+   "rating": 631.6,
+   "low": 473,
+   "high": 817,
+   "w": 19,
+   "d": 0,
+   "l": 5,
+   "avg_think_ms": 203.437
+  }
+ ],
+ "head_to_head": [
+  [
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 1,
+    "d": 0,
+    "l": 7
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 6,
+    "d": 0,
+    "l": 2
+   },
+   {
+    "w": 2,
+    "d": 0,
+    "l": 6
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 7,
+    "d": 0,
+    "l": 1
+   },
+   {
+    "w": 5,
+    "d": 0,
+    "l": 3
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 8
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 4,
+    "d": 0,
+    "l": 4
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ],
+  [
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 8,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 3,
+    "d": 0,
+    "l": 5
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   },
+   {
+    "w": 0,
+    "d": 0,
+    "l": 0
+   }
+  ]
+ ],
+ "mistake_config": {
+  "profile": "medium",
+  "iterations": 4000,
+  "determinizations": 40,
+  "exploration_c": 1.41,
+  "every": 8,
+  "game_fraction": 0.25
+ },
+ "mistakes": [
+  {
+   "name": "random",
+   "samples": 94,
+   "games": 22,
+   "agree_rate": 0.223,
+   "mean": 0.0393,
+   "mean_low": 0.024,
+   "mean_high": 0.0553,
+   "signed_mean": 0.0354,
+   "signed_low": 0.0211,
+   "signed_high": 0.0522,
+   "median": 0.0063,
+   "p90": 0.1362,
+   "max": 0.4247,
+   "over": [
+    0.191,
+    0.074,
+    0.011
+   ]
+  },
+  {
+   "name": "greedy",
+   "samples": 74,
+   "games": 16,
+   "agree_rate": 0.243,
+   "mean": 0.0487,
+   "mean_low": 0.0359,
+   "mean_high": 0.0643,
+   "signed_mean": 0.0451,
+   "signed_low": 0.0323,
+   "signed_high": 0.0601,
+   "median": 0.0129,
+   "p90": 0.1283,
+   "max": 0.572,
+   "over": [
+    0.338,
+    0.095,
+    0.014
+   ]
+  },
+  {
+   "name": "neutral@iterations=500",
+   "samples": 74,
+   "games": 16,
+   "agree_rate": 0.365,
+   "mean": 0.0208,
+   "mean_low": 0.0158,
+   "mean_high": 0.0258,
+   "signed_mean": 0.0153,
+   "signed_low": 0.011,
+   "signed_high": 0.02,
+   "median": 0,
+   "p90": 0.0691,
+   "max": 0.153,
+   "over": [
+    0.149,
+    0.014,
+    0
+   ]
+  },
+  {
+   "name": "neutral@iterations=2000",
+   "samples": 14,
+   "games": 4,
+   "agree_rate": 0.429,
+   "mean": 0.0108,
+   "mean_low": 0.0059,
+   "mean_high": 0.0158,
+   "signed_mean": 0.01,
+   "signed_low": 0.0043,
+   "signed_high": 0.0158,
+   "median": 0,
+   "p90": 0.0386,
+   "max": 0.0412,
+   "over": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "easy",
+   "samples": 28,
+   "games": 6,
+   "agree_rate": 0.464,
+   "mean": 0.0265,
+   "mean_low": 0.015,
+   "mean_high": 0.0424,
+   "signed_mean": 0.0216,
+   "signed_low": 0.0091,
+   "signed_high": 0.0348,
+   "median": 0,
+   "p90": 0.077,
+   "max": 0.1981,
+   "over": [
+    0.214,
+    0.036,
+    0
+   ]
+  },
+  {
+   "name": "medium",
+   "samples": 32,
+   "games": 8,
+   "agree_rate": 0.406,
+   "mean": 0.0127,
+   "mean_low": 0.0053,
+   "mean_high": 0.0193,
+   "signed_mean": 0.0104,
+   "signed_low": 0.0004,
+   "signed_high": 0.0202,
+   "median": 0,
+   "p90": 0.0514,
+   "max": 0.0873,
+   "over": [
+    0.125,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "medium-mem@memory=0.5",
+   "samples": 36,
+   "games": 8,
+   "agree_rate": 0.278,
+   "mean": 0.0276,
+   "mean_low": 0.0141,
+   "mean_high": 0.0437,
+   "signed_mean": 0.0265,
+   "signed_low": 0.0139,
+   "signed_high": 0.0423,
+   "median": 0.0108,
+   "p90": 0.0736,
+   "max": 0.1538,
+   "over": [
+    0.194,
+    0.028,
+    0
+   ]
+  },
+  {
+   "name": "medium-mem@memory=0.75",
+   "samples": 29,
+   "games": 6,
+   "agree_rate": 0.414,
+   "mean": 0.0126,
+   "mean_low": 0.0017,
+   "mean_high": 0.0199,
+   "signed_mean": 0.0084,
+   "signed_low": 0.0001,
+   "signed_high": 0.0166,
+   "median": 0,
+   "p90": 0.044,
+   "max": 0.1098,
+   "over": [
+    0.069,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "hard",
+   "samples": 27,
+   "games": 6,
+   "agree_rate": 0.296,
+   "mean": 0.0137,
+   "mean_low": 0.0062,
+   "mean_high": 0.0259,
+   "signed_mean": 0.009,
+   "signed_low": -0.0008,
+   "signed_high": 0.0218,
+   "median": 0,
+   "p90": 0.0459,
+   "max": 0.126,
+   "over": [
+    0.111,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "aggressive",
+   "samples": 36,
+   "games": 8,
+   "agree_rate": 0.583,
+   "mean": 0.0072,
+   "mean_low": 0.0026,
+   "mean_high": 0.012,
+   "signed_mean": 0.0035,
+   "signed_low": -0.0014,
+   "signed_high": 0.0093,
+   "median": 0,
+   "p90": 0.0203,
+   "max": 0.1232,
+   "over": [
+    0.028,
+    0,
+    0
+   ]
+  }
+ ],
+ "metrics": [
+  {
+   "name": "order_share",
+   "label": "Order cards among plays",
+   "num": "orders",
+   "den": "plays",
+   "percent": true
+  },
+  {
+   "name": "maneuvers",
+   "label": "Maneuvers (Redeploy, Ambush, Defector) per game",
+   "num": "maneuvers"
+  },
+  {
+   "name": "wild_troops",
+   "label": "Wild Troops played per game",
+   "num": "wild"
+  },
+  {
+   "name": "claims",
+   "label": "Claims per game",
+   "num": "claims"
+  },
+  {
+   "name": "order_draws",
+   "label": "Draws (Scout Report included) from the Order deck",
+   "num": "order_draws",
+   "den": "draws",
+   "percent": true
+  }
+ ],
+ "behaviour": [
+  {
+   "name": "random",
+   "games": 72,
+   "values": {
+    "claims": 0.7778,
+    "maneuvers": 1.0417,
+    "order_draws": 0.5143,
+    "order_share": 0.1365,
+    "wild_troops": 1.6944
+   }
+  },
+  {
+   "name": "greedy",
+   "games": 72,
+   "values": {
+    "claims": 2.4583,
+    "maneuvers": 1.1667,
+    "order_draws": 0.4709,
+    "order_share": 0.1397,
+    "wild_troops": 1.6667
+   }
+  },
+  {
+   "name": "neutral@iterations=500",
+   "games": 72,
+   "values": {
+    "claims": 3.8056,
+    "maneuvers": 1.0556,
+    "order_draws": 0.3568,
+    "order_share": 0.1265,
+    "wild_troops": 1.5556
+   }
+  },
+  {
+   "name": "neutral@iterations=2000",
+   "games": 24,
+   "values": {
+    "claims": 4.0417,
+    "maneuvers": 1.2083,
+    "order_draws": 0.4155,
+    "order_share": 0.1403,
+    "wild_troops": 1.6667
+   }
+  },
+  {
+   "name": "easy",
+   "games": 24,
+   "values": {
+    "claims": 3.25,
+    "maneuvers": 1.4583,
+    "order_draws": 0.4519,
+    "order_share": 0.1195,
+    "wild_troops": 1.1667
+   }
+  },
+  {
+   "name": "medium",
+   "games": 24,
+   "values": {
+    "claims": 3.2917,
+    "maneuvers": 1.0833,
+    "order_draws": 0.4487,
+    "order_share": 0.1293,
+    "wild_troops": 1.625
+   }
+  },
+  {
+   "name": "medium-mem@memory=0.5",
+   "games": 24,
+   "values": {
+    "claims": 3.3333,
+    "maneuvers": 1.2917,
+    "order_draws": 0.4509,
+    "order_share": 0.1306,
+    "wild_troops": 1.7083
+   }
+  },
+  {
+   "name": "medium-mem@memory=0.75",
+   "games": 24,
+   "values": {
+    "claims": 3.1667,
+    "maneuvers": 1.0833,
+    "order_draws": 0.4667,
+    "order_share": 0.128,
+    "wild_troops": 1.625
+   }
+  },
+  {
+   "name": "hard",
+   "games": 24,
+   "values": {
+    "claims": 3.5833,
+    "maneuvers": 1.0833,
+    "order_draws": 0.3768,
+    "order_share": 0.1271,
+    "wild_troops": 1.5
+   }
+  },
+  {
+   "name": "aggressive",
+   "games": 24,
+   "values": {
+    "claims": 3.75,
+    "maneuvers": 1.375,
+    "order_draws": 0.4961,
+    "order_share": 0.1411,
+    "wild_troops": 1.6667
+   }
+  }
+ ]
+}

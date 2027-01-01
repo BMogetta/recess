@@ -1,0 +1,60 @@
+{
+  "deals": 8,
+  "seed": 835,
+  "panel": [
+    "random",
+    "greedy",
+    "neutral@iterations=500"
+  ],
+  "configurations": [
+    {
+      "name": "neutral",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "aggressiveness": 0.5,
+        "risk_aversion": 0.5,
+        "temperature": 0,
+        "tilt": 0
+      }
+    },
+    {
+      "name": "easy",
+      "profile": "easy"
+    },
+    {
+      "name": "medium",
+      "profile": "medium"
+    },
+    {
+      "name": "medium-mem",
+      "profile": "medium",
+      "params": {
+        "memory": [
+          0.5,
+          0.75
+        ]
+      }
+    },
+    {
+      "name": "hard",
+      "profile": "hard"
+    },
+    {
+      "name": "aggressive",
+      "profile": "aggressive"
+    }
+  ],
+  "mistakes": {
+    "profile": "medium",
+    "iterations": 4000,
+    "determinizations": 40,
+    "every": 8,
+    "game_fraction": 0.25
+  }
+}

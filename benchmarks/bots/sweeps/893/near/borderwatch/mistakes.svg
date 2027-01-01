@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="390" viewBox="0 0 760 390" role="img" aria-label="borderwatch: mistake size per decision (share of evaluated decisions)">
+<style>
+:root{--surface:#ffffff;--text:#191919;--muted:#666666;--grid:#e6e6e6;--m0:#cfd6dd;--m1:#fdd0a2;--m2:#fd9a4e;--m3:#e6550d;--m4:#8c2d04;}
+@media (prefers-color-scheme: dark){:root{--surface:#0d1117;--text:#efefef;--muted:#9c9c9c;--grid:#30363d;--m0:#3a4048;--m1:#6e4421;--m2:#a85a1c;--m3:#e6550d;--m4:#ff9a5c;}}
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;fill:var(--text);font-size:12px}
+.muted{fill:var(--muted)}.title{font-size:15px;font-weight:600}
+</style>
+<title>borderwatch: mistake size per decision (share of evaluated decisions)</title>
+<rect width="100%" height="100%" fill="var(--surface)"/>
+<text x="16" y="24" class="title">borderwatch: mistake size per decision (share of evaluated decisions)</text>
+<rect x="220.0" y="40" width="12" height="12" fill="var(--m0)"/>
+<text x="236.0" y="50">agrees</text>
+<rect x="293.6" y="40" width="12" height="12" fill="var(--m1)"/>
+<text x="309.6" y="50">under 5%</text>
+<rect x="380.4" y="40" width="12" height="12" fill="var(--m2)"/>
+<text x="396.4" y="50">5% to 15%</text>
+<rect x="473.8" y="40" width="12" height="12" fill="var(--m3)"/>
+<text x="489.8" y="50">15% to 30%</text>
+<rect x="573.8" y="40" width="12" height="12" fill="var(--m4)"/>
+<text x="589.8" y="50">30% or more</text>
+<line x1="220.0" y1="68.0" x2="220.0" y2="354.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="220.0" y="370.0" text-anchor="middle" class="muted">0%</text>
+<line x1="339.0" y1="68.0" x2="339.0" y2="354.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="339.0" y="370.0" text-anchor="middle" class="muted">25%</text>
+<line x1="458.0" y1="68.0" x2="458.0" y2="354.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="458.0" y="370.0" text-anchor="middle" class="muted">50%</text>
+<line x1="577.0" y1="68.0" x2="577.0" y2="354.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="577.0" y="370.0" text-anchor="middle" class="muted">75%</text>
+<line x1="696.0" y1="68.0" x2="696.0" y2="354.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="696.0" y="370.0" text-anchor="middle" class="muted">100%</text>
+<text x="210.0" y="87.0" text-anchor="end">random</text>
+<text x="702.0" y="87.0" class="muted">n=94</text>
+<rect x="220.0" y="74.0" width="106.1" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>random, agrees: 22.3%</title></rect>
+<rect x="326.1" y="74.0" width="278.9" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>random, under 5%: 58.6%</title></rect>
+<rect x="605.1" y="74.0" width="55.7" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>random, 5% to 15%: 11.7%</title></rect>
+<rect x="660.8" y="74.0" width="30.0" height="18.0" fill="var(--m3)" stroke="var(--surface)" stroke-width="1"><title>random, 15% to 30%: 6.3%</title></rect>
+<rect x="690.8" y="74.0" width="5.2" height="18.0" fill="var(--m4)" stroke="var(--surface)" stroke-width="1"><title>random, 30% or more: 1.1%</title></rect>
+<text x="210.0" y="115.0" text-anchor="end">greedy</text>
+<text x="702.0" y="115.0" class="muted">n=74</text>
+<rect x="220.0" y="102.0" width="115.7" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>greedy, agrees: 24.3%</title></rect>
+<rect x="335.7" y="102.0" width="199.4" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>greedy, under 5%: 41.9%</title></rect>
+<rect x="535.1" y="102.0" width="115.7" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>greedy, 5% to 15%: 24.3%</title></rect>
+<rect x="650.8" y="102.0" width="38.6" height="18.0" fill="var(--m3)" stroke="var(--surface)" stroke-width="1"><title>greedy, 15% to 30%: 8.1%</title></rect>
+<rect x="689.3" y="102.0" width="6.7" height="18.0" fill="var(--m4)" stroke="var(--surface)" stroke-width="1"><title>greedy, 30% or more: 1.4%</title></rect>
+<text x="210.0" y="143.0" text-anchor="end">neutral@iterations=500</text>
+<text x="702.0" y="143.0" class="muted">n=74</text>
+<rect x="220.0" y="130.0" width="173.7" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=500, agrees: 36.5%</title></rect>
+<rect x="393.7" y="130.0" width="231.3" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=500, under 5%: 48.6%</title></rect>
+<rect x="625.1" y="130.0" width="64.3" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=500, 5% to 15%: 13.5%</title></rect>
+<rect x="689.3" y="130.0" width="6.7" height="18.0" fill="var(--m3)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=500, 15% to 30%: 1.4%</title></rect>
+<text x="210.0" y="171.0" text-anchor="end">neutral@iterations=2000</text>
+<text x="702.0" y="171.0" class="muted">n=14</text>
+<rect x="220.0" y="158.0" width="204.2" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=2000, agrees: 42.9%</title></rect>
+<rect x="424.2" y="158.0" width="271.8" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>neutral@iterations=2000, under 5%: 57.1%</title></rect>
+<text x="210.0" y="199.0" text-anchor="end">easy</text>
+<text x="702.0" y="199.0" class="muted">n=28</text>
+<rect x="220.0" y="186.0" width="220.9" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>easy, agrees: 46.4%</title></rect>
+<rect x="440.9" y="186.0" width="153.3" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>easy, under 5%: 32.2%</title></rect>
+<rect x="594.1" y="186.0" width="84.7" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>easy, 5% to 15%: 17.8%</title></rect>
+<rect x="678.9" y="186.0" width="17.1" height="18.0" fill="var(--m3)" stroke="var(--surface)" stroke-width="1"><title>easy, 15% to 30%: 3.6%</title></rect>
+<text x="210.0" y="227.0" text-anchor="end">medium</text>
+<text x="702.0" y="227.0" class="muted">n=32</text>
+<rect x="220.0" y="214.0" width="193.3" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>medium, agrees: 40.6%</title></rect>
+<rect x="413.3" y="214.0" width="223.2" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>medium, under 5%: 46.9%</title></rect>
+<rect x="636.5" y="214.0" width="59.5" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>medium, 5% to 15%: 12.5%</title></rect>
+<text x="210.0" y="255.0" text-anchor="end">medium-mem@memory=0.5</text>
+<text x="702.0" y="255.0" class="muted">n=36</text>
+<rect x="220.0" y="242.0" width="132.3" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.5, agrees: 27.8%</title></rect>
+<rect x="352.3" y="242.0" width="251.3" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.5, under 5%: 52.8%</title></rect>
+<rect x="603.7" y="242.0" width="79.0" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.5, 5% to 15%: 16.6%</title></rect>
+<rect x="682.7" y="242.0" width="13.3" height="18.0" fill="var(--m3)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.5, 15% to 30%: 2.8%</title></rect>
+<text x="210.0" y="283.0" text-anchor="end">medium-mem@memory=0.75</text>
+<text x="702.0" y="283.0" class="muted">n=29</text>
+<rect x="220.0" y="270.0" width="197.1" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.75, agrees: 41.4%</title></rect>
+<rect x="417.1" y="270.0" width="246.1" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.75, under 5%: 51.7%</title></rect>
+<rect x="663.2" y="270.0" width="32.8" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>medium-mem@memory=0.75, 5% to 15%: 6.9%</title></rect>
+<text x="210.0" y="311.0" text-anchor="end">hard</text>
+<text x="702.0" y="311.0" class="muted">n=27</text>
+<rect x="220.0" y="298.0" width="140.9" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>hard, agrees: 29.6%</title></rect>
+<rect x="360.9" y="298.0" width="282.3" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>hard, under 5%: 59.3%</title></rect>
+<rect x="643.2" y="298.0" width="52.8" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>hard, 5% to 15%: 11.1%</title></rect>
+<text x="210.0" y="339.0" text-anchor="end">aggressive</text>
+<text x="702.0" y="339.0" class="muted">n=36</text>
+<rect x="220.0" y="326.0" width="277.5" height="18.0" fill="var(--m0)" stroke="var(--surface)" stroke-width="1"><title>aggressive, agrees: 58.3%</title></rect>
+<rect x="497.5" y="326.0" width="185.2" height="18.0" fill="var(--m1)" stroke="var(--surface)" stroke-width="1"><title>aggressive, under 5%: 38.9%</title></rect>
+<rect x="682.7" y="326.0" width="13.3" height="18.0" fill="var(--m2)" stroke="var(--surface)" stroke-width="1"><title>aggressive, 5% to 15%: 2.8%</title></rect>
+</svg>
