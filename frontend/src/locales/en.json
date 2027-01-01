@@ -1961,7 +1961,8 @@
       "help": "Show or hide this list of shortcuts",
       "chat": "Open or close your messages",
       "friends": "Open or close the friends list",
-      "settings": "Open settings"
+      "settings": "Open settings",
+      "notepad": "Open or close your notes (in a game)"
     }
   },
   "errors": {
@@ -2163,5 +2164,14 @@
     "play": "Play GIF: {{title}}",
     "pause": "Pause GIF: {{title}}",
     "preview": "GIF"
+  },
+  "notepad": {
+    "title": "Notes",
+    "open": "Notes",
+    "openTitle": "Notes ({{keys}})",
+    "close": "Close notes",
+    "placeholder": "Cards seen, guesses, plans...",
+    "privateHint": "Only on this device: nobody else sees these notes. They are cleared when the game ends.",
+    "endedHint": "The game is over: these notes are no longer kept and go away when you leave."
   }
 }

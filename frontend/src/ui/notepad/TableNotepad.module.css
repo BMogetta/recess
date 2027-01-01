@@ -1,0 +1,103 @@
+/* NotepadRow: the game area and, while open, the private notepad beside it.
+   The panel takes layout space so the table (which fits its box) shrinks
+   instead of being covered. */
+
+.row {
+  /* Width of the side column on wide screens, height of the strip above
+     the table on narrow ones. */
+  --notepad-w: 18rem;
+  --notepad-h: 11rem;
+
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+}
+
+.panel {
+  flex: 0 0 var(--notepad-w);
+  order: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: linear-gradient(180deg, var(--color-bg-elevated) 0%, var(--color-bg-surface) 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-interactive);
+}
+
+.close {
+  flex-shrink: 0;
+}
+
+.field {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  font-size: var(--text-sm);
+  font-family: var(--font-body);
+  line-height: var(--line-height-base);
+}
+
+.hint {
+  font-size: var(--text-xs);
+  line-height: var(--line-height-base);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 1024px) {
+  .row {
+    --notepad-w: 15rem;
+  }
+}
+
+/* Tablets and phones: a strip above the table, so the hand keeps the bottom
+   edge and the board keeps the full width. */
+@media (max-width: 768px) {
+  .row {
+    flex-direction: column;
+  }
+
+  .panel {
+    flex: 0 0 var(--notepad-h);
+    order: 0;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Phones lower --font-scale; one step up keeps the notes readable. */
+  .field {
+    font-size: var(--text-base);
+  }
+}
+
+/* Touch screens: 44px target for the close button. */
+@media (pointer: coarse) {
+  .close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

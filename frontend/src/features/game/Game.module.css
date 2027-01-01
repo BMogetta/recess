@@ -67,10 +67,13 @@
 }
 
 /* Board wrapper — takes the remaining vertical space left by the top bar so
-   the game renderer never pushes the hand off the viewport. */
+   the game renderer never pushes the hand off the viewport. It sits in the
+   notepad row (ui/notepad), which stretches it to that height. */
 .boardWrapper {
   flex: 1;
   min-height: 0;
+  /* Shares a row with the notepad, which takes its width from here. */
+  min-width: 0;
   display: flex;
   justify-content: center;
   overflow: auto;

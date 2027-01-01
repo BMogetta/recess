@@ -16,6 +16,7 @@ import { CARD_HAND_NAV_SHORTCUTS, HAND_HOTKEYS } from '@/ui/cards'
 import {
   findBindingConflicts,
   GLOBAL_FIXED_SHORTCUTS,
+  GLOBAL_HOTKEYS,
   NAMED_KEYS,
   scopesOverlap,
   useShortcutsHelp,
@@ -199,7 +200,9 @@ describe('ShortcutsOverlay', () => {
     await openFor('borderwatch')
     const general = screen.getByTestId('shortcuts-general')
     expect(within(general).getAllByRole('term')).toHaveLength(
-      Object.keys(GAME_SHORTCUTS).length > 0 ? 4 + GLOBAL_FIXED_SHORTCUTS.length : 0,
+      Object.keys(GAME_SHORTCUTS).length > 0
+        ? Object.keys(GLOBAL_HOTKEYS).length + GLOBAL_FIXED_SHORTCUTS.length
+        : 0,
     )
     expect(within(general).getByText('Open or close your messages')).toBeInTheDocument()
     const stage = screen.getByTestId('shortcuts-stage')
@@ -296,8 +299,8 @@ describe('keyboard settings', () => {
       'Already used by "Open or close the friends list" (General)',
     )
     expect(useSettingsStore.getState().settings.hotkeys).toEqual({})
-    await user.keyboard('n')
-    expect(useSettingsStore.getState().settings.hotkeys).toEqual({ 'global.chat': 'N' })
+    await user.keyboard('m')
+    expect(useSettingsStore.getState().settings.hotkeys).toEqual({ 'global.chat': 'M' })
     expect(screen.queryByTestId('hotkey-error-global.chat')).not.toBeInTheDocument()
   })
 

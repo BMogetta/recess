@@ -23,6 +23,8 @@ interface Props {
   slotRef?: (el: HTMLElement | null) => void
   /** The quick reaction picker; absent for spectators and while paused. */
   reactions?: ReactNode
+  /** The private notepad toggle; absent while the board is not on screen. */
+  notepad?: ReactNode
 }
 
 /**
@@ -52,6 +54,7 @@ export function GameTopBar({
   onTimerWarning,
   slotRef,
   reactions,
+  notepad,
 }: Props) {
   const { t } = useTranslation()
 
@@ -91,6 +94,7 @@ export function GameTopBar({
 
       <div className={styles.actions}>
         {reactions}
+        {notepad}
         <ShortcutsButton gameId={gameId} />
         {canPause && (
           <button
