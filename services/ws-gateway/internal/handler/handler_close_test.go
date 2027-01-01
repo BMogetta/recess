@@ -55,6 +55,11 @@ func connectAndSubscribeVis(t *testing.T, gc gamev1.GameServiceClient, ps *prese
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
+	// The cleanup also keeps the socket reachable until the test ends. A
+	// caller that drops the returned conn would otherwise let the garbage
+	// collector close it (net.Conn finalizer), and the server would publish
+	// an offline event the test did not ask for.
+	t.Cleanup(func() { _ = conn.Close() })
 	if err := conn.WriteJSON(map[string]string{"action": "subscribe_room", "room_id": roomID.String()}); err != nil {
 		t.Fatalf("subscribe: %v", err)
 	}
