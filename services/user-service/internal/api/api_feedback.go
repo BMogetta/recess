@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -116,7 +117,8 @@ func (b createFeedbackBody) params(sender uuid.UUID) (store.CreateFeedbackParams
 	if !feedbackCategories[b.Category] {
 		return store.CreateFeedbackParams{}, "invalid category"
 	}
-	if b.Description == "" || utf8.RuneCountInString(b.Description) > maxFeedbackDescription {
+	description := strings.TrimSpace(b.Description)
+	if description == "" || utf8.RuneCountInString(description) > maxFeedbackDescription {
 		return store.CreateFeedbackParams{}, "invalid description"
 	}
 	if len(b.AppVersion) > maxFeedbackAppVersion || !appVersionPattern.MatchString(b.AppVersion) {
@@ -128,7 +130,7 @@ func (b createFeedbackBody) params(sender uuid.UUID) (store.CreateFeedbackParams
 	p := store.CreateFeedbackParams{
 		PlayerID:    sender,
 		Category:    b.Category,
-		Description: b.Description,
+		Description: description,
 		AppVersion:  b.AppVersion,
 		Route:       b.Route,
 	}

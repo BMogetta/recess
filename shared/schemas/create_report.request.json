@@ -5,8 +5,23 @@
   "type": "object",
   "properties": {
     "reported_id": { "type": "string", "minLength": 1 },
-    "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "context": {}
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "\\S",
+      "description": "Stored trimmed; a reason of only whitespace is refused."
+    },
+    "context": {
+      "description": "Where the report came from: a flat object of at most 16 short keys mapped to short strings, numbers or booleans (for example a room id). The handler also caps it at 2 KiB.",
+      "type": ["object", "null"],
+      "maxProperties": 16,
+      "propertyNames": { "minLength": 1, "maxLength": 32 },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean"],
+        "maxLength": 200
+      }
+    }
   },
   "required": ["reported_id", "reason"]
 }

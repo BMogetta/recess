@@ -122,6 +122,11 @@ func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFun
 			return
 		}
 
+		role, _ := sharedmw.RoleFromContext(r.Context())
+		if !hasRole(string(role), sharedmw.RoleManager) {
+			redactHidden(messages)
+		}
+
 		total, err := st.CountRoomMessages(r.Context(), roomID)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to count messages")
@@ -133,6 +138,18 @@ func handleGetRoomMessages(st store.Store, avatars AvatarSource) http.HandlerFun
 			"total":    total,
 			"has_more": hasMore,
 		})
+	}
+}
+
+// redactHidden blanks the content and GIF of messages a moderator hid, so a
+// regular participant's history only says a message was there. Managers, who
+// review hidden messages, keep them.
+func redactHidden(messages []store.RoomMessage) {
+	for i := range messages {
+		if messages[i].Hidden {
+			messages[i].Content = ""
+			messages[i].Gif = nil
+		}
 	}
 }
 

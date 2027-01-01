@@ -345,7 +345,8 @@ whose visibility it cannot determine (see "WebSocket Gateway" in
 
 **CanInviteToGame.** The server-side gate for game invites, owned by
 user-service because it holds both inputs: friendships and the invitee's
-`allow_game_invites` setting (`anyone` by default, or `friends_only`).
+`allow_game_invites` setting (`anyone` by default, or `friends_only`;
+any other stored value behaves as `friends_only`).
 Request: `inviter_id`, `invitee_id` (invalid or equal IDs return
 `InvalidArgument`). Response: `allowed`, and `reason` when refused:
 `blocked` (a block in either direction, whatever the setting) or
@@ -361,7 +362,7 @@ before the first invite does.
 **CanSendDirectMessage.** The server-side gate for direct messages, owned
 by user-service because it holds every input: friendships, blocks and the
 recipient's `allow_dms` setting (`anyone` by default, `friends_only` or
-`nobody`; any other stored value behaves as `anyone`). Request:
+`nobody`; any other stored value behaves as `nobody`). Request:
 `sender_id`, `recipient_id` (invalid or equal IDs return
 `InvalidArgument`). Response: `allowed`, and `reason` when refused:
 `blocked` (a block in either direction, whatever the setting), `nobody`
