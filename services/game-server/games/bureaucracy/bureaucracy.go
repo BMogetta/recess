@@ -334,19 +334,21 @@ func (w *wireState) end(loser, reason string) {
 	}
 }
 
-// timeoutAction is the action the turn timer plays for p (section 10): the
-// lowest card of the hand to the next seat, declaring a type drawn from the
-// game seed (a fixed truthful declaration would tell every player the
-// verdict); a verdict of true; a pass to the next uninvolved seat with the
-// same declaration.
+// timeoutAction is the action the turn timer plays for p (section 10): a
+// card of the hand to the next seat, declaring a type, both drawn from the
+// game seed (a fixed card would follow id order and so type order, and a
+// fixed truthful declaration would tell every player the verdict); a
+// verdict of true; a pass to the next uninvolved seat with the same
+// declaration.
 func (w *wireState) timeoutAction(p string) action {
 	switch w.Phase {
 	case phaseOffer:
 		if len(w.Hands[p]) == 0 {
 			return action{kind: ActionTimeout}
 		}
-		c := slices.MinFunc(w.Hands[p], func(a, b wireCard) int { return a.ID - b.ID })
-		rng := rand.New(rand.NewSource(w.GameSeed + int64(w.RoundsPlayed)*deckSize + int64(c.ID)))
+		hand := w.Hands[p]
+		rng := rand.New(rand.NewSource(w.GameSeed + int64(w.RoundsPlayed)))
+		c := hand[rng.Intn(len(hand))]
 		declared := typeNames[rng.Intn(numTypes)]
 		return action{kind: ActionOffer, cardID: c.ID, to: seatsAfter(w.Players, p)[0], declared: declared}
 	case phasePassOn:
