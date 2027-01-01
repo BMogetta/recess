@@ -33,7 +33,7 @@ func TestRoleCannotTouchOtherTables(t *testing.T) {
 		`SELECT 1 FROM direct_messages`,
 		`SELECT 1 FROM notifications`,
 		`SELECT 1 FROM refresh_tokens`,
-		`SELECT 1 FROM oauth_identities`,
+		`UPDATE oauth_identities SET email = email`,
 		`SELECT 1 FROM ratings.ratings`,
 		`INSERT INTO players (username) VALUES ('x')`,
 		`DELETE FROM players`,

@@ -1455,7 +1455,7 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 		t.Errorf("expected 1 email, got %d", len(emails))
 	}
 
-	if err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer, auditBy(inviter)); err != nil {
+	if _, err := env.store.RemoveAllowedEmail(ctx, "new@example.com", store.RolePlayer, auditBy(inviter)); err != nil {
 		t.Fatalf("RemoveAllowedEmail: %v", err)
 	}
 
@@ -1490,7 +1490,7 @@ func TestAllowedEmails_CaseInsensitive(t *testing.T) {
 	if len(emails) != 1 {
 		t.Fatalf("expected 1 entry, got %+v", emails)
 	}
-	if err := env.store.RemoveAllowedEmail(ctx, "  bob@EXAMPLE.com", store.RolePlayer, auditBy(inviter)); err != nil {
+	if _, err := env.store.RemoveAllowedEmail(ctx, "  bob@EXAMPLE.com", store.RolePlayer, auditBy(inviter)); err != nil {
 		t.Fatalf("RemoveAllowedEmail: %v", err)
 	}
 	if emails, _ := env.store.ListAllowedEmails(ctx); len(emails) != 0 {
@@ -1552,9 +1552,105 @@ func TestMigrationNormalizesAllowedEmails(t *testing.T) {
 	}
 }
 
+// Removing an invite revokes every active family of the player whose GitHub
+// identity has that email (compared without case), in the same
+// transaction, and leaves other players' families alone.
+func TestRemoveAllowedEmail_RevokesHolderSessions(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	inviter := env.seedPlayer(t, "admin")
+	holder := env.seedPlayer(t, "holder")
+	other := env.seedPlayer(t, "other")
+	for _, p := range []struct {
+		id    uuid.UUID
+		email string
+	}{{holder, "Holder@Example.com"}, {other, "other@example.com"}} {
+		if _, err := env.pool.Exec(ctx,
+			`INSERT INTO oauth_identities (player_id, provider, provider_id, email)
+			 VALUES ($1, 'github', $2, $3)`, p.id, p.id.String(), p.email,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	family := func(player uuid.UUID, revoked bool) uuid.UUID {
+		t.Helper()
+		var id uuid.UUID
+		if err := env.pool.QueryRow(ctx,
+			`INSERT INTO player_sessions (player_id, expires_at, revoked_at)
+			 VALUES ($1, NOW() + INTERVAL '1 day', CASE WHEN $2 THEN NOW() END)
+			 RETURNING id`, player, revoked,
+		).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a, b := family(holder, false), family(holder, false)
+	family(holder, true) // already revoked: not reported again
+	otherFam := family(other, false)
+	if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "holder@example.com", Role: store.RolePlayer, InvitedBy: &inviter,
+	}, auditBy(inviter)); err != nil {
+		t.Fatal(err)
+	}
+
+	revoked, err := env.store.RemoveAllowedEmail(ctx, "holder@example.com", store.RolePlayer, auditBy(inviter))
+	if err != nil {
+		t.Fatalf("RemoveAllowedEmail: %v", err)
+	}
+	if len(revoked) != 1 || revoked[0].PlayerID != holder {
+		t.Fatalf("revoked = %+v, want the holder's families", revoked)
+	}
+	got := revoked[0].SessionIDs
+	if len(got) != 2 || !slices.Contains(got, a) || !slices.Contains(got, b) {
+		t.Errorf("revoked families = %v, want %s and %s", got, a, b)
+	}
+	var reason string
+	if err := env.pool.QueryRow(ctx,
+		`SELECT revoked_reason FROM player_sessions WHERE id = $1`, a,
+	).Scan(&reason); err != nil || reason != "invite_removed" {
+		t.Errorf("revoked_reason = %q (%v), want invite_removed", reason, err)
+	}
+	var otherActive bool
+	if err := env.pool.QueryRow(ctx,
+		`SELECT revoked_at IS NULL FROM player_sessions WHERE id = $1`, otherFam,
+	).Scan(&otherActive); err != nil || !otherActive {
+		t.Errorf("another player's family was revoked (active=%v err=%v)", otherActive, err)
+	}
+}
+
+// A failed revocation rolls the removal back: the invite never disappears
+// while its holder stays signed in.
+func TestRemoveAllowedEmail_RevocationFailureKeepsInvite(t *testing.T) {
+	for name, revoke := range map[string]string{
+		"lock players":    `REVOKE SELECT ON oauth_identities FROM svc_user`,
+		"revoke sessions": `REVOKE UPDATE ON player_sessions FROM svc_user`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newTestEnv(t)
+			ctx := context.Background()
+			inviter := env.seedPlayer(t, "admin")
+			if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+				Email: "kept@example.com", Role: store.RolePlayer, InvitedBy: &inviter,
+			}, auditBy(inviter)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := env.pool.Exec(ctx, revoke); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := env.store.RemoveAllowedEmail(ctx, "kept@example.com", store.RolePlayer, auditBy(inviter)); err == nil {
+				t.Fatal("expected an error")
+			}
+			if emails, _ := env.store.ListAllowedEmails(ctx); len(emails) != 1 {
+				t.Errorf("the invite must stay after a failed revocation, got %+v", emails)
+			}
+		})
+	}
+}
+
 func TestRemoveAllowedEmailNotFound(t *testing.T) {
 	env := newTestEnv(t)
-	err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner, auditBy(uuid.New()))
+	_, err := env.store.RemoveAllowedEmail(context.Background(), "nonexistent@example.com", store.RoleOwner, auditBy(uuid.New()))
 	if !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("expected ErrNotFound, got %v", err)
 	}
@@ -1578,14 +1674,14 @@ func TestAllowedEmails_RoleCeiling(t *testing.T) {
 	if !errors.Is(err, store.ErrForbidden) {
 		t.Fatalf("rewrite: expected ErrForbidden, got %v", err)
 	}
-	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer, auditBy(inviter)); !errors.Is(err, store.ErrForbidden) {
+	if _, err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RolePlayer, auditBy(inviter)); !errors.Is(err, store.ErrForbidden) {
 		t.Fatalf("remove: expected ErrForbidden, got %v", err)
 	}
 	emails, _ := env.store.ListAllowedEmails(ctx)
 	if len(emails) != 1 || emails[0].Role != store.RoleOwner {
 		t.Fatalf("entry changed: %+v", emails)
 	}
-	if err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner, auditBy(inviter)); err != nil {
+	if _, err := env.store.RemoveAllowedEmail(ctx, "owner@example.com", store.RoleOwner, auditBy(inviter)); err != nil {
 		t.Fatalf("owner remove: %v", err)
 	}
 }

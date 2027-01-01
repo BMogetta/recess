@@ -162,7 +162,11 @@ func manageableRole(role string) store.PlayerRole {
 }
 
 // DELETE /api/v1/admin/allowed-emails/{email}
-func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
+//
+// Removing an invite locks its holder out: the store revokes the families of
+// the players signed in with that email, and they are announced here so
+// their access tokens stop working and their sockets close at once.
+func handleRemoveAllowedEmail(st store.Store, pub *Publisher) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		email := normalizeEmail(chi.URLParam(r, "email"))
 		if email == "" {
@@ -170,7 +174,7 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			return
 		}
 		callerID, _ := sharedmw.PlayerIDFromContext(r.Context())
-		err := st.RemoveAllowedEmail(r.Context(), email, manageableRole(callerRole(r.Context())), store.AuditEntry{
+		revoked, err := st.RemoveAllowedEmail(r.Context(), email, manageableRole(callerRole(r.Context())), store.AuditEntry{
 			ActorID:    callerID,
 			Action:     audit.ActionEmailRemoved,
 			TargetType: "allowed_email",
@@ -189,6 +193,9 @@ func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 			return
 		}
 		sharedmw.MarkAuditRecorded(r.Context())
+		for _, rs := range revoked {
+			pub.PublishSessionsRevoked(r.Context(), rs.PlayerID, rs.SessionIDs, "invite_removed")
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

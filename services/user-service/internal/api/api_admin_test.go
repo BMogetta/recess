@@ -503,6 +503,50 @@ func TestSetPlayerRole_RevokesTargetSessions(t *testing.T) {
 	}
 }
 
+// Removing an invite denylists the families the store revoked and publishes
+// player.session.revoked for each, so the player's open sockets close.
+func TestRemoveAllowedEmail_AnnouncesRevokedSessions(t *testing.T) {
+	rdb, _ := testutil.NewTestRedis(t)
+	ctx := context.Background()
+	sub := rdb.Subscribe(ctx, channelSessionRevoked)
+	defer sub.Close()
+	if _, err := sub.Receive(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	st := newMockStore()
+	router := NewRouter(st, NewPublisher(rdb, nil), func(next http.Handler) http.Handler { return next }, nil, nil)
+	manager := st.addPlayer(store.RoleManager)
+	if _, err := st.AddAllowedEmail(ctx, store.AddAllowedEmailParams{Email: "gone@test.com", Role: store.RolePlayer}, store.AuditEntry{}); err != nil {
+		t.Fatal(err)
+	}
+	target, fam := uuid.New(), uuid.New()
+	st.inviteSessions = map[string][]store.RevokedSessions{
+		"gone@test.com": {{PlayerID: target, SessionIDs: []uuid.UUID{fam}}},
+	}
+
+	rec := deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/gone@test.com", manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	if ok, err := sharedmw.NewRedisDenylist(rdb).IsRevoked(ctx, fam.String()); err != nil || !ok {
+		t.Errorf("family not denylisted (ok=%v err=%v)", ok, err)
+	}
+	select {
+	case msg := <-sub.Channel():
+		var evt events.PlayerSessionRevoked
+		if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
+			t.Fatal(err)
+		}
+		if evt.PlayerID != target.String() || evt.SessionID != fam.String() || evt.Reason != "invite_removed" {
+			t.Errorf("event = %+v", evt)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for player.session.revoked")
+	}
+}
+
 func TestSetPlayerRole_ManagerForbidden(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)
