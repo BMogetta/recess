@@ -14,8 +14,9 @@ import { HotkeysRoot } from '@/features/shortcuts/HotkeysRoot'
 import { BroadcastBanners } from '@/features/system-status/BroadcastBanners'
 import { SystemBanner } from '@/features/system-status/SystemBanner'
 import alertsStyles from '@/features/system-status/topAlerts.module.css'
-import { auth, playerSettings, wsPlayerUrl } from '@/lib/api'
+import { auth, DEFAULT_SETTINGS, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
+import { clearCachedSettings, loadCachedSettings, saveCachedSettings } from '@/lib/settingsCache'
 import {
   cuesOf,
   listenForButtonSounds,
@@ -26,32 +27,12 @@ import {
   useBackgroundMusic,
 } from '@/lib/sfx'
 import { emitErrorLog } from '@/lib/telemetry'
-import { type ResolvedSettings, useSettingsStore } from '../stores/settingsStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { useSocketStore } from '../stores/socketStore'
 import { useAppStore } from '../stores/store'
 import { GatewayNotices } from '../ui/GatewayNotices'
 import { ToastProvider } from '../ui/Toast'
 import { VersionBadge } from '../ui/VersionBadge'
-
-const SETTINGS_CACHE_KEY = 'tf:settings'
-
-function loadSettingsFromCache(): ResolvedSettings | null {
-  try {
-    const raw = localStorage.getItem(SETTINGS_CACHE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as ResolvedSettings
-  } catch {
-    return null
-  }
-}
-
-function saveSettingsToCache(settings: ResolvedSettings) {
-  try {
-    localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings))
-  } catch {
-    // localStorage may be unavailable in private browsing — fail silently.
-  }
-}
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   override state = { error: null }
@@ -133,6 +114,7 @@ function RootComponent() {
   // next load would refresh straight back in. AppHeader says it failed.
   async function handleLogout(): Promise<boolean> {
     if (!(await auth.logout())) return false
+    clearCachedSettings()
     setPlayer(null)
     window.location.href = '/login'
     return true
@@ -185,23 +167,28 @@ export const Route = createRootRoute({
     const { connectGateway } = useSocketStore.getState()
     const { hydrateSettings, setSettings } = useSettingsStore.getState()
 
-    // Hydrate from localStorage immediately so settings are available
-    // before the first render — avoids a flash of default values.
-    const cached = loadSettingsFromCache()
-    if (cached) setSettings(cached)
-
     try {
       const p = await auth.me()
+      // Until this player's server settings arrive, show the ones cached for
+      // this player on this device, or the defaults: never another player's.
+      // Runs before the first render (the splash covers the wait), so there
+      // is no flash of default values.
+      if (useSettingsStore.getState().hydratedFor !== p.id) {
+        setSettings(loadCachedSettings(p.id) ?? DEFAULT_SETTINGS)
+      }
       setPlayer(p)
       connectGateway(wsPlayerUrl(p.id))
 
       // Fetch fresh settings from the backend in the background.
-      // Non-fatal — cached or default values remain on failure.
+      // Non-fatal: cached or default values remain on failure, and changes
+      // stay local until a later load succeeds.
       playerSettings
         .get(p.id)
         .then(raw => {
+          // Dropped when another player signed in while it was in flight.
+          if (useAppStore.getState().player?.id !== p.id) return
           hydrateSettings(raw)
-          saveSettingsToCache(useSettingsStore.getState().settings)
+          saveCachedSettings(p.id, useSettingsStore.getState().settings)
         })
         .catch(() => {})
     } catch {

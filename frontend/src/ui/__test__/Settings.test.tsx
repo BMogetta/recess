@@ -133,7 +133,7 @@ function renderAt(category: string) {
 }
 
 beforeEach(() => {
-  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+  useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS }, hydratedFor: 'player-1' })
   localStorage.clear()
 })
 
@@ -334,7 +334,7 @@ describe('categorySummaries', () => {
 
 describe('keyboard category', () => {
   function renderKeyboard(onClose = vi.fn()) {
-    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS } })
+    useSettingsStore.setState({ settings: { ...DEFAULT_SETTINGS }, hydratedFor: 'player-1' })
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={queryClient}>
@@ -518,7 +518,7 @@ describe('localStorage cache', () => {
     const toggle = screen.getByRole('switch', { name: 'Show Move Hints' })
     fireEvent.click(toggle)
 
-    const cached = localStorage.getItem('tf:settings')
+    const cached = localStorage.getItem('tf:settings:player-1')
     expect(cached).not.toBeNull()
     const parsed = JSON.parse(cached!)
     expect(parsed.show_move_hints).toBe(false)
@@ -562,7 +562,7 @@ describe('preferences', () => {
       fireEvent.change(select, { target: { value: 'medium-dark' } })
     })
     expect(useSettingsStore.getState().settings.emoji_skin_tone).toBe('medium-dark')
-    expect(JSON.parse(localStorage.getItem('tf:settings') ?? '{}').emoji_skin_tone).toBe(
+    expect(JSON.parse(localStorage.getItem('tf:settings:player-1') ?? '{}').emoji_skin_tone).toBe(
       'medium-dark',
     )
     expect(playerSettings.update).toHaveBeenLastCalledWith(
@@ -585,7 +585,7 @@ describe('preferences', () => {
       fireEvent.change(select, { target: { value: 'tabletop' } })
     })
     expect(useSettingsStore.getState().settings.ui_sound_profile).toBe('tabletop')
-    expect(JSON.parse(localStorage.getItem('tf:settings') ?? '{}').ui_sound_profile).toBe(
+    expect(JSON.parse(localStorage.getItem('tf:settings:player-1') ?? '{}').ui_sound_profile).toBe(
       'tabletop',
     )
     expect(playerSettings.update).toHaveBeenLastCalledWith(
