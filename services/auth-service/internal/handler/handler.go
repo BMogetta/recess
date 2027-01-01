@@ -249,7 +249,8 @@ func (h *Handler) HandleGitHubLogin(w http.ResponseWriter, r *http.Request) {
 
 // Sign-in error codes the GitHub callback redirects with (/?error=<code>).
 // The login page explains each one (frontend LOGIN_ERROR_CODES), so a new
-// code needs its message there too.
+// code needs its message there too. shared/testdata/auth/login_error_codes.json
+// lists them for both test suites, which fail until all three agree.
 const (
 	// ErrCodeInvalidState: the state cookie is missing, expired, forged or
 	// does not match (a stale consent page, another browser).

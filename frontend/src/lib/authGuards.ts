@@ -4,7 +4,9 @@ import type { PlayerRole } from './api'
 
 /**
  * Sign-in errors auth-service reports with a redirect to /?error=<code>. The
- * login page explains them, so the redirect to /login keeps the code.
+ * login page explains them, so the redirect to /login keeps the code. Kept
+ * equal to auth-service's list by shared/testdata/auth/login_error_codes.json,
+ * which both test suites check.
  */
 export const LOGIN_ERROR_CODES = [
   'email_not_allowed',

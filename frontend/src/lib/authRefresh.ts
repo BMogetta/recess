@@ -160,7 +160,7 @@ function recentPeerSuccess(startedAt: number): boolean {
  * Answers that can pass on their own: a timeout, the proxy's rate limit and
  * server errors. Any other failure (401, 403) means the session is gone.
  */
-function isTransient(status: number): boolean {
+export function isTransient(status: number): boolean {
   return status === 408 || status === 429 || status >= 500
 }
 
