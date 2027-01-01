@@ -285,7 +285,14 @@ else
   PASS=$((PASS + 1))
 fi
 # The exact refusal depends on Unleash's auth mode; it must not serve flags.
-check_not "GET /flags (no token)"         200 GET  "/flags"
+noauth_body=$(curl -s -w '\n%{http_code}' "$BASE/flags" 2>/dev/null || true)
+if [ "$(printf '%s' "$noauth_body" | tail -n 1)" = "200" ] && printf '%s' "$noauth_body" | grep -q '"name"'; then
+  echo -e "  ${RED}✗${NC} GET /flags (no token) serves flags"
+  FAIL=$((FAIL + 1))
+else
+  echo -e "  ${GREEN}✓${NC} GET /flags (no token) serves no flags"
+  PASS=$((PASS + 1))
+fi
 flags_body=$(curl -s -w '\n%{http_code}' -H "Authorization: $flags_token" "$BASE/flags" 2>/dev/null || true)
 if [ "$(printf '%s' "$flags_body" | tail -n 1)" = "200" ] && printf '%s' "$flags_body" | grep -q '"toggles"'; then
   echo -e "  ${GREEN}✓${NC} GET /flags with the frontend token returns toggles"

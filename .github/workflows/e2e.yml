@@ -416,8 +416,9 @@ jobs:
           fi
 
       # Production routing rules (infra/traefik/config/unleash.yml): only
-      # UNLEASH_HOST routes Unleash. Only traefik is recreated, with ENV and
-      # UNLEASH_HOST set as the production profile sets them, and the same
+      # UNLEASH_HOST routes Unleash. Only traefik and unleash are recreated, with ENV and
+      # UNLEASH_HOST set as the production profile sets them (unleash too:
+      # its Docker router label reads UNLEASH_HOST), and the same
       # script runs again; it reads both values from the container. After
       # Playwright because the flag specs rely on unleash.localhost.
       - name: Routing check (production rules)
@@ -427,11 +428,7 @@ jobs:
           UNLEASH_HOST: unleash.routing-check.test
           TRAEFIK_HTTPS_BIND: 127.0.0.1:58443
         run: |
-          docker compose -f docker-compose.yml --profile app up -d --no-deps --no-build --force-recreate traefik
-          for i in $(seq 1 30); do
-            curl -sf -o /dev/null http://127.0.0.1:59090/api/http/routers && break
-            sleep 1
-          done
+          docker compose -f docker-compose.yml --profile app up -d --no-deps --no-build --force-recreate --wait traefik unleash
           make test-routing
 
       # Every service runs as its own Redis ACL user (shared/redis-keymap.md).
