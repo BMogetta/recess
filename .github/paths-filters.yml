@@ -14,6 +14,7 @@
 
 game-server:
   - 'services/game-server/**'
+  - 'shared/grpcclient/**'
   - 'shared/clientip/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
@@ -75,6 +76,7 @@ auth-service:
 
 user-service:
   - 'services/user-service/**'
+  - 'shared/grpcclient/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
@@ -105,6 +107,7 @@ user-service:
 
 chat-service:
   - 'services/chat-service/**'
+  - 'shared/grpcclient/**'
   - 'shared/avatar/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
@@ -132,6 +135,7 @@ chat-service:
 
 rating-service:
   - 'services/rating-service/**'
+  - 'shared/grpcclient/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/avatar/**'
@@ -161,6 +165,7 @@ rating-service:
 
 match-service:
   - 'services/match-service/**'
+  - 'shared/grpcclient/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'
@@ -192,6 +197,7 @@ match-service:
 
 notification-service:
   - 'services/notification-service/**'
+  - 'shared/grpcclient/**'
   - 'shared/deadletter/**'
   - 'shared/proto/deadletter/v1/**'
   - 'shared/config/**'
@@ -219,6 +225,7 @@ notification-service:
 
 ws-gateway:
   - 'services/ws-gateway/**'
+  - 'shared/grpcclient/**'
   - 'shared/config/**'
   - 'shared/featureflags/**'
   - 'shared/health/**'
