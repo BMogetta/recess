@@ -26,6 +26,7 @@ import (
 // the move events are recorded as the runtime records them.
 type redactionFixture struct {
 	router    http.Handler
+	store     *fakeStore
 	sessionID uuid.UUID
 	seats     []uuid.UUID
 }
@@ -132,7 +133,7 @@ func newRedactionFixture(t *testing.T) redactionFixture {
 	if err := s.FinishSession(ctx, session.ID); err != nil {
 		t.Fatalf("finish session: %v", err)
 	}
-	return redactionFixture{router: router, sessionID: session.ID, seats: seats}
+	return redactionFixture{router: router, store: s, sessionID: session.ID, seats: seats}
 }
 
 func (f redactionFixture) get(t *testing.T, path string, caller uuid.UUID) []byte {
@@ -253,6 +254,24 @@ func TestFinishedRedaction_SessionHidesLostTiles(t *testing.T) {
 		// Seat 1 is the last appraiser: its own view named the tile it lost
 		// while the game ran.
 		assertNoFinishedSecret(t, "session state", resp.State.Data)
+	}
+}
+
+func TestFinishedRedaction_UndecodableStateIsDropped(t *testing.T) {
+	f := newRedactionFixture(t)
+	if _, err := f.store.RecordMove(context.Background(), store.RecordMoveParams{
+		SessionID: f.sessionID, PlayerID: f.seats[0], Payload: []byte(`{}`), StateAfter: []byte(`not json`), MoveNumber: 16,
+	}); err != nil {
+		t.Fatalf("record move: %v", err)
+	}
+	var moves []struct {
+		StateAfter *string `json:"state_after"`
+	}
+	if err := json.Unmarshal(f.get(t, "/history", f.seats[0]), &moves); err != nil || len(moves) != 16 {
+		t.Fatalf("decode history: %v (len %d)", err, len(moves))
+	}
+	if moves[15].StateAfter != nil {
+		t.Errorf("an undecodable finished state must be dropped, got %q", *moves[15].StateAfter)
 	}
 }
 
