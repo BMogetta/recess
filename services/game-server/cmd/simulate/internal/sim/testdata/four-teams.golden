@@ -1,0 +1,20 @@
+Starting simulation...
+Mode: 2v2 x4 teams | 40 players | 600 matches | noise=150
+
+=== Simulation Report ===
+Players: 40 | Matches: 600 | Mode: 2v2 x4 teams
+Noise factor: 150
+Elapsed: 0s
+
+MMR Error  — avg: 102.0  median: 106.0  max: 227.0
+Rating σ   — 227.9  (true skill σ = 300.0)
+Match quality avg: 0.874
+Win-rate by true-skill quartile: Q1=0.21  Q2=0.22  Q3=0.25  Q4=0.32
+Convergence (avg MMR error every 100 matches):
+    100 matches: 153.7
+    200 matches: 123.0
+    300 matches: 116.4
+    400 matches: 108.3
+    500 matches: 103.0
+    600 matches: 102.0
+
