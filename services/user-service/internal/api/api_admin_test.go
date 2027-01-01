@@ -287,6 +287,52 @@ func TestRemoveAllowedEmail(t *testing.T) {
 	}
 }
 
+// Invites are stored and removed trimmed and lowercased, whatever the admin
+// typed, and the audit log names the stored form.
+func TestAllowedEmails_NormalizeCaseAndSpaces(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+
+	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
+		"email": "  Alice@Example.COM ",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("add: expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := st.allowedEmails["alice@example.com"]; !ok {
+		t.Fatalf("stored emails = %v, want alice@example.com", st.allowedEmails)
+	}
+
+	rec = deleteJSONAs(t, router, "/api/v1/admin/allowed-emails/ALICE@example.com", manager, sharedmw.RoleManager)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("remove: expected 204, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(st.allowedEmails) != 0 {
+		t.Fatalf("entry not removed: %v", st.allowedEmails)
+	}
+	if len(st.auditLogs) != 2 {
+		t.Fatalf("audit logs = %d, want 2", len(st.auditLogs))
+	}
+	for _, l := range st.auditLogs {
+		if l.TargetID != "alice@example.com" {
+			t.Errorf("audit target = %q, want alice@example.com", l.TargetID)
+		}
+	}
+}
+
+func TestAddAllowedEmail_BlankEmail(t *testing.T) {
+	st := newMockStore()
+	router := newTestRouter(st)
+	manager := st.addPlayer(store.RoleManager)
+	rec := postJSONAs(t, router, "/api/v1/admin/allowed-emails", manager, sharedmw.RoleManager, map[string]any{
+		"email": "   ",
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestRemoveAllowedEmail_NotFound(t *testing.T) {
 	st := newMockStore()
 	router := newTestRouter(st)

@@ -46,13 +46,15 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.pool.Ping(ctx)
 }
 
-// IsEmailAllowed checks whether the given email is in the allowed_emails table.
+// IsEmailAllowed checks whether the given email is in the allowed_emails
+// table. Entries are stored trimmed and lowercased (user-service and
+// migration 036), so the lookup normalizes the same way.
 func (s *Store) IsEmailAllowed(ctx context.Context, email string) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx,
 		`SELECT EXISTS(
 			SELECT 1 FROM allowed_emails
-			WHERE email = $1
+			WHERE email = lower(btrim($1))
 			AND (expires_at IS NULL OR expires_at > NOW())
 		)`, email,
 	).Scan(&exists)
@@ -84,7 +86,7 @@ func (s *Store) UpsertOAuthIdentity(ctx context.Context, params handler.UpsertOA
 		// First login — create player then identity.
 		var initialRole string
 		err = tx.QueryRow(ctx,
-			`SELECT role FROM allowed_emails WHERE email = $1`,
+			`SELECT role FROM allowed_emails WHERE email = lower(btrim($1))`,
 			params.Email,
 		).Scan(&initialRole)
 		if err != nil {

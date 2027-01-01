@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/avatar"
@@ -1460,6 +1462,93 @@ func TestAllowedEmailsCRUD(t *testing.T) {
 	emails, _ = env.store.ListAllowedEmails(ctx)
 	if len(emails) != 0 {
 		t.Error("expected 0 emails after removal")
+	}
+}
+
+// Entries are stored trimmed and lowercased, so a differently typed add
+// rewrites the same entry and a differently typed remove finds it.
+func TestAllowedEmails_CaseInsensitive(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	inviter := env.seedPlayer(t, "admin")
+
+	added, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: " Bob@Example.COM ", Role: store.RolePlayer, InvitedBy: &inviter,
+	}, auditBy(inviter))
+	if err != nil {
+		t.Fatalf("AddAllowedEmail: %v", err)
+	}
+	if added.Email != "bob@example.com" {
+		t.Errorf("stored %q, want bob@example.com", added.Email)
+	}
+	if _, err := env.store.AddAllowedEmail(ctx, store.AddAllowedEmailParams{
+		Email: "BOB@example.com", Role: store.RolePlayer, InvitedBy: &inviter,
+	}, auditBy(inviter)); err != nil {
+		t.Fatalf("re-add: %v", err)
+	}
+	emails, _ := env.store.ListAllowedEmails(ctx)
+	if len(emails) != 1 {
+		t.Fatalf("expected 1 entry, got %+v", emails)
+	}
+	if err := env.store.RemoveAllowedEmail(ctx, "  bob@EXAMPLE.com", store.RolePlayer, auditBy(inviter)); err != nil {
+		t.Fatalf("RemoveAllowedEmail: %v", err)
+	}
+	if emails, _ := env.store.ListAllowedEmails(ctx); len(emails) != 0 {
+		t.Errorf("expected 0 entries, got %+v", emails)
+	}
+}
+
+// Migration 036 lowercases and trims existing entries and keeps one row per
+// address: the highest role, then no expiry over a later one.
+func TestMigrationNormalizesAllowedEmails(t *testing.T) {
+	var before []testutil.Migration
+	for _, m := range testutil.AllMigrations(t) {
+		if m == testutil.MigrationNormalizeEmails {
+			break
+		}
+		before = append(before, m)
+	}
+	dsn := testutil.NewTestDB(t, before...)
+	env := newTestEnvFromDSN(t, dsn)
+	ctx := context.Background()
+
+	if _, err := env.pool.Exec(ctx,
+		`INSERT INTO allowed_emails (email, role, expires_at) VALUES
+		    ('Dana@Example.com', 'player', NULL),
+		    (' dana@example.com', 'manager', NOW() + INTERVAL '1 day'),
+		    ('DANA@EXAMPLE.COM ', 'manager', NULL),
+		    ('Eve@Example.com', 'player', NOW() + INTERVAL '1 day'),
+		    ('eve@example.com', 'player', NULL),
+		    ('frank@example.com', 'owner', NULL)`,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	testutil.ApplyMigration(t, dsn, testutil.MigrationNormalizeEmails)
+
+	rows, err := env.pool.Query(ctx,
+		`SELECT email, role::text, expires_at IS NULL FROM allowed_emails ORDER BY email`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type entry struct {
+		email, role string
+		noExpiry    bool
+	}
+	got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (entry, error) {
+		var e entry
+		return e, r.Scan(&e.email, &e.role, &e.noExpiry)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []entry{
+		{"dana@example.com", "manager", true},
+		{"eve@example.com", "player", true},
+		{"frank@example.com", "owner", true},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("entries = %+v, want %+v", got, want)
 	}
 }
 

@@ -198,7 +198,8 @@ func (s *pgStore) ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
 }
 
 // AddAllowedEmail inserts or rewrites an entry and records audit in the same
-// transaction.
+// transaction. The email is stored trimmed and lowercased, the form
+// auth-service looks up, so invites match regardless of case.
 func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams, audit AuditEntry) (AllowedEmail, error) {
 	if params.MaxRole == "" {
 		params.MaxRole = RolePlayer
@@ -210,7 +211,7 @@ func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailPar
 	defer func() { _ = tx.Rollback(ctx) }()
 	row := tx.QueryRow(ctx,
 		`INSERT INTO allowed_emails (email, role, invited_by)
-		 VALUES ($1, $2, $3)
+		 VALUES (lower(btrim($1)), $2, $3)
 		 ON CONFLICT (email) DO UPDATE
 		   SET role       = EXCLUDED.role,
 		       invited_by = EXCLUDED.invited_by
@@ -236,7 +237,8 @@ func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailPar
 	return e, nil
 }
 
-// RemoveAllowedEmail deletes an entry whose role is at most maxRole. It
+// RemoveAllowedEmail deletes an entry whose role is at most maxRole, matching
+// the email trimmed and lowercased like AddAllowedEmail stores it. It
 // returns ErrNotFound when there is no such email and ErrForbidden when the
 // entry outranks maxRole: removing an owner's entry would lock them out of
 // GitHub login. audit commits with the removal.
@@ -247,7 +249,7 @@ func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	tag, err := tx.Exec(ctx,
-		`DELETE FROM allowed_emails WHERE email = $1 AND role <= $2::player_role`,
+		`DELETE FROM allowed_emails WHERE email = lower(btrim($1)) AND role <= $2::player_role`,
 		email, maxRole,
 	)
 	if err != nil {
@@ -264,7 +266,7 @@ func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole 
 	}
 	var exists bool
 	if err := tx.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = $1)`, email,
+		`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = lower(btrim($1)))`, email,
 	).Scan(&exists); err != nil {
 		return fmt.Errorf("RemoveAllowedEmail: %w", err)
 	}

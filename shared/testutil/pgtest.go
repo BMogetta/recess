@@ -67,6 +67,7 @@ const (
 	MigrationSoloSessions        Migration = "031_solo_sessions.up.sql"
 	MigrationOneActiveSession    Migration = "033_one_active_session_per_room.up.sql"
 	MigrationResultsLoser        Migration = "035_game_results_loser.up.sql"
+	MigrationNormalizeEmails     Migration = "036_normalize_allowed_emails.up.sql"
 )
 
 // AllMigrations returns every *.up.sql migration in version order: the full
