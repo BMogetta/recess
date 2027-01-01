@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/recess/services/user-service/internal/store"
+	apierrors "github.com/recess/shared/errors"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -39,6 +41,24 @@ func TestGetProfile(t *testing.T) {
 
 func TestGetProfile_NotFound(t *testing.T) {
 	st := newMockStore()
+	router := newTestRouter(st)
+
+	playerID := uuid.New()
+	path := fmt.Sprintf("/api/v1/players/%s/profile", playerID)
+	rec := getJSONAs(t, router, path, playerID, sharedmw.RolePlayer)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if body := decodeResponse[map[string]string](t, rec); body["error"] != apierrors.NotFound {
+		t.Errorf("error = %q, want %q", body["error"], apierrors.NotFound)
+	}
+}
+
+// A store failure other than not found is still a 500.
+func TestGetProfile_StoreError(t *testing.T) {
+	st := newMockStore()
+	st.profileErr = errors.New("db down")
 	router := newTestRouter(st)
 
 	playerID := uuid.New()

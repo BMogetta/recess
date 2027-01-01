@@ -52,7 +52,7 @@ func (s *pgStore) GetProfile(ctx context.Context, playerID uuid.UUID) (PlayerPro
 		&p.FavoriteGame, &p.Title, &p.BannerColor, &p.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Caller navigated to a player that does not exist (or is soft-deleted).
-		return PlayerProfile{}, fmt.Errorf("player not found")
+		return PlayerProfile{}, ErrNotFound
 	}
 	if err != nil {
 		return PlayerProfile{}, err

@@ -10,6 +10,7 @@ import (
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/achievements"
 	"github.com/recess/shared/avatar"
+	apierrors "github.com/recess/shared/errors"
 	sharedmw "github.com/recess/shared/middleware"
 )
 
@@ -24,7 +25,12 @@ func handleGetProfile(st store.Store) http.HandlerFunc {
 			return
 		}
 		profile, err := st.GetProfile(r.Context(), playerID)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, apierrors.NotFound)
+			return
+		}
 		if err != nil {
+			slog.ErrorContext(r.Context(), "get profile", "player_id", playerID, "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to get profile")
 			return
 		}

@@ -32,6 +32,8 @@ type mockStore struct {
 	// roleErr and issueBanErr make GetPlayerRole and IssueBan fail.
 	roleErr     error
 	issueBanErr error
+	// profileErr makes GetProfile fail.
+	profileErr error
 }
 
 func newMockStore() *mockStore {
@@ -427,6 +429,9 @@ func (m *mockStore) ListReportsByPlayer(_ context.Context, reportedID uuid.UUID)
 func (m *mockStore) GetProfile(_ context.Context, playerID uuid.UUID) (store.PlayerProfile, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.profileErr != nil {
+		return store.PlayerProfile{}, m.profileErr
+	}
 	p, ok := m.profiles[playerID]
 	if !ok {
 		return store.PlayerProfile{}, store.ErrNotFound
