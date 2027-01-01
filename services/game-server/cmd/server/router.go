@@ -5,6 +5,7 @@ import (
 
 	"github.com/recess/game-server/internal/platform/api"
 	"github.com/recess/game-server/internal/platform/ratelimit"
+	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -20,5 +21,6 @@ func newHandler(router http.Handler, limiter *ratelimit.Limiter, flags featurefl
 	}
 	handler = sharedmw.Maintenance(flags,
 		sharedmw.WithAdminExemption(verifier, denylist, api.IsModerationRoute))(handler)
+	handler = sharedmw.RejectNUL(sharedmw.SameOrigin(config.AllowedOrigins())(handler))
 	return health.Mount(handler, ready)
 }

@@ -35,6 +35,7 @@ import (
 
 func main() {
 	health.ExitIfHealthcheck(config.Env("ADDR", ":8081"))
+	config.MustCheckTestMode()
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

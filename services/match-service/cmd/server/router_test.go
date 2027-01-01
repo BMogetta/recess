@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/recess/match-service/internal/api"
+	"github.com/recess/shared/middleware/sameorigintest"
 	"github.com/recess/shared/profiling/profilingtest"
 )
 
@@ -53,5 +54,26 @@ func TestMainRouterTracesWithRoutePattern(t *testing.T) {
 	}
 	if got := spans[0].SpanContext().TraceID().String(); got != "4bf92f3577b34da6a3ce929d0e0e4736" {
 		t.Errorf("trace id = %s, want the incoming one", got)
+	}
+}
+
+// Writes from a page on another origin (a sibling subdomain included) are
+// refused before any handler runs (sharedmw.SameOrigin).
+func TestMainRouterRefusesCrossSiteWrites(t *testing.T) {
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	h := newRouter("match-service-test", nil, http.NotFoundHandler(), api.NewRouter(nil, noopAuth, nil, nil, nil))
+	sameorigintest.AssertRefusesCrossSite(t, h, "/api/v1/queue", "/api/v1/queue/accept")
+	sameorigintest.AssertAllowsSameOrigin(t, h, "/api/v1/queue", "/api/v1/queue/accept")
+}
+
+// A NUL character in the URL is a 400 before any handler runs
+// (sharedmw.RejectNUL).
+func TestMainRouterRejectsNULInURL(t *testing.T) {
+	noopAuth := func(next http.Handler) http.Handler { return next }
+	h := newRouter("match-service-test", nil, http.NotFoundHandler(), api.NewRouter(nil, noopAuth, nil, nil, nil))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/queue?q=a%00b", nil))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400", rec.Code)
 	}
 }

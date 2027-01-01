@@ -31,6 +31,7 @@ import (
 
 func main() {
 	health.ExitIfHealthcheck(config.Env("HTTP_ADDR", ":8086"))
+	config.MustCheckTestMode()
 
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()

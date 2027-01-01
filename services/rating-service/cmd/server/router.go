@@ -8,6 +8,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	httphandler "github.com/recess/rating-service/internal/handler"
+	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -22,6 +23,8 @@ func newRouter(serviceName string, flags featureflags.Checker, ready http.Handle
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
 	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
+	r.Use(sharedmw.SameOrigin(config.AllowedOrigins()))
+	r.Use(sharedmw.RejectNUL)
 	r.Use(sharedmw.Maintenance(flags))
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

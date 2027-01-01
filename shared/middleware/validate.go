@@ -149,6 +149,11 @@ func (h *validatingHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if containsNUL(v) {
+		writeValidationError(w, http.StatusBadRequest, "validation failed", []string{nulMessage})
+		return
+	}
+
 	if err := h.schema.Validate(v); err != nil {
 		var ve *jsonschema.ValidationError
 		if !errors.As(err, &ve) {
