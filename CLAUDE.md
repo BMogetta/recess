@@ -178,6 +178,7 @@ All async events carry an `event_id` UUID for idempotency. Event structs live in
 - `shared/proto/` — Protobuf definitions + generated Go stubs (rating, user, lobby, game)
 - `shared/events/` — Async event structs (Streams payloads, Asynq task payloads, Pub/Sub messages)
 - `shared/streams/` — Redis Streams Producer + Worker (consumer group + claim loop + DLQ)
+- `shared/grpcclient/`: every gRPC client connection is `grpcclient.New(addr)`, never `grpc.NewClient`: it adds otelgrpc, turns off the DNS TXT service config lookup (a hanging lookup held the first call past its deadline) and records calls that fail before name resolution
 - `shared/domain/rating/` — ELO/MMR engine (shared between game-server and rating-service)
 - `shared/domain/matchmaking/` — matchmaker algorithm (shared between match-service and the `services/game-server/cmd/simulate` tool)
 - `shared/middleware/` — JWT auth, OpenTelemetry HTTP middleware, JSON Schema request validation

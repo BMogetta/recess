@@ -14,10 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/shared/avatar"
+	"github.com/recess/shared/grpcclient"
 	userv1 "github.com/recess/shared/proto/user/v1"
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 // Client wraps the generated gRPC client with higher-level methods.
@@ -30,10 +29,7 @@ type Client struct {
 // addr is the host:port of the user-service gRPC server (e.g. "user-service:9082").
 // The connection is not authenticated — internal network only.
 func New(addr string) (*Client, error) {
-	conn, err := grpc.NewClient(addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-	)
+	conn, err := grpcclient.New(addr)
 	if err != nil {
 		return nil, fmt.Errorf("userclient: dial %s: %w", addr, err)
 	}

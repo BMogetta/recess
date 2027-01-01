@@ -22,6 +22,7 @@ import (
 	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/events"
 	"github.com/recess/shared/featureflags"
+	"github.com/recess/shared/grpcclient"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
 	"github.com/recess/shared/profiling"
@@ -32,7 +33,6 @@ import (
 	"github.com/recess/shared/telemetry"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 func main() {
@@ -65,14 +65,9 @@ func main() {
 	rdb := sharedredis.MustConnect(ctx, config.MustEnv("REDIS_URL"))
 	defer func() { _ = rdb.Close() }()
 
-	grpcOpts := []grpc.DialOption{
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-	}
-
 	// --- rating-service gRPC client ------------------------------------------
 	ratingAddr := config.Env("RATING_SERVICE_ADDR", "rating-service:9085")
-	ratingConn, err := grpc.NewClient(ratingAddr, grpcOpts...)
+	ratingConn, err := grpcclient.New(ratingAddr)
 	if err != nil {
 		slog.Error("failed to connect to rating-service", "error", err)
 		panic(err)
@@ -83,7 +78,7 @@ func main() {
 
 	// --- game-server lobby gRPC client ----------------------------------------
 	gameServerAddr := config.Env("GAME_SERVER_ADDR", "game-server:9080")
-	gameConn, err := grpc.NewClient(gameServerAddr, grpcOpts...)
+	gameConn, err := grpcclient.New(gameServerAddr)
 	if err != nil {
 		slog.Error("failed to connect to game-server", "error", err)
 		panic(err)

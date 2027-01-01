@@ -6,10 +6,9 @@ import (
 	"time"
 
 	"github.com/recess/shared/avatar"
+	"github.com/recess/shared/grpcclient"
 	userv1 "github.com/recess/shared/proto/user/v1"
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 const dmPermissionTimeout = 2 * time.Second
@@ -23,10 +22,7 @@ type GRPCUserChecker struct {
 // NewGRPCUserChecker dials the user-service gRPC server and returns a checker.
 // addr is host:port (e.g. "user-service:9082").
 func NewGRPCUserChecker(addr string) (*GRPCUserChecker, error) {
-	conn, err := grpc.NewClient(addr,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-	)
+	conn, err := grpcclient.New(addr)
 	if err != nil {
 		return nil, fmt.Errorf("user checker: dial %s: %w", addr, err)
 	}

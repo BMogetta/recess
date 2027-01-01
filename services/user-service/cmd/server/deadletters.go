@@ -4,9 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/hibiken/asynq"
-	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/recess/services/user-service/internal/api"
 	"github.com/recess/services/user-service/internal/consumer"
@@ -14,6 +12,7 @@ import (
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/deadletter/asynqarchive"
 	"github.com/recess/shared/events"
+	"github.com/recess/shared/grpcclient"
 	deadletterv1 "github.com/recess/shared/proto/deadletter/v1"
 )
 
@@ -41,10 +40,7 @@ func deadLetterOwners(cons *consumer.Consumer, inspector *asynq.Inspector) ([]ap
 	var conns []*grpc.ClientConn
 	for _, o := range remoteDeadLetterOwners {
 		addr := config.Env(o.env, o.addr)
-		conn, err := grpc.NewClient(addr,
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
-			grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
-		)
+		conn, err := grpcclient.New(addr)
 		if err != nil {
 			// Only a malformed address fails here: leave that owner out.
 			slog.Error("dead letters: bad owner address", "service", o.service, "addr", addr, "error", err)
