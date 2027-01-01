@@ -92,12 +92,12 @@
       "targets": [
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "rate(otelcol_receiver_accepted_log_records_total[1m])",
+          "expr": "rate(otelcol_receiver_accepted_log_records[1m])",
           "legendFormat": "accepted"
         },
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "rate(otelcol_receiver_refused_log_records_total[1m])",
+          "expr": "rate(otelcol_receiver_refused_log_records[1m])",
           "legendFormat": "refused"
         }
       ]

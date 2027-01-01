@@ -41,12 +41,12 @@
       "datasource": { "type": "loki", "uid": "loki" },
       "targets": [
         {
-          "expr": "sum by (service_name) (count_over_time({service_name=~\"$service\"} | detected_level=\"ERROR\" [$__interval]))",
+          "expr": "sum by (service_name) (count_over_time({service_name=~\"$service\"} | detected_level=\"error\" [$__interval]))",
           "legendFormat": "{{service_name}} errors",
           "refId": "A"
         },
         {
-          "expr": "sum by (service_name) (count_over_time({service_name=~\"$service\"} | detected_level=\"WARN\" [$__interval]))",
+          "expr": "sum by (service_name) (count_over_time({service_name=~\"$service\"} | detected_level=\"warn\" [$__interval]))",
           "legendFormat": "{{service_name}} warnings",
           "refId": "B"
         }
