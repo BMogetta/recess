@@ -541,7 +541,10 @@ For each game scenario it asserts:
   runs the whole suite tilted
 
 Set `FIT_PORT` to use a port other than 3417. Add new games and scenarios to
-`frontend/tests/fit/fit.spec.ts`.
+`frontend/tests/fit/fit.spec.ts`. Specs never measure after a fixed wait: they
+call `waitForSettled` (`frontend/tests/fit/settle.ts`), which waits for fonts,
+finished animations and element boxes that hold still for a few frames, and
+fails if the page never settles.
 
 The same run includes `frontend/tests/fit/card-text.spec.ts`, which loads the
 card galleries (`/dev/games?game=gallery`: every card face and back of every

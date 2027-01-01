@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { waitForSettled } from './settle'
 
 // BoardStage interaction on the Borderwatch table (dev games preview, no
 // backend): fit without scrollbars, zoom by controls, keys and ctrl + wheel,
@@ -8,7 +9,7 @@ async function open(page: Page, scenario = 'mid', width = 1440, height = 900) {
   await page.setViewportSize({ width, height })
   await page.goto(`/dev/games?game=borderwatch&scenario=${scenario}&theme=dark&lang=en&frame=app`)
   await page.getByTestId('bw-stage-viewport').waitFor()
-  await page.waitForTimeout(300)
+  await waitForSettled(page)
 }
 
 function stage(page: Page) {
@@ -115,7 +116,7 @@ test('board clicks still play a card, and a drag over a target does not', async 
 
   // Back at fit, a plain click places it.
   await page.getByTestId('bw-stage-fit').click()
-  await page.waitForTimeout(250)
+  await waitForSettled(page)
   await page.getByTestId('bw-side-4-me').click()
   await expect(page.getByTestId('bw-side-4-me-card-0')).toBeVisible()
 })

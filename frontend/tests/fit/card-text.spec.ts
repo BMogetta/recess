@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { waitForSettled } from './settle'
 
 // Card text is never truncated: every card of every card game, at every size
 // the app shows cards (the card galleries of the dev preview), must show all
@@ -32,12 +33,9 @@ async function openGallery(page: Page, theme: string, lang: string, font?: strin
   if (font) {
     await page.evaluate(f => document.documentElement.setAttribute('data-font', f), font)
   }
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    // FitText refits on font load and resize in the next frames.
-    for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r))
-  })
-  await page.waitForTimeout(300)
+  // FitText refits on font load and resize; wait until every text holds
+  // its size.
+  await waitForSettled(page)
 }
 
 function findTextProblems(page: Page): Promise<{ checked: number; failures: Failure[] }> {

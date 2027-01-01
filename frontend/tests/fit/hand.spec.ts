@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { waitForSettled } from './settle'
 
 // Own hand cards grow toward the viewer on hover or keyboard focus (dev
 // games preview, no backend), stay on screen, and leave their neighbours in
@@ -10,7 +11,7 @@ async function open(page: Page, game: string, width: number, height: number) {
   await page.setViewportSize({ width, height })
   await page.goto(`/dev/games?game=${game}&scenario=mid&theme=dark&lang=en&frame=app`)
   await page.getByTestId('card-hand-slot-0').waitFor()
-  await page.waitForTimeout(400)
+  await waitForSettled(page)
 }
 
 function poseBox(page: Page, index: number) {
@@ -70,7 +71,12 @@ for (const game of GAMES) {
       const neighbour = count > 1 ? await poseBox(page, 0) : null
 
       await page.getByTestId(`card-hand-slot-${target}`).locator('button').first().focus()
-      await page.waitForTimeout(700)
+      // The pose starts growing a frame or more after the focus: wait for the
+      // growth, then for it to stop.
+      await expect
+        .poll(async () => (await poseBox(page, target)).width / before.width, { message: 'grows' })
+        .toBeGreaterThanOrEqual(1.2)
+      await waitForSettled(page)
       const after = await poseBox(page, target)
 
       expect(after.width / before.width, 'grows').toBeGreaterThanOrEqual(1.2)
