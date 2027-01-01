@@ -270,7 +270,12 @@ func (svc *Service) withdrawInPhase(ctx context.Context, c phaseCall) (MoveResul
 				return err
 			}
 			if botsOnly {
-				ended, final = true, botsOnlyResult()
+				res, id, err := finishBotsOnlyInTx(ctx, tx, c.session, moveNumber, c.beforeStart)
+				if err != nil {
+					return err
+				}
+				out.over, out.result, out.outboxID = true, res, id
+				return nil
 			}
 		}
 		if ended {

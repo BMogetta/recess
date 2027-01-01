@@ -281,25 +281,7 @@ func (h *TimerHandlers) onReadyTimeout(ctx context.Context, sessionID uuid.UUID)
 			return errEveryoneReady
 		}
 		h.cooperativeReadyTimeout(session, players, &out)
-		gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
-			SessionID: sessionID,
-			GameID:    session.GameID,
-			WinnerID:  out.winnerID,
-			IsDraw:    out.isDraw,
-			EndedBy:   store.EndedByReadyTimeout,
-			Players:   out.players,
-			Team:      storeTeam(out.team),
-		})
-		if err != nil {
-			return fmt.Errorf("create game result: %w", err)
-		}
-		// Published in every mode, like the other finish paths. rating-service
-		// and user-service treat ended_by=ready_timeout as aborted: not rated.
-		withdrawn, err := tx.ListWithdrawals(ctx, sessionID)
-		if err != nil {
-			return fmt.Errorf("list withdrawals: %w", err)
-		}
-		outboxID, err = enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
+		outboxID, err = recordReadyTimeoutInTx(ctx, tx, session, players, out)
 		return err
 	}); err != nil {
 		if errors.Is(err, store.ErrSessionFinished) {
@@ -391,6 +373,30 @@ func (h *TimerHandlers) cooperativeReadyTimeout(session store.GameSession, playe
 	for i, p := range players {
 		out.players[i] = store.GameResultPlayer{PlayerID: p.PlayerID, Seat: p.Seat, Outcome: store.OutcomeCooperative}
 	}
+}
+
+// recordReadyTimeoutInTx stores the result of a ready timeout (out) for a
+// session tx already finished, and enqueues game.session.finished for it.
+func recordReadyTimeoutInTx(ctx context.Context, tx store.Store, session store.GameSession, players []store.RoomPlayer, out readyOutcome) (uuid.UUID, error) {
+	gameResult, err := tx.CreateGameResult(ctx, store.CreateGameResultParams{
+		SessionID: session.ID,
+		GameID:    session.GameID,
+		WinnerID:  out.winnerID,
+		IsDraw:    out.isDraw,
+		EndedBy:   store.EndedByReadyTimeout,
+		Players:   out.players,
+		Team:      storeTeam(out.team),
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create game result: %w", err)
+	}
+	// Published in every mode, like the other finish paths. rating-service
+	// and user-service treat ended_by=ready_timeout as aborted: not rated.
+	withdrawn, err := tx.ListWithdrawals(ctx, session.ID)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("list withdrawals: %w", err)
+	}
+	return enqueueGameFinished(ctx, tx, session, players, gameResult, out.players, withdrawn)
 }
 
 // errEveryoneReady rolls back a ready timeout whose session got its last

@@ -92,15 +92,18 @@ func (c *SessionFinishedConsumer) handle(ctx context.Context, payload []byte) er
 
 // trackNoShows applies the no-show rules of a ranked session. In a
 // ready_timeout every player who did not ready up has outcome loss, or draw
-// when nobody readied up; the ones who did are the winners. Other outcomes
-// (a cooperative team, an abort) are never no-shows.
+// when nobody readied up; the ones who did are the winners. A player who
+// surrendered during the ready check has outcome forfeit there, and did not
+// play either: also a no-show. Other outcomes (a cooperative team, an abort)
+// are never no-shows.
 func (c *SessionFinishedConsumer) trackNoShows(ctx context.Context, evt sharedevents.GameSessionFinished) error {
 	if evt.Mode != "ranked" {
 		return nil
 	}
 	if evt.EndedBy == sharedevents.EndedByReadyTimeout {
 		for _, sp := range evt.Players {
-			if sp.Outcome != sharedevents.OutcomeLoss && sp.Outcome != sharedevents.OutcomeDraw {
+			if sp.Outcome != sharedevents.OutcomeLoss && sp.Outcome != sharedevents.OutcomeDraw &&
+				sp.Outcome != sharedevents.OutcomeForfeit {
 				continue
 			}
 			id, err := uuid.Parse(sp.PlayerID)

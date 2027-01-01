@@ -177,21 +177,43 @@ func TestSurrender_SecondHumanLeavingEndsBotTable(t *testing.T) {
 	})
 }
 
-// The last human leaving during the ready check ends the session too, and
-// the ready timeout is disarmed instead of deciding it later.
+// The last human leaving during the ready check ends the session too, the
+// way the ready timeout would have: ended_by ready_timeout (never rated),
+// the ready bots winning, the leaver a forfeit in the event (a no-show for
+// match-service). The ready timeout is disarmed instead of deciding later.
 func TestSurrender_OnlyBotsLeftDuringReadyCheck(t *testing.T) {
 	svc, fs, timer := newWithdrawRuntime(t)
 	ctx := context.Background()
 	gs, ids := seedRootAccessTable(t, fs, []bool{false, true, true})
 	gs.ReadyPlayers = []string{ids[1].String(), ids[2].String()}
+	gs.Mode = store.SessionModeRanked
 	fs.Sessions[gs.ID] = gs
 
 	res, err := svc.Surrender(ctx, gs.ID, ids[0])
 	if err != nil {
 		t.Fatalf("Surrender: %v", err)
 	}
-	if !res.IsOver {
-		t.Fatal("session goes on with only bots before the start")
+	if !res.IsOver || res.Result.EndedBy != string(store.EndedByReadyTimeout) {
+		t.Fatalf("over=%v result=%+v, want a ready_timeout end", res.IsOver, res.Result)
+	}
+	evt := onlyFinishedEvent(t, fs)
+	if evt.EndedBy != sharedEvents.EndedByReadyTimeout || evt.Mode != string(store.SessionModeRanked) {
+		t.Errorf("event ended_by=%s mode=%s", evt.EndedBy, evt.Mode)
+	}
+	for _, tc := range []struct {
+		id      uuid.UUID
+		outcome string
+	}{
+		{ids[0], sharedEvents.OutcomeForfeit},
+		{ids[1], sharedEvents.OutcomeWin},
+		{ids[2], sharedEvents.OutcomeWin},
+	} {
+		if got := eventPlayer(evt, tc.id); got.Outcome != tc.outcome || got.Rank != 0 {
+			t.Errorf("player %s: outcome %q rank %d, want %q and no rank", tc.id, got.Outcome, got.Rank, tc.outcome)
+		}
+	}
+	if got := fs.Rooms[gs.RoomID].Status; got != store.RoomStatusFinished {
+		t.Errorf("room status = %s, want finished", got)
 	}
 	if !slices.Equal(timer.ReadyCancelled, []uuid.UUID{gs.ID}) {
 		t.Errorf("ready timer cancelled = %v, want this session", timer.ReadyCancelled)
@@ -243,8 +265,70 @@ func TestSurrender_OwnerLeavesThenRematchFreesSeat(t *testing.T) {
 	if !slices.Equal(seated, []uuid.UUID{ids[1], ids[2]}) {
 		t.Errorf("seated after the rematch claim = %v, want the two who stayed", seated)
 	}
+	for i, p := range fs.RoomPlayers[gs.RoomID] {
+		if p.Seat != i {
+			t.Errorf("seat of %s = %d, want %d (renumbered)", p.PlayerID, p.Seat, i)
+		}
+	}
 	if busy, _ := fs.IsPlayerInActiveRoom(ctx, ids[0]); busy {
 		t.Error("the reopened room holds the player who left")
+	}
+
+	// The leaver takes a seat again in the reopened room: that seat holds
+	// them, so they cannot sit in a second room at the same time.
+	if _, err := fs.AddPlayerToRoomNextSeat(ctx, gs.RoomID, ids[0]); err != nil {
+		t.Fatalf("rejoin: %v", err)
+	}
+	if busy, _ := fs.IsPlayerInActiveRoom(ctx, ids[0]); !busy {
+		t.Error("a seat taken again after the withdrawal does not hold the player")
+	}
+}
+
+// failSeatsStore fails to free withdrawn seats.
+type failSeatsStore struct{ *testutil.FakeStore }
+
+func (f failSeatsStore) WithTx(_ context.Context, fn func(store.Store) error) error { return fn(f) }
+func (failSeatsStore) RemoveWithdrawnSeats(context.Context, uuid.UUID, uuid.UUID) ([]uuid.UUID, error) {
+	return nil, errors.New("seats unavailable")
+}
+
+// A claim whose seats cannot be freed fails, and leaves the room as it was:
+// not reopened, the owner unchanged.
+func TestVoteRematch_FreeingSeatsFails(t *testing.T) {
+	fs := testutil.NewFakeStore()
+	svc := runtime.New(failSeatsStore{fs}, &fakeRegistry{game: &rootaccess.RootAccess{}}, nil, nil, nil)
+	ctx := context.Background()
+	gs, ids := seedRootAccessTable(t, fs, []bool{false, false, false})
+	if _, err := svc.Surrender(ctx, gs.ID, ids[0]); err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	_ = fs.FinishSession(ctx, gs.ID)
+	_ = fs.UpdateRoomStatus(ctx, gs.RoomID, store.RoomStatusFinished)
+
+	_, _ = svc.CastRematchVote(ctx, gs.ID, ids[1])
+	if _, err := svc.CastRematchVote(ctx, gs.ID, ids[2]); err == nil {
+		t.Fatal("the claim succeeded without freeing the seats")
+	}
+	if room := fs.Rooms[gs.RoomID]; room.Status != store.RoomStatusFinished || room.OwnerID != ids[0] {
+		t.Errorf("room status=%s owner=%s, want unchanged", room.Status, room.OwnerID)
+	}
+}
+
+// When nobody at the table had readied up, the last human leaving during
+// the ready check ends it as the ready timeout would: a draw, no winner.
+func TestSurrender_OnlyBotsLeftNobodyReady(t *testing.T) {
+	svc, fs, _ := newWithdrawRuntime(t)
+	gs, ids := seedRootAccessTable(t, fs, []bool{false, true, true})
+	gs.ReadyPlayers = nil
+	fs.Sessions[gs.ID] = gs
+
+	res, err := svc.Surrender(context.Background(), gs.ID, ids[0])
+	if err != nil {
+		t.Fatalf("Surrender: %v", err)
+	}
+	if !res.IsOver || res.Result.Status != engine.ResultDraw || res.Result.WinnerID != nil ||
+		res.Result.EndedBy != string(store.EndedByReadyTimeout) {
+		t.Errorf("result = %+v, want a ready_timeout draw", res.Result)
 	}
 }
 

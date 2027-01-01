@@ -48,6 +48,9 @@ type FakeStore struct {
 
 	// Withdrawals holds each session's withdrawn players, earliest first.
 	Withdrawals map[uuid.UUID][]uuid.UUID
+	// withdrawnAt is when each withdrawal was recorded, keyed by session
+	// and player, like session_withdrawals.withdrawn_at.
+	withdrawnAt map[[2]uuid.UUID]time.Time
 
 	// Commits holds each session's simultaneous-phase commits, oldest first.
 	Commits map[uuid.UUID][]store.SimultaneousCommit
@@ -341,11 +344,8 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 		if room.Status != store.RoomStatusWaiting && room.Status != store.RoomStatusInProgress {
 			continue
 		}
-		if f.withdrewFromRoomLocked(roomID, playerID) {
-			continue
-		}
 		for _, p := range players {
-			if p.PlayerID == playerID {
+			if p.PlayerID == playerID && !f.seatWithdrawnLocked(roomID, p) {
 				return true, nil
 			}
 		}
@@ -353,10 +353,10 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 	return false, nil
 }
 
-// withdrewFromRoomLocked reports whether playerID withdrew from the latest
-// session of roomID, as PGStore.IsPlayerInActiveRoom checks. Callers hold
-// f.mu.
-func (f *FakeStore) withdrewFromRoomLocked(roomID, playerID uuid.UUID) bool {
+// seatWithdrawnLocked reports whether seat's player withdrew from the
+// latest session of roomID after taking the seat, as
+// PGStore.IsPlayerInActiveRoom checks. Callers hold f.mu.
+func (f *FakeStore) seatWithdrawnLocked(roomID uuid.UUID, seat store.RoomPlayer) bool {
 	var latest *store.GameSession
 	for _, gs := range f.Sessions {
 		if gs.RoomID != roomID || gs.DeletedAt != nil {
@@ -366,7 +366,22 @@ func (f *FakeStore) withdrewFromRoomLocked(roomID, playerID uuid.UUID) bool {
 			latest = &gs
 		}
 	}
-	return latest != nil && slices.Contains(f.Withdrawals[latest.ID], playerID)
+	if latest == nil || !slices.Contains(f.Withdrawals[latest.ID], seat.PlayerID) {
+		return false
+	}
+	at, ok := f.withdrawnAt[[2]uuid.UUID{latest.ID, seat.PlayerID}]
+	return !ok || !at.Before(seat.JoinedAt)
+}
+
+// compactSeatsLocked renumbers the seats of roomID 0..n-1 in seat order, as
+// PGStore.RemoveWithdrawnSeats does. Callers hold f.mu.
+func (f *FakeStore) compactSeatsLocked(roomID uuid.UUID) {
+	players := slices.Clone(f.RoomPlayers[roomID])
+	slices.SortStableFunc(players, func(a, b store.RoomPlayer) int { return a.Seat - b.Seat })
+	for i := range players {
+		players[i].Seat = i
+	}
+	f.RoomPlayers[roomID] = players
 }
 
 func (f *FakeStore) RemoveWithdrawnSeats(_ context.Context, roomID, sessionID uuid.UUID) ([]uuid.UUID, error) {
@@ -383,6 +398,7 @@ func (f *FakeStore) RemoveWithdrawnSeats(_ context.Context, roomID, sessionID uu
 		kept = append(kept, p)
 	}
 	f.RoomPlayers[roomID] = kept
+	f.compactSeatsLocked(roomID)
 	return removed, nil
 }
 
@@ -782,6 +798,10 @@ func (f *FakeStore) RecordWithdrawal(_ context.Context, sessionID, playerID uuid
 		f.Withdrawals = make(map[uuid.UUID][]uuid.UUID)
 	}
 	f.Withdrawals[sessionID] = append(f.Withdrawals[sessionID], playerID)
+	if f.withdrawnAt == nil {
+		f.withdrawnAt = make(map[[2]uuid.UUID]time.Time)
+	}
+	f.withdrawnAt[[2]uuid.UUID{sessionID, playerID}] = time.Now()
 	return nil
 }
 

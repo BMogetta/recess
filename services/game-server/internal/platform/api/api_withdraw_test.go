@@ -187,4 +187,13 @@ func TestRematchAfterWithdrawal_StartsWithPlayersLeft(t *testing.T) {
 	if busy, _ := s.IsPlayerInActiveRoom(ctx, ids[0]); busy {
 		t.Error("the rematch pulled the player who left back into the room")
 	}
+	// The stored seats are renumbered too, so the room view and the fixed
+	// first mover setting read the same order as the engine.
+	seats := map[int]string{}
+	for _, p := range s.RoomPlayers[gs.RoomID] {
+		seats[p.Seat] = p.PlayerID.String()
+	}
+	if seats[0] != ids[1].String() || seats[1] != ids[2].String() || len(seats) != 2 {
+		t.Errorf("stored seats = %v, want 0:%s 1:%s", seats, ids[1], ids[2])
+	}
 }

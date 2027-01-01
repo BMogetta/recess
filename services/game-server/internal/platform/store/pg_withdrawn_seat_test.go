@@ -138,8 +138,8 @@ func TestRemoveWithdrawnSeats(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListRoomPlayers: %v", err)
 	}
-	if len(players) != 1 || players[0].PlayerID != ids[1] {
-		t.Errorf("seats left = %+v, want only %s", players, ids[1])
+	if len(players) != 1 || players[0].PlayerID != ids[1] || players[0].Seat != 0 {
+		t.Errorf("seats left = %+v, want only %s, renumbered to seat 0", players, ids[1])
 	}
 	r, err := s.GetRoom(ctx, room.ID)
 	if err != nil || r.OwnerID != ids[1] {
@@ -149,5 +149,57 @@ func TestRemoveWithdrawnSeats(t *testing.T) {
 	again, err := s.RemoveWithdrawnSeats(ctx, room.ID, gs.ID)
 	if err != nil || len(again) != 0 {
 		t.Errorf("second RemoveWithdrawnSeats = %v, %v; want nothing left to free", again, err)
+	}
+}
+
+// Freeing seat 0 of three renumbers the two left to 0 and 1, in seat order,
+// as the service role (which may update only the seat column).
+func TestRemoveWithdrawnSeats_RenumbersSeatsLeft(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	room, gs, ids := seatWithdrawalTable(t, s)
+	if err := s.RecordWithdrawal(ctx, gs.ID, ids[0], 1); err != nil {
+		t.Fatalf("RecordWithdrawal: %v", err)
+	}
+	if _, err := s.RemoveWithdrawnSeats(ctx, room.ID, gs.ID); err != nil {
+		t.Fatalf("RemoveWithdrawnSeats: %v", err)
+	}
+	players, err := s.ListRoomPlayers(ctx, room.ID)
+	if err != nil {
+		t.Fatalf("ListRoomPlayers: %v", err)
+	}
+	if len(players) != 2 || players[0].PlayerID != ids[1] || players[0].Seat != 0 ||
+		players[1].PlayerID != ids[2] || players[1].Seat != 1 {
+		t.Errorf("seats = %+v, want %s at 0 and %s at 1", players, ids[1], ids[2])
+	}
+}
+
+// A player who withdrew, had the seat freed by the rematch claim and takes a
+// seat again in the reopened room is held by that new seat: they cannot sit
+// in a second room at the same time.
+func TestIsPlayerInActiveRoom_SeatRetakenAfterWithdrawal(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	room, gs, ids := seatWithdrawalTable(t, s)
+	if err := s.RecordWithdrawal(ctx, gs.ID, ids[1], 1); err != nil {
+		t.Fatalf("RecordWithdrawal: %v", err)
+	}
+	if err := s.FinishSession(ctx, gs.ID); err != nil {
+		t.Fatalf("FinishSession: %v", err)
+	}
+	if _, err := s.RemoveWithdrawnSeats(ctx, room.ID, gs.ID); err != nil {
+		t.Fatalf("RemoveWithdrawnSeats: %v", err)
+	}
+	if err := s.UpdateRoomStatus(ctx, room.ID, store.RoomStatusWaiting); err != nil {
+		t.Fatalf("UpdateRoomStatus: %v", err)
+	}
+	if busy(t, s, ids[1]) {
+		t.Fatal("the freed player is held before taking a seat again")
+	}
+	if _, err := s.AddPlayerToRoomNextSeat(ctx, room.ID, ids[1]); err != nil {
+		t.Fatalf("AddPlayerToRoomNextSeat: %v", err)
+	}
+	if !busy(t, s, ids[1]) {
+		t.Error("a seat taken again after the withdrawal does not hold the player")
 	}
 }
