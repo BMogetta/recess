@@ -6,6 +6,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/recess/shared/config"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -26,6 +27,8 @@ func newRouter(serviceName string, flags featureflags.Checker, ready http.Handle
 	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
 		return chi.RouteContext(req.Context()).RoutePattern()
 	}))
+	r.Use(sharedmw.SameOrigin(config.AllowedOrigins()))
+	r.Use(sharedmw.RejectNUL)
 	r.Use(sharedmw.Maintenance(flags))
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

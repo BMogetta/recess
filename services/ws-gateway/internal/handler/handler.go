@@ -31,24 +31,10 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// allowedOrigins is parsed once from the ALLOWED_ORIGINS env var (comma-separated).
-// When empty, only same-origin handshakes are accepted (see checkOrigin).
-var allowedOrigins = parseAllowedOrigins()
-
-func parseAllowedOrigins() map[string]struct{} {
-	raw := config.Env("ALLOWED_ORIGINS", "")
-	if raw == "" {
-		return nil
-	}
-	m := make(map[string]struct{})
-	for _, o := range strings.Split(raw, ",") {
-		o = strings.TrimSpace(o)
-		if o != "" {
-			m[o] = struct{}{}
-		}
-	}
-	return m
-}
+// allowedOrigins is parsed once from ALLOWED_ORIGINS (config.AllowedOrigins,
+// the parser every service's cross-site check uses). When empty, only
+// same-origin handshakes are accepted (see checkOrigin).
+var allowedOrigins = config.AllowedOrigins()
 
 // checkOrigin rejects cross-site WebSocket hijacking: a page on another
 // origin opening a socket that rides the player's session cookie. With
