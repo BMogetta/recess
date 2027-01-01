@@ -39,10 +39,12 @@ exporters:
   prometheus:
     endpoint: 0.0.0.0:8889
     namespace: otel
-    # Adds service_name label to every metric so you can filter per service
-    # in Grafana without needing separate jobs per service at this stage.
-    resource_to_telemetry_conversion:
-      enabled: true
+    # Copies every resource attribute (service_name, service_version,
+    # deployment_environment) onto each metric as a label, so Grafana can
+    # filter per service without a job per service.
+    resource_constant_labels:
+      included:
+        - "*"
 service:
   telemetry:
     logs:
