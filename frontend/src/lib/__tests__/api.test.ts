@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-// Stub telemetry so it's a no-op — tracer.startActiveSpan calls the callback immediately.
+// Stub telemetry so it's a no-op — tracer.startActiveSpan calls the callback
+// immediately. Span names and attributes are recorded for the span tests.
+const spans = vi.hoisted(() => ({ names: [] as string[], attrs: [] as Record<string, unknown>[] }))
 vi.mock('../telemetry', () => ({
   tracer: {
-    startActiveSpan: (_name: string, _opts: unknown, fn: (span: unknown) => unknown) =>
-      fn({
-        setAttributes: vi.fn(),
+    startActiveSpan: (name: string, _opts: unknown, fn: (span: unknown) => unknown) => {
+      spans.names.push(name)
+      return fn({
+        setAttributes: (a: Record<string, unknown>) => spans.attrs.push(a),
         setAttribute: vi.fn(),
         setStatus: vi.fn(),
         recordException: vi.fn(),
         end: vi.fn(),
-      }),
+      })
+    },
   },
   emitErrorLog: vi.fn(),
 }))
@@ -77,6 +81,23 @@ function emptyResponse(status: number) {
 // ---------------------------------------------------------------------------
 // request()
 // ---------------------------------------------------------------------------
+
+describe('request() spans', () => {
+  it('names the span by the route template and records no ids', async () => {
+    spans.names.length = 0
+    spans.attrs.length = 0
+    const id = '0b6f8a0e-1c2d-4e5f-8a9b-0c1d2e3f4a5b'
+    mockFetch.mockResolvedValueOnce(emptyResponse(204))
+
+    await request(`/rooms/${id}/leave?reason=x`, { method: 'POST' })
+
+    expect(spans.names).toEqual(['POST /api/v1/rooms/{id}/leave'])
+    expect(spans.attrs[0]).toMatchObject({ 'http.route': '/api/v1/rooms/{id}/leave' })
+    expect(JSON.stringify(spans.attrs)).not.toContain(id)
+    // The request itself still goes to the concrete path.
+    expect(mockFetch).toHaveBeenCalledWith(`/api/v1/rooms/${id}/leave?reason=x`, expect.anything())
+  })
+})
 
 describe('request()', () => {
   it('makes a GET request and returns JSON', async () => {

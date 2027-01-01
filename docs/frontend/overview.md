@@ -313,6 +313,13 @@ Session-specific endpoints (move, surrender, rematch, pause, etc.) are in `src/l
 
 The gateway URL is built by `wsPlayerUrl(playerId)`; room subscription is handled in-band by the `GatewaySocket`.
 
+### Browser telemetry
+
+`src/lib/telemetry.ts` sends traces, Web Vitals and logs to the collector at `/otlp` in production builds only (never in dev or test mode).
+
+- One client span per API call: `request()` opens it, named `<METHOD> <route template>` (`POST /api/v1/rooms/{id}/leave`, also in `http.route`), and injects `traceparent`, so the services continue the same trace. `pathTemplate` (`src/lib/telemetryScrub.ts`) drops the query string and replaces UUID, number, email and long segments with `{id}`, `{n}`, `{email}` and `{value}`. There is no fetch instrumentation, which would add a second span per call.
+- Logs (console errors and warnings through the console bridge, window errors and unhandled rejections) go through a `BatchLogRecordProcessor` (`src/lib/telemetryLogs.ts`): one request per batch, not per line. Each body is scrubbed first: objects are sent only as their type (`[Object]`, `[array(3)]`), UUIDs, emails and long tokens become `<uuid>`, `<email>` and `<redacted>`, each value is cut at 200 characters and the body at 1000 (stacks at 4000).
+
 ## Feature flags
 
 Components read Unleash flags with `useFlag` / `useFlagsStatus` from
