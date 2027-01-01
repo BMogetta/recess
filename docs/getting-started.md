@@ -65,14 +65,15 @@ Everything goes through Traefik on port 80. Open `http://localhost` to access th
 `.mcp.json` declares four MCP servers for Claude Code: `grafana` (dashboards, Prometheus, Loki, Tempo), `postgres` (read-only `claude_mcp_ro` role), `redis` (read-only `claude-mcp` ACL user, `redis-mcp-server`) and `recess-game` (`tools/mcp-game`). Claude Code expands `${VAR}` in `.mcp.json` only from its own process environment, so start it with `make claude`, which loads `.env` first. A plain `claude` works only for the servers that rely on defaults (Postgres and Redis dev passwords).
 
 ```bash
-make setup               # installs tools/mcp-game and pre-fetches the uvx/npx servers
+make setup               # once: installs tools/mcp-game and pre-fetches the uvx/npx servers
 make up-all              # the stack with Grafana
-make grafana-mcp-token   # once: Viewer service account "claude-mcp", token into .env
+make mcp-setup           # prepares .env and checks every backend
 make claude              # Claude Code with .env loaded
 ```
 
+- `make mcp-setup` works against the running stack. It runs `make grafana-mcp-token`, adds `CLAUDE_MCP_RO_PASSWORD` and `REDIS_PASSWORD_CLAUDE_MCP` to `.env` with the dev defaults when they are missing (existing values are never changed), runs `npm install` in `tools/mcp-game` when `node_modules` is missing, and then reports `ok` or `missing` for Grafana (API with the token), Postgres (login as `claude_mcp_ro` on `127.0.0.1:55432`), Redis (AUTH as `claude-mcp` on `127.0.0.1:56379`) and the app (`http://localhost`). Without a local `psql` or `redis-cli` it runs them inside the `postgres` and `redis` containers. It never prints a secret, exits non-zero while a backend is missing and ends by pointing you to `make claude`.
 - `make setup` also downloads the servers once. Without it the first `uvx`/`npx` download can outlast Claude Code's 30 s connect timeout and the server shows as failed until the next start. It needs `uvx` (`brew install uv`).
-- `make grafana-mcp-token` uses `GRAFANA_ADMIN_PASSWORD` from `.env` (Grafana's dev default `admin` when unset), writes `GRAFANA_MCP_TOKEN` without printing it and keeps a working token on re-runs (`FORCE=1` mints a new one). Restart Claude Code afterwards.
+- `make grafana-mcp-token` (run by `make mcp-setup`, or alone) uses `GRAFANA_ADMIN_PASSWORD` from `.env` (Grafana's dev default `admin` when unset), writes `GRAFANA_MCP_TOKEN` without printing it and keeps a working token on re-runs (`FORCE=1` mints a new one). Restart Claude Code afterwards.
 - Postgres and Redis passwords default to the dev values of `.env.example` (`CLAUDE_MCP_RO_PASSWORD`, `REDIS_PASSWORD_CLAUDE_MCP`); set them in `.env` when you changed them.
 - The Redis server reads its credentials from the environment, so the password is neither in its arguments nor in its logs.
 
