@@ -1,3 +1,7 @@
+/* Shared layout of every game's rules (rendered in RulesModal). A game
+   with extra rules content (tables, legends) keeps only those classes in
+   its own Rules.module.css. */
+
 .root {
   display: flex;
   flex-direction: column;

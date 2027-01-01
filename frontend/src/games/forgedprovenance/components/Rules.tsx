@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
+import rulebook from '@/ui/rulebook/Rulebook.module.css'
 import { Crate } from './Crate'
 import { Emblem } from './Emblem'
 import { IDENTITY_ART } from './identityData'
@@ -35,16 +36,16 @@ const SECTIONS: { heading: string; items: string[]; ordered?: boolean }[] = [
 export function ForgedProvenanceRules() {
   const { t } = useTranslation()
   return (
-    <div className={styles.root}>
+    <div className={rulebook.root}>
       {SECTIONS.map(s => {
         const List = s.ordered ? 'ol' : 'ul'
         return (
-          <section key={s.heading} className={styles.section}>
-            <h3 className={styles.heading}>{t(`forgedprovenance.rules.${s.heading}`)}</h3>
+          <section key={s.heading} className={rulebook.section}>
+            <h3 className={rulebook.heading}>{t(`forgedprovenance.rules.${s.heading}`)}</h3>
             {s.items.length === 1 ? (
-              <p className={styles.text}>{t(`forgedprovenance.rules.${s.items[0]}`)}</p>
+              <p className={rulebook.text}>{t(`forgedprovenance.rules.${s.items[0]}`)}</p>
             ) : (
-              <List className={styles.list}>
+              <List className={rulebook.list}>
                 {s.items.map(i => (
                   <li key={i}>{t(`forgedprovenance.rules.${i}`)}</li>
                 ))}
@@ -53,8 +54,8 @@ export function ForgedProvenanceRules() {
           </section>
         )
       })}
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('forgedprovenance.rules.crates')}</h3>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('forgedprovenance.rules.crates')}</h3>
         <ul className={styles.items}>
           <li className={styles.item}>
             <span className={styles.piece}>
@@ -76,8 +77,8 @@ export function ForgedProvenanceRules() {
           </li>
         </ul>
       </section>
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('forgedprovenance.rules.identities')}</h3>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('forgedprovenance.rules.identities')}</h3>
         <ul className={styles.items}>
           {IDENTITIES.map(id => (
             <li key={id} className={styles.item}>

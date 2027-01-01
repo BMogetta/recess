@@ -54,15 +54,23 @@ func SearchParams() []Param {
 	}
 }
 
-// PersonalityParams are the personality weights of bot.PersonalityProfile
-// and the root-level style margin, for adapters whose heuristics read the
-// weights and that implement bot.Styler.
-func PersonalityParams() []Param {
+// WeightParams are the personality weights of bot.PersonalityProfile, for
+// adapters whose heuristics read them, such as heuristic policies
+// (bot.Decider) that do not search.
+func WeightParams() []Param {
 	return []Param{
 		{Name: "aggressiveness", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Aggressiveness = v }},
 		{Name: "risk_aversion", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.RiskAversion = v }},
-		{Name: "style_margin", Min: 0, Max: 0.5, Apply: func(c *bot.BotConfig, v float64) { c.Personality.StyleMargin = v }},
 	}
+}
+
+// PersonalityParams are the personality weights (WeightParams) and the
+// root-level style margin, for adapters whose heuristics read the weights
+// and that implement bot.Styler.
+func PersonalityParams() []Param {
+	return append(WeightParams(),
+		Param{Name: "style_margin", Min: 0, Max: 0.5, Apply: func(c *bot.BotConfig, v float64) { c.Personality.StyleMargin = v }},
+	)
 }
 
 // MemoryParams is the memory and inference axis, for adapters whose

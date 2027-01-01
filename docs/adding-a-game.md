@@ -238,7 +238,7 @@ func init() {
 ```
 
 - The adapter must take its randomness (determinization, rollouts) from a seeded `*rand.Rand`, never the process-wide source or `randutil`, or runs stop being reproducible. Keep the production constructor unseeded and add a seeded one for the benchmark.
-- Declare only the parameters the adapter actually reads (the card games add `bench.MemoryParams()`; Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
+- Declare only the parameters the adapter actually reads (the card games add `bench.MemoryParams()`; Tic-tac-toe has no heuristics and declares only `bench.SearchParams()`; a `bot.Decider` like Containment Protocol declares none, and one whose heuristics read only the weights, like Bureaucracy, declares `bench.WeightParams()`). An adapter-specific parameter is a `bench.Param` with a nil `Apply`; the adapter reads it from the `bench.Values` handed to `NewAdapter`.
 - Set `Cooperative: true` and `TableSize` for a cooperative game; the run then reports success rate and team score instead of ratings.
 - Add `benchmarks/bots/configs/mygame.json`, add the game to the blank imports of `cmd/botbench/main.go` and to the determinism cases in `internal/bot/bench/bench_test.go`, and commit a first run.
 

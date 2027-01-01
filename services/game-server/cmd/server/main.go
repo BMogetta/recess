@@ -32,6 +32,7 @@ import (
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/deadletter/asynqarchive"
+	sharedevents "github.com/recess/shared/events"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -116,7 +117,7 @@ func main() {
 	defer func() { _ = asynqClient.Close() }()
 	asynqInspector := asynq.NewInspector(asynqRedis)
 	defer func() { _ = asynqInspector.Close() }()
-	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, "game"))
+	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, sharedevents.QueueGame))
 
 	timer := runtime.NewAsynqTimer(asynqClient, asynqInspector)
 	runtimeService.SetTimer(timer)
@@ -143,7 +144,7 @@ func main() {
 	// user-service. Own port, apart from LobbyService and GameService, so a
 	// network policy can let only user-service reach it.
 	if err := deadletter.Serve(ctx, config.Env("DEADLETTER_GRPC_ADDR", ":9180"),
-		deadletter.NewServer(nil, []deadletter.TaskQueue{asynqarchive.New(asynqInspector, "game")}),
+		deadletter.NewServer(nil, []deadletter.TaskQueue{asynqarchive.New(asynqInspector, sharedevents.QueueGame)}),
 		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {
 		slog.Error("dead-letter gRPC", "error", err)
 		os.Exit(1)
@@ -164,7 +165,7 @@ func main() {
 
 	asynqSrv := asynq.NewServer(asynqRedis, asynq.Config{
 		Concurrency: 10,
-		Queues:      map[string]int{"game": 1},
+		Queues:      map[string]int{sharedevents.QueueGame: 1},
 	})
 	mux := asynq.NewServeMux()
 	mux.Use(asynqx.Middleware())

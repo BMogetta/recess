@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import styles from './Rules.module.css'
+import styles from '@/ui/rulebook/Rulebook.module.css'
 
 /** @package */
 export function TicTacToeRules() {
