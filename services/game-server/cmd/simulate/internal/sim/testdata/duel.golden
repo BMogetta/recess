@@ -1,0 +1,26 @@
+Starting simulation...
+Mode: 1v1 | 40 players | 1000 matches | noise=150
+
+[500/1000] avg error = 89.9
+[1000/1000] avg error = 64.8
+=== Simulation Report ===
+Players: 40 | Matches: 1000 | Mode: 1v1
+Noise factor: 150
+Elapsed: 0s
+
+MMR Error  — avg: 64.8  median: 58.7  max: 186.6
+Rating σ   — 228.2  (true skill σ = 300.0)
+Match quality avg: 0.778
+Win-rate by true-skill quartile: Q1=0.29  Q2=0.45  Q3=0.55  Q4=0.72
+Convergence (avg MMR error every 100 matches):
+    100 matches: 144.9
+    200 matches: 127.0
+    300 matches: 109.1
+    400 matches: 98.3
+    500 matches: 89.9
+    600 matches: 78.6
+    700 matches: 74.7
+    800 matches: 69.9
+    900 matches: 62.9
+   1000 matches: 64.8
+
