@@ -623,6 +623,51 @@ land together, deleting the votes is the claim: the deletion takes the
 session row lock, and only the request that removed rows resets the room and
 starts the rematch, owner or not. Only votes of players still seated count,
 so a vote left by someone who has since left never completes the set.
+Players who withdrew from the finished session (a surrender in a game of
+three or more, see "Leaving a game that goes on") take no part: their vote
+is refused as not a participant, the set is complete without them, and the
+claim frees their seats in the same transaction that resets the room to
+waiting. If the owner withdrew, the first remaining human by seat becomes
+the owner. Freed seats leave gaps in the seat numbers; a start numbers the
+seated players by position (seat order), so the engine players and the first
+mover policies never see a gap.
+
+## Leaving a game that goes on
+
+In a competitive game of three or more players (`engine.Withdrawer`) a
+surrender withdraws the player: the game goes on without them and the
+withdrawal is a row in `session_withdrawals`. The player's `room_players`
+row stays while the session runs, because it is the session's roster: the
+final result and `game.session.finished` still list the player (`forfeit`,
+placed below everyone still playing), and the player may still read the
+session and its room. The seat no longer holds the player, though:
+
+- `IsPlayerInActiveRoom` (the "already in a room" check of `POST /rooms` and
+  `POST /rooms/join`) skips a seat whose player withdrew from the room's
+  latest session, as `ListActiveSessions` and `ListPlayersInGame` skip it
+  for the running one, so the player can create or join another room at
+  once. It reads the latest session, finished or not, so the seat stays free
+  between the finish and the room's `finished` status update.
+- `GET /rooms/{id}` marks that player `withdrawn: true` while the session
+  runs and after it finishes, until a rematch frees the seat. The room page
+  treats a withdrawn viewer as a spectator, so opening the room again shows
+  the game read-only instead of putting the player back into it.
+- The player gets no more moves of that game, has no pause vote and no
+  rematch vote, and the rematch claim frees the seat (see "Rematch votes").
+
+When a withdrawal leaves only bots in the session (every human seated at
+the table has withdrawn), the session ends at once in the same transaction
+as the withdrawal, through the normal end path: `ended_by` `forfeit`, no
+winner and `is_draw` true, the bots still in the game `draw` (rank 1), each
+withdrawn player `forfeit` below them, `game.session.finished` through the
+outbox, the room `finished`, the turn timer (or, during the ready check, the
+ready timer) cancelled and the room's bots released. The check reads the
+withdrawals after the session row lock, so two humans leaving at once are
+serialized and the second one ends the session exactly once; a bot move or
+a turn timer racing the last withdrawal fails on the same lock and finds the
+session finished. This holds for ranked sessions too: a ranked table whose
+humans all withdrew ends with the bot-runner bots in a draw, rated as such,
+instead of the bots playing it out.
 
 The room setting `rematch_first_mover_policy` picks who starts the next game
 (`resolveRematchFirstMover` in the lobby package), from the stored result of

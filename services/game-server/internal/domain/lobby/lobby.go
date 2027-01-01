@@ -64,6 +64,12 @@ type RoomViewPlayer struct {
 	// Avatar comes from user-service. It is absent when user-service could
 	// not be reached; clients then show the default for the player id.
 	Avatar *avatar.Spec `json:"avatar,omitempty"`
+	// Withdrawn marks a player who surrendered the room's current session
+	// (running, or the last finished one) and left it while the others
+	// played on. The seat stays for the session's result until a rematch
+	// frees it, but the player is no longer in the room: clients show them
+	// the game as a spectator.
+	Withdrawn bool `json:"withdrawn,omitempty"`
 }
 
 // AvatarLookup returns avatar specs keyed by player id, in one call to
@@ -468,6 +474,12 @@ func (svc *Service) startGame(ctx context.Context, room store.Room, mode store.S
 		}
 	}
 
+	// Seats can have gaps: a player who left a waiting room, or a withdrawn
+	// player whose seat a rematch freed. From here on a seat is the player's
+	// position at the table, so the engine slice and the first mover
+	// policies index it without holes.
+	roomPlayers = denseSeats(roomPlayers)
+
 	// Build the engine player slice ordered by seat.
 	enginePlayers := make([]engine.Player, len(roomPlayers))
 	for _, rp := range roomPlayers {
@@ -698,9 +710,27 @@ func (svc *Service) buildRoomView(ctx context.Context, room store.Room) (RoomVie
 
 	view := RoomView{Room: room, Players: players, Settings: settings}
 
-	if room.Status == "in_progress" {
+	// The session whose withdrawals mark players: the running one, or the
+	// last finished one until a rematch claim frees those seats.
+	var current *store.GameSession
+	switch room.Status {
+	case store.RoomStatusInProgress:
 		if session, err := svc.store.GetActiveSessionByRoom(ctx, room.ID); err == nil {
 			view.ActiveSessionID = session.ID.String()
+			current = &session
+		}
+	case store.RoomStatusFinished:
+		if session, err := svc.store.GetLastFinishedSession(ctx, room.ID); err == nil {
+			current = &session
+		}
+	}
+	if current != nil {
+		withdrawn, err := svc.store.ListWithdrawals(ctx, current.ID)
+		if err != nil {
+			return RoomView{}, fmt.Errorf("getRoomView: list withdrawals: %w", err)
+		}
+		for i := range view.Players {
+			view.Players[i].Withdrawn = slices.Contains(withdrawn, view.Players[i].ID)
 		}
 	}
 
@@ -854,6 +884,17 @@ func oneLoserFirstMover(policy string, roomPlayers []store.RoomPlayer, loserID u
 		return seated[idx].Seat, true
 	}
 	return seated[(idx+1)%len(seated)].Seat, true
+}
+
+// denseSeats returns a copy of players in seat order with each seat replaced
+// by its position (0..n-1).
+func denseSeats(players []store.RoomPlayer) []store.RoomPlayer {
+	out := slices.Clone(players)
+	slices.SortFunc(out, func(a, b store.RoomPlayer) int { return a.Seat - b.Seat })
+	for i := range out {
+		out[i].Seat = i
+	}
+	return out
 }
 
 // rotatePlayers returns a new slice with players rotated so that the player

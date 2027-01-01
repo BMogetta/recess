@@ -132,7 +132,7 @@ func (s *PGStore) CreateBotPlayer(ctx context.Context, username, profile string)
 }
 
 func (s *PGStore) UpdateRoomOwner(ctx context.Context, roomID, newOwnerID uuid.UUID) error {
-	_, err := s.pool.Exec(ctx,
+	_, err := s.db().Exec(ctx,
 		`UPDATE rooms SET owner_id = $1, updated_at = NOW() WHERE id = $2`,
 		newOwnerID, roomID,
 	)
@@ -432,6 +432,12 @@ func (s *PGStore) RemovePlayerFromRoom(ctx context.Context, roomID, playerID uui
 	return nil
 }
 
+// IsPlayerInActiveRoom skips a seat whose player withdrew from the room's
+// latest session, like ListActiveSessions and ListPlayersInGame skip it for
+// the running one: the seat stays for the session's result, but no longer
+// holds the player. The latest session, finished or not, so the seat stays
+// free between the finish and the room's status update (and if that update
+// is lost); a rematch claim frees the seat before the room waits again.
 func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) (bool, error) {
 	var exists bool
 	err := s.pool.QueryRow(ctx,
@@ -441,11 +447,36 @@ func (s *PGStore) IsPlayerInActiveRoom(ctx context.Context, playerID uuid.UUID) 
 			WHERE rp.player_id = $1
 			AND r.status IN ('waiting', 'in_progress')
 			AND r.deleted_at IS NULL
+			AND NOT EXISTS (
+				SELECT 1 FROM session_withdrawals sw
+				WHERE sw.player_id = rp.player_id
+				  AND sw.session_id = (
+				      SELECT gs.id FROM game_sessions gs
+				      WHERE gs.room_id = r.id AND gs.deleted_at IS NULL
+				      ORDER BY gs.started_at DESC LIMIT 1))
 		)`, playerID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("IsPlayerInActiveRoom: %w", err)
 	}
 	return exists, nil
+}
+
+func (s *PGStore) RemoveWithdrawnSeats(ctx context.Context, roomID, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := s.db().Query(ctx,
+		`DELETE FROM room_players rp
+		  USING session_withdrawals sw
+		  WHERE rp.room_id = $1 AND sw.session_id = $2 AND sw.player_id = rp.player_id
+		 RETURNING rp.player_id`,
+		roomID, sessionID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("RemoveWithdrawnSeats: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("RemoveWithdrawnSeats: %w", err)
+	}
+	return ids, nil
 }
 
 // ListPlayersInGame reports the live game of each of playerIDs. A room counts

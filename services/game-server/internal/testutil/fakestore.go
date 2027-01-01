@@ -341,6 +341,9 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 		if room.Status != store.RoomStatusWaiting && room.Status != store.RoomStatusInProgress {
 			continue
 		}
+		if f.withdrewFromRoomLocked(roomID, playerID) {
+			continue
+		}
 		for _, p := range players {
 			if p.PlayerID == playerID {
 				return true, nil
@@ -348,6 +351,39 @@ func (f *FakeStore) IsPlayerInActiveRoom(_ context.Context, playerID uuid.UUID) 
 		}
 	}
 	return false, nil
+}
+
+// withdrewFromRoomLocked reports whether playerID withdrew from the latest
+// session of roomID, as PGStore.IsPlayerInActiveRoom checks. Callers hold
+// f.mu.
+func (f *FakeStore) withdrewFromRoomLocked(roomID, playerID uuid.UUID) bool {
+	var latest *store.GameSession
+	for _, gs := range f.Sessions {
+		if gs.RoomID != roomID || gs.DeletedAt != nil {
+			continue
+		}
+		if latest == nil || gs.StartedAt.After(latest.StartedAt) {
+			latest = &gs
+		}
+	}
+	return latest != nil && slices.Contains(f.Withdrawals[latest.ID], playerID)
+}
+
+func (f *FakeStore) RemoveWithdrawnSeats(_ context.Context, roomID, sessionID uuid.UUID) ([]uuid.UUID, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	withdrawn := f.Withdrawals[sessionID]
+	var removed []uuid.UUID
+	kept := make([]store.RoomPlayer, 0, len(f.RoomPlayers[roomID]))
+	for _, p := range f.RoomPlayers[roomID] {
+		if slices.Contains(withdrawn, p.PlayerID) {
+			removed = append(removed, p.PlayerID)
+			continue
+		}
+		kept = append(kept, p)
+	}
+	f.RoomPlayers[roomID] = kept
+	return removed, nil
 }
 
 func (f *FakeStore) ListPlayersInGame(_ context.Context, playerIDs []uuid.UUID) ([]store.PlayerInGame, error) {

@@ -65,6 +65,8 @@ type phaseCall struct {
 	playerID    uuid.UUID
 	opts        applyOpts
 	beforeStart bool
+	// humans are the table's human players, set for a withdrawal.
+	humans []uuid.UUID
 }
 
 // revealed is one move applied at a reveal.
@@ -261,8 +263,18 @@ func (svc *Service) withdrawInPhase(ctx context.Context, c phaseCall) (MoveResul
 		if err := tx.DeleteSimultaneousCommits(ctx, c.session.ID); err != nil {
 			return err
 		}
-		if over {
-			out.over, out.result = true, result
+		ended, final := over, result
+		if !ended {
+			botsOnly, err := onlyBotsLeft(ctx, tx, c.session.ID, c.humans)
+			if err != nil {
+				return err
+			}
+			if botsOnly {
+				ended, final = true, botsOnlyResult()
+			}
+		}
+		if ended {
+			out.over, out.result = true, final
 			id, err := finishInTx(ctx, tx, c.session, &out.result, moveNumber, true)
 			if err != nil {
 				return err
@@ -445,6 +457,9 @@ func (svc *Service) afterPhase(ctx context.Context, c phaseCall, out phaseOutcom
 	}
 	if svc.timer != nil && !c.opts.fromTurnTimer && !c.beforeStart {
 		svc.timer.Cancel(c.session)
+	}
+	if svc.timer != nil && out.over && c.beforeStart {
+		svc.timer.CancelReady(sessionID)
 	}
 
 	if svc.events != nil {

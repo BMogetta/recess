@@ -216,7 +216,8 @@ owes a move, which is the order the runtime applies them in.
   `ValidateMove` against the new state; a player whose commit no longer does
   is pending again. If everyone left has committed, the phase reveals at
   once. Otherwise the phase keeps the time it had left. If the withdrawal
-  leaves one player, the game ends by forfeit and the commits are dropped.
+  leaves one player, or only bots, the game ends by forfeit and the commits
+  are dropped.
 
 ## What clients see
 
