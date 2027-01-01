@@ -160,15 +160,15 @@
     },
     {
       "id": 9,
-      "title": "Go runtime — GC pause p99 (game-server)",
+      "title": "Go runtime — GC pause max (game-server)",
       "type": "timeseries",
       "gridPos": { "x": 16, "y": 21, "w": 8, "h": 6 },
       "fieldConfig": { "defaults": { "unit": "s" } },
       "targets": [
         {
           "datasource": { "uid": "prometheus" },
-          "expr": "histogram_quantile(0.99, sum(rate(go_gc_duration_seconds_bucket{job=\"game-server\"}[5m])) by (le))",
-          "legendFormat": "p99 GC pause"
+          "expr": "go_gc_duration_seconds{job=\"game-server\", quantile=~\"1(\\\\.0)?\"}",
+          "legendFormat": "max GC pause"
         }
       ]
     },
