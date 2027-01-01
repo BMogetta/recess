@@ -34,8 +34,9 @@ async function openGallery(page: Page, theme: string, lang: string, font?: strin
     await page.evaluate(f => document.documentElement.setAttribute('data-font', f), font)
   }
   // FitText refits on font load and resize; wait until every text holds
-  // its size.
-  await waitForSettled(page)
+  // its size. The galleries hold thousands of texts, and a font swap refits
+  // them all, which takes a loaded CI runner well over the default timeout.
+  await waitForSettled(page, { selector: '[data-fit-text] > span', timeout: 60_000 })
 }
 
 function findTextProblems(page: Page): Promise<{ checked: number; failures: Failure[] }> {
