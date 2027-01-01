@@ -247,9 +247,10 @@ leaving, bots can be removed only while the room is waiting. Bots never
 own a room: when its owner leaves, ownership passes to a human, and a
 waiting room left with only bots closes.
 
-Profiles differ in search budget, which is what sets their strength: easy
-runs 100 iterations over 5 sampled worlds, medium 500 over 10, hard 2000
-over 30 and aggressive 1000 over 20. Profiles also carry two personality
+Profiles differ in search budget and in the axes below, chosen by a
+benchmark sweep (see "Bot profiles"): easy runs 100 iterations over 10
+sampled worlds, medium 500 over 10, hard 2000 over 10 and aggressive 1000
+over 20. Profiles also carry two personality
 weights, Aggressiveness and RiskAversion. The search engine reads them only
 at the final move choice, and only with a style margin (below); in their
 heuristics each game adapter decides what they mean, and each game's page under
@@ -264,9 +265,9 @@ differs from the others only in search budget and exploration constant
 rule-based bot does not search).
 
 Two more profile fields act on the final move choice, after the search
-(`internal/bot/mcts/choose.go`). Every built-in profile leaves both at 0,
-which plays the most visited root move as before, until the bot benchmark
-calibrates them:
+(`internal/bot/mcts/choose.go`). At 0 both play the most visited root move;
+easy (T 0.05) and medium (T 0.03) use a temperature, and only aggressive
+uses a style margin:
 
 - `Temperature` samples the move instead of always playing the best one:
   a root move whose value is d below the best is picked exp(-d / T) times as
@@ -289,13 +290,14 @@ calibrates them:
   style-adjusted values.
 
 The personality weights still bias the adapters' rollout and pruning
-heuristics as described per game. That bias is kept: in Borderwatch and
-Central Yard the same heuristic that reads the weights also decides which
-moves the search sees and how well rollouts play, so dropping it is a
-strength change for every profile, which belongs with their recalibration.
+heuristics as described per game: in Borderwatch and Central Yard the same
+heuristic that reads the weights also decides which moves the search sees
+and how well rollouts play. easy, medium and hard all keep both weights at
+0.5, so their rollouts are biased alike and only aggressive's differ; its
+style shows mainly at the final choice.
 
-Profiles also carry `Forgetting`, the memory and inference axis (0, full
-memory, in every built-in profile): each world a card game's Determinize
+Profiles also carry `Forgetting`, the memory and inference axis (0.5 in
+easy, 0, full memory, in the others): each world a card game's Determinize
 samples drops each fact the public history gives about hidden cards (played
 and discarded cards, cards an opponent is known to hold, deck tops the bot
 put back itself) with that probability, and samples the hidden cards as if
@@ -304,7 +306,7 @@ each game's page says what it forgets; TicTacToe has no hidden information
 and Containment Protocol, Bureaucracy and Forged Provenance do not search. The bot benchmark sets it as
 `memory` (1 - Forgetting).
 
-`TiltSensitivity` (0 to 1, 0 in every built-in profile) is the tilt axis
+`TiltSensitivity` (0 to 1; 0.5 in easy, medium and hard, 0 in aggressive) is the tilt axis
 (`internal/bot/tilt.go`). Each search feeds the bot's win estimate (the
 value of its most visited root move) to a tilt level in [0, 1] before the
 final choice: a drop raises the level by the drop times the sensitivity
@@ -352,6 +354,55 @@ replicas, or a timer and a restart) lands once.
 The restart tests (`restart_pg_test.go` and `restart_phase_pg_test.go` in the
 runtime package) stop one service mid-game and check every kind of game on a
 fresh one.
+
+### Bot profiles
+
+The built-in profiles are points picked from a sampled sweep of the axes
+(issue #835; results, configs and charts in `benchmarks/bots/sweeps/835`).
+
+**Method.** 34 configurations per card game (20 for TicTacToe, which has no
+memory or style axes), seed 835, `WORKERS=2`, run with the benchmark's
+`panel` schedule: each configuration played only `random`, `greedy` and
+the old medium profile (500 iterations, best move), 4 deals x 2 seats each
+(20 deals for TicTacToe), so every rating is measured against the same
+three opponents. Search budget is iterations (100, 500, 2000) at 10
+worlds and exploration constant 1.41, with neutral weights; on top of it
+the sweep varies temperature (0, 0.03, 0.05, 0.1, 0.2), memory (1, 0.5,
+0), tilt (0, 0.5, 1), root-level style (attack or safe at margin 0.04)
+and a few combinations, plus the old easy and hard profiles. Root Access
+was not swept (time budget); its profiles rest on the other games.
+
+**What the sweep showed** (ratings with random = 0; 95% intervals are
+about 150 points either side at 24 games per configuration):
+
+- Temperature is the strongest lever. Central Yard: 500 iterations rate 713
+  at T 0, 572 at 0.03, 481 at 0.05, 394 at 0.1 and 178 at 0.2; Borderwatch
+  and TicTacToe fall the same way. At 0.1 and above a bot drops to the
+  `greedy` anchor or below.
+- Budget above 500 iterations adds little at T 0 (Central Yard 713 to 720,
+  Borderwatch 621 to 652, TicTacToe 1145 to 1208); 100 iterations costs
+  140 to 230 points.
+- Memory and tilt move ratings by less than the interval at 500 and 2000
+  iterations; memory 0 at 100 iterations costs most (Central Yard 394,
+  Borderwatch 318). They are character, not strength.
+- Root-level style changes behaviour without a measurable strength cost:
+  Central Yard exchanges per round 11.9 (attack) and 3.0 (safe) against 5.1
+  neutral; Borderwatch Maneuvers per game 1.5 and 0.5 against 1.1.
+- TicTacToe mistakes: easy-style temperatures make large mistakes (T 0.05
+  at 100 iterations: 22% of decisions lose 15% or more), the budget alone
+  makes fewer.
+
+**Choice.** easy: 100 iterations, T 0.05, memory 0.5, tilt 0.5 (a beginner
+that slips and forgets, about level with `greedy`). medium: 500
+iterations, T 0.03, tilt 0.5. hard: 2000 iterations, T 0, full memory,
+tilt 0.5; at T 0 the sweep found nothing clearly stronger, and tilt only
+loosens its play once it is losing, which keeps the game winnable. The
+strongest point (2000 iterations, T 0, no tilt) is left for a named boss
+bot. aggressive: 1000 iterations over 20 worlds, Aggressiveness 1,
+RiskAversion 0.2, style margin 0.04, T 0. The ratings of the chosen
+profiles are the latest run per game in `benchmarks/bots/README.md` (and
+`measured.json`). Root Access separates the profiles weakly, as before
+(2 deals per pairing; intervals overlap).
 
 ## Rematch votes
 

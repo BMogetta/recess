@@ -29,15 +29,18 @@ const (
 
 // Result is a run's results file.
 type Result struct {
-	SchemaVersion   int               `json:"schema_version"`
-	Game            string            `json:"game"`
-	StartedAt       time.Time         `json:"started_at"`
-	Commit          string            `json:"commit"`
-	Dirty           bool              `json:"dirty,omitempty"`
-	GoVersion       string            `json:"go_version"`
-	Seed            int64             `json:"seed"`
-	Deals           int               `json:"deals"`
-	TableSize       int               `json:"table_size"`
+	SchemaVersion int       `json:"schema_version"`
+	Game          string    `json:"game"`
+	StartedAt     time.Time `json:"started_at"`
+	Commit        string    `json:"commit"`
+	Dirty         bool      `json:"dirty,omitempty"`
+	GoVersion     string    `json:"go_version"`
+	Seed          int64     `json:"seed"`
+	Deals         int       `json:"deals"`
+	TableSize     int       `json:"table_size"`
+	// Panel lists the configurations every other one played, when the
+	// run did not play every pair (see Config.Panel).
+	Panel           []string          `json:"panel,omitempty"`
 	Settings        map[string]string `json:"settings,omitempty"`
 	Workers         int               `json:"workers"`
 	DurationSeconds float64           `json:"duration_seconds"`

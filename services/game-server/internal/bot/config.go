@@ -96,17 +96,27 @@ const DefaultStyleMargin = 0.04
 func (p PersonalityProfile) Forgets(u float64) bool { return u < p.Forgetting }
 
 // Profiles contains the built-in personality presets.
-// Keys match the profile Name field. Every profile keeps Temperature,
-// StyleMargin and TiltSensitivity at 0 (the best-move choice) until the
-// axes are calibrated with the bot benchmark.
+// Keys match the profile Name field. The values come from the bot profile
+// sweep (benchmarks/bots/sweeps/835; method and results in
+// docs/architecture.md, "Bot profiles"): strength comes from the search
+// budget and the move temperature, character from memory and tilt, and
+// style only from the aggressive profile's root-level style. easy, medium
+// and hard search 10 worlds with the same exploration constant and the
+// same personality weights (0.5), so their rollouts are biased alike.
 var Profiles = map[string]PersonalityProfile{
 	"easy": {
 		Name:             "easy",
 		Iterations:       100,
-		Determinizations: 5,
-		ExplorationC:     2.0,
-		Aggressiveness:   0.3,
-		RiskAversion:     0.7,
+		Determinizations: 10,
+		ExplorationC:     1.41,
+		Aggressiveness:   0.5,
+		RiskAversion:     0.5,
+		// Strays from its best move now and then, forgets half of what
+		// the public history tells about hidden cards, and gets sloppier
+		// as it falls behind.
+		Temperature:     0.05,
+		Forgetting:      0.5,
+		TiltSensitivity: 0.5,
 		// Beginners hesitate — longer floor, wider jitter so rhythm varies.
 		MinMoveDelay:    900 * time.Millisecond,
 		MoveDelayJitter: 1200 * time.Millisecond,
@@ -119,6 +129,8 @@ var Profiles = map[string]PersonalityProfile{
 		ExplorationC:     1.41,
 		Aggressiveness:   0.5,
 		RiskAversion:     0.5,
+		Temperature:      0.03,
+		TiltSensitivity:  0.5,
 		MinMoveDelay:     1500 * time.Millisecond,
 		MoveDelayJitter:  1500 * time.Millisecond,
 		MaxThinkTime:     2 * time.Second,
@@ -126,10 +138,13 @@ var Profiles = map[string]PersonalityProfile{
 	"hard": {
 		Name:             "hard",
 		Iterations:       2000,
-		Determinizations: 30,
-		ExplorationC:     1.0,
-		Aggressiveness:   0.7,
-		RiskAversion:     0.3,
+		Determinizations: 10,
+		ExplorationC:     1.41,
+		Aggressiveness:   0.5,
+		RiskAversion:     0.5,
+		// Plays its best move with full memory. Tilt keeps it fair: once
+		// it is losing, it strays a little more often.
+		TiltSensitivity: 0.5,
 		// "Thoughtful" feel — slower floor, comparable jitter.
 		MinMoveDelay:    2200 * time.Millisecond,
 		MoveDelayJitter: 1800 * time.Millisecond,
@@ -139,9 +154,12 @@ var Profiles = map[string]PersonalityProfile{
 		Name:             "aggressive",
 		Iterations:       1000,
 		Determinizations: 20,
-		ExplorationC:     0.8,
+		ExplorationC:     1.0,
 		Aggressiveness:   1.0,
-		RiskAversion:     0.1,
+		RiskAversion:     0.2,
+		// Its style shows at the final move choice: among the moves
+		// within the margin of the best, it takes the attacking, risky one.
+		StyleMargin: DefaultStyleMargin,
 		// Impulsive — snap decisions, narrow jitter.
 		MinMoveDelay:    500 * time.Millisecond,
 		MoveDelayJitter: 500 * time.Millisecond,

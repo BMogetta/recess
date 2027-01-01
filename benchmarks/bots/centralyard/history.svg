@@ -25,59 +25,57 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,san
 <text x="91.1" y="335.0" text-anchor="middle" class="muted">12-31</text>
 <text x="91.1" y="349.0" text-anchor="middle" class="muted">3d7ea92</text>
 <text x="91.1" y="363.0" text-anchor="middle" class="muted">3 deals</text>
+<line x1="317.0" y1="316.0" x2="317.0" y2="321.0" stroke="var(--grid)" stroke-width="1"/>
+<text x="317.0" y="335.0" text-anchor="middle" class="muted">12-31</text>
+<text x="317.0" y="349.0" text-anchor="middle" class="muted">27deeca</text>
+<text x="317.0" y="363.0" text-anchor="middle" class="muted">3 deals</text>
 <line x1="542.9" y1="316.0" x2="542.9" y2="321.0" stroke="var(--grid)" stroke-width="1"/>
 <text x="542.9" y="335.0" text-anchor="middle" class="muted">12-31</text>
-<text x="542.9" y="349.0" text-anchor="middle" class="muted">27deeca</text>
+<text x="542.9" y="349.0" text-anchor="middle" class="muted">fb5ae9c</text>
 <text x="542.9" y="363.0" text-anchor="middle" class="muted">3 deals</text>
 <text x="317.0" y="392.0" text-anchor="middle" class="muted">run (date, commit)</text>
-<polygon points="66.6,316.0 518.4,316.0 518.4,316.0 66.6,316.0" fill="var(--s0)" fill-opacity="0.15" stroke="none"/>
-<polyline points="66.6,316.0 518.4,316.0" fill="none" stroke="var(--s0)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="66.6" y1="316.0" x2="66.6" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
-<circle cx="66.6" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
-<line x1="518.4" y1="316.0" x2="518.4" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
-<circle cx="518.4" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
-<polygon points="73.6,189.7 525.4,189.7 525.4,260.9 73.6,260.9" fill="var(--s1)" fill-opacity="0.15" stroke="none"/>
-<polyline points="73.6,225.9 525.4,225.9" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="73.6" y1="260.9" x2="73.6" y2="189.7" stroke="var(--s1)" stroke-width="1.5"/>
-<circle cx="73.6" cy="225.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 331 [202, 464]</title></circle>
-<line x1="525.4" y1="260.9" x2="525.4" y2="189.7" stroke="var(--s1)" stroke-width="1.5"/>
-<circle cx="525.4" cy="225.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 331 [202, 464]</title></circle>
-<polygon points="80.6,152.4 532.4,152.4 532.4,223.7 80.6,223.7" fill="var(--s2)" fill-opacity="0.15" stroke="none"/>
-<polyline points="80.6,189.9 532.4,189.9" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="80.6" y1="223.7" x2="80.6" y2="152.4" stroke="var(--s2)" stroke-width="1.5"/>
-<circle cx="80.6" cy="189.9" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 464 [339, 602]</title></circle>
-<line x1="532.4" y1="223.7" x2="532.4" y2="152.4" stroke="var(--s2)" stroke-width="1.5"/>
-<circle cx="532.4" cy="189.9" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 464 [339, 602]</title></circle>
-<polygon points="87.6,85.8 539.4,85.8 539.4,162.5 87.6,162.5" fill="var(--s3)" fill-opacity="0.15" stroke="none"/>
-<polyline points="87.6,124.6 539.4,124.6" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="87.6" y1="162.5" x2="87.6" y2="85.8" stroke="var(--s3)" stroke-width="1.5"/>
-<circle cx="87.6" cy="124.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 704 [564, 846]</title></circle>
-<line x1="539.4" y1="162.5" x2="539.4" y2="85.8" stroke="var(--s3)" stroke-width="1.5"/>
-<circle cx="539.4" cy="124.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 704 [564, 846]</title></circle>
-<polygon points="94.6,46.5 546.4,46.5 546.4,126.3 94.6,126.3" fill="var(--s4)" fill-opacity="0.15" stroke="none"/>
-<polyline points="94.6,88.3 546.4,88.3" fill="none" stroke="var(--s4)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="94.6" y1="126.3" x2="94.6" y2="46.5" stroke="var(--s4)" stroke-width="1.5"/>
-<circle cx="94.6" cy="88.3" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 837 [697, 991]</title></circle>
-<line x1="546.4" y1="126.3" x2="546.4" y2="46.5" stroke="var(--s4)" stroke-width="1.5"/>
-<circle cx="546.4" cy="88.3" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 837 [697, 991]</title></circle>
-<polygon points="101.6,217.8 553.4,217.8 553.4,289.3 101.6,289.3" fill="var(--s5)" fill-opacity="0.15" stroke="none"/>
-<polyline points="101.6,254.9 553.4,254.9" fill="none" stroke="var(--s5)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="101.6" y1="289.3" x2="101.6" y2="217.8" stroke="var(--s5)" stroke-width="1.5"/>
-<circle cx="101.6" cy="254.9" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=30: 225 [98, 361]</title></circle>
-<line x1="553.4" y1="289.3" x2="553.4" y2="217.8" stroke="var(--s5)" stroke-width="1.5"/>
-<circle cx="553.4" cy="254.9" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=30: 225 [98, 361]</title></circle>
-<polygon points="108.6,130.6 560.4,130.6 560.4,202.2 108.6,202.2" fill="var(--s6)" fill-opacity="0.15" stroke="none"/>
-<polyline points="108.6,170.3 560.4,170.3" fill="none" stroke="var(--s6)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="108.6" y1="202.2" x2="108.6" y2="130.6" stroke="var(--s6)" stroke-width="1.5"/>
-<circle cx="108.6" cy="170.3" r="4" fill="var(--s6)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=100: 536 [418, 682]</title></circle>
-<line x1="560.4" y1="202.2" x2="560.4" y2="130.6" stroke="var(--s6)" stroke-width="1.5"/>
-<circle cx="560.4" cy="170.3" r="4" fill="var(--s6)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=100: 536 [418, 682]</title></circle>
-<polygon points="115.6,99.6 567.4,99.6 567.4,170.3 115.6,170.3" fill="var(--s7)" fill-opacity="0.15" stroke="none"/>
-<polyline points="115.6,135.3 567.4,135.3" fill="none" stroke="var(--s7)" stroke-width="2" stroke-linejoin="round"/>
-<line x1="115.6" y1="170.3" x2="115.6" y2="99.6" stroke="var(--s7)" stroke-width="1.5"/>
-<circle cx="115.6" cy="135.3" r="4" fill="var(--s7)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=300: 664 [536, 796]</title></circle>
-<line x1="567.4" y1="170.3" x2="567.4" y2="99.6" stroke="var(--s7)" stroke-width="1.5"/>
-<circle cx="567.4" cy="135.3" r="4" fill="var(--s7)" stroke="var(--surface)" stroke-width="2"><title>budget@iterations=300: 664 [536, 796]</title></circle>
+<polygon points="73.6,316.0 299.5,316.0 525.4,316.0 525.4,316.0 299.5,316.0 73.6,316.0" fill="var(--s0)" fill-opacity="0.15" stroke="none"/>
+<polyline points="73.6,316.0 299.5,316.0 525.4,316.0" fill="none" stroke="var(--s0)" stroke-width="2" stroke-linejoin="round"/>
+<line x1="73.6" y1="316.0" x2="73.6" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
+<circle cx="73.6" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
+<line x1="299.5" y1="316.0" x2="299.5" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
+<circle cx="299.5" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
+<line x1="525.4" y1="316.0" x2="525.4" y2="316.0" stroke="var(--s0)" stroke-width="1.5"/>
+<circle cx="525.4" cy="316.0" r="4" fill="var(--s0)" stroke="var(--surface)" stroke-width="2"><title>random: 0 [0, 0]</title></circle>
+<polygon points="80.6,189.7 306.5,189.7 532.4,192.1 532.4,273.2 306.5,260.9 80.6,260.9" fill="var(--s1)" fill-opacity="0.15" stroke="none"/>
+<polyline points="80.6,225.9 306.5,225.9 532.4,231.1" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+<line x1="80.6" y1="260.9" x2="80.6" y2="189.7" stroke="var(--s1)" stroke-width="1.5"/>
+<circle cx="80.6" cy="225.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 331 [202, 464]</title></circle>
+<line x1="306.5" y1="260.9" x2="306.5" y2="189.7" stroke="var(--s1)" stroke-width="1.5"/>
+<circle cx="306.5" cy="225.9" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 331 [202, 464]</title></circle>
+<line x1="532.4" y1="273.2" x2="532.4" y2="192.1" stroke="var(--s1)" stroke-width="1.5"/>
+<circle cx="532.4" cy="231.1" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"><title>greedy: 312 [158, 455]</title></circle>
+<polygon points="87.6,152.4 313.5,152.4 539.4,182.2 539.4,262.7 313.5,223.7 87.6,223.7" fill="var(--s2)" fill-opacity="0.15" stroke="none"/>
+<polyline points="87.6,189.9 313.5,189.9 539.4,224.4" fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round"/>
+<line x1="87.6" y1="223.7" x2="87.6" y2="152.4" stroke="var(--s2)" stroke-width="1.5"/>
+<circle cx="87.6" cy="189.9" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 464 [339, 602]</title></circle>
+<line x1="313.5" y1="223.7" x2="313.5" y2="152.4" stroke="var(--s2)" stroke-width="1.5"/>
+<circle cx="313.5" cy="189.9" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 464 [339, 602]</title></circle>
+<line x1="539.4" y1="262.7" x2="539.4" y2="182.2" stroke="var(--s2)" stroke-width="1.5"/>
+<circle cx="539.4" cy="224.4" r="4" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"><title>easy: 337 [196, 492]</title></circle>
+<polygon points="94.6,85.8 320.5,85.8 546.4,125.5 546.4,208.6 320.5,162.5 94.6,162.5" fill="var(--s3)" fill-opacity="0.15" stroke="none"/>
+<polyline points="94.6,124.6 320.5,124.6 546.4,168.4" fill="none" stroke="var(--s3)" stroke-width="2" stroke-linejoin="round"/>
+<line x1="94.6" y1="162.5" x2="94.6" y2="85.8" stroke="var(--s3)" stroke-width="1.5"/>
+<circle cx="94.6" cy="124.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 704 [564, 846]</title></circle>
+<line x1="320.5" y1="162.5" x2="320.5" y2="85.8" stroke="var(--s3)" stroke-width="1.5"/>
+<circle cx="320.5" cy="124.6" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 704 [564, 846]</title></circle>
+<line x1="546.4" y1="208.6" x2="546.4" y2="125.5" stroke="var(--s3)" stroke-width="1.5"/>
+<circle cx="546.4" cy="168.4" r="4" fill="var(--s3)" stroke="var(--surface)" stroke-width="2"><title>medium: 543 [395, 700]</title></circle>
+<polygon points="101.6,46.5 327.5,46.5 553.4,79.2 553.4,169.3 327.5,126.3 101.6,126.3" fill="var(--s4)" fill-opacity="0.15" stroke="none"/>
+<polyline points="101.6,88.3 327.5,88.3 553.4,128.4" fill="none" stroke="var(--s4)" stroke-width="2" stroke-linejoin="round"/>
+<line x1="101.6" y1="126.3" x2="101.6" y2="46.5" stroke="var(--s4)" stroke-width="1.5"/>
+<circle cx="101.6" cy="88.3" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 837 [697, 991]</title></circle>
+<line x1="327.5" y1="126.3" x2="327.5" y2="46.5" stroke="var(--s4)" stroke-width="1.5"/>
+<circle cx="327.5" cy="88.3" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 837 [697, 991]</title></circle>
+<line x1="553.4" y1="169.3" x2="553.4" y2="79.2" stroke="var(--s4)" stroke-width="1.5"/>
+<circle cx="553.4" cy="128.4" r="4" fill="var(--s4)" stroke="var(--surface)" stroke-width="2"><title>hard: 690 [539, 871]</title></circle>
+<line x1="560.4" y1="190.6" x2="560.4" y2="101.2" stroke="var(--s5)" stroke-width="1.5"/>
+<circle cx="560.4" cy="149.3" r="4" fill="var(--s5)" stroke="var(--surface)" stroke-width="2"><title>aggressive: 613 [461, 790]</title></circle>
 <line x1="590.0" y1="52.0" x2="608.0" y2="52.0" stroke="var(--s0)" stroke-width="2"/>
 <circle cx="599.0" cy="52.0" r="4" fill="var(--s0)"/>
 <text x="616.0" y="56.0">random</text>
@@ -95,11 +93,5 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,san
 <text x="616.0" y="136.0">hard</text>
 <line x1="590.0" y1="152.0" x2="608.0" y2="152.0" stroke="var(--s5)" stroke-width="2"/>
 <circle cx="599.0" cy="152.0" r="4" fill="var(--s5)"/>
-<text x="616.0" y="156.0">budget@iterations=30</text>
-<line x1="590.0" y1="172.0" x2="608.0" y2="172.0" stroke="var(--s6)" stroke-width="2"/>
-<circle cx="599.0" cy="172.0" r="4" fill="var(--s6)"/>
-<text x="616.0" y="176.0">budget@iterations=100</text>
-<line x1="590.0" y1="192.0" x2="608.0" y2="192.0" stroke="var(--s7)" stroke-width="2"/>
-<circle cx="599.0" cy="192.0" r="4" fill="var(--s7)"/>
-<text x="616.0" y="196.0">budget@iterations=300</text>
+<text x="616.0" y="156.0">aggressive</text>
 </svg>

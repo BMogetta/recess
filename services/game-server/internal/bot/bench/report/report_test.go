@@ -226,3 +226,22 @@ func TestNiceTicks(t *testing.T) {
 }
 
 func jsonIndent(v any) ([]byte, error) { return json.MarshalIndent(v, "", " ") }
+
+// A run played against a panel says so under its run line, naming the
+// panel, since its head-to-head table is mostly empty.
+func TestGenerate_NotesThePanel(t *testing.T) {
+	res := headToHead("cccccccccc", 3, 250)
+	res.Panel = []string{bench.AnchorRandom, bench.AnchorGreedy}
+	files := Generate(map[string][]Run{"tictactoe": {{File: "tictactoe/c.json", Result: res}}})
+	readme := files[len(files)-1]
+	if readme.Path != "README.md" {
+		t.Fatalf("last file %s, want README.md", readme.Path)
+	}
+	if !strings.Contains(readme.Content, "Panel: every configuration played only `random`, `greedy`") {
+		t.Errorf("README does not note the panel:\n%s", readme.Content)
+	}
+	plain := Generate(map[string][]Run{"tictactoe": {{File: "tictactoe/c.json", Result: headToHead("cccccccccc", 3, 250)}}})
+	if strings.Contains(plain[len(plain)-1].Content, "Panel:") {
+		t.Error("a run without a panel must not mention one")
+	}
+}

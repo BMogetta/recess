@@ -4,6 +4,7 @@
   "configurations": [
     {"name": "easy", "profile": "easy"},
     {"name": "medium", "profile": "medium"},
-    {"name": "hard", "profile": "hard"}
+    {"name": "hard", "profile": "hard"},
+    {"name": "aggressive", "profile": "aggressive"}
   ]
 }

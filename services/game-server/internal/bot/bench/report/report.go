@@ -91,6 +91,10 @@ func Generate(runs map[string][]Run) []File {
 			fmt.Fprintf(&b, ", %d with these settings (the charts show only those)", len(rs))
 		}
 		b.WriteString(".\n\n")
+		if len(latest.Panel) > 0 {
+			fmt.Fprintf(&b, "Panel: every configuration played only `%s`, and those played each other, so the head-to-head table is mostly empty.\n\n",
+				strings.Join(latest.Panel, "`, `"))
+		}
 		if len(latest.Settings) > 0 {
 			fmt.Fprintf(&b, "Settings: %s.\n\n", settingsNote(latest.Settings))
 		}

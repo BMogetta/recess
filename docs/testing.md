@@ -284,6 +284,15 @@ The config file lists configurations as a base profile plus parameters:
   mirror game), and each game counts as a win for the winning seat's
   configuration. Containment Protocol plays each deal once per
   configuration at a table of `table_size` copies of it.
+- `panel` (head-to-head only) names configurations, anchors included, that
+  every other one plays, for example
+  `"panel": ["random", "greedy", "neutral@iterations=500"]`: only pairs with
+  a panel member meet, so a sweep of N configurations costs games in
+  proportion to N rather than N squared, and every rating is measured
+  against the same opponents. The results record it and the README says so.
+  The profile sweep in `benchmarks/bots/sweeps/835` uses it; run such a
+  sweep with `-out` pointing at its own directory, so it does not become a
+  game's latest run (or touch `measured.json`).
 - Every game's deal and bot seeds derive from `seed` and the game's identity,
   so the games are identical for any `WORKERS` value; only think times vary.
   `bootstrap` (default 1000) sets the resamples behind each interval.
@@ -349,11 +358,13 @@ decisions (head-to-head games only):
 - Cost: an agreeing decision costs one reference search, any other three.
   `every` evaluates one decision in N of each seat (at a per-seat offset
   drawn from the seed) and `game_fraction` that share of the games (both
-  games of a mirrored pair together). With the committed configs (4000
-  iterations, one decision in 8, half the games) the evaluator spends 1.2 to
-  1.5 times the bots' own thinking time on the card games, 14 to 24 CPU
-  minutes per game; the five committed baselines took about 50 minutes in
-  all with `WORKERS=2`. The README lists the reference time of each run.
+  games of a mirrored pair together). With 4000 iterations, one decision in
+  8 and half the games, the evaluator spends 1.2 to 1.5 times the bots' own
+  thinking time on the card games. The committed card game configs sample a
+  quarter of the games (a few dozen decisions per profile, so read their
+  mistake shares as rough); with them the four rated games took about 30
+  minutes in all with `WORKERS=2`. The README lists the reference time of
+  each run.
 - The results record the reference's resolved determinizations and
   exploration constant, even when the config leaves them to the profile.
 - Per configuration the results list the number of decisions, the share that

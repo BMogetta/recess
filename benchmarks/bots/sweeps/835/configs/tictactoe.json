@@ -1,0 +1,130 @@
+{
+  "deals": 20,
+  "seed": 835,
+  "panel": [
+    "random",
+    "greedy",
+    "neutral@iterations=500"
+  ],
+  "configurations": [
+    {
+      "name": "neutral",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41
+      }
+    },
+    {
+      "name": "T0.03",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.03
+      }
+    },
+    {
+      "name": "T0.05",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.05
+      }
+    },
+    {
+      "name": "T0.1",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.1
+      }
+    },
+    {
+      "name": "T0.2",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          500
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.2
+      }
+    },
+    {
+      "name": "tilt1",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          500,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "tilt": 1
+      }
+    },
+    {
+      "name": "T0.05+tilt0.5",
+      "profile": "medium",
+      "params": {
+        "iterations": [
+          100,
+          2000
+        ],
+        "determinizations": 10,
+        "exploration_c": 1.41,
+        "temperature": 0.05,
+        "tilt": 0.5
+      }
+    },
+    {
+      "name": "old-easy",
+      "profile": "medium",
+      "params": {
+        "iterations": 100,
+        "determinizations": 5,
+        "exploration_c": 2
+      }
+    },
+    {
+      "name": "old-hard",
+      "profile": "medium",
+      "params": {
+        "iterations": 2000,
+        "determinizations": 30,
+        "exploration_c": 1
+      }
+    }
+  ],
+  "mistakes": {
+    "profile": "medium",
+    "iterations": 5000,
+    "every": 2,
+    "game_fraction": 0.5
+  }
+}

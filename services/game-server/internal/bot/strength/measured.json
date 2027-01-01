@@ -3,128 +3,158 @@
   "anchor": "random",
   "games": {
     "borderwatch": {
-      "run": "borderwatch/2026-12-31-27deeca.json",
-      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
+      "run": "borderwatch/2026-12-31-fb5ae9c.json",
+      "commit": "fb5ae9cbac85995282d5d8d53774d61ba1d37295",
       "profiles": {
+        "aggressive": {
+          "rating": 537,
+          "low": 389,
+          "high": 693
+        },
         "easy": {
-          "rating": 449,
-          "low": 323,
-          "high": 578
+          "rating": 333,
+          "low": 175,
+          "high": 484
         },
         "hard": {
-          "rating": 688,
-          "low": 556,
-          "high": 838
+          "rating": 747,
+          "low": 585,
+          "high": 939
         },
         "medium": {
-          "rating": 650,
-          "low": 512,
-          "high": 786
+          "rating": 537,
+          "low": 377,
+          "high": 700
         }
       }
     },
     "bureaucracy": {
-      "run": "bureaucracy/2026-12-31-3ce7467.json",
-      "commit": "3ce746758999813e3aa8f8b984a594770a38af37",
+      "run": "bureaucracy/2027-01-01-1b0fc1d.json",
+      "commit": "1b0fc1dc97668a793785b0adb2ed91192c83cf91",
       "profiles": {
+        "aggressive": {
+          "rating": 190,
+          "low": 76,
+          "high": 328
+        },
         "easy": {
-          "rating": 145,
-          "low": 0,
-          "high": 313
+          "rating": 149,
+          "low": 15,
+          "high": 291
         },
         "hard": {
-          "rating": 97,
-          "low": -52,
-          "high": 253
+          "rating": 96,
+          "low": -28,
+          "high": 228
         },
         "medium": {
-          "rating": 113,
-          "low": -16,
-          "high": 273
+          "rating": 136,
+          "low": 14,
+          "high": 268
         }
       }
     },
     "centralyard": {
-      "run": "centralyard/2026-12-31-27deeca.json",
-      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
+      "run": "centralyard/2026-12-31-fb5ae9c.json",
+      "commit": "fb5ae9cbac85995282d5d8d53774d61ba1d37295",
       "profiles": {
+        "aggressive": {
+          "rating": 613,
+          "low": 461,
+          "high": 790
+        },
         "easy": {
-          "rating": 464,
-          "low": 339,
-          "high": 602
+          "rating": 337,
+          "low": 196,
+          "high": 492
         },
         "hard": {
-          "rating": 837,
-          "low": 697,
-          "high": 991
+          "rating": 690,
+          "low": 539,
+          "high": 871
         },
         "medium": {
-          "rating": 704,
-          "low": 564,
-          "high": 846
+          "rating": 543,
+          "low": 395,
+          "high": 700
         }
       }
     },
     "forgedprovenance": {
-      "run": "forgedprovenance/2026-12-31-d78c275.json",
-      "commit": "d78c275f68e15313b4bb4bd723b04bf2d53ad30b",
+      "run": "forgedprovenance/2027-01-01-1b0fc1d.json",
+      "commit": "1b0fc1dc97668a793785b0adb2ed91192c83cf91",
       "profiles": {
+        "aggressive": {
+          "rating": -0,
+          "low": -99,
+          "high": 107
+        },
         "easy": {
-          "rating": 104,
-          "low": -1,
-          "high": 204
+          "rating": 35,
+          "low": -56,
+          "high": 137
         },
         "hard": {
-          "rating": 96,
-          "low": -12,
-          "high": 202
+          "rating": 71,
+          "low": -28,
+          "high": 156
         },
         "medium": {
-          "rating": 62,
-          "low": -43,
-          "high": 171
+          "rating": 14,
+          "low": -85,
+          "high": 102
         }
       }
     },
     "rootaccess": {
-      "run": "rootaccess/2026-12-31-27deeca.json",
-      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
+      "run": "rootaccess/2026-12-31-fb5ae9c.json",
+      "commit": "fb5ae9cbac85995282d5d8d53774d61ba1d37295",
       "profiles": {
+        "aggressive": {
+          "rating": 253,
+          "low": 98,
+          "high": 436
+        },
         "easy": {
-          "rating": 169,
-          "low": 37,
-          "high": 313
+          "rating": 151,
+          "low": -0,
+          "high": 322
         },
         "hard": {
-          "rating": 265,
-          "low": 130,
-          "high": 419
+          "rating": 175,
+          "low": 5,
+          "high": 350
         },
         "medium": {
-          "rating": 187,
-          "low": 39,
-          "high": 340
+          "rating": 77,
+          "low": -74,
+          "high": 252
         }
       }
     },
     "tictactoe": {
-      "run": "tictactoe/2026-12-31-27deeca.json",
-      "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",
+      "run": "tictactoe/2026-12-31-fb5ae9c.json",
+      "commit": "fb5ae9cbac85995282d5d8d53774d61ba1d37295",
       "profiles": {
+        "aggressive": {
+          "rating": 1623,
+          "low": 1429,
+          "high": 1855
+        },
         "easy": {
-          "rating": 1042,
-          "low": 913,
-          "high": 1191
+          "rating": 1235,
+          "low": 1041,
+          "high": 1434
         },
         "hard": {
-          "rating": 1250,
-          "low": 1109,
-          "high": 1407
+          "rating": 1653,
+          "low": 1463,
+          "high": 1874
         },
         "medium": {
-          "rating": 1217,
-          "low": 1075,
-          "high": 1383
+          "rating": 1466,
+          "low": 1302,
+          "high": 1694
         }
       }
     }
