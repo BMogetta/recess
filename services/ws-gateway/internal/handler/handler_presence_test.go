@@ -49,7 +49,7 @@ func TestPresenceHandler_HidesPlayersWhoTurnedStatusOff(t *testing.T) {
 	ps := presence.New(rdb)
 	shy, open, viewer := uuid.New(), uuid.New(), uuid.New()
 	for _, id := range []uuid.UUID{shy, open} {
-		_ = ps.Set(context.Background(), id)
+		_ = ps.Set(context.Background(), id, uuid.New(), "test")
 	}
 	h := PresenceHandler(ps, hiddenSet{shy: true})
 
@@ -70,7 +70,7 @@ func TestPresenceHandler_UnknownVisibilityHides(t *testing.T) {
 	rdb, _ := testutil.NewTestRedis(t)
 	ps := presence.New(rdb)
 	id := uuid.New()
-	_ = ps.Set(context.Background(), id)
+	_ = ps.Set(context.Background(), id, uuid.New(), "test")
 
 	got := presenceAs(t, PresenceHandler(ps, unknownVisibility{}), uuid.New(), id)
 	if got[id.String()] {
@@ -118,7 +118,7 @@ func TestPresenceHandler_MixedValidInvalid(t *testing.T) {
 	h, ps := newPresenceHandler(t)
 
 	id := uuid.New()
-	_ = ps.Set(context.Background(), id)
+	_ = ps.Set(context.Background(), id, uuid.New(), "test")
 
 	req := httptest.NewRequest("GET", "/api/v1/presence?ids=invalid,"+id.String(), nil)
 	w := httptest.NewRecorder()
@@ -145,7 +145,7 @@ func TestPresenceHandler_OnlineOffline(t *testing.T) {
 
 	online := uuid.New()
 	offline := uuid.New()
-	_ = ps.Set(context.Background(), online)
+	_ = ps.Set(context.Background(), online, uuid.New(), "test")
 
 	ids := online.String() + "," + offline.String()
 	req := httptest.NewRequest("GET", "/api/v1/presence?ids="+ids, nil)
@@ -176,7 +176,7 @@ func TestPresenceHandler_CapsAt100(t *testing.T) {
 		ids[i] = uuid.New().String()
 	}
 	first := uuid.MustParse(ids[0])
-	_ = ps.Set(context.Background(), first)
+	_ = ps.Set(context.Background(), first, uuid.New(), "test")
 
 	req := httptest.NewRequest("GET", "/api/v1/presence?ids="+strings.Join(ids, ","), nil)
 	w := httptest.NewRecorder()
@@ -212,7 +212,7 @@ func TestPresenceHandler_WhitespaceInIDs(t *testing.T) {
 	h, ps := newPresenceHandler(t)
 
 	id := uuid.New()
-	_ = ps.Set(context.Background(), id)
+	_ = ps.Set(context.Background(), id, uuid.New(), "test")
 
 	// IDs with extra whitespace around them (URL-encoded spaces).
 	req := httptest.NewRequest("GET", "/api/v1/presence?ids=%20"+id.String()+"%20", nil)

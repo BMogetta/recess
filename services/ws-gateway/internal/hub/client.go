@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +32,13 @@ type Client struct {
 	PlayerID uuid.UUID
 	conn     *websocket.Conn
 	send     chan []byte
+	// connID names this socket in the player's shared presence
+	// (presence.Store.Set and Leave), so replicas can tell their sockets
+	// apart.
+	connID string
+	// offline records what the socket's last presence leave found: true
+	// when no other socket of the player is in the room on any replica.
+	offline atomic.Bool
 
 	// stateMu guards spectator and presence. A player-channel client changes
 	// them from ReadPump (subscribe_room) while WritePump and the hub's
@@ -196,8 +204,35 @@ func NewClient(hub *Hub, roomID, playerID uuid.UUID, conn *websocket.Conn, spect
 		send:      make(chan []byte, 64),
 		spectator: spectator,
 		presence:  ps,
+		connID:    uuid.NewString(),
 	}
 }
+
+// ConnID names this socket in the player's shared presence.
+func (c *Client) ConnID() string { return c.connID }
+
+// LeavePresence drops this socket, a participant of roomID, from the
+// player's shared presence and reports whether the room should learn that
+// the player went offline: no other socket of theirs is in the room, on
+// this replica or any other. A socket elsewhere (a reconnect that reached
+// another replica) keeps the player online. Call it after the client left
+// the hub's room index. When Redis cannot answer, only this replica's
+// sockets decide, as before presence was shared.
+func (c *Client) LeavePresence(ctx context.Context, ps *presence.Store, roomID uuid.UUID) bool {
+	res, err := ps.Leave(ctx, c.PlayerID, roomID, c.connID)
+	local := c.hub.HasParticipant(roomID, c.PlayerID)
+	if err != nil {
+		slog.WarnContext(ctx, "ws: presence leave", "player_id", c.PlayerID, "room_id", roomID, "error", err)
+		return !local
+	}
+	// A socket of this replica that joined the room but has not written
+	// presence yet is not in the shared set: it still counts.
+	return !res.InRoom && !local
+}
+
+// WentOffline reports what the presence leave on socket close found (see
+// LeavePresence); false when the socket held no presence.
+func (c *Client) WentOffline() bool { return c.offline.Load() }
 
 // controlMessage is the JSON format for client-to-server control messages.
 type controlMessage struct {
@@ -233,8 +268,8 @@ func (c *Client) ReadPump() {
 		// always remove it or its listener goroutine leaks.
 		c.hub.UnsubscribePlayer(c.PlayerID, c)
 		_ = c.conn.Close()
-		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() && !c.hub.HasParticipant(c.CurrentRoom(), c.PlayerID) {
-			_ = ps.Del(context.Background(), c.PlayerID)
+		if ps := c.presenceStore(); ps != nil && !c.IsSpectator() {
+			c.offline.Store(c.LeavePresence(context.Background(), ps, c.CurrentRoom()))
 		}
 	}()
 
@@ -384,7 +419,7 @@ func (c *Client) WritePump() {
 				continue
 			}
 			go func() {
-				if err := ps.Set(context.Background(), c.PlayerID); err != nil {
+				if err := ps.Set(context.Background(), c.PlayerID, c.CurrentRoom(), c.connID); err != nil {
 					slog.Error("ws: presence heartbeat", "error", err)
 				}
 			}()

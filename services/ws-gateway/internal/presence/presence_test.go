@@ -10,6 +10,9 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// testRoom is the room the single-socket tests join.
+var testRoom = uuid.MustParse("22222222-2222-2222-2222-222222222222")
+
 func TestKey(t *testing.T) {
 	id := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	got := key(id)
@@ -61,7 +64,7 @@ func TestSetAndIsOnline(t *testing.T) {
 	}
 
 	// Set presence.
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
@@ -80,7 +83,7 @@ func TestSetTTL(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()
 
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
@@ -91,32 +94,32 @@ func TestSetTTL(t *testing.T) {
 	}
 }
 
-func TestDel(t *testing.T) {
+func TestLeave_LastSocket(t *testing.T) {
 	s, _ := newTestStore(t)
 	ctx := context.Background()
 	id := uuid.New()
 
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if err := s.Del(ctx, id); err != nil {
-		t.Fatalf("Del: %v", err)
+	if _, err := s.Leave(ctx, id, testRoom, "c1"); err != nil {
+		t.Fatalf("Leave: %v", err)
 	}
 
 	online, err := s.IsOnline(ctx, id)
 	if err != nil {
-		t.Fatalf("IsOnline after Del: %v", err)
+		t.Fatalf("IsOnline after Leave: %v", err)
 	}
 	if online {
-		t.Error("expected offline after Del")
+		t.Error("expected offline after Leave")
 	}
 }
 
-func TestDelNonExistent(t *testing.T) {
+func TestLeave_NonExistent(t *testing.T) {
 	s, _ := newTestStore(t)
 	// Deleting a key that doesn't exist should not error.
-	if err := s.Del(context.Background(), uuid.New()); err != nil {
-		t.Fatalf("Del non-existent: %v", err)
+	if _, err := s.Leave(context.Background(), uuid.New(), testRoom, "c1"); err != nil {
+		t.Fatalf("Leave non-existent: %v", err)
 	}
 }
 
@@ -128,10 +131,10 @@ func TestListOnline_Mixed(t *testing.T) {
 	online2 := uuid.New()
 	offline := uuid.New()
 
-	if err := s.Set(ctx, online1); err != nil {
+	if err := s.Set(ctx, online1, testRoom, "c1"); err != nil {
 		t.Fatalf("Set online1: %v", err)
 	}
-	if err := s.Set(ctx, online2); err != nil {
+	if err := s.Set(ctx, online2, testRoom, "c1"); err != nil {
 		t.Fatalf("Set online2: %v", err)
 	}
 
@@ -159,7 +162,7 @@ func TestListOnline_SinglePlayer(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()
 
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
@@ -178,13 +181,13 @@ func TestSetRefreshTTL(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()
 
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
 	// Fast-forward 20s, then refresh.
 	mr.FastForward(20 * time.Second)
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set refresh: %v", err)
 	}
 
@@ -201,7 +204,7 @@ func TestTTLExpiry(t *testing.T) {
 	ctx := context.Background()
 	id := uuid.New()
 
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 
@@ -223,7 +226,7 @@ func TestSetAddsToOnlineSet(t *testing.T) {
 	id := uuid.New()
 
 	before := time.Now().UnixMilli()
-	if err := s.Set(ctx, id); err != nil {
+	if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 	score, err := rdb.ZScore(ctx, OnlineSetKey, id.String()).Result()
@@ -235,17 +238,17 @@ func TestSetAddsToOnlineSet(t *testing.T) {
 	}
 }
 
-func TestDelRemovesFromOnlineSet(t *testing.T) {
+func TestLeaveRemovesFromOnlineSet(t *testing.T) {
 	s, rdb := newTestStore(t)
 	ctx := context.Background()
 	gone, stays := uuid.New(), uuid.New()
 	for _, id := range []uuid.UUID{gone, stays} {
-		if err := s.Set(ctx, id); err != nil {
+		if err := s.Set(ctx, id, testRoom, "c1"); err != nil {
 			t.Fatalf("Set: %v", err)
 		}
 	}
-	if err := s.Del(ctx, gone); err != nil {
-		t.Fatalf("Del: %v", err)
+	if _, err := s.Leave(ctx, gone, testRoom, "c1"); err != nil {
+		t.Fatalf("Leave: %v", err)
 	}
 	members, err := rdb.ZRange(ctx, OnlineSetKey, 0, -1).Result()
 	if err != nil {
@@ -256,7 +259,7 @@ func TestDelRemovesFromOnlineSet(t *testing.T) {
 	}
 }
 
-// A player whose connection died without a Del (a crashed pod) must not stay
+// A player whose connection died without a Leave (a crashed pod) must not stay
 // in the set forever: the next Set by anyone prunes members older than ttl.
 func TestSetPrunesStaleMembers(t *testing.T) {
 	s, rdb := newTestStore(t)
@@ -267,7 +270,7 @@ func TestSetPrunesStaleMembers(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	fresh := uuid.New()
-	if err := s.Set(ctx, fresh); err != nil {
+	if err := s.Set(ctx, fresh, testRoom, "c1"); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
 	members, err := rdb.ZRange(ctx, OnlineSetKey, 0, -1).Result()

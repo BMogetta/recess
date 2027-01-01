@@ -77,7 +77,7 @@ func TestGateway_RunsAsWSGatewayACLUser(t *testing.T) {
 
 	// Presence.
 	ps := presence.New(rdb)
-	if err := ps.Set(ctx, playerID); err != nil {
+	if err := ps.Set(ctx, playerID, roomID, "acl"); err != nil {
 		t.Fatalf("presence set: %v", err)
 	}
 	if on, err := ps.IsOnline(ctx, playerID); err != nil || !on {
@@ -89,11 +89,11 @@ func TestGateway_RunsAsWSGatewayACLUser(t *testing.T) {
 	if _, err := acl.Admin.ZScore(ctx, presence.OnlineSetKey, playerID.String()).Result(); err != nil {
 		t.Fatalf("online set member after Set: %v", err)
 	}
-	if err := ps.Del(ctx, playerID); err != nil {
-		t.Fatalf("presence del: %v", err)
+	if res, err := ps.Leave(ctx, playerID, roomID, "acl"); err != nil || !res.Offline {
+		t.Fatalf("presence leave = %+v, %v; want offline", res, err)
 	}
 	if n, err := acl.Admin.ZCard(ctx, presence.OnlineSetKey).Result(); err != nil || n != 0 {
-		t.Fatalf("online set after Del = %d, %v; want 0", n, err)
+		t.Fatalf("online set after Leave = %d, %v; want 0", n, err)
 	}
 
 	// Service consumer: player.session.revoked from auth-service and
