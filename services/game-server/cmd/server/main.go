@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	"github.com/recess/game-server/games"
+	"github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/api"
@@ -109,6 +110,7 @@ func main() {
 		lobby.WithFriends(userClient.ListActivityFriends),
 	)
 	runtimeService := runtime.New(st, reg, eventStore, rdb, slog.Default())
+	runtimeService.SetBotPacing(bot.LoadPacing())
 	hub := ws.NewHubWithRedis(rdb)
 
 	asynqRedis := asynqx.RedisOpt(rdb.Options())

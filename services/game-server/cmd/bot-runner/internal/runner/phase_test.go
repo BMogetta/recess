@@ -17,6 +17,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/recess/game-server/cmd/bot-runner/internal/client"
+	botpkg "github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/engine"
 	"github.com/recess/game-server/internal/testutil/simgame"
 )
@@ -328,7 +329,7 @@ func newPhaseRunner(t *testing.T, f *phaseAPI, srv *httptest.Server) *Runner {
 	r.gameID = simgame.ID
 	r.bot.GameID = simgame.ID
 	r.bot.Adapter = simgame.Adapter{Pick: 2}
-	r.bot.Config.Personality.MinMoveDelay = 0
+	r.pacing = botpkg.Pacing{}
 	return r
 }
 

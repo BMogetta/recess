@@ -35,6 +35,12 @@ type commitEventPayload struct {
 type sessionView struct {
 	Session struct {
 		SuspendedAt *time.Time `json:"suspended_at,omitempty"`
+		// The turn's clock: it started at LastMoveAt and runs for
+		// TurnTimeoutSecs (none when absent). MoveCount and LastMoveAt
+		// identify the turn for pacing.
+		MoveCount       int       `json:"move_count"`
+		TurnTimeoutSecs *int      `json:"turn_timeout_secs,omitempty"`
+		LastMoveAt      time.Time `json:"last_move_at"`
 	} `json:"session"`
 	State  engine.GameState `json:"state"`
 	Result *engine.Result   `json:"result"`

@@ -20,6 +20,7 @@ import (
 	"github.com/recess/game-server/cmd/bot-runner/internal/client"
 	"github.com/recess/game-server/games"
 	_ "github.com/recess/game-server/games/tictactoe"
+	botpkg "github.com/recess/game-server/internal/bot"
 	"github.com/recess/game-server/internal/domain/engine"
 )
 
@@ -39,6 +40,8 @@ type fakeAPI struct {
 	failFirstMoves int           // answer this many move submissions with 500
 	humanDelay     time.Duration // pause before the human's reply
 	botFirst       bool          // the bot opens the game
+	// opponentIsBot: the room lists the opponent as a bot.
+	opponentIsBot bool
 	// readyRace: the human readied (and the server auto-confirmed the bot)
 	// before the bot's room socket listened, so game_ready is never seen.
 	readyRace bool
@@ -195,6 +198,13 @@ func (f *fakeAPI) start() *httptest.Server {
 			f.roomConn().send(evtGameReady, map[string]any{"session_id": "s1"})
 			f.humanMove()
 		}()
+	})
+	mux.HandleFunc("GET /api/v1/rooms/r1", func(w http.ResponseWriter, r *http.Request) {
+		f.record("room_players")
+		_ = json.NewEncoder(w).Encode(map[string]any{"players": []map[string]any{
+			{"id": f.humanID, "is_bot": f.opponentIsBot},
+			{"id": f.botID, "is_bot": true},
+		}})
 	})
 	mux.HandleFunc("GET /api/v1/sessions/s1", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -430,7 +440,7 @@ func newFakeRunner(t *testing.T, f *fakeAPI, srv *httptest.Server) *Runner {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.bot.Config.Personality.MinMoveDelay = 0
+	r.pacing = botpkg.Pacing{}
 	return r
 }
 

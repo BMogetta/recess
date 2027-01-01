@@ -243,3 +243,43 @@ func TestCommit_NamesThePhase(t *testing.T) {
 		t.Errorf("a plain move sent a phase: %v", bodies[1])
 	}
 }
+
+// GetRoomPlayers reads each seat's is_bot and reports a failed or garbled
+// answer as an error.
+func TestGetRoomPlayers(t *testing.T) {
+	body := `{"players":[{"id":"h","is_bot":false},{"id":"b","is_bot":true}]}`
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/auth/bot-login" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if r.URL.Path != "/api/v1/rooms/r1" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, uuid.New(), Options{BotSecret: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	players, err := c.GetRoomPlayers(ctx, "r1")
+	if err != nil {
+		t.Fatalf("GetRoomPlayers: %v", err)
+	}
+	if len(players) != 2 || players[0] != (RoomPlayer{ID: "h"}) || players[1] != (RoomPlayer{ID: "b", IsBot: true}) {
+		t.Fatalf("players = %+v", players)
+	}
+	status = http.StatusForbidden
+	if _, err := c.GetRoomPlayers(ctx, "r1"); err == nil {
+		t.Error("a 403 was not reported")
+	}
+	status, body = http.StatusOK, "not json"
+	if _, err := c.GetRoomPlayers(ctx, "r1"); err == nil {
+		t.Error("a garbled answer was not reported")
+	}
+}

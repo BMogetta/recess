@@ -84,6 +84,19 @@ func TestClient_MatchesGameServerRouter(t *testing.T) {
 		t.Fatalf("ready answer %+v does not say the game started", ready)
 	}
 
+	players, err := c.GetRoomPlayers(ctx, room.Room.ID.String())
+	if err != nil {
+		t.Fatalf("GetRoomPlayers: %v", err)
+	}
+	if len(players) != 2 {
+		t.Fatalf("room players %+v, want the human and the bot", players)
+	}
+	for _, p := range players {
+		if p.ID != human.ID.String() && p.ID != botPlayer.ID.String() {
+			t.Errorf("unknown room player %q", p.ID)
+		}
+	}
+
 	raw, err := c.GetSession(ctx, session.ID)
 	if err != nil {
 		t.Fatalf("GetSession: %v", err)

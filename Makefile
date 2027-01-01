@@ -94,8 +94,10 @@ UP_TEST_BUILD_JOBS ?= 2
 UP_TEST_ONLY = $(if $(strip $(SERVICES)),--no-deps $(SERVICES))
 
 # RANKED_GAME_ID is pinned because the ranked e2e specs play TicTacToe, while
-# .env.example sets it to rootaccess for normal dev.
-UP_TEST_ENV = TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 PLAYER_RATE_LIMITS=off MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20
+# .env.example sets it to rootaccess for normal dev. BOT_MOVE_DELAY_MIN/MAX
+# shorten bot pacing (5 to 10 s against a human) so specs that play full
+# games against bots stay within their timeouts.
+UP_TEST_ENV = TRAEFIK_HTTPS_BIND=127.0.0.1:58443 TEST_MODE=true RANKED_GAME_ID=tictactoe RATE_LIMIT_AVG=9999 RATE_LIMIT_BURST=9999 PLAYER_RATE_LIMITS=off MATCHMAKER_TICK_INTERVAL=1s MATCHMAKER_SPREAD_PER_SEC=20 BOT_MOVE_DELAY_MIN=1200ms BOT_MOVE_DELAY_MAX=1800ms
 UP_TEST_COMPOSE = docker compose -f docker-compose.yml --profile app
 up-test: networks
 	$(if $(PREBUILT),,$(UP_TEST_ENV) $(UP_TEST_COMPOSE) --parallel $(UP_TEST_BUILD_JOBS) build $(SERVICES))
