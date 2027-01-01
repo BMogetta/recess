@@ -219,7 +219,7 @@ describe('GatewaySocket', () => {
   })
 
   it('handles auth close (4001) with failed refresh → redirects to login', async () => {
-    mockFetch.mockResolvedValue({ ok: false })
+    mockFetch.mockResolvedValue({ ok: false, status: 401 })
     const socket = new GatewaySocket('ws://test/gateway')
     const handler = vi.fn()
     socket.on(handler)
@@ -266,6 +266,25 @@ describe('GatewaySocket', () => {
     expect(window.location.href).toBe('')
   })
 
+  it('waits out a network error on 4001 instead of signing out', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+    const socket = new GatewaySocket('ws://test/gateway')
+    const handler = vi.fn()
+    socket.on(handler)
+    socket.connect()
+    MockWebSocket.instances[0].simulateOpen()
+
+    MockWebSocket.instances[0].simulateClose(4001)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(handler).not.toHaveBeenCalledWith({ type: 'ws_disconnected', payload: null })
+    expect(window.location.href).toBe('')
+
+    mockFetch.mockResolvedValue({ ok: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(MockWebSocket.instances).toHaveLength(2)
+  })
+
   it('stops waiting for signing when closed', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0)
     mockFetch.mockResolvedValueOnce(
@@ -284,7 +303,7 @@ describe('GatewaySocket', () => {
   })
 
   it('handles auth close (1008) with redirect', async () => {
-    mockFetch.mockResolvedValue({ ok: false })
+    mockFetch.mockResolvedValue({ ok: false, status: 401 })
     const socket = new GatewaySocket('ws://test/gateway')
     socket.connect()
     MockWebSocket.instances[0].simulateOpen()

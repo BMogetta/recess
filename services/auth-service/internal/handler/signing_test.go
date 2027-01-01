@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus/testutil"
@@ -68,15 +69,18 @@ func TestHandleRefresh_SignerDownAnswersStableCode(t *testing.T) {
 	}
 }
 
-// A signature that fails after the rotation answers 503 too, and the same
-// refresh token still works within the grace window, so the family
-// survives the outage.
-func TestHandleRefresh_SignFailureAfterRotationKeepsFamily(t *testing.T) {
+// A signature that fails after the pre-flight check answers 503 too, and
+// the refresh token is not exchanged: a retry with it succeeds whenever it
+// comes, long after the grace window, and the family survives the outage.
+func TestHandleRefresh_SignFailureNeverRevokesFamily(t *testing.T) {
 	st := newMockStore()
 	h := newHandler(st)
+	rev := &recordingRevoker{}
+	h.revoker = rev
 	playerID := uuid.New()
 	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
 	sessID, tok := st.newFamily(t, playerID)
+	st.families[sessID].expiresAt = time.Now().Add(48 * time.Hour)
 
 	local := h.keys.Signer
 	h.keys.Signer = failingSigner{}
@@ -85,13 +89,17 @@ func TestHandleRefresh_SignFailureAfterRotationKeepsFamily(t *testing.T) {
 	if got := signings(signResultFailed) - before; got != 1 {
 		t.Fatalf("failed signings grew by %v, want 1", got)
 	}
+	if c := responseCookie(refreshWith(h, tok), middleware.RefreshCookieName); c != nil {
+		t.Fatalf("a failed signature must leave the refresh cookie alone, got %v", c)
+	}
 
 	h.keys.Signer = local
+	st.now = func() time.Time { return time.Now().Add(RefreshGraceWindow + time.Hour) }
 	if rec := refreshWith(h, tok); rec.Code != http.StatusNoContent {
-		t.Fatalf("retry within the grace window: %d %s", rec.Code, rec.Body.String())
+		t.Fatalf("retry after the grace window: %d %s", rec.Code, rec.Body.String())
 	}
-	if !st.familyActive(sessID) {
-		t.Fatal("family revoked by the failed refresh")
+	if !st.familyActive(sessID) || len(rev.calls) != 0 {
+		t.Fatalf("the failed refresh revoked the family: active=%v calls=%+v", st.familyActive(sessID), rev.calls)
 	}
 }
 

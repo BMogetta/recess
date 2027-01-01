@@ -333,6 +333,38 @@ func TestRotateRefreshToken_UnknownAndExpired(t *testing.T) {
 	}
 }
 
+// FindRefreshFamily names the family of any token it holds, rotated ones
+// included (the rotation decides about reuse), and changes nothing.
+func TestFindRefreshFamily(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	if _, err := env.store.FindRefreshFamily(ctx, tokenHash("nope")); !errors.Is(err, handler.ErrRefreshTokenUnknown) {
+		t.Errorf("unknown token: err = %v", err)
+	}
+	player := env.newPlayer(t, "ivy@example.com", "gh-i", "ivy")
+	sid := env.newFamily(t, player, "t0")
+	if _, err := env.rotate(t, "t0", "t1", time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range []string{"t0", "t1"} {
+		fam, err := env.store.FindRefreshFamily(ctx, tokenHash(tok))
+		if err != nil || fam.SessionID != sid || fam.PlayerID != player {
+			t.Errorf("%s: fam = %+v, err = %v, want %s of %s", tok, fam, err, sid, player)
+		}
+	}
+	if res, err := env.rotate(t, "t1", "t2", time.Minute); err != nil || res.Outcome != handler.RotateRotated {
+		t.Errorf("the lookup must leave t1 current: %+v %v", res, err)
+	}
+	if _, err := env.pool.Exec(ctx,
+		`UPDATE player_sessions SET revoked_at = NOW() WHERE id = $1`, sid,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.store.FindRefreshFamily(ctx, tokenHash("t2")); !errors.Is(err, handler.ErrFamilyInactive) {
+		t.Errorf("revoked family: err = %v", err)
+	}
+}
+
 // Concurrent refreshes with the same token serialize on the family row: one
 // rotates, the others get the grace outcome, none fails or revokes.
 func TestRotateRefreshToken_ConcurrentSameToken(t *testing.T) {
@@ -409,8 +441,11 @@ func TestGetPlayerDeletedReturnsError(t *testing.T) {
 	}
 
 	_, err = env.store.GetPlayer(ctx, identity.PlayerID)
-	if err == nil {
-		t.Error("expected error for deleted player")
+	if !errors.Is(err, handler.ErrPlayerNotFound) {
+		t.Errorf("deleted player: err = %v, want ErrPlayerNotFound", err)
+	}
+	if _, err := env.store.GetPlayer(ctx, uuid.New()); !errors.Is(err, handler.ErrPlayerNotFound) {
+		t.Errorf("unknown player: err = %v, want ErrPlayerNotFound", err)
 	}
 }
 

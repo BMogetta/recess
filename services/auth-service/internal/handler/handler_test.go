@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -33,6 +32,8 @@ type mockStore struct {
 	now             func() time.Time
 	bannedPlayers   map[uuid.UUID]bool
 	upsertCallCount int
+	// Injected read failures (a database that does not answer).
+	findErr, banErr, getPlayerErr, rotateErr error
 }
 
 func newMockStore() *mockStore {
@@ -87,7 +88,25 @@ func (m *mockStore) CreateFamily(_ context.Context, params CreateSessionParams) 
 	return id, nil
 }
 
+func (m *mockStore) FindRefreshFamily(_ context.Context, hash []byte) (RefreshFamily, error) {
+	if m.findErr != nil {
+		return RefreshFamily{}, m.findErr
+	}
+	tok, ok := m.tokens[string(hash)]
+	if !ok {
+		return RefreshFamily{}, ErrRefreshTokenUnknown
+	}
+	fam := m.families[tok.sessionID]
+	if fam.revoked != "" || !fam.expiresAt.After(m.now()) {
+		return RefreshFamily{}, ErrFamilyInactive
+	}
+	return RefreshFamily{SessionID: tok.sessionID, PlayerID: fam.playerID}, nil
+}
+
 func (m *mockStore) RotateRefreshToken(_ context.Context, p RotateParams) (RotateResult, error) {
+	if m.rotateErr != nil {
+		return RotateResult{}, m.rotateErr
+	}
 	tok, ok := m.tokens[string(p.OldHash)]
 	if !ok {
 		return RotateResult{}, ErrRefreshTokenUnknown
@@ -170,13 +189,19 @@ func (r *recordingRevoker) SessionsRevoked(_ context.Context, playerID uuid.UUID
 }
 
 func (m *mockStore) CheckActiveBan(_ context.Context, playerID uuid.UUID) (bool, error) {
+	if m.banErr != nil {
+		return false, m.banErr
+	}
 	return m.bannedPlayers[playerID], nil
 }
 
 func (m *mockStore) GetPlayer(_ context.Context, id uuid.UUID) (Player, error) {
+	if m.getPlayerErr != nil {
+		return Player{}, m.getPlayerErr
+	}
 	p, ok := m.players[id]
 	if !ok {
-		return Player{}, fmt.Errorf("player not found")
+		return Player{}, ErrPlayerNotFound
 	}
 	return p, nil
 }
@@ -302,6 +327,27 @@ func TestHandleMe_PlayerNotFound(t *testing.T) {
 
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("expected 404, got %d", rec.Code)
+	}
+}
+
+// A database that does not answer is not a missing player: /auth/me
+// answers 500, which the client does not read as signed out.
+func TestHandleMe_StoreErrorIsNotNotFound(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	st.getPlayerErr = errors.New("conn refused")
+	h := newHandler(st)
+
+	req := withAuth(httptest.NewRequest(http.MethodGet, "/auth/me", nil), playerID, "player")
+	rec := httptest.NewRecorder()
+	h.HandleMe(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("expected 500, got %d", rec.Code)
+	}
+	if len(rec.Result().Cookies()) != 0 {
+		t.Errorf("a read failure must not touch cookies: %v", rec.Result().Cookies())
 	}
 }
 
@@ -624,6 +670,82 @@ func TestHandleRefresh_BannedPlayer(t *testing.T) {
 	}
 	if st.familyActive(sessID) || len(rev.calls) != 1 || rev.calls[0].reason != RevokeReasonBanned {
 		t.Errorf("banned refresh must revoke and announce the family: active=%v calls=%+v", st.familyActive(sessID), rev.calls)
+	}
+}
+
+// A player whose row is gone (deleted account) cannot refresh.
+func TestHandleRefresh_DeletedPlayer(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	_, tok := st.newFamily(t, uuid.New())
+
+	rec := refreshWith(h, tok)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+	if c := responseCookie(rec, middleware.RefreshCookieName); c == nil || c.MaxAge >= 0 {
+		t.Error("a deleted player's refresh must clear the cookies")
+	}
+}
+
+// A family revoked between the lookup and the rotation (a logout racing the
+// refresh) is a lost session, not a transient failure.
+func TestHandleRefresh_FamilyRevokedBeforeRotation(t *testing.T) {
+	st := newMockStore()
+	h := newHandler(st)
+	playerID := uuid.New()
+	st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+	_, tok := st.newFamily(t, playerID)
+	st.rotateErr = ErrFamilyInactive
+
+	rec := refreshWith(h, tok)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", rec.Code)
+	}
+	if c := responseCookie(rec, middleware.CookieName); c == nil || c.MaxAge >= 0 {
+		t.Error("a revoked family must clear the cookies")
+	}
+}
+
+// A database error anywhere in a refresh answers 500, keeps the cookies and
+// leaves the refresh token valid: the retry succeeds once the database is
+// back, long after the grace window.
+func TestHandleRefresh_StoreErrorKeepsSession(t *testing.T) {
+	dbDown := errors.New("conn refused")
+	cases := map[string]func(*mockStore){
+		"find family":  func(m *mockStore) { m.findErr = dbDown },
+		"check ban":    func(m *mockStore) { m.banErr = dbDown },
+		"get player":   func(m *mockStore) { m.getPlayerErr = dbDown },
+		"rotate token": func(m *mockStore) { m.rotateErr = dbDown },
+	}
+	for name, fail := range cases {
+		t.Run(name, func(t *testing.T) {
+			st := newMockStore()
+			h := newHandler(st)
+			rev := &recordingRevoker{}
+			h.revoker = rev
+			playerID := uuid.New()
+			st.players[playerID] = Player{ID: playerID, Username: "alice", Role: "player"}
+			sessID, tok := st.newFamily(t, playerID)
+
+			fail(st)
+			rec := refreshWith(h, tok)
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("expected 500, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if cookies := rec.Result().Cookies(); len(cookies) != 0 {
+				t.Fatalf("a transient failure must leave the cookies alone: %v", cookies)
+			}
+
+			st.findErr, st.banErr, st.getPlayerErr, st.rotateErr = nil, nil, nil, nil
+			st.now = func() time.Time { return time.Now().Add(RefreshGraceWindow + time.Minute) }
+			if rec := refreshWith(h, tok); rec.Code != http.StatusNoContent {
+				t.Fatalf("retry after the failure: %d %s", rec.Code, rec.Body.String())
+			}
+			if !st.familyActive(sessID) || len(rev.calls) != 0 {
+				t.Fatalf("the failure revoked the family: active=%v calls=%+v", st.familyActive(sessID), rev.calls)
+			}
+		})
 	}
 }
 

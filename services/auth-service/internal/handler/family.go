@@ -60,6 +60,12 @@ type RotateParams struct {
 	ExpiresAt time.Time
 }
 
+// RefreshFamily is the family a refresh token belongs to.
+type RefreshFamily struct {
+	SessionID uuid.UUID
+	PlayerID  uuid.UUID
+}
+
 // RotateResult reports the outcome and the family the token belongs to.
 type RotateResult struct {
 	Outcome   RotateOutcome

@@ -287,7 +287,7 @@ A single `GatewaySocket` (`src/lib/ws.ts`) replaces the former dual `RoomSocket`
 
 The API client lives in `src/lib/api.ts`:
 
-- `request<T>(path, init?)` -- base HTTP client with auto-refresh on 401 and OpenTelemetry tracing. A refresh that meets 503 `signing_unavailable` throws `ApiError(503, 'signing_unavailable')` without redirecting to `/login`; `authRefresh.ts` retries in the background and `SigningNotices` toasts the outage (docs/security.md, "Signing in OpenBao transit")
+- `request<T>(path, init?)` -- base HTTP client with auto-refresh on 401 and OpenTelemetry tracing. A refresh that fails for a transient reason (408, 429, any 5xx including `signing_unavailable`, a network error or a timeout) throws `ApiError(503, 'signing_unavailable')` without redirecting to `/login`; `authRefresh.ts` retries in the background and `SigningNotices` toasts the outage (docs/security.md, "Signing in OpenBao transit")
 - `validatedRequest<T>(schema, path, init?)` -- wraps `request()` + Zod validation; throws `SchemaError` on mismatch
 
 Session-specific endpoints (move, surrender, rematch, pause, etc.) are in `src/lib/api/sessions.ts`.

@@ -115,9 +115,10 @@ describe('refreshSession', () => {
           init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
         }),
     )
-    const pending = refreshSession()
+    const pending = refreshSessionResult()
     await vi.advanceTimersByTimeAsync(10_000)
-    expect(await pending).toBe(false)
+    // A timeout is not a lost session: the refresh token is still valid.
+    expect(await pending).toBe('unavailable')
   })
 
   it('learns a peer success from the BroadcastChannel too', async () => {
@@ -141,7 +142,7 @@ describe('refreshSession', () => {
 
   it('announces its result to other tabs', async () => {
     stubLocks(fakeLocks())
-    mockFetch.mockResolvedValue({ ok: false })
+    mockFetch.mockResolvedValue({ ok: false, status: 401 })
 
     expect(await refreshSession()).toBe(false)
     expect(FakeChannel.all[0].sent).toEqual([
@@ -155,6 +156,13 @@ describe('refreshSession', () => {
     stubLocks(fakeLocks())
     mockFetch.mockRejectedValue(new Error('offline'))
     expect(await refreshSession()).toBe(false)
+  })
+
+  it.each([401, 403])('reports a %i as a lost session', async status => {
+    stubLocks(fakeLocks())
+    mockFetch.mockResolvedValue({ ok: false, status })
+    expect(await refreshSessionResult()).toBe('failed')
+    expect(isSigningUnavailable()).toBe(false)
   })
 
   describe('BroadcastChannel fallback (no Web Locks)', () => {
@@ -229,13 +237,28 @@ describe('signing outage', () => {
     expect(events).toEqual(['unavailable'])
   })
 
-  it('treats another 503 as a plain failure', async () => {
+  it.each([
+    ['a 500', () => Promise.resolve(new Response('{"error":"internal error"}', { status: 500 }))],
+    ['a 502 from the proxy', () => Promise.resolve(new Response('Bad Gateway', { status: 502 }))],
+    [
+      'another 503',
+      () => Promise.resolve(new Response('{"error":"maintenance"}', { status: 503 })),
+    ],
+    ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('keeps the session and retries after %s', async (_name, answer) => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     stubLocks(fakeLocks())
-    mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ error: 'maintenance' }), { status: 503 }),
-    )
-    expect(await refreshSessionResult()).toBe('failed')
-    expect(isSigningUnavailable()).toBe(false)
+    mockFetch.mockImplementation(answer)
+    const events = recordEvents()
+
+    expect(await refreshSessionResult()).toBe('unavailable')
+    expect(isSigningUnavailable()).toBe(true)
+
+    mockFetch.mockResolvedValue({ ok: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    expect(events).toEqual(['unavailable', 'recovered'])
   })
 
   it('retries with growing delays and reports recovery', async () => {
@@ -266,6 +289,31 @@ describe('signing outage', () => {
     // No more retries once recovered.
     await vi.advanceTimersByTimeAsync(120_000)
     expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('retries an unknown outcome inside the grace window, then backs off', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    stubLocks(fakeLocks())
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    await refreshSessionResult()
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    // Only one quick retry per outage: the next one backs off from 5 s.
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([400, 404])('reports a %i as a lost session, not a transient failure', async status => {
+    stubLocks(fakeLocks())
+    mockFetch.mockResolvedValue({ ok: false, status })
+    expect(await refreshSessionResult()).toBe('failed')
+    expect(isSigningUnavailable()).toBe(false)
   })
 
   it('caps the retry delay', async () => {

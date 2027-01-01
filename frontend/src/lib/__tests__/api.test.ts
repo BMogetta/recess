@@ -261,6 +261,21 @@ describe('request()', () => {
     expect(window.location.href).toBe('')
   })
 
+  it.each([
+    ['a 500', () => Promise.resolve(jsonResponse({ error: 'internal error' }, 500))],
+    ['a 502', () => Promise.resolve(new Response('Bad Gateway', { status: 502 }))],
+    ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('keeps the player on the page when the refresh meets %s', async (_name, refresh) => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockImplementationOnce(refresh)
+
+    const err = await request('/players/me').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 503 })
+    expect(window.location.href).toBe('')
+  })
+
   it('throws ApiError on 401 without token_expired (no refresh attempt)', async () => {
     // 401 with a different error — should NOT trigger refresh
     mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, 401))
