@@ -32,8 +32,9 @@ type mockStore struct {
 	now             func() time.Time
 	bannedPlayers   map[uuid.UUID]bool
 	upsertCallCount int
-	// Injected read failures (a database that does not answer).
-	findErr, banErr, getPlayerErr, rotateErr error
+	// Injected failures (a database that does not answer).
+	findErr, banErr, getPlayerErr, rotateErr  error
+	allowErr, upsertErr, createErr, revokeErr error
 }
 
 func newMockStore() *mockStore {
@@ -49,11 +50,17 @@ func newMockStore() *mockStore {
 }
 
 func (m *mockStore) IsEmailAllowed(_ context.Context, email string) (bool, error) {
+	if m.allowErr != nil {
+		return false, m.allowErr
+	}
 	return m.allowedEmails[email], nil
 }
 
 func (m *mockStore) UpsertOAuthIdentity(_ context.Context, params UpsertOAuthParams) (OAuthIdentity, error) {
 	m.upsertCallCount++
+	if m.upsertErr != nil {
+		return OAuthIdentity{}, m.upsertErr
+	}
 	if id, ok := m.identities[params.ProviderID]; ok {
 		return id, nil
 	}
@@ -82,6 +89,9 @@ type mockToken struct {
 
 // The family methods mirror store.Store; store_test.go checks the SQL.
 func (m *mockStore) CreateFamily(_ context.Context, params CreateSessionParams) (uuid.UUID, error) {
+	if m.createErr != nil {
+		return uuid.Nil, m.createErr
+	}
 	id := uuid.New()
 	m.families[id] = &mockFamily{playerID: params.PlayerID, expiresAt: params.ExpiresAt}
 	m.tokens[string(params.TokenHash)] = &mockToken{sessionID: id}
@@ -135,6 +145,9 @@ func (m *mockStore) RotateRefreshToken(_ context.Context, p RotateParams) (Rotat
 }
 
 func (m *mockStore) RevokeFamily(_ context.Context, id, playerID uuid.UUID, reason string) (bool, error) {
+	if m.revokeErr != nil {
+		return false, m.revokeErr
+	}
 	fam, ok := m.families[id]
 	if !ok || fam.playerID != playerID || fam.revoked != "" {
 		return false, nil

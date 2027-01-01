@@ -42,7 +42,7 @@ vi.mock('@/features/room/api', () => ({
   dm: { unreadCount: vi.fn().mockResolvedValue({ count: 0 }) },
 }))
 
-function renderHeader(onLogout = vi.fn()) {
+function renderHeader(onLogout = vi.fn().mockResolvedValue(true)) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -75,7 +75,7 @@ describe('AppHeader overlays', () => {
   })
 
   it('opens the user menu as a floating menu outside the header', async () => {
-    const onLogout = vi.fn()
+    const onLogout = vi.fn().mockResolvedValue(true)
     const { container } = renderHeader(onLogout)
     const trigger = screen.getByTestId('user-menu-trigger')
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
@@ -88,6 +88,15 @@ describe('AppHeader overlays', () => {
     await userEvent.click(within(menu).getByRole('menuitem', { name: /log out/i }))
     expect(onLogout).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('says so when logout fails', async () => {
+    renderHeader(vi.fn().mockResolvedValue(false))
+    await userEvent.click(screen.getByTestId('user-menu-trigger'))
+    await userEvent.click(screen.getByRole('menuitem', { name: /log out/i }))
+    expect(
+      await screen.findByText('Could not log out. Check your connection and try again.'),
+    ).toBeInTheDocument()
   })
 
   it('opens the feedback form from the user menu', async () => {

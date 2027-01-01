@@ -129,10 +129,13 @@ function RootComponent() {
     }
   }, [player, disconnectGateway])
 
-  async function handleLogout() {
-    await auth.logout()
+  // Leaves the app only once auth-service ended the session: otherwise the
+  // next load would refresh straight back in. AppHeader says it failed.
+  async function handleLogout(): Promise<boolean> {
+    if (!(await auth.logout())) return false
     setPlayer(null)
     window.location.href = '/login'
+    return true
   }
 
   return (

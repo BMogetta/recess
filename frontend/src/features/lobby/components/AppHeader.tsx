@@ -21,6 +21,7 @@ import { RulesModal } from '@/ui/RulesModal'
 import { pickRulesGame, readLastRulesGame, useRulesContextGameId } from '@/ui/rulebook/rulesGame'
 import { SettingsDialog } from '@/ui/Settings'
 import { GLOBAL_HOTKEYS, useActionHotkeys } from '@/ui/shortcuts'
+import { useToast } from '@/ui/Toast'
 import { testId } from '@/utils/testId'
 import styles from './AppHeader.module.css'
 
@@ -28,7 +29,8 @@ import styles from './AppHeader.module.css'
 export const NOTIFICATIONS_ANCHOR_ID = 'header-notifications-btn'
 
 interface Props {
-  onLogout: () => void
+  /** Signs out; resolves false when the session could not be ended. */
+  onLogout: () => Promise<boolean>
 }
 
 export function AppHeader({ onLogout }: Props) {
@@ -45,6 +47,11 @@ export function AppHeader({ onLogout }: Props) {
   // Read when the rulebook opens: the game of the current page (game, replay
   // or room) wins over the last one viewed this session.
   const rulesContextGameId = useRulesContextGameId()
+  const toast = useToast()
+
+  async function handleLogout() {
+    if (!(await onLogout())) toast.showWarning(t('auth.logoutFailed'))
+  }
   // The settings key opens the dialog this header owns.
   useActionHotkeys([
     { hotkey: GLOBAL_HOTKEYS['global.settings'], run: () => setSettingsOpen(true) },
@@ -210,7 +217,7 @@ export function AppHeader({ onLogout }: Props) {
               {t('header.feedback')}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem danger={true} onClick={onLogout}>
+            <MenuItem danger={true} onClick={() => void handleLogout()}>
               {t('auth.logout')}
             </MenuItem>
           </Menu>

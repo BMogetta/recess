@@ -12,8 +12,9 @@ import (
 // need no schema. Every other POST, PUT, PATCH or DELETE route must carry
 // the validate middleware (CLAUDE.md, JSON Schema & Zod).
 var bodilessRoutes = []string{
-	"POST /auth/refresh", // refresh token cookie
-	"POST /auth/logout",  // access and refresh cookies
+	"POST /auth/refresh",        // refresh token cookie
+	"POST /auth/logout",         // access and refresh cookies
+	"POST /auth/refresh/logout", // access and refresh cookies
 }
 
 func TestBodyRoutesAreValidated(t *testing.T) {

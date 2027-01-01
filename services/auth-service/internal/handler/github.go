@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 )
@@ -76,8 +77,11 @@ func fetchPrimaryEmail(ctx context.Context, token string) (string, error) {
 			return e.Email, nil
 		}
 	}
-	return "", fmt.Errorf("no verified primary email on GitHub account")
+	return "", errNoVerifiedEmail
 }
+
+// errNoVerifiedEmail means the GitHub account has no verified primary email.
+var errNoVerifiedEmail = errors.New("no verified primary email on GitHub account")
 
 func githubGET(ctx context.Context, token, url string, dst any) error {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)

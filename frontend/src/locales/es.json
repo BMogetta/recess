@@ -53,7 +53,34 @@
     "signingUnavailableDesc": "El inicio de sesión no está disponible por ahora. Inténtalo de nuevo en unos minutos.",
     "signingUnavailableResume": "Tu sesión sigue siendo válida. Esta página sigue reintentando y te devuelve al juego cuando el inicio de sesión vuelva a funcionar.",
     "signingUnavailableNotice": "El inicio de sesión no está disponible por ahora. Tu sesión sigue activa; reintentando en segundo plano.",
-    "signingRestored": "El inicio de sesión vuelve a estar disponible."
+    "signingRestored": "El inicio de sesión vuelve a estar disponible.",
+    "logoutFailed": "No se pudo cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.",
+    "loginErrors": {
+      "invalid_state": {
+        "title": "INICIO DE SESIÓN CADUCADO",
+        "desc": "El enlace de inicio de sesión caducó o se abrió en otro navegador. Empieza de nuevo desde esta página."
+      },
+      "access_denied": {
+        "title": "INICIO DE SESIÓN CANCELADO",
+        "desc": "Cancelaste la autorización de GitHub. Continúa con GitHub para intentarlo de nuevo."
+      },
+      "github_unavailable": {
+        "title": "GITHUB NO DISPONIBLE",
+        "desc": "GitHub no completó el inicio de sesión. Inténtalo de nuevo en unos minutos."
+      },
+      "email_unverified": {
+        "title": "EMAIL SIN VERIFICAR",
+        "desc": "Tu cuenta de GitHub no tiene un email principal verificado. Verifícalo en la configuración de emails de GitHub e inténtalo de nuevo."
+      },
+      "account_banned": {
+        "title": "CUENTA SUSPENDIDA",
+        "desc": "Esta cuenta está suspendida y no puede iniciar sesión mientras dure la suspensión."
+      },
+      "internal_error": {
+        "title": "ERROR AL INICIAR SESIÓN",
+        "desc": "Algo falló de nuestro lado. Inténtalo de nuevo en unos minutos."
+      }
+    }
   },
   "settings": {
     "title": "Configuración",

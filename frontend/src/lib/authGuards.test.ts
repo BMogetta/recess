@@ -42,6 +42,20 @@ describe('requireAuth', () => {
     expect(mockRedirect).toHaveBeenCalledWith({ href: '/login?error=signing_unavailable' })
   })
 
+  it.each([
+    'invalid_state',
+    'access_denied',
+    'github_unavailable',
+    'email_unverified',
+    'account_banned',
+    'internal_error',
+  ])('keeps the callback error %s on the way to /login', async code => {
+    mockGetState.mockReturnValue({ player: null })
+    const { requireAuth } = await import('./authGuards')
+    expect(() => requireAuth({ location: { search: { error: code } } })).toThrow('REDIRECT')
+    expect(mockRedirect).toHaveBeenCalledWith({ href: `/login?error=${code}` })
+  })
+
   it('drops an unknown error code', async () => {
     mockGetState.mockReturnValue({ player: null })
     const { requireAuth } = await import('./authGuards')

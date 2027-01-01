@@ -523,6 +523,29 @@ describe('auth.me()', () => {
 // auth.capabilities()
 // ---------------------------------------------------------------------------
 
+describe('auth.logout()', () => {
+  it('posts on the refresh cookie path so the fallback cookie is sent', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    await expect(auth.logout()).resolves.toBe(true)
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/auth/refresh/logout',
+      expect.objectContaining({ method: 'POST', credentials: 'include' }),
+    )
+  })
+
+  it('counts a 401 (no session left) as signed out', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 401 }))
+    await expect(auth.logout()).resolves.toBe(true)
+  })
+
+  it('reports a server error or a network error as not signed out', async () => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 500 }))
+    await expect(auth.logout()).resolves.toBe(false)
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(auth.logout()).resolves.toBe(false)
+  })
+})
+
 describe('auth.capabilities()', () => {
   it('asks auth-service at /auth/me/capabilities, outside the /api/v1 base', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ canSeeDevtools: true }))

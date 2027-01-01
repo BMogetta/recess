@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { auth } from '@/lib/api'
+import { isLoginErrorCode, type LoginErrorCode } from '@/lib/authGuards'
 import { isSigningUnavailable, onSigningStatus, SIGNING_UNAVAILABLE } from '@/lib/authRefresh'
 import { Icon } from '@/ui/icons'
 import { testId } from '@/utils/testId'
@@ -47,6 +48,12 @@ export function Login() {
   // so once a background retry succeeds the player goes straight back in.
   const refreshBlocked = useSyncExternalStore(subscribeSigning, isSigningUnavailable)
   const signingUnavailable = refreshBlocked || error === SIGNING_UNAVAILABLE
+  // Other sign-in failures from the GitHub callback; email_not_allowed has
+  // its own page and signing_unavailable the outage notice.
+  const loginError: LoginErrorCode | null =
+    isLoginErrorCode(error) && error !== 'email_not_allowed' && error !== SIGNING_UNAVAILABLE
+      ? error
+      : null
 
   useEffect(
     () =>
@@ -87,6 +94,12 @@ export function Login() {
         <hr className='divider' />
 
         <div role='status' {...testId('login-signing-status')}>
+          {loginError && (
+            <div className={styles.errorBlock} {...testId('login-error')}>
+              <p className={styles.errorCode}>{t(`auth.loginErrors.${loginError}.title`)}</p>
+              <p className={styles.errorDesc}>{t(`auth.loginErrors.${loginError}.desc`)}</p>
+            </div>
+          )}
           {signingUnavailable && (
             <div className={styles.errorBlock} {...testId('login-signing-unavailable')}>
               <p className={styles.errorCode}>{t('auth.signingUnavailableTitle')}</p>

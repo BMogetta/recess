@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -135,9 +136,105 @@ func TestGitHubCallback_RejectsStateMismatch(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, "victim", testVerifier, time.Now())})
 	rec := httptest.NewRecorder()
 	h.HandleGitHubCallback(rec, req)
-	if rec.Code != http.StatusBadRequest || sessionCookie(rec) != nil {
-		t.Fatalf("status %d", rec.Code)
+	assertLoginError(t, rec, ErrCodeInvalidState)
+}
+
+// assertLoginError checks a callback failure lands on the login page with
+// code and issues no session.
+func assertLoginError(t *testing.T, rec *httptest.ResponseRecorder, code string) {
+	t.Helper()
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("status %d, want a 307 to the login page", rec.Code)
 	}
+	if loc := rec.Header().Get("Location"); loc != "/?error="+code {
+		t.Fatalf("location %q, want /?error=%s", loc, code)
+	}
+	if sessionCookie(rec) != nil {
+		t.Fatal("a failed sign-in set a session cookie")
+	}
+}
+
+// Every callback failure redirects to the login page with a code it
+// explains, never a bare error page.
+func TestGitHubCallback_FailuresRedirectWithCode(t *testing.T) {
+	dbDown := errors.New("conn refused")
+	cases := []struct {
+		name   string
+		query  string
+		cookie bool
+		setup  func(t *testing.T, st *mockStore)
+		want   string
+	}{
+		{name: "no state cookie", query: "code=abc&state=s1", want: ErrCodeInvalidState},
+		{name: "consent cancelled", query: "error=access_denied&state=s1", cookie: true, want: ErrCodeAccessDenied},
+		{name: "other GitHub error", query: "error=application_suspended&state=s1", cookie: true, want: ErrCodeGitHubUnavailable},
+		{name: "GitHub refuses the code", query: "code=abc&state=s1", cookie: true, want: ErrCodeGitHubUnavailable,
+			setup: func(t *testing.T, _ *mockStore) { failGitHub(t, "/login/oauth/access_token") }},
+		{name: "user API down", query: "code=abc&state=s1", cookie: true, want: ErrCodeGitHubUnavailable,
+			setup: func(t *testing.T, _ *mockStore) { failGitHub(t, "/user") }},
+		{name: "email API down", query: "code=abc&state=s1", cookie: true, want: ErrCodeGitHubUnavailable,
+			setup: func(t *testing.T, _ *mockStore) { failGitHub(t, "/user/emails") }},
+		{name: "no verified email", query: "code=abc&state=s1", cookie: true, want: ErrCodeEmailUnverified,
+			setup: func(t *testing.T, _ *mockStore) { fakeGitHubEmails(t, false) }},
+		{name: "not invited", query: "code=abc&state=s1", cookie: true, want: ErrCodeEmailNotAllowed,
+			setup: func(_ *testing.T, st *mockStore) { delete(st.allowedEmails, "alice@example.com") }},
+		{name: "allow list unreadable", query: "code=abc&state=s1", cookie: true, want: ErrCodeInternal,
+			setup: func(_ *testing.T, st *mockStore) { st.allowErr = dbDown }},
+		{name: "identity write fails", query: "code=abc&state=s1", cookie: true, want: ErrCodeInternal,
+			setup: func(_ *testing.T, st *mockStore) { st.upsertErr = dbDown }},
+		{name: "player unreadable", query: "code=abc&state=s1", cookie: true, want: ErrCodeInternal,
+			setup: func(_ *testing.T, st *mockStore) { st.getPlayerErr = dbDown }},
+		{name: "ban unreadable", query: "code=abc&state=s1", cookie: true, want: ErrCodeInternal,
+			setup: func(_ *testing.T, st *mockStore) { st.banErr = dbDown }},
+		{name: "family write fails", query: "code=abc&state=s1", cookie: true, want: ErrCodeInternal,
+			setup: func(_ *testing.T, st *mockStore) { st.createErr = dbDown }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeGitHub(t, 42, "Alice", "alice@example.com")
+			st := newMockStore()
+			st.allowedEmails["alice@example.com"] = true
+			if tc.setup != nil {
+				tc.setup(t, st)
+			}
+			h := newHandler(st)
+			req := httptest.NewRequest(http.MethodGet, "/auth/github/callback?"+tc.query, nil)
+			if tc.cookie {
+				req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, "s1", testVerifier, time.Now())})
+			}
+			rec := httptest.NewRecorder()
+			h.HandleGitHubCallback(rec, req)
+			assertLoginError(t, rec, tc.want)
+		})
+	}
+}
+
+// failGitHub makes one endpoint of the fake GitHub answer 502.
+func failGitHub(t *testing.T, path string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(srv.Close)
+	switch path {
+	case "/login/oauth/access_token":
+		githubTokenURL = srv.URL
+	case "/user":
+		githubUserURL = srv.URL
+	default:
+		githubEmailURL = srv.URL
+	}
+}
+
+// fakeGitHubEmails serves an email list whose primary address is verified
+// or not.
+func fakeGitHubEmails(t *testing.T, verified bool) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode([]map[string]any{{"email": "alice@example.com", "primary": true, "verified": verified}})
+	}))
+	t.Cleanup(srv.Close)
+	githubEmailURL = srv.URL
 }
 
 // The state cookie is signed: a client cannot plant its own state/verifier
@@ -158,9 +255,7 @@ func TestGitHubCallback_RejectsUnsignedStateCookie(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: value})
 		rec := httptest.NewRecorder()
 		h.HandleGitHubCallback(rec, req)
-		if rec.Code != http.StatusBadRequest || sessionCookie(rec) != nil {
-			t.Errorf("cookie %q: status %d", value, rec.Code)
-		}
+		assertLoginError(t, rec, ErrCodeInvalidState)
 	}
 }
 
@@ -175,9 +270,7 @@ func TestGitHubCallback_SendsTheCookieVerifier(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: encodeOAuthState(h.keys.OAuthState, "s1", "some-other-verifier-0123456789-abcdefghijkl", time.Now())})
 	rec := httptest.NewRecorder()
 	h.HandleGitHubCallback(rec, req)
-	if rec.Code != http.StatusBadGateway || sessionCookie(rec) != nil {
-		t.Fatalf("wrong verifier: status %d, want 502 and no session", rec.Code)
-	}
+	assertLoginError(t, rec, ErrCodeGitHubUnavailable)
 }
 
 // RFC 7636 appendix B test vector.
