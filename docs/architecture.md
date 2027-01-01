@@ -119,6 +119,38 @@ The port is the HTTP port minus 2000:
   `go tool pprof http://localhost:6080/debug/pprof/profile`; locally, run the
   service outside Docker (it listens on host loopback).
 
+### Telemetry (traces, logs, resource)
+
+`shared/telemetry.Setup` wires traces, metrics and logs to the OTel collector
+in every service; requests are traced by `sharedmw.Tracing`
+(`shared/middleware/tracing.go`, otelhttp), mounted on every service's root
+router right after the panic recoverer:
+
+- The server span continues the trace in the incoming `traceparent` header,
+  which the browser sends on API calls, so the handler, its database queries
+  and the events it publishes join the browser's trace. It is named
+  `<METHOD> <route pattern>` (`POST /api/v1/rooms/{roomID}/leave`, with
+  `http.route`), or the method alone when no route matched. `/healthz`,
+  `/readyz`, `/metrics` and WebSocket upgrades are not traced.
+- Sampling follows the standard `OTEL_TRACES_SAMPLER` and
+  `OTEL_TRACES_SAMPLER_ARG` variables (for example
+  `parentbased_traceidratio` and `0.1`). Unset, every trace is kept
+  (`parentbased_always_on`).
+- `LOG_LEVEL` (`debug`, `info`, `warn`, `error`; read by
+  `config.LogLevel`) sets the minimum level for stdout and the OTLP logs.
+  Unset, services log at `debug`.
+- Every span, metric and log carries `service.name`, `service.version` (the
+  binary's build info: module version or VCS revision, `unknown` when the
+  build recorded neither, as in the images) and `deployment.environment`
+  (the `ENV` variable, left out when unset). `OTEL_RESOURCE_ATTRIBUTES`
+  overrides any of them, for example `service.version=v1.4.0`. The browser
+  telemetry (`recess-frontend`) sends the build's `VITE_APP_VERSION` as
+  `service.version`.
+- Log calls made where a `context.Context` is in scope use the `*Context`
+  slog variants (`slog.InfoContext(ctx, ...)`), so the line carries
+  `trace_id` and `span_id`; `sloglint` in `.golangci.yml` enforces it
+  outside tests.
+
 ## Communication Patterns
 
 ### REST/JSON (frontend <-> services)

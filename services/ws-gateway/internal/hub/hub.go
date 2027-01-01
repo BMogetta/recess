@@ -239,7 +239,7 @@ func subscribeConfirmed(ctx context.Context, sub *redis.PubSub, ready chan struc
 	rctx, cancel := context.WithTimeout(ctx, subscribeTimeout)
 	defer cancel()
 	if _, err := sub.Receive(rctx); err != nil && ctx.Err() == nil {
-		slog.Warn("hub: subscribe confirmation", "channel", kind, "id", id, "error", err)
+		slog.WarnContext(rctx, "hub: subscribe confirmation", "channel", kind, "id", id, "error", err)
 	}
 }
 
@@ -322,7 +322,7 @@ func (h *Hub) Publish(ctx context.Context, roomID uuid.UUID, event Event) {
 		return
 	}
 	if err := h.rdb.Publish(ctx, sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
-		slog.Error("hub: redis publish room", "room_id", roomID, "error", err)
+		slog.ErrorContext(ctx, "hub: redis publish room", "room_id", roomID, "error", err)
 	}
 }
 
@@ -335,7 +335,7 @@ func (h *Hub) PublishParticipants(ctx context.Context, roomID uuid.UUID, event E
 		return
 	}
 	if err := h.rdb.Publish(ctx, sharedws.RoomChannelKey(roomID), env).Err(); err != nil {
-		slog.Error("hub: redis publish room", "room_id", roomID, "error", err)
+		slog.ErrorContext(ctx, "hub: redis publish room", "room_id", roomID, "error", err)
 	}
 }
 
@@ -343,11 +343,11 @@ func (h *Hub) PublishParticipants(ctx context.Context, roomID uuid.UUID, event E
 func (h *Hub) PublishToPlayer(ctx context.Context, playerID uuid.UUID, event Event) {
 	data, err := sharedws.NewPlayerMessage(ctx, event)
 	if err != nil {
-		slog.Error("hub: marshal player event", "error", err)
+		slog.ErrorContext(ctx, "hub: marshal player event", "error", err)
 		return
 	}
 	if err := h.rdb.Publish(ctx, sharedws.PlayerChannelKey(playerID), data).Err(); err != nil {
-		slog.Error("hub: redis publish player", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "hub: redis publish player", "player_id", playerID, "error", err)
 	}
 }
 
@@ -370,7 +370,7 @@ func (h *Hub) listenRoom(ctx context.Context, roomID uuid.UUID, ready chan struc
 			}
 			env, err := sharedws.DecodeRoomMessage([]byte(msg.Payload))
 			if err != nil {
-				slog.Error("hub: unmarshal room envelope", "error", err)
+				slog.ErrorContext(ctx, "hub: unmarshal room envelope", "error", err)
 				continue
 			}
 

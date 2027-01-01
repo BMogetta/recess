@@ -57,7 +57,7 @@ func (c *SessionFinishedConsumer) Worker() *streams.Worker { return c.worker }
 
 // Run blocks until ctx is cancelled.
 func (c *SessionFinishedConsumer) Run(ctx context.Context) error {
-	c.log.Info("match session consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
+	c.log.InfoContext(ctx, "match session consumer starting", "stream", streamGameSessionFinished, "group", consumerGroup)
 	return c.worker.Run(ctx)
 }
 
@@ -67,14 +67,14 @@ func (c *SessionFinishedConsumer) handle(ctx context.Context, payload []byte) er
 		return fmt.Errorf("unmarshal GameSessionFinished: %w", err)
 	}
 	if evt.SessionID == "" {
-		c.log.Error("match: game.session.finished without session_id, skipping", "event_id", evt.EventID)
+		c.log.ErrorContext(ctx, "match: game.session.finished without session_id, skipping", "event_id", evt.EventID)
 		return nil
 	}
 	players := make([]uuid.UUID, 0, len(evt.Players))
 	for _, sp := range evt.Players {
 		id, err := uuid.Parse(sp.PlayerID)
 		if err != nil {
-			c.log.Error("match: invalid player_id in game.session.finished", "player_id", sp.PlayerID, "session_id", evt.SessionID)
+			c.log.ErrorContext(ctx, "match: invalid player_id in game.session.finished", "player_id", sp.PlayerID, "session_id", evt.SessionID)
 			continue
 		}
 		players = append(players, id)

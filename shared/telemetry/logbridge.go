@@ -13,18 +13,22 @@ import (
 // This replaces the old log.Printf bridge — slog levels map correctly to OTel severities.
 type otelHandler struct {
 	logger otellog.Logger
+	level  slog.Leveler
 	attrs  []slog.Attr
 	group  string
 }
 
-func NewOtelHandler(serviceName string) slog.Handler {
+// NewOtelHandler forwards records at level or above to the OTel log
+// pipeline.
+func NewOtelHandler(serviceName string, level slog.Leveler) slog.Handler {
 	return &otelHandler{
 		logger: otel.Logger(serviceName),
+		level:  level,
 	}
 }
 
 func (h *otelHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return true
+	return level >= h.level.Level()
 }
 
 func (h *otelHandler) Handle(ctx context.Context, r slog.Record) error {
@@ -52,11 +56,11 @@ func (h *otelHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	newAttrs := make([]slog.Attr, len(h.attrs)+len(attrs))
 	copy(newAttrs, h.attrs)
 	copy(newAttrs[len(h.attrs):], attrs)
-	return &otelHandler{logger: h.logger, attrs: newAttrs, group: h.group}
+	return &otelHandler{logger: h.logger, level: h.level, attrs: newAttrs, group: h.group}
 }
 
 func (h *otelHandler) WithGroup(name string) slog.Handler {
-	return &otelHandler{logger: h.logger, attrs: h.attrs, group: name}
+	return &otelHandler{logger: h.logger, level: h.level, attrs: h.attrs, group: name}
 }
 
 func slogLevelToOtel(level slog.Level) otellog.Severity {

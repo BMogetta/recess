@@ -51,7 +51,7 @@ func (r *Runner) redial(ctx context.Context, dial func(context.Context) (*websoc
 		if attempt >= redialAttempts {
 			return nil, err
 		}
-		r.log.Warn("websocket dial failed, retrying", "attempt", attempt, "error", err)
+		r.log.WarnContext(ctx, "websocket dial failed, retrying", "attempt", attempt, "error", err)
 		if err := sleepCtx(ctx, delay); err != nil {
 			return nil, err
 		}

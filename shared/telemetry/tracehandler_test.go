@@ -96,7 +96,7 @@ func TestOtelHandler_RecordCarriesSpanContext(t *testing.T) {
 	ctx, span := tp.Tracer("test").Start(context.Background(), "op")
 	defer span.End()
 
-	slog.New(NewOtelHandler("svc")).ErrorContext(ctx, "boom")
+	slog.New(NewOtelHandler("svc", slog.LevelDebug)).ErrorContext(ctx, "boom")
 
 	proc.mu.Lock()
 	defer proc.mu.Unlock()

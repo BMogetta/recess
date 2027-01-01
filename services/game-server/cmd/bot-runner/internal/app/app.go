@@ -179,7 +179,7 @@ func ResolveBots(ctx context.Context, log *slog.Logger, specs []BotSpec, dbURL s
 		if s.ID == uuid.Nil {
 			id, ok := resolved[s.Username]
 			if !ok {
-				log.Error("bot not found in DB (is_bot=TRUE filter)", "username", s.Username)
+				log.ErrorContext(ctx, "bot not found in DB (is_bot=TRUE filter)", "username", s.Username)
 				continue
 			}
 			s.ID = id
@@ -261,7 +261,7 @@ func RunBots(ctx context.Context, log *slog.Logger, cfg Config, specs []BotSpec,
 		label := spec.Label()
 		b, err := newBot(spec)
 		if err != nil {
-			log.Error("bot init", "bot", label, "error", err)
+			log.ErrorContext(ctx, "bot init", "bot", label, "error", err)
 			continue
 		}
 		wg.Go(func() {
@@ -272,7 +272,7 @@ func RunBots(ctx context.Context, log *slog.Logger, cfg Config, specs []BotSpec,
 				err = b.Run(ctx, cfg.Games)
 			}
 			if err != nil && ctx.Err() == nil {
-				log.Error("runner exited with error", "bot", label, "error", err)
+				log.ErrorContext(ctx, "runner exited with error", "bot", label, "error", err)
 			}
 		})
 	}

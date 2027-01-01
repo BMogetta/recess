@@ -10,7 +10,6 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/recess/shared v0.0.0
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/riandyrn/otelchi v0.12.3
 )
 
 require (

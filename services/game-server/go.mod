@@ -12,7 +12,6 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/recess/shared v0.0.0-00010101000000-000000000000
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/riandyrn/otelchi v0.12.3
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.73.0
 	google.golang.org/grpc v1.86.0
 )

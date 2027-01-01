@@ -1,5 +1,6 @@
 import { context, propagation, SeverityNumber, type Tracer, trace } from '@opentelemetry/api'
 import { isDev } from '@/lib/env'
+import { FRONTEND_SERVICE_NAME, frontendResourceAttributes } from '@/lib/telemetryResource'
 
 // ---------------------------------------------------------------------------
 // In test mode, disable all telemetry to avoid 405 spam from missing OTel
@@ -54,18 +55,14 @@ if (!TELEMETRY_DISABLED) {
   )
   const { LoggerProvider, SimpleLogRecordProcessor } = await import('@opentelemetry/sdk-logs')
   const { resourceFromAttributes } = await import('@opentelemetry/resources')
-  const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } = await import(
-    '@opentelemetry/semantic-conventions'
-  )
   const { W3CTraceContextPropagator } = await import('@opentelemetry/core')
   const { registerInstrumentations } = await import('@opentelemetry/instrumentation')
   const { FetchInstrumentation } = await import('@opentelemetry/instrumentation-fetch')
   const { onCLS, onFCP, onLCP, onTTFB, onINP } = await import('web-vitals')
 
-  const resource = resourceFromAttributes({
-    [ATTR_SERVICE_NAME]: 'recess-frontend',
-    [ATTR_SERVICE_VERSION]: '1.0.0',
-  })
+  const resource = resourceFromAttributes(
+    frontendResourceAttributes(import.meta.env.VITE_APP_VERSION),
+  )
 
   const COLLECTOR_BASE = '/otlp'
 
@@ -90,7 +87,7 @@ if (!TELEMETRY_DISABLED) {
     ],
     tracerProvider,
   })
-  tracer = tracerProvider.getTracer('recess-frontend')
+  tracer = tracerProvider.getTracer(FRONTEND_SERVICE_NAME)
 
   // --- Metrics ---
 
@@ -101,10 +98,12 @@ if (!TELEMETRY_DISABLED) {
       new PeriodicExportingMetricReader({ exporter: metricExporter, exportIntervalMillis: 30_000 }),
     ],
   })
-  const vitalsHistogram = meterProvider.getMeter('recess-frontend').createHistogram('web_vitals', {
-    description: 'Core Web Vitals measurements',
-    unit: 'ms',
-  })
+  const vitalsHistogram = meterProvider
+    .getMeter(FRONTEND_SERVICE_NAME)
+    .createHistogram('web_vitals', {
+      description: 'Core Web Vitals measurements',
+      unit: 'ms',
+    })
 
   // --- Logs ---
 
@@ -113,7 +112,7 @@ if (!TELEMETRY_DISABLED) {
     resource,
     processors: [new SimpleLogRecordProcessor({ exporter: logExporter })],
   })
-  const logger = loggerProvider.getLogger('recess-frontend')
+  const logger = loggerProvider.getLogger(FRONTEND_SERVICE_NAME)
 
   // --- Override exported functions with real implementations ---
 

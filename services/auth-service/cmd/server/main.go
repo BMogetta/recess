@@ -173,7 +173,7 @@ func main() {
 // (authjwt.TransitSigner).
 func loadKeys(ctx context.Context) handler.Keys {
 	fail := func(msg string, err error) {
-		slog.Error(msg, "error", err)
+		slog.ErrorContext(ctx, msg, "error", err)
 		os.Exit(1)
 	}
 	verifier := sharedmw.MustTokenVerifier(config.MustJWTPublicKeys())
@@ -190,16 +190,16 @@ func loadKeys(ctx context.Context) handler.Keys {
 			fail("invalid OpenBao configuration", err)
 		}
 		if strings.HasPrefix(signerCfg.Transit.Addr, "http://") {
-			slog.Warn("OPENBAO_ADDR is plain http: the OpenBao token crosses the network unencrypted; use https outside local development")
+			slog.WarnContext(ctx, "OPENBAO_ADDR is plain http: the OpenBao token crosses the network unencrypted; use https outside local development")
 		}
 		transit := authjwt.NewTransitSigner(client, signerCfg.Transit.Key, verifier)
 		// OpenBao may not be up yet: the service starts and serves anyway.
 		// OpenBao is not a readiness dependency; until the transit key can
 		// sign, sign-in and refresh answer 503 signing_unavailable.
 		if err := transit.Check(ctx); err != nil {
-			slog.Warn("OpenBao transit signer not usable yet", "error", err)
+			slog.WarnContext(ctx, "OpenBao transit signer not usable yet", "error", err)
 		}
-		slog.Info("token keys loaded", "signer", config.SignerOpenBaoTransit,
+		slog.InfoContext(ctx, "token keys loaded", "signer", config.SignerOpenBaoTransit,
 			"transit_key", signerCfg.Transit.Key, "signing_kid", transit.KID(),
 			"verification_keys", len(verifier.PublicKeys()))
 		// The background check keeps recess_auth_signer_available current
@@ -214,10 +214,10 @@ func loadKeys(ctx context.Context) handler.Keys {
 		fail("invalid signing key", err)
 	}
 	if !verifier.HasKey(local.KID()) {
-		slog.Error("JWT_SIGNING_KEY's public key is not listed in JWT_PUBLIC_KEYS", "kid", local.KID())
+		slog.ErrorContext(ctx, "JWT_SIGNING_KEY's public key is not listed in JWT_PUBLIC_KEYS", "kid", local.KID())
 		os.Exit(1)
 	}
-	slog.Info("token keys loaded", "signer", config.SignerLocal, "signing_kid", local.KID(),
+	slog.InfoContext(ctx, "token keys loaded", "signer", config.SignerLocal, "signing_kid", local.KID(),
 		"verification_keys", len(verifier.PublicKeys()))
 	k.Signer = local
 	return k

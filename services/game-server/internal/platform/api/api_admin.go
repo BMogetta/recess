@@ -53,28 +53,28 @@ func handleGetSystemStats(st store.Store, rdb *redis.Client) http.HandlerFunc {
 
 		activeRooms, err := st.CountActiveRooms(ctx)
 		if err != nil {
-			slog.Error("admin stats: count active rooms", "error", err)
+			slog.ErrorContext(ctx, "admin stats: count active rooms", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal error")
 			return
 		}
 
 		activeSessions, err := st.CountActiveSessions(ctx)
 		if err != nil {
-			slog.Error("admin stats: count active sessions", "error", err)
+			slog.ErrorContext(ctx, "admin stats: count active sessions", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal error")
 			return
 		}
 
 		totalPlayers, err := st.CountTotalPlayers(ctx)
 		if err != nil {
-			slog.Error("admin stats: count total players", "error", err)
+			slog.ErrorContext(ctx, "admin stats: count total players", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal error")
 			return
 		}
 
 		sessionsToday, err := st.CountSessionsToday(ctx)
 		if err != nil {
-			slog.Error("admin stats: count sessions today", "error", err)
+			slog.ErrorContext(ctx, "admin stats: count sessions today", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal error")
 			return
 		}

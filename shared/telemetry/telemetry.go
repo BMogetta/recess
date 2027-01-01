@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/recess/shared/config"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
@@ -13,9 +14,7 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 )
 
 // Setup initialises traces, metrics and logs exporters pointed at the OTel
@@ -31,8 +30,9 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	// up below we fan-out to both — the OTel handler alone would swallow
 	// logs whenever the collector is down, which masks real errors on the
 	// os.Exit paths (config.MustEnv, shared/redis.Connect).
+	level := config.LogLevel()
 	textHandler := NewTraceHandler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelDebug,
+		Level: level,
 	}))
 	slog.SetDefault(slog.New(textHandler))
 
@@ -41,11 +41,9 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	// so downstream services that do export keep one trace per request.
 	otel.SetTextMapPropagator(propagation.TraceContext{})
 
-	res, err := resource.New(ctx,
-		resource.WithAttributes(semconv.ServiceName(serviceName)),
-	)
+	res, err := newResource(ctx, serviceName)
 	if err != nil {
-		slog.Warn("telemetry: could not create resource, continuing without telemetry", "error", err)
+		slog.WarnContext(ctx, "telemetry: could not create resource, continuing without telemetry", "error", err)
 		return noop, nil
 	}
 
@@ -55,16 +53,13 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 		otlptracegrpc.WithInsecure(),
 	)
 	if err != nil {
-		slog.Warn("telemetry: could not connect to collector, continuing without telemetry",
+		slog.WarnContext(ctx, "telemetry: could not connect to collector, continuing without telemetry",
 			"endpoint", otlpEndpoint,
 			"error", err,
 		)
 		return noop, nil
 	}
-	tracerProvider := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(traceExporter),
-		sdktrace.WithResource(res),
-	)
+	tracerProvider := newTracerProvider(res, sdktrace.WithBatcher(traceExporter))
 	otel.SetTracerProvider(tracerProvider)
 
 	// ── Metrics ───────────────────────────────────────────────────────────────
@@ -98,9 +93,9 @@ func Setup(ctx context.Context, serviceName, otlpEndpoint string) (func(context.
 	// Fan-out to stdout AND the OTel pipeline. Levels flow correctly to Loki
 	// via OTel; stdout stays as the ground-truth source for kubectl logs and
 	// as a safety net when the collector is unreachable.
-	slog.SetDefault(slog.New(NewMultiHandler(textHandler, NewOtelHandler(serviceName))))
+	slog.SetDefault(slog.New(NewMultiHandler(textHandler, NewOtelHandler(serviceName, level))))
 
-	slog.Info("telemetry: connected", "endpoint", otlpEndpoint)
+	slog.InfoContext(ctx, "telemetry: connected", "endpoint", otlpEndpoint)
 
 	return func(ctx context.Context) error {
 		if err := tracerProvider.Shutdown(ctx); err != nil {

@@ -44,7 +44,7 @@ func (a *availabilityReconciler) check(ctx context.Context, now time.Time) bool 
 	}
 	n, err := a.queued(ctx)
 	if err != nil {
-		a.log.Warn("reconcile: activation queue lookup failed", "error", err)
+		a.log.WarnContext(ctx, "reconcile: activation queue lookup failed", "error", err)
 		return false
 	}
 	if n > 0 {
@@ -53,7 +53,7 @@ func (a *availabilityReconciler) check(ctx context.Context, now time.Time) bool 
 	}
 	member, err := a.rdb.SIsMember(ctx, keyBotAvailable, a.botID).Result()
 	if err != nil {
-		a.log.Warn("reconcile: bot:available lookup failed", "error", err)
+		a.log.WarnContext(ctx, "reconcile: bot:available lookup failed", "error", err)
 		return false
 	}
 	if member {
@@ -68,11 +68,11 @@ func (a *availabilityReconciler) check(ctx context.Context, now time.Time) bool 
 		return false
 	}
 	if err := a.rdb.SAdd(ctx, keyBotAvailable, a.botID).Err(); err != nil {
-		a.log.Warn("reconcile: re-add bot:available failed", "error", err)
+		a.log.WarnContext(ctx, "reconcile: re-add bot:available failed", "error", err)
 		return false
 	}
 	a.absentSince = time.Time{}
-	a.log.Warn("reconcile: idle bot was missing from bot:available, re-added")
+	a.log.WarnContext(ctx, "reconcile: idle bot was missing from bot:available, re-added")
 	return true
 }
 

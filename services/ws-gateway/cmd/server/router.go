@@ -9,7 +9,6 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
-	"github.com/riandyrn/otelchi"
 )
 
 // routeHandlers are the authenticated endpoints of the main router.
@@ -24,7 +23,9 @@ type routeHandlers struct {
 func newRouter(serviceName string, flags featureflags.Checker, ready http.Handler, authMW func(http.Handler) http.Handler, hs routeHandlers) chi.Router {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
+	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(sharedmw.Maintenance(flags))
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

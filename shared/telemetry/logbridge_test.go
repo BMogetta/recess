@@ -227,3 +227,17 @@ func TestMultiHandler_IntegratesWithTextHandler(t *testing.T) {
 		t.Fatalf("record attrs missing from text output; buf=%q", buf.String())
 	}
 }
+
+func TestOtelHandler_EnabledFollowsLevel(t *testing.T) {
+	h := NewOtelHandler("svc", slog.LevelInfo)
+	if h.Enabled(context.Background(), slog.LevelDebug) {
+		t.Error("debug enabled at info level")
+	}
+	if !h.Enabled(context.Background(), slog.LevelInfo) {
+		t.Error("info disabled at info level")
+	}
+	derived := h.WithAttrs([]slog.Attr{slog.String("k", "v")}).WithGroup("g")
+	if derived.Enabled(context.Background(), slog.LevelDebug) {
+		t.Error("derived handler lost the level")
+	}
+}

@@ -14,7 +14,14 @@ linters:
     - contextcheck
     - sqlclosecheck
     - rowserrcheck
+    - sloglint
   settings:
+    sloglint:
+      # Only the context rule: a log call made where a context.Context is in
+      # scope must use the *Context variant (slog.InfoContext), so the line
+      # carries the trace_id and span_id of the request or message.
+      no-mixed-args: false
+      context: scope
     gosec:
       # G201 and G202 (SQL built with fmt or string concatenation) enforce
       # the parameterized SQL rule in CLAUDE.md: never exclude them.
@@ -43,8 +50,9 @@ linters:
     rules:
       # Tests drive in-process handlers through httptest (in-memory bodies,
       # background request contexts), use fixed fixtures and fake
-      # credentials, and compare returned sentinels exactly on purpose. The
-      # checks stay on for production code.
+      # credentials, compare returned sentinels exactly on purpose, and log
+      # without a trace to correlate. The checks stay on for production
+      # code.
       - path: _test\.go
         linters:
           - gosec
@@ -52,6 +60,7 @@ linters:
           - bodyclose
           - errorlint
           - contextcheck
+          - sloglint
       # Game engines, bots and the matchmaking simulator use math/rand for
       # shuffles and rollouts: fast, seedable randomness, never a secret.
       - path: game-server/(games|internal/bot|cmd/simulate|cmd/bot-runner)/

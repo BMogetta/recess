@@ -189,12 +189,12 @@ func (s *Service) BackfillScan(ctx context.Context) {
 
 	queued, err := s.rdb.ZRangeWithScores(ctx, keyQueueSortedSet, 0, -1).Result()
 	if err != nil {
-		slog.Error("backfill: zrange queue", "error", err)
+		slog.ErrorContext(ctx, "backfill: zrange queue", "error", err)
 		return
 	}
 	knownBots, err := s.rdb.SMembers(ctx, keyBotKnown).Result()
 	if err != nil {
-		slog.Error("backfill: smembers known", "error", err)
+		slog.ErrorContext(ctx, "backfill: smembers known", "error", err)
 		return
 	}
 	botSet := make(map[string]struct{}, len(knownBots))
@@ -210,14 +210,14 @@ func (s *Service) BackfillScan(ctx context.Context) {
 
 	reservations, err := s.backfillReservations(ctx, knownBots)
 	if err != nil {
-		slog.Error("backfill: read reservations", "error", err)
+		slog.ErrorContext(ctx, "backfill: read reservations", "error", err)
 		return
 	}
 	reserved := s.releaseStaleReservations(ctx, reservations, inQueue)
 
 	targets, err := s.backfillTargets(ctx, queued, botSet, reserved, cfg.Threshold)
 	if err != nil {
-		slog.Error("backfill: find targets", "error", err)
+		slog.ErrorContext(ctx, "backfill: find targets", "error", err)
 		return
 	}
 	if len(targets) == 0 {
@@ -226,7 +226,7 @@ func (s *Service) BackfillScan(ctx context.Context) {
 
 	available, err := s.rdb.SMembers(ctx, keyBotAvailable).Result()
 	if err != nil {
-		slog.Error("backfill: smembers available", "error", err)
+		slog.ErrorContext(ctx, "backfill: smembers available", "error", err)
 		return
 	}
 	pool := s.botPool(ctx, available)
@@ -234,7 +234,7 @@ func (s *Service) BackfillScan(ctx context.Context) {
 
 	for _, target := range targets {
 		if active >= cfg.MaxActive {
-			slog.Debug("backfill: max active reached", "active", active, "max", cfg.MaxActive)
+			slog.DebugContext(ctx, "backfill: max active reached", "active", active, "max", cfg.MaxActive)
 			return
 		}
 		botID, ok := pool.closest(target.mmr)
@@ -290,7 +290,7 @@ func (s *Service) releaseStaleReservations(ctx context.Context, reservations map
 		_, humanQueued := inQueue[humanID]
 		botAvailable, err := s.rdb.SIsMember(ctx, keyBotAvailable, botIDStr).Result()
 		if err != nil {
-			slog.Error("backfill: reservation availability check", "bot", botIDStr, "error", err)
+			slog.ErrorContext(ctx, "backfill: reservation availability check", "bot", botIDStr, "error", err)
 			reserved[humanID] = struct{}{}
 			continue
 		}
@@ -299,10 +299,10 @@ func (s *Service) releaseStaleReservations(ctx context.Context, reservations map
 			continue
 		}
 		if err := s.rdb.Del(ctx, keyBackfillPair+botIDStr).Err(); err != nil {
-			slog.Error("backfill: release reservation", "bot", botIDStr, "error", err)
+			slog.ErrorContext(ctx, "backfill: release reservation", "bot", botIDStr, "error", err)
 			continue
 		}
-		slog.Info("backfill: reservation released", "bot", botIDStr, "human", humanID,
+		slog.InfoContext(ctx, "backfill: reservation released", "bot", botIDStr, "human", humanID,
 			"human_queued", humanQueued, "bot_available", botAvailable)
 		if _, botQueued := inQueue[botIDStr]; !botQueued {
 			continue
@@ -313,7 +313,7 @@ func (s *Service) releaseStaleReservations(ctx context.Context, reservations map
 		}
 		removed, err := s.Dequeue(ctx, botID)
 		if err != nil {
-			slog.Error("backfill: dequeue released bot", "bot", botIDStr, "error", err)
+			slog.ErrorContext(ctx, "backfill: dequeue released bot", "bot", botIDStr, "error", err)
 			continue
 		}
 		if removed {
@@ -419,14 +419,14 @@ func (s *Service) activateBot(ctx context.Context, botID uuid.UUID, target backf
 		return false
 	}
 	if s.asynqClient == nil {
-		slog.Error("backfill: asynq client not configured")
+		slog.ErrorContext(ctx, "backfill: asynq client not configured")
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return false
 	}
 	// Record the pairing before the bot can join, so the first tick that
 	// sees it queued already knows who it was activated for.
 	if err := s.rdb.Set(ctx, keyBackfillPair+botID.String(), target.id.String(), backfillPairTTL).Err(); err != nil {
-		slog.Error("backfill: record pair", "bot", botID, "error", err)
+		slog.ErrorContext(ctx, "backfill: record pair", "bot", botID, "error", err)
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return false
 	}
@@ -445,12 +445,12 @@ func (s *Service) activateBot(ctx context.Context, botID uuid.UUID, target backf
 		asynq.Timeout(BotActivateTimeout),
 		asynq.Retention(2*time.Minute),
 	); err != nil {
-		slog.Error("backfill: enqueue activate", "bot", botID, "error", err)
+		slog.ErrorContext(ctx, "backfill: enqueue activate", "bot", botID, "error", err)
 		_ = s.rdb.Del(ctx, keyBackfillPair+botID.String()).Err()
 		_ = s.rdb.SAdd(ctx, keyBotAvailable, botID.String()).Err()
 		return false
 	}
-	slog.Info("backfill: bot activated",
+	slog.InfoContext(ctx, "backfill: bot activated",
 		"bot", botID,
 		"human", target.id,
 		"human_mmr", target.mmr,
@@ -473,7 +473,7 @@ func (s *Service) botPool(ctx context.Context, available []string) botPool {
 		}
 		mmr, err := s.botMMR(ctx, id)
 		if err != nil {
-			slog.Debug("backfill: rating lookup failed", "bot", id, "error", err)
+			slog.DebugContext(ctx, "backfill: rating lookup failed", "bot", id, "error", err)
 			continue
 		}
 		pool[id] = mmr

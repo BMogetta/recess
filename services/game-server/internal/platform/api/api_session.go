@@ -187,9 +187,7 @@ func handleMove(rt *runtime.Service, hub *ws.Hub, st store.Store) http.HandlerFu
 		players, _ := st.ListRoomPlayers(r.Context(), result.Session.RoomID)
 		rt.BroadcastMove(r.Context(), hub, result, eventType, players)
 		movesTotal.WithLabelValues(result.Session.GameID).Inc()
-		if result.IsOver {
-			activeSessions.Dec()
-		} else {
+		if !result.IsOver {
 			// If the next player (or a player of a simultaneous phase) is
 			// a bot, fire its move asynchronously. A no-op for humans.
 			rt.FireBots(r.Context(), hub, result)
@@ -384,7 +382,6 @@ func handleSurrender(rt *runtime.Service, hub *ws.Hub, st store.Store) http.Hand
 		players, _ := st.ListRoomPlayers(r.Context(), result.Session.RoomID)
 		if result.IsOver {
 			rt.BroadcastMove(r.Context(), hub, result, ws.EventGameOver, players)
-			activeSessions.Dec()
 		} else {
 			// The player left a game of three or more and the others play
 			// on: the turn may have passed to a bot.
@@ -444,7 +441,7 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 				return
 			}
 			if err != nil {
-				slog.Error("rematch: auto-start failed", "room_id", roomID, "error", err)
+				slog.ErrorContext(r.Context(), "rematch: auto-start failed", "room_id", roomID, "error", err)
 				// Fall back to sending players to the room.
 				hub.Broadcast(r.Context(), roomID, ws.Event{
 					Type:    ws.EventRematchReady,
@@ -456,7 +453,7 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 				// A bot that moves first is fired by OnAllReady, as for the
 				// first game: firing here would move during the ready phase.
 
-				slog.Info("rematch: new session started", "room_id", roomID, "session_id", newSession.ID)
+				slog.InfoContext(r.Context(), "rematch: new session started", "room_id", roomID, "session_id", newSession.ID)
 			}
 		} else {
 			hub.Broadcast(r.Context(), roomID, ws.Event{

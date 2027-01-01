@@ -89,7 +89,7 @@ func (h *GameHandler) StartSession(ctx context.Context, req *gamev1.StartSession
 	// The session outlives this RPC: keep the trace, drop the cancellation.
 	h.rt.StartSession(context.WithoutCancel(ctx), session, h.hub, runtime.DefaultReadyTimeout)
 
-	slog.Info("grpc: session started", "room_id", roomID, "session_id", session.ID, "mode", mode)
+	slog.InfoContext(startCtx, "grpc: session started", "room_id", roomID, "session_id", session.ID, "mode", mode)
 	return &gamev1.StartSessionResponse{SessionId: session.ID.String()}, nil
 }
 

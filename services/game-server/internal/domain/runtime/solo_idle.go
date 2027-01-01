@@ -49,9 +49,9 @@ func (svc *Service) RunSoloIdleExpiry(ctx context.Context, hub *ws.Hub, idle tim
 		}
 		n, err := svc.ExpireIdleSoloSessions(ctx, hub, idle)
 		if err != nil {
-			svc.log.Error("solo idle expiry: pass failed", "error", err)
+			svc.log.ErrorContext(ctx, "solo idle expiry: pass failed", "error", err)
 		} else if n > 0 {
-			svc.log.Info("solo idle expiry: ended idle solo sessions", "count", n)
+			svc.log.InfoContext(ctx, "solo idle expiry: ended idle solo sessions", "count", n)
 		}
 	}
 }

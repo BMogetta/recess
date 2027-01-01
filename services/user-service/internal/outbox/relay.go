@@ -59,7 +59,7 @@ func (r *Relay) Relay(ctx context.Context, ids []uuid.UUID) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), relayTimeout)
 	defer cancel()
 	if _, err := r.store.RelayOutboxTasks(ctx, ids, len(ids), r.enqueuer(ctx)); err != nil {
-		r.log.Error("outbox: relay tasks", "error", err)
+		r.log.ErrorContext(ctx, "outbox: relay tasks", "error", err)
 	}
 }
 
@@ -85,14 +85,14 @@ func (r *Relay) Run(ctx context.Context, interval, keep time.Duration) {
 		n, err := r.RelayPending(tickCtx)
 		cancel()
 		if err != nil {
-			r.log.Error("outbox: relay pending", "error", err)
+			r.log.ErrorContext(tickCtx, "outbox: relay pending", "error", err)
 		} else if n > 0 {
-			r.log.Warn("outbox: relayed tasks missed by the fast path", "count", n)
+			r.log.WarnContext(tickCtx, "outbox: relayed tasks missed by the fast path", "count", n)
 		}
 		if time.Since(lastPrune) >= time.Hour {
 			lastPrune = time.Now()
 			if _, err := r.store.PruneOutboxTasks(ctx, keep); err != nil {
-				r.log.Error("outbox: prune", "error", err)
+				r.log.ErrorContext(tickCtx, "outbox: prune", "error", err)
 			}
 		}
 	}
