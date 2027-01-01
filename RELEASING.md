@@ -244,6 +244,11 @@ can finish in either order:
   fails against a database ahead of the image's migrations.
   `db-migrate-image.yml` also runs one build at a time.
 
+`scripts/deploy-bump-pr.test.mjs` runs both guards and the SemVer order
+against a temporary deploy repository and a fake GitHub API, and
+`scripts/release-workflows.test.mjs` checks release.yml's tag parsing and
+cd.yml's service list and job name (CI's Release scripts job).
+
 Migrations deploy on their own: every merge to `main` that changes
 `shared/db/` reaches the cluster without waiting for a service release, while
 the running services are still the previous release. A migration must keep
