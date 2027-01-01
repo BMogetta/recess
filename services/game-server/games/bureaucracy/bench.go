@@ -20,10 +20,7 @@ func init() {
 		NewAdapter: func(cfg bot.BotConfig, _ bench.Values, seed int64) bot.BotAdapter {
 			return newSeededAdapter(cfg.Personality, seed)
 		},
-		Params: []bench.Param{
-			{Name: "aggressiveness", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.Aggressiveness = v }},
-			{Name: "risk_aversion", Min: 0, Max: 1, Apply: func(c *bot.BotConfig, v float64) { c.Personality.RiskAversion = v }},
-		},
+		Params:   bench.WeightParams(),
 		Filtered: true,
 		Metrics: []bench.Metric{
 			{Name: "bluff_share", Label: "Bluffs among declarations", Num: "bluffs", Den: "declarations", Percent: true},

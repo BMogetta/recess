@@ -1,13 +1,12 @@
-import type { PlayerRole, RoomView } from '@/lib/api'
+import { rooms } from '@/features/room/api'
+import type { PlayerRole } from '@/lib/api'
 import { request, validatedRequest } from '@/lib/api'
 import type {
   AllowedEmail,
   Ban,
   DeadLetterActionRequest,
-  GameSession,
   Player,
   PlayerReport,
-  Room,
 } from '@/lib/schema-generated.zod'
 import {
   getAdminStatsResponseSchema,
@@ -121,10 +120,10 @@ export const admin = {
       body: JSON.stringify({ message, type }),
     }),
 
-  // Rooms
-  listRooms: () => request<{ items: Room[]; total: number }>('/rooms?limit=100&offset=0'),
-  getRoom: (roomId: string) => request<RoomView>(`/rooms/${roomId}`),
-  listPlayerSessions: (playerId: string) => request<GameSession[]>(`/players/${playerId}/sessions`),
+  // Rooms: the lobby's validated clients. A player's sessions are
+  // players.sessions in @/lib/api.
+  listRooms: () => rooms.list(100, 0),
+  getRoom: rooms.get,
   // Records an aborted, unrated result; the reason goes to the audit trail.
   forceEndSession: (sessionId: string, reason: string) =>
     request<void>(`/sessions/${sessionId}`, {

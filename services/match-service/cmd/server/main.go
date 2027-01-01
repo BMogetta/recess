@@ -20,6 +20,7 @@ import (
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/deadletter/asynqarchive"
+	"github.com/recess/shared/events"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
@@ -98,7 +99,7 @@ func main() {
 	defer func() { _ = asynqClient.Close() }()
 	asynqInspector := asynq.NewInspector(asynqRedis)
 	defer func() { _ = asynqInspector.Close() }()
-	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, "match"))
+	prometheus.MustRegister(asynqx.NewQueueCollector(asynqInspector, events.QueueMatch))
 
 	// --- Queue service -------------------------------------------------------
 	rankedGameID := config.Env("RANKED_GAME_ID", queue.DefaultRankedGameID)
@@ -113,7 +114,7 @@ func main() {
 	// --- Asynq server (match expiry handler) ---------------------------------
 	asynqSrv := asynq.NewServer(asynqRedis, asynq.Config{
 		Concurrency: 5,
-		Queues:      map[string]int{"match": 1},
+		Queues:      map[string]int{events.QueueMatch: 1},
 	})
 	mux := asynq.NewServeMux()
 	mux.Use(asynqx.Middleware())
@@ -144,7 +145,7 @@ func main() {
 	// tools in user-service (deadletter.v1 over gRPC).
 	dlSrv := deadletter.NewServer(
 		[]deadletter.StreamSource{cons.Worker(), sessionCons.Worker()},
-		[]deadletter.TaskQueue{asynqarchive.New(asynqInspector, "match")},
+		[]deadletter.TaskQueue{asynqarchive.New(asynqInspector, events.QueueMatch)},
 	)
 	if err := deadletter.Serve(ctx, config.Env("GRPC_ADDR", ":9087"), dlSrv,
 		grpc.StatsHandler(otelgrpc.NewServerHandler())); err != nil {

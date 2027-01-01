@@ -32,6 +32,16 @@ const (
 	ChannelPlayerUnbanned = "player.unbanned"
 )
 
+// Asynq queues a service serves for its own tasks (timers, expiries). The
+// producer and the server are the same service, but both sides still use the
+// constant so the queue, its metrics and its archive never drift apart.
+const (
+	// QueueGame is the Asynq queue game-server serves (turn and ready timers).
+	QueueGame = "game"
+	// QueueMatch is the Asynq queue match-service serves (match expiry).
+	QueueMatch = "match"
+)
+
 // Asynq tasks from user-service to notification-service.
 const (
 	// QueueNotification is the Asynq queue notification-service serves.

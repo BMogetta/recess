@@ -41,7 +41,10 @@ const ROOMS: Room[] = [
 describe('RoomsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockAdmin.listRooms.mockResolvedValue({ items: ROOMS, total: ROOMS.length })
+    mockAdmin.listRooms.mockResolvedValue({
+      items: ROOMS.map(room => ({ room, players: [], settings: {} })),
+      total: ROOMS.length,
+    })
     mockAdmin.forceEndSession.mockResolvedValue(undefined)
   })
 

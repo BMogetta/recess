@@ -40,6 +40,7 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/recess/shared/domain/matchmaking"
 	"github.com/recess/shared/domain/rating"
+	"github.com/recess/shared/events"
 	sharedmw "github.com/recess/shared/middleware"
 	gamev1 "github.com/recess/shared/proto/game/v1"
 	lobbyv1 "github.com/recess/shared/proto/lobby/v1"
@@ -109,7 +110,7 @@ const (
 
 	// TypeMatchExpiry is the Asynq task type for pending match expiration.
 	TypeMatchExpiry = "queue:match_expiry"
-	asynqQueue      = "match"
+	asynqQueue      = events.QueueMatch
 
 	// shadowTTL is the TTL for shadow keys. It is far longer than
 	// ConfirmationWindowSecs so an expiry task that runs late (worker

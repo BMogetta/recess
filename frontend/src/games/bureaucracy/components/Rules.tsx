@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import rulebook from '@/ui/rulebook/Rulebook.module.css'
 import { DOSSIER_ART } from './cardData'
 import { DossierGlyph } from './DossierGlyph'
 import styles from './Rules.module.css'
@@ -26,16 +27,16 @@ const SECTIONS: { heading: string; items: string[]; ordered?: boolean }[] = [
 export function BureaucracyRules() {
   const { t } = useTranslation()
   return (
-    <div className={styles.root}>
+    <div className={rulebook.root}>
       {SECTIONS.map(s => {
         const List = s.ordered ? 'ol' : 'ul'
         return (
-          <section key={s.heading} className={styles.section}>
-            <h3 className={styles.heading}>{t(`bureaucracy.rules.${s.heading}`)}</h3>
+          <section key={s.heading} className={rulebook.section}>
+            <h3 className={rulebook.heading}>{t(`bureaucracy.rules.${s.heading}`)}</h3>
             {s.items.length === 1 ? (
-              <p className={styles.text}>{t(`bureaucracy.rules.${s.items[0]}`)}</p>
+              <p className={rulebook.text}>{t(`bureaucracy.rules.${s.items[0]}`)}</p>
             ) : (
-              <List className={styles.list}>
+              <List className={rulebook.list}>
                 {s.items.map(i => (
                   <li key={i}>{t(`bureaucracy.rules.${i}`)}</li>
                 ))}
@@ -44,8 +45,8 @@ export function BureaucracyRules() {
           </section>
         )
       })}
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('bureaucracy.rules.dossiers')}</h3>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('bureaucracy.rules.dossiers')}</h3>
         <ul className={styles.types}>
           {DOSSIER_TYPES.map(type => (
             <li key={type} className={styles.type}>

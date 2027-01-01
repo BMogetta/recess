@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	"github.com/recess/game-server/internal/platform/store"
+	"github.com/recess/shared/events"
 )
 
 const (
@@ -17,7 +18,7 @@ const (
 	TypeReadyTimeout = "timer:ready"
 
 	// Queue name must match the Queues map in the asynq.Server config.
-	defaultQueue = "game"
+	defaultQueue = events.QueueGame
 )
 
 // turnTaskID is unique per turn so the timer for the next turn can be

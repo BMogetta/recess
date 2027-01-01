@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { admin } from '@/features/admin/api'
 import { PlayerRole, type RoomView } from '@/lib/api'
-import type { Room } from '@/lib/schema-generated.zod'
 import { Avatar } from '@/ui/avatar'
 import { ConfirmDialog } from '@/ui/confirm'
 import { useToast } from '@/ui/Toast'
@@ -17,7 +16,7 @@ interface Props {
 
 export function RoomsTab({ callerRole }: Props) {
   const toast = useToast()
-  const [rooms, setRooms] = useState<Room[]>([])
+  const [rooms, setRooms] = useState<RoomView[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<RoomFilter>('all')
   const [selectedRoom, setSelectedRoom] = useState<RoomView | null>(null)
@@ -74,7 +73,7 @@ export function RoomsTab({ callerRole }: Props) {
     }
   }
 
-  const filtered = filter === 'all' ? rooms : rooms.filter(r => r.status === filter)
+  const filtered = filter === 'all' ? rooms : rooms.filter(r => r.room.status === filter)
 
   const canForceEnd = callerRole === PlayerRole.Manager || callerRole === PlayerRole.Owner
 
@@ -198,7 +197,7 @@ export function RoomsTab({ callerRole }: Props) {
             </tr>
           </thead>
           <tbody>
-            {filtered.map(r => (
+            {filtered.map(({ room: r }) => (
               <tr
                 key={r.id}
                 className={styles.clickableRow}

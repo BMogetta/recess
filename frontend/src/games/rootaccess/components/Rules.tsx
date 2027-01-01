@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import rulebook from '@/ui/rulebook/Rulebook.module.css'
 import { CARD_EFFECT_KEYS, CARD_META, type CardName } from './CardDisplay'
 import styles from './Rules.module.css'
 import { TOKENS_TO_WIN } from './tokens'
@@ -43,10 +44,10 @@ export function RootAccessRules({ handCards = [] }: Props) {
   const { t } = useTranslation()
 
   return (
-    <div className={styles.root}>
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('rootaccess.objective')}</h3>
-        <p className={styles.text}>{t('rootaccess.objectiveDesc')}</p>
+    <div className={rulebook.root}>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('rootaccess.objective')}</h3>
+        <p className={rulebook.text}>{t('rootaccess.objectiveDesc')}</p>
         <table className={styles.tokensTable}>
           <thead>
             <tr>
@@ -65,18 +66,18 @@ export function RootAccessRules({ handCards = [] }: Props) {
         </table>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('rootaccess.turnFlow')}</h3>
-        <ol className={styles.list}>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('rootaccess.turnFlow')}</h3>
+        <ol className={rulebook.list}>
           <li>{t('rootaccess.drawCard')}</li>
           <li>{t('rootaccess.playCard')}</li>
           <li>{t('rootaccess.debuggerRule')}</li>
         </ol>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('rootaccess.winConditions')}</h3>
-        <ul className={styles.list}>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('rootaccess.winConditions')}</h3>
+        <ul className={rulebook.list}>
           <li>{t('rootaccess.winLastStanding')}</li>
           <li>{t('rootaccess.winHighest')}</li>
           <li>{t('rootaccess.winBackdoor')}</li>
@@ -84,8 +85,8 @@ export function RootAccessRules({ handCards = [] }: Props) {
         </ul>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('rootaccess.cardReference')}</h3>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('rootaccess.cardReference')}</h3>
         <table className={styles.cardTable}>
           <thead>
             <tr>
@@ -112,9 +113,9 @@ export function RootAccessRules({ handCards = [] }: Props) {
         </table>
       </section>
 
-      <section className={styles.section}>
-        <h3 className={styles.heading}>{t('rootaccess.specialRules')}</h3>
-        <ul className={styles.list}>
+      <section className={rulebook.section}>
+        <h3 className={rulebook.heading}>{t('rootaccess.specialRules')}</h3>
+        <ul className={rulebook.list}>
           <li>{t('rootaccess.ruleEncrypted')}</li>
           <li>{t('rootaccess.ruleFirewall')}</li>
           <li>{t('rootaccess.ruleRoot')}</li>
