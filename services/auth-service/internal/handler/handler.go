@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	authjwt "github.com/recess/auth-service/internal/jwt"
+	"github.com/recess/shared/clientip"
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/middleware"
 )
@@ -95,6 +97,9 @@ type Handler struct {
 	keys         Keys
 	secure       bool
 	flags        featureflags.Checker
+	// trusted are the proxy networks whose X-Forwarded-For entries are
+	// skipped when finding the visitor's address (TRUSTED_PROXY_CIDRS).
+	trusted []netip.Prefix
 }
 
 // Keys is the key material the handler works with. Each field has one
@@ -186,7 +191,19 @@ func New(st Store, revoker SessionRevoker, clientID, clientSecret string, keys K
 		keys:         keys,
 		secure:       secure,
 		flags:        flags,
+		trusted:      defaultTrusted,
 	}
+}
+
+// defaultTrusted is clientip.DefaultTrustedProxies parsed; the constant is
+// valid, so the error is impossible.
+var defaultTrusted, _ = clientip.ParseTrustedProxies(clientip.DefaultTrustedProxies)
+
+// SetTrustedProxies replaces the proxy networks skipped when finding the
+// visitor's address (clientip.FromRequest). New starts with
+// clientip.DefaultTrustedProxies.
+func (h *Handler) SetTrustedProxies(trusted []netip.Prefix) {
+	h.trusted = trusted
 }
 
 // HandleGitHubLogin redirects the user to GitHub's OAuth consent screen.
@@ -400,7 +417,7 @@ func (h *Handler) startFamily(w http.ResponseWriter, r *http.Request, player Pla
 		PlayerID:       player.ID,
 		UserAgent:      r.UserAgent(),
 		AcceptLanguage: r.Header.Get("Accept-Language"),
-		IPAddress:      clientIP(r),
+		IPAddress:      clientip.FromRequest(r, h.trusted),
 		ExpiresAt:      time.Now().Add(middleware.RefreshTTL),
 		TokenHash:      hashRefreshToken(refresh),
 	})
@@ -702,22 +719,6 @@ func randomToken() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-// clientIP extracts the client IP from the request, preferring X-Forwarded-For
-// (set by Traefik) and falling back to RemoteAddr.
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if i := strings.Index(xff, ","); i != -1 {
-			return strings.TrimSpace(xff[:i])
-		}
-		return strings.TrimSpace(xff)
-	}
-	host := r.RemoteAddr
-	if i := strings.LastIndex(host, ":"); i != -1 {
-		return host[:i]
-	}
-	return host
 }
 
 // maskEmail masks the local part of an email address for safe logging.

@@ -266,6 +266,31 @@ for path in /flags/api/admin/projects "/flags/%2e%2e/%2e%2e/api/admin/projects" 
 done
 echo ""
 
+# -- rate limits key on the visitor ---------------------------------------------
+# Behind cloudflared every request comes from one peer address, so a rate
+# limit without a source criterion gives every visitor one budget. Each one
+# must key on Cf-Connecting-Ip, as the cluster's middlewares do. Read from the
+# Traefik API (loopback only), so it covers labels and the file provider.
+echo "rate limits (source criterion):"
+TRAEFIK_API="http://127.0.0.1:59090/api"
+limits=$(curl -s "$TRAEFIK_API/http/middlewares?per_page=1000" 2>/dev/null \
+  | jq -r '.[] | select(.rateLimit != null) | "\(.name) \(.rateLimit.sourceCriterion.requestHeaderName // "none")"' 2>/dev/null || true)
+if [ -z "$limits" ]; then
+  echo -e "  ${RED}✗${NC} no rate limit middlewares found on $TRAEFIK_API"
+  FAIL=$((FAIL + 1))
+fi
+while read -r name header; do
+  [ -z "$name" ] && continue
+  if [ "$header" = "Cf-Connecting-Ip" ]; then
+    echo -e "  ${GREEN}✓${NC} $name keys on Cf-Connecting-Ip"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} $name keys on $header, want Cf-Connecting-Ip"
+    FAIL=$((FAIL + 1))
+  fi
+done <<<"$limits"
+echo ""
+
 # -- frontend (priority 1) ----------------------------------------------------
 echo "frontend (catchall /):"
 check     "GET / (serves index.html)"     200 GET  "/"

@@ -30,64 +30,6 @@ func (c *countingRunner) Run(_ context.Context, a ratelimit.ScriptArgs) ([]int64
 	return []int64{1, int64(c.limit - c.used[a.Key])}, nil
 }
 
-func TestClientIP(t *testing.T) {
-	trusted, err := ratelimit.ParseTrustedProxies(ratelimit.DefaultTrustedProxies)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		name string
-		cf   string
-		xff  []string
-		want string
-	}{
-		{"no header uses the peer", "", nil, "10.0.0.5"},
-		{"Cf-Connecting-Ip wins", "203.0.113.4", []string{"198.51.100.9"}, "203.0.113.4"},
-		{"an invalid Cf-Connecting-Ip is ignored", "nope", []string{"198.51.100.9"}, "198.51.100.9"},
-		{"the entry Traefik appended", "", []string{"198.51.100.9"}, "198.51.100.9"},
-		{"forged entries left of the client are ignored", "", []string{"1.1.1.1, 198.51.100.9"}, "198.51.100.9"},
-		{"trusted proxies on the right are skipped", "", []string{"1.1.1.1, 198.51.100.9, 172.18.0.3, 10.1.2.3"}, "198.51.100.9"},
-		{"entries split across header lines", "", []string{"1.1.1.1", "198.51.100.9"}, "198.51.100.9"},
-		{"all entries trusted use the rightmost", "", []string{"192.168.1.20, 172.18.0.1"}, "172.18.0.1"},
-		{"an entry that is not an address is skipped", "", []string{"unknown"}, "10.0.0.5"},
-		{"IPv6 entries", "", []string{"2001:db8::1"}, "2001:db8::1"},
-		{"IPv4-mapped IPv6 entries", "", []string{"::ffff:198.51.100.9"}, "198.51.100.9"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/", nil)
-			req.RemoteAddr = "10.0.0.5:4242"
-			if tc.cf != "" {
-				req.Header.Set("Cf-Connecting-Ip", tc.cf)
-			}
-			for _, v := range tc.xff {
-				req.Header.Add("X-Forwarded-For", v)
-			}
-			if got := ratelimit.ClientIP(req, trusted); got != tc.want {
-				t.Fatalf("ClientIP = %q, want %q", got, tc.want)
-			}
-		})
-	}
-}
-
-func TestClientIP_PeerWithoutPort(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.RemoteAddr = "10.0.0.5"
-	if got := ratelimit.ClientIP(req, nil); got != "10.0.0.5" {
-		t.Fatalf("ClientIP = %q", got)
-	}
-}
-
-func TestParseTrustedProxies(t *testing.T) {
-	got, err := ratelimit.ParseTrustedProxies(" 10.0.0.0/8, ,fc00::/7")
-	if err != nil || len(got) != 2 {
-		t.Fatalf("got %v, %v", got, err)
-	}
-	if _, err := ratelimit.ParseTrustedProxies("10.0.0.0"); err == nil {
-		t.Fatal("a prefix without a length must fail")
-	}
-}
-
 // Players behind the same proxy address have separate budgets: one player
 // spending theirs does not refuse the other. Requests without a valid
 // session share the client address's budget.

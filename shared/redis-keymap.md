@@ -593,7 +593,7 @@ Asynq (v0.26.0, `internal/base/base.go`) stores everything under `asynq:`:
     so players and bots that reach game-server through the same proxy have
     separate budgets
   - `rl:ip:{ip}`: any other request, keyed by client address
-- **Client address:** `ratelimit.ClientIP`: `Cf-Connecting-Ip` when present
+- **Client address:** `clientip.FromRequest` (`shared/clientip`): `Cf-Connecting-Ip` when present
   (in production only cloudflared reaches Traefik, and Cloudflare overwrites
   the header); else the rightmost `X-Forwarded-For` entry outside the
   trusted proxy networks (`TRUSTED_PROXY_CIDRS`, default the private ranges

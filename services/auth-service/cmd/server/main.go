@@ -21,6 +21,7 @@ import (
 	"github.com/recess/auth-service/internal/revocation"
 	"github.com/recess/auth-service/internal/signerwatch"
 	"github.com/recess/auth-service/internal/store"
+	"github.com/recess/shared/clientip"
 	"github.com/recess/shared/config"
 	"github.com/recess/shared/deadletter"
 	"github.com/recess/shared/featureflags"
@@ -109,6 +110,14 @@ func main() {
 	defer func() { _ = flags.Close() }()
 
 	h := handler.New(st, announcer, clientID, clientSecret, authKeys, secure, flags)
+	// Sessions record the visitor's address, read like game-server's rate
+	// limit does (clientip.FromRequest).
+	trusted, err := clientip.ParseTrustedProxies(config.Env("TRUSTED_PROXY_CIDRS", clientip.DefaultTrustedProxies))
+	if err != nil {
+		slog.Error("invalid TRUSTED_PROXY_CIDRS", "error", err)
+		os.Exit(1)
+	}
+	h.SetTrustedProxies(trusted)
 	authMW := sharedmw.Require(authKeys.Verifier, sharedmw.NewRedisDenylist(rdb))
 
 	schemaReg, err := sharedmw.NewSchemaRegistry()

@@ -58,8 +58,15 @@ services:
       - "traefik.http.routers.auth-service.entrypoints=web"
       - "traefik.http.routers.auth-service.priority=100"
       - "traefik.http.routers.auth-service.middlewares=security-headers@file,auth-ratelimit"
+      # Every rate limit keys on the visitor: behind cloudflared every request
+      # comes from one address, so the default (the peer address) would give
+      # all visitors one budget. Cloudflare sets Cf-Connecting-Ip and replaces
+      # a client's value; requests without it (local runs) share one budget
+      # per route, which Traefik keys on the empty value. Same as the
+      # cluster's middlewares.
       - "traefik.http.middlewares.auth-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-20}"
       - "traefik.http.middlewares.auth-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-20}"
+      - "traefik.http.middlewares.auth-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.auth-service.service=auth-service-svc"
       - "traefik.http.services.auth-service-svc.loadbalancer.server.port=8081"
     deploy:
@@ -130,6 +137,7 @@ services:
       - "traefik.http.routers.user-service.middlewares=security-headers@file,user-service-ratelimit"
       - "traefik.http.middlewares.user-service-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-60}"
       - "traefik.http.middlewares.user-service-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.user-service-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.user-service.service=user-service-svc"
       - "traefik.http.services.user-service-svc.loadbalancer.server.port=8082"
       # gRPC (internal only — not exposed via Traefik):
@@ -193,6 +201,7 @@ services:
       - "traefik.http.routers.chat-service.middlewares=security-headers@file,chat-service-ratelimit"
       - "traefik.http.middlewares.chat-service-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-60}"
       - "traefik.http.middlewares.chat-service-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.chat-service-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.chat-service.service=chat-service-svc"
       - "traefik.http.services.chat-service-svc.loadbalancer.server.port=8083"
     deploy:
@@ -254,6 +263,7 @@ services:
       - "traefik.http.routers.ws-gateway.middlewares=security-headers@file,ws-gateway-ratelimit"
       - "traefik.http.middlewares.ws-gateway-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-30}"
       - "traefik.http.middlewares.ws-gateway-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-50}"
+      - "traefik.http.middlewares.ws-gateway-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.ws-gateway.service=ws-gateway-svc"
       - "traefik.http.services.ws-gateway-svc.loadbalancer.server.port=8084"
       - "traefik.http.services.ws-gateway-svc.loadbalancer.sticky.cookie=true"
@@ -265,6 +275,7 @@ services:
       - "traefik.http.routers.ws-gateway-presence.middlewares=security-headers@file,ws-gateway-presence-ratelimit"
       - "traefik.http.middlewares.ws-gateway-presence-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-30}"
       - "traefik.http.middlewares.ws-gateway-presence-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.ws-gateway-presence-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.ws-gateway-presence.service=ws-gateway-svc"
     deploy:
       resources:
@@ -323,6 +334,7 @@ services:
       - "traefik.http.routers.rating-service.middlewares=security-headers@file,rating-service-ratelimit"
       - "traefik.http.middlewares.rating-service-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-60}"
       - "traefik.http.middlewares.rating-service-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.rating-service-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.rating-service.service=rating-svc"
       - "traefik.http.services.rating-svc.loadbalancer.server.port=8085"
       # gRPC (internal only — not exposed via Traefik):
@@ -391,6 +403,7 @@ services:
       - "traefik.http.routers.match-service.middlewares=security-headers@file,match-service-ratelimit"
       - "traefik.http.middlewares.match-service-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-20}"
       - "traefik.http.middlewares.match-service-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.match-service-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.match-service.service=match-svc"
       - "traefik.http.services.match-svc.loadbalancer.server.port=8087"
     deploy:
@@ -454,6 +467,7 @@ services:
       - "traefik.http.routers.notification-service.middlewares=security-headers@file,notification-service-ratelimit"
       - "traefik.http.middlewares.notification-service-ratelimit.ratelimit.average=${RATE_LIMIT_AVG:-60}"
       - "traefik.http.middlewares.notification-service-ratelimit.ratelimit.burst=${RATE_LIMIT_BURST:-30}"
+      - "traefik.http.middlewares.notification-service-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.notification-service.service=notification-svc"
       - "traefik.http.services.notification-svc.loadbalancer.server.port=8086"
     deploy:
