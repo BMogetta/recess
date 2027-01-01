@@ -312,6 +312,22 @@ release-scope:
   - 'scripts/release-scope.test.mjs'
   - '.github/workflows/ci.yml'
 
+# CI-only: the Release scripts job. Its tests run deploy-bump-pr.sh and
+# scripts/github/rulesets.sh, read cd.yml, ci.yml and release.yml, and
+# compare cd.yml's service list with the Dockerfiles under services/.
+release-scripts:
+  - 'scripts/deploy-bump-pr.sh'
+  - 'scripts/deploy-bump-pr.test.mjs'
+  - 'scripts/release-workflows.test.mjs'
+  - 'scripts/github/rulesets.sh'
+  - 'scripts/github/rulesets.test.mjs'
+  - 'scripts/github/lib.sh'
+  - 'services/*/Dockerfile'
+  - 'frontend/Dockerfile'
+  - '.github/workflows/cd.yml'
+  - '.github/workflows/release.yml'
+  - '.github/workflows/ci.yml'
+
 # CI-only: the Patch coverage tool job. Its tests parse codecov.yml.
 patch-coverage-tool:
   - 'scripts/patchcoverage/**'

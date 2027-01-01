@@ -61,7 +61,7 @@ when in sync.
 | `repo-settings.sh` | `repo-settings.json` | Features (issues, projects, no wiki, no discussions), squash-only merges titled by the PR, auto-merge, delete branch on merge |
 | `security-settings.sh` | `security-settings.json` | Private vulnerability reporting, immutable releases, Dependabot alerts, secret scanning, push protection and Dependabot security updates on. Needs admin rights and stops on any API error other than a 404 |
 | `actions-settings.sh` | `actions-settings.json` | Allowed actions, required SHA pinning, read-only `GITHUB_TOKEN` that cannot create or approve PRs, fork PR approval policy |
-| `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. `--export` rewrites the JSON from the live config after a UI change |
+| `rulesets.sh` | `rulesets/*.json` | Rulesets, matched by name. GitHub's own fields and the order of rules and bypass actors are ignored when comparing (`rulesets.test.mjs`, run by CI's Release scripts job). `--export` rewrites the JSON from the live config after a UI change |
 | `labels.sh` | `labels.json` | Work-tracking labels on both repos. Never deletes or edits other labels |
 | `project.sh` | `project.json` | The user-level Project: fields, repo links, views (name, layout, filter). Keeps single-select options that exist only on the Project and warns; `--prune` deletes them |
 | `issue-status.sh` | `project.json` | Day-to-day helper: set an issue's or PR's Status (adds it to the project if needed) |

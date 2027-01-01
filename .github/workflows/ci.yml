@@ -61,6 +61,7 @@ jobs:
       paths-filters-check: ${{ steps.filter.outputs.paths-filters-check }}
       release-scope: ${{ steps.filter.outputs.release-scope }}
       patch-coverage-tool: ${{ steps.filter.outputs.patch-coverage-tool }}
+      release-scripts: ${{ steps.filter.outputs.release-scripts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -156,6 +157,37 @@ jobs:
           node-version: 22
       - name: Test the release scope check
         run: node --test scripts/release-scope.test.mjs
+
+  # Release and deploy decisions kept in shell and inline workflow code:
+  # deploy-bump-pr.sh's version order and skip and ancestor checks (run
+  # against a temporary deploy repository and a fake GitHub API), the
+  # comparison in scripts/github/rulesets.sh (against a fake gh), cd.yml's
+  # service list and job name, and release.yml's tag parsing.
+  release-scripts:
+    name: Release scripts
+    needs: changes
+    if: ${{ needs.changes.outputs.release-scripts == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The yq deploy-bump-pr.sh runs with in release.yml, pinned the same way.
+      - name: Install yq
+        env:
+          YQ_VERSION: v4.50.1
+          YQ_SHA256: c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "${RUNNER_TEMP}/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          echo "${YQ_SHA256}  ${RUNNER_TEMP}/yq" | sha256sum -c -
+          chmod +x "${RUNNER_TEMP}/yq"
+          echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
+      - name: Test the release and deploy scripts
+        run: node --test scripts/deploy-bump-pr.test.mjs scripts/release-workflows.test.mjs scripts/github/rulesets.test.mjs
 
   # `make patch-coverage` is its own module outside go.work, so no module job
   # lints or tests it; this job does, with the workspace off. Its tests also
@@ -707,7 +739,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, release-scope, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:
