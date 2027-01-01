@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mutes, rooms } from '@/features/room/api'
+import { CHAT_MESSAGE_MAX, sendableText } from '@/features/room/chatText'
 import {
   appendRoomMessage,
   mergeRoomMessages,
@@ -40,8 +41,6 @@ interface SystemMessage {
   text: string
 }
 
-const MAX_MESSAGE_LENGTH = 500
-
 let sysId = 0
 function nextSysId() {
   return `sys-${++sysId}`
@@ -69,7 +68,7 @@ export function ChatPopover({
   const [systemMessages, setSystemMessages] = useState<SystemMessage[]>([])
   const messagesRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const insertEmoji = useInsertAtCaret(inputRef, draft, setDraft, MAX_MESSAGE_LENGTH)
+  const insertEmoji = useInsertAtCaret(inputRef, draft, setDraft, CHAT_MESSAGE_MAX)
 
   const { data: blockedList = [] } = useQuery({
     queryKey: keys.mutes(player.id),
@@ -298,7 +297,7 @@ export function ChatPopover({
   }
 
   function handleSend() {
-    const content = draft.trim()
+    const content = sendableText(draft)
     if (!content || sendMessage.isPending) return
     if (handleCommand(content)) {
       setDraft('')
@@ -395,7 +394,7 @@ export function ChatPopover({
             value={draft}
             onChange={e => setDraft(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSend()}
-            maxLength={MAX_MESSAGE_LENGTH}
+            maxLength={CHAT_MESSAGE_MAX}
             {...testId('chat-input')}
           />
           <EmojiPickerButton onSelect={insertEmoji} testId='chat-emoji-btn' />
@@ -408,7 +407,7 @@ export function ChatPopover({
             type='button'
             className={styles.sendBtn}
             onClick={handleSend}
-            disabled={!draft.trim() || sendMessage.isPending}
+            disabled={!sendableText(draft) || sendMessage.isPending}
             title={t('room.send')}
           >
             <Icon name='send' size='sm' />

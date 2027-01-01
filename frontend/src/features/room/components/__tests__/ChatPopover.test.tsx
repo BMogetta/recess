@@ -141,6 +141,26 @@ describe('ChatPopover own messages', () => {
     expect(await screen.findByText('hello there')).toBeInTheDocument()
   })
 
+  it('sends nothing for a message of spaces and invisible characters', () => {
+    renderChat()
+    const zeroWidthSpace = '\u200B'
+    send(`   ${zeroWidthSpace}  `)
+    expect(sendMessage).not.toHaveBeenCalled()
+    expect(screen.getByTitle('Send')).toBeDisabled()
+  })
+
+  it('sends the trimmed text', async () => {
+    sendMessage.mockResolvedValue(message())
+    renderChat()
+    send('  hello there  ')
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('room-1', 'p1', 'hello there'))
+  })
+
+  it('caps the input at 500 characters', () => {
+    renderChat()
+    expect(screen.getByLabelText('Chat message')).toHaveAttribute('maxLength', '500')
+  })
+
   it('plays chat_send for the sent message and no chat_receive for its echo', async () => {
     playUiSound.mockClear()
     sendMessage.mockResolvedValue(message())

@@ -9,6 +9,7 @@ import {
   toDmHistory,
 } from '@/features/friends/dmMessages'
 import { dm } from '@/features/room/api'
+import { CHAT_MESSAGE_MAX, sendableText } from '@/features/room/chatText'
 import { useBlockPlayer } from '@/hooks/useBlockPlayer'
 import { useChatEnabled } from '@/hooks/useChatEnabled'
 import { keys } from '@/lib/queryClient'
@@ -60,7 +61,7 @@ export function DMConversation({
   const [text, setText] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const insertEmoji = useInsertAtCaret(inputRef, text, setText)
+  const insertEmoji = useInsertAtCaret(inputRef, text, setText, CHAT_MESSAGE_MAX)
   const { block, isBlocked, blockPending } = useBlockPlayer()
   const blocked = isBlocked(otherPlayerId)
   const [confirmBlock, setConfirmBlock] = useState(false)
@@ -197,11 +198,9 @@ export function DMConversation({
 
   function handleSend(e: React.FormEvent) {
     e.preventDefault()
-    const trimmed = text.trim()
-    if (!trimmed) {
-      return
-    }
-    sendMut.mutate(trimmed)
+    const message = sendableText(text)
+    if (!message) return
+    sendMut.mutate(message)
   }
 
   return (
@@ -304,6 +303,7 @@ export function DMConversation({
             aria-label={t('dm.inputLabel')}
             value={text}
             onChange={e => setText(e.target.value)}
+            maxLength={CHAT_MESSAGE_MAX}
             placeholder={t('dm.placeholder')}
             disabled={sendMut.isPending}
           />
@@ -323,7 +323,7 @@ export function DMConversation({
             // The send plays dm_send on success; a click sound too would double it.
             data-no-button-sound={true}
             type='submit'
-            disabled={sendMut.isPending || !text.trim()}
+            disabled={sendMut.isPending || !sendableText(text)}
           >
             {t('dm.send')}
           </button>
