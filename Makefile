@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -308,6 +308,13 @@ gen-proto:
 gen-keys:
 	@bash scripts/gen-auth-keys.sh $(or $(ENV_FILE),.env)
 
+# Create the Viewer service account claude-mcp in the local Grafana (make
+# up-all) and write its token into .env as GRAFANA_MCP_TOKEN, for the Grafana
+# MCP server in .mcp.json. Idempotent; FORCE=1 mints a new token. Never prints
+# the token. ENV_FILE=.env.prod targets another file.
+grafana-mcp-token:
+	@bash scripts/grafana-mcp-token.sh $(or $(ENV_FILE),.env)
+
 # Verify that all required tools are installed.
 setup:
 	@echo "Checking required tools..."
@@ -336,6 +343,7 @@ setup:
 	echo ""; \
 	echo "Optional:"; \
 	check npx --version; \
+	check uvx --version; \
 	echo ""; \
 	if [ "$$fail" = "1" ]; then \
 		echo "Some required tools are missing. Install them and re-run make setup."; \
@@ -349,6 +357,11 @@ setup:
 	@echo ""
 	@echo "Installing MCP game-server tool dependencies..."
 	@cd tools/mcp-game && npm install
+	@echo ""
+	@echo "Pre-fetching the MCP servers of .mcp.json (the first download outlasts Claude Code's connect timeout)..."
+	@uvx mcp-grafana@2.10.0 --help >/dev/null 2>&1 || echo "  warning: could not fetch mcp-grafana"
+	@uvx redis-mcp-server@0.5.1 --help >/dev/null 2>&1 || echo "  warning: could not fetch redis-mcp-server"
+	@npx -y -p @modelcontextprotocol/server-postgres@0.6.2 true >/dev/null 2>&1 || echo "  warning: could not fetch server-postgres"
 
 # ── Lint ──────────────────────────────────────────────────────────────────────
 

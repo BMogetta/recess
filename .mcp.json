@@ -13,16 +13,16 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-postgres@0.6.2",
-        "postgresql://claude_mcp_ro:${CLAUDE_MCP_RO_PASSWORD}@localhost:55432/recess"
+        "postgresql://claude_mcp_ro:${CLAUDE_MCP_RO_PASSWORD:-claude_ro}@localhost:55432/recess"
       ]
     },
     "redis": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-redis@2025.4.25",
-        "redis://claude-mcp:${REDIS_PASSWORD_CLAUDE_MCP:-recess-claude-mcp}@localhost:56379"
-      ]
+      "command": "uvx",
+      "args": ["redis-mcp-server@0.5.1", "--host", "127.0.0.1", "--port", "56379"],
+      "env": {
+        "REDIS_USERNAME": "claude-mcp",
+        "REDIS_PWD": "${REDIS_PASSWORD_CLAUDE_MCP:-recess-claude-mcp}"
+      }
     },
     "recess-game": {
       "command": "./tools/mcp-game/node_modules/.bin/tsx",
