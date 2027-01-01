@@ -405,7 +405,11 @@ What each role may do to others:
 - Allowed emails (the GitHub login allow-list, checked on every login):
   managers can add, rewrite and remove `player` entries only; owners can
   manage any entry. A manager cannot remove an owner's entry and so lock
-  them out.
+  them out. Entries are stored trimmed and lowercased (user-service
+  normalizes on add and remove, migration 036 normalized the existing
+  rows), and auth-service normalizes the GitHub email the same way before
+  the lookup, so an invite matches regardless of case and surrounding
+  spaces.
 
 ### Maintenance mode
 

@@ -80,6 +80,31 @@ func TestIsEmailAllowed(t *testing.T) {
 	}
 }
 
+// The allow list is stored lowercased; GitHub may report the address with
+// capitals or spaces.
+func TestIsEmailAllowedIgnoresCaseAndSpaces(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	env.seedAllowedEmail(t, "carol@example.com", "manager")
+
+	for _, email := range []string{"Carol@Example.com", " CAROL@EXAMPLE.COM "} {
+		ok, err := env.store.IsEmailAllowed(ctx, email)
+		if err != nil || !ok {
+			t.Errorf("IsEmailAllowed(%q) = %v, %v; want true", email, ok, err)
+		}
+	}
+	identity, err := env.store.UpsertOAuthIdentity(ctx, handler.UpsertOAuthParams{
+		Provider: "github", ProviderID: "gh-carol", Email: "Carol@Example.com", Username: "carol",
+	})
+	if err != nil {
+		t.Fatalf("UpsertOAuthIdentity: %v", err)
+	}
+	player, err := env.store.GetPlayer(ctx, identity.PlayerID)
+	if err != nil || player.Role != "manager" {
+		t.Errorf("first login role = %q (%v), want the invite's manager", player.Role, err)
+	}
+}
+
 func TestIsEmailAllowedExpired(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()

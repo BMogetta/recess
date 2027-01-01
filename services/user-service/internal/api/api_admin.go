@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
@@ -103,6 +104,7 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
+		req.Email = normalizeEmail(req.Email)
 		if req.Email == "" {
 			writeError(w, http.StatusBadRequest, "email is required")
 			return
@@ -143,6 +145,13 @@ func handleAddAllowedEmail(st store.Store) http.HandlerFunc {
 	}
 }
 
+// normalizeEmail is the form allow-list entries are stored and matched in
+// (the store applies the same lower(btrim()) in SQL), so the audit log names
+// the entry that was actually written or removed.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 // manageableRole is the highest allowed-email role a caller may create,
 // rewrite or remove: managers handle player invites only, owners any.
 func manageableRole(role string) store.PlayerRole {
@@ -155,7 +164,7 @@ func manageableRole(role string) store.PlayerRole {
 // DELETE /api/v1/admin/allowed-emails/{email}
 func handleRemoveAllowedEmail(st store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		email := chi.URLParam(r, "email")
+		email := normalizeEmail(chi.URLParam(r, "email"))
 		if email == "" {
 			writeError(w, http.StatusBadRequest, "email is required")
 			return
