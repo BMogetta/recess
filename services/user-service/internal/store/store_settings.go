@@ -114,7 +114,7 @@ type PlayerSettingMap struct {
 	AllowGameInvites *string `json:"allow_game_invites,omitempty"`
 }
 
-// Allowed values for AllowDMs. Any other stored value behaves as anyone.
+// Allowed values for AllowDMs. Any other stored value reads as nobody.
 const (
 	AllowDMsAnyone      = "anyone"
 	AllowDMsFriendsOnly = "friends_only"
@@ -129,16 +129,8 @@ const (
 	minimalSounds     = "minimal"
 )
 
-// Lobby music values the settings schema accepts. A stored value outside
-// this set (a profile removed after the player chose it) reads as the
-// default, so clients that validate responses against the schema keep
-// working. Keep in step with the lobby_music enum in
-// shared/schemas/defs/player_setting_map.json.
-var lobbyMusicValues = map[string]bool{
-	"tavern": true, "lounge": true, "retro": true, "nature": true, "off": true,
-}
-
-// Allowed values for AllowGameInvites.
+// Allowed values for AllowGameInvites. Any other stored value reads as
+// friends_only.
 const (
 	AllowGameInvitesAnyone      = "anyone"
 	AllowGameInvitesFriendsOnly = "friends_only"
@@ -147,7 +139,8 @@ const (
 func defaultPlayerSettings() PlayerSettingMap {
 	t := true
 	f := false
-	dark := "dark"
+	// The first skin of the frontend's SKINS list.
+	obsidian := "obsidian"
 	en := "en"
 	medium := "medium"
 	anyone := AllowDMsAnyone
@@ -170,7 +163,7 @@ func defaultPlayerSettings() PlayerSettingMap {
 	invitesAnyone := AllowGameInvitesAnyone
 
 	return PlayerSettingMap{
-		Theme:               &dark,
+		Theme:               &obsidian,
 		Language:            &en,
 		ReduceMotion:        &f,
 		FontSize:            &medium,
@@ -233,6 +226,7 @@ func (s *pgStore) GetPlayerSettings(ctx context.Context, playerID uuid.UUID) (Pl
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return PlayerSettings{}, fmt.Errorf("GetPlayerSettings: unmarshal: %w", err)
 	}
+	normalizeStored(&stored)
 
 	return PlayerSettings{
 		PlayerID:  playerID,
@@ -337,13 +331,7 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.TimeZone, stored.TimeZone)
 	mergePtr(&m.AllowGameInvites, stored.AllowGameInvites)
 	mergePtr(&m.UISoundProfile, stored.UISoundProfile)
-	if m.UISoundProfile != nil && *m.UISoundProfile == legacyQuietSounds {
-		minimal := minimalSounds
-		m.UISoundProfile = &minimal
-	}
-	if stored.LobbyMusic != nil && lobbyMusicValues[*stored.LobbyMusic] {
-		m.LobbyMusic = stored.LobbyMusic
-	}
+	mergePtr(&m.LobbyMusic, stored.LobbyMusic)
 	if stored.NotifyDM != nil {
 		m.NotifyDM = stored.NotifyDM
 	}

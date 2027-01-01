@@ -36,6 +36,8 @@ type mockStore struct {
 	issueBanErr error
 	// profileErr makes GetProfile fail.
 	profileErr error
+	// reportErr makes CreateReport fail.
+	reportErr error
 }
 
 func newMockStore() *mockStore {
@@ -360,6 +362,9 @@ func (m *mockStore) ListBans(_ context.Context, playerID uuid.UUID) ([]store.Ban
 func (m *mockStore) CreateReport(_ context.Context, params store.CreateReportParams) (store.PlayerReport, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.reportErr != nil {
+		return store.PlayerReport{}, m.reportErr
+	}
 	rpt := store.PlayerReport{
 		ID:         uuid.New(),
 		ReporterID: params.ReporterID,

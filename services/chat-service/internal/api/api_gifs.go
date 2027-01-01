@@ -6,7 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/recess/services/chat-service/internal/gif"
 	"github.com/recess/services/chat-service/internal/store"
@@ -126,9 +129,26 @@ type messageBody struct {
 	GifID   string `json:"gif_id"`
 }
 
-// validate checks the one-of rule that the JSON schema also states; the
-// handler checks again because tests run without the schema middleware.
-func (b messageBody) validate() string {
+// MaxMessageRunes is the longest text message, in characters, a room or
+// direct message takes. It matches maxLength in the send schemas and the
+// frontend's CHAT_MESSAGE_MAX, which counts UTF-16 units (never fewer than
+// characters), so anything the frontend sends fits.
+const MaxMessageRunes = 500
+
+// validate checks the one-of rule and the content bounds that the JSON
+// schema also states; the handler checks again because tests run without the
+// schema middleware, and because the schema cannot say "shows something".
+// On success the content is trimmed, the form that is stored.
+func (b *messageBody) validate() string {
+	if b.Content != "" {
+		if utf8.RuneCountInString(b.Content) > MaxMessageRunes {
+			return "content is too long"
+		}
+		if blankText(b.Content) {
+			return "content is blank"
+		}
+		b.Content = strings.TrimSpace(b.Content)
+	}
 	switch {
 	case b.Content == "" && b.GifID == "":
 		return "content is required"
@@ -136,4 +156,23 @@ func (b messageBody) validate() string {
 		return "send either content or gif_id"
 	}
 	return ""
+}
+
+// blankText reports whether s shows nothing: only whitespace and characters
+// that render as nothing (format characters such as zero width spaces,
+// joiners and bidi marks, variation selectors, the Hangul fillers, the
+// Braille blank, the Mongolian vowel separator). It mirrors the frontend's
+// sendableText, so a blank bubble cannot be sent around the client.
+func blankText(s string) bool {
+	for _, r := range s {
+		if unicode.IsSpace(r) || unicode.In(r, unicode.Cf, unicode.Variation_Selector) {
+			continue
+		}
+		switch r {
+		case '\u115F', '\u1160', '\u180E', '\u2800', '\u3164', '\uFFA0':
+			continue
+		}
+		return false
+	}
+	return true
 }

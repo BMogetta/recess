@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "category": { "$ref": "defs/feedback_category.json" },
-    "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
     "app_version": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9._+-]+$" },
     "route": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^/([$]?[A-Za-z][A-Za-z._-]*(/[$]?[A-Za-z][A-Za-z._-]*)*)?$" },
     "screenshot": { "$ref": "defs/feedback_screenshot.json" }

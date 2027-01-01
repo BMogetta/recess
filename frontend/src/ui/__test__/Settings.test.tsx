@@ -295,10 +295,10 @@ describe('categorySummaries', () => {
   it('reflects non-default choices', () => {
     const s = {
       ...DEFAULT_SETTINGS,
-      theme: 'parchment',
+      theme: 'parchment' as const,
       density: 'compact' as const,
       language: 'es' as const,
-      font_size: 'large',
+      font_size: 'large' as const,
       high_contrast: true,
       color_vision: 'tritanopia' as const,
       animation_speed: 'none' as const,
@@ -307,7 +307,7 @@ describe('categorySummaries', () => {
       dnd_enabled: true,
       dnd_start: '23:00',
       dnd_end: '07:30',
-      allow_dms: 'friends_only',
+      allow_dms: 'friends_only' as const,
       hotkeys: { 'global.chat': 'M', 'borderwatch.pass': null },
       single_key_shortcuts: false,
     }

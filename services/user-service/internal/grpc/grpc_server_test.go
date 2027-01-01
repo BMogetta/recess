@@ -368,6 +368,8 @@ func TestCanInviteToGame(t *testing.T) {
 		{"friends_only refuses strangers", store.Friendship{}, store.AllowGameInvitesFriendsOnly, false, InviteDeniedFriendsOnly},
 		{"friends_only refuses a pending request", pending, store.AllowGameInvitesFriendsOnly, false, InviteDeniedFriendsOnly},
 		{"friends_only lets friends invite", friends, store.AllowGameInvitesFriendsOnly, true, ""},
+		{"unknown value fails closed as friends_only", store.Friendship{}, "everyone", false, InviteDeniedFriendsOnly},
+		{"unknown value still lets friends invite", friends, "everyone", true, ""},
 		{"a block refuses even when anyone may invite", blocked, store.AllowGameInvitesAnyone, false, InviteDeniedBlocked},
 	}
 	for _, tc := range cases {
@@ -420,7 +422,8 @@ func TestCanSendDirectMessage(t *testing.T) {
 	}{
 		{"default lets strangers send", store.Friendship{}, "", true, ""},
 		{"anyone lets strangers send", store.Friendship{}, store.AllowDMsAnyone, true, ""},
-		{"unknown value behaves as anyone", store.Friendship{}, "everyone", true, ""},
+		{"unknown value fails closed as nobody", store.Friendship{}, "everyone", false, DMDeniedNobody},
+		{"unknown value refuses friends too", friends, "everyone", false, DMDeniedNobody},
 		{"friends_only refuses strangers", store.Friendship{}, store.AllowDMsFriendsOnly, false, DMDeniedFriendsOnly},
 		{"friends_only refuses a pending request", pending, store.AllowDMsFriendsOnly, false, DMDeniedFriendsOnly},
 		{"friends_only lets friends send", friends, store.AllowDMsFriendsOnly, true, ""},

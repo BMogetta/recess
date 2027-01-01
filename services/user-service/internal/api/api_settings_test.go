@@ -40,7 +40,7 @@ func TestUpsertAndGetPlayerSettings(t *testing.T) {
 	path := fmt.Sprintf("/api/v1/players/%s/settings", player)
 
 	// Upsert custom settings.
-	theme := "light"
+	theme := "parchment"
 	rec := putJSONAs(t, router, path, player, sharedmw.RolePlayer, store.PlayerSettingMap{
 		Theme: &theme,
 	})
@@ -56,8 +56,8 @@ func TestUpsertAndGetPlayerSettings(t *testing.T) {
 	}
 
 	settings := decodeResponse[store.PlayerSettings](t, rec)
-	if settings.Settings.Theme == nil || *settings.Settings.Theme != "light" {
-		t.Fatalf("expected theme=light, got %v", settings.Settings.Theme)
+	if settings.Settings.Theme == nil || *settings.Settings.Theme != "parchment" {
+		t.Fatalf("expected theme=parchment, got %v", settings.Settings.Theme)
 	}
 }
 

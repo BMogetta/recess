@@ -54,6 +54,10 @@ func handleUpsertPlayerSettings(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
+		if err := body.Validate(); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid settings")
+			return
+		}
 
 		settings, err := st.UpsertPlayerSettings(r.Context(), playerID, body)
 		if err != nil {

@@ -193,8 +193,9 @@ func (s *Server) CanInviteToGame(ctx context.Context, req *userv1.CanInviteToGam
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to get settings: %v", err)
 	}
+	// Anything but the known open value fails closed as friends_only.
 	friendsOnly := settings.Settings.AllowGameInvites != nil &&
-		*settings.Settings.AllowGameInvites == store.AllowGameInvitesFriendsOnly
+		*settings.Settings.AllowGameInvites != store.AllowGameInvitesAnyone
 	if friendsOnly && friendship.Status != store.FriendshipStatusAccepted {
 		return &userv1.CanInviteToGameResponse{Reason: InviteDeniedFriendsOnly}, nil
 	}
@@ -241,11 +242,16 @@ func (s *Server) CanSendDirectMessage(ctx context.Context, req *userv1.CanSendDi
 	if settings.Settings.AllowDMs != nil {
 		allow = *settings.Settings.AllowDMs
 	}
-	switch {
-	case allow == store.AllowDMsNobody:
+	// Only the known open values let a DM through: anything else the store
+	// might return fails closed as nobody.
+	switch allow {
+	case store.AllowDMsAnyone:
+	case store.AllowDMsFriendsOnly:
+		if friendship.Status != store.FriendshipStatusAccepted {
+			return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedFriendsOnly}, nil
+		}
+	default:
 		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedNobody}, nil
-	case allow == store.AllowDMsFriendsOnly && friendship.Status != store.FriendshipStatusAccepted:
-		return &userv1.CanSendDirectMessageResponse{Reason: DMDeniedFriendsOnly}, nil
 	}
 	return &userv1.CanSendDirectMessageResponse{Allowed: true}, nil
 }

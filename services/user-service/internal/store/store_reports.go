@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (s *pgStore) CreateReport(ctx context.Context, params CreateReportParams) (PlayerReport, error) {
@@ -16,8 +17,18 @@ func (s *pgStore) CreateReport(ctx context.Context, params CreateReportParams) (
 		          status, reviewed_by, reviewed_at, resolution, ban_id, created_at
 	`, params.ReporterID, params.ReportedID, params.Reason, params.Context)
 
-	return scanReport(row)
+	report, err := scanReport(row)
+	// The only foreign keys are the two players: the reporter is the caller,
+	// so a violation means the reported player does not exist.
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+		return PlayerReport{}, ErrNotFound
+	}
+	return report, err
 }
+
+// foreignKeyViolation is Postgres SQLSTATE 23503.
+const foreignKeyViolation = "23503"
 
 // ReviewReport closes a pending report. A linked ban must be one of the
 // reported player's bans: the check is in the query, so a ban of someone

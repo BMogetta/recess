@@ -753,6 +753,22 @@ func TestReportFlow(t *testing.T) {
 
 // The ban linked to a review must be one of the reported player's bans; the
 // store refuses any other and keeps the report pending.
+// A report of a player that does not exist is ErrNotFound, not a raw
+// foreign key error.
+func TestCreateReport_UnknownPlayerNotFound(t *testing.T) {
+	env := newTestEnv(t)
+	reporter := env.seedPlayer(t, "reporter-unknown")
+	_, err := env.store.CreateReport(context.Background(), store.CreateReportParams{
+		ReporterID: reporter,
+		ReportedID: uuid.New(),
+		Reason:     "spam",
+		Context:    json.RawMessage(`{}`),
+	})
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("got %v, want ErrNotFound", err)
+	}
+}
+
 func TestReviewReport_BanScopedToReportedPlayer(t *testing.T) {
 	env := newTestEnv(t)
 	ctx := context.Background()
@@ -1699,28 +1715,28 @@ func TestSettingsDefaultAndUpsert(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPlayerSettings: %v", err)
 	}
-	if *settings.Settings.Theme != "dark" {
-		t.Errorf("expected default theme dark, got %s", *settings.Settings.Theme)
+	if *settings.Settings.Theme != "obsidian" {
+		t.Errorf("expected default theme obsidian, got %s", *settings.Settings.Theme)
 	}
 
 	// Upsert custom settings.
-	light := "light"
+	parchment := "parchment"
 	vol := 0.5
 	updated, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
-		Theme:        &light,
+		Theme:        &parchment,
 		VolumeMaster: &vol,
 	})
 	if err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
-	if *updated.Settings.Theme != "light" {
-		t.Errorf("expected light theme, got %s", *updated.Settings.Theme)
+	if *updated.Settings.Theme != "parchment" {
+		t.Errorf("expected parchment theme, got %s", *updated.Settings.Theme)
 	}
 
 	// Re-fetch — custom values merged with defaults.
 	fetched, _ := env.store.GetPlayerSettings(ctx, player)
-	if *fetched.Settings.Theme != "light" {
-		t.Errorf("expected light after re-fetch, got %s", *fetched.Settings.Theme)
+	if *fetched.Settings.Theme != "parchment" {
+		t.Errorf("expected parchment after re-fetch, got %s", *fetched.Settings.Theme)
 	}
 	if *fetched.Settings.VolumeMaster != 0.5 {
 		t.Errorf("expected volume 0.5, got %f", *fetched.Settings.VolumeMaster)
@@ -1842,6 +1858,30 @@ func TestSettingsQuietSoundProfileReadsAsMinimal(t *testing.T) {
 		if *got.Settings.UISoundProfile != profile {
 			t.Errorf("ui_sound_profile: got %q, want %q", *got.Settings.UISoundProfile, profile)
 		}
+	}
+}
+
+// A stored privacy value outside its set reads as the most restrictive
+// value, never as the open default.
+func TestSettingsUnknownPrivacyValuesFailClosed(t *testing.T) {
+	env := newTestEnv(t)
+	ctx := context.Background()
+	player := env.seedPlayer(t, "odd-privacy")
+
+	odd := "everyone"
+	if _, err := env.store.UpsertPlayerSettings(ctx, player, store.PlayerSettingMap{
+		AllowDMs:         &odd,
+		AllowGameInvites: &odd,
+	}); err != nil {
+		t.Fatalf("UpsertPlayerSettings: %v", err)
+	}
+	got, err := env.store.GetPlayerSettings(ctx, player)
+	if err != nil {
+		t.Fatalf("GetPlayerSettings: %v", err)
+	}
+	if *got.Settings.AllowDMs != store.AllowDMsNobody || *got.Settings.AllowGameInvites != store.AllowGameInvitesFriendsOnly {
+		t.Fatalf("allow_dms=%q allow_game_invites=%q, want the restrictive values",
+			*got.Settings.AllowDMs, *got.Settings.AllowGameInvites)
 	}
 }
 

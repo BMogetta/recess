@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -36,12 +37,12 @@ func handleCreateReport(st store.Store) http.HandlerFunc {
 			writeError(w, http.StatusBadRequest, "invalid request body")
 			return
 		}
-		if req.Reason == "" {
-			writeError(w, http.StatusBadRequest, "reason is required")
+		reason, ok := requireReason(w, &req.Reason)
+		if !ok {
 			return
 		}
-		if tooLong(req.Reason) {
-			writeError(w, http.StatusBadRequest, "reason is too long")
+		if !validReportContext(req.Context) {
+			writeError(w, http.StatusBadRequest, "invalid context")
 			return
 		}
 		reportedID, err := uuid.Parse(req.ReportedID)
@@ -55,22 +56,68 @@ func handleCreateReport(st store.Store) http.HandlerFunc {
 		}
 
 		ctx := json.RawMessage(`{}`)
-		if req.Context != nil {
+		if len(req.Context) > 0 && string(req.Context) != "null" {
 			ctx = req.Context
 		}
 
 		report, err := st.CreateReport(r.Context(), store.CreateReportParams{
 			ReporterID: playerID,
 			ReportedID: reportedID,
-			Reason:     req.Reason,
+			Reason:     reason,
 			Context:    ctx,
 		})
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "player not found")
+			return
+		}
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to create report")
 			return
 		}
 		writeJSON(w, http.StatusCreated, report)
 	}
+}
+
+// Bounds of a report's context, the same as create_report.request.json
+// states; checked here too so they hold without the schema middleware.
+const (
+	maxReportContextBytes = 2 << 10
+	maxReportContextKeys  = 16
+	maxReportContextKey   = 32
+	maxReportContextValue = 200
+)
+
+// validReportContext accepts an absent or null context, or a small flat
+// object of short keys mapped to short strings, numbers or booleans.
+func validReportContext(raw json.RawMessage) bool {
+	if len(raw) == 0 || string(raw) == "null" {
+		return true
+	}
+	if len(raw) > maxReportContextBytes {
+		return false
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		return false
+	}
+	if len(obj) > maxReportContextKeys {
+		return false
+	}
+	for k, v := range obj {
+		if k == "" || len(k) > maxReportContextKey {
+			return false
+		}
+		switch val := v.(type) {
+		case string:
+			if utf8.RuneCountInString(val) > maxReportContextValue {
+				return false
+			}
+		case float64, bool:
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func handleListPendingReports(st store.Store) http.HandlerFunc {
