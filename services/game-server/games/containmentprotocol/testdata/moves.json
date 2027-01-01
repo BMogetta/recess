@@ -1,0 +1,14 @@
+[
+  {
+    "builder": "cluePayload",
+    "args": ["p1", { "color": "RED" }],
+    "payload": { "action": "clue", "target": "p1", "color": "RED" }
+  },
+  {
+    "builder": "cluePayload",
+    "args": ["p1", { "value": 1 }],
+    "payload": { "action": "clue", "target": "p1", "value": 1 }
+  },
+  { "builder": "playPayload", "args": [0], "payload": { "action": "play", "card_id": 0 } },
+  { "builder": "discardPayload", "args": [7], "payload": { "action": "discard", "card_id": 7 } }
+]

@@ -408,10 +408,12 @@ Backend:
 - [ ] Achievements (if any) in `shared/achievements/games/mygame/mygame.go` + blank import in `services/user-service/cmd/server/main.go`
 - [ ] Routing entries in `scripts/test-routing.sh` if you added new HTTP endpoints
 - [ ] Simultaneous phases (if any): `engine.SimultaneousGame`, with `ApplyMove` accepting each validated phase move in any apply order and `Withdraw` removing the leaver from the phase
+- [ ] `testdata/moves.json` with one payload per renderer move builder and a `TestMoveFixtures_EngineAppliesThem` that runs `arena.CheckMoveFixtures` (see "Contracts shared by the frontend and the Go services" in `docs/testing.md`)
 
 Frontend:
 
 - [ ] Game package in `frontend/src/games/mygame/` with barrel export
+- [ ] Every move payload built by a builder function (no inline payloads), checked against the engine's `testdata/moves.json` by `components/__tests__/moves.contract.test.ts` (`describeMoveFixtures`)
 - [ ] `/** @package */` on all internal exports
 - [ ] Registered in `frontend/src/games/registry.tsx` (renderer, rules, lobby preview and sound map)
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)

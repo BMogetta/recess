@@ -3,8 +3,21 @@ import { renderHook } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { keys } from '@/lib/queryClient'
-import type { GameSession } from '@/lib/schema-generated.zod'
-import type { GatewaySocket, WsEvent } from '@/lib/ws'
+import type { SimultaneousPhase } from '@/lib/schema-generated.zod'
+import { type GameSession, gameSessionSchema } from '@/lib/schema-generated.zod'
+import type { GatewaySocket, WsEvent, WsPayloadMoveResult } from '@/lib/ws'
+import { expectKnownKeys, type KeyList, wireEvent } from '@/test/wireFixtures'
+import gameOverWire from '../../../../../../services/game-server/internal/domain/runtime/testdata/ws/game_over.json' with {
+  type: 'json',
+}
+import gameOverWinWire from '../../../../../../services/game-server/internal/domain/runtime/testdata/ws/game_over_win.json' with {
+  type: 'json',
+}
+import moveAppliedWire from '../../../../../../services/game-server/internal/domain/runtime/testdata/ws/move_applied.json' with {
+  type: 'json',
+}
+import { asSimultaneousPhase } from '../../simultaneous-phase'
+import { asTeamResult, type TeamResult } from '../../team-result'
 import { useGameSocket } from '../useGameSocket'
 
 // --- Mocks -------------------------------------------------------------------
@@ -393,5 +406,128 @@ describe('useGameSocket', () => {
       { wrapper },
     )
     // No error thrown.
+  })
+})
+
+// --- Wire format ---------------------------------------------------------------
+
+// The server's own encoding of these events, written by game-server's
+// TestWSGolden. A field renamed there or in the frontend types fails here.
+
+const MOVE_RESULT_KEYS: KeyList<WsPayloadMoveResult> = {
+  session: true,
+  state: true,
+  is_over: true,
+  result: true,
+  phase: true,
+}
+const STATE_KEYS: KeyList<WsPayloadMoveResult['state']> = { current_player_id: true, data: true }
+const RESULT_KEYS: KeyList<NonNullable<WsPayloadMoveResult['result']>> = {
+  status: true,
+  winner_id: true,
+  loser_id: true,
+  ended_by: true,
+  team: true,
+}
+const TEAM_KEYS: KeyList<TeamResult> = { outcome: true, score: true, max_score: true }
+const PHASE_KEYS: KeyList<SimultaneousPhase> = {
+  phase_id: true,
+  players: true,
+  committed: true,
+  pending: true,
+  // Set by the client for its own commit; the server never sends it.
+  own_move: true,
+}
+
+// The schema strips unknown keys, so the session keys are checked too.
+const SESSION_KEYS: KeyList<GameSession> & { state: true } = {
+  id: true,
+  room_id: true,
+  game_id: true,
+  name: true,
+  mode: true,
+  move_count: true,
+  suspend_count: true,
+  suspended_at: true,
+  suspended_reason: true,
+  ready_players: true,
+  turn_timeout_secs: true,
+  last_move_at: true,
+  started_at: true,
+  finished_at: true,
+  solo: true,
+  // The server clears the raw state and sends it as null.
+  state: true,
+}
+
+describe('useGameSocket with the server wire format', () => {
+  function renderFor(sessionId: string) {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const gateway = createMockSocket()
+    const cbs = createCallbacks()
+    renderHook(
+      () => useGameSocket({ sessionId, gateway: gateway as unknown as GatewaySocket, ...cbs }),
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(QueryClientProvider, { client: qc }, children),
+      },
+    )
+    return { qc, gateway, cbs }
+  }
+
+  it('reads move_applied: session, state and the simultaneous phase', () => {
+    const event = wireEvent(moveAppliedWire, 'move_applied')
+    const p = event.payload
+    expectKnownKeys(p, MOVE_RESULT_KEYS, 'move_applied')
+    expectKnownKeys(p.state, STATE_KEYS, 'move_applied.state')
+    expectKnownKeys(p.phase, PHASE_KEYS, 'move_applied.phase')
+    expectKnownKeys(p.session, SESSION_KEYS, 'move_applied.session')
+    expect(gameSessionSchema.safeParse(p.session).success, 'session matches the schema').toBe(true)
+    expect(asSimultaneousPhase(p.phase), 'phase matches the schema').not.toBeNull()
+
+    const { qc, gateway } = renderFor(p.session.id)
+    gateway.emit(event)
+    const cache = qc.getQueryData<{ session: GameSession; phase?: unknown }>(
+      keys.session(p.session.id),
+    )
+    expect(cache?.session.move_count).toBe(p.session.move_count)
+    expect(cache?.phase).toEqual(p.phase)
+  })
+
+  it('reads game_over with a team result and reports it', () => {
+    const event = wireEvent(gameOverWire, 'game_over')
+    const p = event.payload
+    expectKnownKeys(p, MOVE_RESULT_KEYS, 'game_over')
+    expectKnownKeys(p.result, RESULT_KEYS, 'game_over.result')
+    expectKnownKeys(p.result?.team, TEAM_KEYS, 'game_over.result.team')
+    expectKnownKeys(p.session, SESSION_KEYS, 'game_over.session')
+    expect(gameSessionSchema.safeParse(p.session).success, 'session matches the schema').toBe(true)
+    expect(p.is_over).toBe(true)
+    const team = asTeamResult(p.result?.team)
+    expect(team, 'team result passes the guard').not.toBeNull()
+
+    const { gateway, cbs } = renderFor(p.session.id)
+    gateway.emit(event)
+    expect(cbs.onGameOver).toHaveBeenCalledWith(null, false, team, null)
+  })
+
+  it('reads game_over with a winner and a loser and reports them', () => {
+    const event = wireEvent(gameOverWinWire, 'game_over')
+    const p = event.payload
+    expectKnownKeys(p, MOVE_RESULT_KEYS, 'game_over')
+    expectKnownKeys(p.result, RESULT_KEYS, 'game_over.result')
+    expectKnownKeys(p.session, SESSION_KEYS, 'game_over.session')
+    expect(p.result?.status).toBe('win')
+    expect(p.result?.winner_id).toBeTypeOf('string')
+    expect(p.result?.loser_id).toBeTypeOf('string')
+
+    const { gateway, cbs } = renderFor(p.session.id)
+    gateway.emit(event)
+    expect(cbs.onGameOver).toHaveBeenCalledWith(
+      p.result?.winner_id,
+      false,
+      null,
+      p.result?.loser_id,
+    )
   })
 })

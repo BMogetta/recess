@@ -1,0 +1,63 @@
+[
+  { "builder": "claimPayload", "args": [2], "payload": { "action": "claim", "post": 2 } },
+  {
+    "builder": "placePayload",
+    "args": ["CRIMSON_1", 1],
+    "payload": { "action": "play", "card": "CRIMSON_1", "post": 1 }
+  },
+  { "builder": "scoutPayload", "args": [], "payload": { "action": "play", "card": "ORD_SCOUT" } },
+  {
+    "builder": "ambushPayload",
+    "args": [6, "ORD_CHAMPION"],
+    "payload": { "action": "play", "card": "ORD_AMBUSH", "post": 6, "target": "ORD_CHAMPION" }
+  },
+  {
+    "builder": "redeployPayload",
+    "args": [4, "ORD_CHAMPION", 3],
+    "payload": {
+      "action": "play",
+      "card": "ORD_REDEPLOY",
+      "post": 4,
+      "target": "ORD_CHAMPION",
+      "to_post": 3
+    }
+  },
+  {
+    "builder": "redeployPayload",
+    "args": [8, "AMBER_1", -1],
+    "payload": {
+      "action": "play",
+      "card": "ORD_REDEPLOY",
+      "post": 8,
+      "target": "AMBER_1",
+      "to_post": -1
+    }
+  },
+  {
+    "builder": "defectorPayload",
+    "args": [2, "PURPLE_7", 4],
+    "payload": {
+      "action": "play",
+      "card": "ORD_DEFECTOR",
+      "post": 2,
+      "target": "PURPLE_7",
+      "to_post": 4
+    }
+  },
+  { "builder": "passPayload", "args": [], "payload": { "action": "pass" } },
+  {
+    "builder": "drawPayload",
+    "args": ["troop", false],
+    "payload": { "action": "draw", "deck": "troop" }
+  },
+  {
+    "builder": "drawPayload",
+    "args": ["order", true],
+    "payload": { "action": "scout_draw", "deck": "order" }
+  },
+  {
+    "builder": "scoutReturnPayload",
+    "args": [["ORD_DEFECTOR", "ORD_SQUIRE"]],
+    "payload": { "action": "scout_return", "cards": ["ORD_DEFECTOR", "ORD_SQUIRE"] }
+  }
+]

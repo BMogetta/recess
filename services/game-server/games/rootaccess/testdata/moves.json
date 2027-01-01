@@ -1,0 +1,18 @@
+[
+  { "builder": "playCardPayload", "args": ["backdoor", null, null], "payload": { "card": "backdoor" } },
+  {
+    "builder": "playCardPayload",
+    "args": ["reboot", "p1", null],
+    "payload": { "card": "reboot", "target_player_id": "p1" }
+  },
+  {
+    "builder": "playCardPayload",
+    "args": ["ping", "p0", "sniffer"],
+    "payload": { "card": "ping", "target_player_id": "p0", "guess": "sniffer" }
+  },
+  {
+    "builder": "debuggerResolvePayload",
+    "args": ["reboot", ["firewall", "ping"]],
+    "payload": { "card": "debugger_resolve", "keep": "reboot", "return": ["firewall", "ping"] }
+  }
+]

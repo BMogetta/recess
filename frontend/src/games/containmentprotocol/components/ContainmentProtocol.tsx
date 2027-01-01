@@ -18,9 +18,11 @@ import {
   canDiscard,
   clueOptions,
   cluePayload,
+  discardPayload,
   groupDiscard,
   isPlayable,
   knownPlayable,
+  playPayload,
   teamRatingKey,
   turnOrder,
 } from './logic'
@@ -332,8 +334,8 @@ export function ContainmentProtocol({
                 setClueTarget(null)
                 setClue(null)
               }}
-              onPlay={id => send({ action: 'play', card_id: id })}
-              onDiscard={id => send({ action: 'discard', card_id: id })}
+              onPlay={id => send(playPayload(id))}
+              onDiscard={id => send(discardPayload(id))}
               colorName={colorName}
               renderStatus={statusBar}
             />

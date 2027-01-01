@@ -1,0 +1,8 @@
+{
+  "type": "match_found",
+  "payload": {
+    "match_id": "55555555-5555-4555-8555-555555555555",
+    "quality": 0.82,
+    "timeout": 30
+  }
+}

@@ -27,6 +27,16 @@ export function cluePayload(target: string, clue: ClueChoice): Record<string, un
     : { action: 'clue', target, value: clue.value }
 }
 
+/** Move payload for playing a card onto its stack. @package */
+export function playPayload(cardId: number): Record<string, unknown> {
+  return { action: 'play', card_id: cardId }
+}
+
+/** Move payload for discarding a card. @package */
+export function discardPayload(cardId: number): Record<string, unknown> {
+  return { action: 'discard', card_id: cardId }
+}
+
 /** Teammates in turn order, starting after `self`. @package */
 export function turnOrder(players: string[], self: string): string[] {
   const i = players.indexOf(self)

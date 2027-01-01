@@ -962,11 +962,7 @@ func (s *Service) propose(ctx context.Context, pAStr, pBStr string, mmrA, mmrB, 
 		return false
 	}
 
-	payload := map[string]any{
-		"match_id": matchID,
-		"quality":  quality,
-		"timeout":  ConfirmationWindowSecs,
-	}
+	payload := matchFoundPayload(matchID, quality)
 	s.scheduleExpiry(matchID)
 
 	s.publishToPlayer(ctx, pA, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
@@ -1331,16 +1327,32 @@ func (s *Service) startMatch(ctx context.Context, playerA, playerB uuid.UUID, mm
 	return nil
 }
 
+// matchFoundPayload is the match_found event sent to both players of a
+// proposal.
+func matchFoundPayload(matchID uuid.UUID, quality float64) map[string]any {
+	return map[string]any{
+		"match_id": matchID,
+		"quality":  quality,
+		"timeout":  ConfirmationWindowSecs,
+	}
+}
+
+// matchReadyPayload is the match_ready event that sends both players to
+// their ranked game.
+func matchReadyPayload(roomID, sessionID string) map[string]any {
+	return map[string]any{
+		"room_id":    roomID,
+		"session_id": sessionID,
+	}
+}
+
 // announceMatch marks both players in their session and sends match_ready.
 func (s *Service) announceMatch(ctx context.Context, roomID, sessionID string, playerA, playerB uuid.UUID) {
 	// Mark the players before they learn about the match, so they cannot
 	// queue again while the game runs.
 	s.markInSession(ctx, sessionID, playerA, playerB)
 
-	payload := map[string]any{
-		"room_id":    roomID,
-		"session_id": sessionID,
-	}
+	payload := matchReadyPayload(roomID, sessionID)
 	s.publishToPlayer(ctx, playerA, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 	s.publishToPlayer(ctx, playerB, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 
