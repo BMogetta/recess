@@ -187,7 +187,8 @@ func (a *Adapter) CurrentPlayer(s bot.BotGameState) engine.PlayerID {
 // owns its Cursed Forgery with probability tiles owned / 4, placed at
 // random among its unseen tiles. It starts from observer's filtered view,
 // so no hidden tile of the real state survives, and draws a fresh seed for
-// the server's random choices.
+// the server's random choices. A view whose counts the game cannot produce
+// is left as it is, like a view that does not decode.
 func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.BotGameState {
 	es := s.EngineState()
 	w, err := decodeWire(a.game.FilterState(es, observer).Data)
@@ -195,6 +196,9 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 		return s.Clone()
 	}
 	me := string(observer)
+	if !countsInRange(&w, me) {
+		return s.Clone()
+	}
 	players := slices.Clone(w.Players)
 	slices.Sort(players)
 	a.withRand(func(rng *rand.Rand) {
@@ -216,6 +220,22 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 		w.GameSeed = rng.Int63n(1 << 31)
 	})
 	return bot.NewBotState(engine.GameState{CurrentPlayerID: es.CurrentPlayerID, Data: encodeWire(&w)})
+}
+
+// countsInRange reports whether every rival's hand and stack counts are ones
+// the game can produce: not negative, and no more between them than the
+// tiles a player starts with. Determinize sizes its samples from them.
+func countsInRange(w *wireState, me string) bool {
+	for _, q := range w.Players {
+		if q == me {
+			continue
+		}
+		hand, stack := w.HandCounts[q], w.StackCounts[q]
+		if hand < 0 || stack < 0 || hand+stack > tilesPerPlayer {
+			return false
+		}
+	}
+	return true
 }
 
 // RolloutPolicy plays the policy for the mover.
