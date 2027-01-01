@@ -16,6 +16,7 @@ import (
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/asynqx"
+	sharedmw "github.com/recess/shared/middleware"
 	sharedtestutil "github.com/recess/shared/testutil"
 	sharedws "github.com/recess/shared/ws"
 )
@@ -33,7 +34,7 @@ func (s *eventSink) BulkCreateSessionEvents(_ context.Context, p []store.CreateS
 
 // game-server's own Redis traffic, run as the game-server ACL user
 // documented in shared/redis-keymap.md: the session event stream, the
-// per-IP rate limiters, turn and ready timers (Asynq delete and delayed
+// rate limiters, turn and ready timers (Asynq delete and delayed
 // enqueue), and room and player broadcasts. The server must refuse nothing.
 func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 	if testing.Short() {
@@ -62,10 +63,14 @@ func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 		t.Fatal("event stream not deleted after persist")
 	}
 
-	// Rate limiters: global per IP and the move keyspace.
-	limiter := ratelimit.New(rdb, 100, time.Minute)
+	// Global limiter: the client address and the caller keyspaces.
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	for _, h := range []http.Handler{limiter.Middleware(ok), limiter.WithKeyspace(ratelimit.MoveKeyspace, 60, time.Minute).Middleware(ok)} {
+	byCaller := func(_ *http.Request) (string, string) { return ratelimit.CallerKeyspace, player.String() }
+	for _, l := range []*ratelimit.Limiter{
+		ratelimit.New(rdb, 100, time.Minute, ratelimit.ByIP(nil)),
+		ratelimit.New(rdb, 100, time.Minute, byCaller),
+	} {
+		h := l.Middleware(ok)
 		for i := 0; i < 2; i++ {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodPost, "/", nil)
@@ -76,12 +81,18 @@ func TestGameServerRedis_RunsAsGameServerACLUser(t *testing.T) {
 			}
 		}
 	}
-	// Each limiter keeps its own prefix: the ACL line grants rl:ip:* and
-	// rl:move:*, not every rl:* bucket.
-	for _, k := range []string{"rl:ip:203.0.113.7", "rl:move:203.0.113.7"} {
+	// Each keyspace keeps its own prefix: the ACL line grants rl:ip:* and
+	// rl:caller:*, not every rl:* bucket.
+	for _, k := range []string{"rl:ip:203.0.113.7", "rl:caller:" + player.String()} {
 		if n, err := acl.Admin.ZCard(ctx, k).Result(); err != nil || n != 2 {
 			t.Fatalf("ZCARD %s = %d, %v; want 2", k, n, err)
 		}
+	}
+
+	// Per-player move budget (token bucket).
+	moves := sharedmw.NewActorLimiter(rdb, "game-server")
+	if allowed, _, err := moves.Allow(ctx, player, sharedmw.PlayerRateLimit(sharedmw.PlayerActionMove)); err != nil || !allowed {
+		t.Fatalf("move budget = %v, %v; want allowed", allowed, err)
 	}
 
 	// Turn and ready timers.

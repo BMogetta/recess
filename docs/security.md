@@ -709,8 +709,15 @@ Layers:
    is not routed through Traefik at all: bot-runner calls auth-service
    directly, and auth-service answers 404 to a bot-login request carrying
    proxy headers.
-2. **Redis** -- sliding window rate limiter (Lua script) in game-server, global
-   and for game moves.
+2. **Redis** -- sliding window rate limiter (Lua script) in game-server: 100
+   requests per minute per signed-in player, or per client address for
+   requests without a valid session (`rl:caller:`, `rl:ip:` in
+   `shared/redis-keymap.md`), so players and bots behind one proxy address
+   never share a budget. The client address is `Cf-Connecting-Ip` when
+   present (only cloudflared reaches Traefik in production), else the
+   rightmost `X-Forwarded-For` entry outside the trusted proxy networks
+   (`TRUSTED_PROXY_CIDRS`, default the private ranges and loopback), else
+   the peer address. Moves have a per-player budget (layer 4).
 3. **Per-admin budgets** -- a Redis token bucket per actor and action
    (`sharedmw.ActorLimiter`, key `rl:admin:{action}:{actor_id}`), mounted
    after the role check so a refused non-admin spends nothing. Past the
@@ -776,6 +783,7 @@ Layers:
    | `room` | game-server join, leave, start, add and remove bot | 60 per minute |
    | `room_settings` | game-server `PUT /api/v1/rooms/{roomID}/settings/{key}` | 120 per minute |
    | `session` | game-server ready, surrender, rematch, pause and resume | 60 per minute |
+   | `move` | game-server `POST /api/v1/sessions/{id}/move` | 60 per minute |
    | `reaction` | game-server `POST /api/v1/sessions/{id}/reactions` (quick reactions) | 20 per minute |
    | `queue` | match-service join and leave queue | 30 per minute |
    | `match_response` | match-service accept and decline match | 30 per minute |
@@ -792,7 +800,6 @@ Layers:
    |---|---|
    | auth-service `POST /auth/refresh`, `POST /auth/logout` | No authenticated caller in context; Traefik's per-IP auth limit applies |
    | auth-service `POST /auth/bot-login` | Internal only, gated by the bot service secret |
-   | game-server `POST /api/v1/sessions/{id}/move` | Per-IP move limit (layer 2); turns pace moves |
    | game-server `POST .../debug/load-state`, `.../debug/load-scenario` | Mounted only with `TEST_MODE` or `ALLOW_DEBUG_SCENARIOS` |
    | match-service `DELETE /api/v1/queue/players/{id}/state` | Test-only reset, 404 unless `TEST_MODE=true` |
    | user-service `POST /api/v1/players/{id}/feedback` | Has its own budget (layer 5 below) with a `feedback_rate_limited` answer the form shows inline |

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -15,7 +14,6 @@ import (
 	"github.com/recess/game-server/internal/domain/lobby"
 	"github.com/recess/game-server/internal/domain/runtime"
 	"github.com/recess/game-server/internal/platform/events"
-	"github.com/recess/game-server/internal/platform/ratelimit"
 	"github.com/recess/game-server/internal/platform/store"
 	"github.com/recess/game-server/internal/platform/ws"
 	"github.com/recess/shared/audit"
@@ -27,7 +25,7 @@ import (
 
 // NewRouter builds and returns the main HTTP router.
 // verifier may be nil: auth middleware is skipped (tests only).
-// limiter may be nil — rate limiting is skipped (tests only).
+// rdb may be nil: the per-player rate limits are skipped (tests only).
 // schemas may be nil: the embedded schemas are compiled here. Request
 // validation is never skipped, so TEST_MODE and tests exercise it too.
 func NewRouter(
@@ -36,7 +34,6 @@ func NewRouter(
 	st store.Store,
 	hub *ws.Hub,
 	verifier *sharedmw.TokenVerifier,
-	limiter *ratelimit.Limiter,
 	eventStore *events.Store,
 	schemas *sharedmw.SchemaRegistry,
 	rdb *redis.Client,
@@ -61,13 +58,6 @@ func NewRouter(
 		prometheus.DefaultGatherer,
 		promhttp.HandlerOpts{},
 	).ServeHTTP)
-
-	var moveLimiter func(http.Handler) http.Handler
-	if limiter != nil {
-		moveLimiter = limiter.WithKeyspace(ratelimit.MoveKeyspace, 60, time.Minute).Middleware
-	} else {
-		moveLimiter = func(next http.Handler) http.Handler { return next }
-	}
 
 	// authMW is nil in test mode — all protected routes are open.
 	var authMW func(http.Handler) http.Handler
@@ -101,6 +91,7 @@ func NewRouter(
 	roomLimit := prl(sharedmw.PlayerActionRoom)
 	roomSettingsLimit := prl(sharedmw.PlayerActionRoomSettings)
 	sessionLimit := prl(sharedmw.PlayerActionSession)
+	moveLimit := prl(sharedmw.PlayerActionMove)
 	reactionLimit := prl(sharedmw.PlayerActionReaction)
 
 	// Idempotency-Key on the writes a client retries after a timeout; nil
@@ -141,7 +132,7 @@ func NewRouter(
 		r.With(requireRole(sharedmw.RoleManager)).Get("/admin/stats", handleGetSystemStats(st, rdb))
 		r.With(requireRole(sharedmw.RoleManager), validate("force_close_session.request"), forceCloseLimit, sharedmw.Audited(audit.ActionSessionForceClosed)).Delete("/sessions/{sessionID}", handleForceCloseSession(rt, hub))
 		r.Get("/sessions/{sessionID}/history", handleGetSessionHistory(st, rt, lobbyService))
-		r.With(moveLimiter, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
+		r.With(moveLimit, validate("apply_move.request"), idem).Post("/sessions/{sessionID}/move", handleMove(rt, hub, st))
 
 		// Debug-only routes (TEST_MODE or ALLOW_DEBUG_SCENARIOS=true).
 		// Used to load specific game states for QA without playing through

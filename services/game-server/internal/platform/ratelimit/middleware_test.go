@@ -35,7 +35,7 @@ func (f fakeClock) Now() time.Time {
 func newTestLimiter(result []int64) (*ratelimit.Limiter, *fakeRunner) {
 	runner := &fakeRunner{result: result}
 	clock := fakeClock{t: time.Unix(1000, 0)}
-	l := ratelimit.NewWithDeps(runner, clock, 5, time.Minute, "test")
+	l := ratelimit.NewWithDeps(runner, clock, 5, time.Minute, ratelimit.ByIP(nil))
 	return l, runner
 }
 
@@ -130,7 +130,7 @@ func TestLimiter_RateLimitHeaders(t *testing.T) {
 func TestLimiter_RedisError_FailOpen(t *testing.T) {
 	runner := &fakeRunner{err: fmt.Errorf("redis unavailable")}
 	clock := fakeClock{t: time.Unix(1000, 0)}
-	l := ratelimit.NewWithDeps(runner, clock, 5, time.Minute, "test")
+	l := ratelimit.NewWithDeps(runner, clock, 5, time.Minute, ratelimit.ByIP(nil))
 
 	nextCalled := false
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

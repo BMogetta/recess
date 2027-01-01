@@ -23,7 +23,7 @@ func newPhaseSession(t *testing.T) (http.Handler, *fakeStore, uuid.UUID, []uuid.
 	ctx := context.Background()
 	s := newFakeStore()
 	reg := newFakeRegistry(&stubGame{}, simgame.Game{Rounds: 3})
-	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil)
+	router := api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil)
 
 	var ids []uuid.UUID
 	var players []engine.Player

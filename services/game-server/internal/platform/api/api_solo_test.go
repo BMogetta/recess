@@ -18,7 +18,7 @@ func newSoloRouter(t *testing.T) (http.Handler, *fakeStore) {
 	t.Helper()
 	s := newFakeStore()
 	reg := newFakeRegistry(&stubGame{}, sologame.Game{})
-	return api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil, nil), s
+	return api.NewRouter(lobby.New(s, reg), runtime.New(s, reg, nil, nil, nil), s, nil, nil, nil, nil, nil, nil), s
 }
 
 // A solo room is created over REST, starts with its one seat, its session
