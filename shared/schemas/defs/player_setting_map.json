@@ -32,9 +32,7 @@
     },
     "game_settings": {
       "type": "object",
-      "description": "Per-game preferences, keyed by game id. A missing game, or a missing key inside it, keeps the client's default, which is the behaviour before the setting existed. Adding a setting to a game means adding its key to that game's block here, with the same default in the frontend's GAME_SETTINGS_DEFAULTS.",
-      "propertyNames": { "pattern": "^[a-z]{1,32}$" },
-      "maxProperties": 16,
+      "description": "Per-game preferences, keyed by game id. A missing game, or a missing key inside it, keeps the client's default, which is the behaviour before the setting existed. Adding a setting to a game means adding its key to that game's block here, with the same default in the frontend's GAME_SETTINGS registry.",
       "properties": {
         "rootaccess": {
           "type": "object",

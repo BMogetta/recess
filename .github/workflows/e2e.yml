@@ -359,12 +359,14 @@ jobs:
         run: make seed-test PREBUILT=1
 
       - name: Smoke test
+        id: smoke
         run: make smoke-test
 
       # Routing is a property of the stack, not of a shard: one job checks it
       # (about 15 s), in development mode here and with the production
       # routing rules after Playwright.
       - name: Routing check (development)
+        id: routing-dev
         if: matrix.run.slug == '1'
         run: make test-routing
 
@@ -401,6 +403,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Run Playwright
+        id: playwright
         working-directory: frontend
         env:
           SHARD: ${{ matrix.run.shard }}
@@ -422,7 +425,10 @@ jobs:
       # script runs again; it reads both values from the container. After
       # Playwright because the flag specs rely on unleash.localhost.
       - name: Routing check (production rules)
-        if: ${{ !cancelled() && matrix.run.slug == '1' }}
+        # Only after everything before it passed: recreating traefik and
+        # unleash drops their container logs, which "Docker logs on failure"
+        # needs when an earlier step failed.
+        if: ${{ matrix.run.slug == '1' && steps.routing-dev.outcome == 'success' && steps.playwright.outcome == 'success' }}
         env:
           ENV: production
           UNLEASH_HOST: unleash.routing-check.test

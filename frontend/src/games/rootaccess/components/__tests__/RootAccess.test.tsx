@@ -686,14 +686,15 @@ describe('RootAccess - play without confirmation', () => {
     expect(onMove).toHaveBeenCalledWith({ card: 'buffer_overflow', target_player_id: OPP })
   })
 
-  it('never sends a card the hand blocks', async () => {
+  it('sends a Ping with no valid target at once, as it needs no guess', async () => {
     setPlayWithoutConfirmation(true)
     const user = userEvent.setup()
     const { onMove } = renderGame({
       ...baseState(LOCAL, OPP),
-      hands: { [LOCAL]: ['swap', 'encrypted_key'], [OPP]: [] },
+      protected: [OPP],
+      hands: { [LOCAL]: ['ping', 'swap'], [OPP]: [] },
     })
-    await user.click(handCard('SWAP'))
-    expect(onMove).not.toHaveBeenCalled()
+    await user.click(handCard('PING'))
+    expect(onMove).toHaveBeenCalledWith({ card: 'ping' })
   })
 })

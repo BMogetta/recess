@@ -90,7 +90,7 @@ development routing rules, and once after it with the production ones. The
 second run recreates only traefik and unleash with `ENV=production` and a custom
 `UNLEASH_HOST`, so it checks that `unleash.localhost` no longer reaches Unleash and that
 only `UNLEASH_HOST` reaches Unleash. The script reads both values from the
-running traefik container. Changing `scripts/test-routing.sh` starts the E2E
+running traefik container. The script also checks the response headers on `/`, `/lobby` and an API route: `X-XSS-Protection: 0`, a single `Cache-Control` and no `Expires` on the app page, and long-lived caching on a hashed asset. The production step runs only when the steps before it passed, because recreating traefik and unleash drops their logs. Changing `scripts/test-routing.sh` starts the E2E
 workflow like any other stack input.
 
 ## Adding a New Route

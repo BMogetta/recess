@@ -479,26 +479,29 @@ export function RootAccess({
     submit(selectedCard, selectedId, selectedTarget, selectedGuess)
   }
 
-  function handleSelect(card: CardName, id: string) {
+  /** Selects a card; returns true when the play was already complete and sent. */
+  function handleSelect(card: CardName, id: string): boolean {
     // With a single seat to pick (one opponent left and no self target),
     // it is picked already: the play button names it.
     const sole = pickerRequired(card) ? soleTarget(targetSeats(card)) : null
-    // A play that is already complete goes out at once. A Ping still needs
-    // its guess, so it waits for the guess popover.
+    // A play that is already complete goes out at once. A Ping with a seat to
+    // pick still needs its guess, so it waits for the guess popover; a Ping
+    // with no valid target has neither and is complete.
     if (
       playWithoutConfirmation &&
-      card !== 'ping' &&
+      (card !== 'ping' || !pickerRequired(card)) &&
       (!pickerRequired(card) || sole !== null) &&
       isReadyFor(card, sole, null)
     ) {
       submit(card, id, sole, null)
-      return
+      return true
     }
     setSelectedCard(card)
     setSelectedId(id)
     setSelectedTarget(sole)
     setSelectedGuess(null)
     setGuessOpen(card === 'ping' && sole !== null)
+    return false
   }
 
   function handlePickSeat(id: string) {
@@ -532,7 +535,8 @@ export function RootAccess({
         handleSubmit()
         return true
       }
-      if (!isSelected) handleSelect(card, id)
+      // With the setting on, a complete play is sent by the selection itself.
+      if (!isSelected) return handleSelect(card, id)
       return false
     }
     if (isReadyFor(card, null, null)) {

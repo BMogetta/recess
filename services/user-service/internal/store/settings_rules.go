@@ -105,6 +105,48 @@ func normalizeStored(m *PlayerSettingMap) {
 			*p = nil
 		}
 	}
+	m.GameSettings = normalizeGameSettings(m.GameSettings)
+}
+
+// gameSettingRules lists the per-game settings the server knows, each with
+// the check for its value type. They must match the game_settings block of
+// shared/schemas/defs/player_setting_map.json (TestGameSettingRulesMatchSchema).
+var gameSettingRules = map[string]map[string]func(any) bool{
+	"rootaccess": {"play_without_confirmation": isBool},
+}
+
+func isBool(v any) bool {
+	_, ok := v.(bool)
+	return ok
+}
+
+// normalizeGameSettings drops games, keys and values the current schema does
+// not know, for example a setting removed or renamed after it was stored.
+// Clients validate the response against the schema and refuse anything else,
+// so stale stored data must never reach them. It returns nil when nothing is
+// left.
+func normalizeGameSettings(in map[string]map[string]any) map[string]map[string]any {
+	var out map[string]map[string]any
+	for game, values := range in {
+		rules, ok := gameSettingRules[game]
+		if !ok {
+			continue
+		}
+		for key, v := range values {
+			valid, ok := rules[key]
+			if !ok || !valid(v) {
+				continue
+			}
+			if out == nil {
+				out = map[string]map[string]any{}
+			}
+			if out[game] == nil {
+				out[game] = map[string]any{}
+			}
+			out[game][key] = v
+		}
+	}
+	return out
 }
 
 func validVolume(v float64) bool { return v >= volumeMin && v <= volumeMax }
