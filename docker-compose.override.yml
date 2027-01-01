@@ -1,7 +1,7 @@
 services:
   traefik:
     ports:
-      - "9090:8080"  # Traefik dashboard (dev only)
+      - "127.0.0.1:9090:8080"  # Traefik dashboard (dev only)
 
   auth-service:
     # Loopback-only, dev only: lets bot-runner run from the host reach

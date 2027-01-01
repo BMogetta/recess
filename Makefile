@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations migrate check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations migrate check-compose-ports check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -193,6 +193,11 @@ bench-bots:
 	cd services/game-server && go run ./cmd/botbench run -game $(GAME) \
 		-config $(abspath $(CONFIG)) -workers $(WORKERS) -out $(CURDIR)/benchmarks/bots
 
+# Fail when a compose service publishes a host port without a loopback address.
+# Needs docker compose (config only) and jq; also part of make lint and CI.
+check-compose-ports:
+	@bash scripts/check-compose-ports.sh
+
 # Apply the full shared/db migration chain on fresh Postgres via the production
 # migrator image and the docker-compose initdb path, then diff the schemas.
 # Requires only Docker. Same check as the "DB migration chain" CI job.
@@ -382,7 +387,8 @@ setup:
 # ── Lint ──────────────────────────────────────────────────────────────────────
 
 # Run the same linters as CI and fail on any error: golangci-lint in every
-# go.work module, then Biome check and the CSS rules script on the frontend.
+# go.work module, then Biome check and the CSS rules script on the frontend,
+# then the compose ports check.
 GOLANGCI_LINT_VERSION := 2.14.0
 
 lint:
@@ -401,6 +407,8 @@ lint:
 	(cd frontend && npm run --silent typecheck:tests) || fail=1; \
 	echo "=== CSS rules: frontend"; \
 	node scripts/check-css-rules.mjs || fail=1; \
+	echo "=== Compose ports: loopback only"; \
+	bash scripts/check-compose-ports.sh || fail=1; \
 	exit $$fail
 # ── Claude Code launchers ─────────────────────────────────────────────────────
 #

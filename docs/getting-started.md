@@ -79,7 +79,7 @@ make claude              # Claude Code with .env loaded
 
 ## Production Deploy
 
-Production goes online behind a Cloudflare Tunnel — no open ports, no public IP. `make up-prod` starts the `cloudflared` connector alongside the rest of the stack; the connector dials Cloudflare over outbound 443 and routes your configured public hostname to `traefik:80`.
+Production goes online behind a Cloudflare Tunnel: no open ports (Traefik's 80 and 443 bind to loopback), no public IP. `make up-prod` starts the `cloudflared` connector alongside the rest of the stack; the connector dials Cloudflare over outbound 443 and routes your configured public hostname to `traefik:80`.
 
 Setup is a one-time Cloudflare dashboard step (tunnel + public hostname pointing at `http://traefik:80`) plus setting `CLOUDFLARE_TUNNEL_TOKEN` in `.env`. The Makefile fails fast if the token is empty. Full walkthrough: [`docs/infrastructure/docker.md`](infrastructure/docker.md#production-profile).
 

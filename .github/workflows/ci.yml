@@ -865,6 +865,11 @@ jobs:
           persist-credentials: false
       - name: ${{ matrix.profile.name }}
         run: ${{ matrix.profile.cmd }}
+      # Once, on the first profile: the script resolves every file set with all
+      # profiles itself.
+      - name: Published ports are loopback only
+        if: ${{ matrix.profile.name == 'base' }}
+        run: bash scripts/check-compose-ports.sh
 
   # promtool checks the Prometheus config and rule files and runs the rule
   # unit tests (infra/prometheus-rules/tests), amtool checks the

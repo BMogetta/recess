@@ -162,6 +162,29 @@ else
 fi
 echo ""
 
+# -- unleash (subdomain) --------------------------------------------------------
+# The file provider routes UNLEASH_HOST, plus unleash.localhost unless
+# ENV=production (infra/traefik/config/unleash.yml). Outside production the
+# local name must answer; in production it must not be routed.
+echo "unleash (unleash.localhost):"
+actual=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: unleash.localhost" http://localhost/health 2>/dev/null)
+if [ "${ENV:-development}" = "production" ]; then
+  if [ "$actual" = "404" ] || [ "$actual" = "000" ]; then
+    echo -e "  ${GREEN}✓${NC} GET unleash.localhost is not routed in production ($actual)"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} GET unleash.localhost answered $actual in production"
+    FAIL=$((FAIL + 1))
+  fi
+elif [ "$actual" != "404" ] && [ "$actual" != "502" ] && [ "$actual" != "503" ]; then
+  echo -e "  ${GREEN}✓${NC} GET unleash.localhost ($actual)"
+  PASS=$((PASS + 1))
+else
+  echo -e "  ${RED}✗${NC} GET unleash.localhost (got $actual, not routed)"
+  FAIL=$((FAIL + 1))
+fi
+echo ""
+
 # -- internal endpoints must not be reachable through the public entrypoint ---
 # Traefik's own metrics live on the internal `metrics` entrypoint. Any 200 on
 # :80 must be the frontend's SPA fallback, never a Prometheus exposition.

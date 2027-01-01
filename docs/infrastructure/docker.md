@@ -202,6 +202,12 @@ When running with `--profile production`:
 - **pg-backup** -- daily automated Postgres backups, taken as the superuser that owns the schema. Retention: 14 days, 4 weeks, 6 months.
 - **cloudflared** -- Cloudflare Tunnel connector. Egress-only (outbound 443 to Cloudflare) so the host never needs an open port or public IP. Configure the tunnel in the Cloudflare dashboard to route the public hostname to `http://traefik:80`. The container resolves `traefik` over `proxy_network`, the only network it joins, so a compromised tunnel cannot reach the app or data networks. Set `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; `make up-prod` fails fast if the token is empty.
 
+### Published ports and hosts
+
+Every host port the compose files publish is bound to loopback. Traefik's ports 80 and 443 default to `127.0.0.1` (`TRAEFIK_HTTP_BIND` and `TRAEFIK_HTTPS_BIND` take an `address:port`, for example `0.0.0.0:80`, for anyone who publishes them on purpose; `make up-test` sets the HTTPS one to `127.0.0.1:58443`). The tunnel needs none of them: cloudflared reaches Traefik over `proxy_network`, so with the defaults nothing on the LAN can reach the app around Cloudflare. The dev-only Traefik dashboard, Postgres, Valkey, Grafana, Alertmanager and the auth-service debug port are loopback too. `make check-compose-ports` (part of `make lint` and the CI "Validate Compose" job) resolves every compose file set with all profiles and fails on a published port without `127.0.0.1` or `::1`.
+
+`infra/traefik/config/unleash.yml` is a file-provider template rendered with Traefik's environment (`ENV`, `UNLEASH_HOST`, set on the traefik service). With `ENV=production` it routes only `UNLEASH_HOST`; in any other environment it also routes `unleash.localhost`, which the E2E flag specs use. The `/flags` frontend API route is on every host in both.
+
 ### Bringing up production
 
 ```bash

@@ -26,7 +26,7 @@ Host-based routes:
 | Host | Service |
 |------|---------|
 | `${GRAFANA_HOST}` (default: `grafana.localhost`) | Grafana |
-| `${UNLEASH_HOST}` (default: `unleash.localhost`) | Unleash |
+| `${UNLEASH_HOST}` (default: `unleash.localhost`) | Unleash (`unleash.localhost` also routes unless `ENV=production`) |
 
 ## Middleware
 

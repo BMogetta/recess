@@ -295,14 +295,22 @@ services:
       - --tracing.otlp.grpc.endpoint=otel-collector:4317
       - --tracing.otlp.grpc.insecure=true
     ports:
-      - "80:80"
-      # Test mode publishes HTTPS on loopback at a high port instead: E2E uses
-      # HTTP only, and port 443 is sometimes taken on CI runners.
-      - "${TRAEFIK_HTTPS_BIND:-443}:443"
+      # Loopback by default: cloudflared reaches traefik:80 over proxy_network,
+      # so the tunnel needs no host port, and nothing on the LAN can reach
+      # the app around Cloudflare. Set TRAEFIK_HTTP_BIND / TRAEFIK_HTTPS_BIND
+      # (address:port, for example 0.0.0.0:80) to publish elsewhere on purpose.
+      # Test mode moves HTTPS to a high port: E2E uses HTTP only, and port 443
+      # is sometimes taken on CI runners.
+      - "${TRAEFIK_HTTP_BIND:-127.0.0.1:80}:80"
+      - "${TRAEFIK_HTTPS_BIND:-127.0.0.1:443}:443"
       # Traefik API + dashboard, loopback only. Useful for debugging routes
       # (GET /api/http/routers) without pulling logs. Never reachable from
       # LAN or cloudflared.
       - "127.0.0.1:59090:8080"
+    environment:
+      # Read by the file provider's templates (infra/traefik/config/unleash.yml).
+      ENV: ${ENV:-development}
+      UNLEASH_HOST: ${UNLEASH_HOST:-unleash.localhost}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./infra/traefik/config:/etc/traefik/config:ro
