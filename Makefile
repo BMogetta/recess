@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations migrate check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys grafana-mcp-token mcp-setup setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -198,6 +198,13 @@ bench-bots:
 # Requires only Docker. Same check as the "DB migration chain" CI job.
 check-migrations:
 	@bash scripts/check-migrations.sh
+
+# Apply the migrations a running local database does not have yet (a volume
+# created before a new migration), with the cluster's migrator, instead of
+# make reset. Safe to run twice. PG_CONTAINER, PG_DB and BASELINE: see
+# scripts/migrate-local.sh.
+migrate:
+	@bash scripts/migrate-local.sh
 
 # Check the Prometheus config and alert rules, run the rule unit tests and
 # check the Alertmanager config, with promtool and amtool from pinned

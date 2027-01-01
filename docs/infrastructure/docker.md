@@ -183,11 +183,16 @@ curl -sI -H "Authorization: Bearer $TOKEN" \
 
 On first startup, PostgreSQL runs everything in `shared/db/migrations/` (mounted as `/docker-entrypoint-initdb.d`) in alphabetical order:
 
-1. `000_init-databases.sh` -- creates `recess` and `unleash` users + `unleash` database
-2. `001_initial.sql` through `006_*.sql` -- schema migrations
-3. `999_seed.sql` -- test seed data (only meaningful in test mode)
+1. `000_init-databases.sh` -- creates the `unleash` user and database (`recess` comes from `POSTGRES_DB`)
+2. `001_*.up.sql` onwards -- schema migrations
+3. `997_record_migrations.sh` -- records the newest applied version in `schema_migrations`, golang-migrate's table
+4. `998_grant_permissions.sh` -- creates the service login roles
+5. `999_apply_dev_seed.sh` -- test seed data (only with `TEST_MODE=true`)
 
-This only runs once. To re-initialize: `make reset` (wipes all volumes).
+This only runs once, on an empty volume. Two ways to bring the database up to date afterwards:
+
+- `make migrate` applies the migrations added since the volume was created, keeping your data. It builds the `recess-db-migrate` image (the one the cluster's migrations Job runs) and runs it against the running `postgres` container as the superuser, like the init scripts. It is safe to run twice. A volume created before `997_record_migrations.sh` has the schema but no history: the script finds its version by applying the migrations one at a time to a throwaway Postgres and comparing schemas, marks that version as applied and then runs `migrate up` (`BASELINE=<version>` skips the search). A schema matching no version stops it with an error.
+- `make reset` wipes all volumes and starts over. Use it when the volume predates a change to the init scripts themselves (new roles, a new Postgres major) or when `make migrate` cannot place the schema.
 
 ## Production Profile
 
