@@ -103,10 +103,25 @@ func (in profileInput) validate() error {
 	return nil
 }
 
+// Format characters (Cf) that text needs: the joiners that build emoji
+// sequences (person at a laptop, the rainbow flag) and shape Persian and
+// Indic words, and the tag characters of subdivision flags (England is
+// U+1F3F4, the tags for "gbeng", then U+E007F).
+const (
+	zeroWidthNonJoiner = '\u200C'
+	zeroWidthJoiner    = '\u200D'
+	blackFlag          = '\U0001F3F4'
+	tagFirst           = '\U000E0020'
+	tagLast            = '\U000E007E'
+	cancelTag          = '\U000E007F'
+)
+
 // checkText enforces a rune limit and rejects control characters (Cc) and
-// format characters (Cf: bidi overrides, zero-width spaces) that would let a
-// name hide or reverse text. The bio may contain line breaks; single-line
-// fields may not.
+// format characters (Cf: bidi overrides and isolates, zero-width spaces) that
+// would let a name hide or reverse text. Only the joiners and the tags of a
+// flag sequence are allowed: tags are invisible, so they count only in a run
+// that starts right after a black flag and ends with the cancel tag. The bio
+// may contain line breaks; single-line fields may not.
 func checkText(field string, v *string, maxLen int, multiline bool) error {
 	if v == nil {
 		return nil
@@ -114,13 +129,32 @@ func checkText(field string, v *string, maxLen int, multiline bool) error {
 	if utf8.RuneCountInString(*v) > maxLen {
 		return fmt.Errorf("%w: %s exceeds %d characters", errInvalidProfile, field, maxLen)
 	}
+	bad := fmt.Errorf("%w: %s contains control characters", errInvalidProfile, field)
+	var prev rune
 	for _, r := range *v {
-		if r == '\n' && multiline {
-			continue
+		if isTag(prev) && !isTag(r) && r != cancelTag {
+			return bad // a tag run that never closes
 		}
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return fmt.Errorf("%w: %s contains control characters", errInvalidProfile, field)
+		ok := true
+		switch {
+		case r == '\n' && multiline:
+		case r == zeroWidthNonJoiner, r == zeroWidthJoiner:
+		case isTag(r):
+			ok = prev == blackFlag || isTag(prev)
+		case r == cancelTag:
+			ok = isTag(prev)
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			ok = false
 		}
+		if !ok {
+			return bad
+		}
+		prev = r
+	}
+	if isTag(prev) {
+		return bad
 	}
 	return nil
 }
+
+func isTag(r rune) bool { return r >= tagFirst && r <= tagLast }

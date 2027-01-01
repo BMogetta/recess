@@ -99,7 +99,11 @@ identity (`username`, `is_bot`, `bot_profile`), the profile fields
 - `PUT /api/v1/players/{id}/profile` (`upsert_profile.request.json`) replaces
   every editable field; an omitted field is cleared (free-text fields also
   clear when empty; the enum and title fields reject `""`, so omit them). Length limits are
-  in the schema and in the `users.player_profiles` CHECKs. `favorite_game` is
+  in the schema and in the `users.player_profiles` CHECKs. `display_name`,
+  `pronouns` and `bio` refuse control characters, bidi controls and other
+  invisible format characters (400); the zero-width joiner and non-joiner
+  (emoji sequences, Persian and Indic text) and the tags of a flag sequence
+  (U+1F3F4, tags, U+E007F) are allowed. `favorite_game` is
   `defs/game_id.json` (a game-server test keeps it equal to the registry),
   `banner_color` is `defs/banner_color.json` (theme token names), and `title`
   must name an achievement the caller has unlocked (tier 1 or more), else 422.
