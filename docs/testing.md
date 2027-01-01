@@ -49,14 +49,24 @@ go test -run TestName ./path/to/package/...            # single test
 The frontend validates responses with Zod schemas generated from
 `shared/schemas`, so a handler whose JSON drifts from its response schema
 fails in the browser with a `SchemaError`. Handler tests catch it first:
-serve the request through the router, then check the body with
-`ValidateJSON("<name>.response", body)` on a registry from
-`NewContractSchemaRegistry()` in `shared/middleware` (see
-`TestAchievementResponses_MatchSchema` in user-service). That registry
-asserts `format` (`date-time`, `uuid`) like Zod does; the request
-validation registry does not. Neither side rejects unknown extra fields.
-Cover the empty case: a nil Go slice encodes as `null`, not `[]`, so mock
-stores return nil where the real store does.
+serve the request through the router, then pass the recorder to
+`testutil.CheckResponseSchema(t, "<name>.response", rec)` from
+`shared/testutil` (each service has a `TestResponses_MatchSchemas` that does
+this for all its endpoints). It fails on a non-2xx status and validates the
+body with `NewContractSchemaRegistry()` from `shared/middleware`, which
+asserts `format` (`date-time`, `uuid`) like Zod does; the request validation
+registry does not. Like the generated Zod schema, it accepts `null` for an
+optional `$ref` property of the endpoint schema (Go writes a nil pointer as
+`null`). Neither side rejects unknown extra fields. Cover the empty case: a
+nil Go slice encodes as `null`, not `[]`, so mock stores return nil where the
+real store does, and an empty slice where it does.
+
+`TestEveryResponseSchemaIsCheckedAgainstAHandler` in `shared/schemas` fails
+when a response schema is not named as the literal schema argument of some
+`CheckResponseSchema` call in a service test. `list_rooms.response` is the
+one exception (`knownMismatches` there): its items describe bare rooms while
+the handler returns room views, so the frontend and game-server's test check
+each item with `get_room.response` instead.
 
 #### Container-backed tests
 

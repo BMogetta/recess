@@ -163,7 +163,7 @@ func (m *mockStore) SaveDM(_ context.Context, senderID, receiverID uuid.UUID, co
 }
 
 func (m *mockStore) GetDMHistory(_ context.Context, playerA, playerB uuid.UUID, before *uuid.UUID, limit int) ([]store.DirectMessage, error) {
-	var conv []store.DirectMessage
+	conv := []store.DirectMessage{} // the real store returns an empty page, never nil
 	for _, msg := range m.directMsgs {
 		if (msg.SenderID == playerA && msg.ReceiverID == playerB) ||
 			(msg.SenderID == playerB && msg.ReceiverID == playerA) {

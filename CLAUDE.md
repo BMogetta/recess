@@ -432,6 +432,7 @@ shared/schemas/*.json  →  Go: embedded + validated at runtime (middleware)
 3. Run `make gen-types` to regenerate `frontend/src/lib/schema-generated.zod.ts`
 4. In the game-server router, add `validate("{verb}_{noun}.request")` middleware
 5. In the frontend API layer, use `validatedRequest(schema, path, init)` for the response
+6. Validate the real handler's response with `testutil.CheckResponseSchema` in the service's `TestResponses_MatchSchemas`; `shared/schemas` fails on a response schema no test names (docs/testing.md, "Response schema tests")
 
 ##### Validation rules
 
