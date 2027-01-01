@@ -299,3 +299,37 @@ describe('DMConversation while chat is paused', () => {
     expect(screen.queryByTestId('dm-paused')).toBeNull()
   })
 })
+
+describe('DMConversation input', () => {
+  afterEach(() => anchor?.remove())
+
+  beforeEach(() => {
+    vi.mocked(dm.send).mockClear()
+    useAppStore.setState({
+      player: { id: 'p-me', username: 'me', role: 'player', is_bot: false, created_at: '' },
+    })
+  })
+
+  it('caps the input at the room chat limit', () => {
+    renderConversation()
+    expect(screen.getByTestId('dm-input')).toHaveAttribute('maxLength', '500')
+  })
+
+  it('does not send a message that shows nothing', async () => {
+    renderConversation()
+    const input = screen.getByTestId('dm-input')
+    fireEvent.change(input, { target: { value: '   \u200B  ' } })
+    expect(screen.getByTestId('dm-send-btn')).toBeDisabled()
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    expect(dm.send).not.toHaveBeenCalled()
+    expect(input).toHaveValue('   \u200B  ')
+  })
+
+  it('sends the trimmed text', async () => {
+    renderConversation()
+    const input = screen.getByTestId('dm-input')
+    fireEvent.change(input, { target: { value: '  see you  ' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+    await waitFor(() => expect(dm.send).toHaveBeenCalledWith('p-me', 'p-ada', 'see you'))
+  })
+})
