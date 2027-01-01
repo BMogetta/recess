@@ -71,6 +71,7 @@ var (
 // or modules.
 func NewTestRedisContainer(t *testing.T) *redis.Client {
 	t.Helper()
+	requireDocker(t)
 	ctx := context.Background()
 
 	srv, err := sharedRedis()

@@ -151,6 +151,7 @@ var (
 // package finishes; without it the testcontainers reaper removes it.
 func NewTestDB(t *testing.T, migrations ...Migration) string {
 	t.Helper()
+	requireDocker(t)
 	ctx := context.Background()
 
 	srv, err := sharedPG()

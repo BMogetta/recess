@@ -156,7 +156,8 @@ seed-test:
 # Run Go tests in every go.work module. The repo root is not a module, so a
 # bare `go test ./...` there fails; expand each module path instead.
 # Extra flags: make test-go GOTEST_FLAGS="-race -count=1"
-# Testcontainers-based tests need Docker running.
+# Testcontainers-based tests skip without Docker and fail under CI
+# (TESTUTIL_DOCKER, docs/testing.md).
 GOTEST_FLAGS ?=
 test-go:
 	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')

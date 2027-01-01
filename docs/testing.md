@@ -95,6 +95,22 @@ test in the package shares them. Both run the exact images of
   containers after the last test. A new container-backed package needs the
   same file.
 
+Without Docker, the container helpers (`NewTestDB`, `NewTestRedisContainer`,
+`NewACLRedis`, `NewOpenBao`) skip the test that calls them instead of failing
+it, so the unit tests of the same package still run. `TESTUTIL_DOCKER` picks
+the behaviour:
+
+| `TESTUTIL_DOCKER` | Docker missing | Docker available |
+|---|---|---|
+| `auto` (default outside CI) | test skipped, message starts with `testutil: container test skipped` | test runs |
+| `require` (default when `CI` is non-empty) | test fails on the container start | test runs |
+| `off` | test skipped | test skipped |
+
+GitHub Actions sets `CI=true` in every job, and the Go `Test:` jobs also set
+`TESTUTIL_DOCKER=require`, so CI never passes with container tests skipped.
+Locally, `TESTUTIL_DOCKER=require` makes a missing Docker fail loudly;
+`go test -v` or `-json` shows which tests skipped.
+
 Run one package the way CI does (from the repo root, workspace on):
 
 ```bash
@@ -248,11 +264,16 @@ with its own unit tests, run by the `Patch coverage tool` CI job):
    and counts as not covered) and prints per-file patch coverage with the
    uncovered and partial line ranges.
 
-Packages whose tests import testcontainers run only when `docker info`
-works (`CONTAINERS=auto`, the default; `on` always runs them, `off` never
-does). When they do not run, the tool compiles them with `-run '^$'`, so
-their changed lines count as uncovered, names them, and labels the result a
-lower bound.
+Every changed package runs in full, with `go test -json`; the tool shows
+package results, build errors and the output of failing tests. Container
+tests follow `TESTUTIL_DOCKER` (see "Container-backed tests"), which the tool
+sets from `CONTAINERS`: `auto` (the default) runs them when Docker answers
+and skips them otherwise, `on` requires Docker (`require`, a missing Docker
+fails them), `off` always skips them. A package that mixes unit tests and
+container tests therefore still counts its unit tests without Docker. The
+tool lists every skipped container test per package, and their lines count
+as uncovered unless a unit test covers them, so it labels the result a lower
+bound.
 
 The target mirrors `target: auto, threshold: 1%`: Codecov's coverage of the
 merge base minus 1%, read from the public Codecov API. When Codecov has no

@@ -99,6 +99,7 @@ var (
 // run in parallel. Call Main from TestMain to stop the container.
 func NewACLRedis(t *testing.T, user string) *ACLRedis {
 	t.Helper()
+	requireDocker(t)
 	ctx := context.Background()
 
 	aclOnce.Do(func() { aclShared, aclErr = startACLRedis(ctx) })
