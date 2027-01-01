@@ -125,8 +125,11 @@ func main() {
 		slog.Error("failed to compile JSON schemas", "error", err)
 		panic(err)
 	}
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
 	r := newRouter(serviceName, h, authMW, schemaReg,
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
+		health.Readiness(health.DefaultTimeout, readyz...))
 
 	addr := config.Env("ADDR", ":8081")
 	srv := &http.Server{

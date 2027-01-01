@@ -106,15 +106,8 @@ func Readiness(timeout time.Duration, checks ...Check) http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 
-		errs := make([]error, len(checks))
-		var wg sync.WaitGroup
-		for i, c := range checks {
-			wg.Go(func() { errs[i] = run(ctx, c) })
-		}
-		wg.Wait()
-
 		res := response{Status: "ready"}
-		for i, err := range errs {
+		for i, err := range runAll(ctx, checks) {
 			if err == nil {
 				continue
 			}
@@ -132,6 +125,17 @@ func Readiness(timeout time.Duration, checks ...Check) http.Handler {
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(res)
 	})
+}
+
+// runAll runs every check concurrently and returns their errors in order.
+func runAll(ctx context.Context, checks []Check) []error {
+	errs := make([]error, len(checks))
+	var wg sync.WaitGroup
+	for i, c := range checks {
+		wg.Go(func() { errs[i] = run(ctx, c) })
+	}
+	wg.Wait()
+	return errs
 }
 
 // run waits for c.Probe until it returns or ctx ends, whichever comes first.

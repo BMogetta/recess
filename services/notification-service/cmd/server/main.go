@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/recess/notification-service/internal/api"
 	"github.com/recess/notification-service/internal/consumer"
 	"github.com/recess/notification-service/internal/publisher"
@@ -99,7 +100,10 @@ func main() {
 
 	// ── HTTP ──────────────────────────────────────────────────────────────────
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
-	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...),
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyz...),
 		authMW, handler)
 
 	addr := config.Env("HTTP_ADDR", ":8086")

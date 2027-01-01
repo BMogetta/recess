@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/recess/services/ws-gateway/internal/consumer"
 	"github.com/recess/services/ws-gateway/internal/handler"
 	"github.com/recess/services/ws-gateway/internal/hub"
@@ -110,8 +111,11 @@ func main() {
 	// --- Router --------------------------------------------------------------
 	authMW := sharedmw.Require(verifier, sharedmw.NewRedisDenylist(rdb))
 
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(rdb, userConn, h.Draining)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
 	r := newRouter(serviceName, flags,
-		health.Readiness(health.DefaultTimeout, readyChecks(rdb, userConn, h.Draining)...),
+		health.Readiness(health.DefaultTimeout, readyz...),
 		authMW, routeHandlers{
 			presence: handler.PresenceHandler(ps, vis),
 			room:     handler.RoomHandler(h, ps, vis, userClient, gameClient),

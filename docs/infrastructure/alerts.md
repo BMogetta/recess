@@ -51,6 +51,7 @@ one failed request on an idle stack does not fire.
 | Alert | File | Fires when | Severity |
 |---|---|---|---|
 | `TargetDown` | `availability.yml` | a scrape target (service, Traefik, collector) has been down for 5m | critical |
+| `ServiceNotReady` | `availability.yml` | a service's readiness check of one dependency (`recess_readiness_check`, the `/readyz` checks run at scrape time) has failed for 3m | warning |
 | `HTTPErrorRateHigh` | `http.yml` | more than 5% 5xx through Traefik for a service for 10m, at 0.1 req/s or more | warning |
 | `ServiceHTTPErrorRateHigh` | `http.yml` | the same on `recess_http_requests_total` (game-server) | warning |
 | `HTTPLatencyHigh` | `http.yml` | Traefik p95 above 2s for 15m, at 0.1 req/s or more; long-lived connections (ws-gateway, Grafana, Unleash, collector) left out | warning |
@@ -73,15 +74,12 @@ one failed request on an idle stack does not fire.
 
 Each alert's `runbook` annotation says where to look first. Metric sources:
 `shared/contracts.md` ("Queue and DLQ visibility") for the Streams and
-Asynq metrics, `docs/security.md` for the auth and admin ones. The database
+Asynq metrics, "Health probes" there for the readiness gauges,
+`docs/security.md` for the auth and admin ones. The database
 pool metrics come from `shared/pgpool` (otelpgx) through the OTel
 Collector, which names them `otel_pgxpool_*` with a `service_name` label.
 
 ## Not covered
 
-- **Failing readiness**: no service exports its `/readyz` result as a
-  metric, so a replica that is up but not ready is not alerted on here.
-  `TargetDown` covers a process that is down. In the cluster, the
-  orchestrator's readiness state (kube-state-metrics) is the source for it.
 - **Valkey memory**: the local Prometheus scrapes no Redis exporter, so
   there is no memory alert (docs/infrastructure/docker.md, Valkey).

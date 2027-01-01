@@ -185,7 +185,10 @@ func main() {
 		return
 	}
 
-	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(rdb)...),
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyz...),
 		api.NewRouter(queueSvc, authMW, schemaReg, flags, sharedmw.NewActorLimiter(rdb, "match-service")))
 
 	// --- HTTP server ---------------------------------------------------------

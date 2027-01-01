@@ -18,3 +18,20 @@ groups:
           summary: "{{ $labels.job }} target {{ $labels.instance }} has been down for 5m"
           description: "Prometheus could not scrape {{ $labels.instance }} (job {{ $labels.job }}) for 5 minutes: the process is down, crash looping or unreachable."
           runbook: "Check the container or pod status and its last logs (docker compose ps and logs, or kubectl describe and logs). A crash loop usually names a missing dependency or config value in its last log lines."
+
+      # A replica that answers scrapes but fails a readiness check (the
+      # recess_readiness_check gauge, run at scrape time with the /readyz
+      # checks) is out of load balancing in the cluster and cannot serve the
+      # requests that need that dependency. Three minutes rides out a
+      # dependency restart and the draining check of a replica shutting
+      # down. TargetDown covers a process that does not answer at all.
+      - alert: ServiceNotReady
+        expr: recess_readiness_check == 0
+        for: 3m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} on {{ $labels.instance }} not ready: {{ $labels.dependency }} failing for 3m"
+          description: "The {{ $labels.dependency }} readiness check of {{ $labels.instance }} (job {{ $labels.job }}) has failed for 3 minutes: /readyz answers 503 and the replica is out of load balancing."
+          runbook: "The service log has the error (\"readiness check failed\" with the dependency). Check that dependency (docker compose ps, or kubectl get pods) and the service's connection settings for it. A failing draining check means the replica is stuck shutting down."
