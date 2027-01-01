@@ -349,6 +349,8 @@ jobs:
           node ../scripts/check-css-rules.mjs
       - name: Production build (tsc + vite)
         run: npm run build
+      - name: Type check (test files)
+        run: npm run typecheck:tests
       - name: Vitest
         run: npx vitest run
       - name: i18n key coverage

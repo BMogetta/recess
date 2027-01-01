@@ -44,7 +44,8 @@ go test -run TestName ./path/to/package/...
 # Run the game server locally (outside Docker)
 cd services/game-server && go run ./cmd/server
 
-# Lint like CI: golangci-lint (pinned version) in every module + Biome check.
+# Lint like CI: golangci-lint (pinned version) in every module + Biome check
+# + frontend test type check.
 # Exits non-zero on any finding. The root .golangci.yml (shared by every
 # module) adds gosec, bodyclose, noctx, errorlint, contextcheck,
 # sqlclosecheck and rowserrcheck to the defaults; suppress a finding only
@@ -63,6 +64,7 @@ npm run dev       # Vite dev server
 npm run build     # TypeScript check + Vite production build
 npm test          # Vitest unit tests
 npm run test:ui   # Vitest with UI
+npm run typecheck:tests  # tsc over src/ including test files (build skips them)
 ```
 
 ### E2E Tests (Playwright)

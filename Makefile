@@ -341,6 +341,8 @@ lint:
 	done; \
 	echo "=== Biome check: frontend"; \
 	(cd frontend && npx @biomejs/biome check ./src) || fail=1; \
+	echo "=== Type check: frontend tests"; \
+	(cd frontend && npm run --silent typecheck:tests) || fail=1; \
 	echo "=== CSS rules: frontend"; \
 	node scripts/check-css-rules.mjs || fail=1; \
 	exit $$fail

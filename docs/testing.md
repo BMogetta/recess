@@ -392,7 +392,17 @@ Vitest with React Testing Library:
 cd frontend
 npm test          # run all tests
 npm run test:ui   # interactive UI
+npm run typecheck:tests   # type-check the test files too
 ```
+
+`npm run build` type-checks only the app sources (`tsconfig.build.json`
+excludes the tests), and Vitest strips types without checking them, so a
+test could pass the wrong shape to a helper and still run.
+`npm run typecheck:tests` runs `tsc` over `tsconfig.json`, which covers
+`src/` with the tests. `make lint` and the CI Frontend job run it. The
+jest-dom matchers (`toBeInTheDocument`, `toHaveAttribute`, ...) are typed
+through `import '@testing-library/jest-dom/vitest'` in `src/test/setup.ts`;
+the plain `@testing-library/jest-dom` entry declares them only for Jest.
 
 ### Layout fit (frontend)
 
