@@ -27,6 +27,12 @@ import { MUSIC_TRACKS, type MusicTrack, type MusicTrackId } from './tracks'
 
 /** Seconds of a crossfade, between tracks and between places. */
 export const CROSSFADE_S = 3
+/**
+ * Seconds of the crossfade when the place changes (lobby to game and back).
+ * Shorter than a track handover: the player just moved, so the new music
+ * should be clearly there within a moment.
+ */
+export const PLACE_CROSSFADE_S = 1
 /** Seconds before a handover at which the next track is fetched and decoded. */
 const PREPARE_S = 20
 /**
@@ -93,8 +99,8 @@ export class MusicPlayer {
 
     this.generation++
     this.clearTimer()
-    // Muted: stop at once. Another place: crossfade into it.
-    const fade = volume > 0 ? CROSSFADE_S : MUTE_FADE_S
+    // Muted: stop at once. Another place: crossfade into it (PLACE_CROSSFADE_S).
+    const fade = volume > 0 ? PLACE_CROSSFADE_S : MUTE_FADE_S
     for (const voice of [...this.live]) this.fadeOut(voice, null, fade)
     this.voice = null
     this.place = target
@@ -157,7 +163,9 @@ export class MusicPlayer {
 
     const t0 = Math.max(ctx.currentTime, startAt ?? 0)
     gain.gain.setValueAtTime(0, t0)
-    gain.gain.linearRampToValueAtTime(1, t0 + CROSSFADE_S)
+    // A handover (startAt set) fades over the track crossfade; entering a
+    // place (startAt null) uses the shorter place crossfade.
+    gain.gain.linearRampToValueAtTime(1, t0 + (startAt === null ? PLACE_CROSSFADE_S : CROSSFADE_S))
 
     const bufferLoop = repeatsOneTrack(place.mode) && track.loopable
     source.loop = bufferLoop

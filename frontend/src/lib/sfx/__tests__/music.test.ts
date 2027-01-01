@@ -18,7 +18,13 @@ import {
   type MusicPlace,
   normalizeLobbyMusic,
 } from '../music/places'
-import { CROSSFADE_S, MUSIC_GAIN, MusicPlayer, musicVolume } from '../music/player'
+import {
+  CROSSFADE_S,
+  MUSIC_GAIN,
+  MusicPlayer,
+  musicVolume,
+  PLACE_CROSSFADE_S,
+} from '../music/player'
 import { MUSIC_TRACKS, type MusicLicence, type MusicTrack } from '../music/tracks'
 import { GAME_MUSIC_GRACE_MS, useGameMusic, useMusicGameStore } from '../music/useMusic'
 
@@ -307,7 +313,7 @@ describe('music player', () => {
     player.update(LOOP_PLACE, 1)
     await flush()
     // The playing track fades from now; the prepared one never plays.
-    expect(ctx.sources[0].stop).toHaveBeenLastCalledWith(40 + CROSSFADE_S)
+    expect(ctx.sources[0].stop).toHaveBeenLastCalledWith(40 + PLACE_CROSSFADE_S)
     expect(ctx.sources[1].stop).toHaveBeenLastCalledWith(40)
     expect(ctx.sources).toHaveLength(3)
     expect(ctx.sources[2].start).toHaveBeenCalledWith(40)
@@ -344,7 +350,7 @@ describe('music player', () => {
     ctx.currentTime = 10
     player.update(SHUFFLE_PLACE, 1)
     await flush()
-    expect(ctx.sources[0].stop).toHaveBeenCalledWith(10 + CROSSFADE_S)
+    expect(ctx.sources[0].stop).toHaveBeenCalledWith(10 + PLACE_CROSSFADE_S)
     expect(ctx.sources).toHaveLength(2)
     expect(ctx.sources[1].start).toHaveBeenCalledWith(10)
   })
@@ -390,11 +396,13 @@ describe('music player', () => {
 describe('game music claim', () => {
   afterEach(() => {
     vi.useRealTimers()
+    window.history.pushState({}, '', '/')
     useMusicGameStore.setState({ gameId: null })
   })
 
   it('keeps the game music through a rematch remount and clears it after leaving', () => {
     vi.useFakeTimers()
+    window.history.pushState({}, '', '/game/one')
     const first = renderHook(() => useGameMusic('borderwatch'))
     expect(useMusicGameStore.getState().gameId).toBe('borderwatch')
 
@@ -408,10 +416,30 @@ describe('game music claim', () => {
     vi.advanceTimersByTime(GAME_MUSIC_GRACE_MS)
     expect(useMusicGameStore.getState().gameId).toBe('borderwatch')
 
-    // Leaving the game for the lobby.
+    // Leaving the game for the lobby: released at once, no grace.
+    window.history.pushState({}, '', '/')
     loading.unmount()
-    expect(useMusicGameStore.getState().gameId).toBe('borderwatch')
-    vi.advanceTimersByTime(GAME_MUSIC_GRACE_MS)
     expect(useMusicGameStore.getState().gameId).toBeNull()
+  })
+
+  it('switches the lobby music in within a place crossfade after leaving a game', async () => {
+    vi.useFakeTimers()
+    window.history.pushState({}, '', '/game/one')
+    const hook = renderHook(() => useGameMusic('borderwatch'))
+    const game = currentMusicPlace({
+      signedIn: true,
+      gameId: useMusicGameStore.getState().gameId,
+      lobbyMusic: 'tavern',
+    })
+    expect(game?.key).toBe('game:borderwatch')
+    window.history.pushState({}, '', '/')
+    hook.unmount()
+    const lobby = currentMusicPlace({
+      signedIn: true,
+      gameId: useMusicGameStore.getState().gameId,
+      lobbyMusic: 'tavern',
+    })
+    expect(lobby?.key).toBe('lobby:tavern')
+    expect(PLACE_CROSSFADE_S).toBeLessThanOrEqual(1.5)
   })
 })
