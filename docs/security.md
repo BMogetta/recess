@@ -558,6 +558,7 @@ sends (`shared/ws`):
 | 4001 | `token_expired` | the socket's access token reached `exp` | refresh, reconnect |
 | 4003 | `session_revoked` | `player.session.revoked`: the socket's family was revoked (logout, refresh token reuse, role change), or the player was banned (every socket) | sign in again |
 | 1012 | `service_restart` | the replica is draining on SIGTERM (see below) | reconnect after 250 to 2250 ms, resubscribe |
+| 4029 | `rate_limited` | the client kept sending messages over the per-socket rate (see below) | normal backoff, reconnect |
 
 On SIGTERM a replica drains instead of dropping every socket at once: it
 fails `/readyz` (check `draining`) and answers new handshakes with 503, then
@@ -580,6 +581,16 @@ One player can hold at most 16 sockets per gateway replica
 (`hub.MaxConnsPerPlayer`); further handshakes get 429. Inbound frames are
 capped at 512 bytes and a client whose 64-message send buffer fills is
 disconnected.
+
+Every message a client sends (`subscribe_room`, `unsubscribe_room` or
+anything else) takes a token from a per-socket bucket of 20 that refills at
+5 per second (`internal/hub/ratelimit.go`), because a subscribe costs a gRPC
+access check, a Redis `SUBSCRIBE` and presence publishes. The browser sends
+one per room it opens or leaves and one on reconnect, far below that. A
+message without a token is dropped
+(`recess_ws_control_throttled_total`); after 50 drops without the bucket
+refilling completely in between, the socket is closed with 4029
+(`recess_ws_control_rate_closed_total`).
 
 ### Presence privacy
 
@@ -753,9 +764,15 @@ checks that guard this: [architecture.md](architecture.md), "Profiling
 
 Defined in `infra/traefik/config/security.yml`:
 
-- Content-Security-Policy (CSP). `img-src` allows GIPHY's media CDN
+- Content-Security-Policy (CSP). `script-src 'self'` with no
+  `'unsafe-inline'` or `'unsafe-eval'` (index.html loads only files, and zod
+  runs jitless so it never probes `new Function`); `connect-src` is the app's
+  own origin (API, `/ws`, `/otlp`) plus the sounds host; `object-src 'none'`,
+  `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`.
+  `img-src` allows GIPHY's media CDN
   (`media.giphy.com`, `media0` to `media4.giphy.com`, `i.giphy.com`) for chat
-  GIFs and nothing else of GIPHY's.
+  GIFs and nothing else of GIPHY's. `tests/e2e/csp.spec.ts` fails on any
+  CSP violation on the login, lobby and game pages.
 - HSTS with preload
 - X-Frame-Options: DENY
 - X-Content-Type-Options: nosniff

@@ -291,6 +291,25 @@ while read -r name header; do
 done <<<"$limits"
 echo ""
 
+# -- otel-collector (priority 200, monitoring profile only) --------------------
+# /otlp is public: it caps the body (413) and rates per visitor (the rate
+# limit is checked with the others above). Skipped when the collector is not
+# running (make up-app without the monitoring profile).
+if docker inspect otel-collector >/dev/null 2>&1; then
+  echo "otel-collector (/otlp):"
+  check_not "POST /otlp/v1/traces"       404 POST "/otlp/v1/traces"
+  big_status=$(head -c 3000000 /dev/zero | curl -s -o /dev/null -w "%{http_code}" \
+    -X POST -H "Content-Type: application/json" --data-binary @- "$BASE/otlp/v1/traces" 2>/dev/null || true)
+  if [ "$big_status" = "413" ]; then
+    echo -e "  ${GREEN}✓${NC} POST /otlp/v1/traces over 2 MiB is refused (413)"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} POST /otlp/v1/traces over 2 MiB (expected 413, got $big_status)"
+    FAIL=$((FAIL + 1))
+  fi
+  echo ""
+fi
+
 # -- frontend (priority 1) ----------------------------------------------------
 echo "frontend (catchall /):"
 check     "GET / (serves index.html)"     200 GET  "/"

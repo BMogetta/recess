@@ -79,6 +79,10 @@ type Client struct {
 	// before the pumps start.
 	sessionID string
 	expiresAt time.Time
+
+	// limiter bounds the messages the client sends (see ratelimit.go).
+	// ReadPump creates it when unset.
+	limiter *controlLimiter
 }
 
 // SetSession records the access token's family and expiry. WritePump closes
@@ -99,17 +103,18 @@ func (c *Client) SessionID() string { return c.sessionID }
 
 // closeWith closes the socket with a close code: WritePump flushes what is
 // already buffered, then sends the close frame. Idempotent; the first code
-// wins.
-func (c *Client) closeWith(code int, text string) {
+// wins. Reports whether this call closed it.
+func (c *Client) closeWith(code int, text string) bool {
 	c.closeMu.Lock()
 	defer c.closeMu.Unlock()
 	if c.closed {
-		return
+		return false
 	}
 	c.closed = true
 	c.closeCode = code
 	c.closeText = text
 	close(c.send)
+	return true
 }
 
 func (c *Client) closeFrame() []byte {
@@ -288,7 +293,29 @@ func (c *Client) ReadPump() {
 			}
 			break
 		}
+		c.handleMessage(msg)
+	}
+}
+
+// handleMessage applies the per-socket rate limit, then the control
+// message. Over the limit the message is dropped; a client that keeps
+// going is closed with CloseRateLimited, and ReadPump keeps reading (and
+// dropping) until WritePump has sent the close frame and closed the socket.
+func (c *Client) handleMessage(msg []byte) {
+	if c.limiter == nil {
+		c.limiter = newControlLimiter(time.Now)
+	}
+	switch c.limiter.allow() {
+	case limitAllow:
 		c.handleControl(msg)
+	case limitDrop:
+		wsControlThrottled.Inc()
+	case limitClose:
+		wsControlThrottled.Inc()
+		if c.closeWith(sharedws.CloseRateLimited, "rate_limited") {
+			wsControlRateClosed.Inc()
+			slog.Warn("ws: closing socket over the message rate limit", "player_id", c.PlayerID)
+		}
 	}
 }
 

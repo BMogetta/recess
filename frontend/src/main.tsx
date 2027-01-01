@@ -5,6 +5,9 @@ if (window.opener && !window.location.search.includes('error')) {
   window.close()
 }
 
+// Before anything that parses with zod (see the module).
+import './lib/zodConfig'
+
 // Telemetry must be imported before React and the app so the providers
 // are registered before any fetch calls or renders happen.
 import { initConsoleBridge, initErrorHandler, initWebVitals } from './lib/telemetry'

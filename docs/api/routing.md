@@ -47,6 +47,11 @@ All HTTP routes go through:
 | ws-gateway (`/ws`) | 30 / 50 |
 | ws-gateway (`/api/v1/presence`) | 30 / 30 |
 | Unleash (`/flags`) | 20 / 30 |
+| otel-collector (`/otlp`) | 10 / 30, fixed |
+
+`/otlp` (monitoring profile) also caps request bodies at 2 MiB with a
+`buffering` middleware (larger bodies get 413); `make test-routing` checks it
+when the collector runs.
 
 Limits are per client IP, overridable with `RATE_LIMIT_AVG` / `RATE_LIMIT_BURST`.
 

@@ -41,8 +41,15 @@ services:
       - "traefik.http.routers.otel-collector.rule=PathPrefix(`/otlp`)"
       - "traefik.http.routers.otel-collector.entrypoints=web"
       - "traefik.http.routers.otel-collector.priority=200"
-      - "traefik.http.routers.otel-collector.middlewares=otel-strip,security-headers@file"
+      - "traefik.http.routers.otel-collector.middlewares=otel-ratelimit,otel-body-limit,otel-strip,security-headers@file"
       - "traefik.http.middlewares.otel-strip.stripprefix.prefixes=/otlp"
+      # The route is public and unauthenticated. A browser exports a batch
+      # every few seconds per signal (src/lib/telemetry.ts), far below these
+      # limits; a bigger body gets 413 and a faster visitor 429.
+      - "traefik.http.middlewares.otel-body-limit.buffering.maxRequestBodyBytes=2097152"
+      - "traefik.http.middlewares.otel-ratelimit.ratelimit.average=10"
+      - "traefik.http.middlewares.otel-ratelimit.ratelimit.burst=30"
+      - "traefik.http.middlewares.otel-ratelimit.ratelimit.sourcecriterion.requestheadername=Cf-Connecting-Ip"
       - "traefik.http.routers.otel-collector.service=otel-collector-svc"
       - "traefik.http.services.otel-collector-svc.loadbalancer.server.port=4318"
 
