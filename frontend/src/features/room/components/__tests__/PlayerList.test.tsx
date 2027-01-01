@@ -139,12 +139,32 @@ describe('PlayerList', () => {
     expect(screen.getByRole('button', { name: `Remove ${botPlayer.username}` })).toBeInTheDocument()
   })
 
-  it('offers an add-bot shortcut in empty seats only when given a handler', () => {
+  it('offers a bot menu in empty seats only when given seat bots', async () => {
     const onAddBot = vi.fn()
     const { rerender } = render(<PlayerList {...baseProps} />)
-    expect(screen.queryByTestId('empty-seat-add-bot-0')).toBeNull()
-    rerender(<PlayerList {...baseProps} onAddBot={onAddBot} />)
-    screen.getByTestId('empty-seat-add-bot-0').click()
-    expect(onAddBot).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('empty-seat-add-bot-0-trigger')).toBeNull()
+    rerender(
+      <PlayerList
+        {...baseProps}
+        seatBots={{
+          profiles: [{ ...profile('easy') }, { ...profile('hard') }],
+          adding: false,
+          onAddBot,
+        }}
+      />,
+    )
+    expect(screen.getByTestId('empty-seat-add-bot-0-trigger')).toBeInTheDocument()
+    expect(screen.getByTestId('empty-seat-add-bot-1-trigger')).toBeInTheDocument()
   })
 })
+
+function profile(name: string) {
+  return {
+    name,
+    iterations: 1,
+    determinizations: 1,
+    exploration_c: 1,
+    aggressiveness: 0,
+    risk_aversion: 0,
+  }
+}

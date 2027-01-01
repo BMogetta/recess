@@ -875,6 +875,12 @@ body::before {
   overflow: hidden;
 }
 
+/* A room scrolls inside the shell and ends above the floating Friends button. */
+.app-shell:has([data-room-page]) {
+  height: 100%;
+  overflow: hidden;
+}
+
 .app-main {
   flex: 1;
   display: flex;

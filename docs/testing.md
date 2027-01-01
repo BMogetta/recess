@@ -585,6 +585,11 @@ For each game scenario it asserts:
   1280x720, 768, 640 and 390 widths; `FIT_TABLE_TILT=tilted npm run test:fit`
   runs the whole suite tilted
 
+`tests/fit/room.spec.ts` checks the room page from the dev page preview
+(`/dev/preview?page=room`): at desktop, laptop, tablet and phone sizes the
+room ends above the floating Friends button, and no seat or action shows under
+the button with the room scrolled to its top, middle and end.
+
 Set `FIT_PORT` to use a port other than 3417. CI runs the suite in the
 `Frontend fit (N/3)` jobs, three Playwright shards, against a development
 build instead of the dev server: `npm run build:fit` writes it to

@@ -76,6 +76,7 @@ export function Room({ roomId }: { roomId: string }) {
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>([])
   const [selectedProfile, setSelectedProfile] = useState('medium')
   const [addingBot, setAddingBot] = useState(false)
+  const [addingSeatBot, setAddingSeatBot] = useState(false)
   const [botError, setBotError] = useState<AppError | null>(null)
   const [gameHasBotAdapter, setGameHasBotAdapter] = useState(false)
   const [removingBotId, setRemovingBotId] = useState<string | null>(null)
@@ -291,6 +292,22 @@ export function Room({ roomId }: { roomId: string }) {
     setAddingBot(false)
   }
 
+  // Adds a bot the way the panel does (the server seats it at the lowest
+  // free seat) without touching the panel's state.
+  async function handleAddSeatBot(profile: string) {
+    setAddingSeatBot(true)
+    const [err] = await bots
+      .add(roomId, player.id, profile)
+      .then(p => ok(p))
+      .catch(e => error(catchToAppError(e)))
+    if (err) {
+      toast.showError(err)
+    } else {
+      refreshRef.current()
+    }
+    setAddingSeatBot(false)
+  }
+
   async function handleRemoveBot(botId: string) {
     setRemovingBotId(botId)
 
@@ -481,7 +498,7 @@ export function Room({ roomId }: { roomId: string }) {
   })()
 
   return (
-    <div className={styles.root} {...testAttr('socket-status', socketStatus)}>
+    <div className={styles.root} data-room-page='' {...testAttr('socket-status', socketStatus)}>
       <ConnectionBanner status={socketStatus} />
 
       <div className={styles.frame}>
@@ -515,8 +532,15 @@ export function Room({ roomId }: { roomId: string }) {
               onMute={handleMute}
               onUnmute={handleUnmute}
               onRemoveBot={handleRemoveBot}
-              onAddBot={
-                showBotButton && hasOpenSlot ? trigger => openPanel('bot', trigger) : undefined
+              seatBots={
+                showBotButton && hasOpenSlot
+                  ? {
+                      profiles: botProfiles,
+                      gameId: room.game_id,
+                      adding: addingSeatBot,
+                      onAddBot: handleAddSeatBot,
+                    }
+                  : undefined
               }
               toolbar={
                 <RoomToolbar
