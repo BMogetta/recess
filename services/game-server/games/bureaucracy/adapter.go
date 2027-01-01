@@ -193,8 +193,9 @@ func (a *Adapter) Determinize(s bot.BotGameState, observer engine.PlayerID) bot.
 	a.withRand(func(rng *rand.Rand) {
 		rng.Shuffle(len(pool), func(i, j int) { pool[i], pool[j] = pool[j], pool[i] })
 	})
+	// n comes from the view's counts: keep it within what is left to deal.
 	take := func(n int) []wireCard {
-		n = min(n, len(pool))
+		n = max(0, min(n, len(pool)))
 		out := make([]wireCard, n)
 		for i := range out {
 			out[i] = cardWire(pool[i])

@@ -211,6 +211,21 @@ func TestPolicy_AppraisesTheSafestStack(t *testing.T) {
 	}
 }
 
+// TestDeterminize_LeavesOutOfRangeCountsAlone feeds views whose counts the
+// game cannot produce: the bot must not size a sample from them.
+func TestDeterminize_LeavesOutOfRangeCountsAlone(t *testing.T) {
+	a := newSeededAdapter(bot.PersonalityProfile{}, 1)
+	for _, c := range []struct{ hand, stack int }{{1 << 40, 0}, {0, 1 << 40}, {-1, 0}, {3, 2}} {
+		st := table(t, [][]string{{R}, {R}, {R}}, [][]string{{R}, {R}, {R}}, 0)
+		st.Data["hand_counts"].(map[string]any)[sid(1)] = float64(c.hand)
+		st.Data["stack_counts"].(map[string]any)[sid(1)] = float64(c.stack)
+		d := a.Determinize(bot.NewBotState(st), pid(0)).EngineState()
+		if got := d.Data["hand_counts"].(map[string]any)[sid(1)]; got != float64(c.hand) {
+			t.Fatalf("counts %+v: the state changed (%v)", c, got)
+		}
+	}
+}
+
 func TestDeterminize_KeepsPublicCountsAndOwnTiles(t *testing.T) {
 	st := table(t, [][]string{{R, F}, {R, R}, {R}}, [][]string{{R}, {R, F}, {F, R}}, 0)
 	a := newSeededAdapter(bot.PersonalityProfile{}, 3)

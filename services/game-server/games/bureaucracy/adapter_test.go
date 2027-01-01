@@ -41,6 +41,21 @@ func playOut(t *testing.T, st engine.GameState, seed int64) (engine.GameState, i
 	return st, 0
 }
 
+// TestDeterminize_ClampsOutOfRangeCounts feeds a view whose counts the game
+// cannot produce: every sample stays within the cards left to deal.
+func TestDeterminize_ClampsOutOfRangeCounts(t *testing.T) {
+	a := newSeededAdapter(bot.PersonalityProfile{}, 1)
+	for _, n := range []int{-1, 1 << 40} {
+		st := table([][]int{{0, 1}, {8}, {16}}, nil, 0)
+		st.Data["hand_counts"].(map[string]any)[string(pid(1))] = float64(n)
+		st.Data["removed_count"] = float64(n)
+		d := wireOf(t, a.Determinize(bot.NewBotState(st), pid(0)).EngineState())
+		if len(d.Hands[string(pid(1))]) > deckSize || len(d.Removed) > deckSize {
+			t.Fatalf("count %d: sampled %d and %d cards", n, len(d.Hands[string(pid(1))]), len(d.Removed))
+		}
+	}
+}
+
 func TestBots_PlayEveryTableSizeToTheEnd(t *testing.T) {
 	games := arena.Sized(20, 4)
 	for n := 2; n <= 6; n++ {
