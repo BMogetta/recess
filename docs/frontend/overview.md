@@ -285,6 +285,25 @@ underneath. Reveals that stay in the state while they matter (the card a
 Bureaucracy player looked at, Containment Protocol clues) keep their place on
 the table instead.
 
+### Seat announcements
+
+What a player says out loud at the table shows as a chat line beside their
+seat for ten seconds, for every player including the local one: Root Access
+Ping guesses ("Ping you: I guess FIREWALL"), Bureaucracy declarations and
+verdicts, Forged Provenance bids and passes, and Containment Protocol clues.
+A game wraps its table in `SeatAnnouncements` (`src/ui/announcements/`) and
+passes every declaration its state still shows, each with a stable `key`;
+new keys are queued (never replacing each other), at most two lines at once
+per seat, and a polite live region reads each one with the speaker's name.
+`SeatReaction` draws the bubbles from the avatar it wraps, down toward the
+felt from the far seats and up from the own seat (`GameTable` marks its seats
+with `data-gt-seat`); an own seat without an avatar places
+`<SeatAnnouncement playerId={me} standalone />` at the top of its plate. On
+a page opened mid-game only the newest line is repeated, and a language
+switch relabels the lines on screen. Root Access needs `last_play.guess` from
+the server for this; the other games already keep their declarations in
+their state.
+
 ### Keyboard shortcuts
 
 Every rebindable action is declared once with `defineAppHotkeys` from

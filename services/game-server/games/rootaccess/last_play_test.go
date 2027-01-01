@@ -59,6 +59,40 @@ func TestApplyMove_RecordsLastPlay(t *testing.T) {
 	}
 }
 
+func TestApplyMove_PingGuessIsPublic(t *testing.T) {
+	state := mustInit(t, "p1", "p2", "p3")
+	state.CurrentPlayerID = "p1"
+	state = setHand(state, "p1", "ping", "backdoor")
+	state = setHand(state, "p2", "swap")
+	state = setHand(state, "p3", "root")
+	state = setDeck(state, "firewall", "reboot", "ping")
+
+	state = mustApply(t, state, move("p1", map[string]any{
+		"card":             "ping",
+		"target_player_id": "p2",
+		"guess":            "firewall",
+	}))
+	for _, viewer := range []engine.PlayerID{"", "p1", "p2", "p3"} {
+		if got := lastPlay(t, state, viewer)["guess"]; got != "firewall" {
+			t.Errorf("viewer %q: guess = %v, want firewall", viewer, got)
+		}
+	}
+}
+
+func TestApplyMove_PingWithoutTargetNamesNoCard(t *testing.T) {
+	state := mustInit(t, "p1", "p2")
+	state.CurrentPlayerID = "p1"
+	state = setHand(state, "p1", "ping", "backdoor")
+	state = setHand(state, "p2", "swap")
+	state = setDeck(state, "firewall", "reboot")
+	state.Data["protected"] = []string{"p2"}
+
+	state = mustApply(t, state, move("p1", map[string]any{"card": "ping", "guess": "swap"}))
+	if got, ok := lastPlay(t, state, "p2")["guess"]; ok {
+		t.Errorf("a Ping with no target recorded guess %v", got)
+	}
+}
+
 func TestApplyMove_RebootRecordsSelfTarget(t *testing.T) {
 	state := mustInit(t, "p1", "p2")
 	state.CurrentPlayerID = "p1"

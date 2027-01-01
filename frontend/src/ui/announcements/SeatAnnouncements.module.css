@@ -1,0 +1,72 @@
+/* SeatAnnouncement: speech bubbles for what a player said out loud. They
+   hang from the seat's avatar toward the felt (down from the far seats, up
+   from the own seat, which GameTable marks with data-gt-seat), over the
+   table and never in the layout, and wrap so a long line stays narrow. */
+
+.anchor {
+  position: relative;
+  display: block;
+  height: 0;
+}
+
+.stack {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: 14em;
+  pointer-events: none;
+}
+
+:global([data-gt-seat="bottom"]) .stack {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+  flex-direction: column-reverse;
+}
+
+.bubble {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-bright);
+  border-radius: var(--radius-lg);
+  border-top-left-radius: 0;
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  animation: speak calc(220ms * var(--motion-scale)) ease-out;
+}
+
+:global([data-gt-seat="bottom"]) .bubble {
+  border-top-left-radius: var(--radius-lg);
+  border-bottom-left-radius: 0;
+}
+
+@keyframes speak {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-1)));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

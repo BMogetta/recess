@@ -404,6 +404,8 @@ Lay the board out in fixed pixels (the stage scales it), not in viewport or cont
 
 Wrap each seat's `Avatar` in `SeatReaction` (`frontend/src/ui/reactions/`), so players' quick reactions show beside their seat: `<SeatReaction playerId={id}><Avatar ... /></SeatReaction>`. The bubble overlays the name to the avatar's right and never moves the layout; outside the game page (no provider) the wrapper renders only the avatar.
 
+Say public declarations (a guess, a declared type, a bid: anything a player would say out loud at the table) beside the speaker's seat: wrap the table in `SeatAnnouncements` (`frontend/src/ui/announcements/`) with every declaration the state shows, each with a stable `key`. `SeatReaction` draws them from the avatar; an own seat without an avatar places `<SeatAnnouncement playerId={me} standalone />` in its plate.
+
 Show a private reveal (something only the local player learns: a card looked at, a piece lost at random) in `RevealDialog` fed by `useRevealQueue` (`frontend/src/ui/reveal/`), never only in a status line. Pass the hook the reveal the current state carries, with a `key` that stays the same while the same reveal is seen again; it captures the reveal on arrival and keeps it, one dialog at a time, until the player closes it, because servers usually drop a reveal on the next move.
 
 ## Checklist
@@ -429,6 +431,7 @@ Frontend:
 - [ ] Lobby pitch (`lobby.showcase.pitch.mygame`), duration and modes (`features/lobby/gameShowcase.ts`)
 - [ ] Every seat avatar wrapped in `SeatReaction` (quick reactions)
 - [ ] Private reveals (if any) in `RevealDialog` through `useRevealQueue`
+- [ ] Public declarations (if any) beside the seats through `SeatAnnouncements`
 - [ ] Layout in `GameTable` with the board in a `BoardStage`; `npm run test:fit` green with the game's scenarios added to `tests/fit/fit.spec.ts`
 - [ ] i18n entries in `src/locales/{en,es}.json` — game-specific strings under `mygame.*`, achievement strings under `achievements.{key}.*`
 - [ ] No hardcoded user-visible text in the game package (card faces, aria labels, summaries); the game is listed in `AREAS` of `src/games/__tests__/localeKeys.test.ts`, which checks that the literal keys and key-map entries it passes to `t()` exist in both locales (strict areas also reject keys built at runtime)

@@ -97,7 +97,7 @@ export function GameTable({
         <div className={styles.plane} data-table-plane=''>
           <PlaneProbes />
           {top !== undefined && (
-            <div className={styles.top} {...testId('gv-opponents')}>
+            <div className={styles.top} data-gt-seat='top' {...testId('gv-opponents')}>
               {top}
             </div>
           )}
@@ -119,7 +119,7 @@ export function GameTable({
           </div>
         </div>
         {bottom !== undefined && (
-          <div className={styles.bottom} {...testId('gv-hand')}>
+          <div className={styles.bottom} data-gt-seat='bottom' {...testId('gv-hand')}>
             {bottom}
           </div>
         )}

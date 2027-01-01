@@ -423,3 +423,53 @@ describe('snifferRevealOf', () => {
     expect(snifferRevealOf(state, OPP)).toBeNull()
   })
 })
+
+describe('RootAccess - Ping guess announcement', () => {
+  it("says the bot's guess beside its seat and keeps it after the next move", () => {
+    const state = baseState(LOCAL, OPP)
+    const { rerenderWith } = renderGame(state)
+    const pinged: RootAccessState = {
+      ...state,
+      discard_order: [{ player_id: OPP, card: 'ping' }],
+      last_play: {
+        round: 1,
+        index: 0,
+        player_id: OPP,
+        card: 'ping',
+        target_player_id: LOCAL,
+        guess: 'firewall',
+      },
+    }
+    rerenderWith(pinged)
+    expect(screen.getByTestId(`seat-announcement-${OPP}`)).toHaveTextContent(
+      'Ping you: I guess FIREWALL',
+    )
+    expect(screen.getByTestId('seat-announcer')).toHaveTextContent(
+      'them: Ping you: I guess FIREWALL',
+    )
+    rerenderWith({
+      ...pinged,
+      last_play: { round: 1, index: 1, player_id: LOCAL, card: 'backdoor' },
+    })
+    expect(screen.getByTestId(`seat-announcement-${OPP}`)).toBeInTheDocument()
+  })
+
+  it("says the local player's own guess beside their own seat", () => {
+    const state = baseState(LOCAL, OPP)
+    const { rerenderWith } = renderGame(state)
+    rerenderWith({
+      ...state,
+      last_play: {
+        round: 1,
+        index: 0,
+        player_id: LOCAL,
+        card: 'ping',
+        target_player_id: OPP,
+        guess: 'swap',
+      },
+    })
+    expect(screen.getByTestId(`seat-announcement-${LOCAL}`)).toHaveTextContent(
+      'Ping them: I guess SWAP',
+    )
+  })
+})
