@@ -606,6 +606,28 @@ labels and the scripts that recreate them: `docs/github-setup.md` and
 - Slash commands in `.claude/commands/`: `/new-issue`, `/start-issue`,
   `/pr-for-issue`.
 
+## Repository conventions
+
+Workflow conventions: CONTRIBUTING.md
+
+- Persisted text (code, comments, docs, commits, PRs, issues) is English only
+  and never uses the em dash (U+2014); use a period, colon, comma, parentheses
+  or a hyphen. The project hook `.claude/hooks/no-em-dash.py` blocks it in
+  Claude Code tool calls. Leave existing ones alone.
+- Game and theme names are English everywhere in code (ids, packages, types,
+  files, tests, comments, docs). Spanish names appear only in the `es` locale
+  strings.
+- Recess is in alpha and its data is disposable: no backfills and no
+  compatibility work for old rows or tokens. Migrations must still apply on a
+  fresh database.
+- A change updates the docs that describe it in the same PR.
+- Codecov ignores (`codecov.yml`) are only for test helpers, generated code and
+  `main` wiring, each with a comment saying why. Logic gets tests instead.
+- Never rewrite a rule in this file to fit a change. If a change needs a rule
+  changed, say so in the issue or PR and let the owner decide.
+- Subagents never start the compose stack (`make up*`). E2E, smoke and routing
+  tests run in CI.
+
 ## Authorship attribution (mandatory)
 
 **Never add Claude/Anthropic attribution to anything.** This is a hard rule with
