@@ -285,17 +285,22 @@ func applyStandardMove(state engine.GameState, move engine.Move, card CardName) 
 	// Remove the played card from hand.
 	state = removeFromHand(state, playerID, card)
 
+	target := getStringFromPayload(move.Payload, "target_player_id")
+	if target == "" && card == CardReboot {
+		target = playerID // default self-target for Reboot
+	}
+
+	// Who played what at whom is said at the table, so it is public. The
+	// position in the round's discard order makes every play distinct, so
+	// clients can tell a new play from the same one seen again.
+	state = recordLastPlay(state, playerID, card, target)
+
 	// Add card to discard pile.
 	state = appendDiscard(state, playerID, card)
 
 	// Root self-elimination.
 	if card == CardRoot {
 		return applyRoot(state, playerID)
-	}
-
-	target := getStringFromPayload(move.Payload, "target_player_id")
-	if target == "" && card == CardReboot {
-		target = playerID // default self-target for Reboot
 	}
 
 	var err error
@@ -971,6 +976,29 @@ func appendDiscard(state engine.GameState, playerID string, card CardName) engin
 	order := getDiscardOrder(state.Data)
 	order = append(order, discardEntry{PlayerID: playerID, Card: string(card)})
 	state.Data["discard_order"] = discardOrderToAny(order)
+	return state
+}
+
+// recordLastPlay stores the public facts of the card being played: its
+// round, its position in that round's discard order, the player, the card
+// and the target when there is one. It is kept across the round change, so
+// the play that ends a round is still there in the state that deals the next
+// one.
+func recordLastPlay(state engine.GameState, playerID string, card CardName, target string) engine.GameState {
+	play := map[string]any{
+		"round":     getInt(state.Data, "round"),
+		"index":     len(getDiscardOrder(state.Data)),
+		"player_id": playerID,
+		"card":      string(card),
+	}
+	switch card {
+	case CardPing, CardSniffer, CardBufferOverflow, CardSwap, CardReboot:
+		// A stray target on a card that takes none is not part of the play.
+		if target != "" {
+			play["target_player_id"] = target
+		}
+	}
+	state.Data["last_play"] = play
 	return state
 }
 

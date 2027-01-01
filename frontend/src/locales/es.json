@@ -716,6 +716,12 @@
       "wow": "Guau",
       "oops": "Uy",
       "thanks": "Gracias"
+    },
+    "reveal": {
+      "kicker": "Solo vos lo ves",
+      "close": "Entendido",
+      "waiting_one": "Queda {{count}} revelación más",
+      "waiting_other": "Quedan {{count}} revelaciones más"
     }
   },
   "profile": {
@@ -1053,7 +1059,8 @@
       "tokens": "Access Tokens",
       "reasonTokens": "Gana el primero en juntar {{n}} Access Tokens.",
       "lastRound": "Última ronda: {{name}}"
-    }
+    },
+    "sniffedTitle": "Interceptaste la carta de {{name}}"
   },
   "centralyard": {
     "cards": {
@@ -1625,6 +1632,9 @@
       "crates": "Cajas",
       "crateSealed": "Una caja boca abajo",
       "identities": "Marchantes"
+    },
+    "lostReveal": {
+      "title": "La Falsificación Maldita de {{name}} te costó una caja"
     }
   },
   "borderwatch": {

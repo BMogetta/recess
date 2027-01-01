@@ -716,6 +716,12 @@
       "wow": "Wow",
       "oops": "Oops",
       "thanks": "Thanks"
+    },
+    "reveal": {
+      "kicker": "Only you see this",
+      "close": "Got it",
+      "waiting_one": "{{count}} more reveal after this one",
+      "waiting_other": "{{count}} more reveals after this one"
     }
   },
   "profile": {
@@ -1053,7 +1059,8 @@
       "tokens": "Access Tokens",
       "reasonTokens": "First to {{n}} Access Tokens.",
       "lastRound": "Last round: {{name}}"
-    }
+    },
+    "sniffedTitle": "You sniffed {{name}}'s card"
   },
   "centralyard": {
     "cards": {
@@ -1625,6 +1632,9 @@
       "crates": "Crates",
       "crateSealed": "A crate face down",
       "identities": "Dealers"
+    },
+    "lostReveal": {
+      "title": "{{name}}'s Cursed Forgery cost you a crate"
     }
   },
   "borderwatch": {

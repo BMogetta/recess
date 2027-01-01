@@ -185,6 +185,32 @@ describe('ForgedProvenance', () => {
     expect(screen.getByTestId('fp-last-action')).not.toHaveTextContent(/Relic|Forgery\./)
   })
 
+  it('keeps a crate lost at random in a dialog until its loser closes it', async () => {
+    const user = userEvent.setup()
+    const lostTo = (owner: string) => (s: ForgedProvenanceState) => {
+      s.last_appraisal = {
+        round: 2,
+        appraiser: 'p-local',
+        bid: 3,
+        reveals: [{ owner, tile: 'forgery' }],
+        success: false,
+        forgery_owner: owner,
+        lost: true,
+        lost_tile: 'relic',
+        eliminated: false,
+      }
+    }
+    const { unmount } = renderFixture('mid', lostTo('p-ada'))
+    const dialog = screen.getByRole('dialog', { name: "ada's Cursed Forgery cost you a crate" })
+    expect(dialog).toHaveAccessibleDescription('You lost an Authentic Relic. Only you know.')
+    await user.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByTestId('reveal-dialog')).not.toBeInTheDocument()
+    unmount()
+    // A loss to the appraiser's own forgery was their own choice: no reveal.
+    renderFixture('mid', lostTo('p-local'))
+    expect(screen.queryByTestId('reveal-dialog')).not.toBeInTheDocument()
+  })
+
   it('says only that a crate was lost once a finished game has hidden which', () => {
     // A finished session serves lost_tile empty to every reader, the
     // appraiser included, and the replay renders with no local player.
