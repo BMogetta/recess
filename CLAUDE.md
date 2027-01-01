@@ -56,6 +56,8 @@ make lint
 make check-migrations
 ```
 
+Before pushing a Go change, run `make patch-coverage` (local estimate of the required `codecov/patch` check; docs/testing.md, "Patch coverage before pushing").
+
 ### Frontend
 
 ```bash
