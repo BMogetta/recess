@@ -343,6 +343,15 @@ patch-coverage-tool:
   - 'codecov.yml'
   - '.github/workflows/ci.yml'
 
+# CI-only: the MCP game tool job. Its describe_moves tests read the game
+# list, the docs/games rules and the state schemas.
+mcp-game:
+  - 'tools/mcp-game/**'
+  - 'docs/games/**'
+  - 'shared/schemas/defs/game_id.json'
+  - 'shared/schemas/defs/*_state.json'
+  - '.github/workflows/ci.yml'
+
 # CI-only: Go dependency manifests. The changes job reads this group's file
 # list, not its match: go-vuln runs for a module whose own go.mod or go.sum
 # changed, and for every module when shared's, a workspace file, the vuln
