@@ -61,6 +61,11 @@ game-server check no peer), so replicas cannot wait on each other to become
 ready. Each service lists its checks in `cmd/server/readiness.go`; the handler
 is `shared/health`. Docker Compose healthchecks still call `/healthz`, so
 `depends_on: service_healthy` waits for the process, not its dependencies.
+The same checks also run on every `/metrics` scrape and are exported as
+`recess_readiness_check{dependency}` and `recess_ready` (registered in each
+`cmd/server/main.go` with `health.NewCollector`), so a replica that is up
+but not ready shows in Prometheus and fires `ServiceNotReady`
+([infrastructure/alerts.md](infrastructure/alerts.md)).
 The images have no shell or `wget`, so the healthcheck runs the service
 binary itself: `<binary path> healthcheck` GETs its own `/healthz` and exits
 0 or 1 (see [infrastructure/docker.md](infrastructure/docker.md), "Base

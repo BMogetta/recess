@@ -225,8 +225,11 @@ func main() {
 		flags,
 	)
 
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
 	handler := newHandler(router, limiter, flags, verifier, sharedmw.NewRedisDenylist(rdb),
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
+		health.Readiness(health.DefaultTimeout, readyz...))
 
 	addr := config.Env("ADDR", ":8080")
 	srv := &http.Server{

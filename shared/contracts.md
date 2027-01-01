@@ -82,6 +82,15 @@ service name (`user-service`, `rating-service`, `game-server`). Only GET is
 served. Probe timeouts must exceed the 2s check budget. What each
 service checks: `docs/architecture.md`, "Health and readiness probes".
 
+The same checks run on every scrape of the service's `/metrics` and are
+exported as gauges (`shared/health.Collector`; the names are a monitoring
+contract, referenced by the `ServiceNotReady` alert):
+
+| Metric | Type | Meaning |
+|--------|------|---------|
+| `recess_readiness_check{dependency}` | gauge | 1 when that check passes, 0 when it fails or times out; `dependency` as in `failing` (plus `draining` on ws-gateway) |
+| `recess_ready` | gauge | 1 when every check passes (what `/readyz` answers with 200), 0 otherwise |
+
 ### Public profile and avatar (REST, user-service)
 
 `GET /api/v1/players/{id}/profile` is readable by any signed-in player and returns `defs/player_profile.json`:

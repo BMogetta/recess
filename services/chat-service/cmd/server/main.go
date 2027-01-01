@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/hibiken/asynq"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/recess/services/chat-service/internal/api"
 	"github.com/recess/services/chat-service/internal/gif"
@@ -110,8 +111,11 @@ func main() {
 	pub := api.NewPublisher(rdb)
 	pub.SetTaskRelay(taskRelay)
 	router := api.NewRouter(st, pub, authMW, schemaReg, serviceName, userChecker, flags, sharedmw.NewActorLimiter(rdb, serviceName), userChecker, gifs)
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
 	handler := newHandler(router, flags, verifier, denylist,
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
+		health.Readiness(health.DefaultTimeout, readyz...))
 
 	addr := config.Env("HTTP_ADDR", ":8083")
 	srv := &http.Server{

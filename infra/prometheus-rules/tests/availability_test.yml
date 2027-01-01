@@ -21,3 +21,24 @@ tests:
               description: "Prometheus could not scrape game-server:8080 (job game-server) for 5 minutes: the process is down, crash looping or unreachable."
               runbook: "Check the container or pod status and its last logs (docker compose ps and logs, or kubectl describe and logs). A crash loop usually names a missing dependency or config value in its last log lines."
               summary: "game-server target game-server:8080 has been down for 5m"
+
+  - interval: 1m
+    input_series:
+      - series: 'recess_readiness_check{job="chat-service",instance="chat-service:8083",dependency="postgres"}'
+        values: '1 1 0x10'
+      - series: 'recess_readiness_check{job="chat-service",instance="chat-service:8083",dependency="redis"}'
+        values: '1x12'
+      # A check that fails for less than the `for` does not fire.
+      - series: 'recess_readiness_check{job="game-server",instance="game-server:8080",dependency="redis"}'
+        values: '1 0 0 1x10'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServiceNotReady
+      - eval_time: 6m
+        alertname: ServiceNotReady
+        exp_alerts:
+          - exp_labels: {severity: warning, service: chat-service, job: chat-service, instance: "chat-service:8083", dependency: postgres}
+            exp_annotations:
+              summary: "chat-service on chat-service:8083 not ready: postgres failing for 3m"
+              description: "The postgres readiness check of chat-service:8083 (job chat-service) has failed for 3 minutes: /readyz answers 503 and the replica is out of load balancing."
+              runbook: "The service log has the error (\"readiness check failed\" with the dependency). Check that dependency (docker compose ps, or kubectl get pods) and the service's connection settings for it. A failing draining check means the replica is stuck shutting down."

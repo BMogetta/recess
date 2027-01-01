@@ -154,8 +154,11 @@ func main() {
 	authMW := sharedmw.Require(verifier, denylist)
 	router := api.NewRouter(st, pub, authMW, schemaReg, sharedmw.NewActorLimiter(rdb, serviceName),
 		api.WithDeadLetterOwners(dlOwners...))
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
 	handler := newHandler(router, flags, verifier, denylist,
-		health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...))
+		health.Readiness(health.DefaultTimeout, readyz...))
 
 	httpAddr := config.Env("HTTP_ADDR", ":8082")
 	srv := &http.Server{

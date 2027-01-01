@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
@@ -130,7 +131,10 @@ func main() {
 
 	// ── HTTP server ───────────────────────────────────────────────────────────
 	authMW := sharedmw.Require(sharedmw.MustTokenVerifier(config.MustJWTPublicKeys()), sharedmw.NewRedisDenylist(rdb))
-	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyChecks(st, rdb)...),
+	// /readyz and the recess_ready gauges run the same checks.
+	readyz := readyChecks(st, rdb)
+	prometheus.MustRegister(health.NewCollector(health.DefaultTimeout, readyz...))
+	r := newRouter(serviceName, flags, health.Readiness(health.DefaultTimeout, readyz...),
 		authMW, httphandler.New(st, slog.Default(), userClient))
 
 	addr := config.Env("HTTP_ADDR", ":8085")
