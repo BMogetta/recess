@@ -7,6 +7,7 @@ import { applyPreferences, motionMode } from '../preferences'
 const ATTRS = [
   'data-font',
   'data-font-size',
+  'data-friends-entry',
   'data-accent',
   'data-density',
   'data-table-style',
@@ -67,6 +68,14 @@ describe('applyPreferences', () => {
     }
     applyPreferences({ ...DEFAULT_SETTINGS, cursor_style: 'system' })
     expect(html.hasAttribute('data-cursor')).toBe(false)
+  })
+
+  it('marks the header friends entry on <html>, and nothing for the floating one', () => {
+    const html = document.documentElement
+    applyPreferences({ ...DEFAULT_SETTINGS, friends_entry: 'header' })
+    expect(html.getAttribute('data-friends-entry')).toBe('header')
+    applyPreferences({ ...DEFAULT_SETTINGS, friends_entry: 'floating' })
+    expect(html.hasAttribute('data-friends-entry')).toBe(false)
   })
 
   it('turns motion off, in CSS and in Motion, for reduce motion or speed none', () => {

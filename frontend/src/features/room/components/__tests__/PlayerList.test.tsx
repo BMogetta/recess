@@ -148,7 +148,7 @@ describe('PlayerList', () => {
         {...baseProps}
         seatBots={{
           profiles: [{ ...profile('easy') }, { ...profile('hard') }],
-          adding: false,
+          addingIndex: null,
           onAddBot,
         }}
       />,

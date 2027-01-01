@@ -8,7 +8,8 @@ import { musicPlayer, musicVolume } from './player'
  * How long a game page's music outlives the page when the player moves on to
  * another game page. A rematch remounts the game route and loads the new
  * session before it knows the game again; the grace keeps the game's music
- * playing through that instead of a detour to the lobby music. Leaving for
+ * playing through that instead of a detour to the lobby music; the rematch
+ * fallback goes through the room page first, so that counts too. Leaving for
  * any other page (the lobby after a forfeit) releases the game music at once.
  */
 export const GAME_MUSIC_GRACE_MS = 2000
@@ -23,16 +24,18 @@ interface MusicGameState {
 /** Exported for tests. */
 export const useMusicGameStore = create<MusicGameState>(() => ({ gameId: null, claim: 0 }))
 
+/** Whether the browser is on a page a rematch passes through: a game or a room. */
+function onRematchPage(): boolean {
+  if (typeof window === 'undefined') return false
+  const path = window.location.pathname
+  return path.startsWith('/game/') || path.startsWith('/rooms/')
+}
+
 /**
  * Marks a game page as open while the calling component is mounted, so that
  * game's music plays instead of the lobby music. `undefined` (the session is
  * still loading) claims nothing and keeps what plays.
  */
-/** Whether the browser is on a live game page. Exported for tests. */
-export function onGamePage(): boolean {
-  return typeof window !== 'undefined' && window.location.pathname.startsWith('/game/')
-}
-
 export function useGameMusic(gameId: string | undefined): void {
   useEffect(() => {
     if (!gameId) return
@@ -45,8 +48,8 @@ export function useGameMusic(gameId: string | undefined): void {
         }
       }
       // The router has already moved to the new location when the old page
-      // unmounts: only another game page (a rematch) needs the grace.
-      if (onGamePage()) setTimeout(release, GAME_MUSIC_GRACE_MS)
+      // unmounts: only a rematch (another game page or the room) needs the grace.
+      if (onRematchPage()) setTimeout(release, GAME_MUSIC_GRACE_MS)
       else release()
     }
   }, [gameId])

@@ -34,8 +34,9 @@ interface PlayerListProps {
     profiles: BotProfile[]
     /** The room's game: picks each profile's measured strength for it. */
     gameId?: string
-    adding: boolean
-    onAddBot: (profile: string) => void
+    /** Index (among the empty seats) of the seat an add started from, while in flight. */
+    addingIndex: number | null
+    onAddBot: (profile: string, index: number) => void
   }
   /** Room tools, shown on the same row as the heading. */
   toolbar?: ReactNode
@@ -269,6 +270,7 @@ export function PlayerList({
               // biome-ignore lint/suspicious/noArrayIndexKey: empty seats are positional
               key={i}
               className={`${styles.seat} ${styles.empty}`}
+              data-empty-seat=''
               {...testId(`empty-seat-${i}`)}
             >
               <span className={styles.seatNumber} aria-hidden='true'>
@@ -278,15 +280,17 @@ export function PlayerList({
                 <span className={styles.emptySlot}>+</span>
               </span>
               <div className={styles.seatInfo}>
-                <span className={styles.waitingText}>{t('room.waitingForPlayer')}</span>
+                <span className={styles.waitingText} {...testId(`empty-seat-waiting-${i}`)}>
+                  {t('room.waitingForPlayer')}
+                </span>
                 {seatBots && (
                   <SeatBotMenu
-                    seat={players.length + i + 1}
                     index={i}
                     profiles={seatBots.profiles}
                     gameId={seatBots.gameId}
-                    adding={seatBots.adding}
-                    onAddBot={seatBots.onAddBot}
+                    locked={seatBots.addingIndex !== null}
+                    adding={seatBots.addingIndex === i}
+                    onAddBot={profile => seatBots.onAddBot(profile, i)}
                   />
                 )}
               </div>

@@ -3,9 +3,12 @@ import { waitForSettled } from './settle'
 
 // The floating Friends button sits fixed at the bottom-left corner. In a room
 // it must never cover a seat (the local player's own info included) or the
-// action bar: checked with the page at rest at the top when it does not
-// scroll, and always with the page scrolled to its end. Runs against the dev
-// page preview, which renders the room from fixtures.
+// action bar: the room scrolls above a strip reserved for the button, with a
+// real gap, at every size, with the large font preference, and with the
+// scroller at its top, middle and end. With the friends entry in the header
+// the strip is gone. The pill of an empty seat must not touch the waiting
+// text, in English and Spanish, down to 320px. Runs against the dev page
+// preview, which renders the room from fixtures.
 
 // The preview's own toolbar takes about 160px above the page, so the tall
 // sizes stand for a real window where the seats fill the space down to the
@@ -17,10 +20,26 @@ const SIZES = [
   [1024, 1000],
   [1024, 768],
   [768, 1024],
+  [640, 800],
   [390, 844],
 ] as const
 
-const SCENARIOS = ['host', 'guest', 'five', 'alone', 'full', 'solo'] as const
+const PHONES = [
+  [390, 844],
+  [360, 740],
+  [320, 640],
+] as const
+
+const SCENARIOS = [
+  'host',
+  'guest',
+  'private',
+  'spectator',
+  'five',
+  'alone',
+  'full',
+  'solo',
+] as const
 
 const CONTENT = [
   '[data-testid^="player-row-"]',
@@ -30,8 +49,8 @@ const CONTENT = [
   '[data-testid="leave-room-btn"]',
 ].join(',')
 
-async function open(page: Page, room: string) {
-  await page.goto(`/dev/preview?page=room&theme=dark&lang=en&room=${room}`)
+async function open(page: Page, room: string, lang = 'en') {
+  await page.goto(`/dev/preview?page=room&theme=dark&lang=${lang}&room=${room}`)
   await page.getByTestId('seat-grid').waitFor()
   await page.getByTestId('friends-btn').waitFor()
   await waitForSettled(page)
@@ -67,6 +86,29 @@ async function scrollRoom(page: Page, where: 'top' | 'middle' | 'end') {
   await waitForSettled(page)
 }
 
+async function gapBelowRoom(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const btn = document.querySelector('[data-testid="friends-btn"]')!.getBoundingClientRect()
+    const root = document.querySelector('[data-room-page]')!.getBoundingClientRect()
+    return btn.top - root.bottom
+  })
+}
+
+async function expectClear(page: Page) {
+  // The room ends above the button, so what scrolls never passes under it.
+  expect(await gapBelowRoom(page), 'space between the room and the Friends button').toBeGreaterThan(
+    0,
+  )
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
+    'the page scrolls instead of the room',
+  ).toBe(false)
+  for (const where of ['top', 'middle', 'end'] as const) {
+    await scrollRoom(page, where)
+    expect(await covered(page), `covered at the ${where} of the room`).toEqual([])
+  }
+}
+
 for (const room of SCENARIOS) {
   test.describe(`room (${room})`, () => {
     for (const [width, height] of SIZES) {
@@ -75,24 +117,63 @@ for (const room of SCENARIOS) {
       }) => {
         await page.setViewportSize({ width, height })
         await open(page, room)
-
-        // The room ends above the button, so what scrolls never passes under it.
-        const gap = await page.evaluate(() => {
-          const btn = document.querySelector('[data-testid="friends-btn"]')!.getBoundingClientRect()
-          const root = document.querySelector('[data-room-page]')!.getBoundingClientRect()
-          return btn.top - root.bottom
-        })
-        expect(gap, 'space between the room and the Friends button').toBeGreaterThanOrEqual(0)
-        expect(
-          await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight),
-          'the page scrolls instead of the room',
-        ).toBe(false)
-
-        for (const where of ['top', 'middle', 'end'] as const) {
-          await scrollRoom(page, where)
-          expect(await covered(page), `covered at the ${where} of the room`).toEqual([])
-        }
+        await expectClear(page)
       })
     }
   })
+}
+
+test.describe('room with the large font size preference', () => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`the Friends button still clears the room at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await open(page, 'host')
+      await page.evaluate(() => document.documentElement.setAttribute('data-font-size', 'large'))
+      await waitForSettled(page)
+      await expectClear(page)
+    })
+  }
+})
+
+test('the strip is gone with the friends entry in the header', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, 'host')
+  const before = await page.evaluate(
+    () => document.querySelector('[data-room-page]')!.getBoundingClientRect().bottom,
+  )
+  await page.evaluate(() => document.documentElement.setAttribute('data-friends-entry', 'header'))
+  await waitForSettled(page)
+  const after = await page.evaluate(
+    () => document.querySelector('[data-room-page]')!.getBoundingClientRect().bottom,
+  )
+  expect(after, 'the room reaches the bottom edge').toBeGreaterThan(before + 20)
+  expect(after).toBeGreaterThanOrEqual(800 - 1)
+})
+
+for (const lang of ['en', 'es']) {
+  for (const [width, height] of PHONES) {
+    test(`an empty seat's pill clears its waiting text at ${width}px (${lang})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await open(page, 'host', lang)
+      const boxes = await page.evaluate(() => {
+        const rect = (id: string) => {
+          const r = document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+        }
+        return { pill: rect('empty-seat-pill-0'), text: rect('empty-seat-waiting-0') }
+      })
+      const { pill, text } = boxes
+      const apart =
+        pill.left >= text.right ||
+        pill.right <= text.left ||
+        pill.top >= text.bottom ||
+        pill.bottom <= text.top
+      expect(apart, 'pill and waiting text do not intersect').toBe(true)
+    })
+  }
 }

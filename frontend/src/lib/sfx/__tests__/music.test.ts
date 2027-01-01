@@ -234,8 +234,11 @@ class FakeContext {
     this.sources.push(source)
     return source
   }
+  gains: { gain: ReturnType<typeof fakeParam> }[] = []
   createGain() {
-    return { gain: fakeParam(), connect: (node: unknown) => node }
+    const node = { gain: fakeParam(), connect: (n: unknown) => n }
+    this.gains.push(node)
+    return node
   }
 }
 
@@ -281,6 +284,29 @@ describe('music player', () => {
     expect(ctx.sources[0].loop).toBe(true)
     expect(ctx.sources[0].start).toHaveBeenCalledWith(0)
     expect(player.currentTrack()).toBe('the-bards-tale')
+  })
+
+  it('fades a track in over the track crossfade on a handover', async () => {
+    player.update(SHUFFLE_PLACE, 1)
+    await flush()
+    ctx.currentTime = 40
+    vi.runOnlyPendingTimers()
+    await flush()
+    // gains[0] is the bus, then one gain per voice.
+    const next = ctx.gains[2].gain
+    const start = 60 - CROSSFADE_S
+    expect(next.linearRampToValueAtTime).toHaveBeenCalledWith(1, start + CROSSFADE_S)
+  })
+
+  it('fades a track in over the shorter place crossfade on a place change', async () => {
+    player.update(LOOP_PLACE, 1)
+    await flush()
+    ctx.currentTime = 10
+    player.update(SHUFFLE_PLACE, 1)
+    await flush()
+    const next = ctx.gains[2].gain
+    expect(next.linearRampToValueAtTime).toHaveBeenCalledWith(1, 10 + PLACE_CROSSFADE_S)
+    expect(PLACE_CROSSFADE_S).not.toBe(CROSSFADE_S)
   })
 
   it('crossfades into the next track when the current one ends', async () => {
@@ -440,6 +466,16 @@ describe('game music claim', () => {
       lobbyMusic: 'tavern',
     })
     expect(lobby?.key).toBe('lobby:tavern')
-    expect(PLACE_CROSSFADE_S).toBeLessThanOrEqual(1.5)
+  })
+
+  it('keeps the grace when the next page is the room of a rematch', () => {
+    vi.useFakeTimers()
+    window.history.pushState({}, '', '/game/one')
+    const hook = renderHook(() => useGameMusic('borderwatch'))
+    window.history.pushState({}, '', '/rooms/room-2')
+    hook.unmount()
+    expect(useMusicGameStore.getState().gameId).toBe('borderwatch')
+    vi.advanceTimersByTime(GAME_MUSIC_GRACE_MS)
+    expect(useMusicGameStore.getState().gameId).toBeNull()
   })
 })

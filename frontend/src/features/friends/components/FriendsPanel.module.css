@@ -308,8 +308,8 @@
 /* Floating button */
 .floatingBtn {
   position: fixed;
-  bottom: calc(28px + env(safe-area-inset-bottom));
-  left: calc(28px + env(safe-area-inset-left));
+  bottom: calc(var(--friends-btn-offset) + env(safe-area-inset-bottom));
+  left: calc(var(--friends-btn-offset) + env(safe-area-inset-left));
   z-index: var(--z-dropdown);
   display: flex;
   align-items: center;
@@ -346,17 +346,8 @@
 
 /* --- Responsive ------------------------------------------------------------ */
 
-@media (max-width: 768px) {
-  .floatingBtn {
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    left: calc(16px + env(safe-area-inset-left));
-  }
-}
-
 @media (max-width: 640px) {
   .floatingBtn {
-    bottom: 12px;
-    left: 12px;
     padding: var(--space-2) var(--space-3);
   }
 }

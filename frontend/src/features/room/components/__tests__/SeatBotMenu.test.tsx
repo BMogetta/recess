@@ -24,15 +24,15 @@ async function nextFrame() {
   })
 }
 
-function setup(props: { adding?: boolean; onAddBot?: (p: string) => void } = {}) {
+function setup(props: { adding?: boolean; locked?: boolean; onAddBot?: (p: string) => void } = {}) {
   const onAddBot = props.onAddBot ?? vi.fn()
   render(
     <SeatBotMenu
-      seat={3}
       index={1}
       profiles={PROFILES}
       gameId='tictactoe'
       adding={props.adding ?? false}
+      locked={props.locked ?? props.adding ?? false}
       onAddBot={onAddBot}
     />,
   )
@@ -42,7 +42,7 @@ function setup(props: { adding?: boolean; onAddBot?: (p: string) => void } = {})
 describe('SeatBotMenu', () => {
   it('names the trigger after the seat and lists every profile in a menu', async () => {
     const { trigger } = setup()
-    expect(trigger).toHaveAccessibleName('Add Bot to seat 3')
+    expect(trigger).toHaveAccessibleName('Add Bot')
     await userEvent.click(trigger)
     const items = screen.getAllByRole('menuitem')
     expect(items.map(i => i.textContent)).toEqual([
@@ -81,9 +81,21 @@ describe('SeatBotMenu', () => {
 
   it('does not add a bot while one is being added', async () => {
     const { trigger, onAddBot } = setup({ adding: true })
-    expect(trigger).toHaveTextContent('Adding...')
+    expect(trigger).toHaveAccessibleName('Adding...')
+    expect(trigger).toHaveAttribute('aria-busy', 'true')
+    expect(trigger).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(trigger)
-    await userEvent.click(screen.getByTestId('empty-seat-1-bot-easy'))
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(onAddBot).not.toHaveBeenCalled()
+  })
+
+  it('locks the other seats without marking them busy while an add is in flight', async () => {
+    const { trigger, onAddBot } = setup({ adding: false, locked: true })
+    expect(trigger).toHaveAccessibleName('Add Bot')
+    expect(trigger).toHaveAttribute('aria-disabled', 'true')
+    expect(trigger).not.toHaveAttribute('aria-busy')
+    await userEvent.click(trigger)
+    expect(screen.queryByRole('menu')).toBeNull()
     expect(onAddBot).not.toHaveBeenCalled()
   })
 })
