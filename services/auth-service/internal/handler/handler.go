@@ -454,30 +454,32 @@ func (h *Handler) HandleCapabilities(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(caps)
 }
 
-// HandleLogout revokes the refresh token family and clears both cookies.
+// HandleLogout revokes the browser's refresh token families and clears both
+// cookies.
 //
 // POST /auth/logout and POST /auth/refresh/logout: mounted without the auth
-// middleware. The family to revoke comes from the access token's sid claim.
-// The token only needs a valid signature, not to be unexpired, so a player
-// idle past the access TTL can still log out.
+// middleware. The families to revoke are the one named by the access
+// token's sid claim and the one the refresh cookie belongs to; they are
+// normally the same. The token only needs a valid signature, not to be
+// unexpired, so a player idle past the access TTL can still log out.
 //
-// When the access token cannot be verified (its key was rotated out of
-// JWT_PUBLIC_KEYS, or it is missing), the family comes from the refresh
-// cookie instead. That cookie is path-scoped to /auth/refresh, so the
-// browser sends it only to /auth/refresh/logout, which is the path the app
-// calls. A request with neither gets 401 and leaves the cookies alone, so a
+// The refresh cookie covers an access token that cannot be verified (its key
+// was rotated out of JWT_PUBLIC_KEYS, or it is missing) and one whose sid
+// names no live family. It is path-scoped to /auth/refresh, so the browser
+// sends it only to /auth/refresh/logout, which is the path the app calls. A
+// request with neither gets 401 and leaves the cookies alone, so a
 // cross-site form post cannot log anyone out: it carries no SameSite=Lax
 // access cookie on a POST and never the SameSite=Strict refresh cookie.
 //
-// A failure to revoke answers 500 and keeps the cookies, so the client
-// does not believe it signed out while the family stays usable.
+// A failure to find or revoke a family answers 500 and keeps the cookies,
+// so the client does not believe it signed out while a family stays usable.
 //
-// The family's access tokens go on the session denylist and its sockets are
-// closed (player.session.revoked), so other tabs of the same browser, which
-// share the cookies, are signed out too; other devices are not.
+// The families' access tokens go on the session denylist and their sockets
+// are closed (player.session.revoked), so other tabs of the same browser,
+// which share the cookies, are signed out too; other devices are not.
 func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	fam, found, err := h.logoutFamily(r)
+	fams, err := h.logoutFamilies(r)
 	if errors.Is(err, errNoSession) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -487,7 +489,7 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	if found {
+	for _, fam := range fams {
 		revoked, err := h.store.RevokeFamily(ctx, fam.SessionID, fam.PlayerID, RevokeReasonLogout)
 		if err != nil {
 			slog.ErrorContext(ctx, "auth: revoke family on logout", "session_id", fam.SessionID, "error", err)
@@ -505,33 +507,43 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 // errNoSession means a logout request names no session of this browser.
 var errNoSession = errors.New("no session to log out")
 
-// logoutFamily finds the family a logout revokes: the access token's sid,
-// else the refresh cookie's family. found is false when the request proves
-// a session (a valid token or a refresh cookie) but there is nothing active
-// to revoke (a token without sid, an unknown or already revoked family);
-// the cookies are still cleared then.
-func (h *Handler) logoutFamily(r *http.Request) (fam RefreshFamily, found bool, err error) {
+// logoutFamilies lists the families a logout revokes: the access token's
+// sid (when the token verifies and carries one) and the refresh cookie's
+// family (when the cookie names a live one). It returns errNoSession when
+// the request has neither a verifiable token nor a refresh cookie. An empty
+// list with no error means the browser proved a session but nothing active
+// is left to revoke; the cookies are still cleared then.
+func (h *Handler) logoutFamilies(r *http.Request) ([]RefreshFamily, error) {
+	var (
+		fams   []RefreshFamily
+		proven bool
+	)
 	if c, err := r.Cookie(middleware.CookieName); err == nil {
 		if claims, err := h.keys.Verifier.VerifyIgnoringExpiry(c.Value); err == nil {
-			sessionID, err := uuid.Parse(claims.SessionID)
-			if err != nil {
-				return RefreshFamily{}, false, nil
+			proven = true
+			if sessionID, err := uuid.Parse(claims.SessionID); err == nil {
+				fams = append(fams, RefreshFamily{SessionID: sessionID, PlayerID: claims.PlayerID})
 			}
-			return RefreshFamily{SessionID: sessionID, PlayerID: claims.PlayerID}, true, nil
 		}
 	}
 	c, err := r.Cookie(middleware.RefreshCookieName)
 	if err != nil || c.Value == "" {
-		return RefreshFamily{}, false, errNoSession
+		if !proven {
+			return nil, errNoSession
+		}
+		return fams, nil
 	}
-	fam, err = h.store.FindRefreshFamily(r.Context(), hashRefreshToken(c.Value))
+	fam, err := h.store.FindRefreshFamily(r.Context(), hashRefreshToken(c.Value))
 	if errors.Is(err, ErrRefreshTokenUnknown) || errors.Is(err, ErrFamilyInactive) {
-		return RefreshFamily{}, false, nil
+		return fams, nil
 	}
 	if err != nil {
-		return RefreshFamily{}, false, err
+		return nil, err
 	}
-	return fam, true, nil
+	if len(fams) == 0 || fams[0].SessionID != fam.SessionID {
+		fams = append(fams, fam)
+	}
+	return fams, nil
 }
 
 // HandleRefresh exchanges the refresh token for a new access + refresh pair

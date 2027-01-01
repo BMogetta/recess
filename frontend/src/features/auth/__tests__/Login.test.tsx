@@ -81,6 +81,8 @@ describe('Login', () => {
     setLocation(`?error=${code}`)
     const { unmount } = render(<Login />)
     expect(screen.getByTestId('login-error')).toHaveTextContent(en)
+    // Both the title and the description resolve to text, not a raw key.
+    expect(screen.getByTestId('login-error')).not.toHaveTextContent('auth.loginErrors')
     expect(screen.queryByTestId('login-signing-unavailable')).toBeNull()
     expect(screen.getByRole('button', { name: /Continue with GitHub/ })).toBeInTheDocument()
     unmount()
@@ -88,6 +90,7 @@ describe('Login', () => {
     await i18n.changeLanguage('es')
     render(<Login />)
     expect(screen.getByTestId('login-error')).toHaveTextContent(es)
+    expect(screen.getByTestId('login-error')).not.toHaveTextContent('auth.loginErrors')
   })
 
   it('shows nothing for an unknown error code', () => {

@@ -151,10 +151,16 @@ func TestLogout_WithExpiredAccessToken(t *testing.T) {
 }
 
 func TestLogout_RejectsMissingOrForgedToken(t *testing.T) {
+	for _, path := range []string{"/auth/logout", "/auth/refresh/logout"} {
+		t.Run(path, func(t *testing.T) { rejectsMissingOrForgedToken(t, path) })
+	}
+}
+
+func rejectsMissingOrForgedToken(t *testing.T, path string) {
 	st := newMockStore()
 	srv, client := newAuthServer(t, st)
 
-	resp := post(t, client, srv.URL+"/auth/logout")
+	resp := post(t, client, srv.URL+path)
 	if resp.StatusCode != http.StatusUnauthorized || len(resp.Cookies()) != 0 {
 		t.Fatalf("no cookie: status %d, %d Set-Cookie", resp.StatusCode, len(resp.Cookies()))
 	}
@@ -169,7 +175,7 @@ func TestLogout_RejectsMissingOrForgedToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, forged := range map[string]string{"foreign key": foreignKey, "hs256": hs256} {
-		resp = post(t, client, srv.URL+"/auth/logout", &http.Cookie{Name: middleware.CookieName, Value: forged})
+		resp = post(t, client, srv.URL+path, &http.Cookie{Name: middleware.CookieName, Value: forged})
 		if resp.StatusCode != http.StatusUnauthorized || len(resp.Cookies()) != 0 {
 			t.Fatalf("%s token: status %d, %d Set-Cookie", name, resp.StatusCode, len(resp.Cookies()))
 		}
@@ -364,5 +370,25 @@ func TestLogout_TokenWithoutSessionID(t *testing.T) {
 	resp := post(t, client, srv.URL+"/auth/logout", &http.Cookie{Name: middleware.CookieName, Value: tok})
 	if resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("logout: got %d, want 204", resp.StatusCode)
+	}
+}
+
+// A token whose sid names no live family does not hide the refresh cookie's
+// family: both are checked, so no family the browser holds survives.
+func TestLogout_RevokesRefreshFamilyBesideTokenFamily(t *testing.T) {
+	st := newMockStore()
+	playerID := uuid.New()
+	tokenFam, _ := st.newFamily(t, playerID)
+	cookieFam, refresh := st.newFamily(t, playerID)
+	srv, client := newAuthServer(t, st)
+
+	resp := post(t, client, srv.URL+"/auth/refresh/logout",
+		&http.Cookie{Name: middleware.CookieName, Value: expiredToken(t, playerID, tokenFam)},
+		&http.Cookie{Name: middleware.RefreshCookieName, Value: refresh})
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout: got %d, want 204", resp.StatusCode)
+	}
+	if st.familyActive(tokenFam) || st.familyActive(cookieFam) {
+		t.Fatalf("families still active: token %v, cookie %v", st.familyActive(tokenFam), st.familyActive(cookieFam))
 	}
 }

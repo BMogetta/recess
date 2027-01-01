@@ -371,12 +371,13 @@ either way. Revoking also publishes
 "WebSocket Gateway").
 
 Logout (`POST /auth/logout`, or `POST /auth/refresh/logout`, which the app
-calls) revokes the family named by the access token's `sid` claim. The
-access token only needs a valid signature: an expired one still logs out.
-When it does not verify at all (its key was rotated out of
-`JWT_PUBLIC_KEYS`, or the cookie is gone), logout finds the family through
-the refresh cookie instead. That cookie is scoped to `Path=/auth/refresh`,
-which is why the app posts to `/auth/refresh/logout`. A request with
+calls) revokes the family named by the access token's `sid` claim and the
+family of the refresh cookie (normally the same one). The access token only
+needs a valid signature: an expired one still logs out. When it does not
+verify at all (its key was rotated out of `JWT_PUBLIC_KEYS`, or the cookie
+is gone), the refresh cookie alone finds the family. That cookie is scoped
+to `Path=/auth/refresh`, which is why the app posts to
+`/auth/refresh/logout`. A request with
 neither a verifiable token nor a refresh cookie gets 401 and changes
 nothing, so a cross-site post cannot log anyone out (it carries neither the
 Lax access cookie nor the Strict refresh cookie). A refresh cookie whose
