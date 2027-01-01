@@ -247,7 +247,8 @@ type AchievementUnlocked struct {
 // Channel (Pub/Sub): player.session.revoked
 // Published by: auth-service when it revokes a refresh token family (logout,
 // refresh token reuse, or every family of a player on player.banned), and by
-// user-service for every family of a player whose role changed.
+// user-service for every family of a player whose role changed or whose
+// allow-list entry was removed.
 // Consumers:
 //
 //	ws-gateway → close the sockets opened with that family, or every socket
@@ -256,7 +257,7 @@ type PlayerSessionRevoked struct {
 	Meta
 	PlayerID  string `json:"player_id"`
 	SessionID string `json:"session_id"` // revoked family (sid); empty = every family of the player
-	Reason    string `json:"reason"`     // "logout" | "refresh_reuse" | "banned" | "role_changed"
+	Reason    string `json:"reason"`     // "logout" | "refresh_reuse" | "banned" | "role_changed" | "invite_removed"
 }
 
 // ─── audit tasks ─────────────────────────────────────────────────────────────

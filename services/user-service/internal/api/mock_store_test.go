@@ -26,6 +26,8 @@ type mockStore struct {
 	allowedEmails map[string]store.AllowedEmail
 	settings      map[uuid.UUID]store.PlayerSettings
 	auditLogs     []store.AuditLog
+	// inviteSessions is what RemoveAllowedEmail reports as revoked, by email.
+	inviteSessions map[string][]store.RevokedSessions
 	// sessions holds each player's active refresh token families, revoked
 	// by SetPlayerRole like the real store does.
 	sessions map[uuid.UUID][]uuid.UUID
@@ -661,19 +663,19 @@ func (m *mockStore) AddAllowedEmail(_ context.Context, params store.AddAllowedEm
 	return e, nil
 }
 
-func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole, entry store.AuditEntry) error {
+func (m *mockStore) RemoveAllowedEmail(_ context.Context, email string, maxRole store.PlayerRole, entry store.AuditEntry) ([]store.RevokedSessions, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e, ok := m.allowedEmails[email]
 	if !ok {
-		return store.ErrNotFound
+		return nil, store.ErrNotFound
 	}
 	if roleRank(e.Role) > roleRank(maxRole) {
-		return store.ErrForbidden
+		return nil, store.ErrForbidden
 	}
 	delete(m.allowedEmails, email)
 	m.recordAudit(entry)
-	return nil
+	return m.inviteSessions[email], nil
 }
 
 // roleRank mirrors the order of the player_role enum.

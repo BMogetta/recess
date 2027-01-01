@@ -237,15 +237,27 @@ func (s *pgStore) AddAllowedEmail(ctx context.Context, params AddAllowedEmailPar
 	return e, nil
 }
 
+// RevokedSessions lists the refresh token families revoked for one player.
+type RevokedSessions struct {
+	PlayerID   uuid.UUID
+	SessionIDs []uuid.UUID
+}
+
 // RemoveAllowedEmail deletes an entry whose role is at most maxRole, matching
 // the email trimmed and lowercased like AddAllowedEmail stores it. It
 // returns ErrNotFound when there is no such email and ErrForbidden when the
 // entry outranks maxRole: removing an owner's entry would lock them out of
 // GitHub login. audit commits with the removal.
-func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) error {
+//
+// Removing the invite is meant to lock its holder out, not only to refuse
+// the next sign-in: every active refresh token family of the players whose
+// GitHub identity has that email is revoked in the same transaction
+// (reason invite_removed) and returned, so the caller can denylist their
+// access tokens and close their sockets, as a role change does.
+func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) ([]RevokedSessions, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("RemoveAllowedEmail: begin: %w", err)
+		return nil, fmt.Errorf("RemoveAllowedEmail: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	tag, err := tx.Exec(ctx,
@@ -253,25 +265,75 @@ func (s *pgStore) RemoveAllowedEmail(ctx context.Context, email string, maxRole 
 		email, maxRole,
 	)
 	if err != nil {
-		return fmt.Errorf("RemoveAllowedEmail: %w", err)
+		return nil, fmt.Errorf("RemoveAllowedEmail: %w", err)
 	}
-	if tag.RowsAffected() > 0 {
-		if err := insertAudit(ctx, tx, audit); err != nil {
-			return err
+	if tag.RowsAffected() == 0 {
+		var exists bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = lower(btrim($1)))`, email,
+		).Scan(&exists); err != nil {
+			return nil, fmt.Errorf("RemoveAllowedEmail: %w", err)
 		}
-		if err := tx.Commit(ctx); err != nil {
-			return fmt.Errorf("RemoveAllowedEmail: commit: %w", err)
+		if exists {
+			return nil, ErrForbidden
 		}
-		return nil
+		return nil, ErrNotFound
 	}
-	var exists bool
-	if err := tx.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM allowed_emails WHERE email = lower(btrim($1)))`, email,
-	).Scan(&exists); err != nil {
-		return fmt.Errorf("RemoveAllowedEmail: %w", err)
+	revoked, err := revokeSessionsByEmail(ctx, tx, email)
+	if err != nil {
+		return nil, err
 	}
-	if exists {
-		return ErrForbidden
+	if err := insertAudit(ctx, tx, audit); err != nil {
+		return nil, err
 	}
-	return ErrNotFound
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("RemoveAllowedEmail: commit: %w", err)
+	}
+	return revoked, nil
+}
+
+// revokeSessionsByEmail revokes the active families of every player whose
+// OAuth identity has email (compared trimmed and lowercased; identities keep
+// the address as GitHub reported it). The player rows are locked first, in
+// id order, like SetPlayerRole and auth-service's ban revocation do, so
+// concurrent mass revocations of one player queue instead of deadlocking
+// on player_sessions rows.
+func revokeSessionsByEmail(ctx context.Context, tx pgx.Tx, email string) ([]RevokedSessions, error) {
+	rows, err := tx.Query(ctx,
+		`SELECT p.id FROM players p
+		 WHERE p.id IN (
+		     SELECT player_id FROM oauth_identities
+		     WHERE lower(btrim(email)) = lower(btrim($1))
+		 )
+		 ORDER BY p.id
+		 FOR UPDATE OF p`,
+		email,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("RemoveAllowedEmail: lock players: %w", err)
+	}
+	players, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	if err != nil {
+		return nil, fmt.Errorf("RemoveAllowedEmail: lock players: %w", err)
+	}
+	var revoked []RevokedSessions
+	for _, playerID := range players {
+		rows, err := tx.Query(ctx,
+			`UPDATE player_sessions SET revoked_at = NOW(), revoked_reason = 'invite_removed'
+			 WHERE player_id = $1 AND revoked_at IS NULL
+			 RETURNING id`,
+			playerID,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("RemoveAllowedEmail: revoke sessions: %w", err)
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+		if err != nil {
+			return nil, fmt.Errorf("RemoveAllowedEmail: revoke sessions: %w", err)
+		}
+		if len(ids) > 0 {
+			revoked = append(revoked, RevokedSessions{PlayerID: playerID, SessionIDs: ids})
+		}
+	}
+	return revoked, nil
 }

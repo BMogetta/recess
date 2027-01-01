@@ -81,7 +81,7 @@ yet.
 | `public.player_sessions` | | SIUD | SU | | | |
 | `public.refresh_tokens` | | SIUD | | | | |
 | `public.allowed_emails` | | S | SIUD | | | |
-| `public.oauth_identities` | | SIU | | | | |
+| `public.oauth_identities` | | SIU | S | | | |
 | `public.rooms` | SIUD | | | | | |
 | `public.room_players` | SID | | | S | | |
 | `public.room_settings` | SIU | | | | | |

@@ -314,7 +314,9 @@ type Store interface {
 	// Admin — allowed emails
 	ListAllowedEmails(ctx context.Context) ([]AllowedEmail, error)
 	AddAllowedEmail(ctx context.Context, params AddAllowedEmailParams, audit AuditEntry) (AllowedEmail, error)
-	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) error
+	// RemoveAllowedEmail also revokes the families of the players signed in
+	// with that email and returns them for the caller to announce.
+	RemoveAllowedEmail(ctx context.Context, email string, maxRole PlayerRole, audit AuditEntry) ([]RevokedSessions, error)
 
 	// Admin — audit logs
 	// LogAction records an admin action that writes no row of its own.

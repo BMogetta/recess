@@ -815,14 +815,16 @@ logout (reason "logout") and refresh token reuse (reason "refresh_reuse"),
 one event per family with that family's session_id (the access token's
 `sid`); and downstream of `player.banned` (reason "banned", empty
 session_id, meaning every family of the player). user-service, after a role
-change (reason "role_changed"), one event per revoked family of the target.
+change (reason "role_changed"), one event per revoked family of the target,
+and after an allow-list entry is removed (reason "invite_removed"), one event
+per revoked family of the players signed in with that email.
 The family is already on the session denylist when the event is published.
 **Consumer:** ws-gateway service consumer → close the sockets opened with
 that family (session_id), or every socket of the player when session_id is
 empty, with close code 4003 `session_revoked`. Every ws-gateway replica
 subscribes; only the pods hosting the affected sockets have anything to close.
 **Payload:** player_id, session_id (refresh token family, empty for a ban),
-reason ("logout" | "refresh_reuse" | "banned" | "role_changed")
+reason ("logout" | "refresh_reuse" | "banned" | "role_changed" | "invite_removed")
 
 #### `admin.broadcast.sent`
 **Publisher:** user-service (admin sends a broadcast).
