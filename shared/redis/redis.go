@@ -13,34 +13,17 @@ import (
 // Connect parses the URL, instruments tracing, pings, and returns a client.
 // Fatals on connection failure — services can't run without Redis.
 func Connect(ctx context.Context, rawURL string) *redis.Client {
-	opts, err := redis.ParseURL(rawURL)
+	rdb, err := connect(ctx, rawURL)
 	if err != nil {
-		slog.ErrorContext(ctx, "redis: parse url", "error", err)
+		slog.ErrorContext(ctx, "redis: connect", "error", err)
 		os.Exit(1)
 	}
-
-	rdb := redis.NewClient(opts)
-
-	if err := redisotel.InstrumentTracing(rdb); err != nil {
-		slog.ErrorContext(ctx, "redis: instrument tracing", "error", err)
-		os.Exit(1)
-	}
-
-	if err := rdb.Ping(ctx).Err(); err != nil {
-		slog.ErrorContext(ctx, "redis: ping", "error", err)
-		os.Exit(1)
-	}
-
 	slog.InfoContext(ctx, "redis: connected")
 	return rdb
 }
 
-// MustConnect is an alias for Connect — explicit name for use in main().
-var MustConnect = Connect
-
-// NewClient is the lower-level variant that returns an error instead of fataling.
-// Use this in tests or when you need custom error handling.
-func NewClient(ctx context.Context, rawURL string) (*redis.Client, error) {
+// connect is Connect without the exit, so each failure is testable.
+func connect(ctx context.Context, rawURL string) (*redis.Client, error) {
 	opts, err := redis.ParseURL(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse url: %w", err)
@@ -53,8 +36,11 @@ func NewClient(ctx context.Context, rawURL string) (*redis.Client, error) {
 	}
 
 	if err := rdb.Ping(ctx).Err(); err != nil {
+		_ = rdb.Close()
 		return nil, fmt.Errorf("ping: %w", err)
 	}
-
 	return rdb, nil
 }
+
+// MustConnect is an alias for Connect — explicit name for use in main().
+var MustConnect = Connect

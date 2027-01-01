@@ -7,6 +7,22 @@ import (
 	"github.com/alicebob/miniredis/v2"
 )
 
+func TestConnectFailures(t *testing.T) {
+	mr := miniredis.RunT(t)
+	down := "redis://" + mr.Addr()
+	mr.Close()
+	for name, url := range map[string]string{
+		"bad url":     "not a url",
+		"unreachable": down,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if rdb, err := connect(context.Background(), url); err == nil || rdb != nil {
+				t.Fatalf("connect(%q) = %v, %v; want an error", url, rdb, err)
+			}
+		})
+	}
+}
+
 func TestConnectPingsAndReturnsClient(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := Connect(context.Background(), "redis://"+mr.Addr())
