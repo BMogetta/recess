@@ -4,7 +4,8 @@
 # Logic: a response other than 404/502/503 means Traefik routed to the right
 # service. We check specific status codes where predictable.
 #
-# Requires: make up-app (or make up-test) running.
+# Requires: make up-app (or make up-test) running. CI runs it from the E2E
+# workflow against the test stack, in development and production routing.
 # Usage: make test-routing
 set -euo pipefail
 
@@ -164,12 +165,19 @@ echo ""
 
 # -- unleash (subdomain) --------------------------------------------------------
 # The file provider routes UNLEASH_HOST, plus unleash.localhost unless
-# ENV=production (infra/traefik/config/unleash.yml), read from the running
-# traefik container, not the caller's shell. Outside production the
-# local name must answer; in production it must not be routed.
+# ENV=production (infra/traefik/config/unleash.yml). Both values are read from
+# the running traefik container, not the caller's shell. Outside production the
+# local name must answer; in production it must not be routed, and only
+# UNLEASH_HOST does. The E2E workflow runs this script twice, the second time
+# with traefik recreated as ENV=production and a custom UNLEASH_HOST.
 echo "unleash (unleash.localhost):"
+traefik_env() {
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik 2>/dev/null | sed -n "s/^$1=//p" | head -1
+}
+stack_env=$(traefik_env ENV)
+unleash_host=$(traefik_env UNLEASH_HOST)
+unleash_host="${unleash_host:-unleash.localhost}"
 actual=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: unleash.localhost" http://localhost/health 2>/dev/null)
-stack_env=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' traefik 2>/dev/null | sed -n 's/^ENV=//p' | head -1)
 if [ "${stack_env:-development}" = "production" ]; then
   if [ "$actual" = "404" ] || [ "$actual" = "000" ]; then
     echo -e "  ${GREEN}✓${NC} GET unleash.localhost is not routed in production ($actual)"
@@ -184,6 +192,16 @@ elif [ "$actual" != "404" ] && [ "$actual" != "502" ] && [ "$actual" != "503" ];
 else
   echo -e "  ${RED}✗${NC} GET unleash.localhost (got $actual, not routed)"
   FAIL=$((FAIL + 1))
+fi
+if [ "$unleash_host" != "unleash.localhost" ]; then
+  actual=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: $unleash_host" http://localhost/health 2>/dev/null)
+  if [ "$actual" != "404" ] && [ "$actual" != "502" ] && [ "$actual" != "503" ] && [ "$actual" != "000" ]; then
+    echo -e "  ${GREEN}✓${NC} GET UNLEASH_HOST $unleash_host ($actual)"
+    PASS=$((PASS + 1))
+  else
+    echo -e "  ${RED}✗${NC} GET UNLEASH_HOST $unleash_host (got $actual, not routed)"
+    FAIL=$((FAIL + 1))
+  fi
 fi
 echo ""
 

@@ -84,6 +84,15 @@ make up-app
 make test-routing    # hits each route and checks it reaches the right service
 ```
 
+CI runs the same script in the E2E workflow (`Playwright E2E (1/2)` job), against
+the test stack that job already starts: once before Playwright with the
+development routing rules, and once after it with the production ones. The
+second run recreates only traefik with `ENV=production` and a custom
+`UNLEASH_HOST`, so it checks that `unleash.localhost` is not routed and that
+only `UNLEASH_HOST` reaches Unleash. The script reads both values from the
+running traefik container. Changing `scripts/test-routing.sh` starts the E2E
+workflow like any other stack input.
+
 ## Adding a New Route
 
 When adding or modifying Traefik routes:
