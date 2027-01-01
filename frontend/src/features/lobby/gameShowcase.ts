@@ -24,4 +24,5 @@ export const GAME_SHOWCASE: Partial<Record<string, ShowcaseInfo>> = {
   borderwatch: { minutes: [20, 30], modes: ['base', 'orders'] },
   containmentprotocol: { minutes: [25, 35], modes: ['base', 'advanced'] },
   bureaucracy: { minutes: [15, 25] },
+  forgedprovenance: { minutes: [15, 30] },
 }

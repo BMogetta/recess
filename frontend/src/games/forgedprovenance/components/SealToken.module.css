@@ -1,0 +1,57 @@
+/* Authentication Seals: an earned seal is a solid wax rosette with a stamped
+   ring and tick; an empty slot is a thin dashed ring with no glyph, so the
+   two differ by outline and glyph as well as hue. --fp-seal sets the size. */
+
+.track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.seal {
+  display: block;
+  width: var(--fp-seal, 18px);
+  height: var(--fp-seal, 18px);
+  flex: none;
+  overflow: visible;
+}
+
+.rosette {
+  fill: var(--color-interactive);
+  stroke: var(--color-text-primary);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--color-bg-elevated);
+  stroke-width: 1.4;
+}
+
+.tick {
+  fill: none;
+  stroke: var(--color-bg-elevated);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slot {
+  fill: none;
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2.5;
+}
+
+@keyframes stamp {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.seal[data-fresh] {
+  transform-origin: center;
+  animation: stamp calc(420ms * var(--motion-scale)) ease-out;
+}

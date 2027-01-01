@@ -27,6 +27,10 @@
   --game-accent: var(--color-suit-purple);
 }
 
+[data-game="forgedprovenance"] {
+  --game-accent: var(--color-suit-amber);
+}
+
 .showcase {
   display: flex;
   flex-direction: column;

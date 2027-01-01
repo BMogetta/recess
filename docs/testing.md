@@ -197,7 +197,8 @@ BOT_FULL_TESTS=1 go test ./games/...
 
 Bot strength ladder: each game with a search bot (all but Containment
 Protocol, whose rule-based bot plays the same for every profile, and
-Bureaucracy, whose policy bot is checked against random play instead) has a
+Bureaucracy and Forged Provenance, whose policy bots are checked against
+random play instead) has a
 `TestTournament_HarderProfilesWin` that plays easy vs medium, medium vs hard
 and easy vs hard at full search budget (fixed deals, seats swapped) and fails
 when the stronger profile does not win most decisive games. It plays dozens
@@ -276,7 +277,11 @@ The config file lists configurations as a base profile plus parameters:
   `{"aggressiveness": 1, "risk_aversion": 0, "style_margin": 0.04}`.
 - `deals` is per pairing. Head-to-head games play every pair of
   configurations on every deal twice, seats swapped, so deal luck and the
-  first-move advantage cancel. Containment Protocol plays each deal once per
+  first-move advantage cancel. A game that needs more than two players
+  (Forged Provenance) seats each pairing at a table of its minimum size, the
+  two configurations alternating from seat 0 (`a b a`, then `b a b` in the
+  mirror game), and each game counts as a win for the winning seat's
+  configuration. Containment Protocol plays each deal once per
   configuration at a table of `table_size` copies of it.
 - Every game's deal and bot seeds derive from `seed` and the game's identity,
   so the games are identical for any `WORKERS` value; only think times vary.
@@ -368,7 +373,9 @@ Root Access (targeted plays, Firewall and Encrypted Key shares), Central Yard
 (cards per sale, sales, exchanges and take-guards turns per round) and
 Containment Protocol (clues, plays and discards among turns) and
 Bureaucracy (bluffs among declarations, pass-ons among responses, correct
-verdicts, rounds started). TicTacToe has none.
+verdicts, rounds started) and Forged Provenance (forgeries among crates
+placed, placement turns that open the bidding, raises among bidding turns,
+relics among chosen reveals). TicTacToe has none.
 
 The results file has a `schema_version` and keeps every game, so statistics
 can be recomputed (`botbench analyze`) or charted elsewhere later. Version 2

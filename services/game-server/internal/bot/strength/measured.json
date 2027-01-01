@@ -65,6 +65,27 @@
         }
       }
     },
+    "forgedprovenance": {
+      "run": "forgedprovenance/2026-12-31-d78c275.json",
+      "commit": "d78c275f68e15313b4bb4bd723b04bf2d53ad30b",
+      "profiles": {
+        "easy": {
+          "rating": 104,
+          "low": -1,
+          "high": 204
+        },
+        "hard": {
+          "rating": 96,
+          "low": -12,
+          "high": 202
+        },
+        "medium": {
+          "rating": 62,
+          "low": -43,
+          "high": 171
+        }
+      }
+    },
     "rootaccess": {
       "run": "rootaccess/2026-12-31-27deeca.json",
       "commit": "27deeca9f55d0c1157b4b6f6008805035f771927",

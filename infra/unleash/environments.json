@@ -55,6 +55,11 @@
     "enabled": true
   },
   {
+    "feature": "game-forgedprovenance-enabled",
+    "environment": "development",
+    "enabled": true
+  },
+  {
     "feature": "devtools-for-admins",
     "environment": "development",
     "enabled": false

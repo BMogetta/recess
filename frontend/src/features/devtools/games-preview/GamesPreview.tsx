@@ -12,6 +12,7 @@ import type {
   BureaucracyState,
   CentralYardState,
   ContainmentProtocolState,
+  ForgedProvenanceState,
   RootAccessState,
   TicTacToeState,
 } from '@/games/registry'
@@ -42,6 +43,7 @@ import {
   rootAccessEndRound,
   SCENARIO_LABELS,
 } from './fixtures'
+import { applyForgedProvenanceMove } from './forgedProvenanceFixtures'
 import styles from './GamesPreview.module.css'
 import { KitPlayground } from './KitPlayground'
 import { applyProtocolMove } from './protocolFixtures'
@@ -83,6 +85,7 @@ const VIEW_LABELS: Record<PreviewView, string> = {
   borderwatch: 'Borderwatch',
   containmentprotocol: 'Containment Protocol',
   bureaucracy: 'Bureaucracy',
+  forgedprovenance: 'Forged Provenance',
 }
 
 export const PREVIEW_FRAMES = ['preview', 'app'] as const
@@ -488,6 +491,17 @@ function GameStage({
       return
     }
 
+    if (game === 'forgedprovenance') {
+      setFixture(
+        f =>
+          applyForgedProvenanceMove(
+            f as PreviewFixture<ForgedProvenanceState>,
+            payload,
+          ) as PreviewFixture<unknown>,
+      )
+      return
+    }
+
     if (game === 'borderwatch') {
       setFixture(f => {
         const res = applyBorderwatchMove(f.state as BorderwatchState, f.localPlayerId, payload)
@@ -600,6 +614,7 @@ function GameStage({
                   disabled={fixture.disabled}
                   isOver={fixture.isOver}
                   players={fixture.players}
+                  phase={fixture.phase}
                 />
               </SeatReactionsProvider>
             </GameTopBarSlotContext.Provider>

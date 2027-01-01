@@ -256,6 +256,8 @@ heuristics each game adapter decides what they mean, and each game's page under
 `docs/games/` says so. Root Access, Central Yard and Borderwatch bias their
 rollout heuristics with them (Borderwatch also its move pruning); Bureaucracy,
 whose policy bot does not search, reads them as its bluff and pass rates;
+Forged Provenance, whose policy bot does not search either, reads them as its
+bid threshold and its trap, bluff and keep-the-forgery rates;
 TicTacToe and Containment Protocol ignore them, so there the aggressive profile
 differs from the others only in search budget and exploration constant
 (TicTacToe) or not in how it plays at all (Containment Protocol, whose
@@ -299,7 +301,7 @@ and discarded cards, cards an opponent is known to hold, deck tops the bot
 put back itself) with that probability, and samples the hidden cards as if
 those facts were unknown. Root Access, Central Yard and Borderwatch read it,
 each game's page says what it forgets; TicTacToe has no hidden information
-and Containment Protocol and Bureaucracy do not search. The bot benchmark sets it as
+and Containment Protocol, Bureaucracy and Forged Provenance do not search. The bot benchmark sets it as
 `memory` (1 - Forgetting).
 
 `TiltSensitivity` (0 to 1, 0 in every built-in profile) is the tilt axis

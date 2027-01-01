@@ -48,6 +48,7 @@ import (
 	_ "github.com/recess/game-server/games/bureaucracy"
 	_ "github.com/recess/game-server/games/centralyard"
 	_ "github.com/recess/game-server/games/containmentprotocol"
+	_ "github.com/recess/game-server/games/forgedprovenance"
 	_ "github.com/recess/game-server/games/rootaccess"
 	_ "github.com/recess/game-server/games/tictactoe"
 )

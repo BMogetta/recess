@@ -77,8 +77,12 @@ type Job struct {
 }
 
 // Schedule lists a run's games in a fixed order. Head-to-head: every pair of
-// configurations plays every deal twice, seats swapped. Cooperative: every
-// configuration plays every deal at a table of tableSize copies of itself.
+// configurations plays every deal twice, seats swapped. A game for more than
+// two players seats a pair at a table of tableSize, the two configurations
+// alternating from seat 0, and the mirror game swaps them, so over the two
+// games each configuration holds every seat equally often. Cooperative:
+// every configuration plays every deal at a table of tableSize copies of
+// itself.
 func Schedule(n, deals int, cooperative bool, tableSize int) []Job {
 	var jobs []Job
 	if cooperative {
@@ -96,17 +100,31 @@ func Schedule(n, deals int, cooperative bool, tableSize int) []Job {
 	for i := 0; i < n; i++ {
 		for j := i + 1; j < n; j++ {
 			for d := 0; d < deals; d++ {
-				jobs = append(jobs, Job{Seats: []int{i, j}, Deal: d}, Job{Seats: []int{j, i}, Deal: d, Mirror: 1})
+				jobs = append(jobs, Job{Seats: alternate(i, j, tableSize), Deal: d}, Job{Seats: alternate(j, i, tableSize), Deal: d, Mirror: 1})
 			}
 		}
 	}
 	return jobs
 }
 
-// TableSize returns the seat count of the run's tables.
+// alternate seats configurations a and b in turn over size seats (at least
+// two), a first.
+func alternate(a, b, size int) []int {
+	seats := make([]int, max(size, 2))
+	for s := range seats {
+		seats[s] = a
+		if s%2 == 1 {
+			seats[s] = b
+		}
+	}
+	return seats
+}
+
+// TableSize returns the seat count of the run's tables: two for a
+// head-to-head game, or the game's minimum when it needs more.
 func (r Runner) TableSize() int {
 	if !r.Game.Cooperative {
-		return 2
+		return max(2, r.Game.Game.MinPlayers())
 	}
 	if r.Config.TableSize > 0 {
 		return r.Config.TableSize

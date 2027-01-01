@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -290,8 +291,11 @@ func analyzeMistakes(res *Result, index map[string]int) {
 	agree := make([]int, n)
 	found := false
 	for gi, g := range res.Games {
+		// A table of more than two seats repeats each configuration; the
+		// cluster is the pairing, so each name counts once.
 		pair := append([]string(nil), g.Seats...)
 		sort.Strings(pair)
+		pair = slices.Compact(pair)
 		key := strings.Join(pair, "\x01") + "\x00" + itoa(g.Deal)
 		for _, m := range g.Mistakes {
 			if m.Seat < 0 || m.Seat >= len(g.Seats) {

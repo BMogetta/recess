@@ -184,6 +184,16 @@ A bot adapter for a simultaneous game decides for `bp.ID`, not for
 `CurrentPlayer`: implement `bot.Decider`, or make the search treat the bot as
 the acting player.
 
+The bot arena (`internal/bot/arena`, used by bot tests and the benchmark)
+plays a phase the same way: every phase player decides against the phase
+state, each move is validated against it, and the moves are applied in
+`SimultaneousPlayers` order. Each bot gets the phase state (filtered for its
+seat when the run is filtered) with `CurrentPlayerID` set to its own seat, so
+adapter code that reads the mover from the state (the search, the benchmark
+anchors) decides for that seat. Forged Provenance's adapter reads the mover
+the same way and, on a state with no mover, takes the first player who still
+owes a move, which is the order the runtime applies them in.
+
 ## Surrender or leaving mid-phase
 
 - A game without `engine.Withdrawer` (two players): the surrender ends the
@@ -202,6 +212,15 @@ the acting player.
   leaves one player, the game ends by forfeit and the commits are dropped.
 
 ## What clients see
+
+The game page (`features/game`) keeps the phase in the session cache: from
+`GET /sessions/{id}` and from `move_applied` (read with
+`asSimultaneousPhase`), updated by `simultaneous_commit` events
+(`mergeCommit`, which keeps the player's own move) and by the player's own
+accepted commit (`withOwnCommit`, from the `committed: true` answer). A
+player who is pending in the phase is on the move; their commits carry the
+`phase_id` as `phase`. Renderers get the phase as the optional `phase` prop
+(Forged Provenance's opening is the first user).
 
 Nothing about a move before the reveal except who committed.
 
@@ -246,10 +265,6 @@ phase never spans sessions.
 
 ## Known limits (follow-ups)
 
-- No frontend UI yet: the first simultaneous game adds it, reading `phase`
-  with `asSimultaneousPhase` (`frontend/src/features/game/simultaneous-phase.ts`)
-  and sending its `phase_id` as `phase` with each commit.
-  The session cache written from `move_applied` (`useGameSocket`) does not
-  keep `phase` yet, and the replay has no label for `simultaneous_commit`.
+- The replay has no label for `simultaneous_commit`.
 - Bots of one phase commit one after another (about 1.5 s each), not in
   parallel.

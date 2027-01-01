@@ -1,7 +1,9 @@
 import type { RootAccessState, TicTacToeState } from '@/games/registry'
+import type { SimultaneousPhase } from '@/lib/schema-generated.zod'
 import { borderwatchFixture } from './borderwatchFixtures'
 import { bureaucracyFixture } from './bureaucracyFixtures'
 import { centralYardFixture } from './centralYardFixtures'
+import { forgedProvenanceFixture } from './forgedProvenanceFixtures'
 import { protocolFixture } from './protocolFixtures'
 
 // ---------------------------------------------------------------------------
@@ -86,6 +88,8 @@ export interface PreviewFixture<S> {
   isSpectator: boolean
   /** Team result of a finished cooperative game. */
   team?: { outcome: 'victory' | 'defeat' | 'completed'; score: number; max_score: number }
+  /** The simultaneous phase the fixture is in (games with simultaneous phases). */
+  phase?: SimultaneousPhase | null
 }
 
 export const LOCAL_ID = 'p-local'
@@ -419,6 +423,7 @@ export const PREVIEW_GAMES = [
   'borderwatch',
   'containmentprotocol',
   'bureaucracy',
+  'forgedprovenance',
 ] as const
 export type PreviewGame = (typeof PREVIEW_GAMES)[number]
 
@@ -460,6 +465,7 @@ export const GAME_SCENARIOS: Record<PreviewGame, readonly PreviewScenario[]> = {
   ],
   containmentprotocol: ['start', 'mid', 'finalRound', 'victory', 'defeat', 'spectator'],
   bureaucracy: COMMON_SCENARIOS,
+  forgedprovenance: COMMON_SCENARIOS,
 }
 
 type CentralYardScenario = Parameters<typeof centralYardFixture>[0]
@@ -476,6 +482,7 @@ export function getFixture(game: PreviewGame, scenario: PreviewScenario): Previe
   }
   if (game === 'containmentprotocol') return protocolFixture(offered ? scenario : 'mid')
   if (game === 'bureaucracy') return bureaucracyFixture(offered ? scenario : 'mid')
+  if (game === 'forgedprovenance') return forgedProvenanceFixture(offered ? scenario : 'mid')
   // Root Access shows its round summary when the round number goes up, so
   // the preview starts from "my turn" and then ends the round (see
   // rootAccessEndRound).

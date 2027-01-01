@@ -1,10 +1,11 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { queue } from '@/features/lobby/api'
 import { GAME_RENDERERS, GAME_SOUNDS } from '@/games/registry'
 import { sessions } from '@/lib/api/sessions'
+import { keys } from '@/lib/queryClient'
 import { cuesOf, type GameSounds, playSound, sfx } from '@/lib/sfx'
 import { acquireWakeLock, releaseWakeLock, requestPermission } from '@/lib/turn-notifier'
 import { useQueueStore } from '@/stores/queueStore'
@@ -18,6 +19,7 @@ import { ReactionPicker, SeatReactionsProvider } from '@/ui/reactions'
 import { useToast } from '@/ui/Toast'
 import { type AppError, catchToAppError } from '@/utils/errors'
 import { testAttr, testId } from '@/utils/testId'
+import type { SessionCache } from './api/session-cache'
 import { GameOverPanel } from './components/GameOverPanel'
 import { GameTopBar } from './components/GameTopBar'
 import { PauseVoteOverlay } from './components/PauseVoteOverlay'
@@ -32,6 +34,7 @@ import { usePauseResume } from './hooks/usePauseResume'
 import { useQuickReactions } from './hooks/useQuickReactions'
 import { useRatingChange } from './hooks/useRatingChange'
 import { useRematch } from './hooks/useRematch'
+import { withOwnCommit } from './simultaneous-phase'
 import type { TeamResult } from './team-result'
 import { GameTopBarSlotContext } from './top-bar-slot'
 
@@ -109,10 +112,12 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   // --- Hooks -----------------------------------------------------------------
 
-  const { session, gameData, roomPlayers, loadError, retryLoad, isFetching } = useGameSession({
-    sessionId,
-    onGameOver: handleGameOver,
-  })
+  const qc = useQueryClient()
+  const { session, gameData, phase, roomPlayers, loadError, retryLoad, isFetching } =
+    useGameSession({
+      sessionId,
+      onGameOver: handleGameOver,
+    })
 
   // Preload the game's sounds and play its start.
   const gameId = session?.game_id
@@ -167,10 +172,20 @@ export function Game({ sessionId }: { sessionId: string }) {
   // --- Mutations -------------------------------------------------------------
 
   const move = useMutation({
-    mutationFn: (payload: Record<string, unknown>) => sessions.move(sessionId, payload),
-    onSuccess: () => {
+    mutationFn: ({ payload, phaseId }: { payload: Record<string, unknown>; phaseId?: number }) =>
+      sessions.move(sessionId, payload, phaseId),
+    onSuccess: (res, { payload, phaseId }) => {
       // Move accepted — state update arrives via WS (move_applied / game_over).
       setMoveError(null)
+      // A commit held for a simultaneous phase changes no state: record it
+      // in the cached phase so the renderer shows it and stops asking.
+      if (res.committed && phaseId !== undefined) {
+        qc.setQueryData<SessionCache>(keys.session(sessionId), current =>
+          current?.phase && current.phase.phase_id === phaseId
+            ? { ...current, phase: withOwnCommit(current.phase, player.id, payload) }
+            : current,
+        )
+      }
     },
     onError: e => setMoveError(catchToAppError(e)),
   })
@@ -250,9 +265,11 @@ export function Game({ sessionId }: { sessionId: string }) {
 
   const isSolo = session.solo === true
 
+  // In a simultaneous phase every player who still owes a move acts at once.
+  const owesPhaseMove = phase?.pending.includes(player.id) ?? false
   const isMyTurn =
     !isSpectator &&
-    gameData.current_player_id === player.id &&
+    (gameData.current_player_id === player.id || owesPhaseMove) &&
     !gameOver.isOver &&
     !session.finished_at &&
     !pauseResume.isSuspended
@@ -352,13 +369,20 @@ export function Game({ sessionId }: { sessionId: string }) {
                       gameId={session.game_id}
                       gameData={gameData}
                       localPlayerId={player.id}
+                      phase={phase}
                       onMove={payload =>
                         // onError above still surfaces the error; this only tells
-                        // the renderer whether the move went through.
-                        move.mutateAsync(payload).then(
-                          () => true,
-                          () => false,
-                        )
+                        // the renderer whether the move went through. A commit
+                        // names the phase it was made for.
+                        move
+                          .mutateAsync({
+                            payload,
+                            phaseId: owesPhaseMove ? phase?.phase_id : undefined,
+                          })
+                          .then(
+                            () => true,
+                            () => false,
+                          )
                       }
                       disabled={isSpectator || !isMyTurn || move.isPending}
                       isOver={gameOver.isOver}

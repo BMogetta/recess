@@ -23,8 +23,12 @@ export const sessions = {
       method: 'POST',
       body: JSON.stringify({}),
     }),
-  move: (sessionId: string, payload: Record<string, unknown>) => {
-    const body: ApplyMoveRequest = { payload }
+  /**
+   * Sends a move. In a simultaneous phase, phase is the phase_id the move
+   * was made for: the server refuses it (409) once that phase is over.
+   */
+  move: (sessionId: string, payload: Record<string, unknown>, phase?: number) => {
+    const body: ApplyMoveRequest = phase === undefined ? { payload } : { payload, phase }
     return validatedRequest(
       applyMoveResponseSchema,
       `/sessions/${sessionId}/move`,

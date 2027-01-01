@@ -166,7 +166,7 @@ for four seconds; a cooldown after each send (3.5 s, just above the server's
 refill of one every 3 s) keeps the picker from running into the limit. While
 the local player's own reaction is on screen, the picker button shows its
 emoji, so the sender sees it even in games that draw no avatar for their own
-seat (TicTacToe, Containment Protocol, Bureaucracy). A seat a game does not draw (the
+seat (TicTacToe, Containment Protocol, Bureaucracy, Forged Provenance). A seat a game does not draw (the
 second player when spectating TicTacToe) shows no bubble. `SeatReaction` (`src/ui/reactions/`) wraps each seat's avatar in
 every game and shows the bubble beside it, hidden from assistive tech; the game
 page announces each reaction in a polite live region instead ("Alice: Good
@@ -247,6 +247,7 @@ scope (`global`, `hand`, `stage` or the game id) and i18n keys in `meta`.
 | rootaccess | Play the selected card | Enter or Space |
 | containmentprotocol | Play, discard the selected card | Enter or Space, `X` |
 | bureaucracy | Pass the chosen dossier, judge true, judge false (bluff), look and pass on | Enter or Space, `T`, `B`, `L` |
+| forgedprovenance | Pick a relic, pick the forgery, place or add the picked crate, bid, pass | `R`, `X`, Enter or Space, `B`, `P` |
 | tictactoe | Mark square 1 to 9 (reading order) | `1` to `9` |
 
 Actions register where they live: `useGameHotkeys(scope, bindings)` in each

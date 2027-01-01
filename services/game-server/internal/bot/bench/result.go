@@ -178,17 +178,29 @@ func analyzeHeadToHead(res *Result, index map[string]int, avgThink func(int) flo
 	stalls := make([]int, n)
 	games := make([]stats.Game, 0, len(res.Games))
 	for _, g := range res.Games {
-		if len(g.Seats) != 2 {
-			return errors.New("bench: head-to-head game without two seats")
+		// Seat 0 holds configuration a and seat 1 the other one of the
+		// pairing; a table of more than two seats alternates them (see
+		// Schedule), and the game counts for the winner's configuration.
+		if len(g.Seats) < 2 || g.Seats[0] == g.Seats[1] {
+			return errors.New("bench: head-to-head game without two configurations")
 		}
 		a, b := index[g.Seats[0]], index[g.Seats[1]]
+		for _, name := range g.Seats {
+			if index[name] != a && index[name] != b {
+				return errors.New("bench: head-to-head game with more than two configurations")
+			}
+		}
+		winner := -1
+		if g.Winner >= 0 && g.Winner < len(g.Seats) {
+			winner = index[g.Seats[g.Winner]]
+		}
 		score := 0.5
-		switch g.Winner {
-		case 0:
+		switch winner {
+		case a:
 			score = 1
 			h2h[a][b].Wins++
 			h2h[b][a].Losses++
-		case 1:
+		case b:
 			score = 0
 			h2h[a][b].Losses++
 			h2h[b][a].Wins++

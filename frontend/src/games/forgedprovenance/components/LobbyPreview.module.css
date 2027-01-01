@@ -1,0 +1,64 @@
+/* Lobby vignette: stacks of crates on a dim auction floor, an appraisal in
+   progress and a seal. Sized in the preview's container units. */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqh;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 50% 45%,
+      color-mix(in srgb, var(--color-suit-amber) 14%, transparent),
+      transparent
+    ),
+    color-mix(in srgb, var(--color-suit-amber) 4%, var(--color-bg-base));
+  overflow: hidden;
+}
+
+.floor {
+  --fp-crate: min(14cqw, 26cqh);
+  --fp-crate-open: min(10cqw, 18cqh);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 5cqw;
+}
+
+.root[data-variant="thumb"] .floor {
+  --fp-crate: min(22cqw, 40cqh);
+  --fp-crate-open: min(15cqw, 28cqh);
+}
+
+.lot {
+  display: block;
+  rotate: calc((var(--i, 1) - 1) * 3deg);
+}
+
+.cursed {
+  --fp-crate: min(16cqw, 30cqh);
+}
+
+.seal {
+  --fp-seal: min(8cqw, 14cqh);
+  display: flex;
+  gap: 2cqw;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-variant="hero"] .cursed {
+    animation: lift calc(900ms * var(--motion-scale)) ease-out both;
+  }
+}
+
+@keyframes lift {
+  from {
+    opacity: 0;
+    translate: 0 6cqh;
+  }
+}

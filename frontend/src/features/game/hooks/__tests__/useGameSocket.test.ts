@@ -172,6 +172,62 @@ describe('useGameSocket', () => {
     expect(getCache()?.session.move_count).toBe(1)
   })
 
+  // --- Simultaneous phases --------------------------------------------------
+
+  const phase = {
+    phase_id: 4,
+    players: ['a', 'local-player'],
+    committed: [],
+    pending: ['a', 'local-player'],
+  }
+
+  it('keeps the phase of move_applied and turns a pending phase into a turn', async () => {
+    const { notifyTurn } = await import('@/lib/turn-notifier')
+    vi.mocked(notifyTurn).mockClear()
+    seedCache(2)
+    render()
+    gateway.emit({
+      type: 'move_applied',
+      payload: { ...makeMovePayload(4, ''), phase },
+    })
+    expect(qc.getQueryData<{ phase?: unknown }>(keys.session('session-1'))?.phase).toEqual(phase)
+    expect(notifyTurn).toHaveBeenCalled()
+  })
+
+  it('records who committed from simultaneous_commit, keeping the own move', () => {
+    qc.setQueryData(keys.session('session-1'), {
+      session: makeSession(4),
+      state: { current_player_id: '', data: {} },
+      phase: { ...phase, own_move: { pick: 1 } },
+    })
+    render()
+    const next = { ...phase, committed: ['a'], pending: ['local-player'] }
+    gateway.emit({
+      type: 'simultaneous_commit',
+      payload: { session_id: 'session-1', player_id: 'a', phase: next },
+    })
+    expect(qc.getQueryData<{ phase?: unknown }>(keys.session('session-1'))?.phase).toEqual({
+      ...next,
+      own_move: { pick: 1 },
+    })
+    // A commit of another phase or session changes nothing.
+    gateway.emit({
+      type: 'simultaneous_commit',
+      payload: {
+        session_id: 'session-1',
+        player_id: 'a',
+        phase: { ...next, phase_id: 9, pending: [] },
+      },
+    })
+    gateway.emit({
+      type: 'simultaneous_commit',
+      payload: { session_id: 'other', player_id: 'a', phase: { ...next, pending: [] } },
+    })
+    expect(
+      qc.getQueryData<{ phase?: { pending: string[] } }>(keys.session('session-1'))?.phase?.pending,
+    ).toEqual(['local-player'])
+  })
+
   // --- Other sessions --------------------------------------------------------
 
   it('ignores moves and game over of another session', () => {

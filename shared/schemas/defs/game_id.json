@@ -4,5 +4,5 @@
   "title": "GameId",
   "description": "A registered game. Must match the game-server registry (a game-server test checks it).",
   "type": "string",
-  "enum": ["borderwatch", "bureaucracy", "centralyard", "containmentprotocol", "rootaccess", "tictactoe"]
+  "enum": ["borderwatch", "bureaucracy", "centralyard", "containmentprotocol", "forgedprovenance", "rootaccess", "tictactoe"]
 }

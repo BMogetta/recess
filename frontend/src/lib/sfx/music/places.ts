@@ -77,6 +77,11 @@ export const GAME_MUSIC: Readonly<Record<string, MusicPlace>> = {
     mode: 'random-loop',
     tracks: ['lobby-time', 'deadly-roulette', 'dimly-lit'],
   },
+  forgedprovenance: {
+    key: 'game:forgedprovenance',
+    mode: 'random-loop',
+    tracks: ['dimly-lit', 'deadly-roulette', 'lobby-time'],
+  },
   centralyard: {
     key: 'game:centralyard',
     mode: 'random-loop',

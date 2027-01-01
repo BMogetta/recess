@@ -37,6 +37,7 @@ type Game interface {
 - `GameState` — contains `CurrentPlayerID` and `Data map[string]any` (your game-specific state).
 - `Move` — contains `PlayerID`, `Payload map[string]any`, and `Timestamp`.
 - `Result` — contains `Status` (win/draw) and optional `WinnerID`. A game with one loser and no single winner sets `LoserID` instead (Status win): every other player still in the game gets the `win` outcome and ranks above the loser; set `WinnerID` too when a single player is left besides the loser. See `games/bureaucracy`.
+- A game with a simultaneous phase (`engine.SimultaneousGame`, docs/engine/simultaneous-turns.md) gets the phase as the renderer's optional `phase` prop (who still owes a move, who committed, the player's own committed move); the game page sends the `phase_id` with each commit. See `games/forgedprovenance`.
 
 **Rules the engine relies on:**
 
