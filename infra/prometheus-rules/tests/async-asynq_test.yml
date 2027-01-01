@@ -1,0 +1,40 @@
+# promtool unit tests for the recess-asynq group (../async.yml).
+rule_files:
+  - ../async.yml
+evaluation_interval: 1m
+tests:
+  - name: queue latency
+    interval: 1m
+    input_series:
+      - series: 'recess_asynq_queue_latency_seconds{job="game-server",instance="game-server:8080",queue="game"}'
+        values: '0 120x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AsynqQueueLatencyHigh
+      - eval_time: 7m
+        alertname: AsynqQueueLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: game}
+            exp_annotations:
+              description: "The oldest pending task of queue game has been waiting more than 60s for 5 minutes: the workers are down, paused or saturated."
+              runbook: "Check that the service owning the queue is up (TargetDown), that the queue is not paused (AsynqQueuePaused), and its active task count."
+              summary: "Asynq queue game: oldest ready task waited 2m 0s"
+
+  - name: tasks archived
+    interval: 1m
+    input_series:
+      - series: 'recess_asynq_queue_size{job="match-service",instance="match-service:8087",queue="match",state="archived"}'
+        values: '3x10 4x30'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: AsynqTasksArchived
+      - eval_time: 15m
+        alertname: AsynqTasksArchived
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: match}
+            exp_annotations:
+              description: "At least one task of queue match ran out of retries in the last 15 minutes and was archived; its work did not happen."
+              runbook: "Open the archived task in the admin panel (Dead letters tab) or asynq task ls --queue=match --state=archived, fix the cause, then replay or discard it."
+              summary: "Asynq queue match archived tasks after exhausting retries"
+      - eval_time: 40m
+        alertname: AsynqTasksArchived

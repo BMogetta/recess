@@ -55,6 +55,10 @@ make lint
 
 # Apply the full DB migration chain on fresh Postgres (needs Docker)
 make check-migrations
+
+# Check the Prometheus alert rules, run their promtool unit tests and check
+# the Alertmanager config (needs Docker; pinned images)
+make check-alerts
 ```
 
 Before pushing a Go change, run `make patch-coverage` (local estimate of the required `codecov/patch` check; docs/testing.md, "Patch coverage before pushing").
@@ -496,7 +500,7 @@ When running `make up-all`:
 - **Loki + Promtail** — container logs
 - **Prometheus** — metrics scraped from `/metrics` endpoints
 - **Grafana** — dashboards at `http://grafana.localhost`
-- **Alertmanager**: local alerts at `http://127.0.0.1:59093`; Prometheus loads rules from `infra/prometheus-rules/`
+- **Alertmanager**: local alerts at `http://127.0.0.1:59093`; Prometheus loads rules from `infra/prometheus-rules/`. Every alert has a promtool unit test in `infra/prometheus-rules/tests/` and summary, description and runbook annotations; `make check-alerts` (CI job `Alert rules`) checks the rules, runs the tests and checks the Alertmanager config. Alert list, thresholds and how to add one: `docs/infrastructure/alerts.md`
 
 Async hops propagate W3C trace context (see `shared/contracts.md` for what is
 covered and the known gaps), and text logs carry `trace_id`/`span_id` when logged with a

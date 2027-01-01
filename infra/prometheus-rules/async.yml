@@ -1,6 +1,6 @@
 # Local alert rules for the async transports (Redis Streams + Asynq).
 # Metric names are documented in shared/contracts.md ("Queue and DLQ
-# visibility"). Check with: promtool check rules infra/prometheus-rules/*.yml
+# visibility"). Check with: make check-alerts
 groups:
   - name: recess-streams
     rules:
@@ -13,6 +13,7 @@ groups:
         annotations:
           summary: "{{ $labels.group }} moved {{ $labels.stream }} entries to the DLQ"
           description: "The group gave up on at least one entry in the last 15m. Inspect with XRANGE {{ $labels.stream }}.dlq - +."
+          runbook: "Read the entry's error field, fix the handler, then replay or discard it from the admin panel (Dead letters tab)."
 
       - alert: StreamPendingStuck
         expr: max by (stream, group) (recess_stream_group_oldest_pending_age_seconds) > 300
@@ -22,6 +23,7 @@ groups:
         annotations:
           summary: "{{ $labels.group }} has an unacked {{ $labels.stream }} entry older than 5m"
           description: "Oldest pending entry was produced {{ $value | humanizeDuration }} ago (age since production, not since delivery). Either the handler keeps failing or the group is working through an old backlog."
+          runbook: "XPENDING {{ $labels.stream }} {{ $labels.group }} - + 10 shows the entry and its delivery count; the consuming service's logs show why the handler fails."
 
       - alert: StreamConsumerLagHigh
         expr: max by (stream, group) (recess_stream_group_lag) > 100
@@ -30,6 +32,8 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.group }} is {{ $value }} entries behind on {{ $labels.stream }}"
+          description: "More than 100 entries of {{ $labels.stream }} have not been delivered to {{ $labels.group }} for 10 minutes: the consumers are down or too slow."
+          runbook: "Check that the consuming service is up (TargetDown) and its handler duration (recess_stream_handler_duration_seconds). Scale it out if it is only slow."
 
       - alert: StreamHandlerFailing
         expr: sum by (stream, group) (rate(recess_stream_messages_processed_total{result=~"retry|dlq"}[5m])) > 0.1
@@ -38,6 +42,8 @@ groups:
           severity: warning
         annotations:
           summary: "{{ $labels.group }} handler failing on {{ $labels.stream }}"
+          description: "{{ $labels.group }} has retried or dead-lettered more than 0.1 entries/s of {{ $labels.stream }} for 10 minutes."
+          runbook: "Read the consuming service's logs and error traces for the stream; entries that run out of attempts land in the DLQ (StreamDLQGrowing)."
 
   - name: recess-asynq
     rules:
@@ -48,6 +54,8 @@ groups:
           severity: warning
         annotations:
           summary: "Asynq queue {{ $labels.queue }}: oldest ready task waited {{ $value | humanizeDuration }}"
+          description: "The oldest pending task of queue {{ $labels.queue }} has been waiting more than 60s for 5 minutes: the workers are down, paused or saturated."
+          runbook: "Check that the service owning the queue is up (TargetDown), that the queue is not paused (AsynqQueuePaused), and its active task count."
 
       # Asynq trims its archive (10k tasks / 90 days); at the cap this stops
       # firing, so also watch recess_asynq_tasks_failed_total.
@@ -57,3 +65,5 @@ groups:
           severity: warning
         annotations:
           summary: "Asynq queue {{ $labels.queue }} archived tasks after exhausting retries"
+          description: "At least one task of queue {{ $labels.queue }} ran out of retries in the last 15 minutes and was archived; its work did not happen."
+          runbook: "Open the archived task in the admin panel (Dead letters tab) or asynq task ls --queue={{ $labels.queue }} --state=archived, fix the cause, then replay or discard it."

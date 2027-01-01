@@ -1,0 +1,41 @@
+# Local alert rules for the Postgres connection pools. shared/pgpool exports
+# pgxpool statistics through otelpgx and the OTel Collector, which prefixes
+# them with `otel_` and labels them with `service_name` and
+# `db_client_connection_pool_name`. Thresholds and runbooks:
+# docs/infrastructure/alerts.md. Check with `make check-alerts`.
+groups:
+  - name: recess-database
+    rules:
+      # More than 90% of the pool's connections are checked out for 10
+      # minutes: new queries start to queue for a connection.
+      - alert: DBPoolSaturated
+        expr: |
+          max by (service_name, db_client_connection_pool_name) (
+            otel_pgxpool_acquired_connections / otel_pgxpool_max_connections
+          ) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.service_name }}"
+        annotations:
+          summary: "{{ $labels.service_name }} uses {{ $value | humanizePercentage }} of its Postgres pool"
+          description: "More than 90% of the connections of pool {{ $labels.db_client_connection_pool_name }} have been in use for 10 minutes. Queries wait for a connection and requests slow down."
+          runbook: "Look for slow or stuck queries (pg_stat_activity, docs/database-performance.md) and long transactions. Raise the pool size only once the queries are known to be healthy."
+
+      # Half of the acquires had to wait for a free connection for 10
+      # minutes, with at least one acquire per second.
+      - alert: DBPoolAcquireWaiting
+        expr: |
+          (
+            sum by (service_name) (rate(otel_pgxpool_empty_acquire_total[5m]))
+              / sum by (service_name) (rate(otel_pgxpool_acquires_total[5m]))
+          ) > 0.5
+          and sum by (service_name) (rate(otel_pgxpool_acquires_total[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.service_name }}"
+        annotations:
+          summary: "{{ $labels.service_name }}: {{ $value | humanizePercentage }} of Postgres pool acquires wait for a connection"
+          description: "For 10 minutes more than half of the connection acquires of {{ $labels.service_name }} found the pool empty and waited for a connection to be released or opened."
+          runbook: "Same causes as DBPoolSaturated: slow queries or long transactions holding connections. Check pg_stat_activity and the service's slowest traces."

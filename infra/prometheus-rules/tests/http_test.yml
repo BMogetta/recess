@@ -1,0 +1,84 @@
+# promtool unit tests for the recess-http group (../http.yml).
+rule_files:
+  - ../http.yml
+evaluation_interval: 1m
+tests:
+  - name: Traefik 5xx rate
+    interval: 1m
+    input_series:
+      # 1 req/s, 10% of it 5xx.
+      - series: 'traefik_service_requests_total{service="game-server-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+54x30'
+      - series: 'traefik_service_requests_total{service="game-server-svc@docker",code="500",method="GET",protocol="http"}'
+        values: '0+6x30'
+      # 10% 5xx, but below the traffic floor (0.05 req/s).
+      - series: 'traefik_service_requests_total{service="chat-service-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+2.7x30'
+      - series: 'traefik_service_requests_total{service="chat-service-svc@docker",code="502",method="GET",protocol="http"}'
+        values: '0+0.3x30'
+      # Healthy.
+      - series: 'traefik_service_requests_total{service="user-service-svc@docker",code="200",method="GET",protocol="http"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HTTPErrorRateHigh
+      - eval_time: 20m
+        alertname: HTTPErrorRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, service: "game-server-svc@docker"}
+            exp_annotations:
+              description: "Traefik counted more than 5% 5xx responses from game-server-svc@docker for 10 minutes (at least 0.1 req/s). 502 and 504 come from Traefik itself: no healthy backend or a backend timeout."
+              runbook: "Open the Backend dashboard for the service, then its logs and traces in Grafana for the failing route. A 503 signing_unavailable from auth-service is covered by AuthTokenSigningFailing."
+              summary: "game-server-svc@docker answers 10% of requests with 5xx"
+
+  - name: game-server 5xx rate
+    interval: 1m
+    input_series:
+      - series: 'recess_http_requests_total{job="game-server",instance="game-server:8080",method="POST",route="/api/v1/rooms",status="201"}'
+        values: '0+48x30'
+      - series: 'recess_http_requests_total{job="game-server",instance="game-server:8080",method="POST",route="/api/v1/rooms",status="503"}'
+        values: '0+12x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ServiceHTTPErrorRateHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, service: game-server, job: game-server}
+            exp_annotations:
+              description: "recess_http_requests_total shows more than 5% 5xx responses from game-server for 10 minutes (at least 0.1 req/s)."
+              runbook: "Find the failing route with sum by (route, status) (rate(recess_http_requests_total{job=\"game-server\",status=~\"5..\"}[5m])), then read the service logs and traces for it."
+              summary: "game-server answers 20% of its requests with 5xx"
+
+  - name: Traefik p95 latency
+    interval: 1m
+    input_series:
+      # 1 req/s; every request lands between 1.2s and 5s.
+      - series: 'traefik_service_request_duration_seconds_bucket{service="game-server-svc@docker",le="0.1"}'
+        values: '0x30'
+      - series: 'traefik_service_request_duration_seconds_bucket{service="game-server-svc@docker",le="0.3"}'
+        values: '0x30'
+      - series: 'traefik_service_request_duration_seconds_bucket{service="game-server-svc@docker",le="1.2"}'
+        values: '0x30'
+      - series: 'traefik_service_request_duration_seconds_bucket{service="game-server-svc@docker",le="5"}'
+        values: '0+60x30'
+      - series: 'traefik_service_request_duration_seconds_bucket{service="game-server-svc@docker",le="+Inf"}'
+        values: '0+60x30'
+      - series: 'traefik_service_request_duration_seconds_count{service="game-server-svc@docker"}'
+        values: '0+60x30'
+      # WebSocket connections count as long requests and are left out.
+      - series: 'traefik_service_request_duration_seconds_bucket{service="ws-gateway-svc@docker",le="5"}'
+        values: '0x30'
+      - series: 'traefik_service_request_duration_seconds_bucket{service="ws-gateway-svc@docker",le="+Inf"}'
+        values: '0+60x30'
+      - series: 'traefik_service_request_duration_seconds_count{service="ws-gateway-svc@docker"}'
+        values: '0+60x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HTTPLatencyHigh
+      - eval_time: 25m
+        alertname: HTTPLatencyHigh
+        exp_alerts:
+          - exp_labels: {severity: warning, service: "game-server-svc@docker"}
+            exp_annotations:
+              description: "The 95th percentile of request duration through Traefik to game-server-svc@docker has been above 2s for 15 minutes (at least 0.1 req/s)."
+              runbook: "Check the Backend dashboard latency panels, then slow traces in Tempo for the service. Database pool saturation (DBPoolSaturated) and a slow dependency are the usual causes."
+              summary: "game-server-svc@docker p95 latency is 4.81s"

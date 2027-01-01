@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations check-alerts smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -192,6 +192,12 @@ bench-bots:
 # Requires only Docker. Same check as the "DB migration chain" CI job.
 check-migrations:
 	@bash scripts/check-migrations.sh
+
+# Check the Prometheus config and alert rules, run the rule unit tests and
+# check the Alertmanager config, with promtool and amtool from pinned
+# images (needs Docker). CI runs it in the Alert rules job.
+check-alerts:
+	@bash scripts/check-alerts.sh
 
 # Verify Traefik routes reach the correct services.
 # Requires: make up-app first.

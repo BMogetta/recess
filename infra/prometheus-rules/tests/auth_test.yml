@@ -1,0 +1,40 @@
+# promtool unit tests for the recess-auth group (../auth.yml).
+rule_files:
+  - ../auth.yml
+evaluation_interval: 1m
+tests:
+  - name: signing failures
+    interval: 1m
+    input_series:
+      - series: 'recess_auth_token_signings_total{job="auth-service",instance="auth-service:8081",result="ok"}'
+        values: '0+5x20'
+      - series: 'recess_auth_token_signings_total{job="auth-service",instance="auth-service:8081",result="failed"}'
+        values: '0 0 0+2x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: AuthTokenSigningFailing
+      - eval_time: 12m
+        alertname: AuthTokenSigningFailing
+        exp_alerts:
+          - exp_labels: {severity: critical, service: auth-service}
+            exp_annotations:
+              description: "10 signatures failed or were refused in the last 5m. Check that OpenBao is up and unsealed, that auth-service's OpenBao token can read and sign with the transit key, and that a key version is in JWT_PUBLIC_KEYS (auth-service logs carry the error)."
+              runbook: "docs/security.md, Signing in OpenBao transit. Alertmanager holds this alert back while AuthTokenSignerUnavailable fires: fix that one first."
+              summary: "auth-service cannot sign access tokens: sign-in and refresh are failing"
+
+  - name: signer unavailable
+    interval: 1m
+    input_series:
+      - series: 'recess_auth_signer_available{job="auth-service",instance="auth-service:8081"}'
+        values: '1 0x10'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: AuthTokenSignerUnavailable
+      - eval_time: 6m
+        alertname: AuthTokenSignerUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical, service: auth-service, job: auth-service, instance: "auth-service:8081"}
+            exp_annotations:
+              description: "The background check of the OpenBao transit key has failed for 3m on auth-service:8081. Check that OpenBao is up and unsealed, that auth-service's OpenBao token can read the transit key, and that a key version is in JWT_PUBLIC_KEYS (auth-service logs carry the error)."
+              runbook: "docs/security.md, Signing in OpenBao transit: unseal OpenBao or fix the auth-service token policy, then watch the gauge return to 1."
+              summary: "auth-service cannot reach a signing key in OpenBao: the next sign-in and refresh will fail"

@@ -1,0 +1,63 @@
+# Local alert rules for HTTP errors and latency. Traefik sees every request
+# from the frontend (traefik_service_*, label `service` is the Traefik
+# service); game-server also counts its own (recess_http_requests_total).
+# Thresholds and runbooks: docs/infrastructure/alerts.md. Check with
+# `make check-alerts`.
+groups:
+  - name: recess-http
+    rules:
+      # More than 5% of a service's responses are 5xx for 10 minutes. The
+      # traffic floor (0.1 req/s, 6 per minute) keeps one failed request on
+      # an idle stack from reading as a 100% error rate.
+      - alert: HTTPErrorRateHigh
+        expr: |
+          (
+            sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m]))
+              / sum by (service) (rate(traefik_service_requests_total[5m]))
+          ) > 0.05
+          and sum by (service) (rate(traefik_service_requests_total[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} answers {{ $value | humanizePercentage }} of requests with 5xx"
+          description: "Traefik counted more than 5% 5xx responses from {{ $labels.service }} for 10 minutes (at least 0.1 req/s). 502 and 504 come from Traefik itself: no healthy backend or a backend timeout."
+          runbook: "Open the Backend dashboard for the service, then its logs and traces in Grafana for the failing route. A 503 signing_unavailable from auth-service is covered by AuthTokenSigningFailing."
+
+      # Same check on game-server's own counter, which labels the route.
+      # It also sees requests that do not pass through Traefik.
+      - alert: ServiceHTTPErrorRateHigh
+        expr: |
+          (
+            sum by (job) (rate(recess_http_requests_total{status=~"5.."}[5m]))
+              / sum by (job) (rate(recess_http_requests_total[5m]))
+          ) > 0.05
+          and sum by (job) (rate(recess_http_requests_total[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} answers {{ $value | humanizePercentage }} of its requests with 5xx"
+          description: "recess_http_requests_total shows more than 5% 5xx responses from {{ $labels.job }} for 10 minutes (at least 0.1 req/s)."
+          runbook: "Find the failing route with sum by (route, status) (rate(recess_http_requests_total{job=\"{{ $labels.job }}\",status=~\"5..\"}[5m])), then read the service logs and traces for it."
+
+      # p95 above 2s for 15 minutes with real traffic. Traefik's default
+      # buckets are 0.1, 0.3, 1.2 and 5s, so the estimate sits between 1.2s
+      # and 5s: the alert means a real share of requests take seconds.
+      # WebSocket upgrades (ws-gateway) and other long-lived streams
+      # (Grafana live, Unleash, the collector) count their whole connection
+      # as the request duration and are left out.
+      - alert: HTTPLatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (service, le) (rate(traefik_service_request_duration_seconds_bucket{service!~".*(ws-gateway|grafana|unleash|otel-collector).*"}[5m]))
+          ) > 2
+          and sum by (service) (rate(traefik_service_request_duration_seconds_count{service!~".*(ws-gateway|grafana|unleash|otel-collector).*"}[5m])) > 0.1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} p95 latency is {{ $value | humanizeDuration }}"
+          description: "The 95th percentile of request duration through Traefik to {{ $labels.service }} has been above 2s for 15 minutes (at least 0.1 req/s)."
+          runbook: "Check the Backend dashboard latency panels, then slow traces in Tempo for the service. Database pool saturation (DBPoolSaturated) and a slow dependency are the usual causes."

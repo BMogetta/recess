@@ -1,0 +1,69 @@
+# promtool unit tests for the recess-asynq-failures group (../asynq-failures.yml).
+rule_files:
+  - ../asynq-failures.yml
+evaluation_interval: 1m
+tests:
+  - name: retry backlog
+    interval: 1m
+    input_series:
+      # Two replicas report the same cluster-wide value.
+      - series: 'recess_asynq_queue_size{job="game-server",instance="game-server-1:8080",queue="game",state="retry"}'
+        values: '10 80x30'
+      - series: 'recess_asynq_queue_size{job="game-server",instance="game-server-2:8080",queue="game",state="retry"}'
+        values: '10 80x30'
+      - series: 'recess_asynq_queue_size{job="match-service",instance="match-service:8087",queue="match",state="retry"}'
+        values: '3x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AsynqRetryBacklog
+      - eval_time: 20m
+        alertname: AsynqRetryBacklog
+        exp_alerts:
+          - exp_labels: {severity: warning, service: game-server, job: game-server, queue: game}
+            exp_annotations:
+              description: "More than 50 tasks of queue game (game-server) have been in the retry state for 15 minutes: a handler keeps failing."
+              runbook: "Read the game-server logs for the failing task type, or list the tasks with asynq task ls --queue=game --state=retry (or Asynqmon). Fix the handler; the retries then drain on their own."
+              summary: "Asynq queue game has 80 tasks waiting for a retry"
+
+  - name: failing tasks
+    interval: 1m
+    input_series:
+      # 4 tasks a minute, half of them fail.
+      - series: 'recess_asynq_tasks_processed_total{job="notification-service",instance="notification-service:8086",queue="notification"}'
+        values: '0+4x40'
+      - series: 'recess_asynq_tasks_failed_total{job="notification-service",instance="notification-service:8086",queue="notification"}'
+        values: '0+2x40'
+      # Every task fails, but only 2 in 15 minutes.
+      - series: 'recess_asynq_tasks_processed_total{job="user-service",instance="user-service:8082",queue="user"}'
+        values: '0 0 1 1 1 1 1 1 1 1 2x30'
+      - series: 'recess_asynq_tasks_failed_total{job="user-service",instance="user-service:8082",queue="user"}'
+        values: '0 0 1 1 1 1 1 1 1 1 2x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: AsynqTasksFailing
+        exp_alerts:
+          - exp_labels: {severity: warning, service: notification-service, job: notification-service, queue: notification}
+            exp_annotations:
+              description: "More than 25% of the handler runs on queue notification (notification-service) returned an error over the last 15 minutes, with at least 5 failures."
+              runbook: "Read the notification-service logs and error traces for the task type. Failed tasks are retried and, after their last attempt, archived (Dead letters tab in the admin panel)."
+              summary: "50% of Asynq tasks on notification fail"
+
+  - name: paused queue
+    interval: 1m
+    input_series:
+      - series: 'recess_asynq_queue_paused{job="match-service",instance="match-service:8087",queue="match"}'
+        values: '0 1x30'
+      # Paused for a few minutes, then resumed.
+      - series: 'recess_asynq_queue_paused{job="game-server",instance="game-server:8080",queue="game"}'
+        values: '0 1 1 1 0x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: AsynqQueuePaused
+      - eval_time: 20m
+        alertname: AsynqQueuePaused
+        exp_alerts:
+          - exp_labels: {severity: warning, service: match-service, job: match-service, queue: match}
+            exp_annotations:
+              description: "Queue match (match-service) is paused: no task on it runs until it is resumed."
+              runbook: "If nobody paused it on purpose, resume it with asynq queue unpause match (or Asynqmon)."
+              summary: "Asynq queue match has been paused for 15m"

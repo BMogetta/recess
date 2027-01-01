@@ -73,6 +73,11 @@ CI_ONLY_GROUPS = {
         "frontend/package.json", "frontend/package-lock.json", "scripts/gen-schema-zod.mjs",
         "Makefile", ".github/workflows/ci.yml",
     ],
+    # The Alert rules job validates these with scripts/check-alerts.sh.
+    "alert-rules": [
+        "infra/prometheus.yaml", "infra/prometheus-rules/**", "infra/alertmanager/**",
+        "scripts/check-alerts.sh", ".github/workflows/ci.yml",
+    ],
 }
 
 GROUP_RE = re.compile(r"^([A-Za-z0-9_.-]+):\s*$")

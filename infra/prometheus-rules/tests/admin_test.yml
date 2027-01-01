@@ -1,0 +1,20 @@
+# promtool unit tests for the recess-admin group (../admin.yml).
+rule_files:
+  - ../admin.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'recess_admin_action_rate_limited_total{service="user-service",action="ban",job="user-service",instance="user-service:8082"}'
+        values: '0 0 0 1 1 1'
+      - series: 'recess_admin_action_rate_limited_total{service="user-service",action="mute",job="user-service",instance="user-service:8082"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AdminActionRateLimited
+        exp_alerts:
+          - exp_labels: {severity: warning, service: user-service, action: ban}
+            exp_annotations:
+              description: "1 refusals in the last 15m. Check the admin audit log for the actor and whether the burst was legitimate."
+              runbook: "Find the actor in the admin audit log. A runaway script or a compromised admin account: revoke its sessions. A legitimate burst: raise the budget (docs/security.md, Rate Limiting)."
+              summary: "user-service refused ban admin actions over the per-admin rate limit"

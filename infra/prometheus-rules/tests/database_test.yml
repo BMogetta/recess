@@ -1,0 +1,51 @@
+# promtool unit tests for the recess-database group (../database.yml).
+rule_files:
+  - ../database.yml
+evaluation_interval: 1m
+tests:
+  - name: pool saturated
+    interval: 1m
+    input_series:
+      - series: 'otel_pgxpool_acquired_connections{job="otel-collector",instance="otel-collector:8889",service_name="game-server",db_client_connection_pool_name="postgres:5432/recess",db_system_name="postgresql"}'
+        values: '5 19x20'
+      - series: 'otel_pgxpool_max_connections{job="otel-collector",instance="otel-collector:8889",service_name="game-server",db_client_connection_pool_name="postgres:5432/recess",db_system_name="postgresql"}'
+        values: '20x20'
+      # Half used: fine.
+      - series: 'otel_pgxpool_acquired_connections{job="otel-collector",instance="otel-collector:8889",service_name="chat-service",db_client_connection_pool_name="postgres:5432/recess",db_system_name="postgresql"}'
+        values: '10x20'
+      - series: 'otel_pgxpool_max_connections{job="otel-collector",instance="otel-collector:8889",service_name="chat-service",db_client_connection_pool_name="postgres:5432/recess",db_system_name="postgresql"}'
+        values: '20x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DBPoolSaturated
+      - eval_time: 15m
+        alertname: DBPoolSaturated
+        exp_alerts:
+          - exp_labels: {severity: warning, service: game-server, service_name: game-server, db_client_connection_pool_name: "postgres:5432/recess"}
+            exp_annotations:
+              description: "More than 90% of the connections of pool postgres:5432/recess have been in use for 10 minutes. Queries wait for a connection and requests slow down."
+              runbook: "Look for slow or stuck queries (pg_stat_activity, docs/database-performance.md) and long transactions. Raise the pool size only once the queries are known to be healthy."
+              summary: "game-server uses 95% of its Postgres pool"
+
+  - name: acquires wait
+    interval: 1m
+    input_series:
+      # 5 acquires/s, 4 of them on an empty pool.
+      - series: 'otel_pgxpool_acquires_total{job="otel-collector",service_name="user-service",db_client_connection_pool_name="postgres:5432/recess"}'
+        values: '0+300x30'
+      - series: 'otel_pgxpool_empty_acquire_total{job="otel-collector",service_name="user-service",db_client_connection_pool_name="postgres:5432/recess"}'
+        values: '0+240x30'
+      # Every acquire waits, but under 1 acquire/s.
+      - series: 'otel_pgxpool_acquires_total{job="otel-collector",service_name="rating-service",db_client_connection_pool_name="postgres:5432/recess"}'
+        values: '0+30x30'
+      - series: 'otel_pgxpool_empty_acquire_total{job="otel-collector",service_name="rating-service",db_client_connection_pool_name="postgres:5432/recess"}'
+        values: '0+30x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DBPoolAcquireWaiting
+        exp_alerts:
+          - exp_labels: {severity: warning, service: user-service, service_name: user-service}
+            exp_annotations:
+              description: "For 10 minutes more than half of the connection acquires of user-service found the pool empty and waited for a connection to be released or opened."
+              runbook: "Same causes as DBPoolSaturated: slow queries or long transactions holding connections. Check pg_stat_activity and the service's slowest traces."
+              summary: "user-service: 80% of Postgres pool acquires wait for a connection"

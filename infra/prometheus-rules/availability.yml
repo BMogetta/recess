@@ -1,0 +1,20 @@
+# Local alert rules for scrape target availability. Every service, Traefik
+# and the OTel Collector are scraped by Prometheus (infra/prometheus.yaml), so
+# `up` is the one signal that covers them all. Thresholds and runbooks:
+# docs/infrastructure/alerts.md. Check with `make check-alerts`.
+groups:
+  - name: recess-availability
+    rules:
+      # A failed scrape means the process is down, restarting or unreachable
+      # from Prometheus. Five minutes rides out a container restart or a
+      # rolling deploy (a new replica answers within seconds).
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: critical
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "{{ $labels.job }} target {{ $labels.instance }} has been down for 5m"
+          description: "Prometheus could not scrape {{ $labels.instance }} (job {{ $labels.job }}) for 5 minutes: the process is down, crash looping or unreachable."
+          runbook: "Check the container or pod status and its last logs (docker compose ps and logs, or kubectl describe and logs). A crash loop usually names a missing dependency or config value in its last log lines."
