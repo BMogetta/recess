@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	streamPlayerBanned = "player.banned"
+	streamPlayerBanned = sharedevents.StreamPlayerBanned
 	consumerGroup      = "match-service"
 	dedupeKeyPrefix    = "dedup:match-service:"
 	dedupeTTL          = 24 * time.Hour

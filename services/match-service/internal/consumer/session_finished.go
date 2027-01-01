@@ -14,7 +14,7 @@ import (
 	"github.com/recess/shared/streams"
 )
 
-const streamGameSessionFinished = "game.session.finished"
+const streamGameSessionFinished = sharedevents.StreamGameSessionFinished
 
 // SessionClearer releases the in-session queue guard of a finished session
 // and keeps the players' no-show count.

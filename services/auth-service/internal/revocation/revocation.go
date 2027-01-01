@@ -19,7 +19,7 @@ import (
 )
 
 // ChannelSessionRevoked is the Pub/Sub channel ws-gateway subscribes to.
-const ChannelSessionRevoked = "player.session.revoked"
+const ChannelSessionRevoked = sharedevents.ChannelPlayerSessionRevoked
 
 // Announcer writes the denylist and publishes player.session.revoked.
 type Announcer struct {

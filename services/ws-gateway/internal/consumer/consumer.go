@@ -53,8 +53,8 @@ import (
 )
 
 const (
-	channelSessionRevoked = "player.session.revoked"
-	channelBroadcastSent  = "admin.broadcast.sent"
+	channelSessionRevoked = sharedevents.ChannelPlayerSessionRevoked
+	channelBroadcastSent  = sharedevents.ChannelAdminBroadcastSent
 
 	messagingSystem = "redis_pubsub"
 )

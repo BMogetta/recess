@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -64,14 +63,14 @@ func (p *Publisher) RelayTasks(ctx context.Context, ids ...uuid.UUID) {
 
 // PublishRoomEvent publishes an event to ws:room:{roomID}.
 func (p *Publisher) PublishRoomEvent(ctx context.Context, roomID uuid.UUID, typ eventType, payload any) {
-	p.publish(ctx, fmt.Sprintf("ws:room:%s", roomID), typ, payload, true)
+	p.publish(ctx, sharedws.RoomChannelKey(roomID), typ, payload, true)
 }
 
 // PublishPlayerEvent publishes an event to ws:player:{playerID}. Player
 // channels carry the raw event: ws-gateway forwards them to the client as is,
 // so an envelope would reach the client without a top-level type.
 func (p *Publisher) PublishPlayerEvent(ctx context.Context, playerID uuid.UUID, typ eventType, payload any) {
-	p.publish(ctx, fmt.Sprintf("ws:player:%s", playerID), typ, payload, false)
+	p.publish(ctx, sharedws.PlayerChannelKey(playerID), typ, payload, false)
 }
 
 // publish PUBLISHes the event with the caller's trace context. Room channels

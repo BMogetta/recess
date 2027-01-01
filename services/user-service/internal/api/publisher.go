@@ -21,22 +21,22 @@ import (
 )
 
 const (
-	channelPlayerUnbanned = "player.unbanned"
-	channelSessionRevoked = "player.session.revoked"
-	channelBroadcastSent  = "admin.broadcast.sent"
+	channelPlayerUnbanned = events.ChannelPlayerUnbanned
+	channelSessionRevoked = events.ChannelPlayerSessionRevoked
+	channelBroadcastSent  = events.ChannelAdminBroadcastSent
 
 	// streamPlayerBanned is the Streams stream name. Migrated from Pub/Sub
 	// in P3.6 Phase 2 so auth/match/notification can scale horizontally.
-	streamPlayerBanned = "player.banned"
+	streamPlayerBanned = events.StreamPlayerBanned
 
 	// QueueNotification is the Asynq queue carrying notification-service
 	// tasks (friendship.*, achievement.unlocked). Migrated from Pub/Sub
 	// in P3.6 Phase 3b.
-	QueueNotification = "notification"
+	QueueNotification = events.QueueNotification
 
-	TaskFriendshipRequested = "notification:friendship-requested"
-	TaskFriendshipAccepted  = "notification:friendship-accepted"
-	TaskAchievementUnlocked = "notification:achievement-unlocked"
+	TaskFriendshipRequested = events.TaskFriendshipRequested
+	TaskFriendshipAccepted  = events.TaskFriendshipAccepted
+	TaskAchievementUnlocked = events.TaskAchievementUnlocked
 )
 
 // Publisher publishes user-service domain events. Routing per event:

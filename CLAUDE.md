@@ -167,7 +167,7 @@ All traffic from the frontend goes through **Traefik** (reverse proxy). There is
 
 - **REST/JSON** — frontend ↔ services only, never service-to-service.
 
-All async events carry an `event_id` UUID for idempotency. Event structs live in `shared/events/`. See `shared/contracts.md` for the complete contract map and versioning rules.
+All async events carry an `event_id` UUID for idempotency. Event structs live in `shared/events/`, and so do the stream, channel, queue and task names (`names.go`): producers and consumers both use those constants (or the `shared/ws` key helpers), never a literal; `TestNamesAreNotSpelledAsLiterals` fails otherwise. See `shared/contracts.md` for the complete contract map and versioning rules.
 
 ### Shared Module (`shared/`)
 

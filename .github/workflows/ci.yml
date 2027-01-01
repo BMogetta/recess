@@ -152,6 +152,10 @@ jobs:
           cache: true
       - name: Check the schema consumers map matches the code
         run: go test -count=1 -run TestSchemaConsumers ./shared/schemas
+      # Also a scan of every service's Go code, so it runs here on any Go
+      # change rather than only when shared/ changes.
+      - name: Check no service spells an event, channel or task name
+        run: go test -count=1 -run TestNamesAreNotSpelledAsLiterals ./shared/events
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22

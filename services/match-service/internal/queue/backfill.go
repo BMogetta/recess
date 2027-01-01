@@ -66,6 +66,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
+	sharedevents "github.com/recess/shared/events"
 	ratingv1 "github.com/recess/shared/proto/rating/v1"
 	sharedws "github.com/recess/shared/ws"
 	"github.com/redis/go-redis/v9"
@@ -86,11 +87,11 @@ const (
 
 	// QueueBotActivatePrefix prefixes the per-bot Asynq queue carrying that
 	// bot's activation tasks. The full name is BotActivateQueue(botID).
-	QueueBotActivatePrefix = "bot-activate:"
+	QueueBotActivatePrefix = sharedevents.QueueBotActivatePrefix
 
 	// taskTypeBotActivatePrefix is the literal prefix all bot-activate task
 	// types share. The full type is taskTypeBotActivatePrefix + botID.
-	taskTypeBotActivatePrefix = "bot:activate:"
+	taskTypeBotActivatePrefix = sharedevents.TaskBotActivatePrefix
 
 	// keyBackfillPair prefixes the STRING bot ID -> human ID written when a
 	// bot is reserved for a human. The matchmaking tick pairs the two
@@ -161,14 +162,11 @@ func (s *Service) SetBackfillConfig(cfg BackfillConfig) {
 // Scan
 // ---------------------------------------------------------------------------
 
-// activatePayload is the body of a bot activation task. HumanID and IssuedAt
-// let bot-runner drop an activation that outlived its reason (for example
-// one left pending while the runner was down).
-type activatePayload struct {
-	PlayerID string    `json:"player_id"`
-	HumanID  string    `json:"human_id"`
-	IssuedAt time.Time `json:"issued_at"`
-}
+// activatePayload is the body of a bot activation task, shared with
+// bot-runner. HumanID and IssuedAt let bot-runner drop an activation that
+// outlived its reason (for example one left pending while the runner was
+// down).
+type activatePayload = sharedevents.BotActivate
 
 // BackfillScan reserves a bot for every queued human who has waited past the
 // threshold and has no acceptable human opponent in the queue right now, so

@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	streamGameSessionFinished = "game.session.finished"
+	streamGameSessionFinished = events.StreamGameSessionFinished
 	consumerGroup             = "user-service"
 )
 
