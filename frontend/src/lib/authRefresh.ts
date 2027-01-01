@@ -16,11 +16,14 @@
  *    starting in the same instant both refresh and rely on the grace window.
  * 3. Neither: in-tab dedupe only.
  *
- * Signing outage: auth-service answers 503 signing_unavailable while it
- * cannot sign tokens. The refresh token is still valid then (the server
- * checks before rotating), so the player is not signed out: this module
- * marks signing as unavailable, tells its listeners, and retries the refresh
- * with capped exponential backoff until it succeeds or really fails.
+ * Transient failures: only 401 and 403 from /auth/refresh mean the session
+ * is gone. Anything else (503 signing_unavailable while auth-service cannot
+ * sign tokens, another 5xx during a rollout, a network error or a timeout)
+ * leaves the refresh token valid, because the server signs and checks
+ * everything before it rotates the token. The player is not signed out
+ * then: this module marks refresh as unavailable, tells its listeners, and
+ * retries the refresh with capped exponential backoff until it succeeds or
+ * really fails.
  */
 
 const LOCK_NAME = 'recess-auth-refresh'
@@ -39,9 +42,9 @@ const PEER_WAIT_MS = 10_000
  */
 const REFRESH_TIMEOUT_MS = 10_000
 
-/** First retry delay after a signing_unavailable answer. */
+/** First retry delay after a transient refresh failure. */
 const SIGNING_RETRY_BASE_MS = 5000
-/** Backoff cap for signing retries. */
+/** Backoff cap for refresh retries. */
 const SIGNING_RETRY_MAX_MS = 60_000
 /** Retry delays are shortened by up to this share, at random, so tabs and players spread out. */
 const SIGNING_RETRY_JITTER = 0.3
@@ -50,14 +53,17 @@ const SIGNING_RETRY_JITTER = 0.3
 export const SIGNING_UNAVAILABLE = 'signing_unavailable'
 
 /**
- * Outcome of a refresh: ok (valid access token now), unavailable (auth-service
- * cannot sign right now, the session is intact) or failed (signed out).
+ * Outcome of a refresh: ok (valid access token now), unavailable (the
+ * refresh could not complete right now, for example a signing outage, a 5xx
+ * or a network error; the session is intact) or failed (signed out: 401 or
+ * 403).
  */
 export type RefreshResult = 'ok' | 'unavailable' | 'failed'
 
 /**
- * Signing status changes: unavailable when a refresh meets a signing outage,
- * recovered when a later refresh succeeds, signed_out when it fails for good.
+ * Refresh status changes: unavailable when a refresh meets a transient
+ * failure, recovered when a later refresh succeeds, signed_out when it fails
+ * for good.
  */
 export type SigningEvent = 'unavailable' | 'recovered' | 'signed_out'
 
@@ -139,16 +145,15 @@ function recentPeerSuccess(startedAt: number): boolean {
   return false
 }
 
-async function isSigningUnavailable503(res: Response): Promise<boolean> {
-  if (res.status !== 503) return false
-  const body = (await res.json().catch(() => null)) as { error?: unknown } | null
-  return body?.error === SIGNING_UNAVAILABLE
+/** Only these answers mean the session is gone; any other failure is retried. */
+function isSessionLost(status: number): boolean {
+  return status === 401 || status === 403
 }
 
 async function postRefresh(): Promise<RefreshResult> {
   const ch = getChannel()
   ch?.postMessage({ type: 'refreshing' } satisfies AuthMessage)
-  let result: RefreshResult = 'failed'
+  let result: RefreshResult
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS)
   try {
@@ -158,9 +163,12 @@ async function postRefresh(): Promise<RefreshResult> {
       signal: abort.signal,
     })
     if (res.ok) result = 'ok'
-    else if (await isSigningUnavailable503(res)) result = 'unavailable'
+    else if (isSessionLost(res.status)) result = 'failed'
+    else result = 'unavailable'
   } catch {
-    result = 'failed'
+    // Network error or timeout: the request may not have reached the
+    // server, and the refresh token is still valid either way.
+    result = 'unavailable'
   } finally {
     clearTimeout(timer)
   }
@@ -237,7 +245,7 @@ function trackSigning(result: RefreshResult) {
   emitSigning(result === 'ok' ? 'recovered' : 'signed_out')
 }
 
-/** True while auth-service cannot sign tokens and a retry is pending. */
+/** True while refresh cannot complete (signing outage, 5xx, network) and a retry is pending. */
 export function isSigningUnavailable(): boolean {
   return signingUnavailable
 }

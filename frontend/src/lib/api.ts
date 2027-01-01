@@ -405,7 +405,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
             res = await doFetch()
             span.setAttribute('http.status_code', res.status)
           } else if (refreshed === 'unavailable') {
-            // Signing is down but the session is intact: fail this call
+            // Refresh cannot complete right now (signing outage, 5xx,
+            // network error) but the session is intact: fail this call
             // without signing the player out. authRefresh retries in the
             // background and the app shows a notice meanwhile.
             span.setStatus({ code: SpanStatusCode.ERROR, message: SIGNING_UNAVAILABLE })

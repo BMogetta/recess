@@ -147,22 +147,23 @@ succeeded in the last 10 s and otherwise reads the key, and it refuses when
 OpenBao is down or sealed, the token cannot read the key, the key is not
 `ed25519`, or no version is in `JWT_PUBLIC_KEYS`. A refused sign-in starts no
 session family. A refused refresh leaves the refresh token unexchanged and
-valid for a retry: rotating first and then failing to sign would leave the
-client with an already exchanged token, which revokes the family once the
-grace window is over. OpenBao failing after the check passed (inside the 10 s
+valid for a retry. OpenBao failing after the check passed (inside the 10 s
 window, or a token that can still read the key but no longer sign) still
-answers `signing_unavailable`; the refresh token is then already rotated, and
-a retry with it inside the 10 s grace window gets the new pair, while a
-sign-in leaves an unused family behind that expires on its own.
+answers `signing_unavailable` and changes nothing either: refresh signs the
+new access token before it rotates the refresh token (see "Refresh token
+families"), so the same token works on a retry whenever it comes. A sign-in
+that fails to sign leaves an unused family behind that expires on its own.
 
-In the browser, a silent refresh that gets `signing_unavailable` does not sign
-the player out (`frontend/src/lib/authRefresh.ts`): the call that needed it
-fails with that code, a toast says sign-in is temporarily unavailable, and the
-refresh is retried with capped exponential backoff (5 s doubling to 60 s,
-with jitter; the first retry lands inside the 10 s grace window). The gateway
-socket waits for that retry instead of spending its reconnect attempts. A
-successful retry toasts that sign-in is back; a refused one sends the player
-to `/login`. When the outage hits the first load, the login page explains it
+In the browser, a silent refresh that fails for a transient reason does not
+sign the player out (`frontend/src/lib/authRefresh.ts`): only 401 and 403
+from `/auth/refresh` mean the session is gone. `signing_unavailable`, any
+other 5xx (a rollout, a database error), a network error and the 10 s client
+timeout all leave the refresh token valid, so the call that needed the
+refresh fails with 503, a toast says sign-in is temporarily unavailable, and
+the refresh is retried with capped exponential backoff (5 s doubling to 60 s,
+with jitter). The gateway socket waits for that retry instead of spending its
+reconnect attempts. A successful retry toasts that sign-in is back; a refused
+one (401 or 403) sends the player to `/login`. When the outage hits the first load, the login page explains it
 and returns to the app once a retry succeeds. The GitHub callback's
 `/?error=signing_unavailable` shows the same message on the login page
 (`requireAuth` keeps the known sign-in error codes on its redirect there).
@@ -307,6 +308,18 @@ covers a request that was in flight when another one rotated the cookie. The
 successor token is derived from the presented one with an HMAC keyed by the
 refresh key, so no refresh token is ever stored in clear. Concurrent
 refreshes of one family are serialized on the family row.
+
+Refresh does everything that can fail for a transient reason before it
+rotates: it looks up the token's family, checks the ban, re-reads the player
+and signs the new access token, and only then exchanges the refresh token.
+The rotation is the last step that can fail, in its own transaction. A
+failure before it (signing, a database error) answers 503 or 500, leaves the
+cookies alone and the token unexchanged, so a retry with the same token after
+any delay succeeds; presenting an exchanged token again after the grace
+window is reuse, so rotating first would turn a transient failure into a
+revoked family. Only a missing token, an inactive family, reuse, a ban or a
+deleted player answer 401/403 and clear the cookies. `/auth/me` likewise
+answers 404 only for a missing player and 500 for a database error.
 
 auth-service prunes hourly (every replica, idempotent): families revoked or
 expired more than 7 days ago are deleted with their tokens, and so are

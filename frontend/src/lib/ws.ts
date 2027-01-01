@@ -508,8 +508,9 @@ export class GatewaySocket {
     const refreshed = await refreshSessionResult()
     if (this.closed) return
     if (refreshed === 'unavailable') {
-      // Signing is down but the session is intact: wait for authRefresh's
-      // background retries instead of spending reconnect attempts.
+      // Refresh cannot complete right now (signing outage, 5xx, network
+      // error) but the session is intact: wait for authRefresh's background
+      // retries instead of spending reconnect attempts.
       this.authRetries--
       this.waitForSigning()
       return

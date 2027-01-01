@@ -210,6 +210,32 @@ func (s *Store) CreateFamily(ctx context.Context, params handler.CreateSessionPa
 	return sessionID, nil
 }
 
+// FindRefreshFamily returns the family of a refresh token without locking
+// or changing it. refresh_tokens rows never move to another family, so the
+// answer still holds when RotateRefreshToken runs.
+func (s *Store) FindRefreshFamily(ctx context.Context, tokenHash []byte) (handler.RefreshFamily, error) {
+	var (
+		fam    handler.RefreshFamily
+		active bool
+	)
+	err := s.pool.QueryRow(ctx,
+		`SELECT s.id, s.player_id, s.revoked_at IS NULL AND s.expires_at > NOW()
+		 FROM refresh_tokens t JOIN player_sessions s ON s.id = t.session_id
+		 WHERE t.token_hash = $1`,
+		tokenHash,
+	).Scan(&fam.SessionID, &fam.PlayerID, &active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return handler.RefreshFamily{}, handler.ErrRefreshTokenUnknown
+	}
+	if err != nil {
+		return handler.RefreshFamily{}, fmt.Errorf("find refresh family: %w", err)
+	}
+	if !active {
+		return handler.RefreshFamily{}, handler.ErrFamilyInactive
+	}
+	return fam, nil
+}
+
 // RotateRefreshToken exchanges a refresh token. The family row is locked for
 // the whole exchange, so concurrent refreshes of one family run one after
 // the other and each sees the previous one's result.
@@ -428,6 +454,9 @@ func (s *Store) GetPlayer(ctx context.Context, id uuid.UUID) (handler.Player, er
 		`SELECT id, username, role, is_bot FROM players WHERE id = $1 AND deleted_at IS NULL`,
 		id,
 	).Scan(&p.ID, &p.Username, &role, &p.IsBot)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, handler.ErrPlayerNotFound
+	}
 	if err != nil {
 		return p, fmt.Errorf("get player: %w", err)
 	}

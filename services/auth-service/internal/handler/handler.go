@@ -27,10 +27,15 @@ import (
 type Store interface {
 	IsEmailAllowed(ctx context.Context, email string) (bool, error)
 	UpsertOAuthIdentity(ctx context.Context, params UpsertOAuthParams) (OAuthIdentity, error)
+	// GetPlayer returns ErrPlayerNotFound when no live player has that ID.
 	GetPlayer(ctx context.Context, id uuid.UUID) (Player, error)
 	// CreateFamily starts a refresh token family (a player_sessions row)
 	// with its first refresh token and returns the family ID (sid).
 	CreateFamily(ctx context.Context, params CreateSessionParams) (uuid.UUID, error)
+	// FindRefreshFamily returns the family a refresh token belongs to,
+	// without changing anything. It returns ErrRefreshTokenUnknown or
+	// ErrFamilyInactive like RotateRefreshToken.
+	FindRefreshFamily(ctx context.Context, tokenHash []byte) (RefreshFamily, error)
 	// RotateRefreshToken exchanges a refresh token within its family. It
 	// returns ErrRefreshTokenUnknown or ErrFamilyInactive when the token
 	// cannot be exchanged, and revokes the family on reuse.
@@ -76,6 +81,10 @@ type Player struct {
 	Role     string    `json:"role"`
 	IsBot    bool      `json:"is_bot"`
 }
+
+// ErrPlayerNotFound means no live (not soft-deleted) player has the ID.
+// Any other GetPlayer error is a failure to read, not an answer.
+var ErrPlayerNotFound = errors.New("player not found")
 
 // Handler holds dependencies for all auth routes.
 type Handler struct {
@@ -376,9 +385,13 @@ func (h *Handler) HandleMe(w http.ResponseWriter, r *http.Request) {
 	}
 
 	player, err := h.store.GetPlayer(r.Context(), playerID)
+	if errors.Is(err, ErrPlayerNotFound) {
+		http.Error(w, "player not found", http.StatusNotFound)
+		return
+	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "auth: get player for /me", "player_id", playerID, "error", err)
-		http.Error(w, "player not found", http.StatusNotFound)
+		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
 
@@ -448,6 +461,14 @@ func (h *Handler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 // The one exception is the family's immediately previous token presented
 // within RefreshGraceWindow of its rotation, which gets the same new refresh
 // token again (a request that was in flight when another one rotated it).
+//
+// The access token is signed before the rotation: once rotated, the client
+// only holds the old token, and presenting it again after the grace window
+// revokes the family. Every failure before the rotation (signing, a
+// database error) leaves the refresh token unexchanged and the cookies in
+// place, so the client can retry later with the same token. Only an
+// unknown, inactive, reused or banned session answers 401/403 and clears
+// the cookies.
 func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(middleware.RefreshCookieName)
 	if err != nil || cookie.Value == "" {
@@ -456,34 +477,78 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	// The rotation below is final: if signing then failed, the client
-	// would keep the old refresh token, and presenting it again after the
-	// grace window revokes the family. A signer that depends on another
-	// service (OpenBao transit) is asked first, so a known outage answers
-	// 503 and leaves the refresh token valid for a retry. OpenBao failing
-	// between this check and the signature still answers 503 below, after
-	// the rotation: the client then has RefreshGraceWindow to retry with
-	// the same token.
+	// A signer that depends on another service (OpenBao transit) is asked
+	// first, so a known outage costs no database work.
 	if err := h.signerAvailable(ctx); err != nil {
 		slog.ErrorContext(ctx, "auth: token signer unavailable on refresh", "error", err)
 		writeSigningUnavailable(w)
 		return
 	}
+	oldHash := hashRefreshToken(cookie.Value)
+	fam, err := h.store.FindRefreshFamily(ctx, oldHash)
+	if errors.Is(err, ErrRefreshTokenUnknown) || errors.Is(err, ErrFamilyInactive) {
+		writeSessionExpired(w)
+		return
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: find refresh family", "error", err)
+		writeInternalError(w)
+		return
+	}
+
+	// A ban revokes every family through player.banned, but that is
+	// asynchronous: refuse here too.
+	banned, err := h.store.CheckActiveBan(ctx, fam.PlayerID)
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: check ban on refresh", "player_id", fam.PlayerID, "error", err)
+		writeInternalError(w)
+		return
+	}
+	if banned {
+		if revoked, err := h.store.RevokeFamily(ctx, fam.SessionID, fam.PlayerID, RevokeReasonBanned); err != nil {
+			slog.ErrorContext(ctx, "auth: revoke family of banned player", "session_id", fam.SessionID, "error", err)
+		} else if revoked {
+			h.announceRevoked(ctx, fam.PlayerID, []uuid.UUID{fam.SessionID}, RevokeReasonBanned)
+		}
+		authjwt.ClearAllCookies(w)
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "account banned"})
+		return
+	}
+
+	// The role and username are re-read so a refresh picks up changes.
+	player, err := h.store.GetPlayer(ctx, fam.PlayerID)
+	if errors.Is(err, ErrPlayerNotFound) {
+		authjwt.ClearAllCookies(w)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "player not found"})
+		return
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: get player on refresh", "player_id", fam.PlayerID, "error", err)
+		writeInternalError(w)
+		return
+	}
+
+	token, err := h.signToken(ctx, player, fam.SessionID)
+	if err != nil {
+		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
+		writeSigningUnavailable(w)
+		return
+	}
+
 	successor := successorToken(h.keys.Refresh, cookie.Value)
 	res, err := h.store.RotateRefreshToken(ctx, RotateParams{
-		OldHash:   hashRefreshToken(cookie.Value),
+		OldHash:   oldHash,
 		NewHash:   hashRefreshToken(successor),
 		Grace:     RefreshGraceWindow,
 		ExpiresAt: time.Now().Add(middleware.RefreshTTL),
 	})
 	if errors.Is(err, ErrRefreshTokenUnknown) || errors.Is(err, ErrFamilyInactive) {
-		authjwt.ClearAllCookies(w)
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session expired or revoked"})
+		writeSessionExpired(w)
 		return
 	}
 	if err != nil {
 		slog.ErrorContext(ctx, "auth: rotate refresh token", "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		writeInternalError(w)
 		return
 	}
 	if res.Outcome == RotateReused {
@@ -494,45 +559,24 @@ func (h *Handler) HandleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "refresh token reused"})
 		return
 	}
-
-	// A ban revokes every family through player.banned, but that is
-	// asynchronous: refuse here too.
-	banned, err := h.store.CheckActiveBan(ctx, res.PlayerID)
-	if err != nil {
-		slog.ErrorContext(ctx, "auth: check ban on refresh", "player_id", res.PlayerID, "error", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
-		return
-	}
-	if banned {
-		if revoked, err := h.store.RevokeFamily(ctx, res.SessionID, res.PlayerID, RevokeReasonBanned); err != nil {
-			slog.ErrorContext(ctx, "auth: revoke family of banned player", "session_id", res.SessionID, "error", err)
-		} else if revoked {
-			h.announceRevoked(ctx, res.PlayerID, []uuid.UUID{res.SessionID}, RevokeReasonBanned)
-		}
-		authjwt.ClearAllCookies(w)
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "account banned"})
-		return
-	}
-
-	// The role and username are re-read so a refresh picks up changes.
-	player, err := h.store.GetPlayer(ctx, res.PlayerID)
-	if err != nil {
-		slog.ErrorContext(ctx, "auth: get player on refresh", "player_id", res.PlayerID, "error", err)
-		authjwt.ClearAllCookies(w)
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "player not found"})
-		return
-	}
-
-	token, err := h.signToken(ctx, player, res.SessionID)
-	if err != nil {
-		slog.ErrorContext(ctx, "auth: sign token on refresh", "error", err)
-		writeSigningUnavailable(w)
-		return
-	}
-
+	// A token hash belongs to one family for good (refresh_tokens rows never
+	// change session_id), so res names the family the token was signed for.
 	authjwt.SetSessionCookie(w, token, h.secure)
 	authjwt.SetRefreshCookie(w, successor, h.secure)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// writeSessionExpired answers a refresh whose family is gone and clears the
+// cookies: signing in again is the only way back.
+func writeSessionExpired(w http.ResponseWriter) {
+	authjwt.ClearAllCookies(w)
+	writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "session expired or revoked"})
+}
+
+// writeInternalError answers a refresh that failed for a transient reason.
+// The cookies stay: the refresh token is still valid for a retry.
+func writeInternalError(w http.ResponseWriter) {
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
 }
 
 // announceRevoked tells the rest of the system that families are revoked.
