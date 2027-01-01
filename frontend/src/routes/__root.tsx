@@ -17,6 +17,7 @@ import alertsStyles from '@/features/system-status/topAlerts.module.css'
 import { auth, DEFAULT_SETTINGS, playerSettings, wsPlayerUrl } from '@/lib/api'
 import { getDeviceContextAttrs } from '@/lib/device'
 import { i18n } from '@/lib/i18n'
+import { loadSessionPlayer } from '@/lib/sessionBoot'
 import { clearCachedSettings, loadCachedSettings, saveCachedSettings } from '@/lib/settingsCache'
 import {
   cuesOf,
@@ -168,44 +169,46 @@ export const Route = createRootRoute({
     const { connectGateway } = useSocketStore.getState()
     const { hydrateSettings, setSettings } = useSettingsStore.getState()
 
-    try {
-      const p = await auth.me()
-      // Until this player's server settings arrive, show the ones cached for
-      // this player on this device, or the defaults: never another player's.
-      // Runs before the first render (the splash covers the wait), so there
-      // is no flash of default values.
-      if (useSettingsStore.getState().hydratedFor !== p.id) {
-        setSettings(loadCachedSettings(p.id) ?? DEFAULT_SETTINGS)
-        // Locales other than English load on demand: wait for the cached
-        // one here too, so the first render is already in that language.
-        const language = useSettingsStore.getState().settings.language
-        if (language) await i18n.loadLanguages(language).catch(() => {})
-      }
-      setPlayer(p)
-      connectGateway(wsPlayerUrl(p.id))
-
-      // Fetch fresh settings from the backend in the background.
-      // Non-fatal: cached or default values remain on failure, and changes
-      // stay local until a later load succeeds.
-      playerSettings
-        .get(p.id)
-        .then(raw => {
-          // Dropped when another player signed in while it was in flight.
-          if (useAppStore.getState().player?.id !== p.id) return
-          hydrateSettings(raw)
-          saveCachedSettings(p.id, useSettingsStore.getState().settings)
-        })
-        .catch(() => {})
-    } catch {
-      // A signing outage (503 signing_unavailable) lands here too: the login
-      // page explains it and returns to the app once a background retry works.
-      // Unauthenticated or network error — child routes with requireAuth
-      // will redirect to /login as expected.
+    // Retries transient failures, so an auth-service or network blip on
+    // load keeps the player signed in; null means there is no session.
+    const p = await loadSessionPlayer()
+    if (!p) {
+      // Child routes with requireAuth redirect to /login. A signing outage
+      // (503 signing_unavailable) lands here too: the login page explains it
+      // and returns to the app once a background retry works.
       setPlayer(null)
+      return
     }
+
+    // Until this player's server settings arrive, show the ones cached for
+    // this player on this device, or the defaults: never another player's.
+    // Runs before the first render (the splash covers the wait), so there
+    // is no flash of default values.
+    if (useSettingsStore.getState().hydratedFor !== p.id) {
+      setSettings(loadCachedSettings(p.id) ?? DEFAULT_SETTINGS)
+      // Locales other than English load on demand: wait for the cached
+      // one here too, so the first render is already in that language.
+      const language = useSettingsStore.getState().settings.language
+      if (language) await i18n.loadLanguages(language).catch(() => {})
+    }
+    setPlayer(p)
+    connectGateway(wsPlayerUrl(p.id))
+
+    // Fetch fresh settings from the backend in the background.
+    // Non-fatal: cached or default values remain on failure, and changes
+    // stay local until a later load succeeds.
+    playerSettings
+      .get(p.id)
+      .then(raw => {
+        // Dropped when another player signed in while it was in flight.
+        if (useAppStore.getState().player?.id !== p.id) return
+        hydrateSettings(raw)
+        saveCachedSettings(p.id, useSettingsStore.getState().settings)
+      })
+      .catch(() => {})
   },
 
-  // Shown while beforeLoad is awaiting auth.me().
+  // Shown while beforeLoad is awaiting auth.me(), retries included.
   pendingComponent: Splash,
   pendingMs: 0,
 
