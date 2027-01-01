@@ -47,6 +47,7 @@ export function AchievementCard({ def, achievement }: Props) {
   return (
     <div
       className={`${styles.card} ${unlocked ? styles.unlocked : styles.locked}`}
+      data-unlocked={unlocked || undefined}
       {...testId(`achievement-${def.key}`)}
     >
       <div className={styles.icon}>{unlocked ? tierBadge(tier) : '?'}</div>

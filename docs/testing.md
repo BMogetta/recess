@@ -721,7 +721,7 @@ worker can change at the same time:
 
 | Suite | File | Tests | What it covers |
 |-------|------|-------|----------------|
-| Auth | `auth.spec.ts` | 1 | Login flow, auth state |
+| Auth | `auth.spec.ts` | 3 | Error boundary, logout from the user menu (redirect, cookies cleared, the old session refused), silent refresh of an expired access token |
 | Chat | `chat.spec.ts` | 5 | Room chat, DMs, message display |
 | Settings | `settings.spec.ts` | 7 | User preferences, room settings |
 | Game | `game.spec.ts` | 15 | Moves, turn timeout, surrender, rematch |
@@ -730,6 +730,9 @@ worker can change at the same time:
 | Session History | `session-history.spec.ts` | 10 | Replay, event log, stats, navigation |
 | Bot | `bot.spec.ts` | — | Playing against bot opponents |
 | Containment Protocol | `containment-protocol.spec.ts` | 1 | One human and two bots play a live cooperative game to its end and see the team outcome |
+| Bureaucracy | `bureaucracy.spec.ts` | 1 | One human and a bot play a live game to the match summary, which names the loser |
+| Profile | `profile.spec.ts` | 4 | Profile header and stats; a finished game adds a match row and unlocks `games_played` and `games_won` |
+| Ranked | `ranked.spec.ts` | 3 | Queue, match and play; the winner's rating rises, the loser's falls by about as much; leaderboard; declining a match |
 | Lobby | `lobby.spec.ts` | — | Room list, game selection, join by code |
 | Feature flags | `flags-*.spec.ts` | 4 | Maintenance mode, chat on/off (room chat and DMs), per-game toggle, admin devtools capability |
 

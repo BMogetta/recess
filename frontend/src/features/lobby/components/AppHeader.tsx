@@ -217,7 +217,7 @@ export function AppHeader({ onLogout }: Props) {
               {t('header.feedback')}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem danger={true} onClick={() => void handleLogout()}>
+            <MenuItem danger={true} onClick={() => void handleLogout()} testId='logout-menu-item'>
               {t('auth.logout')}
             </MenuItem>
           </Menu>
