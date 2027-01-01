@@ -32,6 +32,22 @@ describe('requireAuth', () => {
     expect(() => requireAuth()).toThrow('REDIRECT')
     expect(mockRedirect).toHaveBeenCalledWith({ to: '/login' })
   })
+
+  it('keeps a known sign-in error code on the way to /login', async () => {
+    mockGetState.mockReturnValue({ player: null })
+    const { requireAuth } = await import('./authGuards')
+    expect(() => requireAuth({ location: { search: { error: 'signing_unavailable' } } })).toThrow(
+      'REDIRECT',
+    )
+    expect(mockRedirect).toHaveBeenCalledWith({ href: '/login?error=signing_unavailable' })
+  })
+
+  it('drops an unknown error code', async () => {
+    mockGetState.mockReturnValue({ player: null })
+    const { requireAuth } = await import('./authGuards')
+    expect(() => requireAuth({ location: { search: { error: '<script>' } } })).toThrow('REDIRECT')
+    expect(mockRedirect).toHaveBeenCalledWith({ to: '/login' })
+  })
 })
 
 describe('requireRole', () => {

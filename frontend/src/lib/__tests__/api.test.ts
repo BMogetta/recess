@@ -250,6 +250,17 @@ describe('request()', () => {
     expect(window.location.href).toBe('/login')
   })
 
+  it('keeps the session when the refresh meets a signing outage', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ error: 'signing_unavailable' }, 503))
+
+    const err = await request('/players/me').catch(e => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 503, message: 'signing_unavailable' })
+    expect(window.location.href).toBe('')
+  })
+
   it('throws ApiError on 401 without token_expired (no refresh attempt)', async () => {
     // 401 with a different error — should NOT trigger refresh
     mockFetch.mockResolvedValueOnce(jsonResponse({ error: 'unauthorized' }, 401))
@@ -472,6 +483,15 @@ describe('auth.me()', () => {
 
     await expect(auth.me()).resolves.toEqual(me)
     expect(mockFetch.mock.calls.map(c => c[0])).toEqual(['/auth/me', '/auth/refresh', '/auth/me'])
+  })
+
+  it('throws 503 signing_unavailable when the refresh meets a signing outage', async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'token_expired' }, 401))
+      .mockResolvedValueOnce(jsonResponse({ error: 'signing_unavailable' }, 503))
+
+    await expect(auth.me()).rejects.toMatchObject({ status: 503, message: 'signing_unavailable' })
+    expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
   it('throws ApiError without redirecting when the refresh fails', async () => {

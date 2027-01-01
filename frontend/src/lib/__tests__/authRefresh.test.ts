@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { refreshSession, resetAuthRefreshForTests } from '../authRefresh'
+import {
+  isSigningUnavailable,
+  onSigningStatus,
+  refreshSession,
+  refreshSessionResult,
+  resetAuthRefreshForTests,
+  type SigningEvent,
+} from '../authRefresh'
 
 // --- Fakes -------------------------------------------------------------------
 
@@ -49,6 +56,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   resetAuthRefreshForTests()
@@ -193,5 +201,113 @@ describe('refreshSession', () => {
     const results = await Promise.all([refreshSession(), refreshSession()])
     expect(results).toEqual([true, true])
     expect(mockFetch).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('signing outage', () => {
+  const unavailable = () =>
+    Promise.resolve(
+      new Response(JSON.stringify({ error: 'signing_unavailable' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+  function recordEvents() {
+    const events: SigningEvent[] = []
+    onSigningStatus(e => events.push(e))
+    return events
+  }
+
+  it('reports unavailable, not failed, for 503 signing_unavailable', async () => {
+    stubLocks(fakeLocks())
+    mockFetch.mockImplementation(unavailable)
+    const events = recordEvents()
+
+    expect(await refreshSessionResult()).toBe('unavailable')
+    expect(isSigningUnavailable()).toBe(true)
+    expect(events).toEqual(['unavailable'])
+  })
+
+  it('treats another 503 as a plain failure', async () => {
+    stubLocks(fakeLocks())
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: 'maintenance' }), { status: 503 }),
+    )
+    expect(await refreshSessionResult()).toBe('failed')
+    expect(isSigningUnavailable()).toBe(false)
+  })
+
+  it('retries with growing delays and reports recovery', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    stubLocks(fakeLocks())
+    mockFetch.mockImplementation(unavailable)
+    const events = recordEvents()
+
+    expect(await refreshSession()).toBe(false)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+
+    // Second retry waits twice as long.
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+    mockFetch.mockResolvedValue({ ok: true })
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+
+    expect(events).toEqual(['unavailable', 'recovered'])
+    expect(isSigningUnavailable()).toBe(false)
+
+    // No more retries once recovered.
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(mockFetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('caps the retry delay', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    stubLocks(fakeLocks())
+    mockFetch.mockImplementation(unavailable)
+
+    await refreshSession()
+    // 5s, 10s, 20s, 40s, then 60s each.
+    await vi.advanceTimersByTimeAsync(5000 + 10_000 + 20_000 + 40_000)
+    expect(mockFetch).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mockFetch).toHaveBeenCalledTimes(6)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mockFetch).toHaveBeenCalledTimes(7)
+  })
+
+  it('reports signed_out when a retry is refused', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    stubLocks(fakeLocks())
+    mockFetch.mockImplementation(unavailable)
+    const events = recordEvents()
+
+    await refreshSession()
+    mockFetch.mockResolvedValue({ ok: false, status: 401 })
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(events).toEqual(['unavailable', 'signed_out'])
+    expect(isSigningUnavailable()).toBe(false)
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('announces an outage once while it lasts', async () => {
+    stubLocks(fakeLocks())
+    mockFetch.mockImplementation(unavailable)
+    const events = recordEvents()
+
+    await refreshSession()
+    await refreshSession()
+    expect(events).toEqual(['unavailable'])
   })
 })
