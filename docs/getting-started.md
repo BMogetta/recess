@@ -60,6 +60,22 @@ make up-prod     # + PgBouncer + pg-backup + cloudflared (production profile)
 
 Everything goes through Traefik on port 80. Open `http://localhost` to access the frontend.
 
+## MCP servers for Claude Code
+
+`.mcp.json` declares four MCP servers for Claude Code: `grafana` (dashboards, Prometheus, Loki, Tempo), `postgres` (read-only `claude_mcp_ro` role), `redis` (read-only `claude-mcp` ACL user, `redis-mcp-server`) and `recess-game` (`tools/mcp-game`). Claude Code expands `${VAR}` in `.mcp.json` only from its own process environment, so start it with `make claude`, which loads `.env` first. A plain `claude` works only for the servers that rely on defaults (Postgres and Redis dev passwords).
+
+```bash
+make setup               # installs tools/mcp-game and pre-fetches the uvx/npx servers
+make up-all              # the stack with Grafana
+make grafana-mcp-token   # once: Viewer service account "claude-mcp", token into .env
+make claude              # Claude Code with .env loaded
+```
+
+- `make setup` also downloads the servers once. Without it the first `uvx`/`npx` download can outlast Claude Code's 30 s connect timeout and the server shows as failed until the next start. It needs `uvx` (`brew install uv`).
+- `make grafana-mcp-token` uses `GRAFANA_ADMIN_PASSWORD` from `.env` (Grafana's dev default `admin` when unset), writes `GRAFANA_MCP_TOKEN` without printing it and keeps a working token on re-runs (`FORCE=1` mints a new one). Restart Claude Code afterwards.
+- Postgres and Redis passwords default to the dev values of `.env.example` (`CLAUDE_MCP_RO_PASSWORD`, `REDIS_PASSWORD_CLAUDE_MCP`); set them in `.env` when you changed them.
+- The Redis server reads its credentials from the environment, so the password is neither in its arguments nor in its logs.
+
 ## Production Deploy
 
 Production goes online behind a Cloudflare Tunnel — no open ports, no public IP. `make up-prod` starts the `cloudflared` connector alongside the rest of the stack; the connector dials Cloudflare over outbound 443 and routes your configured public hostname to `traefik:80`.
