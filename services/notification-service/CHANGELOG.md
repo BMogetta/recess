@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1-alpha.1](https://github.com/BMogetta/recess/compare/notification-service-v0.7.0-alpha.1...notification-service-v0.7.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **notification-service:** decline the friend request from its notification ([#908](https://github.com/BMogetta/recess/issues/908)) ([ce0bd5a](https://github.com/BMogetta/recess/commit/ce0bd5a65d1202d9c3a4a90c994f13fa5fe76c08))
+
 ## [0.7.0-alpha.1](https://github.com/BMogetta/recess/compare/notification-service-v0.6.0-alpha.1...notification-service-v0.7.0-alpha.1) (2026-12-31)
 
 

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.8.0-alpha.1...auth-service-v0.9.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **auth-service:** check the OpenBao transit key in the background ([#898](https://github.com/BMogetta/recess/issues/898)) ([66a5e5a](https://github.com/BMogetta/recess/commit/66a5e5a176c119a38b7dc1358c21205ac367e62a))
+* **auth-service:** keep auth-service ready when OpenBao is down ([#892](https://github.com/BMogetta/recess/issues/892)) ([3afe612](https://github.com/BMogetta/recess/commit/3afe612f651dd9e3f744db3ee7304e795a7120be))
+
+
+### Bug Fixes
+
+* **auth-service:** keep sessions through transient refresh failures ([#911](https://github.com/BMogetta/recess/issues/911)) ([0401106](https://github.com/BMogetta/recess/commit/04011069422167f5fd5a60f201b69100d3f9caa0))
+* **user-service:** match allow-listed emails case-insensitively ([#925](https://github.com/BMogetta/recess/issues/925)) ([5861d6d](https://github.com/BMogetta/recess/commit/5861d6d8539c716907d8f0877bfa062614f2aeab))
+
 ## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/auth-service-v0.7.0-alpha.1...auth-service-v0.8.0-alpha.1) (2026-12-31)
 
 
