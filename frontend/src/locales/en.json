@@ -226,7 +226,8 @@
       "sound": "Overall volume, each audio channel and the interface sounds.",
       "notifications": "What notifies you, and when to stay quiet.",
       "privacy": "Who sees you, who can reach you, who you blocked.",
-      "keyboard": "Keyboard shortcuts and the keys you use for them."
+      "keyboard": "Keyboard shortcuts and the keys you use for them.",
+      "games": "Preferences for how you operate a specific game."
     },
     "groups": {
       "theme": "Theme",
@@ -259,7 +260,9 @@
       "quiet": "Quiet {{start}} to {{end}}",
       "notifications": "{{on}} of {{total}} on, sound {{sound}}",
       "privacy": "DMs: {{dms}}, blocked: {{blocked}}",
-      "keyboard": "Changed keys: {{count}}, single keys {{single}}"
+      "keyboard": "Changed keys: {{count}}, single keys {{single}}",
+      "games_one": "Settings for {{count}} game",
+      "games_other": "Settings for {{count}} games"
     },
     "blockedPlayersError": "Couldn't load your blocked players.",
     "keyboard": {
@@ -277,7 +280,8 @@
       "resetConflict": "The default key is now used by \"{{action}}\". Change that one first."
     },
     "singleKeyShortcuts": "Single-key shortcuts",
-    "singleKeyShortcutsDescription": "Shortcuts that are one letter, number or symbol, like C for messages. Turn them off if they get in the way of a screen reader or voice control; keys with Ctrl or Cmd keep working."
+    "singleKeyShortcutsDescription": "Shortcuts that are one letter, number or symbol, like C for messages. Turn them off if they get in the way of a screen reader or voice control; keys with Ctrl or Cmd keep working.",
+    "games": "Games"
   },
   "lobby": {
     "openRooms": "Open Rooms",
@@ -2213,5 +2217,13 @@
     "placeholder": "Cards seen, guesses, plans...",
     "privateHint": "Only on this device: nobody else sees these notes. They are cleared when the game ends.",
     "endedHint": "The game is over: these notes are no longer kept and go away when you leave."
+  },
+  "gameSettings": {
+    "title": "Game settings",
+    "open": "Open game settings",
+    "rootaccess": {
+      "playWithoutConfirmation": "Play without confirmation",
+      "playWithoutConfirmationDescription": "Send a play as soon as it is complete (card, target and any choice) instead of asking you to confirm it."
+    }
   }
 }

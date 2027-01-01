@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { testId } from '@/utils/testId'
+import { GameSettingsButton } from './GameSettingsButton'
 import styles from './GameTopBar.module.css'
 import { ShortcutsButton } from './ShortcutsButton'
 import { TurnTimer } from './TurnTimer'
@@ -95,6 +96,7 @@ export function GameTopBar({
       <div className={styles.actions}>
         {reactions}
         {notepad}
+        <GameSettingsButton gameId={gameId} />
         <ShortcutsButton gameId={gameId} />
         {canPause && (
           <button

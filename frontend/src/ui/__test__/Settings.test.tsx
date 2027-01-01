@@ -99,6 +99,7 @@ const CATEGORY_NAMES = [
   'Appearance',
   'Accessibility',
   'Gameplay',
+  'Games',
   'Keyboard',
   'Sound',
   'Notifications',
@@ -201,6 +202,7 @@ describe('category sidebar', () => {
     ['Appearance', ['Theme', 'Layout and language', 'Chat']],
     ['Accessibility', ['Text', 'Contrast and color', 'Motion']],
     ['Gameplay', ['During a match']],
+    ['Games', ['Root Access']],
     ['Sound', ['Output', 'Channels', 'Interface', 'Music']],
     ['Notifications', ['Notify me about', 'Alerts', 'Quiet hours']],
     ['Privacy and safety', ['Visibility', 'Who can reach you', 'Blocked Players']],
@@ -285,6 +287,7 @@ describe('categorySummaries', () => {
       appearance: 'Obsidian, Comfortable, English',
       accessibility: 'Text: Medium',
       gameplay: 'Hints on, confirm off, timer on',
+      games: 'Settings for 1 game',
       keyboard: 'Changed keys: 0, single keys on',
       sound: 'Master 100%',
       notifications: '3 of 3 on, sound on',
@@ -315,6 +318,7 @@ describe('categorySummaries', () => {
       appearance: 'Parchment, Compact, Español',
       accessibility: 'Text: Large, high contrast, tritanopia, reduced motion',
       gameplay: 'Hints on, confirm on, timer on',
+      games: 'Settings for 1 game',
       keyboard: 'Changed keys: 2, single keys off',
       sound: 'Muted',
       notifications: 'Quiet 23:00 to 07:30',
@@ -540,6 +544,48 @@ describe('backend sync', () => {
     })
 
     expect(playerSettings.update).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Games category', () => {
+  const SWITCH = 'Play without confirmation'
+
+  it('lists a switch per game setting, off by default', () => {
+    renderAt('Games')
+    expect(screen.getByRole('switch', { name: SWITCH })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('saves the switch under game_settings for that game, locally and to the server', async () => {
+    const { playerSettings } = await import('@/lib/api')
+    renderAt('Games')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    })
+    expect(screen.getByRole('switch', { name: SWITCH })).toHaveAttribute('aria-checked', 'true')
+    expect(useSettingsStore.getState().settings.game_settings).toEqual({
+      rootaccess: { play_without_confirmation: true },
+    })
+    expect(JSON.parse(localStorage.getItem('tf:settings:player-1') ?? '{}').game_settings).toEqual({
+      rootaccess: { play_without_confirmation: true },
+    })
+    expect(playerSettings.update).toHaveBeenLastCalledWith(
+      'player-1',
+      expect.objectContaining({
+        game_settings: { rootaccess: { play_without_confirmation: true } },
+      }),
+    )
+  })
+
+  it('shows a stored value and switches it off again', async () => {
+    renderSettings(vi.fn(), { game_settings: { rootaccess: { play_without_confirmation: true } } })
+    openCategory('Games')
+    expect(screen.getByRole('switch', { name: SWITCH })).toHaveAttribute('aria-checked', 'true')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    })
+    expect(useSettingsStore.getState().settings.game_settings).toEqual({
+      rootaccess: { play_without_confirmation: false },
+    })
   })
 })
 

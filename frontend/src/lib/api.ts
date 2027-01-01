@@ -175,6 +175,9 @@ export const DEFAULT_SETTINGS: Required<PlayerSettingMap> = {
   table_perspective: TablePerspective.Flat,
   // Per card game id; a missing game keeps draw order.
   hand_sort: {},
+  // Per game id, then setting key; a missing entry reads as the default in
+  // lib/gameSettings.ts.
+  game_settings: {},
   table_style: TableStyle.Material,
   cursor_style: CursorStyle.System,
   emoji_skin_tone: EmojiSkinTone.Default,

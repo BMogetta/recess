@@ -30,6 +30,25 @@
         "enum": ["drawn", "value", "suit", "type"]
       }
     },
+    "game_settings": {
+      "type": "object",
+      "description": "Per-game preferences, keyed by game id. A missing game, or a missing key inside it, keeps the client's default, which is the behaviour before the setting existed. Adding a setting to a game means adding its key to that game's block here, with the same default in the frontend's GAME_SETTINGS_DEFAULTS.",
+      "propertyNames": { "pattern": "^[a-z]{1,32}$" },
+      "maxProperties": 16,
+      "properties": {
+        "rootaccess": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "play_without_confirmation": {
+              "type": "boolean",
+              "description": "Send a play as soon as it is complete (card, target player and guess) instead of asking to confirm it. Default false."
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "table_style": { "type": "string", "enum": ["material", "felt"] },
     "cursor_style": { "type": "string", "enum": ["system", "clean", "ink", "tabletop"] },
     "emoji_skin_tone": {

@@ -9,6 +9,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePlayerSettingChange } from '@/hooks/usePlayerSettingChange'
 import { DEFAULT_SETTINGS, Language, type PlayerSettingMap } from '@/lib/api'
 import { Flags } from '@/lib/flags'
+import { GAME_SETTINGS_GAME_IDS } from '@/lib/gameSettings'
 import {
   Accent,
   AllowGameInvites,
@@ -31,21 +32,31 @@ import { useSettingsStore } from '@/stores/settingsStore'
 import { testId } from '@/utils/testId'
 import { Avatar } from './avatar'
 import { SKIN_TONE_LABEL_KEYS, SKIN_TONE_OPTIONS } from './emoji/skinTone'
+import { GameSettingsGroups } from './gamesettings'
 import { Icon, type IconName } from './icons'
 import { ModalOverlay } from './ModalOverlay'
 import styles from './Settings.module.css'
+import { ToggleRow } from './ToggleRow'
 
 // ---------------------------------------------------------------------------
 // Categories
 // ---------------------------------------------------------------------------
 
 export type SettingsCategory =
-  'appearance' | 'accessibility' | 'gameplay' | 'keyboard' | 'sound' | 'notifications' | 'privacy'
+  | 'appearance'
+  | 'accessibility'
+  | 'gameplay'
+  | 'games'
+  | 'keyboard'
+  | 'sound'
+  | 'notifications'
+  | 'privacy'
 
 const CATEGORIES: { id: SettingsCategory; labelKey: string; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.appearance', icon: 'palette' },
   { id: 'accessibility', labelKey: 'settings.accessibility', icon: 'accessibility' },
   { id: 'gameplay', labelKey: 'settings.gameplay', icon: 'dice' },
+  { id: 'games', labelKey: 'settings.games', icon: 'gamepad' },
   { id: 'keyboard', labelKey: 'settings.keyboard.title', icon: 'keyboard' },
   { id: 'sound', labelKey: 'settings.sound', icon: 'volume' },
   { id: 'notifications', labelKey: 'notifications.title', icon: 'bell' },
@@ -113,6 +124,7 @@ export function categorySummaries(
       confirm: onOff(s.confirm_move),
       timer: onOff(s.show_timer_warning),
     }),
+    games: t('settings.summary.games', { count: GAME_SETTINGS_GAME_IDS.length }),
     keyboard: t('settings.summary.keyboard', {
       // Ids this build does not know are kept but do not count.
       count: Object.keys(s.hotkeys).filter(id => id in APP_HOTKEYS).length,
@@ -472,6 +484,8 @@ export function Settings({ onClose }: Props) {
             />
           </Group>
         )
+      case 'games':
+        return <GameSettingsGroups />
       case 'keyboard':
         return (
           <>
@@ -837,47 +851,6 @@ function Group({
       {note && <p className={styles.groupNote}>{note}</p>}
       <div className={styles.rows}>{children}</div>
     </section>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Toggle row
-// ---------------------------------------------------------------------------
-
-function ToggleRow({
-  label,
-  description,
-  checked,
-  onChange,
-  disabled,
-  tid,
-}: {
-  label: string
-  description?: string
-  checked: boolean
-  onChange: (v: boolean) => void
-  disabled?: boolean
-  tid?: string
-}) {
-  return (
-    <div className={`${styles.row} ${disabled ? styles.rowDisabled : ''}`}>
-      <div className={styles.rowLabel}>
-        <span>{label}</span>
-        {description && <span className={styles.rowDesc}>{description}</span>}
-      </div>
-      <button
-        type='button'
-        role='switch'
-        aria-checked={checked}
-        className={`${styles.toggle} ${checked ? styles.toggleOn : ''}`}
-        onClick={() => !disabled && onChange(!checked)}
-        disabled={disabled}
-        aria-label={label}
-        {...(tid ? testId(tid) : {})}
-      >
-        <span className={styles.toggleThumb} />
-      </button>
-    </div>
   )
 }
 

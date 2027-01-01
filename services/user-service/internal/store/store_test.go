@@ -1795,6 +1795,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 		UISoundProfile:     &sounds,
 		LobbyMusic:         &music,
 		HandSort:           map[string]string{"borderwatch": "suit"},
+		GameSettings:       map[string]map[string]any{"rootaccess": {"play_without_confirmation": true}},
 	}); err != nil {
 		t.Fatalf("UpsertPlayerSettings: %v", err)
 	}
@@ -1807,7 +1808,7 @@ func TestSettingsPreferenceKeys(t *testing.T) {
 	if *s.FontFamily != font || *s.Accent != accent || !*s.HighContrast || *s.AnimationSpeed != speed ||
 		!*s.DNDEnabled || *s.TimeZone != zone || *s.AllowGameInvites != friends || *s.FriendsEntry != entry ||
 		*s.EmojiSkinTone != tone || *s.HandCardSize != hand || *s.TablePerspective != tilted || *s.UISoundProfile != sounds ||
-		s.HandSort["borderwatch"] != "suit" || *s.TableStyle != table || *s.CursorStyle != cursor ||
+		s.HandSort["borderwatch"] != "suit" || s.GameSettings["rootaccess"]["play_without_confirmation"] != true || *s.TableStyle != table || *s.CursorStyle != cursor ||
 		*s.LobbyMusic != music {
 		t.Fatalf("stored preferences not returned: %+v", s)
 	}

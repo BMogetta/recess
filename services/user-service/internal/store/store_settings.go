@@ -44,6 +44,11 @@ type PlayerSettingMap struct {
 	// "value", "suit" or "type". A missing game keeps draw order; the client
 	// offers only the orders that make sense for each game.
 	HandSort map[string]string `json:"hand_sort,omitempty"`
+	// GameSettings holds per-game preferences: game id to setting key to
+	// value (a bool or a string). The route's JSON schema lists the games and
+	// keys; a missing game or key keeps the client's default, so the server
+	// sends no defaults for it.
+	GameSettings map[string]map[string]any `json:"game_settings,omitempty"`
 	// TableStyle is the game table surface: "material" (each game's own,
 	// such as the Borderwatch map) or "felt" (the theme's plain felt).
 	TableStyle *string `json:"table_style,omitempty"`
@@ -317,6 +322,9 @@ func mergeSettings(defaults, stored PlayerSettingMap) PlayerSettingMap {
 	mergePtr(&m.TablePerspective, stored.TablePerspective)
 	if stored.HandSort != nil {
 		m.HandSort = stored.HandSort
+	}
+	if stored.GameSettings != nil {
+		m.GameSettings = stored.GameSettings
 	}
 	mergePtr(&m.TableStyle, stored.TableStyle)
 	mergePtr(&m.CursorStyle, stored.CursorStyle)

@@ -113,6 +113,15 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 			t.Errorf("lobby_music %q: got %d, want 200", music, code)
 		}
 	}
+	for _, body := range []string{
+		`{"game_settings":{"rootaccess":{"play_without_confirmation":true}}}`,
+		`{"game_settings":{"rootaccess":{}}}`,
+		`{"game_settings":{}}`,
+	} {
+		if code := put(body); code != http.StatusOK {
+			t.Errorf("%s: got %d, want 200", body, code)
+		}
+	}
 	if code := put(`{"time_zone":""}`); code != http.StatusOK {
 		t.Fatalf("empty time zone (device zone): got %d, want 200", code)
 	}
@@ -146,6 +155,11 @@ func TestUpsertPlayerSettings_ValidatesPreferenceValues(t *testing.T) {
 		`{"hand_sort":{"borderwatch":"manual"}}`,
 		`{"hand_sort":{"Border Watch":"value"}}`,
 		`{"hand_sort":"value"}`,
+		`{"game_settings":{"rootaccess":{"play_without_confirmation":"yes"}}}`,
+		`{"game_settings":{"rootaccess":{"unknown_key":true}}}`,
+		`{"game_settings":{"unknowngame":{"x":true}}}`,
+		`{"game_settings":{"Root Access":{}}}`,
+		`{"game_settings":true}`,
 		`{"table_style":"wood"}`,
 		`{"table_style":false}`,
 		`{"cursor_style":"crosshair"}`,

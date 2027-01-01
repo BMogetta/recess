@@ -229,6 +229,27 @@ the sorts that fit it). `useHandOrder` in `src/ui/cards/` reads and saves it
 from the sort menu above the hand; a drag or keyboard reorder is per table and
 never stored.
 
+Per-game settings live in one player setting, `game_settings` (game id to
+setting key to value), so they follow the player across devices. The registry
+is `GAME_SETTINGS` in `src/lib/gameSettings.ts`: each setting declares its
+type, its default and its locale keys, and a missing game or key reads as that
+default, which is the behaviour before the setting existed. They show in two
+places without further work: Settings > Games (one group per game) and the
+game settings button in the game's top bar (`GameSettingsButton`, a popover
+with the same switches, shown only for games that have settings). A game reads
+a value with `useGameSettingValue(gameId, key)`; the UI saves one with
+`useGameSetting`, which goes through the same optimistic, cached and debounced
+save as every other player setting. To add a setting: add its key to the
+game's block of `game_settings` in `shared/schemas/defs/player_setting_map.json`
+(a new game needs its block too) and run `make gen-types`, declare it in
+`GAME_SETTINGS` with its en and es strings, then read it in the game. Only
+settings about how the player operates the table belong there, never ones that
+change game rules. The first one is Root Access `play_without_confirmation`:
+off by default, which keeps the Play button (or the confirm key) as the last
+step; on, a play is sent as soon as it is complete, that is when the card is
+picked (no target), when the seat is picked (a card with a target) or when the
+guess is chosen (Ping). Cards the hand blocks are never sent.
+
 The friends entry setting (`friends_entry`: `floating` by default, or
 `header`) picks where friends open from. `FriendsLayer`
 (`src/features/friends/components/FriendsLayer.tsx`, mounted by the root

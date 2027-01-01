@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useGameTopBarSlot } from '@/features/game/top-bar-slot'
+import { useGameSettingValue } from '@/hooks/useGameSetting'
 import { playSound } from '@/lib/sfx'
 import { useRoomStore } from '@/stores/roomStore'
 import { type Announcement, SeatAnnouncements } from '@/ui/announcements'
@@ -238,6 +239,9 @@ export function RootAccess({
   const { t } = useTranslation()
   const presenceMap = useRoomStore(s => s.presenceMap)
   const topBarSlot = useGameTopBarSlot()
+  // Player setting: send a play as soon as it is complete, without the
+  // confirm step (the Play button or the confirm key).
+  const playWithoutConfirmation = useGameSettingValue('rootaccess', 'play_without_confirmation')
   const [selectedCard, setSelectedCard] = useState<CardName | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null)
@@ -479,6 +483,17 @@ export function RootAccess({
     // With a single seat to pick (one opponent left and no self target),
     // it is picked already: the play button names it.
     const sole = pickerRequired(card) ? soleTarget(targetSeats(card)) : null
+    // A play that is already complete goes out at once. A Ping still needs
+    // its guess, so it waits for the guess popover.
+    if (
+      playWithoutConfirmation &&
+      card !== 'ping' &&
+      (!pickerRequired(card) || sole !== null) &&
+      isReadyFor(card, sole, null)
+    ) {
+      submit(card, id, sole, null)
+      return
+    }
     setSelectedCard(card)
     setSelectedId(id)
     setSelectedTarget(sole)
@@ -490,6 +505,10 @@ export function RootAccess({
     if (selectedCard === 'ping') {
       setSelectedTarget(id)
       setGuessOpen(true)
+      return
+    }
+    if (playWithoutConfirmation && selectedCard && isReadyFor(selectedCard, id, null)) {
+      submit(selectedCard, selectedId, id, null)
       return
     }
     setSelectedTarget(current => (current === id ? null : id))
@@ -668,6 +687,13 @@ export function RootAccess({
                     <PingGuess
                       selected={selectedGuess}
                       onGuess={card => {
+                        if (
+                          playWithoutConfirmation &&
+                          isReadyFor(selectedCard, selectedTarget, card)
+                        ) {
+                          submit('ping', selectedId, selectedTarget, card)
+                          return
+                        }
                         setSelectedGuess(card)
                         setGuessOpen(false)
                       }}
