@@ -111,8 +111,7 @@
         "card": { "type": "string" },
         "target_player_id": { "type": "string" }
       },
-      "required": ["round", "index", "player_id", "card"],
-      "additionalProperties": false
+      "required": ["round", "index", "player_id", "card"]
     }
   },
   "required": [
