@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import { type CSSProperties, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGameSounds } from '@/lib/sfx'
+import { type Announcement, SeatAnnouncement, SeatAnnouncements } from '@/ui/announcements'
 import { Avatar, avatarFromList } from '@/ui/avatar'
 import {
   type CardEntry,
@@ -350,120 +351,177 @@ export function Bureaucracy({
 
   return (
     <CardTable>
-      <GameTable
-        tid='bu-board'
-        material={CITY_LEDGER}
-        top={
-          <section
-            className={styles.seats}
-            data-count={seats.length}
-            aria-label={t('bureaucracy.opponents')}
-          >
-            {seats.map(p => (
-              <Seat
-                key={p}
-                t={t}
-                state={state}
-                playerId={p}
-                info={players.find(i => i.id === p)}
-                current={p === currentPlayerId && !gameOver}
-                targeted={target === p}
-                name={name}
-              />
-            ))}
-          </section>
-        }
-        board={
-          <BoardStage
-            label={t('bureaucracy.desk')}
-            maxFitScale={1.6}
-            maxZoom={3}
-            insets={{ bottom: statusHeight }}
-            tid='bu-stage'
-          >
-            <Desk t={t} state={state} name={name} typeName={typeName} />
-          </BoardStage>
-        }
-        overlay={composer}
-        objects={
-          state.removed_count > 0 ? (
-            <div>
-              <div className={styles.removed} {...testId('bu-removed')}>
-                <span aria-hidden='true'>
-                  <CardPile count={state.removed_count} size='sm' renderBack={renderBack} />
-                </span>
-                <span className={styles.removedLabel}>
-                  {t('bureaucracy.removed', { count: state.removed_count })}
-                </span>
-              </div>
-            </div>
-          ) : undefined
-        }
-        bottom={
-          self === null ? (
-            <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
-              <div className={styles.seatInfo}>{statusBar}</div>
-            </section>
-          ) : (
+      <SeatAnnouncements
+        items={declarations(
+          state,
+          t,
+          id => (id === localPlayerId ? t('game.announce.you') : name(id)),
+          name,
+          typeName,
+        )}
+      >
+        <GameTable
+          tid='bu-board'
+          material={CITY_LEDGER}
+          top={
             <section
-              className={styles.seat}
-              data-current={(currentPlayerId === self && !gameOver) || undefined}
-              aria-label={t('bureaucracy.yourDesk')}
-              {...testId('bu-own-seat')}
+              className={styles.seats}
+              data-count={seats.length}
+              aria-label={t('bureaucracy.opponents')}
             >
-              <div className={styles.seatInfo}>
-                {statusBar}
-                <div className={styles.plate}>
-                  <span className={styles.playerName}>
-                    {currentPlayerId === self && !gameOver && (
-                      <span className={styles.turnMarker} aria-hidden='true'>
-                        ▶
-                      </span>
-                    )}
-                    {t('bureaucracy.yourTray')}
+              {seats.map(p => (
+                <Seat
+                  key={p}
+                  t={t}
+                  state={state}
+                  playerId={p}
+                  info={players.find(i => i.id === p)}
+                  current={p === currentPlayerId && !gameOver}
+                  targeted={target === p}
+                  name={name}
+                />
+              ))}
+            </section>
+          }
+          board={
+            <BoardStage
+              label={t('bureaucracy.desk')}
+              maxFitScale={1.6}
+              maxZoom={3}
+              insets={{ bottom: statusHeight }}
+              tid='bu-stage'
+            >
+              <Desk t={t} state={state} name={name} typeName={typeName} />
+            </BoardStage>
+          }
+          overlay={composer}
+          objects={
+            state.removed_count > 0 ? (
+              <div>
+                <div className={styles.removed} {...testId('bu-removed')}>
+                  <span aria-hidden='true'>
+                    <CardPile count={state.removed_count} size='sm' renderBack={renderBack} />
                   </span>
-                  <LiabilityTray
-                    cards={state.trays[self] ?? []}
-                    owner={t('bureaucracy.yourOwner')}
-                    tid='bu-tray-self'
-                  />
+                  <span className={styles.removedLabel}>
+                    {t('bureaucracy.removed', { count: state.removed_count })}
+                  </span>
                 </div>
               </div>
-              <div className={styles.handArea}>
-                <CardHand
-                  cards={handOrder.cards}
-                  renderCard={(c, entry) => (
-                    <DossierFace type={c.type} selected={entry.id === selected} />
-                  )}
-                  renderBack={renderBack}
-                  label={t('bureaucracy.yourHand', { count: hand.length })}
-                  selectedId={offering ? selected : null}
-                  onSelect={entry => {
-                    if (!offering) return
-                    setSelected(entry && entry.id !== selected ? entry.id : null)
-                  }}
-                  inactive={!offering || pending}
-                  anchorName={handAnchor(self)}
-                  emptyLabel={t('bureaucracy.handEmpty')}
-                  onReorder={handOrder.reorder}
-                  movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
-                  reorderHint={t('game.handSort.reorderNote')}
-                  toolbar={
-                    <HandSortMenu
-                      mode={handOrder.mode}
-                      modes={handOrder.modes}
-                      onChange={handOrder.setMode}
-                      labels={{ drawn: t('bureaucracy.sortFiled') }}
+            ) : undefined
+          }
+          bottom={
+            self === null ? (
+              <section className={styles.seat} data-spectator='' aria-label={t('game.spectating')}>
+                <div className={styles.seatInfo}>{statusBar}</div>
+              </section>
+            ) : (
+              <section
+                className={styles.seat}
+                data-current={(currentPlayerId === self && !gameOver) || undefined}
+                aria-label={t('bureaucracy.yourDesk')}
+                {...testId('bu-own-seat')}
+              >
+                <div className={styles.seatInfo}>
+                  {statusBar}
+                  <div className={styles.plate}>
+                    <SeatAnnouncement playerId={self} standalone={true} />
+                    <span className={styles.playerName}>
+                      {currentPlayerId === self && !gameOver && (
+                        <span className={styles.turnMarker} aria-hidden='true'>
+                          ▶
+                        </span>
+                      )}
+                      {t('bureaucracy.yourTray')}
+                    </span>
+                    <LiabilityTray
+                      cards={state.trays[self] ?? []}
+                      owner={t('bureaucracy.yourOwner')}
+                      tid='bu-tray-self'
                     />
-                  }
-                />
-              </div>
-            </section>
-          )
-        }
-      />
+                  </div>
+                </div>
+                <div className={styles.handArea}>
+                  <CardHand
+                    cards={handOrder.cards}
+                    renderCard={(c, entry) => (
+                      <DossierFace type={c.type} selected={entry.id === selected} />
+                    )}
+                    renderBack={renderBack}
+                    label={t('bureaucracy.yourHand', { count: hand.length })}
+                    selectedId={offering ? selected : null}
+                    onSelect={entry => {
+                      if (!offering) return
+                      setSelected(entry && entry.id !== selected ? entry.id : null)
+                    }}
+                    inactive={!offering || pending}
+                    anchorName={handAnchor(self)}
+                    emptyLabel={t('bureaucracy.handEmpty')}
+                    onReorder={handOrder.reorder}
+                    movedLabel={(position, count) => t('game.handSort.moved', { position, count })}
+                    reorderHint={t('game.handSort.reorderNote')}
+                    toolbar={
+                      <HandSortMenu
+                        mode={handOrder.mode}
+                        modes={handOrder.modes}
+                        onChange={handOrder.setMode}
+                        labels={{ drawn: t('bureaucracy.sortFiled') }}
+                      />
+                    }
+                  />
+                </div>
+              </section>
+            )
+          }
+        />
+      </SeatAnnouncements>
     </CardTable>
   )
+}
+
+/**
+ * What the players said out loud this round and at the last verdict: each
+ * pass declares a type to its recipient, and the judge calls it true or
+ * false. Keys follow the round and the pass, so a line is never said twice.
+ * @package
+ */
+export function declarations(
+  state: BureaucracyState,
+  t: TFunction,
+  addressee: Name,
+  name: Name,
+  typeName: (type: string) => string,
+): Announcement[] {
+  const out: Announcement[] = []
+  const passes = (number: number, chain: Round['chain']) => {
+    chain.forEach((pass, i) => {
+      out.push({
+        key: `${number}:${i}`,
+        playerId: pass.from,
+        name: name(pass.from),
+        text: t('bureaucracy.announce.pass', {
+          name: addressee(pass.to),
+          type: typeName(pass.declared),
+        }),
+      })
+    })
+  }
+  const last = state.last_round
+  if (last) {
+    passes(last.number, last.chain)
+    out.push({
+      key: `${last.number}:verdict`,
+      playerId: last.judge,
+      name: name(last.judge),
+      text: t(
+        last.verdict === 'true' ? 'bureaucracy.announce.true' : 'bureaucracy.announce.false',
+        {
+          type: typeName(last.declared),
+        },
+      ),
+    })
+  }
+  if (state.round) passes(state.round.number, state.round.chain)
+  return out
 }
 
 /** Hand card id: the server's card id, stable for the session. */

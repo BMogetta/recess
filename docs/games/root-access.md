@@ -194,7 +194,7 @@ How the code handles views and bots. These describe current behaviour; they are 
 
 ### Hidden information and views
 1. **Spectators:** see no hand, no deck order, no face-down card and no private reveals. They get hand sizes (`hand_counts`) and the deck size (`deck_count`) like players.
-2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards, tokens and the latest play (`last_play`: round, position in that round's discard order, player, card and target, kept across the round change; it is said at the table, so it is public). The deck order, the set-aside face-down card and the deal secret are hidden from everyone, because a client could rebuild every hand from them by elimination.
+2. **What each player sees:** their own hand, the choices of their own pending Debugger, the Sniffer result they requested, hand sizes, deck size, discards, tokens and the latest play (`last_play`: round, position in that round's discard order, player, card, target and a Ping's guess, which the table shows beside the guesser's seat for ten seconds, kept across the round change; it is said at the table, so it is public). The deck order, the set-aside face-down card and the deal secret are hidden from everyone, because a client could rebuild every hand from them by elimination.
 3. **Debugger moves:** the kept card and the two returned cards of a Debugger resolution are removed from the move shown to every viewer except the mover.
 
 ### Bots

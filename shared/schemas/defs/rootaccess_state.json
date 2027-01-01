@@ -103,13 +103,17 @@
     },
     "last_play": {
       "type": "object",
-      "description": "Public facts of the latest card played: who played it, which card and at whom. Kept across the round change. round and index (the card's position in that round's discard order) tell one play from another.",
+      "description": "Public facts of the latest card played: who played it, which card, at whom and a Ping's guess (said out loud at the table). Kept across the round change. round and index (the card's position in that round's discard order) tell one play from another.",
       "properties": {
         "round": { "type": "integer", "minimum": 1 },
         "index": { "type": "integer", "minimum": 0 },
         "player_id": { "type": "string" },
         "card": { "type": "string" },
-        "target_player_id": { "type": "string" }
+        "target_player_id": { "type": "string" },
+        "guess": {
+          "type": "string",
+          "description": "The card a Ping named; only on a Ping with a target."
+        }
       },
       "required": ["round", "index", "player_id", "card"]
     }

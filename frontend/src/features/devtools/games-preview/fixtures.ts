@@ -211,6 +211,15 @@ function rootAccessFixtureRaw(scenario: CommonScenario): PreviewFixture<RootAcce
         set_aside_visible: ['debugger', 'ping', 'backdoor'],
         ...hiddenDeck(8),
         hands: { [LOCAL_ID]: ['buffer_overflow', 'ping'], [BOT]: [] },
+        // The bot's Ping guess is said beside its seat.
+        last_play: {
+          round: 2,
+          index: 2,
+          player_id: BOT,
+          card: 'ping',
+          target_player_id: LOCAL_ID,
+          guess: 'firewall',
+        },
       }
       const state = withDiscards(base, [
         { player_id: BOT, card: 'sniffer' },

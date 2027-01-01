@@ -722,6 +722,9 @@
       "close": "Got it",
       "waiting_one": "{{count}} more reveal after this one",
       "waiting_other": "{{count}} more reveals after this one"
+    },
+    "announce": {
+      "you": "you"
     }
   },
   "profile": {
@@ -1060,7 +1063,10 @@
       "reasonTokens": "First to {{n}} Access Tokens.",
       "lastRound": "Last round: {{name}}"
     },
-    "sniffedTitle": "You sniffed {{name}}'s card"
+    "sniffedTitle": "You sniffed {{name}}'s card",
+    "announce": {
+      "ping": "Ping {{target}}: I guess {{card}}"
+    }
   },
   "centralyard": {
     "cards": {
@@ -1341,6 +1347,9 @@
     "shortcuts": {
       "confirm": "Play the selected card",
       "discard": "Discard the selected card"
+    },
+    "announce": {
+      "clue": "Scan {{target}}: {{what}}"
     }
   },
   "bureaucracy": {
@@ -1465,6 +1474,11 @@
       "look": "Look at the dossier to pass it on",
       "select": "Pick the focused dossier",
       "cancel": "Drop the picked dossier"
+    },
+    "announce": {
+      "pass": "To {{name}}: it's a {{type}}",
+      "true": "{{type}}? It's true",
+      "false": "{{type}}? It's false"
     }
   },
   "forgedprovenance": {
@@ -1635,6 +1649,10 @@
     },
     "lostReveal": {
       "title": "{{name}}'s Cursed Forgery cost you a crate"
+    },
+    "announce": {
+      "bid": "I bid {{n}}",
+      "pass": "Pass"
     }
   },
   "borderwatch": {

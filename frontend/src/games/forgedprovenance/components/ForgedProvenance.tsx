@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useReducedMotionPreference } from '@/hooks/useMotionPreference'
 import type { SimultaneousPhase } from '@/lib/schema-generated.zod'
 import { useGameSounds } from '@/lib/sfx'
+import { type Announcement, SeatAnnouncement, SeatAnnouncements } from '@/ui/announcements'
 import { Avatar, avatarFromList } from '@/ui/avatar'
 import { HintMarker, hintTargetClass, useHintsEnabled } from '@/ui/hints'
 import { GameTable, TableNotes, useFloatingHeight } from '@/ui/layout'
@@ -240,7 +241,7 @@ export function ForgedProvenance({
   const seats = isSpectator ? state.players : othersOf(state.players, me)
 
   return (
-    <>
+    <SeatAnnouncements items={calls(state, t, name)}>
       <GameTable
         tid='fp-board'
         top={
@@ -299,6 +300,7 @@ export function ForgedProvenance({
               <div className={styles.seatInfo}>
                 {statusBar}
                 <div className={styles.plate}>
+                  <SeatAnnouncement playerId={me} standalone={true} />
                   <span className={styles.playerName}>
                     {isOwnTurn && (
                       <span className={styles.turnMarker} aria-hidden='true'>
@@ -354,8 +356,24 @@ export function ForgedProvenance({
           onClose={reveals.dismiss}
         />
       )}
-    </>
+    </SeatAnnouncements>
   )
+}
+
+/**
+ * Every bid and pass of this round's auction, said out loud at the table.
+ * @package
+ */
+export function calls(state: ForgedProvenanceState, t: TFunction, name: Name): Announcement[] {
+  return state.bids.map((call, i) => ({
+    key: `${state.round}:${i}`,
+    playerId: call.player,
+    name: name(call.player),
+    text:
+      call.amount > 0
+        ? t('forgedprovenance.announce.bid', { n: call.amount })
+        : t('forgedprovenance.announce.pass'),
+  }))
 }
 
 // ---------------------------------------------------------------------------

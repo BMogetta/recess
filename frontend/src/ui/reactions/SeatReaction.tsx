@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
+import { SeatAnnouncement, useHasSeatAnnouncements } from '@/ui/announcements'
 import { testId } from '@/utils/testId'
 import { REACTION_GLYPHS, type ShownReaction } from './reactions'
 import styles from './SeatReaction.module.css'
@@ -22,13 +23,15 @@ interface Props {
  * Wraps a seat's avatar and shows that player's latest quick reaction beside
  * it for a few seconds, over the name, without moving the layout. The bubble
  * is hidden from assistive tech: the game page announces reactions in its
- * own polite live region.
+ * own polite live region. Under a `SeatAnnouncements` provider it also hangs
+ * the player's declarations (`SeatAnnouncement`) from the avatar.
  */
 export function SeatReaction({ playerId, children }: Props) {
   const shown = useContext(SeatReactionsContext)
   const { t } = useTranslation()
-  if (!shown) return <>{children}</>
-  const reaction = shown.get(playerId)
+  const announces = useHasSeatAnnouncements()
+  if (!shown && !announces) return <>{children}</>
+  const reaction = shown?.get(playerId)
   return (
     <span className={styles.anchor}>
       {children}
@@ -44,6 +47,7 @@ export function SeatReaction({ playerId, children }: Props) {
           <span className={styles.label}>{t(`game.reactions.${reaction.kind}`)}</span>
         </span>
       )}
+      <SeatAnnouncement playerId={playerId} />
     </span>
   )
 }

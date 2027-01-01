@@ -293,7 +293,7 @@ func applyStandardMove(state engine.GameState, move engine.Move, card CardName) 
 	// Who played what at whom is said at the table, so it is public. The
 	// position in the round's discard order makes every play distinct, so
 	// clients can tell a new play from the same one seen again.
-	state = recordLastPlay(state, playerID, card, target)
+	state = recordLastPlay(state, playerID, card, target, getCardFromPayload(move.Payload, "guess"))
 
 	// Add card to discard pile.
 	state = appendDiscard(state, playerID, card)
@@ -980,11 +980,11 @@ func appendDiscard(state engine.GameState, playerID string, card CardName) engin
 }
 
 // recordLastPlay stores the public facts of the card being played: its
-// round, its position in that round's discard order, the player, the card
-// and the target when there is one. It is kept across the round change, so
+// round, its position in that round's discard order, the player, the card,
+// the target when there is one and a Ping's guess, which is said out loud. It is kept across the round change, so
 // the play that ends a round is still there in the state that deals the next
 // one.
-func recordLastPlay(state engine.GameState, playerID string, card CardName, target string) engine.GameState {
+func recordLastPlay(state engine.GameState, playerID string, card CardName, target string, guess CardName) engine.GameState {
 	play := map[string]any{
 		"round":     getInt(state.Data, "round"),
 		"index":     len(getDiscardOrder(state.Data)),
@@ -997,6 +997,10 @@ func recordLastPlay(state engine.GameState, playerID string, card CardName, targ
 		if target != "" {
 			play["target_player_id"] = target
 		}
+	}
+	// A Ping without a target (every opponent protected) names no card.
+	if card == CardPing && target != "" && guess != "" {
+		play["guess"] = string(guess)
 	}
 	state.Data["last_play"] = play
 	return state
