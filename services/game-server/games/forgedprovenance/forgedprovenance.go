@@ -7,7 +7,9 @@
 // Hidden information: which tiles a player holds, which tiles are in their
 // stack and which tile they lost. FilterState sends each player only their
 // own tiles and the tiles already revealed; FilterMovePayload hides which
-// tile a move placed or discarded; nothing here logs.
+// tile a move placed or discarded; nothing here logs. After the game,
+// RedactFinishedState and RedactFinishedMovePayload keep which tile anyone
+// lost (and the seed) out of the replay for good.
 package forgedprovenance
 
 import (
@@ -44,8 +46,8 @@ const (
 )
 
 // ForgedProvenance implements engine.Game, engine.SimultaneousGame,
-// engine.StateFilter, engine.MovePayloadFilter, engine.TurnTimeoutHandler
-// and engine.Withdrawer.
+// engine.StateFilter, engine.MovePayloadFilter, engine.FinishedRedactor,
+// engine.TurnTimeoutHandler and engine.Withdrawer.
 type ForgedProvenance struct{}
 
 var (
@@ -53,6 +55,7 @@ var (
 	_ engine.SimultaneousGame   = (*ForgedProvenance)(nil)
 	_ engine.StateFilter        = (*ForgedProvenance)(nil)
 	_ engine.MovePayloadFilter  = (*ForgedProvenance)(nil)
+	_ engine.FinishedRedactor   = (*ForgedProvenance)(nil)
 	_ engine.TurnTimeoutHandler = (*ForgedProvenance)(nil)
 	_ engine.Withdrawer         = (*ForgedProvenance)(nil)
 )
@@ -719,6 +722,11 @@ func (g *ForgedProvenance) FilterMovePayload(payload map[string]any, mover, view
 	if _, ok := payload["tile"]; !ok {
 		return payload
 	}
+	return withoutTile(payload)
+}
+
+// withoutTile returns a copy of payload without its "tile".
+func withoutTile(payload map[string]any) map[string]any {
 	out := make(map[string]any, len(payload))
 	for k, v := range payload {
 		if k != "tile" {
@@ -726,4 +734,47 @@ func (g *ForgedProvenance) FilterMovePayload(payload map[string]any, mover, view
 		}
 	}
 	return out
+}
+
+// RedactFinishedState hides from a finished session's replay what stays
+// secret after the game (section 11, decision 10): which tile each player
+// lost and the seed of the server's random choices. Which tile was lost
+// also shows in the loser's later hand and stack, so a player who owns
+// fewer than four tiles has both emptied (the counts stay). A full set is
+// always the public three relics and one forgery (newGame), so showing it
+// tells nothing; dealing any other mix would break this rule. Tiles
+// revealed during an appraisal were public and stay.
+func (g *ForgedProvenance) RedactFinishedState(state engine.GameState) engine.GameState {
+	w, err := decodeWire(state.Data)
+	if err != nil {
+		return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: map[string]any{}}
+	}
+	for id := range w.Hands {
+		if w.TileCounts[id] < tilesPerPlayer {
+			w.Hands[id] = []string{}
+		}
+	}
+	for id := range w.Stacks {
+		if w.TileCounts[id] < tilesPerPlayer {
+			w.Stacks[id] = []string{}
+		}
+	}
+	if a := w.LastAppraisal; a != nil {
+		a.LostTile = ""
+	}
+	w.GameSeed = 0
+	data := encodeWire(&w)
+	delete(data, "game_seed")
+	return engine.GameState{CurrentPlayerID: state.CurrentPlayerID, Data: data}
+}
+
+// RedactFinishedMovePayload drops the tile of every placement, addition and
+// discard from a finished session's replay. A discard names the lost tile,
+// and a later placement can show which tile a player kept; the payload
+// alone does not tell whether its mover had lost a tile, so every one goes.
+func (g *ForgedProvenance) RedactFinishedMovePayload(payload map[string]any) map[string]any {
+	if _, ok := payload["tile"]; !ok {
+		return payload
+	}
+	return withoutTile(payload)
 }

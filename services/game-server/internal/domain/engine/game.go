@@ -146,6 +146,25 @@ type MovePayloadFilter interface {
 	FilterMovePayload(payload map[string]any, mover, viewer PlayerID) map[string]any
 }
 
+// FinishedRedactor is an optional interface for games whose state or move
+// payloads hold secrets that stay hidden after the game ends (which tile a
+// player lost, the seed of the server's random choices). A finished session
+// is a public replay that otherwise serves every state and move in full.
+// The session read routes (GET /sessions/{id}, /history and /events) pass
+// every state and move payload of a finished session through these methods,
+// for every reader, players included. The live game_over broadcast is still
+// each player's StateFilter view. Games without it replay exactly as stored.
+//
+// RedactFinishedState receives either the stored state (a move's
+// state_after) or a reader's StateFilter view of it (the session state), so
+// it must accept both. RedactFinishedMovePayload receives a recorded move
+// payload without any state, so it removes whatever could name a secret at
+// any point of the game. Neither may mutate its argument.
+type FinishedRedactor interface {
+	RedactFinishedState(state GameState) GameState
+	RedactFinishedMovePayload(payload map[string]any) map[string]any
+}
+
 // SettingsInitializer is an optional interface for games whose initial state
 // depends on room settings (for example a match length declared through
 // LobbySettingsProvider). When a game implements it, the lobby calls

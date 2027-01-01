@@ -251,6 +251,9 @@ func handleGetSession(rt *runtime.Service, lobbySvc *lobby.Service) http.Handler
 			return
 		}
 		filteredState := rt.FilterState(session.GameID, state, callerID)
+		if session.FinishedAt != nil {
+			filteredState = rt.RedactFinishedState(session.GameID, filteredState)
+		}
 		// Who still owes a move in a simultaneous phase, plus the caller's
 		// own committed move so a reconnecting player sees their choice.
 		phase, err := rt.PhaseFor(r.Context(), session, state, callerID)
@@ -271,7 +274,8 @@ func handleGetSession(rt *runtime.Service, lobbySvc *lobby.Service) http.Handler
 // GET /api/v1/sessions/{sessionID}/events
 //
 // Same access as /history (authorizeSessionRead); move payloads of an active
-// session are filtered per caller with the same rule.
+// session are filtered per caller with the same rule, and those of a
+// finished session go through the game's FinishedRedactor.
 func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
@@ -293,11 +297,20 @@ func handleGetSessionEvents(ev *events.Store, st store.Store, rt *runtime.Servic
 			writeError(w, http.StatusInternalServerError, "failed to get events")
 			return
 		}
+		redact := session.FinishedAt != nil && rt.RedactsFinished(session.GameID)
 		dtos := make([]SessionEventDTO, len(evts))
 		for i, e := range evts {
 			dtos[i] = sessionEventToDTO(e)
-			if session.FinishedAt == nil && e.PlayerID != nil {
-				dtos[i].Payload = filterEventMovePayload(rt, session.GameID, dtos[i].Payload, *e.PlayerID, callerID)
+			switch {
+			case session.FinishedAt == nil && e.PlayerID != nil:
+				mover := *e.PlayerID
+				dtos[i].Payload = mapEventMovePayload(dtos[i].Payload, func(p map[string]any) map[string]any {
+					return rt.FilterMovePayload(session.GameID, p, mover, callerID)
+				})
+			case redact:
+				dtos[i].Payload = mapEventMovePayload(dtos[i].Payload, func(p map[string]any) map[string]any {
+					return rt.RedactFinishedMovePayload(session.GameID, p)
+				})
 			}
 		}
 		writeJSON(w, http.StatusOK, dtos)
@@ -470,7 +483,9 @@ func handleRematch(lobbySvc *lobby.Service, rt *runtime.Service, hub *ws.Hub) ht
 // move's state_after goes through the game's StateFilter and each payload
 // through its MovePayloadFilter for the caller, so hidden information (other
 // players' hands, cards kept or returned) does not leak mid-game. Finished
-// sessions return everything so replays can show it.
+// sessions return everything so replays can show it, except what the game's
+// FinishedRedactor keeps secret for good; a game without one is served
+// exactly as stored.
 func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobby.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionID"))
@@ -504,13 +519,24 @@ func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobb
 			writeError(w, http.StatusInternalServerError, "failed to get history")
 			return
 		}
+		redact := session.FinishedAt != nil && rt.RedactsFinished(session.GameID)
 		dtos := make([]MoveDTO, len(moves))
 		for i, m := range moves {
 			dtos[i] = moveToDTO(m)
-			if session.FinishedAt == nil {
-				dtos[i].StateAfter = filteredStateAfter(rt, session.GameID, m.StateAfter, callerID)
+			switch {
+			case session.FinishedAt == nil:
+				dtos[i].StateAfter = stateAfterView(m.StateAfter, func(s engine.GameState) engine.GameState {
+					return rt.FilterState(session.GameID, s, callerID)
+				})
 				if p, ok := dtos[i].Payload.(map[string]any); ok {
 					dtos[i].Payload = rt.FilterMovePayload(session.GameID, p, m.PlayerID, callerID)
+				}
+			case redact:
+				dtos[i].StateAfter = stateAfterView(m.StateAfter, func(s engine.GameState) engine.GameState {
+					return rt.RedactFinishedState(session.GameID, s)
+				})
+				if p, ok := dtos[i].Payload.(map[string]any); ok {
+					dtos[i].Payload = rt.RedactFinishedMovePayload(session.GameID, p)
 				}
 			}
 		}
@@ -518,9 +544,9 @@ func handleGetSessionHistory(st store.Store, rt *runtime.Service, lobbySvc *lobb
 	}
 }
 
-// filterEventMovePayload filters the nested move payload of a move event.
-// Events without one pass through unchanged.
-func filterEventMovePayload(rt *runtime.Service, gameID string, payload any, mover, viewer uuid.UUID) any {
+// mapEventMovePayload returns payload with view applied to the nested move
+// payload of a move event. Events without one pass through unchanged.
+func mapEventMovePayload(payload any, view func(map[string]any) map[string]any) any {
 	outer, ok := payload.(map[string]any)
 	if !ok {
 		return payload
@@ -533,14 +559,15 @@ func filterEventMovePayload(rt *runtime.Service, gameID string, payload any, mov
 	for k, v := range outer {
 		out[k] = v
 	}
-	out["payload"] = rt.FilterMovePayload(gameID, move, mover, viewer)
+	out["payload"] = view(move)
 	return out
 }
 
-// filteredStateAfter returns the base64 state_after as the caller may see it.
-// It fails closed: a state that cannot be decoded or re-encoded is dropped
-// rather than returned unfiltered.
-func filteredStateAfter(rt *runtime.Service, gameID string, raw []byte, callerID uuid.UUID) string {
+// stateAfterView returns the base64 state_after passed through view (a
+// caller's StateFilter, or the finished-session redaction). It fails closed:
+// a state that cannot be decoded or re-encoded is dropped rather than
+// returned as stored.
+func stateAfterView(raw []byte, view func(engine.GameState) engine.GameState) string {
 	if len(raw) == 0 {
 		return ""
 	}
@@ -548,7 +575,7 @@ func filteredStateAfter(rt *runtime.Service, gameID string, raw []byte, callerID
 	if err := json.Unmarshal(raw, &state); err != nil {
 		return ""
 	}
-	out, err := json.Marshal(rt.FilterState(gameID, state, callerID))
+	out, err := json.Marshal(view(state))
 	if err != nil {
 		return ""
 	}
