@@ -248,6 +248,11 @@ jobs:
           go mod tidy -diff
           go test -count=1 ./...
 
+  # golangci-lint, then the tidy check, one job per changed module (the tidy
+  # check was its own job per module; folding it in saves a runner each).
+  # setup-go needs cache-dependency-path: the repo root has no go.sum, and
+  # without one the default key finds nothing and caches nothing. The key
+  # differs from the Test jobs' (those use their own rolling cache below).
   go-lint:
     name: "Lint: ${{ matrix.module.name }}"
     needs: changes
@@ -265,34 +270,14 @@ jobs:
         with:
           go-version-file: go.work
           cache: true
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
-        with:
-          version: v2.14.0
-          working-directory: ${{ matrix.module.dir }}
-
-  # Fails when `go mod tidy` would change the module's go.mod or go.sum (an
-  # import change left them stale). Tidy resolves each module on its own,
-  # through its replace directive for shared, not through go.work. Same
-  # module selection as lint, so it only runs on Go changes.
-  go-tidy:
-    name: "Tidy: ${{ matrix.module.name }}"
-    needs: changes
-    if: ${{ needs.changes.outputs.go-modules != '[]' }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        module: ${{ fromJson(needs.changes.outputs.go-modules) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.work
-          cache: true
-          cache-dependency-path: ${{ matrix.module.dir }}/go.sum
+          cache-dependency-path: |
+            ${{ matrix.module.dir }}/go.sum
+            shared/go.sum
+            go.work.sum
+      # Fails when `go mod tidy` would change the module's go.mod or go.sum (an
+      # import change left them stale). Tidy resolves each module on its own,
+      # through its replace directive for shared, not through go.work. Runs
+      # even when lint fails, so one run reports both.
       - name: go mod tidy -diff
         working-directory: ${{ matrix.module.dir }}
         env:
@@ -302,21 +287,35 @@ jobs:
             echo "::error title=Untidy module::$MODULE_DIR: run 'go mod tidy' in $MODULE_DIR and commit go.mod and go.sum"
             exit 1
           fi
+      - name: golangci-lint
+        if: ${{ !cancelled() }}
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.14.0
+          working-directory: ${{ matrix.module.dir }}
 
   # Container-backed tests share one Postgres and one Redis container per
   # package (shared/testutil), so their cost is mostly the -race build. The
-  # setup-go cache keeps the module and build caches between runs. It is
-  # keyed on the module's go.sum plus the workspace inputs because the repo
-  # root has no go.sum (the default key looks for one and caches nothing).
-  # The game-server shards share a key: the first to finish saves it.
+  # module and build caches are one Actions cache per module and shard with a
+  # rolling key: every main run saves a new entry (key ends in the run id)
+  # and every run restores the newest one by prefix, so the build cache
+  # follows main instead of freezing at the first run after a go.sum change.
+  # Only main saves; pull requests restore main's entry (a PR can read main's
+  # caches, never another PR's) and add nothing to the 10 GB repo limit.
   #
   # game-server runs as three shards, each with its own coverage profile
   # uploaded under the same Codecov flag (Codecov merges uploads per flag):
-  #   games      - games/... (bot searches, the longest packages)
+  #   games      - games/... (bot searches, the longest packages) and the
+  #                bot benchmark harness internal/bot/bench (about 80 s)
   #   containers - packages that start Postgres/Redis containers
   #   rest       - every other game-server package
   # A package matching neither pattern falls into rest, so a new package is
   # always tested.
+  #
+  # Container images: the jobs whose packages import testcontainers pull the
+  # shared/testutil images first, with retries, so a Docker Hub hiccup (502)
+  # costs a retry instead of a failed package. Ryuk (the reaper container,
+  # one more Docker Hub pull) is off: the runner is thrown away after the job.
   go-test:
     name: "Test: ${{ matrix.module.label }}"
     needs: changes
@@ -330,7 +329,8 @@ jobs:
       # Container tests fail instead of skipping when Docker is missing
       # (shared/testutil; also the default whenever CI is set).
       TESTUTIL_DOCKER: require
-      GS_SHARD_GAMES: '^github\.com/recess/game-server/games(/|$)'
+      TESTCONTAINERS_RYUK_DISABLED: 'true'
+      GS_SHARD_GAMES: '^github\.com/recess/game-server/(games(/|$)|internal/bot/bench$)'
       GS_SHARD_CONTAINERS: '^github\.com/recess/game-server/(internal/platform/store|internal/domain/(runtime|lobby)|cmd/bot-runner/internal/runner)$'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -339,12 +339,26 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.work
-          cache: true
-          cache-dependency-path: |
-            ${{ matrix.module.dir }}/go.sum
-            shared/go.sum
-            go.work.sum
-      - name: Run tests
+          cache: false
+      - name: Resolve Go cache paths
+        id: go-env
+        run: |
+          {
+            echo "version=$(go env GOVERSION)"
+            echo "modcache=$(go env GOMODCACHE)"
+            echo "cache=$(go env GOCACHE)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Restore Go caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-env.outputs.modcache }}
+            ${{ steps.go-env.outputs.cache }}
+          key: go-test-${{ runner.os }}-${{ steps.go-env.outputs.version }}-${{ matrix.module.name }}-${{ matrix.module.shard }}-${{ github.run_id }}
+          restore-keys: |
+            go-test-${{ runner.os }}-${{ steps.go-env.outputs.version }}-${{ matrix.module.name }}-${{ matrix.module.shard }}-
+      - name: List packages
+        id: pkgs
         env:
           MODULE_DIR: ${{ matrix.module.dir }}
           SHARD: ${{ matrix.module.shard }}
@@ -357,8 +371,56 @@ jobs:
             rest)       pkgs=$(go list "./$MODULE_DIR/..." | grep -Ev "$GS_SHARD_GAMES|$GS_SHARD_CONTAINERS") ;;
             *)          echo "unknown shard: $SHARD" >&2; exit 1 ;;
           esac
+          # One line, space separated, for the steps below.
+          echo "list=$(tr '\n' ' ' <<<"$pkgs")" >> "$GITHUB_OUTPUT"
+      # The image references are the constants in shared/testutil (the
+      # compose images, see composeimage_test.go), read from the source so
+      # this list cannot drift.
+      - name: Pull test container images
+        env:
+          PKGS: ${{ steps.pkgs.outputs.list }}
+        run: |
+          set -euo pipefail
           # shellcheck disable=SC2086 # one package path per word
-          go test -race -count=1 -coverprofile=coverage.out $pkgs
+          deps=$(go list -deps -test $PKGS)
+          if ! grep -qx 'github\.com/testcontainers/testcontainers-go' <<<"$deps"; then
+            echo "No package here imports testcontainers; nothing to pull."
+            exit 0
+          fi
+          mapfile -t images < <(grep -hoE '"[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}"' shared/testutil/*.go | tr -d '"' | sort -u)
+          pull() {
+            for attempt in 1 2 3 4 5; do
+              if docker pull --quiet "$1"; then return 0; fi
+              echo "::warning::docker pull $1 failed (attempt $attempt), retrying"
+              sleep $((attempt * 5))
+            done
+            return 1
+          }
+          pids=()
+          for image in "${images[@]}"; do
+            pull "$image" &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          [ "$failed" -eq 0 ]
+      - name: Run tests
+        env:
+          PKGS: ${{ steps.pkgs.outputs.list }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086 # one package path per word
+          go test -race -count=1 -coverprofile=coverage.out $PKGS
+      - name: Save Go caches
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-env.outputs.modcache }}
+            ${{ steps.go-env.outputs.cache }}
+          key: go-test-${{ runner.os }}-${{ steps.go-env.outputs.version }}-${{ matrix.module.name }}-${{ matrix.module.shard }}-${{ github.run_id }}
       # The artifact carries the Codecov flag next to the profile: on main,
       # coverage.yml uploads it from a separate workflow run (see below).
       # Without a profile (the test step died first) the artifact is empty
@@ -477,18 +539,6 @@ jobs:
       - name: i18n key coverage
         continue-on-error: true
         run: node ../scripts/check-i18n.mjs --warn
-      # Layout fit checks (npm run test:fit): every game scenario of /dev/games
-      # at desktop, tablet and phone sizes, plus every card's text at every
-      # card size. Runs against a local Vite with fixtures, no backend.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Layout and card text fit
-        run: npm run test:fit
       - name: Upload production bundle
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -496,6 +546,55 @@ jobs:
           name: frontend-bundle
           path: frontend/dist
           retention-days: 3
+
+  # Layout fit checks (npm run test:fit): every game scenario of /dev/games
+  # at desktop, tablet and phone sizes, plus every card's text at every card
+  # size. No backend: the preview renders every game from fixtures. Its own
+  # job in three Playwright shards, beside the Frontend job instead of after
+  # it, against a development-mode build (`npm run build:fit`, which keeps
+  # /dev/games) served by `vite preview` (FIT_PREVIEW=1): the Vite dev server
+  # transformed modules on demand for every page and took about half the
+  # runner's CPU away from the browsers.
+  frontend-fit:
+    name: "Frontend fit (${{ matrix.shard }}/3)"
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' || needs.changes.outputs.frontend-checks == 'true' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Same key as the E2E workflow, so both share one browser cache entry.
+      - name: Resolve Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Development build for the fit checks
+        run: npm run build:fit
+      - name: Layout and card text fit
+        env:
+          FIT_PREVIEW: '1'
+          SHARD: ${{ matrix.shard }}/3
+        run: npm run test:fit -- --shard="$SHARD"
 
   # Blocks only on vulnerabilities the PR makes newly reachable in the Go
   # modules whose dependencies it changes (HEAD vs base, same toolchain and
@@ -786,7 +885,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, mcp-game, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate, alert-rules]
+    needs: [changes, paths-filters, release-scope, release-scripts, patch-coverage-tool, mcp-game, go-lint, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, frontend-fit, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate, alert-rules]
     if: always()
     runs-on: ubuntu-latest
     steps:

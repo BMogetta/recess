@@ -2,6 +2,7 @@
 # overwrite the clean install with whatever versions happen to be local.
 node_modules
 dist
+dist-fit
 coverage
 test-results
 playwright-report

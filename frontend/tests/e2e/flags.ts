@@ -130,9 +130,9 @@ export async function expectAfterReload(page: Page, assertion: () => Promise<voi
 }
 
 /**
- * Each CI shard boots its own stack and runs the `flags` teardown project in
- * full, so the flag specs skip every shard but the first instead of running
- * twice.
+ * A sharded run with E2E_FLAG_SPECS=1 runs the `flags` teardown project in
+ * full in every shard, so the flag specs skip every shard but the first
+ * instead of running twice. CI runs them in a job of their own, unsharded.
  */
 export function skipOutsideFirstShard() {
   const shard = test.info().config.shard
