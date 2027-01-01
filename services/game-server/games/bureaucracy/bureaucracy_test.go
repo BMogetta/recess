@@ -341,10 +341,12 @@ func TestTimeout_PlaysTheDefaultActionOfThePhase(t *testing.T) {
 	st := table([][]int{{cid(zoning, 0), cid(tax, 1)}, {cid(zoning, 1)}, {cid(noise, 0)}}, nil, 0)
 	st = timeout(st)
 	w := wireOf(t, st)
-	if w.Round == nil || w.Round.Card.ID != cid(tax, 1) || w.Round.Receiver != "p1" || typeIndex(w.Round.Declared) < 0 {
+	if w.Round == nil || (w.Round.Card.ID != cid(zoning, 0) && w.Round.Card.ID != cid(tax, 1)) ||
+		w.Round.Receiver != "p1" || typeIndex(w.Round.Declared) < 0 {
 		t.Fatalf("offer timeout: round %+v", w.Round)
 	}
 	timerDeclared := w.Round.Declared
+	timerType := typeNames[typeOf(w.Round.Card.ID)]
 	st = mustApply(t, st, pid(1), look())
 	st = timeout(st)
 	w = wireOf(t, st)
@@ -354,11 +356,46 @@ func TestTimeout_PlaysTheDefaultActionOfThePhase(t *testing.T) {
 	st = timeout(st) // judge: true
 	w = wireOf(t, st)
 	wantTaker := "p2" // a wrong verdict
-	if timerDeclared == "tax_audit" {
+	if timerDeclared == timerType {
 		wantTaker = "p1"
 	}
 	if w.LastRound == nil || w.LastRound.Verdict != verdictTrue || w.LastRound.Taker != wantTaker {
 		t.Fatalf("judge timeout: last round %+v", w.LastRound)
+	}
+}
+
+// TestTimeout_OfferedCardFollowsTheHand checks that the timer draws the
+// offered card at random from the hand, so its type follows the hand's type
+// mix rather than id order, and that the draw is reproducible from the state.
+func TestTimeout_OfferedCardFollowsTheHand(t *testing.T) {
+	hand := []int{cid(tax, 0), cid(tax, 1), cid(tax, 2), cid(seizure, 0)}
+	w := wireOf(t, table([][]int{hand, {cid(zoning, 0)}}, nil, 0))
+	const draws = 4000
+	picks := map[int]int{}
+	types := map[int]int{}
+	for i := range draws {
+		w.GameSeed = int64(i) * 7919
+		w.RoundsPlayed = i % 5
+		a := w.timeoutAction("p0")
+		if a.kind != ActionOffer || a.to != "p1" {
+			t.Fatalf("draw %d: action %+v", i, a)
+		}
+		if again := w.timeoutAction("p0"); again != a {
+			t.Fatalf("draw %d: %+v then %+v from the same state", i, a, again)
+		}
+		picks[a.cardID]++
+		types[typeOf(a.cardID)]++
+	}
+	if len(picks) != len(hand) {
+		t.Errorf("offered cards %v, want every card of the hand %v and no other", picks, hand)
+	}
+	for _, id := range hand {
+		if share := float64(picks[id]) / draws; share < 0.20 || share > 0.30 {
+			t.Errorf("card %d offered in %.3f of timeouts, want about 0.25", id, share)
+		}
+	}
+	if share := float64(types[tax]) / draws; share < 0.70 || share > 0.80 {
+		t.Errorf("tax offered in %.3f of timeouts, want about 0.75", share)
 	}
 }
 
