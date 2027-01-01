@@ -122,8 +122,8 @@ CI runs only the jobs a change needs, from the groups in
   (a new call into an already vulnerable dependency, new advisories against
   unchanged ones).
 - `Frontend`, `Schema Drift`, `Proto check`, `DB migration chain`,
-  `Validate Compose`, `Paths filter coverage` and `Release scope map` each
-  have their own group.
+  `Validate Compose`, `Paths filter coverage`, `Release scope map` and
+  `Patch coverage tool` each have their own group.
   Besides `Detect changes` and `CI Success`, only `Gitleaks` and
   `Workflow lint` run on every change (plus `Codecov empty upload` on a PR
   without Go tests).
@@ -161,7 +161,8 @@ module name as its Codecov flag (`shared` included). Uploads to Codecov:
 `codecov/patch` is a required check in the `main protection` ruleset: it
 fails when the lines a PR changes are covered less than the base commit's
 coverage minus 1% (`target: auto`, `threshold: 1%` in `codecov.yml`). Add
-tests for the changed lines to fix it. Generated stubs, tests, the JSON
+tests for the changed lines to fix it; `make patch-coverage` (below) shows
+them before pushing. Generated stubs, tests, the JSON
 schemas, the `testutil` and `*test` helper packages (fakes only tests
 import, like `openbaotest`) and each service's `cmd/server/main.go`
 are left out (`ignore` in
@@ -209,6 +210,76 @@ of full games, so it is skipped unless `BOT_TOURNAMENT` is set:
 cd services/game-server
 BOT_TOURNAMENT=1 go test -run TestTournament -v ./games/centralyard/
 BOT_TOURNAMENT=1 BOT_TOURNAMENT_PAIRS=5 go test -run TestTournament -v -timeout 30m ./games/rootaccess/
+```
+
+#### Patch coverage before pushing
+
+`make patch-coverage` estimates `codecov/patch` locally, so a missing test
+shows up before a push and a CI run. Run it before pushing a Go change:
+
+```bash
+git fetch origin main
+make patch-coverage                  # target from Codecov, see below
+make patch-coverage TARGET=80        # fixed target in percent
+make patch-coverage CONTAINERS=off   # never start testcontainers
+make patch-coverage BASE=origin/some-branch
+```
+
+What it does (`scripts/patchcoverage`, a small Go module outside `go.work`
+with its own unit tests, run by the `Patch coverage tool` CI job):
+
+1. Diffs HEAD and the working tree against `git merge-base origin/main HEAD`
+   (untracked `.go` files count as all new lines), keeping the added and
+   changed lines of Go files.
+2. Drops the files `codecov.yml` `ignore` matches, read from that file and
+   classified as Codecov does: an entry without `*`, `$`, `[` or `]` is a
+   path prefix, `^...` (or a regex sign without `**` or `/*`) is a regex,
+   anything else a glob where `*` stays in one folder and `**` is any text,
+   so `**/x` needs a folder before `x`. Files outside the `go.work` modules,
+   which CI uploads no coverage for, are dropped too. Both are listed in the
+   output.
+3. Tests only the packages holding the remaining files with `-race`, `-p 2`
+   and `-coverprofile`, like CI (`GOTEST_FLAGS` adds flags; `-race` also
+   builds the files behind a `race` build tag). CI runs no `-coverpkg`, so a
+   file's coverage comes only from its own package's tests, as here.
+4. Maps the profile blocks to lines the way Codecov's Go parser does (a
+   block's end line is left out when it ends at column 1 or 2, a lone
+   closing brace; a line with a covered and an uncovered block is partial
+   and counts as not covered) and prints per-file patch coverage with the
+   uncovered and partial line ranges.
+
+Packages whose tests import testcontainers run only when `docker info`
+works (`CONTAINERS=auto`, the default; `on` always runs them, `off` never
+does). When they do not run, the tool compiles them with `-run '^$'`, so
+their changed lines count as uncovered, names them, and labels the result a
+lower bound.
+
+The target mirrors `target: auto, threshold: 1%`: Codecov's coverage of the
+merge base minus 1%, read from the public Codecov API. When Codecov has no
+report for that commit (main's latest push may not have uploaded yet) it
+uses the default branch's current coverage minus 1%; when the API cannot be
+reached it falls back to 80% (the top of `range` in `codecov.yml`) and says
+so. `TARGET=` overrides all of that. The command fails (the tool exits 1,
+`make` reports 2) below the target or when a test fails, and passes when no
+changed line is coverable. The tool exits 2 on its own errors (no merge base,
+an unreadable `codecov.yml`, an unsupported `!` ignore entry).
+
+The result is an estimate: Codecov merges the uploads of every changed
+module and decides partial lines per column.
+Expect the same files and lines, with small differences in the percentage.
+
+Example, a new function without tests:
+
+```
+Patch coverage of HEAD and the working tree against origin/main (merge base 66a5e5a176)
+ok  	github.com/recess/shared/logsafe	0.342s	coverage: 66.7% of statements
+
+   0.00%    0/5    shared/logsafe/logsafe.go
+          uncovered: 45-46, 48-49, 51
+
+Patch coverage 0.00% (0/5 lines)
+Target         83.37% (Codecov coverage of the merge base 84.37% minus 1%)
+FAIL
 ```
 
 #### Bot benchmark

@@ -1,4 +1,4 @@
-.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
+.PHONY: up up-app up-all up-prod up-test down build seed-test test test-one test-flags test-ui test-go patch-coverage bench-bots test-routing check-migrations smoke-test check-i18n logs ps clean clean-test gen-types gen-proto gen-keys setup lint version claude claude-prod
 
 # ── Build metadata ────────────────────────────────────────────────────────────
 
@@ -160,6 +160,20 @@ seed-test:
 GOTEST_FLAGS ?=
 test-go:
 	go test $(GOTEST_FLAGS) $$(go list -m -f '{{.Path}}/...')
+
+# Estimate codecov/patch before pushing (docs/testing.md, "Patch coverage
+# before pushing"): tests the Go packages the branch changes against the merge
+# base with origin/main and fails below the target. The tool is its own small
+# module outside go.work, hence GOWORK=off.
+#   make patch-coverage [TARGET=80] [BASE=origin/main] [CONTAINERS=auto|on|off]
+# Plain `=` so only the command line sets them, not a TARGET or BASE that the
+# environment has for another tool.
+TARGET =
+BASE = origin/main
+CONTAINERS = auto
+patch-coverage:
+	@GOWORK=off go run -C scripts/patchcoverage . -base "$(BASE)" -target "$(TARGET)" \
+		-containers "$(CONTAINERS)" -gotestflags "$(GOTEST_FLAGS)"
 
 # Benchmark bot configurations for one game (docs/testing.md, "Bot benchmark").
 # Writes benchmarks/bots/<game>/<date>-<sha>.json and regenerates the charts

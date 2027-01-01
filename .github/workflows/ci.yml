@@ -60,6 +60,7 @@ jobs:
       schema-drift: ${{ steps.filter.outputs.schema-drift }}
       paths-filters-check: ${{ steps.filter.outputs.paths-filters-check }}
       release-scope: ${{ steps.filter.outputs.release-scope }}
+      patch-coverage-tool: ${{ steps.filter.outputs.patch-coverage-tool }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,6 +156,35 @@ jobs:
           node-version: 22
       - name: Test the release scope check
         run: node --test scripts/release-scope.test.mjs
+
+  # `make patch-coverage` is its own module outside go.work, so no module job
+  # lints or tests it; this job does, with the workspace off. Its tests also
+  # parse codecov.yml.
+  patch-coverage-tool:
+    name: Patch coverage tool
+    needs: changes
+    if: ${{ needs.changes.outputs.patch-coverage-tool == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.work
+          cache: false
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.14.0
+          working-directory: scripts/patchcoverage
+      - name: Tidy and test
+        working-directory: scripts/patchcoverage
+        run: |
+          go mod tidy -diff
+          go test -count=1 ./...
 
   go-lint:
     name: "Lint: ${{ matrix.module.name }}"
@@ -674,7 +704,7 @@ jobs:
 
   ci-success:
     name: CI Success
-    needs: [changes, paths-filters, release-scope, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
+    needs: [changes, paths-filters, release-scope, patch-coverage-tool, go-lint, go-tidy, go-test, codecov-empty, codecov-notify, go-vuln, db-migrations, frontend-ci, schema-drift, proto-check, gitleaks, workflow-lint, compose-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:

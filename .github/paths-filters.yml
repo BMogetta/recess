@@ -310,6 +310,12 @@ release-scope:
   - 'scripts/release-scope.test.mjs'
   - '.github/workflows/ci.yml'
 
+# CI-only: the Patch coverage tool job. Its tests parse codecov.yml.
+patch-coverage-tool:
+  - 'scripts/patchcoverage/**'
+  - 'codecov.yml'
+  - '.github/workflows/ci.yml'
+
 # CI-only: Go dependency manifests. The changes job reads this group's file
 # list, not its match: go-vuln runs for a module whose own go.mod or go.sum
 # changed, and for every module when shared's, a workspace file, the vuln

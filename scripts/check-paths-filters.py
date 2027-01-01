@@ -61,6 +61,8 @@ CI_ONLY_GROUPS = {
         "**/*.go", "shared/schemas/**", ".github/schema-consumers.json",
         ".github/workflows/pr-title.yml", "scripts/release-scope.test.mjs",
     ],
+    # The Patch coverage tool job tests the tool, which parses codecov.yml.
+    "patch-coverage-tool": ["scripts/patchcoverage/**", "codecov.yml", ".github/workflows/ci.yml"],
     # The vuln matrix in ci.yml matches these exact names in the file list.
     "go-deps": [
         "**/go.mod", "**/go.sum", "go.work", "go.work.sum",
