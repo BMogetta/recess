@@ -77,6 +77,10 @@ const (
 	// shutting down. The session is still valid: the client reconnects after
 	// a short random delay, lands on another replica and resubscribes.
 	CloseServiceRestart = 1012
+	// CloseRateLimited: the client kept sending messages over the
+	// per-socket rate after the extra ones were dropped. The client may
+	// reconnect after its normal backoff.
+	CloseRateLimited = 4029
 )
 
 // SpectatorBlocklist lists events that must never be delivered to spectators.

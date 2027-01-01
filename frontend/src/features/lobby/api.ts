@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { request, validatedRequest } from '@/lib/api'
 import type { AcceptMatchRequest, DeclineMatchRequest } from '@/lib/schema-generated.zod'
 import {
@@ -8,6 +7,7 @@ import {
   getQueueStatusResponseSchema,
   joinQueueResponseSchema,
 } from '@/lib/schema-generated.zod'
+import { z } from '@/lib/zod'
 
 // --- Leaderboard -------------------------------------------------------------
 

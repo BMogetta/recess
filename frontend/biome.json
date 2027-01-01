@@ -71,6 +71,7 @@
           "level": "error",
           "options": {
             "paths": {
+              "zod": "Import z from @/lib/zod: it sets jitless before any schema is built, so zod never probes eval under the CSP.",
               "motion/react": {
                 "importNames": ["useReducedMotion"],
                 "message": "Use useReducedMotionPreference() from @/hooks/useMotionPreference: it adds the player's reduce motion and speed none (CLAUDE.md, Player preferences)."

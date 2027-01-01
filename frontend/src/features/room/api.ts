@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { request, validatedRequest, withIdempotencyKey } from '@/lib/api'
 import type {
   AddBotRequest,
@@ -24,6 +23,7 @@ import {
   sendDmResponseSchema,
   sendRoomMessageResponseSchema,
 } from '@/lib/schema-generated.zod'
+import { z } from '@/lib/zod'
 
 // --- Rooms -------------------------------------------------------------------
 

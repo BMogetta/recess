@@ -2,11 +2,18 @@
 # Traefik watches this file for changes (no restart needed).
 #
 # CSP notes:
+#   - script-src has no 'unsafe-inline' or 'unsafe-eval': index.html loads
+#     only files (/config.js and the Vite bundle), and zod runs jitless
+#     (frontend/src/lib/zod.ts). tests/e2e/csp.spec.ts fails on any
+#     violation.
 #   - 'unsafe-inline' in style-src: required by CSS Modules runtime injection
 #   - avatars.githubusercontent.com: GitHub profile images
-#   - ws:/wss: WebSocket connections to ws-gateway
-#   - /otlp: browser-side OpenTelemetry trace export
+#   - connect-src 'self' covers the same-origin WebSocket (/ws) and the
+#     browser telemetry export (/otlp)
+#   - l4kdz58q3w.ufs.sh: hosted sounds, fetched and decoded by the sfx engine
 #   - blob: used by audio/SFX playback
+#   - form-action 'self': every form is handled in script; GitHub sign-in is
+#     a navigation to /auth/github, not a form post
 #   - media*.giphy.com, i.giphy.com: GIPHY's media CDN for chat GIFs (images
 #     only). chat-service drops any GIF on another host, so this list and
 #     mediaHost in services/chat-service/internal/gif/giphy.go stay in step.
@@ -30,10 +37,13 @@ http:
         # -- Content Security Policy --
         contentSecurityPolicy: >-
           default-src 'self';
-          script-src 'self' 'unsafe-inline';
+          script-src 'self';
           style-src 'self' 'unsafe-inline';
           font-src 'self';
           img-src 'self' data: https://avatars.githubusercontent.com https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com https://i.giphy.com;
-          connect-src 'self' ws: wss: https://l4kdz58q3w.ufs.sh;
+          connect-src 'self' https://l4kdz58q3w.ufs.sh;
           media-src 'self' blob: https://l4kdz58q3w.ufs.sh;
+          object-src 'none';
+          base-uri 'self';
+          form-action 'self';
           frame-ancestors 'none'
