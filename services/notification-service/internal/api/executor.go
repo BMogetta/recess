@@ -27,3 +27,14 @@ func (e *GRPCExecutor) AcceptFriendRequest(ctx context.Context, requesterID, add
 	}
 	return nil
 }
+
+func (e *GRPCExecutor) DeclineFriendRequest(ctx context.Context, requesterID, addresseeID uuid.UUID) error {
+	_, err := e.userClient.DeclineFriendRequest(ctx, &userv1.DeclineFriendRequestRequest{
+		RequesterId: requesterID.String(),
+		AddresseeId: addresseeID.String(),
+	})
+	if err != nil {
+		return fmt.Errorf("grpc DeclineFriendRequest: %w", err)
+	}
+	return nil
+}

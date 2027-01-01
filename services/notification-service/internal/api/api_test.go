@@ -115,7 +115,8 @@ func (p *stubPublisher) PublishToPlayer(_ context.Context, _ uuid.UUID, event sh
 // noopExecutor is a no-op ActionExecutor for tests that don't test side effects.
 type noopExecutor struct{}
 
-func (noopExecutor) AcceptFriendRequest(_ context.Context, _, _ uuid.UUID) error { return nil }
+func (noopExecutor) AcceptFriendRequest(_ context.Context, _, _ uuid.UUID) error  { return nil }
+func (noopExecutor) DeclineFriendRequest(_ context.Context, _, _ uuid.UUID) error { return nil }
 
 func newTestHandler(st NotificationStore, pub Publisher) http.Handler {
 	r := chi.NewRouter()

@@ -52,7 +52,7 @@ Proto definitions live in [`shared/proto/`](../../shared/proto/). Regenerate stu
 | Proto package | Service | Served by | RPCs |
 |--------------|---------|-----------|------|
 | [`rating.v1`](../../shared/proto/rating/v1/rating.proto) | RatingService | rating-service (`:9085`) | GetRating |
-| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, AcceptFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars |
+| [`user.v1`](../../shared/proto/user/v1/user.proto) | UserService | user-service (`:9082`) | CheckBan, AcceptFriendRequest, DeclineFriendRequest, GetPresenceVisibility, CanInviteToGame, CanSendDirectMessage, GetAvatars, ListActivityFriends |
 | [`lobby.v1`](../../shared/proto/lobby/v1/lobby.proto) | LobbyService | game-server (`:9080`) | CreateRankedRoom, CancelRankedRoom |
 | [`game.v1`](../../shared/proto/game/v1/game.proto) | GameService | game-server (`:9080`) | StartSession, IsParticipant, GetRoomPlayers |
 
