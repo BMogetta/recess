@@ -85,7 +85,7 @@ func (s *Store) Append(ctx context.Context, sessionID uuid.UUID, eventType Type,
 	defer cancel()
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
-		slog.Error("events: marshal payload failed", "session_id", sessionID, "event_type", eventType, "error", err)
+		slog.ErrorContext(ctx, "events: marshal payload failed", "session_id", sessionID, "event_type", eventType, "error", err)
 		return
 	}
 
@@ -103,7 +103,7 @@ func (s *Store) Append(ctx context.Context, sessionID uuid.UUID, eventType Type,
 		Stream: streamKey(sessionID),
 		Values: fields,
 	}).Err(); err != nil {
-		slog.Error("events: append failed", "session_id", sessionID, "event_type", eventType, "error", err)
+		slog.ErrorContext(ctx, "events: append failed", "session_id", sessionID, "event_type", eventType, "error", err)
 	}
 }
 
@@ -118,7 +118,7 @@ func (s *Store) Persist(ctx context.Context, sessionID uuid.UUID) {
 
 	entries, err := s.rdb.XRange(ctx, key, "-", "+").Result()
 	if err != nil {
-		slog.Error("events: persist xrange failed", "session_id", sessionID, "error", err)
+		slog.ErrorContext(ctx, "events: persist xrange failed", "session_id", sessionID, "error", err)
 		return
 	}
 	if len(entries) == 0 {
@@ -129,20 +129,20 @@ func (s *Store) Persist(ctx context.Context, sessionID uuid.UUID) {
 	for _, entry := range entries {
 		p, err := parseEntry(sessionID, entry)
 		if err != nil {
-			slog.Warn("events: persist parse entry failed", "entry_id", entry.ID, "error", err)
+			slog.WarnContext(ctx, "events: persist parse entry failed", "entry_id", entry.ID, "error", err)
 			continue
 		}
 		params = append(params, p)
 	}
 
 	if err := s.st.BulkCreateSessionEvents(ctx, params); err != nil {
-		slog.Error("events: persist bulk insert failed", "session_id", sessionID, "error", err)
+		slog.ErrorContext(ctx, "events: persist bulk insert failed", "session_id", sessionID, "error", err)
 		return
 	}
 
 	// Stream is no longer needed after persistence.
 	if err := s.rdb.Del(ctx, key).Err(); err != nil {
-		slog.Error("events: persist delete stream failed", "session_id", sessionID, "error", err)
+		slog.ErrorContext(ctx, "events: persist delete stream failed", "session_id", sessionID, "error", err)
 	}
 }
 
@@ -153,7 +153,7 @@ func (s *Store) Read(ctx context.Context, sessionID uuid.UUID) ([]Event, error) 
 	// Check if the stream still exists (session is active).
 	exists, err := s.rdb.Exists(ctx, streamKey(sessionID)).Result()
 	if err != nil {
-		slog.Warn("events: read exists check failed", "session_id", sessionID, "error", err)
+		slog.WarnContext(ctx, "events: read exists check failed", "session_id", sessionID, "error", err)
 		// Fall through to Postgres.
 	}
 
@@ -175,7 +175,7 @@ func (s *Store) readFromStream(ctx context.Context, sessionID uuid.UUID) ([]Even
 	for _, entry := range entries {
 		p, err := parseEntry(sessionID, entry)
 		if err != nil {
-			slog.Warn("events: read parse entry failed", "entry_id", entry.ID, "error", err)
+			slog.WarnContext(ctx, "events: read parse entry failed", "entry_id", entry.ID, "error", err)
 			continue
 		}
 		events = append(events, entryParamsToEvent(entry.ID, p))

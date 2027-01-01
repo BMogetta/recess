@@ -9,7 +9,6 @@ import (
 	"github.com/recess/auth-service/internal/handler"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
-	"github.com/riandyrn/otelchi"
 )
 
 // newRouter builds the main HTTP router, the one Traefik routes to. pprof is
@@ -17,7 +16,9 @@ import (
 func newRouter(serviceName string, h *handler.Handler, authMW func(http.Handler) http.Handler, schemaReg *sharedmw.SchemaRegistry, ready http.Handler) chi.Router {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
+	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

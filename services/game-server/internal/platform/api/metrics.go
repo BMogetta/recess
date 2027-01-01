@@ -22,11 +22,6 @@ var (
 		Buckets: prometheus.DefBuckets,
 	}, []string{"method", "route"})
 
-	activeSessions = promauto.NewGauge(prometheus.GaugeOpts{
-		Name: "recess_active_sessions",
-		Help: "Number of currently active game sessions.",
-	})
-
 	movesTotal = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "recess_moves_total",
 		Help: "Total moves applied by game_id.",

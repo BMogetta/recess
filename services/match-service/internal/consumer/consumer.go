@@ -60,7 +60,7 @@ func (c *Consumer) Worker() *streams.Worker { return c.worker }
 
 // Run blocks until ctx is cancelled.
 func (c *Consumer) Run(ctx context.Context) error {
-	c.log.Info("match consumer starting", "stream", streamPlayerBanned, "group", consumerGroup)
+	c.log.InfoContext(ctx, "match consumer starting", "stream", streamPlayerBanned, "group", consumerGroup)
 	return c.worker.Run(ctx)
 }
 
@@ -76,9 +76,9 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	}
 
 	if seen, err := c.seenEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("match: dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
+		c.log.WarnContext(ctx, "match: dedupe check failed, processing event", "event_id", evt.EventID, "error", err)
 	} else if seen {
-		c.log.Info("match: skipping duplicate player.banned event", "event_id", evt.EventID, "player_id", playerID)
+		c.log.InfoContext(ctx, "match: skipping duplicate player.banned event", "event_id", evt.EventID, "player_id", playerID)
 		return nil
 	}
 
@@ -88,7 +88,7 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 		if err != nil {
 			// Treat an unreadable expiry as permanent: the guard is capped
 			// at the access token lifetime anyway.
-			c.log.Warn("match: invalid expires_at in player.banned", "expires_at", *evt.ExpiresAt, "event_id", evt.EventID)
+			c.log.WarnContext(ctx, "match: invalid expires_at in player.banned", "expires_at", *evt.ExpiresAt, "event_id", evt.EventID)
 		} else {
 			expiresAt = &t
 		}
@@ -100,7 +100,7 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	}
 
 	if removed {
-		c.log.Info("match: dequeued banned player", "player_id", playerID, "event_id", evt.EventID)
+		c.log.InfoContext(ctx, "match: dequeued banned player", "player_id", playerID, "event_id", evt.EventID)
 	}
 
 	// Mark only after the removal succeeded: marking first would make the
@@ -108,7 +108,7 @@ func (c *Consumer) handle(ctx context.Context, payload []byte) error {
 	// RemoveBanned is idempotent, so two concurrent deliveries both running
 	// it is harmless.
 	if err := c.markEvent(ctx, evt.EventID); err != nil {
-		c.log.Warn("match: dedupe mark failed", "event_id", evt.EventID, "error", err)
+		c.log.WarnContext(ctx, "match: dedupe mark failed", "event_id", evt.EventID, "error", err)
 	}
 	return nil
 }

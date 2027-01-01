@@ -267,7 +267,7 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 	if err := r.client.Login(ctx); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
-	r.log.Info("authenticated")
+	r.log.InfoContext(ctx, "authenticated")
 
 	for i := 0; numGames == 0 || i < numGames; i++ {
 		if ctx.Err() != nil {
@@ -278,12 +278,12 @@ func (r *Runner) Run(ctx context.Context, numGames int) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			gameLog.Error("game failed", "error", err)
+			gameLog.ErrorContext(ctx, "game failed", "error", err)
 			// The bot may still be queued (the socket dropped while it
 			// waited): leave, so the next join starts clean.
 			leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 			if err := r.client.LeaveQueue(leaveCtx); err != nil {
-				gameLog.Warn("leave queue after a failed game", "error", err)
+				gameLog.WarnContext(leaveCtx, "leave queue after a failed game", "error", err)
 			}
 			cancel()
 			// Small back-off so we do not spin on a server that is
@@ -322,7 +322,7 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	if err := r.client.Login(ctx); err != nil {
 		return fmt.Errorf("login: %w", err)
 	}
-	r.log.Info("authenticated (backfill mode)")
+	r.log.InfoContext(ctx, "authenticated (backfill mode)")
 
 	botID := r.bot.ID.String()
 
@@ -343,10 +343,10 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 		if err := rdb.SRem(cleanupCtx, keyBotKnown, botID).Err(); err != nil {
-			r.log.Warn("srem bot:known on shutdown", "error", err)
+			r.log.WarnContext(cleanupCtx, "srem bot:known on shutdown", "error", err)
 		}
 		if err := rdb.SRem(cleanupCtx, keyBotAvailable, botID).Err(); err != nil {
-			r.log.Warn("srem bot:available on shutdown", "error", err)
+			r.log.WarnContext(cleanupCtx, "srem bot:available on shutdown", "error", err)
 		}
 	}()
 
@@ -375,7 +375,7 @@ func (r *Runner) RunBackfill(ctx context.Context, rdb *redis.Client, asynqOpts a
 	// re-add the bot to bot:available behind the deferred deregistration.
 	go reconciler.run(ctx, reconcileInterval)
 
-	r.log.Info("awaiting activation", "queue", activateQueue(botID), "task_type", botActivateTaskType(botID))
+	r.log.InfoContext(ctx, "awaiting activation", "queue", activateQueue(botID), "task_type", botActivateTaskType(botID))
 
 	<-ctx.Done()
 	// Shutdown waits for a running activation handler. A game handed off by
@@ -409,7 +409,7 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 		return fmt.Errorf("unmarshal activate: %w", err)
 	}
 	if am.PlayerID != botID {
-		r.log.Warn("activate task targeted at different bot, ignoring",
+		r.log.WarnContext(taskCtx, "activate task targeted at different bot, ignoring",
 			"task_player_id", am.PlayerID, "bot_id", botID)
 		return nil
 	}
@@ -417,7 +417,7 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 		// Still playing a previous activation's game. match-service only
 		// activates bots in bot:available, which this one is not, so this
 		// is a leftover task; the running game re-adds the bot when done.
-		r.log.Warn("activation while busy, ignoring", "human_id", am.HumanID)
+		r.log.WarnContext(taskCtx, "activation while busy, ignoring", "human_id", am.HumanID)
 		return nil
 	}
 	// Count the activation as a running game from here, so a shutdown that
@@ -432,17 +432,17 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 	}()
 
 	if reason := staleReason(taskCtx, rdb, am, time.Now()); reason != "" {
-		r.log.Info("dropping stale activation", "reason", reason, "human_id", am.HumanID, "issued_at", am.IssuedAt)
+		r.log.InfoContext(taskCtx, "dropping stale activation", "reason", reason, "human_id", am.HumanID, "issued_at", am.IssuedAt)
 		return nil
 	}
 
-	r.log.Info("activated — joining queue")
+	r.log.InfoContext(taskCtx, "activated — joining queue")
 	gameLog := r.log.With("trigger", "backfill")
 
 	// Log in again for every activation: the access token lives 15 minutes
 	// and a resident bot may have idled far longer since the last one.
 	if err := r.client.Login(taskCtx); err != nil {
-		gameLog.Error("login before backfill game failed", "error", err)
+		gameLog.ErrorContext(taskCtx, "login before backfill game failed", "error", err)
 		return nil
 	}
 
@@ -459,7 +459,7 @@ func (r *Runner) handleActivate(taskCtx, lifeCtx context.Context, rdb *redis.Cli
 		return r.enterBackfillMatch(taskCtx, playerWS, gameLog)
 	}()
 	if err != nil {
-		gameLog.Error("backfill activation failed", "error", err)
+		gameLog.ErrorContext(taskCtx, "backfill activation failed", "error", err)
 		return nil
 	}
 
@@ -477,7 +477,7 @@ func (r *Runner) playBackfillGame(ctx context.Context, rdb *redis.Client, mr mat
 	defer r.release(ctx, rdb)
 	defer func() { _ = roomWS.Close() }()
 	if err := r.playGame(ctx, roomWS, mr.RoomID, mr.SessionID, log); err != nil && ctx.Err() == nil {
-		log.Error("backfill game failed", "error", err)
+		log.ErrorContext(ctx, "backfill game failed", "error", err)
 	}
 }
 
@@ -491,7 +491,7 @@ func (r *Runner) release(ctx context.Context, rdb *redis.Client) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
 	if err := rdb.SAdd(ctx, keyBotAvailable, r.bot.ID.String()).Err(); err != nil {
-		r.log.Error("re-add bot:available", "error", err)
+		r.log.ErrorContext(ctx, "re-add bot:available", "error", err)
 	}
 }
 
@@ -514,12 +514,12 @@ func (r *Runner) enterBackfillMatch(ctx context.Context, playerWS *websocket.Con
 	mr, err := r.enterMatch(ctx, playerWS, log, backfillJoinTimeout)
 	if err != nil {
 		if errors.Is(err, errMatchWaitTimeout) {
-			log.Warn("match did not materialize in time, withdrawing")
+			log.WarnContext(ctx, "match did not materialize in time, withdrawing")
 		}
 		leaveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 		defer cancel()
 		if leaveErr := r.client.LeaveQueue(leaveCtx); leaveErr != nil {
-			log.Warn("leave queue after a failed activation", "error", leaveErr)
+			log.WarnContext(leaveCtx, "leave queue after a failed activation", "error", leaveErr)
 		}
 		return mr, nil, err
 	}
@@ -536,13 +536,13 @@ func (r *Runner) enterMatch(ctx context.Context, playerWS *websocket.Conn, log *
 	if err := r.client.JoinQueue(ctx); err != nil {
 		return matchReadyPayload{}, fmt.Errorf("join queue: %w", err)
 	}
-	log.Info("joined queue")
+	log.InfoContext(ctx, "joined queue")
 
 	mr, err := r.awaitMatch(ctx, playerWS, log, matchWait)
 	if err != nil {
 		return mr, err
 	}
-	log.Info("match ready", "room_id", logsafe.Value(mr.RoomID), "session_id", logsafe.Value(mr.SessionID))
+	log.InfoContext(ctx, "match ready", "room_id", logsafe.Value(mr.RoomID), "session_id", logsafe.Value(mr.SessionID))
 	return mr, nil
 }
 
@@ -602,7 +602,7 @@ func (r *Runner) awaitMatch(ctx context.Context, playerWS *websocket.Conn, log *
 	if err := readEventPayloadUnless(playerWS, evtMatchFound, evtQueueLeft, &mf); err != nil {
 		return fail("match_found", err)
 	}
-	log.Info("match found", "match_id", logsafe.Value(mf.MatchID))
+	log.InfoContext(waitCtx, "match found", "match_id", logsafe.Value(mf.MatchID))
 
 	if err := r.client.AcceptMatch(waitCtx, mf.MatchID); err != nil {
 		return fail("accept match", err)
@@ -658,7 +658,7 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 		if ended {
 			// The ready timeout ends a session nobody readied up for with
 			// game_over and no game_ready ever follows.
-			log.Info("session ended before it started")
+			log.InfoContext(gameCtx, "session ended before it started")
 			return nil
 		}
 	}
@@ -672,7 +672,7 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 		return fmt.Errorf("fetch initial state: %w", err)
 	}
 	if view.Result != nil {
-		log.Info("game already over on join", "outcome", outcomeFromResult(view.Result, botID))
+		log.InfoContext(gameCtx, "game already over on join", "outcome", outcomeFromResult(view.Result, botID))
 		return nil
 	}
 	if r.owesMove(view.State, view.Phase) {
@@ -705,11 +705,11 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 		case <-poll.C:
 			view, err := r.fetchState(ctx, sessionID)
 			if err != nil {
-				log.Warn("state poll failed", "error", err)
+				log.WarnContext(gameCtx, "state poll failed", "error", err)
 				continue
 			}
 			if view.Result != nil {
-				log.Info("game over", "outcome", outcomeFromResult(view.Result, botID))
+				log.InfoContext(gameCtx, "game over", "outcome", outcomeFromResult(view.Result, botID))
 				return nil
 			}
 			if r.owesMove(view.State, view.Phase) {
@@ -750,7 +750,7 @@ func (r *Runner) playGame(ctx context.Context, roomWS *websocket.Conn, roomID, s
 			case evtGameOver:
 				var mp movePayload
 				_ = json.Unmarshal(evt.Payload, &mp)
-				log.Info("game over", "outcome", outcomeFromResult(mp.Result, botID))
+				log.InfoContext(gameCtx, "game over", "outcome", outcomeFromResult(mp.Result, botID))
 				return nil
 
 			default:
@@ -875,10 +875,10 @@ func (r *Runner) playTurn(ctx context.Context, sessionID string, hintState engin
 			return ctx.Err()
 		}
 		if attempt == turnAttempts {
-			log.Error("turn failed, leaving it to the turn timer", "attempts", attempt, "error", logsafe.Err(err))
+			log.ErrorContext(ctx, "turn failed, leaving it to the turn timer", "attempts", attempt, "error", logsafe.Err(err))
 			return nil
 		}
-		log.Warn("turn failed, retrying", "attempt", attempt, "error", logsafe.Err(err))
+		log.WarnContext(ctx, "turn failed, retrying", "attempt", attempt, "error", logsafe.Err(err))
 		if err := sleepCtx(ctx, turnRetryDelay); err != nil {
 			return err
 		}
@@ -909,7 +909,7 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		r.committedPhase = fresh.Phase.PhaseID
 	}
 	if !r.owesMove(fresh.State, fresh.Phase) {
-		log.Debug("skipped take turn: server says not our turn",
+		log.DebugContext(ctx, "skipped take turn: server says not our turn",
 			"server_turn", fresh.State.CurrentPlayerID,
 			"hint_turn", hintState.CurrentPlayerID,
 			"in_phase", fresh.Phase != nil)
@@ -925,7 +925,7 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 	payload, err := r.bot.DecideMove(searchCtx, fresh.State)
 	if err != nil {
 		if errors.Is(err, botpkg.ErrNoMoves) {
-			log.Warn("no moves available, skipping turn")
+			log.WarnContext(searchCtx, "no moves available, skipping turn")
 			return nil
 		}
 		return fmt.Errorf("decide move: %w", err)
@@ -959,7 +959,7 @@ func (r *Runner) takeTurn(ctx context.Context, sessionID string, hintState engin
 		// the game ended: the phase is done for the bot and retrying cannot
 		// help. A paused game also answers 409, but the phase is still open
 		// for the bot after the resume, so it is not marked done then.
-		log.Info("commit refused", "phase_id", fresh.Phase.PhaseID, "error", err)
+		log.InfoContext(searchCtx, "commit refused", "phase_id", fresh.Phase.PhaseID, "error", err)
 		if after, rerr := r.fetchState(ctx, sessionID); rerr != nil || after.Session.SuspendedAt == nil {
 			r.committedPhase = fresh.Phase.PhaseID
 		}

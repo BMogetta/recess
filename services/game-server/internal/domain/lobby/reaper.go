@@ -27,21 +27,21 @@ func StartReaper(ctx context.Context, st store.Store, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
-	slog.Info("room reaper started", "interval", interval)
+	slog.InfoContext(ctx, "room reaper started", "interval", interval)
 
 	for {
 		select {
 		case <-ctx.Done():
-			slog.Info("room reaper stopped")
+			slog.InfoContext(ctx, "room reaper stopped")
 			return
 		case <-ticker.C:
 			cleaned, err := st.CleanupOrphanRooms(ctx, waitingOrphanMaxAge, finishedRoomMaxAge)
 			if err != nil {
-				slog.Error("room reaper failed", "error", err)
+				slog.ErrorContext(ctx, "room reaper failed", "error", err)
 				continue
 			}
 			if cleaned > 0 {
-				slog.Info("room reaper cleaned rooms", "count", cleaned)
+				slog.InfoContext(ctx, "room reaper cleaned rooms", "count", cleaned)
 			}
 		}
 	}

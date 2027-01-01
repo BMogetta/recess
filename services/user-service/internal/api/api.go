@@ -15,7 +15,6 @@ import (
 	"github.com/recess/services/user-service/internal/store"
 	"github.com/recess/shared/audit"
 	sharedmw "github.com/recess/shared/middleware"
-	"github.com/riandyrn/otelchi"
 )
 
 // limiter rate-limits admin actions per actor and player writes per player;
@@ -27,12 +26,9 @@ func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Ha
 	}
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware("user-service",
-		otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool {
-			return r.URL.Path != "/metrics" && r.URL.Path != "/healthz"
-		}),
-	))
+	r.Use(sharedmw.Tracing("user-service", func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(bodyLimit)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

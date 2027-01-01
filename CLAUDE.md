@@ -49,7 +49,7 @@ cd services/game-server && go run ./cmd/server
 # + frontend test type check.
 # Exits non-zero on any finding. The root .golangci.yml (shared by every
 # module) adds gosec, bodyclose, noctx, errorlint, contextcheck,
-# sqlclosecheck and rowserrcheck to the defaults; suppress a finding only
+# sqlclosecheck, rowserrcheck and sloglint to the defaults; suppress a finding only
 # with `//nolint:<linter> // <reason>`.
 make lint
 

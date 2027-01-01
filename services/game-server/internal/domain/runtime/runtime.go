@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"slices"
 	"time"
@@ -102,7 +101,7 @@ type Service struct {
 // is wired so the outbox relay can XADD game.session.finished.
 func New(st store.Store, registry engine.Registry, ev *events.Store, rdb *redis.Client, log *slog.Logger) *Service {
 	if log == nil {
-		log = slog.New(slog.NewTextHandler(io.Discard, nil))
+		log = slog.New(slog.DiscardHandler)
 	}
 	var prod *streams.Producer
 	if rdb != nil {
@@ -880,7 +879,7 @@ func (svc *Service) Surrender(ctx context.Context, sessionID, playerID uuid.UUID
 	// Outside the transaction: a failed statement aborts a Postgres
 	// transaction, and a stale room status must not undo the finish.
 	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
-		svc.log.Error("Surrender: finish room", "room_id", session.RoomID, "error", err)
+		svc.log.ErrorContext(ctx, "Surrender: finish room", "room_id", session.RoomID, "error", err)
 	}
 	svc.ReleaseRoomBots(session.RoomID)
 
@@ -1070,7 +1069,7 @@ func (svc *Service) ForceClose(ctx context.Context, sessionID uuid.UUID, p Force
 	// Outside the transaction: a failed statement aborts a Postgres
 	// transaction, and a stale room status must not undo the finish.
 	if err := svc.store.UpdateRoomStatus(context.WithoutCancel(ctx), session.RoomID, store.RoomStatusFinished); err != nil {
-		svc.log.Error("ForceClose: finish room", "room_id", session.RoomID, "error", err)
+		svc.log.ErrorContext(ctx, "ForceClose: finish room", "room_id", session.RoomID, "error", err)
 	}
 	svc.ReleaseRoomBots(session.RoomID)
 	if svc.timer != nil {
@@ -1151,7 +1150,7 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 	// The first turn starts now, not when the session row was created.
 	// ReschedulePending computes the time left from last_move_at.
 	if err := svc.store.TouchLastMoveAt(ctx, session.ID); err != nil {
-		svc.log.Error("OnAllReady: touch last_move_at", "session_id", session.ID, "error", err)
+		svc.log.ErrorContext(ctx, "OnAllReady: touch last_move_at", "session_id", session.ID, "error", err)
 	}
 	if svc.timer != nil {
 		svc.timer.CancelReady(session.ID)
@@ -1175,7 +1174,7 @@ func (svc *Service) OnAllReady(ctx context.Context, session store.GameSession, h
 	// the server already records as their own turn.
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
-		svc.log.Error("OnAllReady: unmarshal state", "session_id", session.ID, "error", err)
+		svc.log.ErrorContext(ctx, "OnAllReady: unmarshal state", "session_id", session.ID, "error", err)
 		return
 	}
 	svc.fireBots(ctx, hub, session, state)
@@ -1444,7 +1443,7 @@ func (svc *Service) relayOutboxEvent(ctx context.Context, id uuid.UUID) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outboxPublishTimeout)
 	defer cancel()
 	if _, err := svc.store.RelayOutbox(ctx, store.OutboxFilter{EventID: &id}, svc.outboxPublisher(ctx)); err != nil {
-		svc.log.Error("outbox: relay event", "event_id", id, "error", err)
+		svc.log.ErrorContext(ctx, "outbox: relay event", "event_id", id, "error", err)
 	}
 }
 
@@ -1469,14 +1468,14 @@ func (svc *Service) RunOutboxRelay(ctx context.Context, interval, retention time
 		n, err := svc.RelayPendingOutbox(tickCtx)
 		cancel()
 		if err != nil {
-			svc.log.Error("outbox: relay pending", "error", err)
+			svc.log.ErrorContext(tickCtx, "outbox: relay pending", "error", err)
 		} else if n > 0 {
-			svc.log.Warn("outbox: relayed events missed by the fast path", "count", n)
+			svc.log.WarnContext(tickCtx, "outbox: relayed events missed by the fast path", "count", n)
 		}
 		if time.Since(lastPrune) >= time.Hour {
 			lastPrune = time.Now()
 			if _, err := svc.store.PruneOutbox(ctx, retention); err != nil {
-				svc.log.Error("outbox: prune", "error", err)
+				svc.log.ErrorContext(tickCtx, "outbox: prune", "error", err)
 			}
 		}
 	}
@@ -1495,10 +1494,10 @@ func (svc *Service) outboxPublisher(ctx context.Context) func(store.OutboxEvent)
 	return func(e store.OutboxEvent) error {
 		id, err := svc.producer.Publish(ctx, e.Stream, json.RawMessage(e.Payload))
 		if err != nil {
-			svc.log.Error("outbox: streams xadd", "event_id", e.EventID, "stream", e.Stream, "error", err)
+			svc.log.ErrorContext(ctx, "outbox: streams xadd", "event_id", e.EventID, "stream", e.Stream, "error", err)
 			return err
 		}
-		svc.log.Info("outbox: published", "event_id", e.EventID, "stream", e.Stream, "stream_id", id)
+		svc.log.InfoContext(ctx, "outbox: published", "event_id", e.EventID, "stream", e.Stream, "stream_id", id)
 		return nil
 	}
 }

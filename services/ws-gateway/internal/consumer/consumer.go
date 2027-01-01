@@ -88,7 +88,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 	defer sub.Close()
 
 	ch := sub.Channel()
-	c.log.Info("subscribed to Redis channels", "channels", []string{channelSessionRevoked, channelBroadcastSent})
+	c.log.InfoContext(ctx, "subscribed to Redis channels", "channels", []string{channelSessionRevoked, channelBroadcastSent})
 
 	for {
 		select {
@@ -99,7 +99,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 				return errors.New("redis subscription channel closed unexpectedly")
 			}
 			if err := c.handle(ctx, msg); err != nil {
-				c.log.Error("failed to handle event", "channel", msg.Channel, "error", err)
+				c.log.ErrorContext(ctx, "failed to handle event", "channel", msg.Channel, "error", err)
 			}
 		}
 	}

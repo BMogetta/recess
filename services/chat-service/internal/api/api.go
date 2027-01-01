@@ -13,7 +13,6 @@ import (
 	"github.com/recess/shared/audit"
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
-	"github.com/riandyrn/otelchi"
 )
 
 // UserChecker abstracts the gRPC call to user-service that decides whether a
@@ -46,7 +45,9 @@ const FlagChatEnabled = "chat-enabled"
 func NewRouter(st store.Store, pub *Publisher, authMW func(http.Handler) http.Handler, schemas *sharedmw.SchemaRegistry, serviceName string, uc UserChecker, flags featureflags.Checker, limiter *sharedmw.ActorLimiter, avatars AvatarSource, gifs GifSource) http.Handler {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
+	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(sharedmw.MaxBodySize(64 << 10)) // 64 KB
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

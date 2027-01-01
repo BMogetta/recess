@@ -386,7 +386,7 @@ func (svc *Service) fireBot(ctx context.Context, hub *ws.Hub, sessionID, current
 		// the meantime makes it a no-op.
 		if retry {
 			if attempt >= botTurnMaxRetries {
-				slog.Error("bot: turn failed, giving up", "session_id", sessionID, "player_id", currentPlayerID, "attempts", attempt+1)
+				slog.ErrorContext(turnCtx, "bot: turn failed, giving up", "session_id", sessionID, "player_id", currentPlayerID, "attempts", attempt+1)
 				return
 			}
 			time.AfterFunc(botTurnRetryDelay*time.Duration(attempt+1), func() {
@@ -422,7 +422,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		if isNotFound(err) {
 			return uuid.Nil, false, false, false
 		}
-		slog.Error("bot: get session failed", "session_id", sessionID, "error", err)
+		slog.ErrorContext(botCtx, "bot: get session failed", "session_id", sessionID, "error", err)
 		return uuid.Nil, false, false, true
 	}
 	if session.FinishedAt != nil || session.SuspendedAt != nil {
@@ -438,7 +438,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 
 	var state engine.GameState
 	if err := json.Unmarshal(session.State, &state); err != nil {
-		slog.Error("bot: decode state failed", "session_id", sessionID, "error", err)
+		slog.ErrorContext(botCtx, "bot: decode state failed", "session_id", sessionID, "error", err)
 		return uuid.Nil, false, false, false
 	}
 
@@ -459,7 +459,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		}
 		commits, err := svc.store.ListSimultaneousCommits(botCtx, sessionID, session.MoveCount)
 		if err != nil {
-			slog.Error("bot: list phase commits failed", "session_id", sessionID, "error", err)
+			slog.ErrorContext(botCtx, "bot: list phase commits failed", "session_id", sessionID, "error", err)
 			return uuid.Nil, false, false, true
 		}
 		if hasCommit(commits, me) {
@@ -488,7 +488,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		if errors.Is(err, bot.ErrNoMoves) {
 			return uuid.Nil, false, false, false
 		}
-		slog.Error("bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
+		slog.ErrorContext(botCtx, "bot: decide move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
 		return uuid.Nil, false, false, true
 	}
 
@@ -502,7 +502,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 
 	result, err := svc.applyMove(botCtx, sessionID, bp.ID, payload, applyOpts{expectedMoveCount: &thinkTurn})
 	if errors.Is(err, errStaleTurn) {
-		slog.Info("bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
+		slog.InfoContext(botCtx, "bot: turn ended while thinking, move dropped", "session_id", sessionID, "player_id", bp.ID, "think_move_count", thinkTurn)
 		return uuid.Nil, false, false, false
 	}
 	if errors.Is(err, ErrAlreadyCommitted) {
@@ -513,7 +513,7 @@ func (svc *Service) playBotTurn(botCtx context.Context, hub *ws.Hub, sessionID, 
 		// ErrGameOver and ErrSessionNotFound are normal races (the game
 		// ended between DecideMove and ApplyMove), not bugs. A refused move
 		// is retried too: the bot decides again, and the retries are bounded.
-		slog.Error("bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
+		slog.ErrorContext(botCtx, "bot: apply move failed", "session_id", sessionID, "player_id", bp.ID, "error", err)
 		retryable := retryableMoveError(err) || errors.Is(err, ErrInvalidMove)
 		return uuid.Nil, false, false, retryable
 	}

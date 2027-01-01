@@ -943,6 +943,12 @@ client that reconnects mid-phase restores its choice.
 
 ### Trace context on async hops
 
+HTTP requests start the trace: every service router mounts
+`sharedmw.Tracing`, whose server span is the child of the incoming
+`traceparent` header (the browser sends it on API calls) and is named
+`<METHOD> <route pattern>`. `/healthz`, `/readyz`, `/metrics` and WebSocket
+upgrades get no span. A request without the header starts a new trace.
+
 The async transports carry the publisher's W3C trace context so a trace
 started by an HTTP or gRPC request continues through its consumers. Helpers
 live in `shared/tracing` (`Inject`, `StartConsumer`); all fields are

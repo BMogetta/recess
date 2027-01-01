@@ -81,7 +81,7 @@ func handleListGames(flags featureflags.Checker) http.HandlerFunc {
 func hasActiveSession(ctx context.Context, st store.Store, playerID uuid.UUID) (bool, string) {
 	sessions, err := st.ListActiveSessions(ctx, playerID)
 	if err != nil {
-		slog.Error("active session check failed", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "active session check failed", "player_id", playerID, "error", err)
 		return false, ""
 	}
 	if len(sessions) > 0 {
@@ -310,7 +310,6 @@ func handleStartGame(svc *lobby.Service, rt *runtime.Service, hub *ws.Hub) http.
 		// ignores the move event, then renders a stale "bot's turn" board.
 
 		writeJSON(w, http.StatusOK, session)
-		activeSessions.Inc()
 	}
 }
 

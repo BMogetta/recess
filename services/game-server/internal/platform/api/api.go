@@ -20,7 +20,6 @@ import (
 	"github.com/recess/shared/featureflags"
 	sharedmw "github.com/recess/shared/middleware"
 	"github.com/redis/go-redis/v9"
-	"github.com/riandyrn/otelchi"
 )
 
 // NewRouter builds and returns the main HTTP router.
@@ -44,12 +43,9 @@ func NewRouter(
 	r.Use(middleware.Logger)
 	r.Use(sharedmw.Recoverer)
 	r.Use(middleware.RequestID)
-	r.Use(otelchi.Middleware("game-server",
-		otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool {
-			return r.URL.Path != "/metrics" && r.URL.Path != "/healthz"
-		}),
-	))
+	r.Use(sharedmw.Tracing("game-server", func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(metricsMiddleware)
 	r.Use(sharedmw.MaxBodySize(1 << 20)) // 1 MB
 

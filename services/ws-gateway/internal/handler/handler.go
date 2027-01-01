@@ -283,7 +283,7 @@ func PlayerHandler(h *hub.Hub, ps *presence.Store, vis presence.Visibility, uc u
 
 			isParticipant, spectatorsAllowed, err := checkParticipant(rctx, gc, roomID, c.PlayerID)
 			if err != nil {
-				slog.Warn("ws: subscribe_room check failed", "room_id", roomID, "error", err)
+				slog.WarnContext(rctx, "ws: subscribe_room check failed", "room_id", roomID, "error", err)
 				return
 			}
 			if !isParticipant && !spectatorsAllowed {
@@ -512,7 +512,7 @@ func checkParticipant(ctx context.Context, gc gamev1.GameServiceClient, roomID, 
 func getRoomPlayerIDs(ctx context.Context, gc gamev1.GameServiceClient, roomID uuid.UUID) ([]uuid.UUID, error) {
 	resp, err := gc.GetRoomPlayers(ctx, &gamev1.GetRoomPlayersRequest{RoomId: roomID.String()})
 	if err != nil {
-		slog.Error("ws-gateway: get room players gRPC failed", "room_id", roomID, "error", err)
+		slog.ErrorContext(ctx, "ws-gateway: get room players gRPC failed", "room_id", roomID, "error", err)
 		return nil, err
 	}
 	ids := make([]uuid.UUID, 0, len(resp.PlayerIds))

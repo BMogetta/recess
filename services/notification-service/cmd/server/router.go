@@ -10,7 +10,6 @@ import (
 	"github.com/recess/shared/featureflags"
 	"github.com/recess/shared/health"
 	sharedmw "github.com/recess/shared/middleware"
-	"github.com/riandyrn/otelchi"
 )
 
 // newRouter builds the main HTTP router, the one Traefik routes to. pprof is
@@ -18,7 +17,9 @@ import (
 func newRouter(serviceName string, flags featureflags.Checker, ready http.Handler, authMW func(http.Handler) http.Handler, h *api.Handler) chi.Router {
 	r := chi.NewRouter()
 	r.Use(sharedmw.Recoverer)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
+	r.Use(sharedmw.Tracing(serviceName, func(req *http.Request) string {
+		return chi.RouteContext(req.Context()).RoutePattern()
+	}))
 	r.Use(sharedmw.MaxBodySize(16 << 10)) // 16 KB
 	r.Use(sharedmw.Maintenance(flags))
 

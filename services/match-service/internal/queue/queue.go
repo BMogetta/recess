@@ -598,7 +598,7 @@ type requeueEntry struct {
 // recoverFailedMatch returns both players of a match that could not be
 // started to the queue, keeping their original wait time, and tells them so.
 func (s *Service) recoverFailedMatch(ctx context.Context, matchID uuid.UUID, players []requeueEntry, cause error) {
-	slog.Error("queue: match start failed, re-queueing players",
+	slog.ErrorContext(ctx, "queue: match start failed, re-queueing players",
 		"match_id", matchID, "error", cause)
 
 	for _, p := range players {
@@ -630,7 +630,7 @@ func (s *Service) requeue(ctx context.Context, matchID uuid.UUID, p requeueEntry
 	if err != nil {
 		// Fail closed: a human told the match is cancelled just queues
 		// again, a re-queued bot times out the next human it meets.
-		slog.Error("queue: bot lookup before re-queue", "player_id", p.playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: bot lookup before re-queue", "player_id", p.playerID, "error", err)
 		cancel()
 		return
 	}
@@ -643,7 +643,7 @@ func (s *Service) requeue(ctx context.Context, matchID uuid.UUID, p requeueEntry
 	if mmr == 0 {
 		// Shadow record written before it carried the MMR.
 		if mmr, err = s.lookupMMR(ctx, p.playerID); err != nil {
-			slog.Error("queue: rating lookup for re-queue", "player_id", p.playerID, "error", err)
+			slog.ErrorContext(ctx, "queue: rating lookup for re-queue", "player_id", p.playerID, "error", err)
 			cancel()
 			return
 		}
@@ -654,7 +654,7 @@ func (s *Service) requeue(ctx context.Context, matchID uuid.UUID, p requeueEntry
 	}
 	res, err := s.runEnqueue(ctx, p.playerID, mmr, joinedAt)
 	if err != nil {
-		slog.Error("queue: re-queue", "match_id", matchID, "player_id", p.playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: re-queue", "match_id", matchID, "player_id", p.playerID, "error", err)
 		cancel()
 		return
 	}
@@ -684,7 +684,7 @@ func (s *Service) Decline(ctx context.Context, playerID uuid.UUID, matchID uuid.
 
 	// Apply penalty to the declining player.
 	if err := s.recordDecline(ctx, playerID); err != nil {
-		slog.Error("queue: recordDecline", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: recordDecline", "player_id", playerID, "error", err)
 	}
 
 	s.publishToPlayer(ctx, playerID, sharedws.Event{
@@ -778,7 +778,7 @@ func (s *Service) acquireLock(ctx context.Context) (release func(), ok bool) {
 	}
 	return func() {
 		if err := delIfEqualsScript.Run(ctx, s.rdb, []string{keyMatchmakeLock}, token).Err(); err != nil {
-			slog.Error("queue: release matchmaking lock", "error", err)
+			slog.ErrorContext(ctx, "queue: release matchmaking lock", "error", err)
 		}
 	}, true
 }
@@ -789,7 +789,7 @@ func (s *Service) proposeMatches(ctx context.Context) {
 	// Snapshot the queue.
 	members, err := s.rdb.ZRangeWithScores(ctx, keyQueueSortedSet, 0, -1).Result()
 	if err != nil {
-		slog.Error("queue: FindAndPropose: zrange", "error", err)
+		slog.ErrorContext(ctx, "queue: FindAndPropose: zrange", "error", err)
 		return
 	}
 	// No early return on a single member: a lone entry past the max wait
@@ -843,7 +843,7 @@ func (s *Service) proposeMatches(ctx context.Context) {
 	matches := mm.FindMatches(s.now())
 	for _, match := range matches {
 		if len(match.Teams) != 2 || len(match.Teams[0]) != 1 || len(match.Teams[1]) != 1 {
-			slog.Warn("queue: unexpected match shape, skipping")
+			slog.WarnContext(ctx, "queue: unexpected match shape, skipping")
 			continue
 		}
 		a, b := match.Teams[0][0], match.Teams[1][0]
@@ -869,12 +869,12 @@ func (s *Service) now() time.Time {
 func (s *Service) queuedReservations(ctx context.Context) map[string]string {
 	bots, err := s.rdb.SMembers(ctx, keyBotKnown).Result()
 	if err != nil {
-		slog.Error("queue: backfill reservation bot lookup", "error", err)
+		slog.ErrorContext(ctx, "queue: backfill reservation bot lookup", "error", err)
 		return nil
 	}
 	res, err := s.backfillReservations(ctx, bots)
 	if err != nil {
-		slog.Error("queue: backfill reservation lookup", "error", err)
+		slog.ErrorContext(ctx, "queue: backfill reservation lookup", "error", err)
 		return nil
 	}
 	return res
@@ -912,7 +912,7 @@ func (s *Service) proposeBackfillPairs(ctx context.Context, left map[string]floa
 		delete(left, humanID)
 		delete(left, botID)
 		if err := s.rdb.Del(ctx, keyBackfillPair+botID).Err(); err != nil {
-			slog.Warn("queue: clear backfill pair", "bot", botID, "error", err)
+			slog.WarnContext(ctx, "queue: clear backfill pair", "bot", botID, "error", err)
 		}
 	}
 }
@@ -952,13 +952,13 @@ func (s *Service) propose(ctx context.Context, pAStr, pBStr string, mmrA, mmrB, 
 		ConfirmationWindowSecs, int(shadowTTL.Seconds()), int(playerMatchTTL.Seconds()),
 	).Int()
 	if err != nil {
-		slog.Error("queue: propose match", "match_id", matchID, "error", err)
+		slog.ErrorContext(ctx, "queue: propose match", "match_id", matchID, "error", err)
 		return false
 	}
 	if claimed == 0 {
 		// One of the players left the queue (or was claimed elsewhere)
 		// after the snapshot. The other stays queued for the next tick.
-		slog.Info("queue: proposal skipped, player no longer queued",
+		slog.InfoContext(ctx, "queue: proposal skipped, player no longer queued",
 			"player_a", pAStr, "player_b", pBStr)
 		return false
 	}
@@ -969,7 +969,7 @@ func (s *Service) propose(ctx context.Context, pAStr, pBStr string, mmrA, mmrB, 
 	s.publishToPlayer(ctx, pA, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
 	s.publishToPlayer(ctx, pB, sharedws.Event{Type: sharedws.EventMatchFound, Payload: payload})
 
-	slog.Info("queue: proposed match",
+	slog.InfoContext(ctx, "queue: proposed match",
 		"match_id", matchID,
 		"player_a", pAStr,
 		"player_b", pBStr,
@@ -1032,13 +1032,13 @@ func (s *Service) evictExpired(ctx context.Context, playerIDStr string) {
 	removed, err := evictScript.Run(ctx, s.rdb,
 		[]string{keyQueueSortedSet, metaKey(playerID)}, playerIDStr).Int()
 	if err != nil {
-		slog.Error("queue: evict expired entry", "player_id", playerIDStr, "error", err)
+		slog.ErrorContext(ctx, "queue: evict expired entry", "player_id", playerIDStr, "error", err)
 		return
 	}
 	if removed == 0 {
 		return
 	}
-	slog.Info("queue: evicted entry past max wait", "player_id", playerIDStr)
+	slog.InfoContext(ctx, "queue: evicted entry past max wait", "player_id", playerIDStr)
 	s.publishToPlayer(ctx, playerID, sharedws.Event{
 		Type:    sharedws.EventQueueLeft,
 		Payload: map[string]any{"reason": "queue_timeout"},
@@ -1059,7 +1059,7 @@ return 0
 func (s *Service) clearPlayerMatch(ctx context.Context, matchID uuid.UUID, players ...uuid.UUID) {
 	for _, p := range players {
 		if err := delIfEqualsScript.Run(ctx, s.rdb, []string{playerMatchKey(p)}, matchID.String()).Err(); err != nil {
-			slog.Error("queue: clear player match", "match_id", matchID, "player_id", p, "error", err)
+			slog.ErrorContext(ctx, "queue: clear player match", "match_id", matchID, "player_id", p, "error", err)
 		}
 	}
 }
@@ -1136,7 +1136,7 @@ func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) erro
 	fields := flatToMap(flat)
 	if len(fields) == 0 {
 		// Already resolved by accept or decline.
-		slog.Debug("queue: expired match already resolved", "match_id", matchID)
+		slog.DebugContext(ctx, "queue: expired match already resolved", "match_id", matchID)
 		return nil
 	}
 
@@ -1149,12 +1149,12 @@ func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) erro
 	case acceptedA && !acceptedB:
 		s.requeue(ctx, matchID, a, "opponent_timeout", "opponent_timeout")
 		s.penalizeTimeout(ctx, matchID, b.playerID)
-		slog.Info("queue: match expired", "match_id", matchID, "acceptor", a.playerID, "timed_out", b.playerID)
+		slog.InfoContext(ctx, "queue: match expired", "match_id", matchID, "acceptor", a.playerID, "timed_out", b.playerID)
 
 	case !acceptedA && acceptedB:
 		s.requeue(ctx, matchID, b, "opponent_timeout", "opponent_timeout")
 		s.penalizeTimeout(ctx, matchID, a.playerID)
-		slog.Info("queue: match expired", "match_id", matchID, "acceptor", b.playerID, "timed_out", a.playerID)
+		slog.InfoContext(ctx, "queue: match expired", "match_id", matchID, "acceptor", b.playerID, "timed_out", a.playerID)
 
 	default:
 		// Neither accepted (accept deletes the shadow in the same step that
@@ -1166,7 +1166,7 @@ func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) erro
 				Payload: map[string]any{"match_id": matchID, "reason": "timeout"},
 			})
 		}
-		slog.Info("queue: match expired (no acceptor)", "match_id", matchID)
+		slog.InfoContext(ctx, "queue: match expired (no acceptor)", "match_id", matchID)
 	}
 	return nil
 }
@@ -1175,7 +1175,7 @@ func (s *Service) handleMatchExpiry(ctx context.Context, matchID uuid.UUID) erro
 // let a match confirmation expire without responding.
 func (s *Service) penalizeTimeout(ctx context.Context, matchID, playerID uuid.UUID) {
 	if err := s.recordDecline(ctx, playerID); err != nil {
-		slog.Error("queue: penalize timeout", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: penalize timeout", "player_id", playerID, "error", err)
 	}
 	s.publishToPlayer(ctx, playerID, sharedws.Event{
 		Type:    sharedws.EventMatchCancelled,
@@ -1257,7 +1257,7 @@ func (s *Service) recordDecline(ctx context.Context, playerID uuid.UUID) error {
 		return fmt.Errorf("recordDecline: ban: %w", err)
 	}
 
-	slog.Warn("queue: player banned", "player_id", playerID, "duration", banDuration, "offense", offense)
+	slog.WarnContext(ctx, "queue: player banned", "player_id", playerID, "duration", banDuration, "offense", offense)
 	return nil
 }
 
@@ -1357,7 +1357,7 @@ func (s *Service) announceMatch(ctx context.Context, roomID, sessionID string, p
 	s.publishToPlayer(ctx, playerA, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 	s.publishToPlayer(ctx, playerB, sharedws.Event{Type: sharedws.EventMatchReady, Payload: payload})
 
-	slog.Info("queue: match started",
+	slog.InfoContext(ctx, "queue: match started",
 		"room_id", roomID,
 		"session_id", sessionID,
 		"player_a", playerA,
@@ -1425,14 +1425,14 @@ func (s *Service) markInSession(ctx context.Context, sessionID string, players .
 		if err != nil {
 			// Fail open: an unmarked player only loses the guard, a marked
 			// bot could be locked out of the queue until the TTL.
-			slog.Warn("queue: in-session bot check failed, not marking", "player_id", p, "error", err)
+			slog.WarnContext(ctx, "queue: in-session bot check failed, not marking", "player_id", p, "error", err)
 			continue
 		}
 		if isBot {
 			continue
 		}
 		if err := s.rdb.Set(ctx, inSessionKey(p), sessionID, inSessionTTL).Err(); err != nil {
-			slog.Warn("queue: mark in session failed", "player_id", p, "session_id", sessionID, "error", err)
+			slog.WarnContext(ctx, "queue: mark in session failed", "player_id", p, "session_id", sessionID, "error", err)
 		}
 	}
 }
@@ -1465,11 +1465,11 @@ func (s *Service) ClearSession(ctx context.Context, sessionID string, playerIDs 
 func (s *Service) publishToPlayer(ctx context.Context, playerID uuid.UUID, event sharedws.Event) {
 	data, err := sharedws.NewPlayerMessage(ctx, event)
 	if err != nil {
-		slog.Error("queue: marshal event", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: marshal event", "player_id", playerID, "error", err)
 		return
 	}
 	if err := s.rdb.Publish(ctx, sharedws.PlayerChannelKey(playerID), data).Err(); err != nil {
-		slog.Error("queue: redis publish", "player_id", playerID, "error", err)
+		slog.ErrorContext(ctx, "queue: redis publish", "player_id", playerID, "error", err)
 	}
 }
 
@@ -1518,6 +1518,6 @@ func (s *Service) ResetPlayer(ctx context.Context, playerID uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("ResetPlayer: %w", err)
 	}
-	slog.Info("queue: player state reset", "player_id", playerID)
+	slog.InfoContext(ctx, "queue: player state reset", "player_id", playerID)
 	return nil
 }

@@ -15,23 +15,23 @@ import (
 func Connect(ctx context.Context, rawURL string) *redis.Client {
 	opts, err := redis.ParseURL(rawURL)
 	if err != nil {
-		slog.Error("redis: parse url", "error", err)
+		slog.ErrorContext(ctx, "redis: parse url", "error", err)
 		os.Exit(1)
 	}
 
 	rdb := redis.NewClient(opts)
 
 	if err := redisotel.InstrumentTracing(rdb); err != nil {
-		slog.Error("redis: instrument tracing", "error", err)
+		slog.ErrorContext(ctx, "redis: instrument tracing", "error", err)
 		os.Exit(1)
 	}
 
 	if err := rdb.Ping(ctx).Err(); err != nil {
-		slog.Error("redis: ping", "error", err)
+		slog.ErrorContext(ctx, "redis: ping", "error", err)
 		os.Exit(1)
 	}
 
-	slog.Info("redis: connected")
+	slog.InfoContext(ctx, "redis: connected")
 	return rdb
 }
 
