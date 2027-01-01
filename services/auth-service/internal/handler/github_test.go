@@ -3,8 +3,10 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -44,92 +46,141 @@ func TestGithubGET_NonOK(t *testing.T) {
 	}
 }
 
-func TestExchangeCode_Success(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Query().Get("code") != "abc123" {
-			t.Error("missing code param")
+// pointAt serves handler as a fake GitHub endpoint and points url at it for
+// the rest of the test.
+func pointAt(t *testing.T, url *string, handler http.HandlerFunc) {
+	t.Helper()
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	old := *url
+	*url = srv.URL
+	t.Cleanup(func() { *url = old })
+}
+
+func serveEmails(t *testing.T, emails []githubEmail) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		if err := json.NewEncoder(w).Encode(emails); err != nil {
+			t.Error(err)
 		}
-		if r.URL.Query().Get("client_id") != "cid" {
-			t.Error("missing client_id param")
+	}
+}
+
+func TestExchangeCode_Success(t *testing.T) {
+	pointAt(t, &githubTokenURL, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("method = %s, want POST", r.Method)
+		}
+		q := r.URL.Query()
+		for key, want := range map[string]string{
+			"client_id":     "cid",
+			"client_secret": "csecret",
+			"code":          "abc123",
+			"code_verifier": "verifier",
+		} {
+			if got := q.Get(key); got != want {
+				t.Errorf("%s = %q, want %q", key, got, want)
+			}
+		}
+		if got := r.Header.Get("Accept"); got != "application/json" {
+			t.Errorf("Accept = %q, want application/json", got)
 		}
 		if err := json.NewEncoder(w).Encode(map[string]string{"access_token": "tok-xyz"}); err != nil {
-			t.Fatal(err)
+			t.Error(err)
 		}
-	}))
-	defer srv.Close()
+	})
 
-	// Override the token URL for testing — we need to call the test server.
-	// Since exchangeCode uses the package-level const, we call the underlying
-	// logic directly by creating a request to our test server.
-	// Actually exchangeCode hardcodes the URL, so we can't redirect it.
-	// Instead we test the error path.
-	t.Skip("exchangeCode uses hardcoded githubTokenURL — not unit-testable without refactoring")
+	token, err := exchangeCode(context.Background(), "cid", "csecret", "abc123", "verifier")
+	if err != nil {
+		t.Fatalf("exchangeCode: %v", err)
+	}
+	if token != "tok-xyz" {
+		t.Errorf("token = %q, want tok-xyz", token)
+	}
 }
 
 func TestExchangeCode_ErrorResponse(t *testing.T) {
-	// Same limitation — hardcoded URL.
-	t.Skip("exchangeCode uses hardcoded githubTokenURL — not unit-testable without refactoring")
-}
-
-func TestFetchPrimaryEmail_Logic(t *testing.T) {
-	// fetchPrimaryEmail uses hardcoded githubEmailURL, but we can test the
-	// email selection logic by calling githubGET with a test server that
-	// returns the email list, then verifying the behavior.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		emails := []githubEmail{
-			{Email: "secondary@example.com", Primary: false, Verified: true},
-			{Email: "primary@example.com", Primary: true, Verified: true},
-			{Email: "unverified@example.com", Primary: true, Verified: false},
+	pointAt(t, &githubTokenURL, func(w http.ResponseWriter, _ *http.Request) {
+		// GitHub answers 200 with an error field for a bad or reused code.
+		if err := json.NewEncoder(w).Encode(map[string]string{"error": "bad_verification_code"}); err != nil {
+			t.Error(err)
 		}
-		if err := json.NewEncoder(w).Encode(emails); err != nil {
-			t.Fatal(err)
-		}
-	}))
-	defer srv.Close()
+	})
 
-	// We can't call fetchPrimaryEmail directly (hardcoded URL), but we can
-	// replicate its logic to test the email selection.
-	var emails []githubEmail
-	if err := githubGET(context.Background(), "tok", srv.URL, &emails); err != nil {
-		t.Fatalf("fetch emails: %v", err)
+	token, err := exchangeCode(context.Background(), "cid", "csecret", "used", "verifier")
+	if err == nil || !strings.Contains(err.Error(), "bad_verification_code") {
+		t.Fatalf("err = %v, want the GitHub error", err)
 	}
-
-	// Replicate fetchPrimaryEmail logic.
-	var found string
-	for _, e := range emails {
-		if e.Primary && e.Verified {
-			found = e.Email
-			break
-		}
-	}
-	if found != "primary@example.com" {
-		t.Errorf("expected primary@example.com, got %s", found)
+	if token != "" {
+		t.Errorf("token = %q, want empty", token)
 	}
 }
 
-func TestFetchPrimaryEmail_NoPrimary(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		emails := []githubEmail{
-			{Email: "nope@example.com", Primary: false, Verified: true},
-		}
-		if err := json.NewEncoder(w).Encode(emails); err != nil {
-			t.Fatal(err)
-		}
+func TestExchangeCode_UndecodableResponse(t *testing.T) {
+	pointAt(t, &githubTokenURL, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("<html>not json</html>"))
+	})
+
+	if _, err := exchangeCode(context.Background(), "cid", "csecret", "abc", "verifier"); err == nil {
+		t.Fatal("expected an error for a non-JSON response")
+	}
+}
+
+func TestFetchPrimaryEmail_PicksVerifiedPrimary(t *testing.T) {
+	pointAt(t, &githubEmailURL, serveEmails(t, []githubEmail{
+		{Email: "secondary@example.com", Primary: false, Verified: true},
+		{Email: "unverified@example.com", Primary: true, Verified: false},
+		{Email: "primary@example.com", Primary: true, Verified: true},
 	}))
-	defer srv.Close()
 
-	var emails []githubEmail
-	if err := githubGET(context.Background(), "tok", srv.URL, &emails); err != nil {
-		t.Fatal(err)
+	got, err := fetchPrimaryEmail(context.Background(), "tok")
+	if err != nil {
+		t.Fatalf("fetchPrimaryEmail: %v", err)
 	}
+	if got != "primary@example.com" {
+		t.Errorf("email = %q, want primary@example.com", got)
+	}
+}
 
-	var found string
-	for _, e := range emails {
-		if e.Primary && e.Verified {
-			found = e.Email
+func TestFetchPrimaryEmail_NoVerifiedPrimary(t *testing.T) {
+	pointAt(t, &githubEmailURL, serveEmails(t, []githubEmail{
+		{Email: "nope@example.com", Primary: false, Verified: true},
+		{Email: "unverified@example.com", Primary: true, Verified: false},
+	}))
+
+	got, err := fetchPrimaryEmail(context.Background(), "tok")
+	if !errors.Is(err, errNoVerifiedEmail) {
+		t.Fatalf("err = %v, want errNoVerifiedEmail", err)
+	}
+	if got != "" {
+		t.Errorf("email = %q, want empty", got)
+	}
+}
+
+func TestFetchPrimaryEmail_UpstreamError(t *testing.T) {
+	pointAt(t, &githubEmailURL, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+
+	if _, err := fetchPrimaryEmail(context.Background(), "tok"); err == nil || errors.Is(err, errNoVerifiedEmail) {
+		t.Fatalf("err = %v, want the upstream status error", err)
+	}
+}
+
+func TestFetchGitHubUser(t *testing.T) {
+	pointAt(t, &githubUserURL, func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer tok" {
+			t.Errorf("Authorization = %q, want Bearer tok", got)
 		}
+		if err := json.NewEncoder(w).Encode(map[string]any{"id": 42, "login": "alice", "avatar_url": "https://avatars.example/42"}); err != nil {
+			t.Error(err)
+		}
+	})
+
+	u, err := fetchGitHubUser(context.Background(), "tok")
+	if err != nil {
+		t.Fatalf("fetchGitHubUser: %v", err)
 	}
-	if found != "" {
-		t.Error("expected no primary verified email")
+	if u != (githubUser{ID: 42, Login: "alice", AvatarURL: "https://avatars.example/42"}) {
+		t.Errorf("user = %+v", u)
 	}
 }

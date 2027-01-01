@@ -3,6 +3,7 @@ package runtime_test
 import (
 	"context"
 	"encoding/json"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -134,10 +135,49 @@ func TestMaybeFireBot_NoopWhenBotNotRegistered(t *testing.T) {
 	botID := uuid.New()
 	session := makeActiveSession(t, fs, botID)
 
-	// Bot is NOT registered — must be a no-op (no panic, no goroutine side effects).
+	// The player is neither registered nor a bot row in the store, so
+	// MaybeFireBot returns without claiming a turn.
 	svc.MaybeFireBot(context.Background(), nil, session.ID, botID)
-	// Give any potential goroutine time to act (there should be none).
-	time.Sleep(20 * time.Millisecond)
+	if runtime.BotTurnInFlight(svc, session.ID) {
+		t.Fatal("a bot turn started for a player that is not a bot")
+	}
+	if got := moveCount(t, fs, session.ID); got != 0 {
+		t.Errorf("expected move_count 0 for an unregistered bot, got %d", got)
+	}
+}
+
+// positionWatcher counts how often the bot turn looks at the position, which
+// it does only after the session and turn guards let it through.
+type positionWatcher struct {
+	bot.BotAdapter
+	looks atomic.Int32
+}
+
+func (w *positionWatcher) IsTerminal(s bot.BotGameState) bool {
+	w.looks.Add(1)
+	return w.BotAdapter.IsTerminal(s)
+}
+
+// expectNoBotTurn registers bp, fires its turn and waits until the turn has
+// ended, then fails if the turn got past the guards. Waiting on the claim
+// (MaybeFireBot takes it before it returns, the turn releases it last) makes
+// the negative assertion see the turn's final effect instead of racing it.
+func expectNoBotTurn(t *testing.T, svc *runtime.Service, bp *bot.BotPlayer, sessionID uuid.UUID) {
+	t.Helper()
+	w := &positionWatcher{BotAdapter: bp.Adapter}
+	bp.Adapter = w
+	svc.RegisterBot(bp)
+	svc.MaybeFireBot(context.Background(), nil, sessionID, bp.ID)
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.BotTurnInFlight(svc, sessionID) {
+		if time.Now().After(deadline) {
+			t.Fatal("bot turn still in flight after 5s")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if n := w.looks.Load(); n != 0 {
+		t.Errorf("bot turn went past the guards and read the position %d time(s)", n)
+	}
 }
 
 func TestMaybeFireBot_NoopWhenSessionFinished(t *testing.T) {
@@ -150,12 +190,8 @@ func TestMaybeFireBot_NoopWhenSessionFinished(t *testing.T) {
 	// Mark session as finished before firing bot.
 	_ = fs.FinishSession(ctx, session.ID)
 
-	bp := makeBotPlayer(t, botID)
-	svc.RegisterBot(bp)
-
-	// Must not apply any move on a finished session.
-	svc.MaybeFireBot(ctx, nil, session.ID, botID)
-	time.Sleep(50 * time.Millisecond)
+	// Must not play a turn on a finished session.
+	expectNoBotTurn(t, svc, makeBotPlayer(t, botID), session.ID)
 
 	// Move count must still be 0.
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
@@ -173,11 +209,7 @@ func TestMaybeFireBot_NoopWhenSessionSuspended(t *testing.T) {
 
 	_ = fs.SuspendSession(ctx, session.ID, "test")
 
-	bp := makeBotPlayer(t, botID)
-	svc.RegisterBot(bp)
-
-	svc.MaybeFireBot(ctx, nil, session.ID, botID)
-	time.Sleep(50 * time.Millisecond)
+	expectNoBotTurn(t, svc, makeBotPlayer(t, botID), session.ID)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.MoveCount != 0 {
@@ -211,11 +243,7 @@ func TestMaybeFireBot_NoopWhenNotBotsTurn(t *testing.T) {
 	stateBytes, _ := json.Marshal(state)
 	session, _ := fs.CreateGameSession(ctx, room.ID, "tictactoe", stateBytes, nil, store.SessionModeCasual)
 
-	bp := makeBotPlayer(t, botID)
-	svc.RegisterBot(bp)
-
-	svc.MaybeFireBot(ctx, nil, session.ID, botID)
-	time.Sleep(50 * time.Millisecond)
+	expectNoBotTurn(t, svc, makeBotPlayer(t, botID), session.ID)
 
 	refetched, _ := fs.GetGameSession(ctx, session.ID)
 	if refetched.MoveCount != 0 {

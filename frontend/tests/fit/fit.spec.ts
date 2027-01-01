@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { waitForSettled } from './settle'
 
 // Every game screen must fit the viewport: no page scroll at common desktop
 // sizes, and the board and the own hand on screen at tablet and phone widths
@@ -70,10 +71,10 @@ function onScreen(b: Box | null, innerHeight: number) {
 // perspective preference); the tilted block below covers it in CI.
 const SUITE_TILT = process.env.FIT_TABLE_TILT === 'tilted'
 
-async function tiltTable(page: Page) {
+async function tiltTable(page: Page, settle = true) {
   await page.evaluate(() => document.documentElement.setAttribute('data-table-tilt', 'tilted'))
   // The plane eases into the tilt; measure once it has settled.
-  await page.waitForTimeout(600)
+  if (settle) await waitForSettled(page)
 }
 
 async function open(
@@ -83,14 +84,15 @@ async function open(
   theme = 'dark',
   lang = 'en',
   tilt = SUITE_TILT,
+  settle = true,
 ) {
   await page.goto(
     `/dev/games?game=${game}&scenario=${scenario}&theme=${theme}&lang=${lang}&frame=app`,
   )
   await page.getByTestId('gv-board').waitFor()
   // Let fonts and the card kit's layout settle.
-  await page.waitForTimeout(300)
-  if (tilt) await tiltTable(page)
+  if (settle) await waitForSettled(page)
+  if (tilt) await tiltTable(page, settle)
 }
 
 for (const [game, scenarios] of Object.entries(GAMES)) {
@@ -139,7 +141,7 @@ for (const [game, scenarios] of Object.entries(GAMES)) {
           await page.setViewportSize({ width, height })
           await open(page, game, 'mid')
           await page.evaluate(s => document.documentElement.setAttribute('data-hand-size', s), size)
-          await page.waitForTimeout(300)
+          await waitForSettled(page)
           const m = await measure(page)
           if (width >= 1280) {
             expect(m.scrollHeight, 'page scrolls vertically').toBeLessThanOrEqual(m.innerHeight)
@@ -198,8 +200,16 @@ for (const [game, scenario, dialog] of SUMMARIES) {
     for (const lang of ['en', 'es']) {
       test(`${game} ${dialog} fits ${width}x${height} (${lang})`, async ({ page }) => {
         await page.setViewportSize({ width, height })
-        await open(page, game, scenario, 'dark', lang)
+        // A round summary closes itself after a few seconds: wait for the
+        // dialog, not for the whole page, whose countdown outlasts it.
+        await open(page, game, scenario, 'dark', lang, SUITE_TILT, false)
         await page.getByTestId(dialog).waitFor()
+        await waitForSettled(page, {
+          selector: ['', '-title', '-body', '-actions']
+            .map(part => `[data-testid="${dialog}${part}"]`)
+            .join(', '),
+          animations: false,
+        })
         const m = await page.evaluate(id => {
           const box = (sel: string) => {
             const r = document.querySelector(sel)?.getBoundingClientRect()
@@ -261,7 +271,7 @@ for (const [game, scenario, piles] of TABLE_OBJECTS) {
             v => document.documentElement.setAttribute('data-hand-size', v),
             handSize,
           )
-          await page.waitForTimeout(300)
+          await waitForSettled(page)
         }
         const m = await page.evaluate(() => {
           const objects = document.querySelector('[data-testid="gt-objects"]')

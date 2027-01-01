@@ -182,15 +182,35 @@ func TestWorker_RetryAfterClaim(t *testing.T) {
 		t.Fatalf("expected >=2 attempts, got %d", got)
 	}
 
-	// PEL should be empty after success.
-	cancel()
-	time.Sleep(200 * time.Millisecond)
-	pending, err := rdb.XPending(context.Background(), stream, group).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if pending.Count != 0 {
-		t.Fatalf("expected empty PEL after success, got count=%d", pending.Count)
+	// The success is acked after the handler returns: the PEL empties.
+	waitGroup(t, rdb, stream, group, func(g redis.XInfoGroup) bool { return g.Pending == 0 },
+		"expected empty PEL after success")
+}
+
+// waitGroup polls the consumer group until cond holds, failing with msg and
+// the last group state after a few seconds. Negative assertions wait on it
+// for the state that proves the worker finished, instead of sleeping.
+func waitGroup(t *testing.T, rdb *redis.Client, stream, group string, cond func(redis.XInfoGroup) bool, msg string) {
+	t.Helper()
+	var last redis.XInfoGroup
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		groups, err := rdb.XInfoGroups(context.Background(), stream).Result()
+		if err != nil {
+			t.Fatalf("xinfo groups: %v", err)
+		}
+		for _, g := range groups {
+			if g.Name == group {
+				last = g
+				if cond(g) {
+					return
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s: group state %+v", msg, last)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 
@@ -324,30 +344,24 @@ func TestWorker_MalformedEntryDropped(t *testing.T) {
 	<-w.Started()
 
 	// Inject a malformed entry: no "payload" field.
-	if _, err := rdb.XAdd(ctx, &redis.XAddArgs{
+	id, err := rdb.XAdd(ctx, &redis.XAddArgs{
 		Stream: stream,
 		Values: map[string]any{"not_payload": "oops"},
-	}).Result(); err != nil {
+	}).Result()
+	if err != nil {
 		t.Fatalf("xadd malformed: %v", err)
 	}
 
-	// Wait long enough for the worker to read and ack-drop.
-	time.Sleep(500 * time.Millisecond)
+	// The worker read the entry and acked it on drop. Any handler call for
+	// it happens before that ack, so the check below cannot race it.
+	waitGroup(t, rdb, stream, group, func(g redis.XInfoGroup) bool {
+		return g.LastDeliveredID == id && g.Pending == 0
+	}, "malformed entry not read and acked")
 
-	// Handler must not have been called for the malformed entry.
 	select {
 	case <-called:
 		t.Fatal("handler was called for malformed entry")
 	default:
-	}
-
-	// PEL should be empty — entry was acked on drop.
-	pending, err := rdb.XPending(context.Background(), stream, group).Result()
-	if err != nil {
-		t.Fatalf("xpending: %v", err)
-	}
-	if pending.Count != 0 {
-		t.Fatalf("expected empty PEL after malformed drop, got count=%d", pending.Count)
 	}
 }
 

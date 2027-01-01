@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
+import { waitForSettled } from './settle'
 
 // The lobby leaderboard must show every column without scrolling sideways at
 // desktop and tablet widths, and on phones keep only rank, player, rating
@@ -21,7 +22,7 @@ async function open(page: Page, lang: string) {
   await page.getByTestId('leaderboard-table').waitFor()
   await page.getByTestId('lobby-room-list').waitFor()
   // Let fonts settle: they change the table's natural width.
-  await page.waitForTimeout(300)
+  await waitForSettled(page)
 }
 
 async function measure(page: Page) {

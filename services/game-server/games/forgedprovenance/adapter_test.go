@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"math/rand"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -212,16 +213,41 @@ func TestPolicy_AppraisesTheSafestStack(t *testing.T) {
 }
 
 // TestDeterminize_LeavesOutOfRangeCountsAlone feeds views whose counts the
-// game cannot produce: the bot must not size a sample from them.
+// game cannot produce: the bot must not size a sample from them, so the view
+// comes back unchanged (no tiles dealt, no new seed). The small cases come
+// first: without the bound they fail at once on the changed state, before
+// the huge ones would try to allocate.
 func TestDeterminize_LeavesOutOfRangeCountsAlone(t *testing.T) {
 	a := newSeededAdapter(bot.PersonalityProfile{}, 1)
-	for _, c := range []struct{ hand, stack int }{{1 << 40, 0}, {0, 1 << 40}, {-1, 0}, {3, 2}} {
+	cases := []struct{ hand, stack int }{
+		{-1, 0}, {0, -1}, {-3, 4}, {3, 2}, {tilesPerPlayer + 1, 0}, {0, tilesPerPlayer + 1},
+		{1 << 40, 0}, {0, 1 << 40},
+	}
+	for _, c := range cases {
 		st := table(t, [][]string{{R}, {R}, {R}}, [][]string{{R}, {R}, {R}}, 0)
 		st.Data["hand_counts"].(map[string]any)[sid(1)] = float64(c.hand)
 		st.Data["stack_counts"].(map[string]any)[sid(1)] = float64(c.stack)
-		d := a.Determinize(bot.NewBotState(st), pid(0)).EngineState()
-		if got := d.Data["hand_counts"].(map[string]any)[sid(1)]; got != float64(c.hand) {
-			t.Fatalf("counts %+v: the state changed (%v)", c, got)
+		want := bot.NewBotState(st).Clone().EngineState()
+		got := a.Determinize(bot.NewBotState(st), pid(0)).EngineState()
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("counts %+v: the view changed:\n got %v\nwant %v", c, got.Data, want.Data)
+		}
+	}
+}
+
+// TestDeterminize_SamplesWithinTheTilesAPlayerStartsWith is the in-range
+// side of the bound: counts up to the tiles a player starts with are
+// sampled, never to more tiles than that.
+func TestDeterminize_SamplesWithinTheTilesAPlayerStartsWith(t *testing.T) {
+	a := newSeededAdapter(bot.PersonalityProfile{}, 2)
+	for hand := 0; hand <= tilesPerPlayer; hand++ {
+		stack := tilesPerPlayer - hand
+		st := table(t, [][]string{{R}, {R}, {R}}, [][]string{{R}, {R}, {R}}, 0)
+		st.Data["hand_counts"].(map[string]any)[sid(1)] = float64(hand)
+		st.Data["stack_counts"].(map[string]any)[sid(1)] = float64(stack)
+		d := wireOf(t, a.Determinize(bot.NewBotState(st), pid(0)).EngineState())
+		if len(d.Hands[sid(1)]) != hand || len(d.Stacks[sid(1)]) != stack {
+			t.Fatalf("counts %d+%d: sampled %d in hand and %d in the stack", hand, stack, len(d.Hands[sid(1)]), len(d.Stacks[sid(1)]))
 		}
 	}
 }
