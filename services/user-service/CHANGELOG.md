@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.1-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.8.0-alpha.1...user-service-v0.8.1-alpha.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **notification-service:** decline the friend request from its notification ([#908](https://github.com/BMogetta/recess/issues/908)) ([ce0bd5a](https://github.com/BMogetta/recess/commit/ce0bd5a65d1202d9c3a4a90c994f13fa5fe76c08))
+* **user-service:** accept emoji sequences and joiners in profile text ([#913](https://github.com/BMogetta/recess/issues/913)) ([ba5143d](https://github.com/BMogetta/recess/commit/ba5143d9930750f2ce4eb8b3bd855a8e803b3530))
+* **user-service:** answer 404 for the profile of an unknown player ([#910](https://github.com/BMogetta/recess/issues/910)) ([123430a](https://github.com/BMogetta/recess/commit/123430a76404a1d7f4375cc8539d25ba8a227a4a))
+* **user-service:** match allow-listed emails case-insensitively ([#925](https://github.com/BMogetta/recess/issues/925)) ([5861d6d](https://github.com/BMogetta/recess/commit/5861d6d8539c716907d8f0877bfa062614f2aeab))
+* **user-service:** release every service that reads a changed shared schema ([#885](https://github.com/BMogetta/recess/issues/885)) ([288105d](https://github.com/BMogetta/recess/commit/288105d44b15731879d1544c3ab733c4b5fcc5df))
+
 ## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/user-service-v0.7.0-alpha.1...user-service-v0.8.0-alpha.1) (2026-12-31)
 
 

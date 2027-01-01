@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.8.0-alpha.1...frontend-v0.9.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **frontend:** tell players when sign-in is temporarily unavailable ([#899](https://github.com/BMogetta/recess/issues/899)) ([c2baf25](https://github.com/BMogetta/recess/commit/c2baf25b0190730902edaee5499f170e7d7ae6c0))
+* **game-server:** add the Bureaucracy game ([#875](https://github.com/BMogetta/recess/issues/875)) ([c1f9eb4](https://github.com/BMogetta/recess/commit/c1f9eb48a5608535aae2abce65d66be3e5ba3567))
+* **game-server:** add the Forged Provenance game ([#883](https://github.com/BMogetta/recess/issues/883)) ([174e4b9](https://github.com/BMogetta/recess/commit/174e4b9748d1741432faa190c6409fcf09003477))
+* **game-server:** keep a game's secrets hidden in finished-game replays ([#894](https://github.com/BMogetta/recess/issues/894)) ([ca6bb8d](https://github.com/BMogetta/recess/commit/ca6bb8d12a4a4b053bde3ca5938c0be85194c147))
+* **game-server:** store the loser of a one-loser game ([#878](https://github.com/BMogetta/recess/issues/878)) ([233500b](https://github.com/BMogetta/recess/commit/233500b2ad8ff609d05a7737ea2fb2119d7369a3))
+
+
+### Bug Fixes
+
+* **auth-service:** keep sessions through transient refresh failures ([#911](https://github.com/BMogetta/recess/issues/911)) ([0401106](https://github.com/BMogetta/recess/commit/04011069422167f5fd5a60f201b69100d3f9caa0))
+* **frontend:** refresh pending friend requests when a request arrives ([#872](https://github.com/BMogetta/recess/issues/872)) ([e40e9d4](https://github.com/BMogetta/recess/commit/e40e9d4416bae10fd43032dab401e64ec048ceaf))
+* **frontend:** translate the room settings labels ([#882](https://github.com/BMogetta/recess/issues/882)) ([df76b5a](https://github.com/BMogetta/recess/commit/df76b5a34c26ac7119cbcb4fd88b35b0dc565192))
+
 ## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/frontend-v0.7.0-alpha.1...frontend-v0.8.0-alpha.1) (2026-12-31)
 
 

@@ -1,11 +1,11 @@
 {
-  "services/game-server": "0.8.0-alpha.1",
-  "services/auth-service": "0.8.0-alpha.1",
-  "services/user-service": "0.8.0-alpha.1",
+  "services/game-server": "0.9.0-alpha.1",
+  "services/auth-service": "0.9.0-alpha.1",
+  "services/user-service": "0.8.1-alpha.1",
   "services/chat-service": "0.6.0-alpha.1",
   "services/rating-service": "0.8.0-alpha.1",
   "services/match-service": "0.6.1-alpha.1",
-  "services/notification-service": "0.7.0-alpha.1",
+  "services/notification-service": "0.7.1-alpha.1",
   "services/ws-gateway": "0.5.0-alpha.1",
-  "frontend": "0.8.0-alpha.1"
+  "frontend": "0.9.0-alpha.1"
 }

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.9.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.8.0-alpha.1...game-server-v0.9.0-alpha.1) (2027-01-01)
+
+
+### Features
+
+* **game-server:** add the Bureaucracy game ([#875](https://github.com/BMogetta/recess/issues/875)) ([c1f9eb4](https://github.com/BMogetta/recess/commit/c1f9eb48a5608535aae2abce65d66be3e5ba3567))
+* **game-server:** add the Forged Provenance game ([#883](https://github.com/BMogetta/recess/issues/883)) ([174e4b9](https://github.com/BMogetta/recess/commit/174e4b9748d1741432faa190c6409fcf09003477))
+* **game-server:** choose the bot profiles from a sweep of the bot axes ([#879](https://github.com/BMogetta/recess/issues/879)) ([6203b43](https://github.com/BMogetta/recess/commit/6203b4361d469171f6a44ad56f448c5ade724482))
+* **game-server:** keep a game's secrets hidden in finished-game replays ([#894](https://github.com/BMogetta/recess/issues/894)) ([ca6bb8d](https://github.com/BMogetta/recess/commit/ca6bb8d12a4a4b053bde3ca5938c0be85194c147))
+* **game-server:** pick the rematch first player after a one-loser game ([#880](https://github.com/BMogetta/recess/issues/880)) ([869db8b](https://github.com/BMogetta/recess/commit/869db8b671e75ebfe187846989077956cb2b13a8))
+* **game-server:** store the loser of a one-loser game ([#878](https://github.com/BMogetta/recess/issues/878)) ([233500b](https://github.com/BMogetta/recess/commit/233500b2ad8ff609d05a7737ea2fb2119d7369a3))
+
+
+### Bug Fixes
+
+* **frontend:** translate the room settings labels ([#882](https://github.com/BMogetta/recess/issues/882)) ([df76b5a](https://github.com/BMogetta/recess/commit/df76b5a34c26ac7119cbcb4fd88b35b0dc565192))
+* **game-server:** allocate the bot's sampled tiles at a fixed capacity ([#889](https://github.com/BMogetta/recess/issues/889)) ([e81a2a4](https://github.com/BMogetta/recess/commit/e81a2a4a8d0afdfa6a5baa3fdc8fc0bed3dcdf6b))
+* **game-server:** bound the bots' sampled hand sizes ([#887](https://github.com/BMogetta/recess/issues/887)) ([e0a7712](https://github.com/BMogetta/recess/commit/e0a7712889718144afe9d33bd3a86eb9cf2e2b57))
+* **game-server:** pick a random card when the timer plays a Bureaucracy offer ([#914](https://github.com/BMogetta/recess/issues/914)) ([666b1b2](https://github.com/BMogetta/recess/commit/666b1b2c68c710fbc993287a9cb3f7032b84218a))
+* **game-server:** rate-limit per player instead of per proxy address ([#926](https://github.com/BMogetta/recess/issues/926)) ([42c1202](https://github.com/BMogetta/recess/commit/42c12027ab9623f41aee5b35bfdd00802f6c546e))
+* **game-server:** remove the unused player soft delete and its UPDATE grant ([#869](https://github.com/BMogetta/recess/issues/869)) ([f2b4d24](https://github.com/BMogetta/recess/commit/f2b4d247a8f039c4912c5cd908c658d0a4951a68))
+
+
+### Refactors
+
+* **game-server:** move the tool mains' logic into tested packages ([#897](https://github.com/BMogetta/recess/issues/897)) ([c99b1ba](https://github.com/BMogetta/recess/commit/c99b1baf231341732ed88c364724f3f93d9299e9))
+
 ## [0.8.0-alpha.1](https://github.com/BMogetta/recess/compare/game-server-v0.7.0-alpha.1...game-server-v0.8.0-alpha.1) (2026-12-31)
 
 
